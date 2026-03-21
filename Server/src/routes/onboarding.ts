@@ -28,15 +28,16 @@ const upload = multer({
 // Onboarding routes
 router.post('/create', upload.single('resume'), OnboardingController.createOnboarding);
 router.get('/list', OnboardingController.getOnboardingList);
+// Static GET paths must be registered before /:id
+router.get('/dashboard-stats', OnboardingController.getDashboardStats);
+router.get('/my-status', OnboardingController.getMyOnboardingStatus);
+router.get('/has-default-checklist', OnboardingController.hasDefaultChecklist);
 router.get('/:id', OnboardingController.getOnboardingById);
 router.post('/start', OnboardingController.startOnboarding);
 router.post('/approve', OnboardingController.approveOnboarding);
 router.post('/reject', OnboardingController.rejectOnboarding);
 router.post('/complete-checklist-item', OnboardingController.completeChecklistItem);
-router.get('/dashboard-stats', OnboardingController.getDashboardStats);
-router.get('/my-status', OnboardingController.getMyOnboardingStatus);
 router.post('/reset-password', OnboardingController.resetPassword);
-router.get('/has-default-checklist', OnboardingController.hasDefaultChecklist);
 
 export default router;
 

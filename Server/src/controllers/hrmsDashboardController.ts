@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express';
+import type { CustomRequest } from '../middleware/auth.js';
 import { HrmsDashboardService } from '../services/hrmsDashboardService.js';
+import { HrmsDashboardExtrasService } from '../services/hrmsDashboardExtrasService.js';
 
 type AuthenticatedRequest = Request & {
   userId?: string | null;
@@ -13,6 +15,17 @@ function getRequestContext(req: Request): { userId: string | null; userRole: str
     userRole: typed.userRole ?? null,
   };
 }
+
+function getOrganizationHeader(req: Request): string | undefined {
+  const fromReq = (req as CustomRequest).organizationId;
+  const raw = fromReq ?? (req.headers['x-organization-id'] as string | undefined);
+  const trimmed = raw?.trim();
+  return trimmed || undefined;
+}
+
+const WIDGET_ROLES = new Set(['organization', 'administrator', 'hr', 'other', 'manager']);
+const BIRTHDAY_ROLES = new Set(['organization', 'administrator', 'hr', 'other', 'manager', 'agent']);
+const WORKSPACE_ROLES = new Set(['organization', 'administrator', 'hr', 'other', 'manager', 'agent']);
 
 export class HrmsDashboardController {
   static async getOrganizationDashboard(req: Request, res: Response): Promise<void> {
@@ -95,6 +108,120 @@ export class HrmsDashboardController {
       res.status(500).json({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to load agent dashboard',
+      });
+    }
+  }
+
+  static async getUpcomingBirthdays(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (!userId || !userRole || !BIRTHDAY_ROLES.has(userRole)) {
+        res.status(403).json({ success: false, error: 'Forbidden' });
+        return;
+      }
+      const data = await HrmsDashboardExtrasService.getUpcomingBirthdays(userId, userRole, getOrganizationHeader(req), {
+        days: req.query.days as string | undefined,
+        organizationId: req.query.organizationId as string | undefined,
+        userIds: req.query.userIds as string | undefined,
+      });
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to load birthdays',
+      });
+    }
+  }
+
+  static async getEmployeePerformance(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (!userId || !userRole || !WIDGET_ROLES.has(userRole)) {
+        res.status(403).json({ success: false, error: 'Forbidden' });
+        return;
+      }
+      const data = await HrmsDashboardExtrasService.getEmployeePerformanceSummary(userId, getOrganizationHeader(req), {
+        organizationId: req.query.organizationId as string | undefined,
+        userIds: req.query.userIds as string | undefined,
+      });
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to load performance summary',
+      });
+    }
+  }
+
+  static async getAttendanceSummaryWidget(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (!userId || !userRole || !WIDGET_ROLES.has(userRole)) {
+        res.status(403).json({ success: false, error: 'Forbidden' });
+        return;
+      }
+      const data = await HrmsDashboardExtrasService.getAttendanceSummary(userId, getOrganizationHeader(req), {
+        organizationId: req.query.organizationId as string | undefined,
+        userIds: req.query.userIds as string | undefined,
+      });
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to load attendance summary',
+      });
+    }
+  }
+
+  static async getHrAssignedEmployees(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (!userId || !userRole || (userRole !== 'hr' && userRole !== 'other')) {
+        res.status(403).json({ success: false, error: 'Only HR accounts can access this resource' });
+        return;
+      }
+      const ids = await HrmsDashboardExtrasService.getHrAssignedEmployeeIds(userId);
+      res.json({ success: true, data: { ids } });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to load assigned employees',
+      });
+    }
+  }
+
+  static async getManagerTeam(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (!userId || userRole !== 'manager') {
+        res.status(403).json({ success: false, error: 'Only manager accounts can access this resource' });
+        return;
+      }
+      const team = await HrmsDashboardExtrasService.getManagerTeamMembers(userId);
+      res.json({ success: true, data: { team } });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to load team',
+      });
+    }
+  }
+
+  static async getWorkspaceSummary(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (!userId || !userRole || !WORKSPACE_ROLES.has(userRole)) {
+        res.status(403).json({ success: false, error: 'Forbidden' });
+        return;
+      }
+      const month = parseInt(String(req.query.month || ''), 10) || new Date().getMonth() + 1;
+      const year = parseInt(String(req.query.year || ''), 10) || new Date().getFullYear();
+      const data = await HrmsDashboardExtrasService.getWorkspaceSummary(userId, userRole, month, year);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to load workspace summary',
       });
     }
   }

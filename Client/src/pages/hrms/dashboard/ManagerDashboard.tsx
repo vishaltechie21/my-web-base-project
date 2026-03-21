@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type ManagerDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
 import { useProfile } from '../../../hooks/useProfile'
-import { supabase } from '../../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../../types/user'
 import Loader from '../../../components/Loader'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
@@ -27,7 +26,7 @@ export default function ManagerDashboard() {
         setLoading(true)
         const [dashboardData, teamData] = await Promise.all([
           HrmsDashboardService.getManagerDashboard(),
-          loadTeamMembers()
+          HrmsDashboardService.getManagerTeamMembers().catch(() => [] as CrmUserProfile[])
         ])
 
         if (isMounted) {
@@ -44,27 +43,6 @@ export default function ManagerDashboard() {
           setLoading(false)
         }
       }
-    }
-
-    const loadTeamMembers = async (): Promise<CrmUserProfile[]> => {
-      if (!profile?.id) return []
-
-      // Get team members using reporting_manager_id (agents who report to this manager)
-      // Only show active employees to match dashboard counts
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('reporting_manager_id', profile.id)
-        .eq('role', 'agent')
-        .eq('status', 'active')
-        .order('name', { ascending: true })
-
-      if (error) {
-        console.error('Error loading team members:', error)
-        return []
-      }
-
-      return (data as CrmUserProfile[]) || []
     }
 
     loadData()

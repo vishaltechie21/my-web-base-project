@@ -11,7 +11,7 @@ import type {
 export class OnboardingManagementService {
   constructor(private user: CrmUserProfile) { }
 
-  private getAuthHeaders(): HeadersInit {
+  private getAuthHeaders(organizationId?: string | null): HeadersInit {
     const savedSession = localStorage.getItem('user_session')
     let userId = ''
     let userRole = ''
@@ -26,10 +26,15 @@ export class OnboardingManagementService {
       }
     }
 
-    return {
+    const headers: Record<string, string> = {
       'X-User-Id': userId,
       'X-User-Role': userRole,
     }
+    const org = organizationId?.trim()
+    if (org) {
+      headers['X-Organization-Id'] = org
+    }
+    return headers
   }
 
   /**
@@ -182,11 +187,12 @@ export class OnboardingManagementService {
 
   /**
    * Get dashboard stats
+   * @param organizationId Required context for administrators (sent as X-Organization-Id)
    */
-  async getDashboardStats(): Promise<OnboardingDashboardStats> {
+  async getDashboardStats(organizationId?: string | null): Promise<OnboardingDashboardStats> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/onboarding/dashboard-stats`, {
-        headers: this.getAuthHeaders()
+        headers: this.getAuthHeaders(organizationId)
       })
 
       if (!response.ok) {
@@ -202,15 +208,19 @@ export class OnboardingManagementService {
 
   /**
    * Get onboarding list
+   * @param organizationId Required context for administrators (sent as X-Organization-Id)
    */
-  async getOnboardingList(filters?: { status?: OnboardingStatus; assigned_hr_id?: string }): Promise<OnboardingListItem[]> {
+  async getOnboardingList(
+    filters?: { status?: OnboardingStatus; assigned_hr_id?: string },
+    organizationId?: string | null
+  ): Promise<OnboardingListItem[]> {
     try {
       const params = new URLSearchParams()
       if (filters?.status) params.append('status', filters.status)
       if (filters?.assigned_hr_id) params.append('assigned_hr_id', filters.assigned_hr_id)
 
       const response = await fetch(`${API_BASE_URL}/api/onboarding/list?${params.toString()}`, {
-        headers: this.getAuthHeaders()
+        headers: this.getAuthHeaders(organizationId)
       })
 
       if (!response.ok) throw new Error('Failed to fetch onboarding list')
@@ -264,8 +274,8 @@ export class OnboardingManagementService {
   async hasDefaultChecklist(type: 'onboarding' | 'offboarding', organizationId?: string): Promise<boolean> {
     try {
       const effectiveOrgId = organizationId || (this.user.organization_id || this.user.id)
-      const response = await fetch(`${API_BASE_URL}/api/onboarding/has-default-checklist?organizationId=${effectiveOrgId}&type=${type}`, {
-        headers: this.getAuthHeaders()
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/has-default-checklist?organizationId=${encodeURIComponent(effectiveOrgId)}&type=${type}`, {
+        headers: this.getAuthHeaders(this.user.role === 'administrator' ? effectiveOrgId : undefined)
       })
 
       if (!response.ok) return false

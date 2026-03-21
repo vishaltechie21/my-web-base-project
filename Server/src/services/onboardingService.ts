@@ -183,8 +183,15 @@ export class OnboardingService {
   /**
    * Get onboarding list
    */
-  static async getOnboardingList(currentUser: OnboardingUser, filters: { status?: string; assigned_hr_id?: string }): Promise<any[]> {
-    const organizationId = currentUser.organization_id || currentUser.id;
+  static async getOnboardingList(
+    currentUser: OnboardingUser,
+    filters: { status?: string; assigned_hr_id?: string },
+    selectedOrganizationId?: string | null
+  ): Promise<any[]> {
+    const organizationId =
+      currentUser.role === 'administrator'
+        ? (selectedOrganizationId || null)
+        : (currentUser.organization_id || currentUser.id);
 
     // Build query based on role
     let query = supabase
@@ -212,10 +219,13 @@ export class OnboardingService {
     } else if (currentUser.role === 'agent') {
       query = query.eq('user_id', currentUser.id);
     } else {
+      if (currentUser.role === 'administrator' && !organizationId) {
+        return [];
+      }
       const { data: orgUsers } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_id', organizationId);
+        .eq('organization_id', organizationId as string);
       const orgUserIds = orgUsers?.map(u => u.id) || [];
       if (orgUserIds.length > 0) {
         query = query.in('user_id', orgUserIds);
@@ -508,9 +518,13 @@ export class OnboardingService {
    * Get onboarding dashboard stats
    */
   static async getDashboardStats(
-    currentUser: OnboardingUser
+    currentUser: OnboardingUser,
+    selectedOrganizationId?: string | null
   ): Promise<{ total: number; pending: number; in_progress: number; completed: number; rejected: number }> {
-    const organizationId = currentUser.organization_id || currentUser.id;
+    const organizationId =
+      currentUser.role === 'administrator'
+        ? (selectedOrganizationId || null)
+        : (currentUser.organization_id || currentUser.id);
 
     let query = supabase
       .from('employee_onboarding')
@@ -531,10 +545,13 @@ export class OnboardingService {
         return { total: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 };
       }
     } else {
+      if (currentUser.role === 'administrator' && !organizationId) {
+        return { total: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 };
+      }
       const { data: orgUsers } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_id', organizationId);
+        .eq('organization_id', organizationId as string);
 
       const orgUserIds = orgUsers?.map(u => u.id) || [];
       if (orgUserIds.length > 0) {

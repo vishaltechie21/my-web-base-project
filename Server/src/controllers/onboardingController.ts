@@ -1,10 +1,18 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
+import type { CustomRequest } from '../middleware/auth.js';
 import { OnboardingService, type CreateOnboardingRequest } from '../services/onboardingService.js';
 
 type AuthenticatedRequest = Request & {
   userId?: string | null;
   userRole?: string | null;
+}
+
+function selectedOrganizationFromRequest(req: Request): string | undefined {
+  const fromReq = (req as CustomRequest).organizationId;
+  const raw = fromReq ?? (req.headers['x-organization-id'] as string | undefined);
+  const t = raw?.trim();
+  return t || undefined;
 }
 
 function getRequestContext(req: Request): { userId: string | null; userRole: string | null } {
@@ -196,7 +204,8 @@ export class OnboardingController {
         res.status(401).json({ success: false, error: 'User not found' });
         return;
       }
-      const data = await OnboardingService.getDashboardStats(currentUser);
+      const selectedOrg = currentUser.role === 'administrator' ? selectedOrganizationFromRequest(req) : undefined;
+      const data = await OnboardingService.getDashboardStats(currentUser, selectedOrg ?? null);
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });

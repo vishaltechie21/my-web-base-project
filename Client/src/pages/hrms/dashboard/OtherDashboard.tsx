@@ -2,14 +2,11 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ProfileType } from '../../../types/hrms'
 import type { CrmUserProfile } from '../../../types/user'
-import type { AttendanceSummary, HRMSDocument } from '../../../types/hrms'
+import type { AttendanceSummary, HRMSDocument, LeaveBalance } from '../../../types/hrms'
 import type { ManagerDashboardStats } from '../../../services/hrmsDashboardService'
 import { HrmsDashboardService } from '../../../services/hrmsDashboardService'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
-import { AttendanceService } from '../../../services/attendanceService'
-import { LeaveService } from '../../../services/leaveService'
-import { DocumentService } from '../../../services/documentService'
 import Loader from '../../../components/Loader'
 
 interface OtherDashboardProps {
@@ -47,34 +44,20 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
 
     const loadData = async () => {
       try {
-        const attendanceService = new AttendanceService(profile)
-        const leaveService = new LeaveService(profile)
-        const docService = new DocumentService(profile)
-
         const today = new Date()
         const currentMonth = today.getMonth() + 1
         const currentYear = today.getFullYear()
 
-        // 1. Fetch Personal Stats (Common for all roles)
-        const attendancePromise = attendanceService.getAttendanceSummary(profile.id, currentMonth, currentYear)
-          .catch(e => {
-            console.error("Failed to load attendance", e)
-            return { total_work_hours: 0 } as AttendanceSummary
+        const workspacePromise = HrmsDashboardService.getWorkspaceSummary(currentMonth, currentYear)
+          .catch((e) => {
+            console.error('Failed to load workspace summary', e)
+            return {
+              attendanceSummary: { total_work_hours: 0 } as AttendanceSummary,
+              leaveBalances: [] as LeaveBalance[],
+              documents: [] as HRMSDocument[]
+            }
           })
 
-        const leavePromise = leaveService.getAllLeaveBalances(profile.id, currentYear)
-          .catch(e => {
-            console.error("Failed to load leaves", e)
-            return []
-          })
-
-        const docPromise = docService.getDocuments(profile.id)
-          .catch(e => {
-            console.error("Failed to load documents", e)
-            return []
-          })
-
-        // 2. Fetch Manager Stats (Only for Managers)
         let managerStatsPromise = Promise.resolve(null as ManagerDashboardStats | null)
         if (isManager) {
           managerStatsPromise = HrmsDashboardService.getManagerDashboard()
@@ -84,15 +67,17 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             })
         }
 
-        const [attendanceSummary, balances, docs, mgrStats] = await Promise.all([
-          attendancePromise,
-          leavePromise,
-          docPromise,
+        const [workspace, mgrStats] = await Promise.all([
+          workspacePromise,
           managerStatsPromise
         ])
 
+        const attendanceSummary = workspace.attendanceSummary
+        const balances = workspace.leaveBalances
+        const docs = workspace.documents
+
         if (isMounted) {
-          const totalAvailable = balances.reduce((sum, b) => sum + b.available_days, 0)
+          const totalAvailable = balances.reduce((sum, b) => sum + (b.available_days ?? 0), 0)
 
           setStats(prev => ({
             ...prev,
