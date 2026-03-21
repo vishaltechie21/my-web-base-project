@@ -849,7 +849,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
         if (this.isRunning) {
             return {
                 success: false,
-                stats: ,
+                stats: {},
                 error: 'Sync already in progress'
             };
         }
@@ -884,7 +884,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                     });
                     return {
                         success: false,
-                        stats: ,
+                        stats: {},
                         error: 'No Housing.com credentials configured'
                     };
                 }
@@ -952,7 +952,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             return {
                 success: false,
-                stats: ,
+                stats: {},
                 error: String((error as { message?: string })?.message || 'Unknown error')
             };
         } finally {

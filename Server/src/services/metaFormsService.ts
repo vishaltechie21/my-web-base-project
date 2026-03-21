@@ -124,7 +124,7 @@ export class MetaFormsService {
         fields: 'id,name,status,created_time,leads_count',
         limit: '100', // Maximum limit per Meta API
         access_token: pageToken,
-        ...(nextCursor ? { after: nextCursor } : ),
+        ...(nextCursor ? { after: nextCursor } : {}),
       });
 
       try {
@@ -183,7 +183,7 @@ export class MetaFormsService {
       access_token: pageToken,
       limit: limit.toString(),
       fields: 'id,created_time,field_data,campaign_name,adset_name,ad_name,platform,form_id', // Typical fields
-      ...(after ? { after } : )
+      ...(after ? { after } : {})
     });
 
     try {
@@ -1170,7 +1170,7 @@ export class MetaFormsService {
                 await this.createTimelineAndNotify(insertedLead, form, ruleId);
               } else {
                 let needsUpdate = false;
-                const updateData: Record<string, unknown> = ;
+                const updateData: Record<string, unknown> = {};
                 if (currentLeadData && !currentLeadData.assigned_to && ruleId) {
                   const assignedAgentId = await AssignmentService.assignLeadToRule(currentLeadData as unknown as Record<string, unknown>, organizationId, ruleId);
                   if (assignedAgentId) {

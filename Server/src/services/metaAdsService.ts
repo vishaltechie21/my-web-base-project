@@ -138,7 +138,7 @@ export class MetaAdsAPI {
           // Transform each lead to MetaAdsLead format
           for (const lead of formLeads) {
             const fieldData = lead.field_data || [];
-            const fields: Record<string, string> = ;
+            const fields: Record<string, string> = {};
 
             fieldData.forEach((field: FacebookLeadField) => {
               if (field.values && field.values.length > 0) {

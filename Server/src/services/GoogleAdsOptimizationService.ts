@@ -148,7 +148,7 @@ export class GoogleAdsOptimizationService {
         const developerToken = this.getDeveloperToken();
         const { campaignId, adGroupId, keywordText, matchType, level } = params;
 
-        const operation: { create?: unknown; [key: string]: unknown } = ;
+        const operation: { create?: unknown; [key: string]: unknown } = {};
 
         if (level === 'AD_GROUP' && adGroupId) {
             // Add to Ad Group
@@ -288,7 +288,7 @@ export class GoogleAdsOptimizationService {
             const geoView = row.geographicView as { countryCriterionId?: string } | undefined;
             return geoView?.countryCriterionId;
         }).filter((id): id is string => !!id);
-        const locationNames = locationIds.length > 0 ? await this.resolveLocationNames(accessToken, developerToken, customerId, locationIds) : ;
+        const locationNames = locationIds.length > 0 ? await this.resolveLocationNames(accessToken, developerToken, customerId, locationIds) : [];
 
         // Transform and add simple ROI scoring
         return rawData.map(row => {
@@ -472,7 +472,7 @@ export class GoogleAdsOptimizationService {
     }
 
     private static async resolveLocationNames(accessToken: string, developerToken: string, customerId: string, locationIds: string[]): Promise<Record<string, string>> {
-        if (locationIds.length === 0) return ;
+        if (locationIds.length === 0) return {};
 
         // Deduplicate
         const uniqueIds = [...new Set(locationIds)];
@@ -486,7 +486,7 @@ export class GoogleAdsOptimizationService {
 
         try {
             const rows = await this.runQuery(accessToken, developerToken, customerId, query);
-            const map: Record<string, string> = ;
+            const map: Record<string, string> = {};
             rows.forEach(r => {
                 const geoTarget = (r as { geoTargetConstant?: { id?: string; name?: string } }).geoTargetConstant;
                 if (geoTarget?.id && geoTarget?.name) {
@@ -496,7 +496,7 @@ export class GoogleAdsOptimizationService {
             return map;
         } catch (e) {
             console.error('Failed to resolve location names', e);
-            return ;
+            return {};
         }
     }
 
@@ -532,7 +532,7 @@ export class GoogleAdsOptimizationService {
                 else if (id === '503999') label = 'Unknown – All Campaigns';
             }
 
-            const rowMetrics = (row.metrics as { costMicros?: string; conversions?: string; clicks?: string; impressions?: string }) || ;
+            const rowMetrics = (row.metrics as { costMicros?: string; conversions?: string; clicks?: string; impressions?: string }) || {};
             return {
                 segment: label,
                 metrics: {
@@ -545,7 +545,7 @@ export class GoogleAdsOptimizationService {
         }).filter(item => item !== null);
 
         // 2. Aggregate metrics by Segment Label
-        const aggregationMap: Record<string, Record<string, unknown>> = ;
+        const aggregationMap: Record<string, Record<string, unknown>> = {};
 
         mappedRows.forEach((row) => {
             const segment = row?.segment;

@@ -143,7 +143,7 @@ export async function getManagerDashboardTeamPerformance(managerId: string): Pro
     conversionRate,
     teamSize: teamMembers.length,
     averageResponseTime: 2.5,
-    topPerformer: teamMembers.length > 0 ? teamMembers[0].name : 'N/A',
+    topPerformer: teamMembers.length > 0 ? teamMembers[0]?.name || 'N/A' : 'N/A',
   };
 }
 

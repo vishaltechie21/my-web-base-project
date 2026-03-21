@@ -1132,7 +1132,7 @@ export class FacebookLeadAdsWebhook {
 
     // Extract field data from Facebook lead
     const fieldData = leadData.field_data || [];
-    const fields: Record<string, string> = ;
+    const fields: Record<string, string> = {};
 
     fieldData.forEach((field: FacebookLeadField) => {
       if (field.values && field.values.length > 0) {

@@ -130,7 +130,7 @@ function getEnvVar(name: string): string {
 export function generateEmailTemplate(templateName: string, data: Record<string, unknown>): string {
   const config: TemplateConfig = (TEMPLATE_CONFIGS[templateName] ?? TEMPLATE_CONFIGS.default) as TemplateConfig;
   const baseUrl = getEnvVar('APP_URL');
-  const metadata = (data.metadata as Record<string, unknown>) || ;
+  const metadata = (data.metadata as Record<string, unknown>) || {};
   const hasMetadata = Object.keys(metadata).length > 0;
 
   let metadataSection = '';
