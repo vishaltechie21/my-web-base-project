@@ -147,7 +147,7 @@ export default function ManagerDashboard() {
         />
       </div>
 
-      {/* Widgets Section */}
+      
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
         <UpcomingBirthdaysWidget
           days={30}
@@ -160,7 +160,7 @@ export default function ManagerDashboard() {
         <AttendanceSummaryWidget userIds={teamMembers.map((m) => m.id)} />
       </div>
 
-      {/* Team Members Section */}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -231,5 +231,4 @@ export default function ManagerDashboard() {
     </div>
   )
 }
-
 

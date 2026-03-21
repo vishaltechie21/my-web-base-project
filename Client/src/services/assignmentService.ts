@@ -83,7 +83,6 @@ export class AssignmentService {
         return null;
       }
 
-
       // Route to appropriate assignment algorithm
       let assignedAgentId: string | null = null;
       switch (assignmentMethod) {
@@ -273,7 +272,7 @@ export class AssignmentService {
   }
 
   private static escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return value.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
   }
 
   private static wordBoundaryMatch(value: string, text: string): boolean {
@@ -330,8 +329,11 @@ export class AssignmentService {
         return await this.assignRoundRobin(agents, ruleId);
       }
 
-
       const leadParts = this.buildLeadLocationParts(lead);
+<<<<<<< HEAD
+=======
+      const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
+>>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
 
       if (!leadParts.city && !leadParts.street && !leadParts.state) {
         return await this.assignRoundRobin(agents, ruleId);
@@ -341,7 +343,6 @@ export class AssignmentService {
         const agentParts = this.buildAgentLocationParts(agent);
         return this.locationMatches(leadParts, agentParts);
       });
-
 
       if (matchingAgents.length === 0) {
         return null;

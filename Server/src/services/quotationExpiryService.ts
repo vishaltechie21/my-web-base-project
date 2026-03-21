@@ -519,7 +519,7 @@ export class QuotationExpiryService {
         primary_plot_id?: string | null;
         deal_stage?: string;
         deal_value?: number | null;
-      } = {};
+      } = ;
 
       // Always update plot_ids, plot_id, and primary_plot_id when units are released
       if (releasedUnitIds.length > 0) {
@@ -589,7 +589,6 @@ export class QuotationExpiryService {
         alreadySoldUnits,
         alreadyReleasedUnits
       );
-
 
       return { processed: true, releasedUnits };
     } catch (error) {
@@ -734,7 +733,6 @@ export class QuotationExpiryService {
     if (this.isRunning) {
       return;
     }
-
 
     // Schedule job to run every hour at minute 0 (e.g., 1:00, 2:00, 3:00)
     this.cronJob = schedule('0 * * * *', async () => {

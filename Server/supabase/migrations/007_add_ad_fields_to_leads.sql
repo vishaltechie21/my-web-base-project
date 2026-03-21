@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS public.ad_accounts (
   platform text NOT NULL, -- 'google_ads', 'meta_ads', 'linkedin_ads', 'twitter_ads', etc.
   account_id text NOT NULL, -- Platform's account ID (e.g., Google Ads Customer ID, Meta Ad Account ID)
   account_name text NOT NULL, -- Display name of the ad account
-  platform_data jsonb DEFAULT '{}', -- Platform-specific data stored as JSON
+  platform_data jsonb DEFAULT '', -- Platform-specific data stored as JSON
   refresh_token text NOT NULL, -- OAuth2 refresh token for API access
   access_token text, -- OAuth2 access token (temporary)
   token_expires_at timestamptz, -- When the access token expires

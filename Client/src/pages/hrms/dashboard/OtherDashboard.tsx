@@ -123,7 +123,6 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
     return () => { isMounted = false }
   }, [profile, isManager])
 
-
   // Helper to get configuration based on profile type & role
   const getConfig = () => {
     // 1. Role-based overrides
@@ -257,7 +256,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6 space-y-8 animate-fade-in-up">
-      {/* Header */}
+      
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center">
           <div className={`w-14 h-14 ${config.theme === 'indigo' ? 'bg-indigo-600' : config.theme === 'amber' ? 'bg-amber-600' : config.theme === 'emerald' ? 'bg-emerald-600' : 'bg-primary'} rounded-2xl flex items-center justify-center mr-5 shadow-lg shadow-primary/20`}>
@@ -278,9 +277,9 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         </div>
       </div>
 
-      {/* KPI Stats Strip */}
+      
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Work Hours Card */}
+        
         <div
           onClick={() => navigate('/hrms/attendance')}
           className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
@@ -302,7 +301,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           </p>
         </div>
 
-        {/* Leave Balance Card */}
+        
         <div
           onClick={() => navigate('/hrms/leaves')}
           className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
@@ -322,7 +321,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           <p className="text-xs text-neutral-500 mt-2">Available Balance</p>
         </div>
 
-        {/* Pending Tasks / Team Stats Card */}
+        
         {isManager && managerStats ? (
           <div
             onClick={() => navigate('/hrms/employees')}
@@ -360,7 +359,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           </div>
         )}
 
-        {/* KPI Score Card */}
+        
         <div
           onClick={() => navigate('/hrms/performance')}
           className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
@@ -381,12 +380,12 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         </div>
       </div>
 
-      {/* Main Layout Split */}
+      
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {/* Left Column (Main Feed - 2/3 width) */}
+        
         <div className="md:col-span-2 space-y-8">
 
-          {/* Manager Specific: Team Overview */}
+          
           {isManager && managerStats && (
             <div className="grid grid-cols-2 gap-6">
               <div className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 text-center hover:shadow-xl transition-shadow cursor-pointer" onClick={() => navigate('/hrms/employees')}>
@@ -402,7 +401,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           )}
 
-          {/* Notice Board */}
+          
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 flex items-center text-lg">
@@ -415,7 +414,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           </div>
 
-          {/* Recent Resources / Documents */}
+          
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 flex items-center text-lg">
@@ -461,9 +460,9 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           </div>
         </div>
 
-        {/* Right Column (Sidebar - 1/3 width) */}
+        
         <div className="space-y-8">
-          {/* Quick Actions */}
+          
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 text-lg">Quick Actions</h3>
@@ -485,7 +484,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           </div>
 
-          {/* Birthdays Widget */}
+          
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 text-lg">Upcoming Birthdays</h3>
@@ -498,7 +497,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           </div>
 
-          {/* Support / Help Card */}
+          
           <div className="bg-gradient-to-br from-neutral-800 to-neutral-900 rounded-lg shadow-lg p-8 text-white text-center relative overflow-hidden group">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-10 -mt-10 blur-2xl group-hover:bg-white/10 transition-colors duration-500"></div>
 

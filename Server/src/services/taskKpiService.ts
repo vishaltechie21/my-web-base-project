@@ -278,7 +278,7 @@ export class TaskKpiService {
   }
 
   private static mapKpiRecordToResult(record: Record<string, unknown>): EmployeeKpiResult {
-    const metadata = record.notes ? JSON.parse(record.notes as string) : {};
+    const metadata = record.notes ? JSON.parse(record.notes as string) : ;
     const [periodType, periodValue] = (record.period as string).split(':');
 
     return {
@@ -616,5 +616,4 @@ export class TaskKpiService {
     return weekNum;
   }
 }
-
 

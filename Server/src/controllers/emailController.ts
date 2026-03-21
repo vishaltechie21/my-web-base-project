@@ -84,7 +84,7 @@ export class EmailController {
       const response = await emailService.sendTemplateEmail(
         to,
         subject,
-        templateData || {},
+        templateData || ,
         templateName
       );
 

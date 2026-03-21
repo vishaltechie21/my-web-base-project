@@ -8,7 +8,7 @@ import type {
 } from '../types/hrms'
 
 export class PayrollService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) 
 
   /**
    * Configure payroll integration
@@ -43,7 +43,7 @@ export class PayrollService {
             api_secret: config.api_secret,
             sync_frequency: config.sync_frequency,
             sync_enabled: config.sync_enabled,
-            metadata: config.metadata || {}
+            metadata: config.metadata || 
           })
           .eq('id', existing.id)
           .select()
@@ -67,7 +67,7 @@ export class PayrollService {
             api_secret: config.api_secret,
             sync_frequency: config.sync_frequency,
             sync_enabled: config.sync_enabled,
-            metadata: config.metadata || {}
+            metadata: config.metadata || 
           })
           .select()
           .single()

@@ -30,4 +30,3 @@ export const isDealValueWithinLimit = (value: string): boolean => {
 
 export const DEAL_VALUE_DIGIT_LIMIT = MAX_DEAL_VALUE_DIGITS
 
-

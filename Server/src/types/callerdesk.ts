@@ -135,7 +135,6 @@ export interface CallRoutingRequest {
   callerNumber: string;
 }
 
-
 export interface CallRoutingResponse {
   success: boolean;
   agentId: string | null;

@@ -32,7 +32,6 @@ router.post('/process', async (req, res) => {
       return;
     }
 
-
     // Check if push notification should be sent
     const shouldSendPush = notification.channels && 
                           notification.channels.includes('push') && 
@@ -65,9 +64,8 @@ router.post('/process', async (req, res) => {
           const result = await sendFCMNotification([userData.fcm_token], {
             title: notification.title,
             body: notification.body,
-            data: notification.metadata || {}
+            data: notification.metadata || 
           });
-
 
           pushResult = { 
             success: result.successCount > 0, 
@@ -90,7 +88,6 @@ router.post('/process', async (req, res) => {
           .select('email, name')
           .eq('id', notification.user_id)
           .single();
-
 
         if (userError || !userData?.email) {
           emailResult = { success: false, message: 'No email found for user' };

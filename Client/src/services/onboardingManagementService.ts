@@ -220,7 +220,7 @@ export class OnboardingManagementService {
       }
 
       // Initialize progress object
-      const progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }> = {}
+      const progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }> = 
       const checklistItems = defaultChecklist.items as ChecklistItem[]
       checklistItems.forEach((item: ChecklistItem) => {
         progress[item.id] = { completed: false }

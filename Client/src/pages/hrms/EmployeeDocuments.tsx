@@ -357,7 +357,7 @@ export default function EmployeeDocuments() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Filter Sidebar */}
+      
       {showFilters && (
         <div
           className={`${!isFilterHovered ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -378,10 +378,10 @@ export default function EmployeeDocuments() {
         </div>
       )}
 
-      {/* Main Content */}
+      
       <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
-          {/* Header */}
+          
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
@@ -394,9 +394,9 @@ export default function EmployeeDocuments() {
                 </div>
               </div>
 
-              {/* Action buttons */}
+              
               <div className="flex items-center gap-3">
-                {/* Filter Toggle Button */}
+                
                 <button
                   data-filter-toggle="true"
                   onClick={(e) => {
@@ -418,7 +418,7 @@ export default function EmployeeDocuments() {
                   )}
                 </button>
 
-                {/* Upload Button - Show if user can upload */}
+                
                 {canUpload && (
                   <button
                     onClick={() => setShowUploadForm(true)}
@@ -432,7 +432,7 @@ export default function EmployeeDocuments() {
             </div>
           </div>
 
-          {/* Active Filters Indicator */}
+          
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -442,9 +442,9 @@ export default function EmployeeDocuments() {
             />
           )}
 
-          {/* Stat Cards */}
+          
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-            {/* Total Documents Card */}
+            
             <button
               type="button"
               onClick={(e) => {
@@ -468,7 +468,7 @@ export default function EmployeeDocuments() {
               </div>
             </button>
 
-            {/* Offer Letters Card */}
+            
             <button
               type="button"
               onClick={(e) => {
@@ -492,7 +492,7 @@ export default function EmployeeDocuments() {
               </div>
             </button>
 
-            {/* ID Proofs Card */}
+            
             <button
               type="button"
               onClick={(e) => {
@@ -516,7 +516,7 @@ export default function EmployeeDocuments() {
               </div>
             </button>
 
-            {/* Policies Card */}
+            
             <button
               type="button"
               onClick={(e) => {
@@ -540,7 +540,7 @@ export default function EmployeeDocuments() {
               </div>
             </button>
 
-            {/* Others Card */}
+            
             <button
               type="button"
               onClick={(e) => {
@@ -565,7 +565,7 @@ export default function EmployeeDocuments() {
             </button>
           </div>
 
-          {/* Documents Swipeable Container */}
+          
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
@@ -614,7 +614,7 @@ export default function EmployeeDocuments() {
                         <div className="border border-neutral-200 rounded-lg p-6 hover:shadow-md transition-shadow bg-white max-w-2xl mx-auto">
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex items-center flex-1">
-                              {/* Show image preview if available, otherwise show icon */}
+                              
                               {getDocumentPreviewUrl(doc) && doc.mime_type.startsWith('image/') ? (
                                 <div className="w-16 h-16 rounded-lg overflow-hidden mr-3 flex-shrink-0 border border-neutral-200">
                                   <img
@@ -688,7 +688,7 @@ export default function EmployeeDocuments() {
                   })}
                 </div>
 
-                {/* Navigation Buttons */}
+                
                 {filteredDocuments.length > 1 && (
                   <div className="flex items-center justify-center gap-4 mt-6">
                     <button
@@ -700,7 +700,7 @@ export default function EmployeeDocuments() {
                       Previous
                     </button>
 
-                    {/* Pagination Dots */}
+                    
                     <div className="flex items-center gap-2">
                       {filteredDocuments.map((_, index) => (
                         <button
@@ -729,7 +729,7 @@ export default function EmployeeDocuments() {
         </div>
       </div>
 
-      {/* Upload Form Modal */}
+      
       {showUploadForm && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"

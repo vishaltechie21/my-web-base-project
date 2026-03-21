@@ -92,7 +92,7 @@ export default function TataTelePage() {
                     ...parsed,
                     dateRange: {
                         ...defaultFilters.dateRange,
-                        ...(parsed.dateRange || {})
+                        ...(parsed.dateRange || )
                     }
                 };
             } catch (e) {
@@ -701,7 +701,7 @@ export default function TataTelePage() {
 
     return (
         <div className="flex w-full h-full min-h-0 overflow-hidden">
-            {/* Filter Slider (Drawer-like behavior) */}
+            
             <div
                 className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
                 onMouseEnter={() => setIsFilterHovered(true)}
@@ -731,7 +731,7 @@ export default function TataTelePage() {
                         </div>
                     )}
 
-                    {/* Header */}
+                    
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
                         <div className="flex items-center">
                             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -785,7 +785,7 @@ export default function TataTelePage() {
                         </div>
                     </div>
 
-                    {/* Results Summary */}
+                    
                     {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
                         <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -804,7 +804,7 @@ export default function TataTelePage() {
                                         </div>
                                     </div>
 
-                                    {/* Detailed Filter Information */}
+                                    
                                     {activeFilterDetails.length > 0 && (
                                         <div className="ml-11 mt-2 space-y-2">
                                             {activeFilterDetails.map((filter, index) => (
@@ -884,7 +884,7 @@ export default function TataTelePage() {
                         </div>
                     )}
 
-                    {/* Status Tabs */}
+                    
                     <div className="mb-4">
                         <div className="border-b border-neutral-200">
                             <nav className="-mb-px flex space-x-8" aria-label="Tabs">
@@ -931,7 +931,7 @@ export default function TataTelePage() {
                         </div>
                     </div>
 
-                    {/* Stats Card */}
+                    
                     <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
                         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                             <div className="flex items-center">
@@ -951,7 +951,7 @@ export default function TataTelePage() {
                     </div>
 
                     <div className="grid grid-cols-1 gap-8">
-                        {/* Calls List */}
+                        
                         <div className="relative">
                             {tableLoading && (
                                 <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
@@ -1154,7 +1154,7 @@ export default function TataTelePage() {
                                     </div>
                                 )}
 
-                                {/* Pagination Controls */}
+                                
                                 {totalCallsCount > 0 && (
                                     <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
                                         <div className="flex items-center justify-between">

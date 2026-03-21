@@ -275,7 +275,7 @@ export default function DealQualifiedModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -286,9 +286,9 @@ export default function DealQualifiedModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4 border border-neutral-200">
-        {/* Header */}
+        
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <h2 className="text-2xl font-semibold text-neutral-800">Qualify Deal - Select Project</h2>
           <button
@@ -299,7 +299,7 @@ export default function DealQualifiedModal({
           </button>
         </div>
 
-        {/* Content */}
+        
         <div className="p-6 space-y-6">
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -336,7 +336,7 @@ export default function DealQualifiedModal({
             <p className="mt-1 text-xs text-neutral-500">Select the project this lead is qualified for</p>
           </div>
 
-          {/* Stage Display (Read-only) */}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Stage
@@ -353,7 +353,7 @@ export default function DealQualifiedModal({
           </div>
         </div>
 
-        {/* Footer */}
+        
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
           <button
             onClick={handleCancel}

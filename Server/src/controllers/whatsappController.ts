@@ -2,7 +2,6 @@ import { Request, Response } from 'express';
 import { whatsappService } from '../services/whatsappService.js';
 import { supabase } from '../config/database.js';
 
-
 export class WhatsAppController {
 
   // send message to the receipient whatsapp number
@@ -36,7 +35,6 @@ export class WhatsAppController {
         message
       );
 
-
       // Save to database and log to timeline
       try {
         // Find lead for timeline logging
@@ -56,7 +54,7 @@ export class WhatsAppController {
           .eq('phone_number', validatedPhoneNumber)
           .single();
 
-        const existingMetadata = existingData?.metadata || {};
+        const existingMetadata = existingData?.metadata || ;
         const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
 
         // Append new outgoing message
@@ -128,7 +126,6 @@ export class WhatsAppController {
         }
       });
 
-
     } catch (error: unknown) {
       console.error('❌ Error in sendMessage:', error);
       res.status(500).json({
@@ -171,7 +168,6 @@ export class WhatsAppController {
         templateParams
       );
 
-
       // Save to database and log to timeline
       try {
         // Find lead for timeline logging
@@ -191,7 +187,7 @@ export class WhatsAppController {
           .eq('phone_number', validatedPhoneNumber)
           .single();
 
-        const existingMetadata = existingData?.metadata || {};
+        const existingMetadata = existingData?.metadata || ;
         const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
 
         // Append new outgoing template message
@@ -269,7 +265,6 @@ export class WhatsAppController {
           templateParams: templateParams
         }
       });
-
 
     } catch (error: unknown) {
       console.error('❌ Error in sendTemplateMessage:', error);
@@ -429,6 +424,5 @@ export class WhatsAppController {
     }
   }
 }
-
 
 export const whatsappController = new WhatsAppController();

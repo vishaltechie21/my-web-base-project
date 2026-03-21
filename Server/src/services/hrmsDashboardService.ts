@@ -165,7 +165,6 @@ export class HrmsDashboardService {
       return [];
     }
 
-
     // Filter to only include active employees (status='active' or status is NULL/undefined)
     // Match the logic from Employees page: !emp.status || emp.status === 'active'
     const activeEmployees = data

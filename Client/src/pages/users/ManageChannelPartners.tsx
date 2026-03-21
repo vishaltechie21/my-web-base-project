@@ -55,10 +55,10 @@ export default function ManageChannelPartners() {
   const [error, setError] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [expandedPartnerId, setExpandedPartnerId] = useState<string | null>(null)
-  const [partnerAgents, setPartnerAgents] = useState<Record<string, AgentUser[]>>({})
+  const [partnerAgents, setPartnerAgents] = useState<Record<string, AgentUser[]>>()
   const [partnerAgentsLoadingId, setPartnerAgentsLoadingId] = useState<string | null>(null)
-  const [partnerAgentsErrors, setPartnerAgentsErrors] = useState<Record<string, string | null>>({})
-  const [partnerAgentCounts, setPartnerAgentCounts] = useState<Record<string, number>>({})
+  const [partnerAgentsErrors, setPartnerAgentsErrors] = useState<Record<string, string | null>>()
+  const [partnerAgentCounts, setPartnerAgentCounts] = useState<Record<string, number>>()
   const [selectedUser, setSelectedUser] = useState<ChannelPartnerUser | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [showZohoFilters, setShowZohoFilters] = useState(false)
@@ -70,7 +70,7 @@ export default function ManageChannelPartners() {
     const partnerIds = partnersList.map((partner) => partner.id)
 
     if (partnerIds.length === 0) {
-      setPartnerAgentCounts({})
+      setPartnerAgentCounts()
       return
     }
 
@@ -90,7 +90,7 @@ export default function ManageChannelPartners() {
         if (!parentId) return acc
         acc[parentId] = (acc[parentId] || 0) + 1
         return acc
-      }, {})
+      }, )
 
       partnerIds.forEach((partnerId) => {
         if (counts[partnerId] === undefined) {

@@ -170,7 +170,7 @@ export default function FeedbackDetail() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] bg-gray-50">
-      {/* Header */}
+      
       <div className="bg-white shadow-sm border-b px-6 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 z-10">
         <div className="flex items-center gap-4">
           <button

@@ -67,7 +67,7 @@ export default function MyOnboardingStatus() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Header */}
+      
       <div className="mb-8 flex items-center">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
           <i className="fas fa-user-check text-white text-xl"></i>
@@ -78,7 +78,7 @@ export default function MyOnboardingStatus() {
         </div>
       </div>
 
-      {/* Status Card */}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-neutral-900">Current Status</h2>
@@ -102,7 +102,7 @@ export default function MyOnboardingStatus() {
         </div>
       </div>
 
-      {/* Checklist Items */}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
           <i className="fas fa-tasks w-5 h-5 mr-2 text-neutral-600"></i>

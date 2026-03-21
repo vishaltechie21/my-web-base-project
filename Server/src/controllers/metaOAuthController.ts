@@ -85,7 +85,6 @@ export class MetaOAuthController {
                 return;
             }
 
-
             // Exchange code for User Access Token
             const tokenResponse = await axios.get(`${MetaOAuthController.FB_BASE_URL}/${MetaOAuthController.FB_API_VERSION}/oauth/access_token`, {
                 params: {
@@ -106,7 +105,7 @@ export class MetaOAuthController {
                         access_token: `${MetaOAuthController.CLIENT_ID}|${MetaOAuthController.CLIENT_SECRET}` // App Access Token
                     }
                 });
-                const debugData = debugResponse.data?.data || {};
+                const debugData = debugResponse.data?.data || ;
                 const tokenScopes: string[] = debugData.scopes || [];
 
                 const missingScopes = MetaOAuthController.REQUIRED_SCOPES.filter((scope) => !tokenScopes.includes(scope));
@@ -249,7 +248,6 @@ export class MetaOAuthController {
             });
         }
     }
-
 
     /**
      * Verify token permissions (optional helper)

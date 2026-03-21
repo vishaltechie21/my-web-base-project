@@ -14,7 +14,6 @@ export class GoogleAdsController {
         return;
       }
 
-
       // Fetch Google Ads accounts
       const accounts = await GoogleAdsAPI.getAccounts(accessToken);
 
@@ -22,7 +21,6 @@ export class GoogleAdsController {
         res.status(404).json({ error: 'No Google Ads accounts found' });
         return;
       }
-
 
       // If only one account, auto-select it
       // If multiple accounts, return all for user selection
@@ -113,7 +111,6 @@ export class GoogleAdsController {
             res.status(400).json({ error: `Selected account ${selectedCustomerId} not found in available accounts` });
             return;
           }
-
 
           // Check if account already exists
           const { data: existingAccount } = await supabase
@@ -214,7 +211,6 @@ export class GoogleAdsController {
         res.status(400).json({ error: 'Access token and customer ID are required' });
         return;
       }
-
 
       // Fetch leads from Google Ads API
       const leads = await GoogleAdsAPI.getLeads(accessToken, customerId, startDate, endDate);

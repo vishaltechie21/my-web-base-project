@@ -64,7 +64,7 @@ export default function GoogleAdsDashboard() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center">
           <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -77,7 +77,7 @@ export default function GoogleAdsDashboard() {
             </p>
           </div>
         </div>
-        {/* Sync Indicator */}
+        
         <div>
           <GoogleAdsSyncIndicator
             lastSyncedAt={lastSynced}
@@ -87,7 +87,7 @@ export default function GoogleAdsDashboard() {
         </div>
       </div>
 
-      {/* Metric Cards */}
+      
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <GoogleAdsMetricCard
           title="Total Impressions"
@@ -115,30 +115,9 @@ export default function GoogleAdsDashboard() {
         />
       </div>
 
-      {/* Commented out money-related cards 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
-        <GoogleAdsMetricCard
-          title="Total Cost"
-          value={GoogleAdsManagementService.formatCurrency(totalCostMicros, account.currencyCode)}
-          icon="fas fa-dollar-sign"
-          to="/google-ads/campaigns"
-        />
-        <GoogleAdsMetricCard
-          title="Average CPC"
-          value={GoogleAdsManagementService.formatCurrency(avgCPC, account.currencyCode)}
-          icon="fas fa-hand-pointer"
-          to="/google-ads/campaigns"
-        />
-        <GoogleAdsMetricCard
-          title="Conversion Value"
-          value={GoogleAdsManagementService.formatCurrency(totalConversionsValue * 1000000, account.currencyCode)}
-          icon="fas fa-chart-line"
-          to="/google-ads/campaigns"
-        />
-      </div>
-      */}
+      
 
-      {/* Campaign Status Breakdown */}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
         <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
           <i className="fas fa-chart-pie w-5 h-5 mr-2 text-neutral-600"></i>
@@ -185,7 +164,7 @@ export default function GoogleAdsDashboard() {
         </div>
       </div>
 
-      {/* Top Performing Campaigns */}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
           <i className="fas fa-star w-5 h-5 mr-2 text-neutral-600"></i>

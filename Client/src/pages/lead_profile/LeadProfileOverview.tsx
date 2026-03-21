@@ -802,7 +802,6 @@ export default function LeadProfileOverview({
                     </div>
                 )}
 
-
                 {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.website || lead.web_page || lead.created_at) && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
@@ -1071,8 +1070,6 @@ export default function LeadProfileOverview({
         </div>
     )
 }
-
-
 
 type LeadProfileOverviewProps = {
     lead: LeadRow

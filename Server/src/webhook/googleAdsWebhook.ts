@@ -26,7 +26,6 @@ export class GoogleAdsWebhook {
         return;
       }
 
-
       // Process the webhook with organization context
       const payload: GoogleAdsWebhookPayload = req.body;
       

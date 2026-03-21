@@ -3,7 +3,7 @@ import type { CrmUserProfile } from '../types/user'
 import type { Holiday, CreateHolidayData } from '../types/hrms'
 
 export class HolidayService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) 
 
   /**
    * Get holidays for an organization

@@ -267,7 +267,7 @@ export default function CreateSampleFilePage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-      {/* Page Header */}
+      
       <div className="mb-8">
         <div className="flex items-center mb-2">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -280,10 +280,10 @@ export default function CreateSampleFilePage() {
         </div>
       </div>
 
-      {/* Main Content */}
+      
       <form id="sample-file-form" onSubmit={handleSubmit}>
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
-          {/* Format Name Section */}
+          
           <div className="mb-8">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
               <i className="fas fa-tag w-5 h-5 mr-2 text-neutral-600"></i>
@@ -318,7 +318,7 @@ export default function CreateSampleFilePage() {
             </div>
           </div>
 
-          {/* Available Columns Section */}
+          
           <div className="mb-8">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
               <i className="fas fa-list w-5 h-5 mr-2 text-neutral-600"></i>
@@ -355,7 +355,7 @@ export default function CreateSampleFilePage() {
             </div>
           </div>
 
-          {/* Selected Columns Preview */}
+          
           <div className="mb-8">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
               <i className="fas fa-table w-5 h-5 mr-2 text-neutral-600"></i>
@@ -413,7 +413,7 @@ export default function CreateSampleFilePage() {
                     <tr>
                       {selectedHeaders.map((_, index) => (
                         <td key={index} className="px-4 py-3 text-sm text-neutral-600 border-b border-neutral-200">
-                          {/* Empty cell for preview */}
+                          
                         </td>
                       ))}
                     </tr>
@@ -426,7 +426,7 @@ export default function CreateSampleFilePage() {
             </p>
           </div>
 
-          {/* Action Buttons */}
+          
           <div className="flex justify-end gap-4 pt-6 border-t border-neutral-200">
             <button
               type="button"
@@ -445,7 +445,7 @@ export default function CreateSampleFilePage() {
           </div>
         </div>
       </form>
-       {/* Validation Guidelines Section */}
+       
        <div className="mb-8">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
               <i className="fas fa-info-circle w-5 h-5 mr-2 text-neutral-600"></i>

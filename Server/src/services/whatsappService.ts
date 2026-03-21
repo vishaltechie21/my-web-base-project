@@ -44,7 +44,6 @@ export class WhatsAppService {
         throw new Error('WhatsApp credentials not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.');
       }
 
-
       const response = await axios.post<WhatsAppResponse>(
         this.baseUrl,
         {
@@ -123,7 +122,6 @@ export class WhatsAppService {
         throw new Error('WhatsApp Business credentials not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID environment variables.');
       }
 
-
       const response = await axios.get<JsonObject>(
         `${this.businessApiUrl}/${this.businessAccountId}`,
         {
@@ -160,7 +158,6 @@ export class WhatsAppService {
         throw new Error('WhatsApp Business credentials not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID environment variables.');
       }
 
-
       const response = await axios.get<JsonObject>(
         `${this.businessApiUrl}/${this.businessAccountId}/message_templates`,
         {
@@ -196,7 +193,6 @@ export class WhatsAppService {
       if (!this.accessToken || !this.businessAccountId) {
         throw new Error('WhatsApp Business credentials not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID environment variables.');
       }
-
 
       const response = await axios.get<JsonObject>(
         `${this.businessApiUrl}/${this.businessAccountId}/phone_numbers`,
@@ -254,7 +250,6 @@ export class WhatsAppService {
         }
       };
 
-
       const response = await axios.post<WhatsAppResponse>(
         this.baseUrl,
         {
@@ -292,7 +287,6 @@ export class WhatsAppService {
   isBusinessApiConfigured(): boolean {
     return !!(this.accessToken && this.businessAccountId);
   }
-
 
 }
 

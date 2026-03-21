@@ -21,8 +21,6 @@ export default function CallOverlay() {
         return () => clearInterval(interval);
     }, [callStatus, currentCall]);
 
-
-
     if ((!currentCall && callStatus === 'idle')) {
         return null;
     }
@@ -59,7 +57,7 @@ export default function CallOverlay() {
         <div className="fixed bottom-8 right-8 z-[9999] animate-in slide-in-from-bottom-10 fade-in duration-300">
             <div className="bg-white rounded-3xl shadow-2xl border border-neutral-100 p-6 w-[400px] flex items-center gap-6 relative overflow-hidden group hover:shadow-3xl transition-all">
 
-                {/* Status Indicator / Avatar Placeholder */}
+                
                 <div className={`w-20 h-20 rounded-full flex items-center justify-center shadow-inner ${getStatusColor()} transition-colors duration-500 shrink-0`}>
                     <i className={`fas ${callStatus === 'dialing' ? 'fa-spinner fa-spin' :
                         callStatus === 'ringing' ? 'fa-phone-volume animate-bounce' :
@@ -69,7 +67,7 @@ export default function CallOverlay() {
                         } text-3xl`}></i>
                 </div>
 
-                {/* Content */}
+                
                 <div className="flex-1 min-w-0 flex flex-col gap-2">
                     <h4 className="font-bold text-neutral-800 truncate text-2xl leading-tight">
                         {currentCall?.leadName || 'Unknown Lead'}
@@ -89,7 +87,7 @@ export default function CallOverlay() {
                     </div>
                 </div>
 
-                {/* Action Button (Hangup/Close) */}
+                
                 <button
                     onClick={endCall}
                     className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-error hover:text-white text-neutral-400 transition-colors flex items-center justify-center absolute top-4 right-4 opacity-0 group-hover:opacity-100"
@@ -98,7 +96,7 @@ export default function CallOverlay() {
                     <i className="fas fa-times text-sm"></i>
                 </button>
 
-                {/* Background decorative pulse for ringing */}
+                
                 {callStatus === 'ringing' && (
                     <div className="absolute inset-0 bg-warning/5 animate-pulse pointer-events-none"></div>
                 )}

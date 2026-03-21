@@ -51,10 +51,10 @@ export default function EditProject() {
     number_of_plots?: number
     grid_rows?: number
     grid_cols?: number
-  }>>({})
-  const [blockErrors, setBlockErrors] = useState<Record<string, string>>({})
+  }>>()
+  const [blockErrors, setBlockErrors] = useState<Record<string, string>>()
   const [blockSectionError, setBlockSectionError] = useState<string | null>(null)
-  const [errors, setErrors] = useState<Partial<Record<keyof UpdateProjectData, string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<keyof UpdateProjectData, string>>>()
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
@@ -80,7 +80,7 @@ export default function EditProject() {
   const [showBlockForm, setShowBlockForm] = useState(false)
 
   // State for block form validation errors
-  const [blockFormErrors, setBlockFormErrors] = useState<Partial<Record<keyof CreateBlockData, string>>>({})
+  const [blockFormErrors, setBlockFormErrors] = useState<Partial<Record<keyof CreateBlockData, string>>>()
 
   // State for unit distribution modal
   const [showDistributionModal, setShowDistributionModal] = useState(false)
@@ -122,8 +122,8 @@ export default function EditProject() {
       })
       setLogoPreview(projectData.logo_url || null)
       setBlocks(projectData.blocks || [])
-      setBlockEdits({})
-      setBlockErrors({})
+      setBlockEdits()
+      setBlockErrors()
       setBlockSectionError(null)
       setFormSubmitted(false)
       setHasFormChanges(false)
@@ -139,7 +139,7 @@ export default function EditProject() {
         plot_number_series_start: ''
       })
       setShowBlockForm(false)
-      setBlockFormErrors({})
+      setBlockFormErrors()
 
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch project'
@@ -221,7 +221,7 @@ export default function EditProject() {
       grid_cols: 0,
       plot_number_series_start: ''
     })
-    setBlockFormErrors({})
+    setBlockFormErrors()
   }
 
   /**
@@ -278,7 +278,7 @@ export default function EditProject() {
    * Validate block form data
    */
   const validateBlockForm = (): boolean => {
-    const newErrors: Partial<Record<keyof CreateBlockData, string>> = {}
+    const newErrors: Partial<Record<keyof CreateBlockData, string>> = 
 
     // Validate block name
     const blockNameError = validateBlockName(blockForm.name)
@@ -322,7 +322,7 @@ export default function EditProject() {
     // Check uniqueness against both existing blocks (including edits) and new blocks
     const allBlockNames = [
       ...blocks.map(b => {
-        const edits = blockEdits[b.id] || {}
+        const edits = blockEdits[b.id] || 
         return (edits.name ?? b.name).toLowerCase()
       }),
       ...newBlocks.map(b => b.name.toLowerCase())
@@ -337,7 +337,7 @@ export default function EditProject() {
       setBlockSectionError('Enter the total number of units before adding sections')
     } else {
       const existingBlockPlots = blocks.reduce((sum, block) => {
-        const edits = blockEdits[block.id] || {}
+        const edits = blockEdits[block.id] || 
         return sum + (edits.number_of_plots ?? block.number_of_plots)
       }, 0)
       const newBlockPlots = newBlocks.reduce((sum, block) => sum + block.number_of_plots, 0)
@@ -440,7 +440,6 @@ export default function EditProject() {
     // Effect hook will re-validate and likely clear it
   }
 
-
   /**
    * Validate block totals in real-time
    */
@@ -453,7 +452,7 @@ export default function EditProject() {
 
       // Calculate total from existing blocks (with edits)
       blocks.forEach(block => {
-        const edits = blockEdits[block.id] || {}
+        const edits = blockEdits[block.id] || 
         const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
         totalBlockPlots += blockPlots
       })
@@ -550,7 +549,7 @@ export default function EditProject() {
 
     const projectTotalPlots = formData.number_of_plots ?? project?.number_of_plots ?? 0
     const existingBlockPlots = blocks.reduce((sum, block) => {
-      const edits = blockEdits[block.id] || {}
+      const edits = blockEdits[block.id] || 
       return sum + (edits.number_of_plots ?? block.number_of_plots)
     }, 0)
     const newBlockPlots = updatedNewBlocks.reduce((sum, block) => sum + block.number_of_plots, 0)
@@ -562,7 +561,6 @@ export default function EditProject() {
       setBlockSectionError(null)
     }
   }
-
 
   const updateField = (field: keyof UpdateProjectData, value: string | number | null) => {
     let sanitizedValue: string | number | null = value
@@ -652,7 +650,7 @@ export default function EditProject() {
   }
 
   const validateForm = (): boolean => {
-    const newErrors: Partial<Record<keyof UpdateProjectData, string>> = {}
+    const newErrors: Partial<Record<keyof UpdateProjectData, string>> = 
 
     // Validate project name
     if (formData.name !== undefined) {
@@ -686,12 +684,12 @@ export default function EditProject() {
     const hasBlocks = blocks.length > 0
     const hasNewBlocks = newBlocks.length > 0
     if (hasBlocks || hasNewBlocks) {
-      const newBlockErrors: Record<string, string> = {}
+      const newBlockErrors: Record<string, string> = 
       let totalBlockPlots = 0
 
       // Validate existing blocks
       blocks.forEach(block => {
-        const edits = blockEdits[block.id] || {}
+        const edits = blockEdits[block.id] || 
         const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
         const blockRows = edits.grid_rows !== undefined ? edits.grid_rows : block.grid_rows
         const blockCols = edits.grid_cols !== undefined ? edits.grid_cols : block.grid_cols
@@ -842,7 +840,7 @@ export default function EditProject() {
               edits.grid_cols !== undefined
             )
           ) {
-            const updateData: UpdateBlockData = {}
+            const updateData: UpdateBlockData = 
             if (edits.name !== undefined) {
               updateData.name = edits.name.trim()
             }
@@ -1040,7 +1038,7 @@ export default function EditProject() {
 
     // Update State
     setBlockEdits(prev => {
-      const prevEdits = prev[block.id] ?? {}
+      const prevEdits = prev[block.id] ?? 
 
       let updatedEdits = {
         ...prevEdits,
@@ -1148,10 +1146,10 @@ export default function EditProject() {
         })
         setBlocks(project.blocks || [])
       }
-      setBlockEdits({})
-      setBlockErrors({})
+      setBlockEdits()
+      setBlockErrors()
       setBlockSectionError(null)
-      setErrors({})
+      setErrors()
       setFormSubmitted(false)
       setHasFormChanges(false)
       setGuardFormOpen(false)
@@ -1167,7 +1165,7 @@ export default function EditProject() {
         plot_number_series_start: ''
       })
       setShowBlockForm(false)
-      setBlockFormErrors({})
+      setBlockFormErrors()
       const targetPath = typeof to === 'string' ? to : (id ? `/projects/${id}` : '/projects')
       navigate(targetPath, options)
       return false
@@ -1214,7 +1212,7 @@ export default function EditProject() {
   return (
     <div className="bg-neutral-50">
       <div className="mx-auto w-full max-w-7xl">
-        {/* Header */}
+        
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center">
@@ -1240,7 +1238,7 @@ export default function EditProject() {
             </div>
           </div>
 
-          {/* Plot Distribution Indicator */}
+          
           {project && project.plots && project.plots.length > 0 && (
             <div className="mt-4">
               <PlotDistributionIndicator
@@ -1277,7 +1275,7 @@ export default function EditProject() {
 
             <div className="px-8 py-6">
               <div className="space-y-6">
-                {/* Logo Upload Section */}
+                
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-3">
                     Project Logo
@@ -1313,19 +1311,7 @@ export default function EditProject() {
                           id="logo-upload"
                           type="file"
                           className="hidden"
-                          accept="image/*"
-                          onChange={handleLogoChange}
-                          disabled={false}
-                        />
-                      </label>
-                      <p className="text-xs text-neutral-500">
-                        PNG, JPG up to 2MB. Recommendation: 200x200px
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Project Name */}
+                          accept="image}
                 <div>
                   <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-1">
                     Project Name<span className="text-error"> *</span>
@@ -1366,7 +1352,7 @@ export default function EditProject() {
                   )}
                 </div>
 
-                {/* Description */}
+                
                 <div>
                   <label htmlFor="description" className="block text-sm font-medium text-neutral-700 mb-1">
                     Description
@@ -1406,7 +1392,7 @@ export default function EditProject() {
                   )}
                 </div>
 
-                {/* Address */}
+                
                 <div>
                   <label htmlFor="address" className="block text-sm font-medium text-neutral-700 mb-1">
                     Project Address<span className="text-error"> *</span>
@@ -1447,7 +1433,7 @@ export default function EditProject() {
                   )}
                 </div>
 
-                {/* Number of Units */}
+                
                 <div>
                   <label htmlFor="number_of_plots" className="block text-sm font-medium text-neutral-700 mb-1">
                     Number of Units<span className="text-error"> *</span>
@@ -1502,10 +1488,9 @@ export default function EditProject() {
                   })()}
                 </div>
 
-
               </div>
 
-              {/* Sections/Blocks - Always show section */}
+              
               <div className="mt-8 pt-6 border-t border-neutral-200">
                 <div className="mb-4 flex items-center justify-between">
                   <div>
@@ -1549,7 +1534,7 @@ export default function EditProject() {
                   </div>
                 )}
 
-                {/* Block Creation Form */}
+                
                 {showBlockForm && (
                   <div className="mb-6 border border-dashed border-neutral-300 rounded-lg p-6 bg-white">
                     <div className="mb-4">
@@ -1805,9 +1790,9 @@ export default function EditProject() {
                 )}
 
                 <div className="space-y-4">
-                  {/* Display existing blocks */}
+                  
                   {blocks.map((block) => {
-                    const edits = blockEdits[block.id] || {}
+                    const edits = blockEdits[block.id] || 
                     const blockName = edits.name !== undefined ? edits.name : block.name
                     const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
                     const blockRows = edits.grid_rows !== undefined ? edits.grid_rows : block.grid_rows
@@ -1821,7 +1806,7 @@ export default function EditProject() {
                     return (
                       <div key={block.id} className="bg-white border border-neutral-200 rounded-lg p-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {/* Section Name */}
+                          
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-1">
                               Section Name (Block/Tower)<span className="text-error"> *</span>
@@ -1861,7 +1846,7 @@ export default function EditProject() {
                             )}
                           </div>
 
-                          {/* Number of Units */}
+                          
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-1">
                               Number of Units<span className="text-error"> *</span>
@@ -1889,7 +1874,7 @@ export default function EditProject() {
                                 const inputValue = e.target.value.trim()
                                 if (inputValue === '') {
                                   // If empty on blur, validate and show error if needed
-                                  const edits = blockEdits[block.id] || {}
+                                  const edits = blockEdits[block.id] || 
                                   const currentValue = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
                                   if (currentValue < 1) {
                                     // Error will be shown by validation
@@ -1909,7 +1894,7 @@ export default function EditProject() {
                             )}
                           </div>
 
-                          {/* Grid Rows */}
+                          
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-1">
                               Grid Rows<span className="text-error"> *</span>
@@ -1946,7 +1931,7 @@ export default function EditProject() {
                             )}
                           </div>
 
-                          {/* Grid Columns */}
+                          
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-1">
                               Grid Columns<span className="text-error"> *</span>
@@ -2003,7 +1988,7 @@ export default function EditProject() {
                     )
                   })}
 
-                  {/* Display new blocks being added */}
+                  
                   {newBlocks.map((block, index) => {
                     const capacity = block.grid_rows * block.grid_cols
                     const suggested = block.number_of_plots > 0 ? calculateGridDimensions(block.number_of_plots) : { rows: 0, cols: 0 }
@@ -2027,7 +2012,7 @@ export default function EditProject() {
                           </button>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {/* Section Name */}
+                          
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-1">
                               Section Name (Block/Tower)<span className="text-error"> *</span>
@@ -2037,7 +2022,7 @@ export default function EditProject() {
                             </div>
                           </div>
 
-                          {/* Number of Units */}
+                          
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-1">
                               Number of Units<span className="text-error"> *</span>
@@ -2047,7 +2032,7 @@ export default function EditProject() {
                             </div>
                           </div>
 
-                          {/* Grid Rows */}
+                          
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-1">
                               Grid Rows<span className="text-error"> *</span>
@@ -2057,7 +2042,7 @@ export default function EditProject() {
                             </div>
                           </div>
 
-                          {/* Grid Columns */}
+                          
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-1">
                               Grid Columns<span className="text-error"> *</span>
@@ -2087,13 +2072,13 @@ export default function EditProject() {
                     )
                   })}
 
-                  {/* Total Units Summary */}
+                  
                   {(blocks.length > 0 || newBlocks.length > 0) && (
                     <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
                       {(() => {
                         const projectTotalPlots = formData.number_of_plots ?? project?.number_of_plots ?? 0
                         const existingBlockPlots = blocks.reduce((sum, b) => {
-                          const bEdits = blockEdits[b.id] || {}
+                          const bEdits = blockEdits[b.id] || 
                           return sum + (bEdits.number_of_plots ?? b.number_of_plots)
                         }, 0)
                         const newBlockPlots = newBlocks.reduce((sum, b) => sum + b.number_of_plots, 0)
@@ -2128,7 +2113,7 @@ export default function EditProject() {
                 </div>
               </div>
 
-              {/* Assigned Agents Section */}
+              
               <div className="mt-8 pt-6 border-t border-neutral-200">
                 <div className="mb-4">
                   <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
@@ -2147,7 +2132,7 @@ export default function EditProject() {
                   </div>
                 ) : (
                   <>
-                    {/* Selected Agents Area */}
+                    
                     {assignedAgentIds.length > 0 && (
                       <div className="mb-4 flex flex-wrap gap-2">
                         {availableAgents
@@ -2179,7 +2164,7 @@ export default function EditProject() {
                       </div>
                     )}
 
-                    {/* Agent Search */}
+                    
                     <div className="relative mb-3">
                       <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
                       <input
@@ -2290,7 +2275,7 @@ export default function EditProject() {
 
             </div>
 
-            {/* Form Actions */}
+            
             <div className="mt-8 flex items-center justify-end gap-4 pt-6 border-t border-neutral-200">
               <button
                 type="button"
@@ -2327,7 +2312,7 @@ export default function EditProject() {
           </form>
         </div>
 
-        {/* Unit Distribution Modal */}
+        
         {
           project && (
             <UnitDistributionModal
@@ -2337,7 +2322,7 @@ export default function EditProject() {
               projectTotal={formData.number_of_plots ?? project.number_of_plots ?? 0}
               existingBlocks={blocks}
               initialBlockCounts={(() => {
-                const counts: Record<string, number> = {}
+                const counts: Record<string, number> = 
                 blocks.forEach(b => {
                   const edits = blockEdits[b.id]
                   counts[b.id] = edits?.number_of_plots ?? b.number_of_plots

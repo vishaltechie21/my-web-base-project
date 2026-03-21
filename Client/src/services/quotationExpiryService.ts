@@ -321,7 +321,7 @@ export class QuotationExpiryService {
         primary_plot_id?: string | null
         deal_stage?: string
         deal_value?: number | null
-      } = {}
+      } = 
 
       // Always update plot_ids, plot_id, and primary_plot_id when units are released
       if (releasedUnitIds.length > 0) {

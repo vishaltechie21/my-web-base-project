@@ -125,7 +125,6 @@ export default function TataTeleConfig() {
     }
   };
 
-
   const handleInputChange = (field: keyof typeof formData, value: string | boolean) => {
     setFormData(prev => ({
       ...prev,
@@ -155,7 +154,7 @@ export default function TataTeleConfig() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <button
@@ -178,7 +177,7 @@ export default function TataTeleConfig() {
         </div>
       </div>
 
-      {/* Error Message */}
+      
       {error && (
         <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
           <div className="flex">
@@ -201,7 +200,7 @@ export default function TataTeleConfig() {
         </div>
       )}
 
-      {/* Success Message */}
+      
       {success && (
         <div className="mb-6 p-4 bg-success-light border border-success-light rounded-lg">
           <div className="flex">
@@ -224,7 +223,7 @@ export default function TataTeleConfig() {
         </div>
       )}
 
-      {/* Configuration Form */}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-2">
@@ -237,7 +236,7 @@ export default function TataTeleConfig() {
         </div>
 
         <div className="space-y-6">
-          {/* API Key */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-key text-primary mr-2"></i>
@@ -255,7 +254,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {/* API Secret */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-lock text-primary mr-2"></i>
@@ -272,7 +271,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {/* Account ID */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-id-card text-primary mr-2"></i>
@@ -290,7 +289,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {/* Phone Number */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-phone text-primary mr-2"></i>
@@ -308,7 +307,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {/* Active Status */}
+          
           <div>
             <label className="flex items-center">
               <input
@@ -328,7 +327,7 @@ export default function TataTeleConfig() {
           </div>
         </div>
 
-        {/* Action Buttons */}
+        
         <div className="flex items-center justify-between mt-8 pt-6 border-t border-neutral-200">
           <div className="flex space-x-4">
             <button
@@ -349,14 +348,7 @@ export default function TataTeleConfig() {
               )}
             </button>
 
-            {/* <button
-              onClick={handleTestConnection}
-              disabled={!formData.smartflo_api_key || !formData.smartflo_api_secret}
-              className="bg-info text-white py-3 px-6 rounded-lg font-semibold hover:bg-info-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 cursor-pointer"
-            >
-              <i className="fas fa-plug mr-2"></i>
-              Test Connection
-            </button> */}
+            
           </div>
 
           {config && (
@@ -368,7 +360,7 @@ export default function TataTeleConfig() {
         </div>
       </div>
 
-      {/* Integration Information */}
+      
       <div className="mt-8 bg-info-light border border-info-light rounded-lg p-6">
         <div className="flex items-start">
           <div className="flex-shrink-0">

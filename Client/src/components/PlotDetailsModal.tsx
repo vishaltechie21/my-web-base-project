@@ -128,7 +128,7 @@ export default function PlotDetailsModal({
   const [lengthSide2, setLengthSide2] = useState('')
 
   const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>('ft')
-  const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<string, string>>>()
   const [submitting, setSubmitting] = useState(false)
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
   const [showOtpModal, setShowOtpModal] = useState(false)
@@ -395,7 +395,7 @@ export default function PlotDetailsModal({
       setLength('')
       setDimensionUnit('ft')
     }
-    setErrors({})
+    setErrors()
   }, [plot, isOpen, defaultUserName])
 
   const updateField = (field: string, value: string) => {
@@ -481,7 +481,7 @@ export default function PlotDetailsModal({
   }
 
   const validateForm = (): boolean => {
-    const newErrors: Partial<Record<string, string>> = {}
+    const newErrors: Partial<Record<string, string>> = 
 
     const unitNumber = formData.plot_number.trim()
     const unitLocationValue = unitLocation.trim()
@@ -1034,7 +1034,7 @@ export default function PlotDetailsModal({
 
   const modalContent = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity cursor-pointer"
         style={{
@@ -1045,9 +1045,9 @@ export default function PlotDetailsModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-3xl w-full transform transition-all">
-        {/* Header */}
+        
         <div
           className="px-6 py-4 text-white rounded-t-lg"
           style={{
@@ -1079,10 +1079,10 @@ export default function PlotDetailsModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <form onSubmit={handleSubmit} className="flex flex-col max-h-[75vh]">
           <div className="p-6 space-y-4 overflow-y-auto max-h-[60vh]">
-            {/* Unit Number */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Unit Number <span className="text-error">*</span>
@@ -1114,7 +1114,7 @@ export default function PlotDetailsModal({
               )}
             </div>
 
-            {/* Unit Location */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Unit Location <span className="text-error">*</span>
@@ -1159,7 +1159,7 @@ export default function PlotDetailsModal({
               </p>
             </div>
 
-            {/* Unit Description */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Unit Description
@@ -1213,7 +1213,7 @@ export default function PlotDetailsModal({
               </p>
             </div>
 
-            {/* Unit Status */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Unit Status <span className="text-error">*</span>
@@ -1323,7 +1323,7 @@ export default function PlotDetailsModal({
               </div>
             )}
 
-            {/* Sold To - Conditional */}
+            
             {isSoldOrRegistry && (
               <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -1348,7 +1348,7 @@ export default function PlotDetailsModal({
               </div>
             )}
 
-            {/* Sold By - Conditional */}
+            
             {isSoldOrRegistry && (
               isAdministrator ? (
                 <div className="space-y-1.5">
@@ -1396,7 +1396,7 @@ export default function PlotDetailsModal({
               )
             )}
 
-            {/* Booking Date - Conditional */}
+            
             {isSoldOrRegistry && (
               <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -1412,7 +1412,7 @@ export default function PlotDetailsModal({
               </div>
             )}
 
-            {/* Registry Name - Conditional */}
+            
             {formData.status === 'registry' && (
               <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -1429,7 +1429,7 @@ export default function PlotDetailsModal({
               </div>
             )}
 
-            {/* Expected Registry Date - Conditional */}
+            
             {formData.status === 'sold' && (
               <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -1455,7 +1455,7 @@ export default function PlotDetailsModal({
               </div>
             )}
 
-            {/* Registry Date - Conditional */}
+            
             {formData.status === 'registry' && (
               <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -1481,7 +1481,7 @@ export default function PlotDetailsModal({
               </div>
             )}
 
-            {/* Unit Size */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Unit Size
@@ -1539,7 +1539,7 @@ export default function PlotDetailsModal({
               </p>
             </div>
 
-            {/* Dimensions Section */}
+            
             <div className="border-t border-neutral-200 pt-4">
               <div className="flex items-center gap-2 mb-3">
                 <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -1574,10 +1574,10 @@ export default function PlotDetailsModal({
                 </div>
               )}
 
-              {/* Dimensions Input Card */}
+              
               <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 space-y-4">
                 <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 space-y-4">
-                  {/* Irregular Dimensions Toggle */}
+                  
                   <div className="flex items-center gap-2 mb-2 pb-2 border-b border-neutral-200">
                     <input
                       type="checkbox"
@@ -1606,7 +1606,7 @@ export default function PlotDetailsModal({
 
                   {!isIrregular ? (
                     <div className="grid grid-cols-2 gap-4">
-                      {/* Width */}
+                      
                       <div className="space-y-1.5">
                         <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
                           <i className="fas fa-arrows-alt-h text-neutral-500 text-xs"></i>
@@ -1640,7 +1640,7 @@ export default function PlotDetailsModal({
                         )}
                       </div>
 
-                      {/* Length */}
+                      
                       <div className="space-y-1.5">
                         <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
                           <i className="fas fa-arrows-alt-v text-neutral-500 text-xs"></i>
@@ -1676,7 +1676,7 @@ export default function PlotDetailsModal({
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-4">
-                      {/* Irregular Width Calculator */}
+                      
                       <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
                         <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
                           <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
@@ -1728,7 +1728,7 @@ export default function PlotDetailsModal({
                         )}
                       </div>
 
-                      {/* Irregular Length Calculator */}
+                      
                       <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
                         <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
                           <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
@@ -1782,7 +1782,7 @@ export default function PlotDetailsModal({
                     </div>
                   )}
 
-                  {/* Dimension Unit Selector */}
+                  
                   <div className="space-y-1.5 pt-2 border-t border-neutral-200">
                     <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
                       <i className="fas fa-ruler text-neutral-500 text-xs"></i>
@@ -1883,7 +1883,7 @@ export default function PlotDetailsModal({
             )}
           </div>
 
-          {/* Footer */}
+          
           <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
             <div className="flex items-center space-x-3">
               {plot && isAdministrator && (

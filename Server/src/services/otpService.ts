@@ -234,7 +234,6 @@ export class OtpService {
 
         const message = `Hello ${user.name},\n\nYour OTP for ${actionLabel} verification is: ${otpCode}${unitText}\n\nRequested by: ${user.name}\n\nThis OTP will expire in 15 minutes.\n\nRegards,\nMaxpine CRM Team`;
 
-
         try {
             await emailService.sendEmail({
                 to: recipientEmail,

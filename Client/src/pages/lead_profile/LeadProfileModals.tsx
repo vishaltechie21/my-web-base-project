@@ -96,7 +96,6 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 const currentStatus = lead.status || 'Not Contacted'
                 const newStatus = 'Attempted to Contact'
 
-
                 // Close call modal first
                 setShowCallModal(false)
 
@@ -118,7 +117,6 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                         oldStatus: currentStatus,
                         newStatus: newStatus
                     })
-
 
                     // Show status change modal after 5 seconds without showing the success Swal popup
                     setTimeout(() => {
@@ -583,7 +581,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 </div>
             )}
 
-            {/* Call Description Modal (for when lead is already "Contacted") */}
+            
             {showCallDescriptionModal && lead && callDescriptionDetails && (
                 <CallDescriptionModal
                     isOpen={showCallDescriptionModal}

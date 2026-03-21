@@ -199,7 +199,6 @@ export class FacebookScheduledService {
       return;
     }
 
-
     // Emit scheduler started event
     this.emitUpdate('scheduler-started', {
       message: 'Scheduled Facebook API calls started',

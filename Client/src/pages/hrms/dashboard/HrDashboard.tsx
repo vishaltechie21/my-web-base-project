@@ -164,7 +164,7 @@ export default function HrDashboard() {
         />
       </div>
 
-      {/* Widgets Section */}
+      
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
         <UpcomingBirthdaysWidget
           days={30}
@@ -179,5 +179,4 @@ export default function HrDashboard() {
     </div>
   )
 }
-
 

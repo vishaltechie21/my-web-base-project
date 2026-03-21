@@ -112,7 +112,7 @@ export default function AttendanceSummaryWidget({
         </button>
       </div>
 
-      {/* Today's Stats */}
+      
       <div className="grid grid-cols-3 gap-4 mb-6">
         <div className="bg-white p-4 rounded-lg border text-center">
           <div className="text-2xl font-bold text-success mb-1">{attendance.presentToday}</div>
@@ -128,7 +128,7 @@ export default function AttendanceSummaryWidget({
         </div>
       </div>
 
-      {/* Attendance Percentage */}
+      
       <div className="mb-6">
         <div className="flex items-center justify-between mb-2">
           <span className="text-sm font-medium text-neutral-700">Attendance Rate</span>
@@ -155,7 +155,7 @@ export default function AttendanceSummaryWidget({
         </p>
       </div>
 
-      {/* Late Arrivals */}
+      
       {attendance.lateArrivals > 0 && (
         <div className="mb-6 bg-warning/10 border border-warning/20 p-3 rounded-lg">
           <div className="flex items-center justify-between">
@@ -168,7 +168,7 @@ export default function AttendanceSummaryWidget({
         </div>
       )}
 
-      {/* Last 7 Days Trend */}
+      
       {attendance.last7DaysTrend.length > 0 && (
         <div>
           <h3 className="text-sm font-medium text-neutral-700 mb-3">Last 7 Days Trend</h3>

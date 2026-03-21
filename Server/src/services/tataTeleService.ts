@@ -109,7 +109,6 @@ export class TataTeleService {
     }
   }
 
-
   /**
    * Get Tata Tele configuration for an organization
    */
@@ -159,7 +158,6 @@ export class TataTeleService {
             .eq('smartflo_call_id', agent.current_call_id)
             .single();
 
-
           // Auto-clear conditions:
           // 1. Call log doesn't exist
           // 2. Call has ended (completed/failed/busy/no_answer/missed)
@@ -178,7 +176,6 @@ export class TataTeleService {
           const isOld = callAge > 30 * 1000 || isInitiatedAndOld; // 30 seconds max, or 15 seconds if still initiated
 
           const shouldClear = !callLog || hasEnded || hasEndTime || isOld;
-
 
           if (shouldClear) {
             const { error: clearError } = await supabase
@@ -349,7 +346,6 @@ export class TataTeleService {
         };
       }
 
-
       // Get Tata Tele configuration
       const config = await this.getOrganizationConfig(organization.id);
       if (!config) {
@@ -361,7 +357,6 @@ export class TataTeleService {
           error: 'CONFIG_NOT_FOUND'
         };
       }
-
 
       // Get agent details
       const { data: agentData, error: agentError } = await supabase
@@ -379,7 +374,6 @@ export class TataTeleService {
           error: 'AGENT_NOT_FOUND'
         };
       }
-
 
       // Check if agent is available
       if (!agentData.is_available_for_calls) {
@@ -416,7 +410,6 @@ export class TataTeleService {
         const hasEndTime = existingCall && existingCall.call_end_time;
         const isInitiatedAndOld = existingCall?.call_status === 'initiated' && callAge > 15 * 1000; // 15 seconds for initiated calls
         const isStale = callAge > 30 * 1000 || isInitiatedAndOld; // 30 seconds max, or 15 seconds if still initiated
-
 
         if (!existingCall || hasEnded || hasEndTime || isStale) {
           // Clear the stale current_call_id and allow the new call
@@ -460,14 +453,12 @@ export class TataTeleService {
       // Strict agent-first behavior via public API
       const tataTeleUrl = 'https://api-smartflo.tatateleservices.com/v1/click_to_call';
 
-
       const tataTeleRequest = {
         agent_number: agentData.phone,
         destination_number: request.phoneNumber,
         caller_id: config.smartflo_phone_number,
         async: 1
       };
-
 
       const response = await fetch(tataTeleUrl, {
         method: 'POST',
@@ -594,11 +585,9 @@ export class TataTeleService {
         return;
       }
 
-
       // Determine call status
       let callStatus: CallLog['call_status'] = 'initiated';
       const callIdentifier = (payloadRecord.uuid ?? payloadRecord.call_id ?? payloadRecord.ref_id ?? null) as string | null;
-
 
       // Map Tata Tele fields to our internal statuses
       // Handle various call_status values from Tata Tele
@@ -758,7 +747,6 @@ export class TataTeleService {
         const normalizedStartTime = normalizeTataTimestampToIso(payload.start_stamp);
         const callTime = normalizedStartTime ? new Date(normalizedStartTime) : new Date();
         const fiveMinutesAgo = new Date(callTime.getTime() - 5 * 60 * 1000); // 5 minutes before call
-
 
         // Try to find by exact call_id first
         const { data: initialOutboundCall, error: outboundCallError } = await supabase
@@ -1374,7 +1362,6 @@ export class TataTeleService {
       const rawInput = phoneNumber.trim();
       // Use cleaned version only if it's potentially a full phone number (10+ digits)
       const cleanedAgentNumber = rawInput.length >= 10 ? LeadValidator.cleanPhone(rawInput) : rawInput;
-
 
       // Fetch all agents in the organization
       const { data: agents, error } = await supabase

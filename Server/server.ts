@@ -55,7 +55,6 @@ import propertiesRoutes from './src/routes/properties.js';
 import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
 import leadsRoutes from './src/routes/leads.js';
 
-
 const app = express();
 const server = http.createServer(app);
 
@@ -170,7 +169,7 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 
     // Validate that we have a body
     if (req.body === undefined || req.body === null) {
-      req.body = {};
+      req.body = ;
     }
 
     console.log(`📞 [Server] CallerDesk Webhook: ${req.body.CallSid || req.body.call_id || 'no-id'} (${req.body.Status || req.body.status || 'no-status'})`);
@@ -695,7 +694,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize WhatsAppWebhook with Socket.IO
   WhatsAppWebhook.setSocketIO(io);
 
-
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
 
@@ -864,7 +862,6 @@ io.on('connection', async (socket: Socket) => {
 // Handle Socket.IO connection errors
 io.on('connection_error', (err: Error) => {
 });
-
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {

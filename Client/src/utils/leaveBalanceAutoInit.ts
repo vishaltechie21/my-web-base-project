@@ -1,8 +1,3 @@
-/**
- * Auto-initialize leave balances for new employees
- * This utility should be called when an employee is created or when onboarding is completed
- */
-
 import { LeaveBalanceService } from '../services/leaveBalanceService'
 import type { CrmUserProfile } from '../types/user'
 

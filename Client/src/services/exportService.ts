@@ -176,7 +176,7 @@ export class ExportService {
       const worksheet = XLSX.utils.json_to_sheet(excelData)
 
       // Set column widths for better readability
-      const columnWidths = Object.keys(excelData[0] || {}).map(() => ({ wch: 20 }))
+      const columnWidths = Object.keys(excelData[0] || ).map(() => ({ wch: 20 }))
       worksheet['!cols'] = columnWidths
 
       // Add worksheet to workbook
@@ -219,7 +219,7 @@ export class ExportService {
       const worksheet = XLSX.utils.json_to_sheet(excelData)
 
       // Set column widths for better readability
-      const columnWidths = Object.keys(excelData[0] || {}).map(() => ({ wch: 20 }))
+      const columnWidths = Object.keys(excelData[0] || ).map(() => ({ wch: 20 }))
       worksheet['!cols'] = columnWidths
 
       // Add worksheet to workbook
@@ -263,7 +263,7 @@ export class ExportService {
       if (leads.length > 0) {
         const leadsData = leads.map(row => this.formatRowForExcel(row, false))
         const leadsWorksheet = XLSX.utils.json_to_sheet(leadsData)
-        const columnWidths = Object.keys(leadsData[0] || {}).map(() => ({ wch: 20 }))
+        const columnWidths = Object.keys(leadsData[0] || ).map(() => ({ wch: 20 }))
         leadsWorksheet['!cols'] = columnWidths
         XLSX.utils.book_append_sheet(workbook, leadsWorksheet, 'Leads')
       }
@@ -272,7 +272,7 @@ export class ExportService {
       if (deals.length > 0) {
         const dealsData = deals.map(row => this.formatRowForExcel(row, true))
         const dealsWorksheet = XLSX.utils.json_to_sheet(dealsData)
-        const columnWidths = Object.keys(dealsData[0] || {}).map(() => ({ wch: 20 }))
+        const columnWidths = Object.keys(dealsData[0] || ).map(() => ({ wch: 20 }))
         dealsWorksheet['!cols'] = columnWidths
         XLSX.utils.book_append_sheet(workbook, dealsWorksheet, 'Deals')
       }

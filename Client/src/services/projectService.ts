@@ -1333,7 +1333,6 @@ export class ProjectService {
     }
   }
 
-
   /**
    * Release a unit from hold for a specific user.
    * Logic:
@@ -1873,7 +1872,7 @@ export class ProjectService {
         // If multiple changes, create a single combined event
         if (changes.length > 1) {
           const changeDescriptions: string[] = []
-          const combinedMetadata: TimelineChangeData = {}
+          const combinedMetadata: TimelineChangeData = 
 
           changes.forEach(change => {
             if (change.type === 'status') {

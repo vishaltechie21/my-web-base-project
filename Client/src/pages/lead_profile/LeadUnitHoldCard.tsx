@@ -58,8 +58,6 @@ interface LeadUnitHoldCardProps {
   onRequestRelease: (unit: LeadUnitSummary) => void
 }
 
-
-
 export default function LeadUnitHoldCard({
   lead,
   profile,
@@ -201,7 +199,7 @@ export default function LeadUnitHoldCard({
       map[request.plot_id].push(request)
       return map
     },
-    {}
+    
   )
 
   const renderUnitCard = (unit: LeadUnitSummary) => {
@@ -285,7 +283,7 @@ export default function LeadUnitHoldCard({
               </>
             )
           })()}
-          {/* Show sold price if unit is sold, otherwise show quotation amount */}
+          
           {isSold && soldPrice !== undefined && (
             <p>
               {UI_TERMINOLOGY.SOLD} Price:{' '}

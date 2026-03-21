@@ -108,7 +108,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
             // Strict check: Is this even for the current user?
             if (!user?.id || detail.agentId !== user.id) return;
 
-
             // Ensure we have call context logic
             const activeCall = await fetchLeadInfoIfNeeded(detail.leadId);
 
@@ -165,7 +164,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
         };
     }, [user, currentCall]);
 
-
     const initiateCall = useCallback(async ({
         leadId,
         phoneNumber,
@@ -183,7 +181,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
             Swal.fire('Error', 'User profile not loaded', 'error');
             return;
         }
-
 
         // Set immediate optimistic state
         setCurrentCall({

@@ -7,11 +7,9 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-
 // Determine which env file to use
 const isProduction = process.env.NODE_ENV === 'production';
 const envFile = isProduction ? '.env.production' : '.env';
-
 
 // Try multiple possible paths for .env file
 // We want to reach the project root or the monorepo root

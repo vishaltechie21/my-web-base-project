@@ -182,7 +182,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
 
   return (
     <div className={`bg-white rounded-lg shadow-sm border border-gray-200 ${className}`}>
-      {/* Timeline Header */}
+      
       <div className="p-6 border-b border-gray-200">
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -207,7 +207,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
           </div>
         </div>
 
-        {/* Tabs */}
+        
         <div className="flex space-x-1 border-b border-gray-200">
           <button
             onClick={() => void handleTabSwitch('history')}
@@ -239,12 +239,12 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
           </button>
         </div>
 
-        {/* REMOVED: Filter Panel */}
+        
       </div>
 
-      {/* REMOVED: Quick Actions - Moved to Top */}
+      
 
-      {/* Timeline Content */}
+      
       <div className="p-6 overflow-hidden">
         {filteredEvents.length === 0 ? (
           <div className="text-center py-12">
@@ -292,7 +292,7 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
         )}
       </div>
 
-      {/* Add Event Modal */}
+      
       {showAddEvent && (
         <AddTimelineEvent
           leadId={leadId}

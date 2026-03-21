@@ -22,8 +22,6 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   const [playingRecordingId, setPlayingRecordingId] = useState<string | null>(null);
   const navigate = useNavigate();
 
-
-
   const handlePlayRecording = (event: MouseEvent<HTMLButtonElement>, callId: string) => {
     event.stopPropagation();
     setPlayingRecordingId(playingRecordingId === callId ? null : callId);
@@ -54,11 +52,9 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
 
       const logs = await tataTeleAPI.getCallLogs(orgToken, 500);
 
-
       // Normalize lead phone numbers
       const normalizedLeadPhone = normalizePhoneNumber(leadPhone);
       const normalizedLeadMobile = normalizePhoneNumber(leadMobile);
-
 
       // Filter calls that match this lead
       const leadCalls = logs.filter(call => {
@@ -92,7 +88,6 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
 
         return false;
       });
-
 
       setCallLogs(leadCalls);
     } catch (err) {
@@ -128,8 +123,6 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   const handleCardClick = (call: TataTeleCallLog) => {
     handleViewCallDetails(call);
   };
-
-
 
   const getCallStatusIcon = (status: TataTeleCallLog['call_status']) => {
     switch (status) {

@@ -25,7 +25,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [editNoteContent, setEditNoteContent] = useState('')
   const [isUpdatingNote, setIsUpdatingNote] = useState(false)
-  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({})
+  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>()
   const defaultGuardMessage = 'Please save or cancel your changes before continuing.'
   const [editingGuard, setEditingGuard] = useState<{ disabled: boolean; message: string; source: string; timelineEventId: string | null }>({
     disabled: false,
@@ -449,24 +449,24 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
   return (
     <div ref={eventRef} className={`relative ${className}`}>
-      {/* Timeline Line */}
+      
       <div className="absolute left-6 top-12 w-0.5 h-full bg-gray-200"></div>
 
-      {/* Event Content */}
+      
       <div className="flex items-start space-x-4 pb-6">
-        {/* Timeline Icon */}
+        
         <div className={`flex-shrink-0 w-12 h-12 rounded-full ${getEventBgColor(event.event_type)} flex items-center justify-center relative z-10`}>
           <i className={`${getEventIcon(event.event_type, event.event_subtype)} ${getEventColor(event.event_type)} text-lg`}></i>
         </div>
 
-        {/* Event Details */}
+        
         <div className={`flex-1 min-w-0 bg-white rounded-lg border p-4 shadow-sm transition-all duration-300 ${isHighlighted ? 'border-primary shadow-lg ring-2 ring-primary ring-opacity-50' : 'border-gray-200'
           }`}>
-          {/* Header */}
+          
           <div className="flex items-center justify-between mb-2">
             <h4 className="text-sm font-semibold text-gray-900">{event.title}</h4>
             <div className="flex items-center space-x-3">
-              {/* Creation Time Display */}
+              
               <div className="flex items-center space-x-1 bg-gray-50 px-2 py-1 rounded-md">
                 <i className="fas fa-clock text-gray-400 text-xs"></i>
                 <span className="text-xs text-gray-500">Created:</span>
@@ -485,7 +485,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
             </div>
           </div>
 
-          {/* Agent Information */}
+          
           {event.agent && (
             <div className="flex items-center mb-2">
               <i className="fas fa-user text-gray-400 text-xs mr-2"></i>
@@ -495,7 +495,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
             </div>
           )}
 
-          {/* Description */}
+          
           {event.description && !showDescriptionDiff && (
             <div className="mb-3">
               <p className="text-sm text-gray-700 leading-relaxed inline break-words ">{formatDatesInNoteContent(event.description)}</p>
@@ -511,7 +511,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
             </div>
           )}
 
-          {/* Before/After Description - Only show in Interaction tab */}
+          
           {showDescriptionDiff && event.metadata && typeof event.metadata === 'object' && 'old_description' in event.metadata && 'new_description' in event.metadata && (
             <div className="mb-3 space-y-3">
               <div className="bg-red-50 border border-red-200 rounded-lg p-3 overflow-hidden">
@@ -535,9 +535,9 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
             </div>
           )}
 
-          {/* Notes Section */}
+          
           <div className="mb-3">
-            {/* Existing Notes */}
+            
             {event.notes && event.notes.length > 0 && (
               <div className="space-y-2 mb-3">
                 {event.notes.map((note) => (
@@ -554,7 +554,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                         >
                           {showAbsoluteTime ? formatDetailedTime(note.created_at) : formatNoteDate(note.created_at)}
                         </span>
-                        {/* Edit button - only show for note author */}
+                        
                         {canEditNote(note) && (
                           <button
                             onClick={() => handleEditNote(note)}
@@ -640,7 +640,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
               </div>
             )}
 
-            {/* Add Note Button - Only show if allowAddNote prop is true */}
+            
             {allowAddNote && (
               <div className="flex items-center">
                 <button
@@ -659,7 +659,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
               </div>
             )}
 
-            {/* Add Note Form */}
+            
             {showAddNote && (
               <div className="mt-3 p-3 bg-gray-50 rounded-lg border">
                 <textarea
@@ -703,9 +703,9 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
             )}
           </div>
 
-          {/* Metadata Row */}
+          
           <div className="flex items-center space-x-4 text-xs text-gray-500">
-            {/* Duration for calls/meetings */}
+            
             {event.duration && (event.event_type === 'call' || event.event_type === 'meeting') && (
               <div className="flex items-center">
                 <i className="fas fa-clock mr-1"></i>
@@ -713,7 +713,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
               </div>
             )}
 
-            {/* Outcome */}
+            
             {event.outcome && (
               <div className={`flex items-center ${getOutcomeColor(event.outcome)}`}>
                 <i className="fas fa-flag mr-1"></i>
@@ -721,7 +721,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
               </div>
             )}
 
-            {/* Priority */}
+            
             {event.priority && event.priority !== 'normal' && (
               <div className={`flex items-center ${event.priority === 'high' ? 'text-error' :
                 event.priority === 'urgent' ? 'text-error' :
@@ -732,7 +732,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
               </div>
             )}
 
-            {/* Private indicator */}
+            
             {event.is_private && (
               <div className="flex items-center text-gray-500">
                 <i className="fas fa-lock mr-1"></i>
@@ -740,7 +740,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
               </div>
             )}
 
-            {/* Attachments */}
+            
             {event.attachments && event.attachments.length > 0 && (
               <div className="flex items-center text-gray-500">
                 <i className="fas fa-paperclip mr-1"></i>
@@ -749,7 +749,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
             )}
           </div>
 
-          {/* Recording URL */}
+          
           {event.recording_url && (
             <div className="mt-3 pt-3 border-t border-gray-100">
               <a

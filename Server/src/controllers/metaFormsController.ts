@@ -19,7 +19,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const forms = await MetaFormsService.getFormsByOrganization(organization_id);
 
       res.json({
@@ -54,7 +53,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const forms = await MetaFormsService.getFormsWithConfig(organization_id);
 
       res.json({
@@ -88,7 +86,6 @@ export class MetaFormsController {
         });
         return;
       }
-
 
       const form = await MetaFormsService.getFormById(formId);
 
@@ -133,7 +130,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const form = await MetaFormsService.createForm(formData);
 
       res.status(201).json({
@@ -168,7 +164,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const form = await MetaFormsService.updateForm(formId, updates);
 
       res.json({
@@ -201,7 +196,6 @@ export class MetaFormsController {
         });
         return;
       }
-
 
       await MetaFormsService.deleteForm(formId);
 
@@ -268,7 +262,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const forms = await MetaFormsService.getFormsByPlatform(organization_id, platform as 'facebook' | 'instagram');
 
       res.json({
@@ -313,7 +306,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const form = await MetaFormsService.updateFormStatus(formId, status as 'active' | 'inactive' | 'paused');
 
       res.json({
@@ -346,7 +338,6 @@ export class MetaFormsController {
         });
         return;
       }
-
 
       const stats = await MetaFormsService.getFormStatistics(organization_id);
 
@@ -392,7 +383,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const result = await MetaFormsService.fetchAndSaveActiveFormsFromMeta(
         organization_id,
         meta_config_id,
@@ -436,7 +426,6 @@ export class MetaFormsController {
 
       // Decode URL encoding and trim whitespace
       formId = decodeURIComponent(formId).trim();
-
 
       const form = await MetaFormsService.setFormAssignmentRule(
         formId,
@@ -522,7 +511,6 @@ export class MetaFormsController {
         return;
       }
 
-
       // 1. Get form with config to get the page token
       const form = await MetaFormsService.getFormWithConfigById(formId);
 
@@ -577,7 +565,6 @@ export class MetaFormsController {
         });
         return;
       }
-
 
       // 1. Get form to get Meta's form_id and organization_id
       const form = await MetaFormsService.getFormById(formId);
@@ -635,7 +622,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const result = await MetaFormsService.subscribePageToApp(page_id, page_token);
 
       if (result.success) {
@@ -674,7 +660,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const result = await MetaFormsService.syncAllLeadsForConfiguredForms(organizationId);
 
       res.json({
@@ -707,7 +692,6 @@ export class MetaFormsController {
         return;
       }
 
-
       const result = await MetaFormsService.validateAndRefreshPageTokens(organizationId);
 
       res.json(result);
@@ -735,7 +719,6 @@ export class MetaFormsController {
         });
         return;
       }
-
 
       const result = await MetaFormsService.syncAllOrganizationLeads(organizationId);
 

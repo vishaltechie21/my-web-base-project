@@ -76,7 +76,7 @@ export default function CallReviewModal({ call, onUpdate, onClose }: CallReviewM
         </div>
 
         <div className="space-y-6">
-          {/* Star Rating */}
+          
           <div className="flex flex-col items-center justify-center p-4 bg-neutral-50 rounded-lg border border-neutral-100">
             <label className="block text-sm font-semibold text-neutral-700 mb-3 uppercase tracking-wide">Rate Call Quality</label>
             <div className="flex space-x-3">
@@ -101,7 +101,7 @@ export default function CallReviewModal({ call, onUpdate, onClose }: CallReviewM
             </p>
           </div>
 
-          {/* Description */}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">Feedback Description</label>
             <textarea

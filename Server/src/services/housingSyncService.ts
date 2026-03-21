@@ -433,12 +433,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             // First, check by Housing.com lead_id if available (most reliable)
             // SKIPPED: 'metadata' column does not exist in 'leads' table
-            /* 
-            if (housingLeadId) {
-                // Logic removed because metadata column is missing
-            }
-            */
-
+            
             // Check by phone + organization + source (within 90 days)
             if (cleanedPhone) {
                 const { data: phoneData, error: phoneError } = await supabase
@@ -535,7 +530,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                 return false;
             }
 
-
             // Assign lead according to rule before inserting
             await this.assignLead(lead, organizationId, ruleId);
 
@@ -558,7 +552,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                 console.error(`   ❌ Error upserting lead:`, error);
                 return false;
             }
-
 
             // Create timeline event for lead creation and assignment
             try {
@@ -726,7 +719,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                 timeout: 30000, // 30 second timeout
             });
 
-
             // Extract leads from response
             // Housing.com returns: { data: [ {...lead1}, {...lead2}, ... ] }
             let leads: HousingLead[] = [];
@@ -743,7 +735,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             } else {
                 // Log full response structure for debugging
             }
-
 
             // Log first few lead IDs for verification
             if (leads.length > 0) {
@@ -805,7 +796,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
         // Set credentials for this organization
         this.credentials = config;
 
-
         try {
             // Fetch leads from Housing.com
             const rawLeads = await this.fetchHousingLeads();
@@ -816,7 +806,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             // Filter out junk leads
             const { genuine, stats: filterStats } = this.filterLeads(rawLeads);
-
 
             // Map and upsert genuine leads (including leads without names)
             let insertedCount = 0;
@@ -841,7 +830,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                 await new Promise(resolve => setTimeout(resolve, 100));
             }
 
-
             return {
                 fetched: rawLeads.length,
                 filtered: filterStats.filtered,
@@ -861,7 +849,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
         if (this.isRunning) {
             return {
                 success: false,
-                stats: {},
+                stats: ,
                 error: 'Sync already in progress'
             };
         }
@@ -896,7 +884,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                     });
                     return {
                         success: false,
-                        stats: {},
+                        stats: ,
                         error: 'No Housing.com credentials configured'
                     };
                 }
@@ -909,7 +897,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                     ruleId: this.credentials.ruleId || null,
                 });
             }
-
 
             // Sync leads for each organization
             let totalFetched = 0;
@@ -965,7 +952,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             return {
                 success: false,
-                stats: {},
+                stats: ,
                 error: String((error as { message?: string })?.message || 'Unknown error')
             };
         } finally {
@@ -1020,7 +1007,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             if (!unassignedLeads || unassignedLeads.length === 0) {
                 return { processed: 0, assigned: 0 };
             }
-
 
             let assignedCount = 0;
             const { AssignmentService } = await import('./assignmentService.js');

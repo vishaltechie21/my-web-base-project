@@ -105,7 +105,7 @@ export class HrService {
 
     return {
       hr: created as HrUserRecord,
-      ...(password ? {} : { tempPassword: chosenPassword }),
+      ...(password ?  : { tempPassword: chosenPassword }),
     };
   }
 

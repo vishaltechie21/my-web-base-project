@@ -22,7 +22,6 @@ export class CallerDeskController {
       // Process the webhook payload
       const payload: CallerDeskWebhookPayload = req.body;
 
-
       await CallerDeskController.processWebhookInternal(payload, res);
 
     } catch (error) {
@@ -166,7 +165,6 @@ export class CallerDeskController {
       return;
     }
 
-
     // NEW: Fire real-time status updates (ringing, answered, etc.)
     await CallerDeskService.emitRealtimeCallStatus(payload as unknown as Record<string, unknown>, organization.id);
 
@@ -197,10 +195,8 @@ export class CallerDeskController {
         return;
       }
 
-
       // Process the webhook payload
       const payload: CallerDeskWebhookPayload = req.body;
-
 
       // Validate required fields
       if (!payload || typeof payload !== 'object') {
@@ -271,10 +267,8 @@ export class CallerDeskController {
         return;
       }
 
-
       // Process the webhook payload
       const payload: CallerDeskWebhookPayload = req.body;
-
 
       // Validate required fields
       if (!payload || typeof payload !== 'object') {
@@ -323,7 +317,6 @@ export class CallerDeskController {
         campaignName,
         memberId
       } = req.body;
-
 
       // Validate required fields
       if (!organizationToken || !phoneNumber || !agentId) {
@@ -494,7 +487,6 @@ export class CallerDeskController {
     try {
       const { organizationToken } = req.params;
       const { incomingNumber, callerNumber } = req.body;
-
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase

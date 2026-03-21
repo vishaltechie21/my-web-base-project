@@ -83,7 +83,6 @@ interface AnsweredAgent {
   agent_number?: string;
 }
 
-
 export default function CallDetails() {
   const { callId } = useParams<{ callId: string }>();
   const navigate = useNavigate();
@@ -284,7 +283,6 @@ export default function CallDetails() {
     }
   }, [callDetails, description]);
 
-
   const getAnsweredAgentId = (
     value: string | null | undefined
   ): string => {
@@ -450,7 +448,6 @@ export default function CallDetails() {
     return String(value);
   };
 
-
   const getStatusColor = (status: string): string => {
     switch (status.toLowerCase()) {
       case 'answered':
@@ -521,7 +518,7 @@ export default function CallDetails() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
@@ -544,12 +541,10 @@ export default function CallDetails() {
         </div>
       </div>
 
-      {/* Call Information Card */}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
 
-
         <div className="flex items-center justify-between mb-6">
-
 
           <h2 className="text-2xl font-bold text-neutral-800">Call Information</h2>
           <div className={`flex items-center px-3 py-1 rounded-full ${getStatusColor(callDetails.call_status)}`}>
@@ -559,14 +554,12 @@ export default function CallDetails() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Call Details */}
+          
           <div className="space-y-4">
-
 
             <div>
 
             </div>
-
 
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
@@ -656,7 +649,7 @@ export default function CallDetails() {
             )}
           </div>
 
-          {/* Timing Information */}
+          
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
@@ -722,7 +715,7 @@ export default function CallDetails() {
               <div className="text-lg text-neutral-800">
                 {callDetails.recording_url ? (
                   <div className="space-y-3">
-                    {/* Embedded Audio Player */}
+                    
                     <audio
                       controls
                       src={callDetails.recording_url}
@@ -741,7 +734,7 @@ export default function CallDetails() {
         </div>
       </div>
 
-      {/* Lead Information */}
+      
       {(callDetails.leads || callDetails.webhook_metadata?.campaign_name || callDetails.webhook_metadata?.campaign_id || callDetails.webhook_metadata?.broadcast_lead_fields) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
@@ -792,7 +785,7 @@ export default function CallDetails() {
         </div>
       )}
 
-      {/* Agent Information */}
+      
       {(callDetails.users || callDetails.tata_agent_name || callDetails.agent_number || callDetails.agent_id || callDetails.webhook_metadata?.answered_agent || callDetails.webhook_metadata?.missed_agent) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
@@ -845,7 +838,7 @@ export default function CallDetails() {
         </div>
       )}
 
-      {/* Call Outcome */}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
         <h2 className="text-2xl font-bold text-neutral-800 mb-6">
           <i className="fas fa-clipboard-check text-primary mr-2"></i>
@@ -920,8 +913,7 @@ export default function CallDetails() {
         </div>
       </div>
 
-
-      {/* Call Description */}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
         <h2 className="text-2xl font-bold text-neutral-800 mb-6 flex items-center justify-between">
           <div className="flex items-center">
@@ -990,24 +982,9 @@ export default function CallDetails() {
         </div>
       </div>
 
-      {/* Raw Webhook JSON for Verification */}
-      {/* comment by anish */}
-      {/* {callDetails.webhook_metadata && (
-        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-          <details className="group">
-            <summary className="cursor-pointer text-lg font-semibold text-neutral-700 hover:text-primary transition-colors flex items-center">
-              <i className="fas fa-code text-primary mr-2"></i>
-              View Raw Webhook JSON (Verification)
-              <i className="fas fa-chevron-down ml-2 group-open:rotate-180 transition-transform"></i>
-            </summary>
-            <div className="mt-4 bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-              <pre className="text-xs font-mono text-neutral-700 overflow-x-auto">
-                {JSON.stringify(callDetails.webhook_metadata, null, 2)}
-              </pre>
-            </div>
-          </details>
-        </div>
-      )} */}
+      
+      
+      
     </div>
   );
 }

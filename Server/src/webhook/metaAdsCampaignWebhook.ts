@@ -4,7 +4,6 @@ import { supabase } from '../config/database.js';
 import { FacebookLeadAdsWebhook } from './facebookLeadAdsWebhook.js';
 import { MetaAdsAPI } from '../services/metaAdsService.js';
 
-
 // Meta Ads webhook data types
 interface MetaAdsWebhookEntry {
   id: string;
@@ -40,7 +39,6 @@ export class MetaAdsCampaignWebhook {
     const token = req.query['hub.verify_token'] as string;
     const challenge = req.query['hub.challenge'] as string;
 
-
     if (mode === 'subscribe' && token === MetaAdsCampaignWebhook.VERIFY_TOKEN) {
       res.status(200).send(challenge);
     } else {
@@ -55,7 +53,6 @@ export class MetaAdsCampaignWebhook {
     try {
       const body = req.body as MetaAdsWebhookBody;
       const signature = req.headers['x-hub-signature-256'] as string;
-
 
       // Verify signature
       if (signature && MetaAdsCampaignWebhook.APP_SECRET) {
@@ -135,10 +132,8 @@ export class MetaAdsCampaignWebhook {
         return;
       }
 
-
       const body = req.body as MetaAdsWebhookBody;
       const signature = req.headers['x-hub-signature-256'] as string;
-
 
       // Verify signature
       if (signature && MetaAdsCampaignWebhook.APP_SECRET) {
@@ -458,7 +453,6 @@ export class MetaAdsCampaignWebhook {
       // Use existing Facebook lead fetching logic
       await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId, 'webhook-fallback');
 
-
     } catch (error) {
       console.error(`❌ Error auto-fetching leads for campaign ${campaignId}:`, error);
     }
@@ -476,7 +470,6 @@ export class MetaAdsCampaignWebhook {
 
       // Use existing Facebook lead fetching logic with organization context
       await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId, 'webhook-fallback');
-
 
     } catch (error) {
       console.error(`❌ Error auto-fetching leads for campaign ${campaignId} for organization ${organizationId}:`, error);
@@ -570,7 +563,6 @@ export class MetaAdsCampaignWebhook {
         }
       } else {
       }
-
 
       res.json({
         success: true,

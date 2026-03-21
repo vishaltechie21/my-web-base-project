@@ -136,7 +136,6 @@ export default function LeadWhatsapp() {
         const socket = metaSocket.connect();
         if (!socket) return;
 
-
         const handleReceivedMessage = (data: SocketMessageData) => {
 
             // Check if this message belongs to the current chat
@@ -338,7 +337,7 @@ export default function LeadWhatsapp() {
 
     return (
         <div className="mx-auto w-full max-w-7xl">
-            {/* Header */}
+            
             <div className="mb-8">
                 <div className="flex items-center mb-6">
                     <button
@@ -358,7 +357,7 @@ export default function LeadWhatsapp() {
                     </div>
                 </div>
 
-                {/* Tabs */}
+                
                 <div className="flex space-x-1 bg-neutral-100 p-1 rounded-lg w-fit">
                     <button
                         onClick={() => setActiveTab('template')}
@@ -383,17 +382,17 @@ export default function LeadWhatsapp() {
                 </div>
             </div>
 
-            {/* Content */}
+            
             {activeTab === 'template' ? (
                 <div className="space-y-6">
-                    {/* Template Messaging */}
+                    
                     <div className="bg-white rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-file-alt mr-3 text-success"></i>
                             Template Messaging
                         </h2>
 
-                        {/* Send To */}
+                        
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-neutral-600 mb-2">Send To</label>
                             <div className="flex items-center p-3 bg-neutral-50 rounded-lg">
@@ -404,7 +403,7 @@ export default function LeadWhatsapp() {
                             </div>
                         </div>
 
-                        {/* Template Type Filter */}
+                        
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-neutral-600 mb-2">Template Type</label>
                             <select
@@ -421,7 +420,7 @@ export default function LeadWhatsapp() {
                             </select>
                         </div>
 
-                        {/* Select Templates */}
+                        
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-neutral-600 mb-2">Select Template</label>
                             {fetchingTemplates ? (
@@ -465,7 +464,7 @@ export default function LeadWhatsapp() {
                             )}
                         </div>
 
-                        {/* Editable Template */}
+                        
                         {selectedTemplate && (
                             <div className="mb-6">
                                 <label className="block text-sm font-medium text-neutral-600 mb-2">Edit Template Message</label>
@@ -497,7 +496,7 @@ export default function LeadWhatsapp() {
                             </div>
                         )}
 
-                        {/* Send Button */}
+                        
                         <button
                             onClick={handleSendTemplate}
                             disabled={!editableTemplate.trim() || !phoneNumber || loading}
@@ -519,7 +518,7 @@ export default function LeadWhatsapp() {
                 </div>
             ) : (
                 <div className="space-y-6">
-                    {/* Session Messaging */}
+                    
                     <div className="bg-white rounded-lg shadow-lg border p-6">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-xl font-bold text-neutral-800 flex items-center">
@@ -533,7 +532,7 @@ export default function LeadWhatsapp() {
                             )}
                         </div>
 
-                        {/* Send To */}
+                        
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-neutral-600 mb-2">Send To</label>
                             <div className="flex items-center p-3 bg-neutral-50 rounded-lg">
@@ -544,7 +543,7 @@ export default function LeadWhatsapp() {
                             </div>
                         </div>
 
-                        {/* Chat History */}
+                        
                         <div className="mb-6">
                             <div className="flex items-center justify-between">
                                 <label className="block text-sm font-medium text-neutral-600 mb-2">Chat History</label>
@@ -595,7 +594,7 @@ export default function LeadWhatsapp() {
                             </div>
                         </div>
 
-                        {/* Message Input */}
+                        
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-neutral-600 mb-2">Type Your Message</label>
                             <div className="mb-4">
@@ -618,7 +617,7 @@ export default function LeadWhatsapp() {
                                 </div>
                             </div>
 
-                            {/* Action Buttons */}
+                            
                             <div className="flex space-x-3">
                                 <button
                                     onClick={handleSendSessionMessage}

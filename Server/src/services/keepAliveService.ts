@@ -13,7 +13,6 @@ export class KeepAliveService {
       return;
     }
 
-
     this.intervalId = setInterval(async () => {
       try {
         await this.pingServer();

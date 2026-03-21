@@ -58,7 +58,7 @@ export default function Tasks() {
     due_date: '',
     update_reminder_hours: 24
   })
-  const [createFormErrors, setCreateFormErrors] = useState<{ title?: string; description?: string }>({})
+  const [createFormErrors, setCreateFormErrors] = useState<{ title?: string; description?: string }>()
 
   // File upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
@@ -323,7 +323,7 @@ export default function Tasks() {
     const titleLengthError = validateInputLength(trimmedTitle, 'text', Math.min(100, MAX_GENERAL_TEXT_LENGTH))
     const descriptionLengthError = validateInputLength(trimmedDescription, 'text', Math.min(200, MAX_GENERAL_TEXT_LENGTH))
 
-    const nextErrors: { title?: string; description?: string } = {}
+    const nextErrors: { title?: string; description?: string } = 
     if (titleLengthError) {
       nextErrors.title = titleLengthError
     }
@@ -684,7 +684,7 @@ export default function Tasks() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Filter Sidebar */}
+      
       {showFilters && (
         <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -705,10 +705,10 @@ export default function Tasks() {
         </div>
       )}
 
-      {/* Main Content */}
+      
       <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
-          {/* Header */}
+          
           <div className="mb-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
@@ -721,9 +721,9 @@ export default function Tasks() {
                 </div>
               </div>
 
-              {/* Action buttons */}
+              
               <div className="flex items-center gap-3">
-                {/* Search Bar */}
+                
                 <div className="relative">
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
@@ -735,7 +735,7 @@ export default function Tasks() {
                   />
                 </div>
 
-                {/* Filter Toggle Button */}
+                
                 <button
                   data-filter-toggle="true"
                   onClick={(e) => {
@@ -757,7 +757,7 @@ export default function Tasks() {
                   )}
                 </button>
 
-                {/* Create Task Button - Only for admin/organization/hr */}
+                
                 {canCreateTask && (
                   <button
                     onClick={() => setShowCreateModal(true)}
@@ -771,7 +771,7 @@ export default function Tasks() {
             </div>
           </div>
 
-          {/* Active Filters Indicator */}
+          
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -781,7 +781,7 @@ export default function Tasks() {
             />
           )}
 
-          {/* Tabs */}
+          
           <div className="mb-4">
             <div className="border-b border-neutral-200">
               <nav className="-mb-px flex space-x-8" aria-label="Tabs">
@@ -815,7 +815,7 @@ export default function Tasks() {
             </div>
           </div>
 
-          {/* Tasks Table */}
+          
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-neutral-900">Tasks</h2>
@@ -989,7 +989,7 @@ export default function Tasks() {
         </div>
       </div>
 
-      {/* Create Task Modal */}
+      
       {showCreateModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
@@ -1131,7 +1131,7 @@ export default function Tasks() {
                 </p>
               </div>
 
-              {/* Attachments */}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Attachments
@@ -1158,7 +1158,7 @@ export default function Tasks() {
                   </div>
                 </div>
 
-                {/* Selected Files List */}
+                
                 {selectedFiles.length > 0 && (
                   <div className="mt-4 space-y-2">
                     {selectedFiles.map((file, index) => (
@@ -1186,7 +1186,7 @@ export default function Tasks() {
                   </div>
                 )}
 
-                {/* Upload Status */}
+                
                 {uploadStatus && (
                   <div className="mt-2 text-sm text-primary flex items-center">
                     <i className="fas fa-spinner fa-spin mr-2"></i>
@@ -1227,7 +1227,7 @@ export default function Tasks() {
         </div>
       )}
 
-      {/* Task Detail Modal */}
+      
       {showTaskModal && selectedTask && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"

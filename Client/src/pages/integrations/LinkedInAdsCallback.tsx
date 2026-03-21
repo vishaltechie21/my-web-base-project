@@ -18,7 +18,6 @@ export default function LinkedInAdsCallback() {
       const error = searchParams.get('error');
       // const state = searchParams.get('state'); // TODO: Implement state validation for security
 
-
       if (error) {
         throw new Error(`OAuth error: ${error}`);
       }

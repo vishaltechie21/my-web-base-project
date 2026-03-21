@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_data (
     approved_template_name text,
     template_status text, -- e.g., 'APPROVED', 'PENDING', 'REJECTED'
     last_message_sent_at timestamptz,
-    metadata jsonb DEFAULT '{}'::jsonb,
+    metadata jsonb DEFAULT ''::jsonb,
     created_at timestamptz DEFAULT NOW(),
     updated_at timestamptz DEFAULT NOW()
 );

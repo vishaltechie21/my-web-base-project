@@ -33,7 +33,6 @@ export class MetaAdsAPI {
     const isExpired = daysUntilExpiry <= 0;
     const shouldRefresh = daysUntilExpiry <= 7; // Refresh if less than 7 days
 
-
     return { isExpired, daysUntilExpiry, shouldRefresh };
   }
 
@@ -109,7 +108,6 @@ export class MetaAdsAPI {
       const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
       const defaultEndDate = endDate || new Date().toISOString().split('T')[0];
 
-
       // First, get all lead forms for this account
       const leadForms = await this.getLeadForms(accessToken, accountId);
 
@@ -137,11 +135,10 @@ export class MetaAdsAPI {
           const formLeadsData = await formLeadsResponse.json();
           const formLeads = formLeadsData.data || [];
 
-
           // Transform each lead to MetaAdsLead format
           for (const lead of formLeads) {
             const fieldData = lead.field_data || [];
-            const fields: Record<string, string> = {};
+            const fields: Record<string, string> = ;
 
             fieldData.forEach((field: FacebookLeadField) => {
               if (field.values && field.values.length > 0) {
@@ -382,7 +379,6 @@ export class MetaAdsAPI {
           if (adSetsResponse.ok) {
             const adSetsData = await adSetsResponse.json();
             const adsets = adSetsData.data || [];
-
 
             // Check each adset for leadgen forms
             for (const adset of adsets) {

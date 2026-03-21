@@ -346,7 +346,7 @@ export default function Employees() {
 
   return (
     <div className="flex min-h-screen">
-      {/* Filter Sidebar */}
+      
       {showFilters && (
         <div
           className={`${!isFilterHovered ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -367,11 +367,11 @@ export default function Employees() {
         </div>
       )}
 
-      {/* Main Content */}
+      
       <div className="flex-1 flex flex-col">
         <div className="flex-1">
           <div className="w-full flex flex-col p-6">
-            {/* Header */}
+            
             <div className="mb-6 flex-shrink-0">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
@@ -390,9 +390,9 @@ export default function Employees() {
                   </div>
                 </div>
 
-                {/* Action buttons */}
+                
                 <div className="flex items-center gap-3">
-                  {/* Search Bar */}
+                  
                   <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                     <input
@@ -404,7 +404,7 @@ export default function Employees() {
                     />
                   </div>
 
-                  {/* Filter Toggle Button */}
+                  
                   <button
                     data-filter-toggle="true"
                     onClick={(e) => {
@@ -429,7 +429,7 @@ export default function Employees() {
               </div>
             </div>
 
-            {/* Active Filters Indicator */}
+            
             {activeFilterCount > 0 && (
               <div className="flex-shrink-0 mb-4">
                 <ActiveFiltersIndicator
@@ -441,9 +441,9 @@ export default function Employees() {
               </div>
             )}
 
-            {/* Stat Cards */}
+            
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-              {/* Total Employees Card */}
+              
               <div
                 onClick={() => {
                   setSelectedRoleFilter('all')
@@ -465,7 +465,7 @@ export default function Employees() {
                 </div>
               </div>
 
-              {/* Managers Card */}
+              
               <div
                 onClick={() => {
                   setSelectedRoleFilter('manager')
@@ -487,7 +487,7 @@ export default function Employees() {
                 </div>
               </div>
 
-              {/* Agents Card */}
+              
               <div
                 onClick={() => {
                   setSelectedRoleFilter('agent')
@@ -509,7 +509,7 @@ export default function Employees() {
                 </div>
               </div>
 
-              {/* HR Card */}
+              
               <div
                 onClick={() => {
                   setSelectedRoleFilter('hr')
@@ -531,7 +531,7 @@ export default function Employees() {
                 </div>
               </div>
 
-              {/* Others Card */}
+              
               <div
                 onClick={() => {
                   setSelectedRoleFilter('other')
@@ -554,9 +554,9 @@ export default function Employees() {
               </div>
             </div>
 
-            {/* Employees Table */}
+            
             <div className="bg-background-secondary rounded-lg shadow-lg border flex-1 flex flex-col min-h-0">
-              {/* Table Header */}
+              
               <div className="px-6 py-4 border-b border-neutral-200 flex-shrink-0">
                 <div className="flex justify-between items-center">
                   <div>
@@ -593,7 +593,7 @@ export default function Employees() {
                 </div>
               </div>
 
-              {/* Table Container */}
+              
               <div
                 className="flex-1 overflow-x-auto overflow-y-auto relative scroll-smooth overscroll-x-contain min-h-0"
                 style={{
@@ -740,7 +740,7 @@ export default function Employees() {
                 </table>
               </div>
 
-              {/* Pagination Controls */}
+              
               {totalItems > 0 && (
                 <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
                   <div className="flex items-center justify-between">

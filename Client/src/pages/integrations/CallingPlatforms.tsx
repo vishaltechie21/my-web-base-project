@@ -90,7 +90,7 @@ export default function CallingPlatforms() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <div className="flex items-center">
@@ -116,12 +116,12 @@ export default function CallingPlatforms() {
         )}
       </div>
 
-      {/* Available Calling Platforms */}
+      
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Available Calling Platforms</h2>
         
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Tata Tele Card */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -178,7 +178,7 @@ export default function CallingPlatforms() {
             )}
           </div>
 
-          {/* Caller Desk Card */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -235,7 +235,7 @@ export default function CallingPlatforms() {
             )}
           </div>
 
-          {/* VoIP Platform (Coming Soon) */}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -275,7 +275,7 @@ export default function CallingPlatforms() {
         </div>
       </div>
 
-      {/* Current Configuration Status */}
+      
       <div className="grid grid-cols-1 gap-8">
         {tataTeleConfig && (
           <div>

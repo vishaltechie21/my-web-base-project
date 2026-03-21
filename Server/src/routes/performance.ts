@@ -14,4 +14,3 @@ router.post('/recalculate', PerformanceController.recalculate);
 
 export default router;
 
-

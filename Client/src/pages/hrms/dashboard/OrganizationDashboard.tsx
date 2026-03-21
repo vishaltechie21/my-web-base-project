@@ -180,7 +180,7 @@ export default function OrganizationDashboard() {
         />
       </div>
 
-      {/* Widgets Section */}
+      
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
         <UpcomingBirthdaysWidget days={30} organizationId={organizationId} />
         <EmployeePerformanceWidget organizationId={organizationId} />
@@ -192,5 +192,4 @@ export default function OrganizationDashboard() {
     </div>
   )
 }
-
 

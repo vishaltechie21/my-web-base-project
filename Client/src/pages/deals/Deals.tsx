@@ -17,7 +17,6 @@ import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 
-
 type ReopenRequestInfo = {
   eventId: string;
   requestedStage: string;
@@ -127,10 +126,8 @@ export default function Deals() {
   const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
 
-
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
-
 
   // Reset filters and filter visibility when view type changes
   // Persist filters to sessionStorage
@@ -254,7 +251,7 @@ export default function Deals() {
 
                 const metadata = (event.metadata && typeof event.metadata === 'object'
                   ? event.metadata
-                  : {}) as Record<string, unknown>
+                  : ) as Record<string, unknown>
 
                 const requestedStage = typeof metadata.requested_stage === 'string'
                   ? metadata.requested_stage
@@ -442,7 +439,6 @@ export default function Deals() {
           const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
             .eq('deal_stage', 'Site Visit')
 
-
           // Fetch Quotation count
           const { count: quotation, error: quotationError } = await buildBaseQuery()
             .eq('deal_stage', 'Quotation')
@@ -486,7 +482,6 @@ export default function Deals() {
                 .eq('is_deal', true)
                 .in('assigned_to', allowedAssignees)
                 .eq('deal_stage', 'Site Visit')
-
 
               const { count: quotationManager } = await supabase
                 .from('leads')
@@ -1125,7 +1120,6 @@ export default function Deals() {
     }
   }
 
-
   // Pagination calculations
   const totalItems = filteredRows.length
   const totalPages = Math.ceil(totalItems / itemsPerPage)
@@ -1201,7 +1195,6 @@ export default function Deals() {
     }
   }
 
-
   const headerIconName = useMemo(() => {
     if (viewType === 'won') return 'fa-check-circle'
     if (viewType === 'lost') return 'fa-times-circle'
@@ -1211,7 +1204,7 @@ export default function Deals() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar - Slider behavior */}
+      
       <div
         className={`flex-shrink-0 overflow-hidden shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
         onMouseEnter={() => setIsFilterHovered(true)}
@@ -1231,10 +1224,10 @@ export default function Deals() {
         />
       </div>
 
-      {/* Main Content */}
+      
       <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl">
-          {/* Header */}
+          
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
@@ -1257,9 +1250,9 @@ export default function Deals() {
                 </div>
               </div>
 
-              {/* Action buttons */}
+              
               <div className="flex items-center gap-3">
-                {/* Search Bar */}
+                
                 <div className="relative">
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
@@ -1276,7 +1269,7 @@ export default function Deals() {
                   />
                 </div>
 
-                {/* Filter Toggle Button */}
+                
                 <div className="relative group">
                   <button
                     data-filter-toggle="true"
@@ -1305,14 +1298,14 @@ export default function Deals() {
               </div>
             </div>
           </div>
-          {/* End Header */}
+          
         </div>
 
         <div className="mx-auto w-full max-w-7xl">
-          {/* Deal Stage Cards - Only show for main deals view */}
+          
           {viewType === 'all' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
-              {/* Total Deals */}
+              
               <div
                 onClick={() => handleStageCardClick('all')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'all'
@@ -1331,7 +1324,7 @@ export default function Deals() {
                 </div>
               </div>
 
-              {/* Qualified */}
+              
               <div
                 onClick={() => handleStageCardClick('Qualified')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Qualified'
@@ -1350,7 +1343,7 @@ export default function Deals() {
                 </div>
               </div>
 
-              {/* Site Visit */}
+              
               <div
                 onClick={() => handleStageCardClick('Site Visit')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Site Visit'
@@ -1369,8 +1362,7 @@ export default function Deals() {
                 </div>
               </div>
 
-
-              {/* Quotation */}
+              
               <div
                 onClick={() => handleStageCardClick('Quotation')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Quotation'
@@ -1389,7 +1381,7 @@ export default function Deals() {
                 </div>
               </div>
 
-              {/* Negotiation */}
+              
               <div
                 onClick={() => handleStageCardClick('Negotiation')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Negotiation'
@@ -1408,7 +1400,7 @@ export default function Deals() {
                 </div>
               </div>
 
-              {/* Other Deals */}
+              
               <div
                 onClick={() => handleStageCardClick('Other')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Other'
@@ -1429,7 +1421,7 @@ export default function Deals() {
             </div>
           )}
 
-          {/* Deal Source Statistics - Only show for main deals view */}
+          
           {viewType === 'all' && (
             <div className="mb-8">
               <DealSourceStats
@@ -1448,7 +1440,7 @@ export default function Deals() {
             </div>
           )}
 
-          {/* Results Summary */}
+          
           {(searchTerm || stageFilter !== 'all' || dealSourceFilter !== 'all' || activeZohoFiltersCount > 0 || (Boolean(stageFilterValue) && viewType !== 'won' && viewType !== 'lost') || (filteredRows.length !== rows.length)) && (
             <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1467,7 +1459,7 @@ export default function Deals() {
                     </div>
                   </div>
 
-                  {/* Detailed Filter Information */}
+                  
                   {activeFilterDetails.length > 0 && (
                     <div className="ml-11 mt-2 space-y-2">
                       {activeFilterDetails.map((filter, index) => (
@@ -1608,7 +1600,7 @@ export default function Deals() {
                 </div>
               ) : (
                 <div>
-                  {/* Items per page selector */}
+                  
                   <div className="px-6 py-3 bg-neutral-50 flex justify-between items-center">
                     <span className="text-sm font-medium text-neutral-600">
                       {totalItems === 0 ? (
@@ -1847,7 +1839,7 @@ export default function Deals() {
                     </table>
                   </div>
 
-                  {/* Pagination Controls */}
+                  
                   {totalItems > 0 && (
                     <div className="px-6 py-4 bg-white">
                       <div className="flex items-center justify-between">
@@ -1903,8 +1895,8 @@ export default function Deals() {
           </div>
         </div>
       </div>
-      {/* End Main Content */}
-      {/* Field Selection Modal */}
+      
+      
       <FieldSelectionModal
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}

@@ -308,14 +308,13 @@ export default function CreateOnboarding() {
     )
   }
 
-
   if (loading) {
     return <Loader />
   }
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Header */}
+      
       <div className="mb-8 flex items-center">
         <button
           onClick={() => void attemptNavigation('/hrms/onboarding')}
@@ -341,7 +340,7 @@ export default function CreateOnboarding() {
 
       <form onSubmit={handleSubmit} className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Basic Information */}
+          
           <div className="lg:col-span-2">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-user w-5 h-5 mr-2 text-neutral-600"></i>
@@ -460,7 +459,7 @@ export default function CreateOnboarding() {
             </select>
           </div>
 
-          {/* Employment Details */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-briefcase w-5 h-5 mr-2 text-neutral-600"></i>
@@ -606,7 +605,7 @@ export default function CreateOnboarding() {
             />
           </div>
 
-          {/* Assignments */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
@@ -646,7 +645,7 @@ export default function CreateOnboarding() {
             </select>
           </div>
 
-          {/* Personal Information */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-id-card w-5 h-5 mr-2 text-neutral-600"></i>
@@ -712,7 +711,7 @@ export default function CreateOnboarding() {
             />
           </div>
 
-          {/* Bank Details */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-university w-5 h-5 mr-2 text-neutral-600"></i>
@@ -767,7 +766,7 @@ export default function CreateOnboarding() {
             <p className="text-xs text-neutral-500 mt-1">Format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)</p>
           </div>
 
-          {/* Emergency Contact */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-phone w-5 h-5 mr-2 text-neutral-600"></i>
@@ -827,7 +826,7 @@ export default function CreateOnboarding() {
             />
           </div>
 
-          {/* Resume Upload */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-file-pdf w-5 h-5 mr-2 text-neutral-600"></i>
@@ -861,7 +860,7 @@ export default function CreateOnboarding() {
           </div>
         </div>
 
-        {/* Form Actions */}
+        
         <div className="mt-8 flex justify-end gap-4">
           <button
             type="button"

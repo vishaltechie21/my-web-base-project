@@ -6,26 +6,17 @@ import { useNavigate } from 'react-router-dom'
 
 import Swal from 'sweetalert2'
 
-
-
-
 export default function MyTeam() {
     const { data: profile } = useProfile()
     const [agents, setAgents] = useState<CrmUserProfile[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
-    const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
+    const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>()
     const navigate = useNavigate()
-
-
-
 
     const handleViewLeads = (agent: CrmUserProfile) => {
         navigate(`/leads/agent/${agent.id}`)
     }
-
-
-
 
     useEffect(() => {
         let isMounted = true
@@ -58,7 +49,7 @@ export default function MyTeam() {
 
                         if (!leadsError && leadsData) {
                             // Count leads per agent
-                            const counts: Record<string, number> = {}
+                            const counts: Record<string, number> = 
                             leadsData.forEach(lead => {
                                 if (lead.assigned_to) {
                                     counts[lead.assigned_to] = (counts[lead.assigned_to] || 0) + 1
@@ -79,7 +70,6 @@ export default function MyTeam() {
                 }
             }
         }
-
 
         loadAgents()
 
@@ -216,13 +206,12 @@ export default function MyTeam() {
         return (
             <div className="mx-auto w-full max-w-7xl">
                 <div className="animate-pulse">
-                    {/* Header Skeleton */}
+                    
                     <div className="mb-8">
                         <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
                     </div>
 
-
-                    {/* Agents Grid Skeleton */}
+                    
                     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                         {[...Array(6)].map((_, i) => (
                             <div key={i} className="bg-white rounded-lg shadow-lg border p-6">
@@ -269,7 +258,7 @@ export default function MyTeam() {
 
     return (
         <div className="mx-auto w-full max-w-7xl">
-            {/* Header Section */}
+            
             <div className="mb-8">
                 <div className="flex items-center mb-4">
                     <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -284,9 +273,7 @@ export default function MyTeam() {
                 </div>
             </div>
 
-
-
-            {/* Agents Grid */}
+            
             {agents.length === 0 ? (
                 <div className="bg-white p-12 rounded-lg shadow-lg border text-center">
                     <i className="fas fa-users text-6xl text-neutral-300 mb-4"></i>
@@ -301,7 +288,7 @@ export default function MyTeam() {
                             onClick={() => handleViewLeads(agent)}
                             className="bg-white rounded-lg shadow-lg border overflow-hidden cursor-pointer hover:shadow-xl transition"
                         >
-                            {/* Agent Header */}
+                            
                             <div className="p-6">
                                 <div className="flex items-center justify-between mb-4">
                                     <div className="flex items-center">
@@ -322,7 +309,7 @@ export default function MyTeam() {
                                     </span>
                                 </div>
 
-                                {/* Agent Stats */}
+                                
                                 <div className="bg-neutral-100 rounded-lg p-4 ">
                                     <div className="text-center">
                                         <div className="text-2xl font-bold text-neutral-900">{agentLeadCounts[agent.id] || 0}</div>
@@ -330,9 +317,8 @@ export default function MyTeam() {
                                     </div>
                                 </div>
 
-                                {/* Action Buttons */}
+                                
                                 <div className='flex flex-col '>
-
 
                                     <div onClick={(e) => {
                                         e.stopPropagation()

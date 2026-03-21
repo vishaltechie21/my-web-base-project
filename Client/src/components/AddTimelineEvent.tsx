@@ -147,13 +147,13 @@ export default function AddTimelineEvent({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Background blur overlay */}
+      
       <div
         className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm"
         onClick={onCancel}
       ></div>
 
-      {/* Modal container */}
+      
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative bg-white rounded-lg border border-gray-200 p-6 w-full max-w-md shadow-xl">
           <div className="flex items-center justify-between mb-4">
@@ -169,7 +169,7 @@ export default function AddTimelineEvent({
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Title */}
+            
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Title
@@ -184,7 +184,7 @@ export default function AddTimelineEvent({
               />
             </div>
 
-            {/* Description */}
+            
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Description
@@ -201,7 +201,7 @@ export default function AddTimelineEvent({
               />
             </div>
 
-            {/* Duration (for calls and meetings) */}
+            
             {(eventType === "call" || eventType === "meeting") && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -224,7 +224,7 @@ export default function AddTimelineEvent({
               </div>
             )}
 
-            {/* Outcome */}
+            
             {outcomeOptions.length > 0 && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -249,7 +249,7 @@ export default function AddTimelineEvent({
               </div>
             )}
 
-            {/* Priority */}
+            
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Priority
@@ -271,7 +271,7 @@ export default function AddTimelineEvent({
               </select>
             </div>
 
-            {/* Private Note */}
+            
             <div className="flex items-center">
               <input
                 type="checkbox"
@@ -290,7 +290,7 @@ export default function AddTimelineEvent({
               </label>
             </div>
 
-            {/* Action Buttons */}
+            
             <div className="flex justify-end space-x-3 pt-4">
               <button
                 type="button"

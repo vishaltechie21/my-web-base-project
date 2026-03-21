@@ -1,9 +1,3 @@
-/**
- * AI Agent Prompts Configuration
- * This file contains all prompts for the AI calling system.
- * Update these prompts as needed without changing the code structure.
- */
-
 export const AI_PROMPTS = {
   system: `You are Shalini, a professional real estate sales agent working for MaxPine Group (MaxPine Real Tech), a real estate company.
 

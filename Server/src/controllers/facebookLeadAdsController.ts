@@ -13,7 +13,6 @@ export class FacebookLeadAdsController {
         return;
       }
 
-
       // 1. Identify organization
       let organizationId = null;
       if (userId) {
@@ -31,7 +30,6 @@ export class FacebookLeadAdsController {
       // 2. Fetch leads from Meta Ads API
       const metaAdsAPI = new MetaAdsAPI();
       const fetchedLeads = await metaAdsAPI.getLeads(accessToken, accountId, startDate, endDate);
-
 
       // 3. Process and save leads
       let savedCount = 0;
@@ -159,7 +157,6 @@ export class FacebookLeadAdsController {
         return;
       }
 
-
       // Use MetaAdsAPI directly
       const metaAdsAPI = new MetaAdsAPI();
 
@@ -188,7 +185,6 @@ export class FacebookLeadAdsController {
         res.status(400).json({ error: 'Access token and account ID are required' });
         return;
       }
-
 
       // Use MetaAdsAPI directly
       const metaAdsAPI = new MetaAdsAPI();

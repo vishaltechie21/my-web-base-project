@@ -3,11 +3,6 @@ import { handleMetaOAuthCallback, verifyTokenPermissions, saveManualConfig } fro
 
 const router = express.Router();
 
-/* ============================
-   Meta OAuth Routes
-   Secure backend-only OAuth flow
-============================ */
-
 // OAuth callback endpoint - receives authorization code from Meta
 router.get('/callback', handleMetaOAuthCallback);
 

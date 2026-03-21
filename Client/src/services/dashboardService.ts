@@ -344,6 +344,12 @@ export class DashboardService {
       ? totalLeads
       : (leads.length || 0)
 
+<<<<<<< HEAD
+=======
+    if (totalLeads === null || totalLeads === undefined) {
+    }
+
+>>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -435,7 +441,6 @@ export class DashboardService {
 
     if (totalDeals === null || totalDeals === undefined) {
     }
-
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -550,6 +555,12 @@ export class DashboardService {
       ? totalLeads
       : (leads.length || 0)
 
+<<<<<<< HEAD
+=======
+    if (totalLeads === null || totalLeads === undefined) {
+    }
+
+>>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -589,6 +600,12 @@ export class DashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
     }).length || 0)
 
+<<<<<<< HEAD
+=======
+    if (totalDeals === null || totalDeals === undefined) {
+    }
+
+>>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
     const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
@@ -681,6 +698,12 @@ export class DashboardService {
       ? totalLeads
       : (leads.length || 0)
 
+<<<<<<< HEAD
+=======
+    if (totalLeads === null || totalLeads === undefined) {
+    }
+
+>>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -722,7 +745,6 @@ export class DashboardService {
 
     if (totalDeals === null || totalDeals === undefined) {
     }
-
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -789,7 +811,7 @@ export class DashboardService {
       const status = lead.status || 'Not Contacted'
       acc[status] = (acc[status] || 0) + 1
       return acc
-    }, {} as Record<string, number>)
+    },  as Record<string, number>)
 
     const total = leadsData.length
     const stages: PipelineStage[] = [

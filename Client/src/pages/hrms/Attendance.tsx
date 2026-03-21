@@ -818,7 +818,7 @@ export default function Attendance() {
         }
 
         // Prepare updates for times
-        const updates: Record<string, string | number> = {}
+        const updates: Record<string, string | number> = 
         let needsUpdate = false
 
         if (record.check_in_time !== checkInDateTime.toISOString()) {
@@ -984,7 +984,7 @@ export default function Attendance() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-neutral-50">
-      {/* Filter Sidebar */}
+      
       {showFilters && (
         <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -1005,10 +1005,10 @@ export default function Attendance() {
         </div>
       )}
 
-      {/* Main Content */}
+      
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl p-6">
-          {/* Header */}
+          
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
@@ -1021,9 +1021,9 @@ export default function Attendance() {
                 </div>
               </div>
 
-              {/* Action buttons */}
+              
               <div className="flex items-center gap-3">
-                {/* Search Bar */}
+                
                 <div className="relative">
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
@@ -1035,7 +1035,7 @@ export default function Attendance() {
                   />
                 </div>
 
-                {/* Sync Logs Button */}
+                
                 {canManageAttendance && (
                   <button
                     onClick={() => setShowSyncModal(true)}
@@ -1046,7 +1046,7 @@ export default function Attendance() {
                   </button>
                 )}
 
-                {/* Filter Toggle Button */}
+                
                 <button
                   data-filter-toggle="true"
                   onClick={(e) => {
@@ -1072,7 +1072,7 @@ export default function Attendance() {
             </div>
           </div>
 
-          {/* Active Filters Indicator */}
+          
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -1082,7 +1082,7 @@ export default function Attendance() {
             />
           )}
 
-          {/* Employee Check-in/Check-out Widget - Only for Employees/Managers */}
+          
           {isEmployee && (
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
               <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
@@ -1090,7 +1090,7 @@ export default function Attendance() {
                 Today's Attendance
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Check-in/Check-out Status */}
+                
                 <div>
                   {todayAttendance ? (
                     <div className="space-y-3">
@@ -1160,7 +1160,7 @@ export default function Attendance() {
                   )}
                 </div>
 
-                {/* Monthly Summary */}
+                
                 {attendanceSummary && (
                   <div className="grid grid-cols-2 gap-3">
                     <div className="p-4 bg-white rounded-lg border">
@@ -1198,7 +1198,7 @@ export default function Attendance() {
             </div>
           )}
 
-          {/* Summary Cards */}
+          
           {!isEmployee && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
               <StatCard
@@ -1228,7 +1228,7 @@ export default function Attendance() {
             </div>
           )}
 
-          {/* Attendance Records Table */}
+          
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-neutral-900">
@@ -1246,7 +1246,7 @@ export default function Attendance() {
                 </p>
               )}
             </div>
-            {/* Show different views based on role */}
+            
             {isEmployee ? (
               // For employees/managers: Show their own attendance history
               attendanceRecords.length === 0 ? (
@@ -1565,19 +1565,19 @@ export default function Attendance() {
         </div>
       </div>
 
-      {/* Manual Attendance Form Modal */}
+      
       {
         showManualForm && (
           // ... (existing modal content)
           // NO CHANGES TO EXISTING MODAL
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            {/* ... existing content ... */}
-            {/* I cannot reproduce the whole content easily, so I should target the END of the showManualForm block */}
+            
+            
           </div>
         )
       }
 
-      {/* Sync Logs Modal */}
+      
       {showSyncModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">

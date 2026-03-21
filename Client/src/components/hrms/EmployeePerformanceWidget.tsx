@@ -130,7 +130,7 @@ export default function EmployeePerformanceWidget({
         </button>
       </div>
 
-      {/* Rating Distribution */}
+      
       {totalRated > 0 && (
         <div className="mb-6">
           <h3 className="text-sm font-medium text-neutral-700 mb-3">Performance Distribution</h3>
@@ -203,7 +203,7 @@ export default function EmployeePerformanceWidget({
         </div>
       )}
 
-      {/* Top Performers */}
+      
       {performance.topPerformers.length > 0 && (
         <div className="mb-6">
           <h3 className="text-sm font-medium text-neutral-700 mb-3">Top Performers</h3>
@@ -243,7 +243,7 @@ export default function EmployeePerformanceWidget({
         </div>
       )}
 
-      {/* Recent Appraisals */}
+      
       {performance.recentAppraisals.length > 0 && (
         <div>
           <h3 className="text-sm font-medium text-neutral-700 mb-3">Recent Appraisals</h3>

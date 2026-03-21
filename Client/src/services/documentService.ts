@@ -62,7 +62,7 @@ export class DocumentService {
           uploaded_by: this.user.id,
           is_confidential: metadata?.is_confidential || false,
           expiry_date: metadata?.expiry_date || null,
-          metadata: metadata?.metadata || {}
+          metadata: metadata?.metadata || 
         })
         .select()
         .single()

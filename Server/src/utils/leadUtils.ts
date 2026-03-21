@@ -233,7 +233,6 @@ export class LeadTransformer {
     return fullName || null;
   }
 
-
   static determineSalutation(firstName: string | null): string | null {
     if (firstName) return 'Mr.';
     return null;

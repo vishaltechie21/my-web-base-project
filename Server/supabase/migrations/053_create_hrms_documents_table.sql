@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS public.hrms_documents (
   uploaded_by uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
   is_confidential boolean NOT NULL DEFAULT false,
   expiry_date date NULL,
-  metadata jsonb DEFAULT '{}'::jsonb,
+  metadata jsonb DEFAULT ''::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

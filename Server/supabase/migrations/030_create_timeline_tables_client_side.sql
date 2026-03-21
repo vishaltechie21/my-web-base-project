@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS timeline_events (
     event_subtype VARCHAR(50) NOT NULL CHECK (event_subtype IN ('inbound_call', 'outbound_call', 'email_sent', 'email_received', 'meeting_scheduled', 'meeting_completed', 'status_updated', 'task_created', 'task_completed', 'document_uploaded', 'lead_assigned', 'lead_reassigned')),
     title VARCHAR(255) NOT NULL,
     description TEXT,
-    metadata JSONB DEFAULT '{}',
+    metadata JSONB DEFAULT '',
     outcome VARCHAR(50) CHECK (outcome IN ('successful', 'unsuccessful', 'no_answer', 'busy', 'voicemail', 'callback_requested', 'not_interested', 'interested', 'follow_up_required')),
     priority VARCHAR(20) DEFAULT 'normal' CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
     is_private BOOLEAN DEFAULT FALSE,

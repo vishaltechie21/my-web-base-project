@@ -24,7 +24,7 @@ export interface StandardResponse<T = unknown> {
 }
 
 export class LeavePolicyService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) 
 
   /**
    * Create a new leave type (Org Admin only)
@@ -221,7 +221,7 @@ export class LeavePolicyService {
       }
 
       // Prepare update data
-      const updateData: Record<string, unknown> = {}
+      const updateData: Record<string, unknown> = 
       if (data.name !== undefined) updateData.name = data.name.trim()
       if (data.max_days_per_year !== undefined) updateData.max_days_per_year = data.max_days_per_year
       if (data.carry_forward_allowed !== undefined) updateData.carry_forward_allowed = data.carry_forward_allowed

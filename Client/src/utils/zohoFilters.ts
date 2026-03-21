@@ -3,7 +3,7 @@ import type { FieldFilter, ZohoFilterData } from '../components/filters/FilterSl
 type GenericRow = Record<string, unknown>
 
 const asRecord = (value: unknown): GenericRow =>
-  typeof value === 'object' && value !== null ? (value as GenericRow) : {}
+  typeof value === 'object' && value !== null ? (value as GenericRow) : 
 
 /**
  * Safely retrieves an item from sessionStorage with SSR protection and error handling.

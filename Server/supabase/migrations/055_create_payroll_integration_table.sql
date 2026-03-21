@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS public.payroll_config (
   sync_enabled boolean NOT NULL DEFAULT false,
   last_sync_at timestamptz NULL,
   sync_frequency text NOT NULL DEFAULT 'monthly' CHECK (sync_frequency IN ('daily', 'weekly', 'monthly')),
-  metadata jsonb DEFAULT '{}'::jsonb,
+  metadata jsonb DEFAULT ''::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

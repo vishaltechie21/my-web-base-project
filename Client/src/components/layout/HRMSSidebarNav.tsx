@@ -149,7 +149,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
-      {/* HRMS Dashboard - Always visible */}
+      
       <div>
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem
@@ -163,7 +163,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       </div>
 
-      {/* Trainer - Recording Link */}
+      
       {isOther && profile?.profile_type === 'trainer' && (
         <div>
           <NavItem
@@ -176,7 +176,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Employees - Permission controlled */}
+      
       {showEmployees && (
         <div>
           <NavItem
@@ -189,7 +189,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Attendance - Permission controlled */}
+      
       {showAttendance && (
         <div>
           {(isOrganization || isHr) ? (
@@ -234,7 +234,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Leaves - Permission controlled */}
+      
       {showLeaves && (
         <div>
           <NavItem
@@ -247,7 +247,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Performance - Permission controlled */}
+      
       {showPerformance && (
         <div>
           <NavItem
@@ -260,10 +260,10 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Documents - Permission controlled with dropdown */}
+      
       {showDocuments && (
         <div>
-          {/* For employees (other role), agents, and managers, show simple Documents link */}
+          
           {(isOther || isAgent || isManager) ? (
             <NavItem
               to="/hrms/documents"
@@ -283,7 +283,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               />
               {!collapsed && documentsOpen && (
                 <div className="pl-6 space-y-2 mt-2">
-                  {/* Manage Documents - For Administrator, Organization, and HR */}
+                  
                   {(isAdministrator || isOrganization || isHr) && canManageDocuments && (
                     <NavItem
                       to="/hrms/ManageDocuments"
@@ -300,7 +300,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Tasks - Permission controlled */}
+      
       {showTasks && (
         <div>
           <NavItem
@@ -313,7 +313,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Feedback - Always visible */}
+      
       <div>
         <NavItem
           to="/feedback"
@@ -324,7 +324,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         />
       </div>
 
-      {/* Boarding (Onboarding + Offboarding) - Permission controlled */}
+      
       {showBoarding && (
         <div>
           <SectionHeader
@@ -386,7 +386,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Integration Section - Admin/Organization Only */}
+      
       {showIntegrationSection && (
         <div>
           <SectionHeader
@@ -420,7 +420,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           )}
         </div>
       )}
-      {/* HR Admin specific navigation */}
+      
       {isOrganization && (
         <div className="space-y-2">
           <SectionHeader
@@ -465,7 +465,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* HR executive quick links */}
+      
       {isHr && (
         <div className="space-y-2">
           <SectionHeader

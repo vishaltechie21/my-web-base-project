@@ -85,7 +85,6 @@ export class WebsiteLeadController {
         "_" +
         Math.random().toString(36).substring(2, 11);
 
-
       // Check for duplicate leads before inserting
       const duplicateCheckData = {
         // email: email,
@@ -105,7 +104,6 @@ export class WebsiteLeadController {
         });
         return;
       }
-
 
       // Fetch website configuration to get rule_id if web_page is provided
       let websiteRuleId: string | null = null;
@@ -410,7 +408,6 @@ export class WebsiteLeadController {
         "_" +
         Math.random().toString(36).substring(2, 11);
 
-
       // Check for duplicate leads before inserting
       const duplicateCheckData = {
         email: email,
@@ -430,7 +427,6 @@ export class WebsiteLeadController {
         });
         return;
       }
-
 
       const { data, error } = await supabase
         .from("leads")

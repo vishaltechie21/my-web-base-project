@@ -39,7 +39,7 @@ export default function WhatsAppHistory() {
 
     return (
         <div className="mx-auto w-full max-w-7xl">
-            {/* Page Title */}
+            
             <div className="mb-8">
                 <div className="flex items-center mb-6">
                     <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -54,7 +54,7 @@ export default function WhatsAppHistory() {
                 </div>
             </div>
 
-            {/* Summary Info */}
+            
             <div className="mb-6 flex justify-between items-center">
                 <div>
                     <p className="text-neutral-600">
@@ -70,7 +70,7 @@ export default function WhatsAppHistory() {
                 </button>
             </div>
 
-            {/* History Table */}
+            
             <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
                 {loading ? (
                     <div className="p-20 text-center">
