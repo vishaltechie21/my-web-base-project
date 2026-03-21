@@ -60,14 +60,14 @@ class AICallingAPI {
         errorMessage = errorData.error || errorData.message || errorMessage;
         
         // #region agent log
-        fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:54',message:'Error data parsed from response',data:{errorData,errorMessage},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'G'})}).catch(()=>);
+        fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:54',message:'Error data parsed from response',data:{errorData,errorMessage},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'G'})}).catch(() => {});
         // #endregion
       } catch (e) {
         // If response is not JSON, use status text
         errorMessage = response.statusText || errorMessage;
         
         // #region agent log
-        fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:59',message:'Failed to parse error JSON',data:{parseError:String(e),errorMessage},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'G'})}).catch(()=>);
+        fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:59',message:'Failed to parse error JSON',data:{parseError:String(e),errorMessage},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'G'})}).catch(() => {});
         // #endregion
       }
       throw new Error(errorMessage);
@@ -82,7 +82,7 @@ class AICallingAPI {
     try {
 
       // #region agent log
-      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:76',message:'Before fetch request',data:{endpoint:'/api/ai-calling/initiate',requestBody:{hasOrgToken:!!request.organizationToken,hasPhone:!!request.phoneNumber,hasAgentId:!!request.agentId,hasLeadId:!!request.leadId}},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(()=>);
+      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:76',message:'Before fetch request',data:{endpoint:'/api/ai-calling/initiate',requestBody:{hasOrgToken:!!request.organizationToken,hasPhone:!!request.phoneNumber,hasAgentId:!!request.agentId,hasLeadId:!!request.leadId}},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(() => {});
       // #endregion
       
       const response = await this.fetchWithAuth('/api/ai-calling/initiate', {
@@ -91,13 +91,13 @@ class AICallingAPI {
       });
 
       // #region agent log
-      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:81',message:'After fetch - response received',data:{status:response.status,statusText:response.statusText,ok:response.ok},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(()=>);
+      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:81',message:'After fetch - response received',data:{status:response.status,statusText:response.statusText,ok:response.ok},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(() => {});
       // #endregion
 
       const data = await response.json() as AICallInitiateResponse;
       
       // #region agent log
-      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:85',message:'Response JSON parsed',data:{success:data.success,error:data.error,message:data.message},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(()=>);
+      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:85',message:'Response JSON parsed',data:{success:data.success,error:data.error,message:data.message},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(() => {});
       // #endregion
       
       return data;

@@ -165,4 +165,51 @@ export class ProjectsController {
       return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
+
+  /**
+   * Get inventory dashboard data
+   */
+  static async getInventoryDashboardData(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId, userRole } = req;
+      const days = parseInt(req.query.days as string) || 30;
+      const projectId = req.query.projectId as string;
+
+      if (!organizationId && userRole !== 'administrator') {
+        return res.status(400).json({ error: 'Organization ID not found' });
+      }
+
+      const data = await ProjectsService.getInventoryDashboardData(organizationId || null, userRole || '', days, projectId);
+      return res.status(200).json(data);
+    } catch (error: unknown) {
+      console.error('Error in getInventoryDashboardData controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Get status units for inventory drill-down
+   */
+  static async getStatusUnits(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId, userRole } = req;
+      const statusLabel = req.query.statusLabel as string;
+      const days = req.query.days ? parseInt(req.query.days as string) : undefined;
+      const projectId = req.query.projectId as string;
+
+      if (!organizationId && userRole !== 'administrator') {
+        return res.status(400).json({ error: 'Organization ID not found' });
+      }
+
+      if (!statusLabel) {
+        return res.status(400).json({ error: 'Status label is required' });
+      }
+
+      const units = await ProjectsService.getStatusUnits(organizationId || null, userRole || '', statusLabel, days, projectId);
+      return res.status(200).json(units);
+    } catch (error: unknown) {
+      console.error('Error in getStatusUnits controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
 }

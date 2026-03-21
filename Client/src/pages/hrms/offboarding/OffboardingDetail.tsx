@@ -65,7 +65,7 @@ export default function OffboardingDetail() {
     if (!offboarding) {
       return 0
     }
-    return Object.values(offboarding.progress || ).filter((entry) => entry?.completed).length
+    return Object.values(offboarding.progress || {}).filter((entry) => entry?.completed).length
   }, [offboarding])
 
   const handleRefresh = () => setRefreshToken((token) => token + 1)

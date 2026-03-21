@@ -362,7 +362,7 @@ export default function OffboardingDashboard() {
                     {filteredOffboardings.map((item) => {
                       const totalItems = item.checklist_template?.items.length ?? 0
                       const completedItems = totalItems
-                        ? Object.values(item.progress || ).filter((entry) => entry?.completed).length
+                        ? Object.values(item.progress || {}).filter((entry) => entry?.completed).length
                         : 0
 
                       return (

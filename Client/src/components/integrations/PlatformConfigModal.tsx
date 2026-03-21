@@ -331,7 +331,7 @@ export default function PlatformConfigModal({
     };
 
     // Build payload object - start with form fields first
-    const payloadObj: Record<string, string> = ;
+    const payloadObj: Record<string, string> = {};
 
     // Track used CRM field names to avoid duplicates
     const usedCrmFields = new Set<string>(['lead_source', 'website', 'web_page', 'subsource']);

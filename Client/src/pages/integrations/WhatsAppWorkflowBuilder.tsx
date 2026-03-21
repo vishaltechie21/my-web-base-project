@@ -99,7 +99,7 @@ export default function WhatsAppWorkflowBuilder() {
 
     // Ensure the button object exists at this index
     if (!buttons[buttonIndex]) {
-      buttons[buttonIndex] = ;
+      buttons[buttonIndex] = {};
     }
 
     buttons[buttonIndex] = { ...(buttons[buttonIndex] as ButtonActionMeta), [field]: value };

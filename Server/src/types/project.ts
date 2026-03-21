@@ -181,3 +181,50 @@ export interface ProjectAgent {
   created_at: string
   updated_at: string
 }
+
+export interface InventoryMetric {
+  label: string
+  value: number
+  periodValue?: number
+  trend: number
+  trendDirection: 'up' | 'down' | 'neutral'
+}
+
+export interface InventoryActionData {
+  date: string
+  booked: number
+  held: number
+  released: number
+  sold: number
+  total: number
+}
+
+export interface StatusDistribution {
+  name: string
+  value: number
+  color: string
+}
+
+export interface InventoryDashboardData {
+  metrics: {
+    totalUnits: InventoryMetric
+    availableUnits: InventoryMetric
+    bookedUnits: InventoryMetric
+    holdUnits: InventoryMetric
+    strongHoldUnits: InventoryMetric
+    soldUnits: InventoryMetric
+  }
+  actionTrends: InventoryActionData[]
+  statusDistribution: StatusDistribution[]
+  recentActions: any[]
+}
+
+export interface UnitDetail {
+  id: string
+  plot_number: string
+  status: string
+  project_id: string
+  project_name: string
+  block_name: string | null
+  last_action_date?: string
+}

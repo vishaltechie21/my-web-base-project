@@ -1039,7 +1039,7 @@ export default function EditProject() {
 
     // Update State
     setBlockEdits(prev => {
-      const prevEdits = prev[block.id] ?? 
+      const prevEdits = prev[block.id] ?? {}
 
       let updatedEdits = {
         ...prevEdits,

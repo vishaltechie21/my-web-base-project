@@ -229,62 +229,18 @@ export class ProjectService {
    */
   static async createProject(data: CreateProjectData, user: CrmUserProfile): Promise<Project> {
     try {
-      const isAdministrator = user.role === 'administrator'
-      // If administrator, should we require an organization_id in the payload?
-      // For now, let's assume administrators can only create projects if they are in an organization context
-      const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as CreateProjectData & { organization_id?: string }).organization_id
+      const response = await fetch(`${API_BASE_URL}/api/projects`, {
+        method: 'POST',
+        headers: this.getHeaders(user),
+        body: JSON.stringify(data)
+      })
 
-      if (!organizationId) {
-        throw new Error('Organization ID not found. Administrators must provide an organization_id.')
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to create project')
       }
 
-      // Only organizations and administrators can create projects
-      if (user.role !== 'organization' && !isAdministrator) {
-        throw new Error('Only organizations and administrators can create projects')
-      }
-
-      // Validate number_of_plots
-      if (!data.number_of_plots || data.number_of_plots < 1 || data.number_of_plots === 0) {
-        throw new Error('Number of plots must be at least 1')
-      }
-
-      const blocksPayload = data.blocks || []
-      if (blocksPayload.length > 0) {
-        this.validateBlocksForProjectCreation(blocksPayload, data.number_of_plots)
-      }
-
-      const { data: projectData, error } = await supabase
-        .from('projects')
-        .insert({
-          organization_id: organizationId,
-          name: data.name,
-          description: data.description || null,
-          address: data.address,
-          number_of_plots: data.number_of_plots,
-          is_hidden: data.is_hidden || false,
-          logo_url: data.logo_url || null,
-          updated_at: new Date().toISOString()
-        })
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error creating project:', error)
-        throw new Error(`Failed to create project: ${error.message}`)
-      }
-
-      if (!projectData) {
-        throw new Error('Failed to create project')
-      }
-
-      // If blocks were provided, create them sequentially
-      if (blocksPayload.length > 0) {
-        for (const block of blocksPayload) {
-          await this.createBlock(projectData.id, block, user)
-        }
-      }
-
-      return projectData as Project
+      return await response.json()
     } catch (error) {
       console.error('Error in createProject:', error)
       throw error
@@ -300,65 +256,18 @@ export class ProjectService {
     user: CrmUserProfile
   ): Promise<Project> {
     try {
-      const isAdministrator = user.role === 'administrator'
-      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+      const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
+        method: 'PUT',
+        headers: this.getHeaders(user),
+        body: JSON.stringify(data)
+      })
 
-      if (!isAdministrator && !organizationId) {
-        throw new Error('Organization ID not found')
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update project')
       }
 
-      // Only organizations and administrators can update projects
-      if (user.role !== 'organization' && !isAdministrator) {
-        throw new Error('Only organizations and administrators can update projects')
-      }
-
-      // Validate number_of_plots if it's being updated
-      if (data.number_of_plots !== undefined && (data.number_of_plots < 1 || data.number_of_plots === 0)) {
-        throw new Error('Number of plots must be at least 1')
-      }
-
-      // Verify project exists
-      let projectCheckQuery = supabase
-        .from('projects')
-        .select('id')
-        .eq('id', projectId)
-
-      if (!isAdministrator) {
-        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
-      }
-
-      const { data: existingProject } = await projectCheckQuery.single()
-
-      if (!existingProject) {
-        throw new Error('Project not found or access denied')
-      }
-
-      const updateQuery = supabase
-        .from('projects')
-        .update({
-          ...data,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', projectId)
-
-      if (!isAdministrator) {
-        updateQuery.eq('organization_id', organizationId)
-      }
-
-      const { data: projectData, error } = await updateQuery
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error updating project:', error)
-        throw new Error(`Failed to update project: ${error.message}`)
-      }
-
-      if (!projectData) {
-        throw new Error('Failed to update project')
-      }
-
-      return projectData as Project
+      return await response.json()
     } catch (error) {
       console.error('Error in updateProject:', error)
       throw error
@@ -396,130 +305,14 @@ export class ProjectService {
    */
   static async deleteProject(projectId: string, user: CrmUserProfile): Promise<void> {
     try {
-      const isAdministrator = user.role === 'administrator'
-      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+      const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
+        method: 'DELETE',
+        headers: this.getHeaders(user)
+      })
 
-      if (!isAdministrator && !organizationId) {
-        throw new Error('Organization ID not found')
-      }
-
-      if (user.role !== 'organization' && !isAdministrator) {
-        throw new Error('Only organizations and administrators can delete projects')
-      }
-
-      let projectCheckQuery = supabase
-        .from('projects')
-        .select('id')
-        .eq('id', projectId)
-
-      if (!isAdministrator) {
-        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
-      }
-
-      const { data: existingProject } = await projectCheckQuery.single()
-
-      if (!existingProject) {
-        throw new Error('Project not found or access denied')
-      }
-
-      // Get all plot IDs for this project
-      const { data: projectPlots, error: plotsFetchError } = await supabase
-        .from('plots')
-        .select('id')
-        .eq('project_id', projectId)
-
-      if (plotsFetchError) {
-        console.error('Error fetching project plots:', plotsFetchError)
-        throw new Error(`Failed to fetch project plots: ${plotsFetchError.message}`)
-      }
-
-      if (projectPlots && projectPlots.length > 0) {
-        // Filter out any null/undefined values and ensure we have valid UUIDs
-        const plotIds = projectPlots
-          .map(p => p?.id)
-          .filter((id): id is string => Boolean(id && typeof id === 'string'))
-
-        if (plotIds.length === 0) {
-          // No plots to delete - project has no plots
-        } else {
-          // First, delete quotation_items that reference these plots
-          // Check if there are any quotation items first to avoid unnecessary queries
-          const { data: existingQuotationItems } = await supabase
-            .from('quotation_items')
-            .select('id')
-            .in('plot_id', plotIds)
-            .limit(1)
-
-          if (existingQuotationItems && existingQuotationItems.length > 0) {
-            const { error: quotationItemsError } = await supabase
-              .from('quotation_items')
-              .delete()
-              .in('plot_id', plotIds)
-
-            if (quotationItemsError) {
-              console.error('Error deleting quotation items:', quotationItemsError)
-              throw new Error(`Failed to delete quotation items: ${quotationItemsError.message}`)
-            }
-          }
-
-          // Also delete sale_items that reference these plots
-          // Check if there are any sale items first
-          const { data: existingSaleItems } = await supabase
-            .from('sale_items')
-            .select('id')
-            .in('plot_id', plotIds)
-            .limit(1)
-
-          if (existingSaleItems && existingSaleItems.length > 0) {
-            const { error: saleItemsError } = await supabase
-              .from('sale_items')
-              .delete()
-              .in('plot_id', plotIds)
-
-            if (saleItemsError) {
-              console.error('Error deleting sale items:', saleItemsError)
-              throw new Error(`Failed to delete sale items: ${saleItemsError.message}`)
-            }
-          }
-        }
-      }
-
-      // Now delete plots linked to project
-      const { error: plotsError } = await supabase
-        .from('plots')
-        .delete()
-        .eq('project_id', projectId)
-
-      if (plotsError && plotsError.code !== '42P01') {
-        console.error('Error deleting plots:', plotsError)
-        throw new Error(`Failed to delete project plots: ${plotsError.message}`)
-      }
-
-      // Delete blocks (if table exists)
-      const { error: blocksError } = await supabase
-        .from('blocks')
-        .delete()
-        .eq('project_id', projectId)
-
-      if (blocksError && blocksError.code !== '42P01') {
-        console.error('Error deleting blocks:', blocksError)
-        throw new Error(`Failed to delete project blocks: ${blocksError.message}`)
-      }
-
-      const deleteProjectQuery = supabase
-        .from('projects')
-        .delete()
-        .eq('id', projectId)
-
-      if (!isAdministrator) {
-        deleteProjectQuery.eq('organization_id', organizationId)
-      }
-
-      const { error: projectError } = await deleteProjectQuery
-
-      if (projectError) {
-        console.error('Error deleting project:', projectError)
-        throw new Error(`Failed to delete project: ${projectError.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to delete project')
       }
     } catch (error) {
       console.error('Error in deleteProject:', error)
@@ -1183,80 +976,21 @@ export class ProjectService {
    * 4. If other holders remain, keeps status as 'hold' and updates the list.
    */
   static async releaseUnitFromHold(plotId: string, profile: CrmUserProfile, requesterName?: string) {
-    // Fetch current unit details to handle multi-hold release
-    const { data: currentUnit } = await supabase
-      .from('plots')
-      .select('hold_by, status, hold_valid_till')
-      .eq('id', plotId)
-      .single()
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/projects/release-unit`, {
+        method: 'POST',
+        headers: this.getHeaders(profile),
+        body: JSON.stringify({ plotId, requesterName })
+      })
 
-    if (!currentUnit || (currentUnit.status !== 'hold' && currentUnit.status !== 'strong_hold')) {
-      return
-    }
-
-    let newStatus: PlotStatus = 'available'
-    let newHoldBy: string | null = null
-    let newHoldValidTill: string | null = null
-    let shouldRelease = true
-
-    if (currentUnit.hold_by) {
-      // Parse holds
-      let holdEntries: HoldEntry[] = []
-
-      try {
-        const holdByStr = typeof currentUnit.hold_by === 'string' ? currentUnit.hold_by : JSON.stringify(currentUnit.hold_by)
-        if (holdByStr.trim().startsWith('[')) {
-          holdEntries = JSON.parse(holdByStr)
-        } else if (typeof currentUnit.hold_by === 'string') {
-          // Legacy comma separated
-          const names = currentUnit.hold_by.split(',').map(s => s.trim()).filter(Boolean)
-          holdEntries = names.map(name => ({ name, till: null }))
-        } else if (Array.isArray(currentUnit.hold_by)) {
-          const names = currentUnit.hold_by as string[]
-          holdEntries = names.map(name => ({ name, till: null }))
-        }
-      } catch (_e) {
-        // If parsing fails, treat as simple string/array
-        const str = String(currentUnit.hold_by)
-        const names = str.split(',').map(s => s.trim()).filter(Boolean)
-        holdEntries = names.map(name => ({ name, till: null }))
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to release unit')
       }
-
-      // Filter out the requester
-      if (requesterName) {
-        holdEntries = holdEntries.filter(
-          h => h.name.toLowerCase() !== requesterName.trim().toLowerCase()
-        )
-
-        // If we removed someone, and there are still people left, keep it on hold
-        if (holdEntries.length > 0) {
-          shouldRelease = false
-          newStatus = currentUnit.status as PlotStatus // Keep existing status (hold/strong_hold)
-          newHoldBy = JSON.stringify(holdEntries)
-
-          // Recalculate global hold_valid_till
-          const latestExpiry = holdEntries.reduce((max, h) => {
-            if (!h.till) return max
-            if (!max) return h.till
-            return new Date(h.till) > new Date(max) ? h.till : max
-          }, null as string | null)
-          newHoldValidTill = latestExpiry
-        }
-      } else {
-        // Fallback: if no requester name provided, full release
-        shouldRelease = true
-      }
+    } catch (error) {
+      console.error('Error in releaseUnitFromHold:', error)
+      throw error
     }
-
-    await this.updatePlot(
-      plotId,
-      {
-        status: shouldRelease ? ('available' as PlotStatus) : newStatus,
-        hold_by: shouldRelease ? null : newHoldBy,
-        hold_valid_till: shouldRelease ? null : newHoldValidTill
-      },
-      profile
-    )
   }
 
   /**
@@ -1960,72 +1694,31 @@ export class ProjectService {
    * Re-order grid positions for plots after deletion
    */
   static async reorderGrids(projectId: string, blockId: string | null): Promise<void> {
-    // 1. Decrement project.number_of_plots
-    const { data: project } = await supabase.from('projects').select('number_of_plots').eq('id', projectId).single()
-    if (project) {
-      await supabase.from('projects').update({
-        number_of_plots: Math.max(0, project.number_of_plots - 1)
-      }).eq('id', projectId)
-    }
-
-    let cols = 10
-    if (blockId) {
-      // 2. Decrement block.number_of_plots
-      const { data: block } = await supabase.from('blocks').select('number_of_plots').eq('id', blockId).single()
-      if (block) {
-        const newCount = Math.max(0, block.number_of_plots - 1)
-        const rows = Math.ceil(Math.sqrt(newCount)) || 0
-        cols = rows > 0 ? Math.ceil(newCount / rows) : 1
-        await supabase.from('blocks').update({
-          number_of_plots: newCount,
-          grid_rows: rows,
-          grid_cols: cols
-        }).eq('id', blockId)
+    try {
+      const authData = localStorage.getItem('supabase.auth.token')
+      let token = ''
+      if (authData) {
+        const parsed = JSON.parse(authData)
+        token = parsed.currentSession?.access_token || ''
       }
-    } else {
-      const newCount = Math.max(0, (project?.number_of_plots || 1) - 1)
-      const rows = Math.ceil(Math.sqrt(newCount)) || 0
-      cols = rows > 0 ? Math.ceil(newCount / rows) : 1
-    }
 
-    // 3. Reorder remaining plots
-    let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId)
-    if (blockId) {
-      query = query.eq('block_id', blockId)
-    } else {
-      query = query.is('block_id', null)
-    }
+      const response = await fetch(`${API_BASE_URL}/api/projects/reorder-grids`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ projectId, blockId })
+      })
 
-    const { data: plots } = await query
-    if (!plots || plots.length === 0) return
-
-    plots.sort((a, b) => {
-      if (a.grid_row === b.grid_row) {
-        return a.grid_col - b.grid_col
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to reorder grids')
       }
-      return a.grid_row - b.grid_row
-    })
-
-    for (let i = 0; i < plots.length; i++) {
-      const plot = plots[i]
-      const newRow = Math.floor(i / cols)
-      const newCol = i % cols
-
-      if (plot.grid_row !== newRow || plot.grid_col !== newCol) {
-        await supabase.from('plots').update({
-          grid_row: newRow,
-          grid_col: newCol,
-          updated_at: new Date().toISOString()
-        }).eq('id', plot.id)
-      }
+    } catch (error) {
+      console.error('Error in reorderGrids:', error)
+      throw error
     }
-
-    // Emit socket event for live updates
-    metaSocket.getSocket()?.emit('inventory-updated', {
-      projectId,
-      action: 'reorder_grids',
-      senderId: 'system'
-    })
   }
 
   /**

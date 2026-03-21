@@ -19,5 +19,7 @@ router.delete('/:id', ProjectsController.deleteProject);
 router.post('/reorder-grids', ProjectsController.reorderGrids);
 router.post('/release-unit', ProjectsController.releaseUnitFromHold);
 router.post('/cleanup-holds', ProjectsController.cleanupExpiredHolds);
+router.get('/inventory-dashboard', ProjectsController.getInventoryDashboardData);
+router.get('/status-units', ProjectsController.getStatusUnits);
 
 export default router;
