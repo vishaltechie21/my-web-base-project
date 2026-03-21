@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type {
   AttendanceRecord,
@@ -10,26 +10,8 @@ import type {
 export class AttendanceService {
   constructor(private user: CrmUserProfile) { }
 
-  private getAuthHeaders(): HeadersInit {
-    const savedSession = localStorage.getItem('user_session')
-    let userId = ''
-    let userRole = ''
-
-    if (savedSession) {
-      try {
-        const session = JSON.parse(savedSession)
-        userId = session.user_id || ''
-        userRole = session.role || ''
-      } catch (e) {
-        console.error('Error parsing session:', e)
-      }
-    }
-
-    return {
-      'Content-Type': 'application/json',
-      'X-User-Id': userId,
-      'X-User-Role': userRole,
-    }
+  private getAuthHeaders() {
+    return getAuthHeaders()
   }
 
   /**

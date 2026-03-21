@@ -98,7 +98,6 @@ export async function requestNotificationPermission(userId: string) {
       } else {
         console.error("❌ No FCM token received");
       }
-    } else {
     }
   } catch (error) {
     console.error("❌ Error in notification permission:", error);

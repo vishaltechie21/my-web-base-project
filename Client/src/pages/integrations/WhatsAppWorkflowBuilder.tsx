@@ -286,7 +286,7 @@ export default function WhatsAppWorkflowBuilder() {
 
             
             {steps.map((step, index) => {
-              const metadata = (step.metadata as StepMetadata) || ;
+              const metadata = (step.metadata as StepMetadata) || {};
               return (
                 <div key={index} className="group relative">
                   
@@ -483,7 +483,7 @@ export default function WhatsAppWorkflowBuilder() {
 
                   {steps.map((step, i) => {
                     const content = getTemplateContent(step.template_name);
-                    const metadata = step.metadata as StepMetadata || ;
+                    const metadata = (step.metadata as StepMetadata) || {};
                     const headerUrl = metadata.image_header_url;
                     const buttons = getTemplateButtons(step.template_name);
 

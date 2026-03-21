@@ -1,19 +1,25 @@
 import { Router } from 'express';
 import { LeaveController } from '../controllers/leaveController.js';
-import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authenticateJWT } from '../middleware/auth.js';
 
 const router = Router();
 
 // Apply auth middleware to all routes
-router.use(extractUserFromHeaders);
+router.use(authenticateJWT);
 
 // Leave routes
 router.get('/types', LeaveController.getLeaveTypes);
 router.post('/types', LeaveController.createLeaveType);
+router.put('/types/:id', LeaveController.updateLeaveType);
+router.delete('/types/:id', LeaveController.deactivateLeaveType);
+
 router.post('/request', LeaveController.requestLeave);
 router.get('/requests', LeaveController.getLeaveRequests);
 router.post('/approve', LeaveController.approveLeave);
 router.post('/reject', LeaveController.rejectLeave);
+
+router.post('/balances/initialize', LeaveController.initializeBalances);
+router.post('/balances/override', LeaveController.overrideBalance);
 router.get('/balance', LeaveController.getLeaveBalance);
 router.get('/calendar', LeaveController.getLeaveCalendar);
 

@@ -938,4 +938,177 @@ export class UserController {
        res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
+
+  /**
+   * Get employee profile
+   * GET /api/users/profile/:id
+   */
+  static async getEmployeeProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase
+        .from('users')
+        .select(`
+          employee_id,
+          date_of_joining,
+          date_of_birth,
+          department,
+          designation,
+          employment_type,
+          employment_status,
+          salary,
+          bank_account_number,
+          bank_ifsc,
+          pan_number,
+          aadhaar_number,
+          emergency_contact_name,
+          emergency_contact_phone,
+          emergency_contact_relation,
+          address,
+          city,
+          state,
+          pincode,
+          reporting_manager_id,
+          hr_manager_id,
+          biometric_id,
+          last_attendance_sync
+        `)
+        .eq('id', id)
+        .single();
+      
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Update employee profile
+   * PUT /api/users/profile/:id
+   */
+  static async updateEmployeeProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase
+        .from('users')
+        .update({
+            ...req.body,
+            updated_at: new Date().toISOString()
+        })
+        .eq('id', id)
+        .select()
+        .single();
+      
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get employee hierarchy
+   * GET /api/users/hierarchy/:id
+   */
+  static async getEmployeeHierarchy(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      
+      const { data: employee, error: employeeError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (employeeError) throw employeeError;
+
+      let reportingManager = null;
+      let hrManager = null;
+
+      if (employee.reporting_manager_id) {
+        const { data: rm } = await supabase.from('users').select('*').eq('id', employee.reporting_manager_id).single();
+        reportingManager = rm;
+      }
+      
+      if (employee.hr_manager_id) {
+        const { data: hm } = await supabase.from('users').select('*').eq('id', employee.hr_manager_id).single();
+        hrManager = hm;
+      }
+
+      res.json({
+        success: true,
+        data: {
+          employee,
+          reportingManager,
+          hrManager
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get departments
+   * GET /api/users/departments
+   */
+  static async getDepartments(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const orgId = typed.organizationId || req.query.organizationId;
+      
+      const { data, error } = await supabase
+        .from('users')
+        .select('department')
+        .eq('organization_id', orgId)
+        .not('department', 'is', null);
+      
+      if (error) throw error;
+      
+      const departments = Array.from(new Set(data.map((d: any) => d.department))).sort();
+      res.json({ success: true, data: departments });
+    } catch (error) {
+       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get designations
+   * GET /api/users/designations
+   */
+  static async getDesignations(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const orgId = typed.organizationId || req.query.organizationId;
+      
+      const { data, error } = await supabase
+        .from('users')
+        .select('designation')
+        .eq('organization_id', orgId)
+        .not('designation', 'is', null);
+      
+      if (error) throw error;
+      
+      const designations = Array.from(new Set(data.map((d: any) => d.designation))).sort();
+      res.json({ success: true, data: designations });
+    } catch (error) {
+       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get user by ID
+   * GET /api/users/:id
+   */
+  static async getUserById(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase.from('users').select('*').eq('id', id).single();
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
 }

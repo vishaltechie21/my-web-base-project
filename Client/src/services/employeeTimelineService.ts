@@ -136,7 +136,7 @@ class EmployeeTimelineService {
         title: eventData.title,
         description: eventData.description || null,
         notes: eventData.notes || null,
-        metadata: eventData.metadata || ,
+        metadata: eventData.metadata || {},
         outcome: eventData.outcome || null,
         priority: eventData.priority || 'normal',
         is_private: eventData.is_private || false,

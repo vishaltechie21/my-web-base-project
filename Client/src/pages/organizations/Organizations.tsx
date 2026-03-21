@@ -90,7 +90,7 @@ export default function Organizations() {
       const list = (sa as unknown as CrmUserProfile[]) ?? []
       setOrganizations(list)
 
-      const byOrg: Record<string, CrmUserProfile[]> = 
+      const byOrg: Record<string, CrmUserProfile[]> = {}
       if (list.length) {
         const orgIds = list.map((o) => o.id)
         const { data: subs, error: e2 } = await supabase

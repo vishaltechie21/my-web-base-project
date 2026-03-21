@@ -610,29 +610,177 @@ export class ProjectsService {
   /**
    * Update plot details
    */
-  static async updatePlot(plotId: string, data: UpdatePlotData, organizationId: string | null, userRole: string) {
-    const { data: plot } = await supabase.from('plots').select('project_id').eq('id', plotId).single()
-    if (!plot) throw new Error('Plot not found')
+  static async updatePlot(plotId: string, data: UpdatePlotData, organizationId: string | null, userRole: string, userId: string) {
+    // 1. Fetch current plot and project info
+    const { data: plot, error: plotError } = await supabase.from('plots').select('*, projects(id, organization_id)').eq('id', plotId).single();
+    if (plotError || !plot) throw new Error('Plot not found');
 
-    let checkQuery = supabase.from('projects').select('id').eq('id', plot.project_id)
-    if (userRole !== 'administrator' && organizationId) {
-      checkQuery = checkQuery.eq('organization_id', organizationId)
+    const project = (Array.isArray(plot.projects) ? (plot.projects as any)[0] : (plot.projects as any)) || {};
+    const isAdministrator = userRole === 'administrator';
+
+    if (!isAdministrator && organizationId && project.organization_id !== organizationId) {
+      throw new Error('Access denied');
     }
-    const { data: project } = await checkQuery.single()
-    if (!project) throw new Error('Access denied')
 
-    const { data: updatedPlot, error } = await supabase
-      .from('plots')
-      .update({
-        ...data,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', plotId)
-      .select()
-      .single()
+    const previousStatus = plot.status;
+    const previousHoldBy = plot.hold_by;
+    const previousPrice = plot.price;
 
-    if (error) throw error
-    return updatedPlot as Plot
+    // CONFLICT VALIDATION: Prevent conflicting strong hold changes
+    if (data.status === 'strong_hold' && previousStatus === 'strong_hold') {
+      throw new Error('This unit has already been placed on Strong Hold by another user. Action aborted.');
+    }
+
+    // Prepare update payload
+    const updatePayload: any = {
+      ...data,
+      updated_at: new Date().toISOString()
+    };
+
+    // Plot number uniqueness check
+    if (data.plot_number) {
+      let query = supabase.from('plots').select('id').eq('project_id', plot.project_id).ilike('plot_number', data.plot_number).neq('id', plotId);
+      if (plot.block_id) query = query.eq('block_id', plot.block_id);
+      else query = query.is('block_id', null);
+      
+      const { data: exists } = await query.maybeSingle();
+      if (exists) throw new Error(`Plot number "${data.plot_number}" already exists in this block`);
+    }
+
+    // Hold clearing logic
+    if (['sold', 'registry', 'available', 'resell'].includes(updatePayload.status as string)) {
+      updatePayload.hold_by = null;
+      updatePayload.hold_valid_till = null;
+    }
+
+    // Date defaults
+    if (updatePayload.status && updatePayload.status !== 'registry' && updatePayload.registry_date === undefined) updatePayload.registry_date = null;
+    if (updatePayload.status && updatePayload.status !== 'sold' && updatePayload.expected_registry_date === undefined) updatePayload.expected_registry_date = null;
+    if (updatePayload.status && (updatePayload.status === 'available' || updatePayload.status === 'resell') && updatePayload.sold_date === undefined) {
+      updatePayload.sold_date = null;
+      updatePayload.registry_name = null;
+    }
+    if (updatePayload.status && (updatePayload.status === 'sold' || updatePayload.status === 'registry') && previousStatus !== 'sold' && previousStatus !== 'registry' && updatePayload.sold_date === undefined) {
+      updatePayload.sold_date = new Date().toISOString().split('T')[0];
+    }
+
+    // Strong hold winner filtering
+    if (updatePayload.status === 'strong_hold') {
+      try {
+        const currentHoldBy = updatePayload.hold_by || plot.hold_by;
+        const holdByStr = typeof currentHoldBy === 'string' ? currentHoldBy : JSON.stringify(currentHoldBy);
+        if (holdByStr?.trim().startsWith('[')) {
+          const holdEntries = JSON.parse(holdByStr) as HoldEntry[];
+          const verifiedEntry = holdEntries.find(h => h.otp_verified === true);
+          if (verifiedEntry) {
+            updatePayload.hold_by = JSON.stringify([verifiedEntry]);
+            if (verifiedEntry.till) updatePayload.hold_valid_till = verifiedEntry.till;
+          }
+        }
+      } catch (e) {
+        console.error('Error filtering hold_by for strong hold:', e);
+      }
+    }
+
+    // Perform the update
+    const { data: plotData, error: updateError } = await supabase.from('plots').update(updatePayload).eq('id', plotId).select().single();
+    if (updateError || !plotData) throw new Error('Failed to update plot: ' + updateError?.message);
+
+    // Cascading lead updates if unit became exclusive
+    const isSoldOrRegistryStatus = (data.status === 'sold' || data.status === 'registry') && previousStatus !== 'sold' && previousStatus !== 'registry';
+    const isStrongHoldStatus = data.status === 'strong_hold' && previousStatus !== 'strong_hold';
+
+    if ((isSoldOrRegistryStatus || isStrongHoldStatus) && previousHoldBy) {
+      let holdEntries: HoldEntry[] = [];
+      try {
+        const holdByStr = typeof previousHoldBy === 'string' ? previousHoldBy : JSON.stringify(previousHoldBy);
+        if (holdByStr.startsWith('[')) holdEntries = JSON.parse(holdByStr);
+      } catch (e) { console.error('Error parsing previous_hold_by:', e); }
+
+      let winningLeadId: string | null = null;
+      if (isStrongHoldStatus && plotData.hold_by) {
+        try {
+          const newHoldByStr = typeof plotData.hold_by === 'string' ? plotData.hold_by : JSON.stringify(plotData.hold_by);
+          if (newHoldByStr.startsWith('[')) {
+            const verified = (JSON.parse(newHoldByStr) as HoldEntry[]).find(h => h.otp_verified === true);
+            if (verified) winningLeadId = verified.lead_id || null;
+          }
+        } catch (e) { console.error('Error identifying winner:', e); }
+      }
+
+      const losers = holdEntries.filter(h => h.lead_id && h.lead_id !== winningLeadId);
+      const loserLeadIds = losers.map(l => l.lead_id).filter(Boolean) as string[];
+
+      if (loserLeadIds.length > 0) {
+        await supabase.from('leads').update({
+          deal_stage: 'Side Visit',
+          plot_id: null,
+          primary_plot_id: null,
+          plot_ids: [],
+          updated_at: new Date().toISOString()
+        }).in('id', loserLeadIds).neq('deal_stage', 'Closed Won').neq('deal_stage', 'Closed Lost');
+
+        // Create timeline events and notifications for losers
+        for (const loser of losers) {
+          if (!loser.lead_id) continue;
+          const lossReason = isStrongHoldStatus ? 'another customer put unit on Strong Hold' : `unit was sold to another customer`;
+          
+          await supabase.from('timeline_events').insert({
+            lead_id: loser.lead_id,
+            event_type: 'status_change',
+            event_subtype: 'status_updated',
+            title: isStrongHoldStatus ? 'Unit Put on Strong Hold by Another' : 'Unit Sold to Someone Else',
+            description: `Deal stage changed to Side Visit because unit ${plotData.plot_number} ${lossReason}.`,
+            metadata: { plot_id: plotId, plot_number: plotData.plot_number, audit_log: true },
+            priority: 'high',
+            created_at: new Date().toISOString()
+          });
+
+          if (loser.agent_id) {
+             await supabase.from('notification').insert({
+               user_id: loser.agent_id,
+               title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
+               body: `You have lost the hold on unit ${plotData.plot_number} for your lead. Deal stage updated to Side Visit.`,
+               type: 'system',
+               priority: 'high',
+               lead_id: loser.lead_id,
+               organization_id: project.organization_id,
+               created_at: new Date().toISOString()
+             });
+          }
+        }
+      }
+
+      // Notification for the winner
+      if (isStrongHoldStatus && winningLeadId) {
+          const { data: winnerLead } = await supabase.from('leads').select('assigned_to').eq('id', winningLeadId).single();
+          if (winnerLead?.assigned_to) {
+              await supabase.from('notification').insert({
+                  user_id: winnerLead.assigned_to,
+                  title: `Strong Hold Successful: Unit ${plotData.plot_number}`,
+                  body: `Unit ${plotData.plot_number} successfully placed on Strong Hold for your lead.`,
+                  type: 'system',
+                  priority: 'normal',
+                  lead_id: winningLeadId,
+                  organization_id: project.organization_id,
+                  created_at: new Date().toISOString()
+              });
+          }
+      }
+    }
+
+    // Unit timeline event
+    await supabase.from('unit_timeline_events').insert({
+      plot_id: plotId,
+      event_type: 'details_updated',
+      title: 'Unit Updated',
+      description: `Plot ${plotData.plot_number} details updated`,
+      metadata: { changes: data },
+      created_by: userId,
+      event_date: new Date().toISOString()
+    });
+
+    return plotData as Plot;
   }
 
   /**
@@ -653,4 +801,98 @@ export class ProjectsService {
     if (error) throw error
     return { success: true }
   }
+
+  /**
+   * Delete all plots for a project (with safety checks)
+   */
+  static async deletePlotsByProjectId(projectId: string, organizationId: string | null, userRole: string) {
+    // 1. Verify access
+    let checkQuery = supabase.from('projects').select('id, organization_id').eq('id', projectId);
+    if (userRole !== 'administrator' && organizationId) {
+      checkQuery = checkQuery.eq('organization_id', organizationId);
+    }
+    const { data: project } = await checkQuery.single();
+    if (!project) throw new Error('Project not found or unauthorized');
+
+    // 2. Check for sold/hold plots
+    const { data: protectedPlots } = await supabase.from('plots').select('id, status').eq('project_id', projectId).in('status', ['sold', 'hold', 'strong_hold']);
+    if (protectedPlots && protectedPlots.length > 0) {
+      throw new Error(`Cannot delete: ${protectedPlots.length} units are sold or on hold.`);
+    }
+
+    // 3. Delete
+    const { error } = await supabase.from('plots').delete().eq('project_id', projectId);
+    if (error) throw error;
+    return { success: true };
+  }
+
+  /**
+   * Reassign plot to block
+   */
+  static async reassignPlotToBlock(plotId: string, blockId: string | null, gridRow: number, gridCol: number, organizationId: string | null, userRole: string, userId: string) {
+    const { data: plot } = await supabase.from('plots').select('project_id').eq('id', plotId).single();
+    if (!plot) throw new Error('Plot not found');
+
+    let checkQuery = supabase.from('projects').select('id').eq('id', plot.project_id);
+    if (userRole !== 'administrator' && organizationId) {
+        checkQuery = checkQuery.eq('organization_id', organizationId);
+    }
+    const { data: project } = await checkQuery.single();
+    if (!project) throw new Error('Access denied');
+
+    // Validation (simple for now)
+    const { data: updatedPlot, error } = await supabase
+      .from('plots')
+      .update({
+        block_id: blockId,
+        grid_row: gridRow,
+        grid_col: gridCol,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', plotId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return updatedPlot as Plot;
+  }
+
+  /**
+   * Bulk reassign plots
+   */
+  static async bulkReassignPlotsToBlocks(reassignments: Array<{plotId: string, blockId: string|null, newGridRow: number, newGridCol: number}>, organizationId: string | null, userRole: string, userId: string) {
+    const results = [];
+    for (const r of reassignments) {
+      const updated = await this.reassignPlotToBlock(r.plotId, r.blockId, r.newGridRow, r.newGridCol, organizationId, userRole, userId);
+      results.push(updated);
+    }
+    return results;
+  }
+
+  /**
+   * Auto assign units to block
+   */
+  static async autoAssignUnitsToBlock(blockId: string, blockData: { number_of_plots: number, grid_cols: number }, projectId: string, organizationId: string | null, userRole: string, userId: string) {
+     // Get unassigned plots
+     const { data: unassignedPlots } = await supabase
+       .from('plots')
+       .select('id')
+       .eq('project_id', projectId)
+       .is('block_id', null)
+       .order('plot_number', { ascending: true })
+       .limit(blockData.number_of_plots);
+
+     if (!unassignedPlots || unassignedPlots.length === 0) return 0;
+
+     const reassignments = unassignedPlots.map((plot, index) => ({
+       plotId: plot.id,
+       blockId,
+       newGridRow: Math.floor(index / blockData.grid_cols),
+       newGridCol: index % blockData.grid_cols
+     }));
+
+     await this.bulkReassignPlotsToBlocks(reassignments, organizationId, userRole, userId);
+     return reassignments.length;
+  }
+
 }

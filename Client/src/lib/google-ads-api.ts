@@ -463,15 +463,13 @@ class GoogleAdsAPI {
           'Content-Type': 'application/json',
           'developer-token': import.meta.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN || ''
         },
-        body: JSON.stringify({
-          query: performanceQuery
-        })
+        body: JSON.stringify({ query: performanceQuery })
       });
-// Performance data fetched, but not used in current implementation
-        // await performanceResponse.json();
+
+      let performanceData: any = null;
+      if (performanceResponse.ok) {
+        performanceData = await performanceResponse.json().catch(() => ({}));
       }
-        const performanceData = await performanceResponse.json();
-      } // Performance data fetched, but not used in current implementation
 
       // 7. Create leads from real campaign data
 

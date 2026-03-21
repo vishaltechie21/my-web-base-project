@@ -10,7 +10,7 @@ import type {
 } from '../types/hrms'
 
 export class OnboardingService {
-  constructor(private user: CrmUserProfile) 
+  constructor(private user: CrmUserProfile) { }
 
   // ========== ONBOARDING ==========
 

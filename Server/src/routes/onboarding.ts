@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { OnboardingController } from '../controllers/onboardingController.js';
-import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authenticateJWT, authorizeRole } from '../middleware/auth.js';
 import multer from 'multer';
 
 const router = Router();
 
 // Apply auth middleware to all routes
-router.use(extractUserFromHeaders);
+router.use(authenticateJWT);
 
 // Configure multer for file uploads (resume)
 const upload = multer({

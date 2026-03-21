@@ -323,7 +323,7 @@ export default function Tasks() {
     const titleLengthError = validateInputLength(trimmedTitle, 'text', Math.min(100, MAX_GENERAL_TEXT_LENGTH))
     const descriptionLengthError = validateInputLength(trimmedDescription, 'text', Math.min(200, MAX_GENERAL_TEXT_LENGTH))
 
-    const nextErrors: { title?: string; description?: string } = 
+    const nextErrors: { title?: string; description?: string } = {};
     if (titleLengthError) {
       nextErrors.title = titleLengthError
     }

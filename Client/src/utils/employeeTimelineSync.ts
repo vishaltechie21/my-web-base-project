@@ -66,7 +66,7 @@ export async function syncEmployeeTimelineToDatabase(
         title: 'Date of Joining',
         description: `Employee joined on ${formatDate(new Date(data.employeeData.date_of_joining))}`,
         event_date: data.employeeData.date_of_joining,
-        metadata: 
+        metadata: {}
       })
     }
 
