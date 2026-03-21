@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 
 export interface FilterOptions {
   lead_sources: string[]
@@ -14,196 +14,61 @@ export interface UserContext {
   organizationId?: string
 }
 
+function emptyOptions(): FilterOptions {
+  return {
+    lead_sources: [],
+    statuses: [],
+    priorities: [],
+    organizations: [],
+    users: []
+  }
+}
+
 export class FilterOptionsService {
-  /**
-   * Fetch all unique lead sources from the leads table
-   */
+  private static async fetchFromApi(): Promise<FilterOptions> {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/filter-options`, { headers: getAuthHeaders() })
+      const body = (await res.json()) as { success?: boolean; data?: FilterOptions; error?: string }
+      if (!res.ok || !body.success || !body.data) {
+        console.error('Error fetching filter options:', body.error)
+        return emptyOptions()
+      }
+      return body.data
+    } catch (error) {
+      console.error('Error fetching filter options:', error)
+      return emptyOptions()
+    }
+  }
+
   static async getLeadSources(): Promise<string[]> {
-    try {
-      const { data, error } = await supabase
-        .from('leads')
-        .select('lead_source')
-        .not('lead_source', 'is', null)
-        .not('lead_source', 'eq', '')
-
-      if (error) {
-        console.error('Error fetching lead sources:', error)
-        return []
-      }
-
-      // Extract unique lead sources and sort them
-      const uniqueSources = Array.from(
-        new Set(data?.map(item => item.lead_source).filter(Boolean))
-      ).sort()
-
-      return uniqueSources
-    } catch (error) {
-      console.error('Error fetching lead sources:', error)
-      return []
-    }
+    const data = await this.fetchFromApi()
+    return data.lead_sources
   }
 
-  /**
-   * Fetch all unique statuses from the leads table
-   */
   static async getStatuses(): Promise<string[]> {
-    try {
-      const { data, error } = await supabase
-        .from('leads')
-        .select('status')
-        .not('status', 'is', null)
-        .not('status', 'eq', '')
-
-      if (error) {
-        console.error('Error fetching statuses:', error)
-        return []
-      }
-
-      // Extract unique statuses and sort them
-      const uniqueStatuses = Array.from(
-        new Set(data?.map(item => item.status).filter(Boolean))
-      ).sort()
-
-      return uniqueStatuses
-    } catch (error) {
-      console.error('Error fetching statuses:', error)
-      return []
-    }
+    const data = await this.fetchFromApi()
+    return data.statuses
   }
 
-  /**
-   * Fetch all unique priorities from the leads table
-   */
   static async getPriorities(): Promise<string[]> {
-    try {
-      const { data, error } = await supabase
-        .from('leads')
-        .select('priority')
-        .not('priority', 'is', null)
-        .not('priority', 'eq', '')
-
-      if (error) {
-        console.error('Error fetching priorities:', error)
-        return []
-      }
-
-      // Extract unique priorities and sort them
-      const uniquePriorities = Array.from(
-        new Set(data?.map(item => item.priority).filter(Boolean))
-      ).sort()
-
-      return uniquePriorities
-    } catch (error) {
-      console.error('Error fetching priorities:', error)
-      return []
-    }
+    const data = await this.fetchFromApi()
+    return data.priorities
   }
 
-  /**
-   * Fetch all organizations for filtering
-   */
   static async getOrganizations(): Promise<Array<{ id: string; name: string }>> {
-    try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, name')
-        .eq('role', 'organization')
-        .order('name')
+    const data = await this.fetchFromApi()
+    return data.organizations
+  }
 
-      if (error) {
-        console.error('Error fetching organizations:', error)
-        return []
-      }
-
-      return data || []
-    } catch (error) {
-      console.error('Error fetching organizations:', error)
-      return []
-    }
+  static async getUsers(_userContext: UserContext): Promise<Array<{ id: string; name: string; email: string; role: string }>> {
+    const data = await this.fetchFromApi()
+    return data.users
   }
 
   /**
-   * Fetch users for assignment filtering based on user role and context
+   * Fetch all filter options at once (authorization and scoping enforced on the server via JWT).
    */
-  static async getUsers(userContext: UserContext): Promise<Array<{ id: string; name: string; email: string; role: string }>> {
-    try {
-      let query = supabase
-        .from('users')
-        .select('id, name, email, role')
-        .eq('status', 'active')
-
-      // Filter users based on role hierarchy
-      switch (userContext.userRole) {
-        case 'administrator':
-          // Administrators can see all users
-          query = query.in('role', ['organization', 'manager', 'agent'])
-          break
-
-        case 'organization':
-          // Organizations can only see their own managers and agents
-          query = query
-            .in('role', ['manager', 'agent'])
-            .eq('organization_id', userContext.organizationId)
-          break
-
-        case 'manager':
-          // Managers can only see their own agents
-          query = query
-            .eq('role', 'agent')
-            .eq('parent_id', userContext.userId)
-          break
-
-        case 'agent':
-          // Agents shouldn't see any users for assignment (they can't assign leads)
-          return []
-
-        default:
-          return []
-      }
-
-      const { data, error } = await query.order('name')
-
-      if (error) {
-        console.error('Error fetching users:', error)
-        return []
-      }
-
-      return data || []
-    } catch (error) {
-      console.error('Error fetching users:', error)
-      return []
-    }
-  }
-
-  /**
-   * Fetch all filter options at once
-   */
-  static async getAllFilterOptions(userContext: UserContext): Promise<FilterOptions> {
-    try {
-      const [lead_sources, statuses, priorities, organizations, users] = await Promise.all([
-        this.getLeadSources(),
-        this.getStatuses(),
-        this.getPriorities(),
-        this.getOrganizations(),
-        this.getUsers(userContext)
-      ])
-
-      return {
-        lead_sources,
-        statuses,
-        priorities,
-        organizations,
-        users
-      }
-    } catch (error) {
-      console.error('Error fetching all filter options:', error)
-      return {
-        lead_sources: [],
-        statuses: [],
-        priorities: [],
-        organizations: [],
-        users: []
-      }
-    }
+  static async getAllFilterOptions(_userContext: UserContext): Promise<FilterOptions> {
+    return this.fetchFromApi()
   }
 }

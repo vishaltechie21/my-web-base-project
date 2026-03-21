@@ -1,4 +1,5 @@
 import { supabase } from '../config/database.js';
+import { assertCanViewLead, getManagerAgentIds, type LeadAccessContext } from './leadAccess.js';
 
 export interface CreateLeadParams {
   name: string;
@@ -18,6 +19,7 @@ export interface UpdateLeadParams {
   updateData: Partial<CreateLeadParams>;
   userRole: string;
   userId: string;
+  organizationId?: string | null;
 }
 
 export interface LeadQueryParams {
@@ -74,27 +76,186 @@ export class LeadsService {
     return { data, count };
   }
 
-  static async getLeadById(id: string, userRole: string, userId: string) {
+  static async getLeadById(id: string, userRole: string, userId: string, organizationId?: string | null) {
     const { data: lead, error } = await supabase.from('leads').select('*').eq('id', id).single();
     if (error) throw error;
     if (!lead) throw new Error('Lead not found');
 
-    // Access control check
-    if (userRole === 'agent' && lead.assigned_to !== userId) {
-      throw new Error('Unauthorized to access this lead');
-    }
-    
-    // Simplistic manager check
+    const ctx: LeadAccessContext = { userId, userRole, organizationId };
+    let managerAgentIds: string[] | undefined;
     if (userRole === 'manager') {
-      const { data: agents } = await supabase.from('users').select('id').eq('parent_id', userId);
-      const agentIds = agents?.map(a => a.id) || [];
-      const assignedTo = lead.assigned_to as string;
-      if (!agentIds.includes(assignedTo) && assignedTo !== userId) {
-        throw new Error('Unauthorized to access this lead');
-      }
+      managerAgentIds = await getManagerAgentIds(userId);
+    }
+    assertCanViewLead(lead as { organization_id?: string | null; assigned_to?: string | null }, ctx, managerAgentIds);
+
+    return this.applySiteVisitDefaults(lead as Record<string, unknown>);
+  }
+
+  private static async applySiteVisitDefaults(lead: Record<string, unknown>) {
+    const subsourceValue = String(lead.subsource || '')
+      .toLowerCase()
+      .trim();
+    const isSiteVisit = subsourceValue === 'site visit' || subsourceValue === 'site visite';
+    if (!isSiteVisit) return lead;
+
+    const updatePayload: Record<string, unknown> = {};
+    if (!lead.is_deal) updatePayload.is_deal = true;
+    const stage = lead.deal_stage as string | null | undefined;
+    if (!stage || stage === 'Qualified') updatePayload.deal_stage = 'Site Visit';
+
+    if (Object.keys(updatePayload).length === 0) return lead;
+
+    const { data, error } = await supabase
+      .from('leads')
+      .update(updatePayload)
+      .eq('id', lead.id as string)
+      .select('*')
+      .single();
+    if (error || !data) return lead;
+    return data as Record<string, unknown>;
+  }
+
+  static async getAssignedUserProfile(userId: string) {
+    const { data, error } = await supabase.from('users').select('*').eq('id', userId).single();
+    if (error) return null;
+    return data;
+  }
+
+  static async getLeadPlotsForProfile(leadId: string, userRole: string, userId: string, organizationId?: string | null) {
+    const lead = await this.getLeadById(leadId, userRole, userId, organizationId);
+    const l = lead as Record<string, unknown>;
+    const tracked = new Set<string>();
+    const plotIds = l.plot_ids;
+    if (Array.isArray(plotIds)) {
+      plotIds.forEach((x: unknown) => {
+        if (typeof x === 'string' && x) tracked.add(x);
+      });
+    }
+    if (l.plot_id && typeof l.plot_id === 'string') tracked.add(l.plot_id);
+    if (l.primary_plot_id && typeof l.primary_plot_id === 'string') tracked.add(l.primary_plot_id);
+    if (tracked.size === 0) return [];
+
+    const { data, error } = await supabase
+      .from('plots')
+      .select(
+        `
+        id,
+        plot_number,
+        project_id,
+        status,
+        hold_by,
+        hold_valid_till,
+        projects ( name ),
+        blocks ( name )
+      `
+      )
+      .in('id', Array.from(tracked));
+    if (error) throw error;
+    return data || [];
+  }
+
+  private static async fetchAssigneeAndAssert(
+    assigneeId: string,
+    userRole: string,
+    userId: string,
+    organizationId: string | null | undefined,
+    leadOrganizationId: string | null | undefined
+  ) {
+    const { data: assignee, error } = await supabase
+      .from('users')
+      .select('id, name, email, role, organization_id, parent_id, status')
+      .eq('id', assigneeId)
+      .single();
+    if (error || !assignee) throw new Error('Assignee not found');
+    if ((assignee.status || 'active').toLowerCase() !== 'active') {
+      throw new Error('Assignee is not active');
     }
 
-    return lead;
+    if (userRole === 'organization') {
+      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
+        throw new Error('Invalid assignee role');
+      }
+      if (assignee.organization_id !== userId) {
+        throw new Error('You can only assign to users in your organization');
+      }
+    } else if (userRole === 'manager' || userRole === 'channel_partner') {
+      if (assignee.role !== 'agent' || assignee.parent_id !== userId) {
+        throw new Error('You can only assign to agents under your management');
+      }
+    } else if (userRole === 'administrator') {
+      if (!['agent', 'independent_agent', 'channel_partner'].includes(assignee.role)) {
+        throw new Error('Invalid assignee role');
+      }
+      if (leadOrganizationId && assignee.organization_id !== leadOrganizationId) {
+        throw new Error('Assignee must belong to the lead organization');
+      }
+    } else {
+      throw new Error('Forbidden');
+    }
+
+    return assignee;
+  }
+
+  private static async cascadeDeleteLeadIds(leadIds: string[]) {
+    const { error: callLogsError } = await supabase.from('call_logs').delete().in('lead_id', leadIds);
+    if (callLogsError) throw new Error('Failed to delete related call logs');
+
+    const { error: timelineError } = await supabase.from('timeline_events').delete().in('lead_id', leadIds);
+    if (timelineError) throw new Error('Failed to delete related timeline events');
+
+    await supabase.from('tasks').delete().in('lead_id', leadIds);
+
+    const { error } = await supabase.from('leads').delete().in('id', leadIds);
+    if (error) throw error;
+  }
+
+  static async bulkDeleteLeads(
+    leadIds: string[],
+    userRole: string,
+    userId: string,
+    organizationId?: string | null
+  ) {
+    if (!leadIds.length) return { success: true, deleted: 0 };
+    if (!(userRole === 'administrator' || userRole === 'organization' || userRole === 'manager')) {
+      throw new Error('Forbidden');
+    }
+
+    for (const id of leadIds) {
+      await this.getLeadById(id, userRole, userId, organizationId);
+    }
+
+    await this.cascadeDeleteLeadIds(leadIds);
+    return { success: true, deleted: leadIds.length };
+  }
+
+  static async bulkAssignLeads(
+    leadIds: string[],
+    assigneeId: string,
+    userRole: string,
+    userId: string,
+    organizationId?: string | null
+  ) {
+    if (!leadIds.length) return { success: true, updated: 0 };
+
+    const leads: Record<string, unknown>[] = [];
+    for (const id of leadIds) {
+      const lead = await this.getLeadById(id, userRole, userId, organizationId);
+      leads.push(lead as Record<string, unknown>);
+    }
+
+    for (const lead of leads) {
+      await this.fetchAssigneeAndAssert(
+        assigneeId,
+        userRole,
+        userId,
+        organizationId,
+        lead.organization_id as string | null
+      );
+    }
+
+    const { error } = await supabase.from('leads').update({ assigned_to: assigneeId }).in('id', leadIds);
+    if (error) throw error;
+    return { success: true, updated: leadIds.length };
   }
 
   static async createLead(userId: string, userRole: string, params: CreateLeadParams) {
@@ -104,7 +265,7 @@ export class LeadsService {
 
     // Determine assigned_to logic based on role if not explicitly provided
     let assigned_to = params.assigned_to;
-    if (!assigned_to && (userRole === 'agent' || userRole === 'manager' || userRole === 'channel_partner')) {
+    if (!assigned_to && (userRole === 'agent' || userRole === 'independent_agent' || userRole === 'manager' || userRole === 'channel_partner')) {
       assigned_to = userId;
     }
 
@@ -133,10 +294,25 @@ export class LeadsService {
   }
 
   static async updateLead(params: UpdateLeadParams) {
-    const { id, updateData, userRole, userId } = params;
+    const { id, updateData, userRole, userId, organizationId } = params;
     
     // Verify access first
-    await this.getLeadById(id, userRole, userId);
+    const existing = await this.getLeadById(id, userRole, userId, organizationId);
+
+    const prevAssigned = (existing as { assigned_to?: string | null }).assigned_to;
+    if (
+      updateData.assigned_to !== undefined &&
+      updateData.assigned_to !== prevAssigned &&
+      updateData.assigned_to
+    ) {
+      await this.fetchAssigneeAndAssert(
+        updateData.assigned_to as string,
+        userRole,
+        userId,
+        organizationId,
+        (existing as { organization_id?: string | null }).organization_id
+      );
+    }
 
     const { data, error } = await supabase.from('leads')
       .update({ ...updateData, updated_at: new Date().toISOString() })
@@ -147,13 +323,12 @@ export class LeadsService {
     return data;
   }
 
-  static async deleteLead(id: string, userRole: string, userId: string) {
-    // Check access
-    await this.getLeadById(id, userRole, userId);
-
-    const { error } = await supabase.from('leads').delete().eq('id', id);
-    if (error) throw error;
-
+  static async deleteLead(id: string, userRole: string, userId: string, organizationId?: string | null) {
+    if (!(userRole === 'administrator' || userRole === 'organization')) {
+      throw new Error('Forbidden');
+    }
+    await this.getLeadById(id, userRole, userId, organizationId);
+    await this.cascadeDeleteLeadIds([id]);
     return { success: true, id };
   }
 
@@ -202,9 +377,9 @@ export class LeadsService {
     return stats;
   }
 
-  static async convertToSale(leadId: string, saleData: { total_value: number }, userRole: string, userId: string) {
+  static async convertToSale(leadId: string, saleData: { total_value: number }, userRole: string, userId: string, organizationId?: string | null) {
     // Verify access
-    const lead = await this.getLeadById(leadId, userRole, userId);
+    const lead = await this.getLeadById(leadId, userRole, userId, organizationId);
     
     if (lead.is_deal) {
       throw new Error('Lead is already converted to a deal');

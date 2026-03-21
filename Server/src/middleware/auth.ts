@@ -74,3 +74,6 @@ export function authorizeRole(roles: string[]) {
     next()
   }
 }
+
+/** Alias used by API routes; same behavior as JWT/header auth extraction. */
+export const extractUserFromHeaders = authenticateJWT

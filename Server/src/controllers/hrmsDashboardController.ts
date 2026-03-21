@@ -120,9 +120,9 @@ export class HrmsDashboardController {
         return;
       }
       const data = await HrmsDashboardExtrasService.getUpcomingBirthdays(userId, userRole, getOrganizationHeader(req), {
-        days: req.query.days as string | undefined,
-        organizationId: req.query.organizationId as string | undefined,
-        userIds: req.query.userIds as string | undefined,
+        ...(req.query.days ? { days: String(req.query.days) } : {}),
+        ...(req.query.organizationId ? { organizationId: String(req.query.organizationId) } : {}),
+        ...(req.query.userIds ? { userIds: String(req.query.userIds) } : {}),
       });
       res.json({ success: true, data });
     } catch (error) {
@@ -141,8 +141,8 @@ export class HrmsDashboardController {
         return;
       }
       const data = await HrmsDashboardExtrasService.getEmployeePerformanceSummary(userId, getOrganizationHeader(req), {
-        organizationId: req.query.organizationId as string | undefined,
-        userIds: req.query.userIds as string | undefined,
+        ...(req.query.organizationId ? { organizationId: String(req.query.organizationId) } : {}),
+        ...(req.query.userIds ? { userIds: String(req.query.userIds) } : {}),
       });
       res.json({ success: true, data });
     } catch (error) {
@@ -161,8 +161,8 @@ export class HrmsDashboardController {
         return;
       }
       const data = await HrmsDashboardExtrasService.getAttendanceSummary(userId, getOrganizationHeader(req), {
-        organizationId: req.query.organizationId as string | undefined,
-        userIds: req.query.userIds as string | undefined,
+        ...(req.query.organizationId ? { organizationId: String(req.query.organizationId) } : {}),
+        ...(req.query.userIds ? { userIds: String(req.query.userIds) } : {}),
       });
       res.json({ success: true, data });
     } catch (error) {

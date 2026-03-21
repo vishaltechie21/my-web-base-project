@@ -1,8 +1,16 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
+import {
+    deleteLeadApi,
+    fetchLeadByIdApi,
+    fetchLeadPlotsApi,
+    fetchManagerAgentIds,
+    fetchAssignableUsersForLeads,
+    fetchUserForAssignment,
+    updateLeadApi
+} from '../../services/leadsServerApi'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
@@ -431,19 +439,7 @@ export default function LeadProfile() {
                         // For managers, check if the request is from one of their agents
                         if (profile?.role === 'manager' && requestedById) {
                             try {
-                                const { data: managerAgents, error: agentsError } = await supabase
-                                    .from('users')
-                                    .select('id')
-                                    .eq('parent_id', profile.id)
-                                    .eq('role', 'agent')
-
-                                if (agentsError) {
-                                    console.error('Error fetching manager agents:', agentsError)
-                                    setLatestReopenRequest(null)
-                                    return
-                                }
-
-                                const agentIds = managerAgents?.map(agent => agent.id) || []
+                                const agentIds = await fetchManagerAgentIds()
                                 // Check if request is from one of the manager's agents
                                 isManagerAgentRequest = agentIds.includes(requestedById)
 
@@ -537,67 +533,17 @@ export default function LeadProfile() {
 
         try {
             setLoading(true)
-            const { data, error } = await supabase
-                .from('leads')
-                .select('*')
-                .eq('id', id)
-                .single()
-
-            if (error) {
-                setError(error.message)
-                setLead(null)
-                return
-            }
-
-            if (!data) {
-                setError('Lead not found')
-                setLead(null)
-                return
-            }
-
-            let leadRecord = data
-            const subsourceValue = leadRecord.subsource?.toLowerCase().trim()
-            const isSiteVisitSubsource =
-                subsourceValue === 'site visit' ||
-                subsourceValue === 'site visite'
-
-            if (isSiteVisitSubsource) {
-                const updatePayload: Partial<LeadRow> = 
-
-                if (!leadRecord.is_deal) {
-                    updatePayload.is_deal = true
-                }
-
-                const needsSiteVisitStage =
-                    !leadRecord.deal_stage || leadRecord.deal_stage === 'Qualified'
-
-                if (needsSiteVisitStage) {
-                    updatePayload.deal_stage = 'Site Visit'
-                }
-
-                if (Object.keys(updatePayload).length > 0) {
-                    try {
-                        const { error: updateError } = await supabase
-                            .from('leads')
-                            .update(updatePayload)
-                            .eq('id', leadRecord.id)
-
-                        if (!updateError) {
-                            leadRecord = {
-                                ...leadRecord,
-                                ...updatePayload
-                            }
-                        } else {
-                            console.error('Error updating site visit lead defaults:', updateError)
-                        }
-                    } catch (updateException) {
-                        console.error('Exception updating site visit lead defaults:', updateException)
-                    }
-                }
-            }
+            const { lead: leadRow, assignedUser: assignedFromApi } = await fetchLeadByIdApi(id)
+            const leadRecord = leadRow as LeadRow
 
             setLead(leadRecord)
             setError(null)
+
+            if (assignedFromApi) {
+                setAssignedUser(assignedFromApi as Database['public']['Tables']['users']['Row'])
+            } else {
+                setAssignedUser(null)
+            }
 
             if (leadRecord.organization_id && !leadRecord.is_deal) {
                 try {
@@ -609,22 +555,6 @@ export default function LeadProfile() {
                 }
             } else {
                 setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
-            }
-
-            if (leadRecord.assigned_to) {
-                const { data: userData, error: userError } = await supabase
-                    .from('users')
-                    .select('*')
-                    .eq('id', leadRecord.assigned_to)
-                    .single()
-
-                if (!userError && userData) {
-                    setAssignedUser(userData)
-                } else {
-                    setAssignedUser(null)
-                }
-            } else {
-                setAssignedUser(null)
             }
 
             // Check for expired quotation (async, don't block UI)
@@ -675,25 +605,8 @@ export default function LeadProfile() {
             setUnitHoldLoading(true)
 
             if (trackedUnitIds.size > 0) {
-                const { data, error } = await supabase
-                    .from('plots')
-                    .select(`
-                        id,
-                        plot_number,
-                        project_id,
-                        status,
-                        hold_by,
-                        hold_valid_till,
-                        projects ( name ),
-                        blocks ( name )
-                    `)
-                    .in('id', Array.from(trackedUnitIds))
-
-                if (error) {
-                    throw error
-                }
-
-                const plotsWithRelations = (data ?? []) as {
+                const rawPlots = await fetchLeadPlotsApi(lead.id)
+                const plotsWithRelations = (rawPlots ?? []) as {
                     id: string;
                     plot_number: string;
                     project_id: string;
@@ -723,7 +636,7 @@ export default function LeadProfile() {
                     return rel.name ?? null
                 }
 
-                const parsedUnits: LeadUnitSummary[] = (data ?? []).map(plot => ({
+                const parsedUnits: LeadUnitSummary[] = plotsWithRelations.map(plot => ({
                     id: plot.id,
                     plotNumber: plot.plot_number,
                     status: plot.status as LeadUnitSummary['status'],
@@ -1703,29 +1616,14 @@ export default function LeadProfile() {
                 updatePayload.number_of_visitor = newValue ? parseInt(newValue, 10) : null
             }
 
-            const { error } = await supabase
-                .from('leads')
-                .update(updatePayload)
-                .eq('id', lead.id)
+            const updatedLead = (await updateLeadApi(
+                lead.id,
+                updatePayload as Record<string, unknown>
+            )) as LeadRow
 
-            if (error) throw error
-
-            // Refresh lead data
-            const { data: updatedLead, error: fetchError } = await supabase
-                .from('leads')
-                .select('*')
-                .eq('id', lead.id)
-                .single()
-
-            if (fetchError) throw fetchError
-
-            if (updatedLead) {
-                setLead(updatedLead)
-                // Update formData to keep it in sync (in case user switches to global edit mode)
-                setFormData(updatedLead)
-                // Create timeline event for the change
-                await createLeadUpdateTimelineEvent(lead.id, oldData, updatedLead)
-            }
+            setLead(updatedLead)
+            setFormData(updatedLead)
+            await createLeadUpdateTimelineEvent(lead.id, oldData, updatedLead)
 
             // Exit individual edit mode
             handleCancelIndividualEdit(fieldName)
@@ -1783,34 +1681,10 @@ export default function LeadProfile() {
         try {
             const oldStage = lead.deal_stage || 'Not Set'
 
-            const { error } = await supabase
-                .from('leads')
-                .update({ deal_stage: newStage })
-                .eq('id', lead.id)
+            const updated = (await updateLeadApi(lead.id, { deal_stage: newStage })) as LeadRow
+            setLead(updated)
 
-            if (error) throw error
-
-            // Update local state
-            setLead({ ...lead, deal_stage: newStage })
-
-            // Get current user info for timeline event
-            const savedSession = localStorage.getItem('user_session')
-            let userName = 'Unknown User'
-            if (savedSession) {
-                try {
-                    const parsed = JSON.parse(savedSession)
-                    const { data: userProfile } = await supabase
-                        .from('users')
-                        .select('name')
-                        .eq('id', parsed.user_id)
-                        .single()
-                    if (userProfile?.name) {
-                        userName = userProfile.name
-                    }
-                } catch (e) {
-                    console.error('Error getting user name:', e)
-                }
-            }
+            const userName = profile?.name?.trim() || 'Unknown User'
 
             // Create timeline event for stage change
             await createAutoTimelineEvent({
@@ -1854,33 +1728,11 @@ export default function LeadProfile() {
 
             setLoadingAssignableUsers(true)
             try {
-                let query = supabase
-                    .from('users')
-                    .select('id, name, email, role, phone')
-                    .eq('status', 'active')
-
-                if (profile.role === 'organization') {
-                    // Organization can see all agents in their org (managers are excluded)
-                    query = query
-                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
-                        .eq('organization_id', profile.id)
-                } else if (profile.role === 'manager') {
-                    // Manager can only see their own agents
-                    query = query
-                        .eq('role', 'agent')
-                        .eq('parent_id', profile.id)
-                } else if (profile.role === 'administrator') {
-                    query = query
-                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
-
-                    if (lead?.organization_id) {
-                        query = query.eq('organization_id', lead.organization_id)
-                    }
-                }
-
-                const { data, error } = await query.order('name')
-
-                if (error) throw error
+                const forOrganizationId =
+                    profile.role === 'administrator' && lead?.organization_id
+                        ? lead.organization_id
+                        : undefined
+                const data = await fetchAssignableUsersForLeads(forOrganizationId)
                 setAssignableUsers(data || [])
             } catch (error) {
                 console.error('Error fetching assignable users:', error)
@@ -1910,79 +1762,17 @@ export default function LeadProfile() {
             return
         }
 
-        if (profile?.role === 'manager') {
-            const { data: managedAgent, error: managedAgentError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('id', newAgentId)
-                .eq('parent_id', profile.id)
-                .eq('role', 'agent')
-                .single()
-
-            if (managedAgentError || !managedAgent) {
-                await Swal.fire({
-                    title: 'Permission Denied',
-                    text: 'You can only reassign to agents under your management.',
-                    icon: 'error',
-                    confirmButtonText: 'OK'
-                })
-                setShowReassignModal(false)
-                setSelectedNewAgent(null)
-                return
-            }
-        }
-
         try {
-            // Get current user info for timeline event
-            const savedSession = localStorage.getItem('user_session')
-            interface UserSession {
-                user_id: string
-                name?: string
-                email?: string
-                role?: string
-            }
-            let userName = 'Unknown User'
-            if (savedSession) {
-                try {
-                    const parsed = JSON.parse(savedSession) as UserSession
-                    if (parsed.user_id) {
-                        const { data: userProfile } = await supabase
-                            .from('users')
-                            .select('name')
-                            .eq('id', parsed.user_id)
-                            .single()
-                        if (userProfile?.name) {
-                            userName = userProfile.name
-                        }
-                    }
-                } catch (e) {
-                    console.error('Error getting user name:', e)
-                }
-            }
+            const userName = profile?.name?.trim() || 'Unknown User'
 
             const oldAgentName = assignedUser?.name || 'Unassigned'
             const isInitialAssignment = !assignedUser
 
-            // Update assignment
-            const { error } = await supabase
-                .from('leads')
-                .update({ assigned_to: newAgentId })
-                .eq('id', lead.id)
+            const updated = (await updateLeadApi(lead.id, { assigned_to: newAgentId })) as LeadRow
+            setLead(updated)
 
-            if (error) throw error
-
-            // Fetch new assigned user details
-            const { data: newAssignedUser, error: userError } = await supabase
-                .from('users')
-                .select('*')
-                .eq('id', newAgentId)
-                .single()
-
-            if (userError) throw userError
-
-            // Update local state
-            setAssignedUser(newAssignedUser)
-            setLead({ ...lead, assigned_to: newAgentId })
+            const newAssignedUser = await fetchUserForAssignment(newAgentId)
+            setAssignedUser(newAssignedUser as Database['public']['Tables']['users']['Row'])
 
             // Create timeline event for assignment or reassignment
             await createAutoTimelineEvent({
@@ -2131,58 +1921,47 @@ export default function LeadProfile() {
             const mobileDigits = extractWhatsappDigits(formData.mobile ?? '')
             const normalizedMobile = buildWhatsappValue(mobileDigits)  // returns string | null
 
-            const { data, error } = await supabase  // Add data to destructuring
-                .from('leads')
-                .update({
-                    // ...existing fields...
-                    message: formData.message,  // Add this line
-                    salutation: formData.salutation,
-                    first_name: formData.first_name,
-                    last_name: formData.last_name,
-                    full_name: formData.full_name,
-                    company: formData.company,
-                    email: formData.email,
-                    phone: lead.phone, // Phone field is non-editable, preserve original value
-                    status: formData.status,
-                    industry: formData.industry,
-                    title: formData.title,
-                    secondary_email: formData.secondary_email,
-                    mobile: normalizedMobile,
-                    date_of_birth: formData.date_of_birth,
-                    fax: formData.fax,
-                    website: formData.website,
-                    web_page: formData.web_page,
-                    street: formData.street,
-                    city: formData.city,
-                    state: formData.state,
-                    postal_code: formData.postal_code,
-                    country: formData.country,
-                    twitter: formData.twitter,
-                    skype_id: normalizedWhatsapp,
-                    email_opt_out: formData.email_opt_out,
-                    priority: formData.priority,
-                    currency: formData.currency,
-                    private: formData.private,
-                    description: formData.description,
-                    date: formData.date,
-                    time: formData.time,
-                    project_interested: formData.project_interested,
-                    number_of_visitor: formData.number_of_visitor,
-                    purpose_of_buying: formData.purpose_of_buying,
-                    interested_in_location: formData.interested_in_location
-                })
-                .eq('id', lead.id)
-                .select()  // Add select() to return updated data
+            const row = (await updateLeadApi(lead.id, {
+                message: formData.message,
+                salutation: formData.salutation,
+                first_name: formData.first_name,
+                last_name: formData.last_name,
+                full_name: formData.full_name,
+                company: formData.company,
+                email: formData.email,
+                phone: lead.phone,
+                status: formData.status,
+                industry: formData.industry,
+                title: formData.title,
+                secondary_email: formData.secondary_email,
+                mobile: normalizedMobile,
+                date_of_birth: formData.date_of_birth,
+                fax: formData.fax,
+                website: formData.website,
+                web_page: formData.web_page,
+                street: formData.street,
+                city: formData.city,
+                state: formData.state,
+                postal_code: formData.postal_code,
+                country: formData.country,
+                twitter: formData.twitter,
+                skype_id: normalizedWhatsapp,
+                email_opt_out: formData.email_opt_out,
+                priority: formData.priority,
+                currency: formData.currency,
+                private: formData.private,
+                description: formData.description,
+                date: formData.date,
+                time: formData.time,
+                project_interested: formData.project_interested,
+                number_of_visitor: formData.number_of_visitor,
+                purpose_of_buying: formData.purpose_of_buying,
+                interested_in_location: formData.interested_in_location
+            })) as LeadRow
 
-            if (error) throw error
-
-            // Update local state with returned data
-            if (data && data[0]) {
-                setLead(data[0])
-                setFormData(data[0])
-                // Reset original form data after successful save
-                setOriginalFormData(data[0])
-            }
+            setLead(row)
+            setFormData(row)
+            setOriginalFormData(row)
             // Clear form errors on successful save
             setFormErrors()
             setIsEditing(false)
@@ -2192,7 +1971,7 @@ export default function LeadProfile() {
             setHasUserInteracted(false)
 
             // Create timeline event for the update (exclude phone from changes as it's non-editable)
-            const newDataWithoutPhone = { ...formData, phone: lead.phone }
+            const newDataWithoutPhone = { ...row, phone: lead.phone }
             await createLeadUpdateTimelineEvent(lead.id, oldData, newDataWithoutPhone)
 
             await Swal.fire({
@@ -2824,49 +2603,7 @@ export default function LeadProfile() {
 
         if (result.isConfirmed) {
             try {
-                // Delete related records first to avoid foreign key constraints
-                // 1. Delete call logs
-                const { error: callLogsError } = await supabase
-                    .from('call_logs')
-                    .delete()
-                    .eq('lead_id', lead.id)
-
-                if (callLogsError) {
-                    console.error('Error deleting call logs:', callLogsError)
-                    throw new Error('Failed to delete related call logs')
-                }
-
-                // 2. Delete timeline events (and presumably cascading notes)
-                const { error: timelineError } = await supabase
-                    .from('timeline_events')
-                    .delete()
-                    .eq('lead_id', lead.id)
-
-                if (timelineError) {
-                    console.error('Error deleting timeline events:', timelineError)
-                    throw new Error('Failed to delete related timeline events')
-                }
-
-                // 3. Delete tasks
-                const { error: tasksError } = await supabase
-                    .from('tasks')
-                    .delete()
-                    .eq('lead_id', lead.id)
-
-                // Ignore task error if table doesn't have lead_id or other issue, as call_logs is the primary blocker reported
-                if (tasksError) {
-                  // Task deletion optional - not critical to lead deletion
-                }
-
-                // 4. Finally delete the lead
-                const { error } = await supabase
-                    .from('leads')
-                    .delete()
-                    .eq('id', lead.id)
-
-                if (error) {
-                    throw error
-                }
+                await deleteLeadApi(lead.id)
 
                 await Swal.fire(
                     'Deleted!',

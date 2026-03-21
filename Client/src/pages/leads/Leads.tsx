@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
@@ -14,6 +13,18 @@ import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
+import {
+  bulkAssignLeadsApi,
+  bulkDeleteLeadsApi,
+  fetchAgentForLeadsView,
+  fetchAssignableUsersForLeads,
+  fetchLeadsFilteredCount,
+  fetchLeadsPageList,
+  fetchLeadsStatusCounts,
+  fetchLeadsTotalCount,
+  fetchUserForAssignment,
+  updateLeadApi
+} from '../../services/leadsServerApi'
 import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../utils/pagination'
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
@@ -173,166 +184,45 @@ export default function Leads() {
 
         // Check if we're viewing a specific agent's leads
         if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
-          // Fetch agent details
-          const agentQuery = supabase
-            .from('users')
-            .select('id, name, email, role')
-            .eq('id', agentId)
-
-          if (profile.role === 'organization') {
-            agentQuery.eq('organization_id', profile.id)
-          }
-
-          if (profile.role === 'manager') {
-            agentQuery.eq('parent_id', profile.id)
-            agentQuery.eq('role', 'agent')
-          }
-
-          const { data: agentData, error: agentError } = await agentQuery.single()
-
-          if (agentError || !agentData) {
+          try {
+            const agentData = await fetchAgentForLeadsView(agentId)
+            if (!agentData) {
+              if (isMounted) {
+                setError('Agent not found')
+                setRows([])
+              }
+              return
+            }
             if (isMounted) {
-              setError('Agent not found')
-              setRows([])
-              setLoading(false)
+              setSelectedAgent(agentData)
+              setViewMode('agent')
             }
-            return
-          }
-
-          if (isMounted) {
-            setSelectedAgent(agentData)
-            setViewMode('agent')
-          }
-
-          // Fetch leads for this specific agent (include deals) - fetch in chunks to bypass 1000 limit
-          const allLeads: LeadRow[] = []
-          let offset = 0
-          const chunkSize = 1000
-          let hasMore = true
-          let fetchError: Error | null = null
-
-          while (hasMore && isMounted && !fetchError) {
-            const { data, error } = await supabase
-              .from('leads')
-              .select(`
-              *,
-              organization:users!leads_organization_id_fkey(name, email),
-              assigned_user:users!leads_assigned_to_fkey(name, email)
-            `)
-              .eq('assigned_to', agentId)
-              .order('created_at', { ascending: false })
-              .range(offset, offset + chunkSize - 1)
-
-            if (error) {
-              fetchError = error
-              break
-            }
-
-            if (data && data.length > 0) {
-              allLeads.push(...data)
-              offset += chunkSize
-              hasMore = data.length === chunkSize
-            } else {
-              hasMore = false
-            }
-          }
-
-          if (!isMounted) return
-          if (fetchError) {
-            setError(fetchError instanceof Error ? fetchError.message : String(fetchError))
+            const { leads: allLeads } = await fetchLeadsPageList(agentId)
+            if (!isMounted) return
+            setRows(allLeads as LeadRow[])
+            setError(null)
+          } catch (e) {
+            if (!isMounted) return
+            setError(e instanceof Error ? e.message : String(e))
             setRows([])
-          } else {
-            setRows(allLeads)
           }
         } else {
-          // Original logic for all leads
           if (isMounted) {
             setViewMode('all')
             setSelectedAgent(null)
           }
-
-          // Administrators can see all leads (no additional filter)
-
-          // Fetch all leads in chunks to bypass 1000 limit restriction
-          const allLeads: LeadRow[] = []
-          let offset = 0
-          const chunkSize = 1000
-          let hasMore = true
-          let fetchError: Error | null = null
-
-          // Get manager agents once if needed (for manager role)
-          let managerAgentIds: string[] = []
-          if (profile?.role === 'manager') {
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', profile.id)
-              .eq('role', 'agent')
-
-            if (agentsError) {
-              fetchError = agentsError
-              hasMore = false
-            } else {
-              managerAgentIds = managerAgents?.map(agent => agent.id) || []
-            }
-          }
-
-          while (hasMore && isMounted && !fetchError) {
-            // Rebuild query for each chunk to ensure filters are applied
-            let chunkQuery = supabase
-              .from('leads')
-              .select(`
-              *,
-              organization:users!leads_organization_id_fkey(name, email),
-              assigned_user:users!leads_assigned_to_fkey(name, email)
-            `)
-              .order('created_at', { ascending: false })
-
-            // Reapply role-based filtering
-            if (profile?.role === 'organization') {
-              chunkQuery = chunkQuery.eq('organization_id', profile.id)
-            } else if (profile?.role === 'manager') {
-              const allowedAssignees = [profile.id, ...managerAgentIds]
-              chunkQuery = chunkQuery.in('assigned_to', allowedAssignees)
-            } else if (profile?.role === 'agent') {
-              chunkQuery = chunkQuery.eq('assigned_to', profile.id)
-            }
-
-            const { data, error } = await chunkQuery.range(offset, offset + chunkSize - 1)
-
-            if (error) {
-              fetchError = error
-              break
-            }
-
-            if (data && data.length > 0) {
-              allLeads.push(...data)
-              offset += chunkSize
-              hasMore = data.length === chunkSize
-            } else {
-              hasMore = false
-            }
-          }
-
-          if (!isMounted) return
-          if (fetchError) {
-            setError(fetchError instanceof Error ? fetchError.message : String(fetchError))
-            setRows([])
-          } else {
-            setRows(allLeads)
-          }
-
-          // Fetch organizations for filter (only for administrators)
-          if (profile?.role === 'administrator' && isMounted) {
-            const { data: orgData, error: orgError } = await supabase
-              .from('users')
-              .select('id, name')
-              .eq('role', 'organization')
-              .order('name')
-
-            if (!orgError && orgData) {
+          try {
+            const { leads: allLeads, organizations: orgData } = await fetchLeadsPageList(null)
+            if (!isMounted) return
+            setRows(allLeads as LeadRow[])
+            setError(null)
+            if (profile?.role === 'administrator' && orgData?.length) {
               setOrganizations(orgData)
             }
+          } catch (e) {
+            if (!isMounted) return
+            setError(e instanceof Error ? e.message : String(e))
+            setRows([])
           }
         }
 
@@ -351,28 +241,17 @@ export default function Leads() {
 
       setLoadingUsers(true)
       try {
-        let query = supabase
-          .from('users')
-          .select('id, name, email, role, organization_id')
-          .eq('status', 'active')
-          .order('name')
-
-        if (profile.role === 'organization') {
-          query = query.in('role', ['agent', 'independent_agent', 'channel_partner']).eq('organization_id', profile.id)
-        } else if (profile.role === 'manager') {
-          query = query.eq('parent_id', profile.id).eq('role', 'agent')
-        } else if (profile.role === 'channel_partner') {
-          query = query.eq('parent_id', profile.id).eq('role', 'agent')
-        } else if (profile.role === 'administrator') {
-          query = query.in('role', ['agent', 'independent_agent', 'channel_partner'])
-        } else {
+        if (
+          profile.role !== 'organization' &&
+          profile.role !== 'manager' &&
+          profile.role !== 'channel_partner' &&
+          profile.role !== 'administrator'
+        ) {
           setAssignableUsers([])
           setLoadingUsers(false)
           return
         }
-
-        const { data, error } = await query
-        if (error) throw error
+        const data = await fetchAssignableUsersForLeads(null)
         setAssignableUsers(data || [])
       } catch (error) {
         console.error('Error fetching assignable users:', error)
@@ -395,48 +274,11 @@ export default function Leads() {
         }
 
         try {
-          let query = supabase
-            .from('leads')
-            .select('id', { count: 'exact', head: true })
-            // Exclude deals from lead count (only count leads where is_deal is false or null)
-            .or('is_deal.is.null,is_deal.eq.false')
-
-          // Check if we're viewing a specific agent's leads
-          if (agentId && profile.role === 'organization') {
-            query = query.eq('assigned_to', agentId)
-          } else {
-            // Apply role-based filtering for lead visibility
-            if (profile.role === 'organization') {
-              query = query.eq('organization_id', profile.id)
-            } else if (profile.role === 'manager') {
-              // Managers can only see leads assigned to their agents
-              const { data: managerAgents, error: agentsError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', profile.id)
-                .eq('role', 'agent')
-
-              if (agentsError) throw agentsError
-
-              const agentIds = managerAgents?.map(agent => agent.id) || []
-              const allowedAssignees = [profile.id, ...agentIds]
-              query = query.in('assigned_to', allowedAssignees)
-            } else if (profile.role === 'agent' || profile.role === 'independent_agent' || profile.role === 'channel_partner') {
-              // Agents and partners can only see leads assigned to them
-              query = query.eq('assigned_to', profile.id)
-            }
-            // Administrators can see all leads (no additional filter)
-          }
-
-          const { count, error } = await query
-
+          const count = await fetchLeadsTotalCount(
+            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+          )
           if (!isMounted) return
-          if (error) {
-            console.error('Error fetching total leads count:', error)
-            setTotalLeadsCount(0)
-          } else {
-            setTotalLeadsCount(count || 0)
-          }
+          setTotalLeadsCount(count)
         } catch (error) {
           console.error('Error fetching total leads count:', error)
           if (isMounted) {
@@ -459,89 +301,13 @@ export default function Leads() {
         }
 
         try {
-          // Build base query for non-deal leads
-          const buildCountQuery = () => {
-            let query = supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .or('is_deal.is.null,is_deal.eq.false')
-
-            // Apply role-based filtering
-            if (agentId && profile.role === 'organization') {
-              query = query.eq('assigned_to', agentId)
-            } else {
-              if (profile.role === 'organization') {
-                query = query.eq('organization_id', profile.id)
-              } else if (profile.role === 'manager') {
-                // Will be handled separately for manager role
-              } else if (profile.role === 'agent' || profile.role === 'independent_agent' || profile.role === 'channel_partner') {
-                query = query.eq('assigned_to', profile.id)
-              }
-            }
-            return query
-          }
-
-          // For manager role, get agent IDs first
-          let managerAgentIds: string[] = []
-          if (profile.role === 'manager') {
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', profile.id)
-              .eq('role', 'agent')
-
-            if (agentsError) throw agentsError
-            managerAgentIds = managerAgents?.map(agent => agent.id) || []
-          }
-
-          // Build queries for each status
-          const buildStatusQuery = (statusFilter: string | null) => {
-            let query = buildCountQuery()
-
-            if (profile.role === 'manager') {
-              const allowedAssignees = [profile.id, ...managerAgentIds]
-              query = query.in('assigned_to', allowedAssignees)
-            }
-
-            if (statusFilter === 'Not Contacted') {
-              query = query.eq('status', 'Not Contacted')
-            } else if (statusFilter === 'Contacted') {
-              query = query.eq('status', 'Contacted')
-            } else {
-              // Other statuses: exclude 'Not Contacted' and 'Contacted'
-              query = query.or('status.is.null,status.neq.Not Contacted')
-                .or('status.is.null,status.neq.Contacted')
-            }
-
-            return query
-          }
-
-          // Fetch counts for each status in parallel
-          const [notContactedResult, contactedResult, otherResult] = await Promise.all([
-            buildStatusQuery('Not Contacted'),
-            buildStatusQuery('Contacted'),
-            buildStatusQuery('Other')
-          ])
-
+          const counts = await fetchLeadsStatusCounts(
+            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+          )
           if (!isMounted) return
-
-          if (notContactedResult.error) {
-            console.error('Error fetching not contacted count:', notContactedResult.error)
-          } else {
-            setNotContactedCount(notContactedResult.count || 0)
-          }
-
-          if (contactedResult.error) {
-            console.error('Error fetching contacted count:', contactedResult.error)
-          } else {
-            setContactedCount(contactedResult.count || 0)
-          }
-
-          if (otherResult.error) {
-            console.error('Error fetching other count:', otherResult.error)
-          } else {
-            setOtherLeadCount(otherResult.count || 0)
-          }
+          setNotContactedCount(counts.notContacted)
+          setContactedCount(counts.contacted)
+          setOtherLeadCount(counts.other)
         } catch (error) {
           console.error('Error fetching status counts:', error)
           if (isMounted) {
@@ -572,115 +338,14 @@ export default function Leads() {
         }
 
         try {
-          let query = supabase
-            .from('leads')
-            .select('id', { count: 'exact', head: true })
-
-          // Apply role-based filtering
-          if (agentId && profile.role === 'organization') {
-            query = query.eq('assigned_to', agentId)
-          } else {
-            if (profile.role === 'organization') {
-              query = query.eq('organization_id', profile.id)
-            } else if (profile.role === 'manager') {
-              const { data: managerAgents, error: agentsError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', profile.id)
-                .eq('role', 'agent')
-
-              if (agentsError) throw agentsError
-
-              const agentIds = managerAgents?.map(agent => agent.id) || []
-              const allowedAssignees = [profile.id, ...agentIds]
-              query = query.in('assigned_to', allowedAssignees)
-            } else if (profile.role === 'agent' || profile.role === 'independent_agent' || profile.role === 'channel_partner') {
-              query = query.eq('assigned_to', profile.id)
-            }
-          }
-
-          // Apply status filter
-          if (statusFilter === 'deals') {
-            query = query.eq('is_deal', true)
-          } else if (statusFilter !== 'all' && statusFilter !== '') {
-            if (statusFilter === 'Other') {
-              query = query.or('is_deal.is.null,is_deal.eq.false')
-                .or('status.is.null,status.neq.Not Contacted')
-                .or('status.is.null,status.neq.Contacted')
-            } else {
-              query = query.eq('status', statusFilter)
-                .or('is_deal.is.null,is_deal.eq.false')
-            }
-          } else {
-            query = query.or('is_deal.is.null,is_deal.eq.false')
-          }
-
-          // Apply organization filter
-          if (organizationFilter !== 'all') {
-            query = query.eq('organization_id', organizationFilter)
-          }
-
-          // Apply lead source filter
-          if (leadSourceFilter !== 'all') {
-            if (leadSourceFilter === 'Website') {
-              query = query.eq('ad_platform', 'website')
-            } else if (leadSourceFilter === 'Google') {
-              query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
-                .not('lead_source', 'ilike', '%facebook%')
-                .not('lead_source', 'ilike', '%meta%')
-            } else if (leadSourceFilter === 'Meta') {
-              query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
-            } else if (leadSourceFilter === 'Manual Entry') {
-              query = query.or('lead_source.ilike.%chat%,lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
-            } else if (leadSourceFilter === 'Excel Import') {
-              query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
-            } else if (leadSourceFilter === 'Other') {
-              // Other excludes all main categories, manual entry, and excel import
-              query = query.neq('ad_platform', 'website')
-              query = query.not('lead_source', 'eq', 'Google')
-              query = query.not('lead_source', 'eq', 'Meta')
-              query = query.not('lead_source', 'ilike', '%ivr%')
-              query = query.not('lead_source', 'ilike', '%inbound%')
-              query = query.not('lead_source', 'ilike', '%housing%')
-              // Exclude Manual Entry
-              query = query.not('lead_source', 'ilike', '%manual%')
-              query = query.not('lead_source', 'eq', 'Manual Entry')
-              query = query.not('lead_source', 'eq', 'Cold Call')
-              query = query.not('lead_source', 'eq', 'External Referral')
-              query = query.not('lead_source', 'eq', 'Web Research')
-              query = query.not('lead_source', 'ilike', '%chat%')
-              // Exclude Excel Import
-              query = query.not('lead_source', 'ilike', '%excel import%')
-              query = query.not('lead_source', 'ilike', '%import%')
-              query = query.not('lead_source', 'ilike', '%excel%')
-              query = query.not('lead_source', 'ilike', '%csv%')
-              query = query.not('lead_source', 'ilike', '%upload%')
-            } else if (leadSourceFilter === 'Tata Tele') {
-              // Match Inbound/IVR but EXCLUDE CallerDesk leads
-              query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
-              query = query.not('description', 'ilike', '%callerdesk%')
-              query = query.not('lead_source', 'ilike', '%callerdesk%')
-            } else if (leadSourceFilter === 'CallerDesk') {
-              query = query.or('lead_source.ilike.%callerdesk%,description.ilike.%callerdesk%')
-            } else if (leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') {
-              query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
-              // Exclude Website leads to avoid double counting (matching counting logic)
-              query = query.neq('ad_platform', 'website')
-            }
-          }
-
-          // Note: Search term and advanced filters are client-side only, so we can't count them server-side
-          // We'll use the count query result and let client-side filtering handle the rest for display
-
-          const { count, error } = await query
-
+          const count = await fetchLeadsFilteredCount({
+            agentId: agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null,
+            statusFilter: statusFilter === 'all' ? '' : statusFilter,
+            organizationFilter,
+            leadSourceFilter
+          })
           if (!isMounted) return
-          if (error) {
-            console.error('Error fetching filtered count:', error)
-            setFilteredCount(0)
-          } else {
-            setFilteredCount(count || 0)
-          }
+          setFilteredCount(count)
         } catch (error) {
           console.error('Error fetching filtered count:', error)
           if (isMounted) {
@@ -1480,32 +1145,19 @@ export default function Leads() {
       // First try to find in assignableUsers to avoid extra query
       let userData = assignableUsers.find(u => u.id === userId)
 
-      // If not found in assignableUsers, fetch from database
+      // If not found in assignableUsers, fetch via API (permission-checked server-side)
       if (!userData) {
-        const { data: fetchedUserData, error: userError } = await supabase
-          .from('users')
-          .select('id, name, email, role, organization_id')
-          .eq('id', userId)
-          .single()
-
-        if (userError) {
-          console.error('Error fetching user data:', userError)
-          throw userError
+        try {
+          userData = await fetchUserForAssignment(userId)
+        } catch (e) {
+          console.error('Error fetching user data:', e)
+          throw e
         }
-
-        userData = fetchedUserData
       }
 
       if (profile?.role === 'manager' || profile?.role === 'channel_partner') {
-        const { data: managedAgent, error: managedAgentError } = await supabase
-          .from('users')
-          .select('id')
-          .eq('id', userId)
-          .eq('parent_id', profile.id)
-          .eq('role', 'agent')
-          .single()
-
-        if (managedAgentError || !managedAgent) {
+        const managedOk = assignableUsers.some(u => u.id === userId)
+        if (!managedOk) {
           await Swal.fire({
             title: 'Permission Denied',
             text: 'You can only assign leads to agents under your management.',
@@ -1535,15 +1187,7 @@ export default function Leads() {
         updateData.organization_id = profile.id
       }
 
-      const { error } = await supabase
-        .from('leads')
-        .update(updateData)
-        .eq('id', assigningLead.id)
-
-      if (error) {
-        console.error('Error updating lead:', error)
-        throw error
-      }
+      await updateLeadApi(assigningLead.id, updateData as Record<string, unknown>)
 
       // Update local state immediately with assigned user information
       setRows(prevRows =>
@@ -1676,22 +1320,9 @@ export default function Leads() {
     try {
       const leadIds = Array.from(selectedLeads)
 
-      // Double-check no selected lead has been assigned in the meantime
-      const { data: checkData, error: checkError } = await supabase
-        .from('leads')
-        .select('id, assigned_to, organization_id, full_name')
-        .in('id', leadIds)
+      const checkData = rows.filter(r => selectedLeads.has(r.id))
 
-      if (checkError) throw checkError
-      // allow reassignment; we'll create appropriate timeline events later
-
-      // Update selected leads in one call
-      const { error } = await supabase
-        .from('leads')
-        .update({ assigned_to: userId })
-        .in('id', leadIds)
-
-      if (error) throw error
+      await bulkAssignLeadsApi(leadIds, userId)
 
       // Update local state immediately
       setRows(prev => prev.map(r => selectedLeads.has(r.id) ? { ...r, assigned_to: userId, assigned_user: { name: userName, email: r.assigned_user?.email ?? '' } } : r))
@@ -1815,50 +1446,14 @@ export default function Leads() {
       try {
         setLoading(true)
         const leadsToDelete = Array.from(selectedLeads)
+        const deletedCount = leadsToDelete.length
 
-        // 1. Delete call logs for all selected leads
-        const { error: callLogsError } = await supabase
-          .from('call_logs')
-          .delete()
-          .in('lead_id', leadsToDelete)
-
-        if (callLogsError) {
-          console.error('Error deleting call logs:', callLogsError)
-          throw new Error('Failed to delete related call logs')
-        }
-
-        // 2. Delete timeline events for all selected leads
-        const { error: timelineError } = await supabase
-          .from('timeline_events')
-          .delete()
-          .in('lead_id', leadsToDelete)
-
-        if (timelineError) {
-          console.error('Error deleting timeline events:', timelineError)
-          throw new Error('Failed to delete related timeline events')
-        }
-
-        // 3. Delete tasks
-        const { error: tasksError } = await supabase
-          .from('tasks')
-          .delete()
-          .in('lead_id', leadsToDelete)
-
-        if (tasksError) {
-        }
-
-        // 4. Finally delete the leads
-        const { error } = await supabase
-          .from('leads')
-          .delete()
-          .in('id', leadsToDelete)
-
-        if (error) throw error
+        await bulkDeleteLeadsApi(leadsToDelete)
 
         // Update local state by removing deleted leads
         setRows(prevRows => prevRows.filter(row => !selectedLeads.has(row.id)))
         setSelectedLeads(new Set())
-        setTotalLeadsCount(prev => Math.max(0, prev - selectedLeads.size))
+        setTotalLeadsCount(prev => Math.max(0, prev - deletedCount))
 
         await Swal.fire(
           'Deleted!',
