@@ -38,7 +38,6 @@ export class AssignmentService {
 
       // Get assignment method from rule if ruleId is provided
       let assignmentMethod: AssignmentMethod = 'round_robin';
-      let ruleName: string | null = null;
 
       if (ruleId) {
         const { data: ruleData, error: ruleError } = await supabase

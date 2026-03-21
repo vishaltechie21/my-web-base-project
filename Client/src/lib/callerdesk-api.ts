@@ -157,6 +157,7 @@ class CallerDeskAPI {
     callId: string,
     payload: { outcome: string | null; notes?: string }
   ): Promise<boolean> {
+    // Not implemented for CallerDesk
     return false;
   }
 
