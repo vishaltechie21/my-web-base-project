@@ -727,6 +727,7 @@ export default function Activities() {
 
   const handleClearAllFilters = () => {
     handleClearZohoFilters();
+    setFilter("all");
   };
 
   useFilterClearGuard({
@@ -1076,25 +1077,23 @@ export default function Activities() {
               </div>
             </div>
 
-            
-            {(filteredTasks.length !== tasks.length ||
-              activeZohoFiltersCount > 0 ||
-              debouncedSearchTerm.trim()) && (
-                <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+            {/* Results Summary */}
+            {hasActiveFilters && (
+                <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex-1">
                       <div className="flex items-center mb-2">
-                        <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                          <i className="fas fa-filter text-white text-sm"></i>
+                        <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
+                          <i className="fas fa-filter text-white text-base"></i>
                         </div>
                         <div className="flex-1">
-                          <span className="text-primary font-semibold text-sm block">
+                          <span className="text-primary font-bold text-base block mb-0.5">
                             Filters Active
                             {activeFilterNames.length > 0 &&
                               `: ${activeFilterNames.join(", ")}`}
                           </span>
-                          <span className="text-primary font-medium text-sm">
-                            Showing {filteredTasks.length} of {tasks.length} tasks (30 Days)
+                          <span className="text-primary font-semibold text-sm">
+                            Showing {filteredTasks.length} of {tasks.length} {filter !== "all" ? activeFilterNames.join(", ") : "total"} tasks (30 Days)
                           </span>
                         </div>
                       </div>
