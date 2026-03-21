@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { API_BASE_URL } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type {
   LeaveType,
@@ -12,24 +12,40 @@ import type {
 export class LeaveService {
   constructor(private user: CrmUserProfile) { }
 
+  private getAuthHeaders(): HeadersInit {
+    const savedSession = localStorage.getItem('user_session')
+    let userId = ''
+    let userRole = ''
+
+    if (savedSession) {
+      try {
+        const session = JSON.parse(savedSession)
+        userId = session.user_id || ''
+        userRole = session.role || ''
+      } catch (e) {
+        console.error('Error parsing session:', e)
+      }
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'X-User-Id': userId,
+      'X-User-Role': userRole,
+    }
+  }
+
   /**
    * Get leave types for organization
    */
   async getLeaveTypes(organizationId: string): Promise<LeaveType[]> {
     try {
-      const { data, error } = await supabase
-        .from('leave_types')
-        .select('*')
-        .eq('organization_id', organizationId)
-        .eq('is_active', true)
-        .order('name', { ascending: true })
+      const response = await fetch(`${API_BASE_URL}/api/leaves/types?organizationId=${organizationId}`, {
+        headers: this.getAuthHeaders()
+      })
 
-      if (error) {
-        console.error('Error fetching leave types:', error)
-        throw new Error(`Failed to fetch leave types: ${error.message}`)
-      }
-
-      return (data as LeaveType[]) || []
+      if (!response.ok) throw new Error('Failed to fetch leave types')
+      const result = await response.json()
+      return result.data || []
     } catch (error) {
       console.error('Error in getLeaveTypes:', error)
       throw error
@@ -49,27 +65,18 @@ export class LeaveService {
     }
   ): Promise<LeaveType> {
     try {
-      // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
-        throw new Error('You do not have permission to create leave types')
+      const response = await fetch(`${API_BASE_URL}/api/leaves/types`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ organizationId, ...data })
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to create leave type')
       }
-
-      const { data: leaveType, error } = await supabase
-        .from('leave_types')
-        .insert({
-          organization_id: organizationId,
-          ...data,
-          is_active: true
-        })
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error creating leave type:', error)
-        throw new Error(`Failed to create leave type: ${error.message}`)
-      }
-
-      return leaveType as LeaveType
+      const result = await response.json()
+      return result.data
     } catch (error) {
       console.error('Error in createLeaveType:', error)
       throw error
@@ -81,51 +88,18 @@ export class LeaveService {
    */
   async requestLeave(userId: string, data: LeaveRequestFormData): Promise<LeaveRequest> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent' && this.user.id !== userId) {
-        throw new Error('You can only request leave for yourself')
+      const response = await fetch(`${API_BASE_URL}/api/leaves/request`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ userId, ...data })
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to request leave')
       }
-
-      // Calculate total days
-      const startDate = new Date(data.start_date)
-      const endDate = new Date(data.end_date)
-      const timeDiff = endDate.getTime() - startDate.getTime()
-      const totalDays = Math.ceil(timeDiff / (1000 * 60 * 60 * 24)) + 1
-
-      // Check leave balance
-      const currentYear = new Date().getFullYear()
-      const { data: balance } = await supabase
-        .from('leave_balances')
-        .select('available_days')
-        .eq('user_id', userId)
-        .eq('leave_type_id', data.leave_type_id)
-        .eq('year', currentYear)
-        .single()
-
-      if (balance && balance.available_days < totalDays) {
-        throw new Error(`Insufficient leave balance. Available: ${balance.available_days} days`)
-      }
-
-      const { data: leaveRequest, error } = await supabase
-        .from('leave_requests')
-        .insert({
-          user_id: userId,
-          leave_type_id: data.leave_type_id,
-          start_date: data.start_date,
-          end_date: data.end_date,
-          total_days: totalDays,
-          reason: data.reason,
-          status: 'pending'
-        })
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error creating leave request:', error)
-        throw new Error(`Failed to create leave request: ${error.message}`)
-      }
-
-      return leaveRequest as LeaveRequest
+      const result = await response.json()
+      return result.data
     } catch (error) {
       console.error('Error in requestLeave:', error)
       throw error
@@ -145,83 +119,20 @@ export class LeaveService {
     hrManagerId?: string
   }): Promise<LeaveRequest[]> {
     try {
-      let query = supabase
-        .from('leave_requests')
-        .select(
-          `
-          *,
-          leave_type:leave_types (*),
-          user:users!leave_requests_user_id_fkey (id, name, email),
-          approver:users!leave_requests_approved_by_fkey (id, name, email)
-        `
-        )
-
-      if (filters?.managerId) {
-        const { data: managerAgents, error: managerAgentsError } = await supabase
-          .from('users')
-          .select('id')
-          .eq('role', 'agent')
-          .or(`parent_id.eq.${filters.managerId},reporting_manager_id.eq.${filters.managerId}`)
-
-        if (managerAgentsError) {
-          console.error('Error fetching manager team members:', managerAgentsError)
-          throw new Error('Failed to fetch manager leave requests')
-        }
-
-        const userIds = [filters.managerId, ...(managerAgents?.map((agent) => agent.id) || [])]
-        query = query.in('user_id', userIds)
-      } else if (filters?.userId) {
-        query = query.eq('user_id', filters.userId)
-      } else if (filters?.organizationId) {
-        // Get all users in organization
-        const { data: orgUsers } = await supabase
-          .from('users')
-          .select('id')
-          .eq('organization_id', filters.organizationId)
-          .in('role', ['manager', 'agent', 'hr', 'other'])
-
-        const userIds = orgUsers?.map((u) => u.id) || []
-        if (userIds.length > 0) {
-          query = query.in('user_id', userIds)
-        } else {
-          return []
-        }
-      } else if (filters?.hrManagerId) {
-        // Get all users assigned to this HR manager
-        const { data: hrEmployees, error: hrEmployeesError } = await supabase
-          .from('users')
-          .select('id')
-          .eq('hr_manager_id', filters.hrManagerId)
-
-        if (hrEmployeesError) {
-          console.error('Error fetching HR assigned employees:', hrEmployeesError)
-          throw new Error('Failed to fetch HR leave requests')
-        }
-
-        const userIds = [filters.hrManagerId, ...(hrEmployees?.map((emp) => emp.id) || [])]
-        query = query.in('user_id', userIds)
+      const params = new URLSearchParams()
+      if (filters) {
+        Object.entries(filters).forEach(([key, value]) => {
+          if (value) params.append(key, value)
+        })
       }
 
-      if (filters?.status) {
-        query = query.eq('status', filters.status)
-      }
+      const response = await fetch(`${API_BASE_URL}/api/leaves/requests?${params.toString()}`, {
+        headers: this.getAuthHeaders()
+      })
 
-      if (filters?.startDate) {
-        query = query.gte('start_date', filters.startDate)
-      }
-
-      if (filters?.endDate) {
-        query = query.lte('end_date', filters.endDate)
-      }
-
-      const { data, error } = await query.order('created_at', { ascending: false })
-
-      if (error) {
-        console.error('Error fetching leave requests:', error)
-        throw new Error(`Failed to fetch leave requests: ${error.message}`)
-      }
-
-      return (data as LeaveRequest[]) || []
+      if (!response.ok) throw new Error('Failed to fetch leave requests')
+      const result = await response.json()
+      return result.data || []
     } catch (error) {
       console.error('Error in getLeaveRequests:', error)
       throw error
@@ -236,130 +147,18 @@ export class LeaveService {
     approverId: string
   ): Promise<LeaveRequest> {
     try {
-      // Check permissions - only organization, manager, or HR roles can approve
-      if (this.user.role !== 'organization' && this.user.role !== 'manager' && this.user.role !== 'hr') {
-        throw new Error('Only organization, manager, and HR accounts can approve leave requests')
+      const response = await fetch(`${API_BASE_URL}/api/leaves/approve`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ requestId, approverId })
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to approve leave request')
       }
-
-      // Get leave request
-      const { data: leaveRequest, error: fetchError } = await supabase
-        .from('leave_requests')
-        .select('*')
-        .eq('id', requestId)
-        .single()
-
-      if (fetchError || !leaveRequest) {
-        throw new Error('Leave request not found')
-      }
-
-      if (leaveRequest.status !== 'pending') {
-        throw new Error('Leave request is not pending')
-      }
-
-      // For managers: prevent approving their own leave requests
-      if (this.user.role === 'manager') {
-        // Check if manager is trying to approve their own leave
-        if (leaveRequest.user_id === approverId) {
-          throw new Error('Managers cannot approve their own leave requests')
-        }
-
-        // Verify that the employee is assigned to this manager
-        const { data: employee, error: employeeError } = await supabase
-          .from('users')
-          .select('id, reporting_manager_id, parent_id')
-          .eq('id', leaveRequest.user_id)
-          .single()
-
-        if (employeeError || !employee) {
-          throw new Error('Employee not found')
-        }
-
-        // Check if the employee reports to this manager via reporting_manager_id or parent_id
-        const isAssignedEmployee =
-          employee.reporting_manager_id === approverId ||
-          employee.parent_id === approverId
-
-        if (!isAssignedEmployee) {
-          throw new Error('You can only approve leave requests for employees assigned to you')
-        }
-      }
-
-      // For HR: prevent approving their own leave requests and verify employee assignment
-      if (this.user.role === 'hr') {
-        // Check if HR is trying to approve their own leave
-        if (leaveRequest.user_id === approverId) {
-          throw new Error('You cannot approve your own leave requests')
-        }
-
-        // Verify that the employee is assigned to this HR manager
-        const { data: employee, error: employeeError } = await supabase
-          .from('users')
-          .select('id, hr_manager_id')
-          .eq('id', leaveRequest.user_id)
-          .single()
-
-        if (employeeError || !employee) {
-          throw new Error('Employee not found')
-        }
-
-        if (employee.hr_manager_id !== approverId) {
-          throw new Error('You can only approve leave requests for employees assigned to you')
-        }
-      }
-
-      // Update leave request
-      const { data, error } = await supabase
-        .from('leave_requests')
-        .update({
-          status: 'approved',
-          approved_by: approverId,
-          approved_at: new Date().toISOString()
-        })
-        .eq('id', requestId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error approving leave request:', error)
-        throw new Error(`Failed to approve leave request: ${error.message}`)
-      }
-
-      // Update leave balance
-      const currentYear = new Date().getFullYear()
-      const { data: balance } = await supabase
-        .from('leave_balances')
-        .select('*')
-        .eq('user_id', leaveRequest.user_id)
-        .eq('leave_type_id', leaveRequest.leave_type_id)
-        .eq('year', currentYear)
-        .single()
-
-      if (balance) {
-        await supabase
-          .from('leave_balances')
-          .update({
-            used_days: balance.used_days + leaveRequest.total_days
-          })
-          .eq('id', balance.id)
-      } else {
-        // Create balance record if doesn't exist
-        const { data: leaveType } = await supabase
-          .from('leave_types')
-          .select('max_days_per_year')
-          .eq('id', leaveRequest.leave_type_id)
-          .single()
-
-        await supabase.from('leave_balances').insert({
-          user_id: leaveRequest.user_id,
-          leave_type_id: leaveRequest.leave_type_id,
-          year: currentYear,
-          allocated_days: leaveType?.max_days_per_year || 0,
-          used_days: leaveRequest.total_days,
-          carried_forward_days: 0
-        })
-      }
-
-      return data as LeaveRequest
+      const result = await response.json()
+      return result.data
     } catch (error) {
       console.error('Error in approveLeaveRequest:', error)
       throw error
@@ -375,95 +174,18 @@ export class LeaveService {
     reason: string
   ): Promise<LeaveRequest> {
     try {
-      // Check permissions - only organization, manager, or HR roles can reject
-      if (this.user.role !== 'organization' && this.user.role !== 'manager' && this.user.role !== 'hr') {
-        throw new Error('Only organization, manager, and HR accounts can reject leave requests')
+      const response = await fetch(`${API_BASE_URL}/api/leaves/reject`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ requestId, approverId, reason })
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to reject leave request')
       }
-
-      // Get leave request
-      const { data: leaveRequest, error: fetchError } = await supabase
-        .from('leave_requests')
-        .select('*')
-        .eq('id', requestId)
-        .single()
-
-      if (fetchError || !leaveRequest) {
-        throw new Error('Leave request not found')
-      }
-
-      if (leaveRequest.status !== 'pending') {
-        throw new Error('Leave request is not pending')
-      }
-
-      // For managers: prevent rejecting their own leave requests
-      if (this.user.role === 'manager') {
-        // Check if manager is trying to reject their own leave
-        if (leaveRequest.user_id === approverId) {
-          throw new Error('Managers cannot reject their own leave requests')
-        }
-
-        // Verify that the employee is assigned to this manager
-        const { data: employee, error: employeeError } = await supabase
-          .from('users')
-          .select('id, reporting_manager_id, parent_id')
-          .eq('id', leaveRequest.user_id)
-          .single()
-
-        if (employeeError || !employee) {
-          throw new Error('Employee not found')
-        }
-
-        // Check if the employee reports to this manager via reporting_manager_id or parent_id
-        const isAssignedEmployee =
-          employee.reporting_manager_id === approverId ||
-          employee.parent_id === approverId
-
-        if (!isAssignedEmployee) {
-          throw new Error('You can only reject leave requests for employees assigned to you')
-        }
-      }
-
-      // For HR: prevent rejecting their own leave requests and verify employee assignment
-      if (this.user.role === 'hr') {
-        // Check if HR is trying to reject their own leave
-        if (leaveRequest.user_id === approverId) {
-          throw new Error('You cannot reject your own leave requests')
-        }
-
-        // Verify that the employee is assigned to this HR manager
-        const { data: employee, error: employeeError } = await supabase
-          .from('users')
-          .select('id, hr_manager_id')
-          .eq('id', leaveRequest.user_id)
-          .single()
-
-        if (employeeError || !employee) {
-          throw new Error('Employee not found')
-        }
-
-        if (employee.hr_manager_id !== approverId) {
-          throw new Error('You can only reject leave requests for employees assigned to you')
-        }
-      }
-
-      const { data, error } = await supabase
-        .from('leave_requests')
-        .update({
-          status: 'rejected',
-          approved_by: approverId,
-          approved_at: new Date().toISOString(),
-          rejection_reason: reason
-        })
-        .eq('id', requestId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error rejecting leave request:', error)
-        throw new Error(`Failed to reject leave request: ${error.message}`)
-      }
-
-      return data as LeaveRequest
+      const result = await response.json()
+      return result.data
     } catch (error) {
       console.error('Error in rejectLeaveRequest:', error)
       throw error
@@ -479,26 +201,13 @@ export class LeaveService {
     year: number
   ): Promise<LeaveBalance | null> {
     try {
-      const { data, error } = await supabase
-        .from('leave_balances')
-        .select(
-          `
-          *,
-          leave_type:leave_types (*)
-        `
-        )
-        .eq('user_id', userId)
-        .eq('leave_type_id', leaveTypeId)
-        .eq('year', year)
-        .single()
+      const response = await fetch(`${API_BASE_URL}/api/leaves/balance?userId=${userId}&leaveTypeId=${leaveTypeId}&year=${year}`, {
+        headers: this.getAuthHeaders()
+      })
 
-      if (error && error.code !== 'PGRST116') {
-        // PGRST116 is "not found" error
-        console.error('Error fetching leave balance:', error)
-        throw new Error(`Failed to fetch leave balance: ${error.message}`)
-      }
-
-      return (data as LeaveBalance) || null
+      if (!response.ok) return null
+      const result = await response.json()
+      return result.data
     } catch (error) {
       console.error('Error in getLeaveBalance:', error)
       throw error
@@ -510,24 +219,13 @@ export class LeaveService {
    */
   async getAllLeaveBalances(userId: string, year: number): Promise<LeaveBalance[]> {
     try {
-      const { data, error } = await supabase
-        .from('leave_balances')
-        .select(
-          `
-          *,
-          leave_type:leave_types (*)
-        `
-        )
-        .eq('user_id', userId)
-        .eq('year', year)
-        .order('leave_type_id', { ascending: true })
+      const response = await fetch(`${API_BASE_URL}/api/leaves/balance?userId=${userId}&year=${year}`, {
+        headers: this.getAuthHeaders()
+      })
 
-      if (error) {
-        console.error('Error fetching leave balances:', error)
-        throw new Error(`Failed to fetch leave balances: ${error.message}`)
-      }
-
-      return (data as LeaveBalance[]) || []
+      if (!response.ok) throw new Error('Failed to fetch leave balances')
+      const result = await response.json()
+      return result.data || []
     } catch (error) {
       console.error('Error in getAllLeaveBalances:', error)
       throw error
@@ -543,55 +241,16 @@ export class LeaveService {
     year: number
   ): Promise<LeaveCalendarDay[]> {
     try {
-      // Get all leave requests for the month
-      const startDate = `${year}-${String(month).padStart(2, '0')}-01`
-      const endDate = `${year}-${String(month).padStart(2, '0')}-${new Date(year, month, 0).getDate()}`
-
-      const { data: leaveRequests, error } = await supabase
-        .from('leave_requests')
-        .select('*')
-        .eq('status', 'approved')
-        .lte('start_date', endDate)
-        .gte('end_date', startDate)
-
-      if (error) {
-        console.error('Error fetching leave calendar:', error)
-        throw new Error(`Failed to fetch leave calendar: ${error.message}`)
-      }
-
-      // Group by date
-      const calendarMap = new Map<string, LeaveRequest[]>()
-
-      leaveRequests?.forEach((request) => {
-        const start = new Date(request.start_date)
-        const end = new Date(request.end_date)
-
-        for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-          const dateStr = d.toISOString().split('T')[0]
-          if (!calendarMap.has(dateStr)) {
-            calendarMap.set(dateStr, [])
-          }
-          calendarMap.get(dateStr)?.push(request as LeaveRequest)
-        }
+      const response = await fetch(`${API_BASE_URL}/api/leaves/calendar?organizationId=${organizationId}&month=${month}&year=${year}`, {
+        headers: this.getAuthHeaders()
       })
 
-      // Convert to array
-      const daysInMonth = new Date(year, month, 0).getDate()
-      const calendar: LeaveCalendarDay[] = []
-
-      for (let day = 1; day <= daysInMonth; day++) {
-        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-        calendar.push({
-          date: dateStr,
-          leave_requests: calendarMap.get(dateStr) || []
-        })
-      }
-
-      return calendar
+      if (!response.ok) throw new Error('Failed to fetch leave calendar')
+      const result = await response.json()
+      return result.data || []
     } catch (error) {
       console.error('Error in getLeaveCalendar:', error)
       throw error
     }
   }
 }
-

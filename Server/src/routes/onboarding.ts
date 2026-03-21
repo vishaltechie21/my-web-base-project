@@ -36,6 +36,7 @@ router.post('/complete-checklist-item', OnboardingController.completeChecklistIt
 router.get('/dashboard-stats', OnboardingController.getDashboardStats);
 router.get('/my-status', OnboardingController.getMyOnboardingStatus);
 router.post('/reset-password', OnboardingController.resetPassword);
+router.get('/has-default-checklist', OnboardingController.hasDefaultChecklist);
 
 export default router;
 

@@ -239,4 +239,30 @@ export class OnboardingController {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
+
+  /**
+   * Check if organization has a default checklist
+   * GET /api/onboarding/has-default-checklist
+   */
+  static async hasDefaultChecklist(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole } = getRequestContext(req);
+      if (!userRole) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const organizationId = req.query.organizationId as string;
+      const type = (req.query.type as 'onboarding' | 'offboarding') || 'onboarding';
+
+      if (!organizationId) {
+        res.status(400).json({ success: false, error: 'organizationId is required' });
+        return;
+      }
+
+      const hasDefault = await OnboardingService.hasDefaultChecklist(organizationId, type);
+      res.json({ success: true, hasDefault });
+    } catch (error) {
+       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
 }

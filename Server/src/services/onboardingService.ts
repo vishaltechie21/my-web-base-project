@@ -623,4 +623,20 @@ export class OnboardingService {
       tempPassword: !password ? plainPassword : undefined 
     };
   }
+
+  /**
+   * Check if organization has a default checklist
+   */
+  static async hasDefaultChecklist(organizationId: string, type: 'onboarding' | 'offboarding'): Promise<boolean> {
+    const table = type === 'onboarding' ? 'onboarding_checklists' : 'offboarding_checklists';
+
+    const { count, error } = await supabase
+      .from(table)
+      .select('*', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+      .eq('is_default', true);
+
+    if (error) return false;
+    return (count || 0) > 0;
+  }
 }

@@ -259,6 +259,25 @@ export class OnboardingManagementService {
   }
 
   /**
+   * Check if organization has a default checklist
+   */
+  async hasDefaultChecklist(type: 'onboarding' | 'offboarding', organizationId?: string): Promise<boolean> {
+    try {
+      const effectiveOrgId = organizationId || (this.user.organization_id || this.user.id)
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/has-default-checklist?organizationId=${effectiveOrgId}&type=${type}`, {
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) return false
+      const result = await response.json()
+      return result.hasDefault || false
+    } catch (error) {
+      console.error(`Error in hasDefaultChecklist (${type}):`, error)
+      return false
+    }
+  }
+
+  /**
    * Reset employee password
    */
   async resetEmployeePassword(userId: string, password: string): Promise<void> {
