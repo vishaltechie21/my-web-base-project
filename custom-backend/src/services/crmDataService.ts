@@ -12,6 +12,57 @@ const supabase = supabaseUrl && supabaseServiceKey
   ? createClient(supabaseUrl, supabaseServiceKey)
   : null;
 
+const AVAILABLE_PLOT_STATUS = 'available';
+
+function toNumber(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const cleaned = String(value).replace(/,/g, '').trim();
+  if (!cleaned) return null;
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseAreaSqYard(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const raw = String(value).trim().toLowerCase();
+  if (!raw) return null;
+
+  const numericMatch = raw.match(/-?\d+(\.\d+)?/);
+  if (!numericMatch) return null;
+
+  const parsed = Number(numericMatch[0]);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+
+  if (raw.includes('sq ft') || raw.includes('sqft') || raw.includes('square feet') || raw.includes('square foot')) {
+    return parsed / 9;
+  }
+
+  if (raw.includes('acre')) {
+    return parsed * 4840;
+  }
+
+  return parsed;
+}
+
+function enrichUnitBudget<T extends { plot_size?: unknown; price?: unknown }>(unit: T): T & {
+  area_sq_yard: number | null;
+  rate_per_sq_yard: number | null;
+  estimated_total_budget: number | null;
+} {
+  const areaSqYard = parseAreaSqYard(unit.plot_size);
+  const ratePerSqYard = toNumber(unit.price);
+  const estimatedTotalBudget = areaSqYard !== null && ratePerSqYard !== null
+    ? Math.round(areaSqYard * ratePerSqYard)
+    : null;
+
+  return {
+    ...unit,
+    area_sq_yard: areaSqYard,
+    rate_per_sq_yard: ratePerSqYard,
+    estimated_total_budget: estimatedTotalBudget,
+  };
+}
+
 export const crmDataService = {
   /**
    * Get lead data
@@ -151,11 +202,6 @@ export const crmDataService = {
           project_names: [],
           total_units: 0,
           available_units: 0,
-          booked_units: 0,
-          sold_units: 0,
-          hold_units: 0,
-          strong_hold_units: 0,
-          registry_units: 0,
         };
       }
 
@@ -172,19 +218,11 @@ export const crmDataService = {
           address: project.address || '',
           total_units: Number(statsList[index]?.total_units || 0),
           available_units: Number(statsList[index]?.available_units || 0),
-          booked_units: Number(statsList[index]?.booked_units || 0),
-          hold_units: Number(statsList[index]?.hold_units || 0),
-          strong_hold_units: Number(statsList[index]?.strong_hold_units || 0),
-          registry_units: Number(statsList[index]?.registry_units || 0),
           total_blocks: Number(statsList[index]?.total_blocks || 0),
+          rate_per_sq_yard_range: statsList[index]?.rate_per_sq_yard_range || null,
         })),
         total_units: statsList.reduce((sum, stats) => sum + Number(stats.total_units || 0), 0),
         available_units: statsList.reduce((sum, stats) => sum + Number(stats.available_units || 0), 0),
-        booked_units: statsList.reduce((sum, stats) => sum + Number(stats.booked_units || 0), 0),
-        sold_units: statsList.reduce((sum, stats) => sum + Number(stats.sold_units || 0), 0),
-        hold_units: statsList.reduce((sum, stats) => sum + Number(stats.hold_units || 0), 0),
-        strong_hold_units: statsList.reduce((sum, stats) => sum + Number(stats.strong_hold_units || 0), 0),
-        registry_units: statsList.reduce((sum, stats) => sum + Number(stats.registry_units || 0), 0),
       };
     } catch (error) {
       console.error('Error in getInventoryOverview:', error);
@@ -241,14 +279,8 @@ export const crmDataService = {
       const plots = plotsRes.data || [];
 
       const total = plots.length;
-      const available = plots.filter(p => p.status === 'available').length;
-      const booked = plots.filter(p => p.status === 'sold' || p.status === 'booked').length;
-      const sold = booked;
-      const hold = plots.filter(p => p.status === 'hold').length;
-      const strongHold = plots.filter(p => p.status === 'strong_hold').length;
-      const registry = plots.filter(p => p.status === 'registry').length;
-      const resell = plots.filter(p => p.status === 'resell').length;
-      const empty = plots.filter(p => p.status === 'empty').length;
+      const availablePlots = plots.filter(p => p.status === AVAILABLE_PLOT_STATUS);
+      const available = availablePlots.length;
 
       const blockSummary = blocks.map(b => {
         const blockPlots = plots.filter(p => p.block_id === b.id);
@@ -259,15 +291,13 @@ export const crmDataService = {
           grid_rows: b.grid_rows,
           grid_cols: b.grid_cols,
           total_units: blockPlots.length,
-          available: blockPlots.filter(p => p.status === 'available').length,
-          booked: blockPlots.filter(p => p.status === 'sold' || p.status === 'booked').length,
-          hold: blockPlots.filter(p => p.status === 'hold').length,
-          strong_hold: blockPlots.filter(p => p.status === 'strong_hold').length,
-          registry: blockPlots.filter(p => p.status === 'registry').length,
+          available: blockPlots.filter(p => p.status === AVAILABLE_PLOT_STATUS).length,
         };
       });
 
-      const prices = plots.filter(p => p.price).map(p => Number(p.price));
+      const prices = availablePlots
+        .map(p => toNumber(p.price))
+        .filter((price): price is number => price !== null);
       const minPrice = prices.length > 0 ? Math.min(...prices) : null;
       const maxPrice = prices.length > 0 ? Math.max(...prices) : null;
 
@@ -275,22 +305,16 @@ export const crmDataService = {
         total_blocks: blocks.length,
         total_units: total,
         available_units: available,
-        booked_units: booked,
-        sold_units: sold,
-        hold_units: hold,
-        strong_hold_units: strongHold,
-        registry_units: registry,
-        empty_units: empty,
-        resell_units: resell,
-        price_range: minPrice && maxPrice ? { min: minPrice, max: maxPrice } : null,
+        rate_per_sq_yard_range: minPrice !== null && maxPrice !== null ? { min: minPrice, max: maxPrice } : null,
         blocks: blockSummary,
-        sample_available_units: plots
-          .filter((plot) => plot.status === 'available')
+        sample_available_units: availablePlots
           .slice(0, 10)
           .map((plot) => ({
-            plot_number: plot.plot_number,
-            plot_size: plot.plot_size,
-            price: plot.price,
+            ...enrichUnitBudget({
+              plot_number: plot.plot_number,
+              plot_size: plot.plot_size,
+              price: plot.price,
+            }),
             description: plot.unit_description,
             block_name: blocks.find((block) => block.id === plot.block_id)?.name || null,
           })),
@@ -328,10 +352,7 @@ export const crmDataService = {
         .from('plots')
         .select('id, plot_number, plot_size, price, status, unit_description, project_id, block_id')
         .in('project_id', projectIds)
-        .eq('status', 'available');
-
-      if (filters.minBudget) query = query.gte('price', filters.minBudget);
-      if (filters.maxBudget) query = query.lte('price', filters.maxBudget);
+        .eq('status', AVAILABLE_PLOT_STATUS);
 
       const { data: plots } = await query.limit(50);
       if (!plots || plots.length === 0) return [];
@@ -347,7 +368,14 @@ export const crmDataService = {
       const normalizedType = filters.propertyType?.toLowerCase().trim();
 
       return plots
+        .map((plot) => enrichUnitBudget(plot))
         .filter((plot) => {
+          if (filters.minBudget && (plot.estimated_total_budget === null || plot.estimated_total_budget < filters.minBudget)) {
+            return false;
+          }
+          if (filters.maxBudget && (plot.estimated_total_budget === null || plot.estimated_total_budget > filters.maxBudget)) {
+            return false;
+          }
           if (!normalizedType) return true;
           const haystack = [
             plot.plot_size,
@@ -364,7 +392,9 @@ export const crmDataService = {
         .map(plot => ({
           unit_number: plot.plot_number,
           size: plot.plot_size,
-          price: plot.price,
+          rate_per_sq_yard: plot.rate_per_sq_yard,
+          estimated_total_budget: plot.estimated_total_budget,
+          area_sq_yard: plot.area_sq_yard,
           description: plot.unit_description,
           block_name: blockMap.get(plot.block_id) || null,
           project_name: projectMap.get(plot.project_id)?.name || 'Unknown',
@@ -417,23 +447,20 @@ export const crmDataService = {
         .order('plot_number', { ascending: true });
 
       const allPlots = plots || [];
-      const statusCounts: Record<string, number> = {};
-      for (const p of allPlots) {
-        const s = p.status || 'unknown';
-        statusCounts[s] = (statusCounts[s] || 0) + 1;
-      }
+      const availablePlots = allPlots.filter((plot) => plot.status === AVAILABLE_PLOT_STATUS);
 
       return {
         project_name: project?.name || 'Unknown',
         block_name: matchedBlock.name,
         configured_units: matchedBlock.number_of_plots,
         total_units: allPlots.length,
-        status_breakdown: statusCounts,
-        units: allPlots.map((p) => ({
+        available_units: availablePlots.length,
+        units: availablePlots.map((p) => ({
           unit_number: p.plot_number,
-          status: p.status,
           size: p.plot_size,
-          price: p.price,
+          rate_per_sq_yard: toNumber(p.price),
+          estimated_total_budget: enrichUnitBudget(p).estimated_total_budget,
+          area_sq_yard: enrichUnitBudget(p).area_sq_yard,
           description: p.unit_description,
           width: p.width,
           length: p.length,
@@ -457,7 +484,7 @@ export const crmDataService = {
         .from('plots')
         .select('id, plot_number, plot_size, price, status, unit_description, block_id')
         .eq('project_id', projectId)
-        .eq('status', 'available');
+        .eq('status', AVAILABLE_PLOT_STATUS);
 
       const { data: plots } = await query.limit(30);
 
@@ -486,17 +513,116 @@ export const crmDataService = {
       return {
         project_name: project?.name || 'Unknown',
         available_units: filteredPlots.length,
-        units: filteredPlots.map(p => ({
+        units: filteredPlots.map(p => {
+          const enriched = enrichUnitBudget(p);
+          return {
           unit_number: p.plot_number,
           size: p.plot_size,
-          price: p.price,
+          rate_per_sq_yard: enriched.rate_per_sq_yard,
+          estimated_total_budget: enriched.estimated_total_budget,
+          area_sq_yard: enriched.area_sq_yard,
           description: p.unit_description,
           block_name: blockMap.get(p.block_id) || null,
-        })),
+          };
+        }),
       };
     } catch (error) {
       console.error('Error in checkUnitAvailability:', error);
       return { error: 'Failed to check availability' };
+    }
+  },
+
+  scheduleSiteVisitAndConvertLead: async (
+    leadId: string,
+    payload: {
+      date: string;
+      time: string;
+      projectInterested?: string;
+      numberOfVisitors?: number;
+      message?: string;
+    }
+  ): Promise<Record<string, unknown>> => {
+    if (!supabase) return { success: false, error: 'Database not configured' };
+
+    try {
+      const { data: lead, error: leadError } = await supabase
+        .from('leads')
+        .select('id, full_name, organization_id, assigned_to, is_deal, deal_stage, project_interested')
+        .eq('id', leadId)
+        .single();
+
+      if (leadError || !lead) {
+        return { success: false, error: 'Lead not found' };
+      }
+
+      const updatePayload: Record<string, unknown> = {
+        subsource: 'Site Visit',
+        date: payload.date,
+        time: payload.time,
+      };
+
+      if (payload.projectInterested) {
+        updatePayload.project_interested = payload.projectInterested;
+      }
+      if (payload.numberOfVisitors !== undefined) {
+        updatePayload.number_of_visitor = payload.numberOfVisitors;
+      }
+      if (payload.message) {
+        updatePayload.message = payload.message;
+      }
+      if (!lead.is_deal) {
+        updatePayload.is_deal = true;
+      }
+      if (!lead.deal_stage || lead.deal_stage === 'Qualified') {
+        updatePayload.deal_stage = 'Site Visit';
+      }
+
+      const { error: updateError } = await supabase
+        .from('leads')
+        .update(updatePayload)
+        .eq('id', leadId);
+
+      if (updateError) {
+        return { success: false, error: updateError.message };
+      }
+
+      const visitDescription = [
+        `Site visit scheduled for ${payload.date} ${payload.time}.`,
+        payload.projectInterested ? `Project: ${payload.projectInterested}.` : '',
+        payload.numberOfVisitors !== undefined ? `Visitors: ${payload.numberOfVisitors}.` : '',
+        payload.message ? `Notes: ${payload.message}` : '',
+      ].filter(Boolean).join(' ');
+
+      await supabase.from('timeline_events').insert({
+        lead_id: leadId,
+        organization_id: lead.organization_id,
+        agent_id: lead.assigned_to || null,
+        event_type: 'meeting',
+        event_subtype: 'meeting_scheduled',
+        title: 'Site Visit Scheduled',
+        description: visitDescription,
+        metadata: {
+          meeting_type: 'site_visit',
+          meeting_date: payload.date,
+          meeting_time: payload.time,
+          project_interested: payload.projectInterested || lead.project_interested || null,
+          number_of_visitor: payload.numberOfVisitors ?? null,
+          notes: payload.message || null,
+          converted_to_deal: true,
+        },
+        priority: 'high',
+        event_date: new Date().toISOString(),
+      });
+
+      return {
+        success: true,
+        message: 'Site visit created and lead converted to deal successfully.',
+        leadId,
+        deal_stage: updatePayload.deal_stage || lead.deal_stage || 'Site Visit',
+      };
+    } catch (error) {
+      console.error('Error in scheduleSiteVisitAndConvertLead:', error);
+      return { success: false, error: 'Failed to schedule site visit' };
     }
   },
 };

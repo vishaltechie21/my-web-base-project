@@ -81,7 +81,7 @@ const CRM_TOOLS = [
   {
     type: 'function' as const,
     name: 'get_inventory_overview',
-    description: 'Get organization-wide inventory summary: total active projects, project names, total units, available units, sold units, and hold units.',
+    description: 'Get organization-wide inventory summary using only active projects and available units. Do not use this for sold, hold, resell, registry, or strong-hold stock.',
     parameters: {
       type: 'object',
       properties: {},
@@ -91,7 +91,7 @@ const CRM_TOOLS = [
   {
     type: 'function' as const,
     name: 'get_project_information',
-    description: 'Get full project details including total blocks, total units, available/sold/hold counts, price range, and per-block breakdown. Use this to answer any question about a project.',
+    description: 'Get project details limited to active sale inventory: total blocks, total units, available units, rate-per-square-yard range, and available-unit samples. Do not use this for sold, hold, resell, registry, or strong-hold stock.',
     parameters: {
       type: 'object',
       properties: {
@@ -115,7 +115,7 @@ const CRM_TOOLS = [
   {
     type: 'function' as const,
     name: 'search_available_properties',
-    description: 'Search available units across all projects. Filters by budget range. Returns matching available units with prices and sizes.',
+    description: 'Search only available units across all projects. Budget filters are total budget in INR, calculated as area in square yards multiplied by the CRM rate per square yard.',
     parameters: {
       type: 'object',
       properties: {
@@ -129,7 +129,7 @@ const CRM_TOOLS = [
   {
     type: 'function' as const,
     name: 'check_unit_availability',
-    description: 'Check real-time unit availability in a specific project. Returns list of available units with numbers, sizes, and prices.',
+    description: 'Check only real-time available units in a specific project. Budget must be understood as area in square yards multiplied by the CRM rate per square yard.',
     parameters: {
       type: 'object',
       properties: {
@@ -142,7 +142,7 @@ const CRM_TOOLS = [
   {
     type: 'function' as const,
     name: 'get_block_units',
-    description: 'Get all units in a specific block within a project. Returns every unit with its status (available/sold/hold/registry/resell), price, size, and dimensions. Use when the lead asks about a specific block.',
+    description: 'Get only available units in a specific block within a project. Returns unit number, size, dimensions, rate per square yard, and estimated total budget. Do not return sold, hold, resell, registry, or strong-hold units.',
     parameters: {
       type: 'object',
       properties: {
@@ -150,6 +150,22 @@ const CRM_TOOLS = [
         blockName: { type: 'string', description: 'Block name (e.g. "Block A", "Sector 1")' },
       },
       required: ['projectId', 'blockName'],
+    },
+  },
+  {
+    type: 'function' as const,
+    name: 'schedule_site_visit',
+    description: 'Create a site visit for the current lead and convert that lead into a deal with deal stage "Site Visit". Use only after the lead agrees on a visit date and time.',
+    parameters: {
+      type: 'object',
+      properties: {
+        date: { type: 'string', description: 'Visit date in YYYY-MM-DD format' },
+        time: { type: 'string', description: 'Visit time in HH:mm or human-readable format' },
+        projectInterested: { type: 'string', description: 'Project name the lead wants to visit' },
+        numberOfVisitors: { type: 'number', description: 'How many visitors will come to the site visit' },
+        message: { type: 'string', description: 'Short note or confirmation details for the visit' },
+      },
+      required: ['date', 'time'],
     },
   },
 ];
@@ -230,18 +246,18 @@ export const openAIRealtimeService = {
           const parts = [`- ${project.name || 'Unknown'} (ID: ${project.id})`];
           if (project.address) parts.push(`  Location: ${project.address}`);
           if (project.description) parts.push(`  ${project.description}`);
-          if (project.total_units) parts.push(`  Total: ${project.total_units} units, Available: ${project.available_units}, Sold: ${project.sold_units}`);
+          if (project.total_units) parts.push(`  Total: ${project.total_units} units, Available: ${project.available_units}`);
           if (project.total_blocks) parts.push(`  Blocks: ${project.total_blocks}`);
-          if (project.price_range) {
-            const pr = project.price_range as Record<string, number>;
-            parts.push(`  Price: ₹${pr.min?.toLocaleString('en-IN')} - ₹${pr.max?.toLocaleString('en-IN')}`);
+          if (project.rate_per_sq_yard_range) {
+            const pr = project.rate_per_sq_yard_range as Record<string, number>;
+            parts.push(`  Rate: ₹${pr.min?.toLocaleString('en-IN')} - ₹${pr.max?.toLocaleString('en-IN')} per sq yard`);
           }
           return parts.join('\n');
         }).join('\n')}`;
       } else {
         systemInstructions += `\n\nNOTE: No project data loaded. Use get_project_information tool to fetch details when the lead asks about any project.`;
       }
-      systemInstructions += `\n\nIMPORTANT BEHAVIOR:\n- Never say "system me data load ho raha hai", "shayad data load ho raha hai", or similar guesses\n- If the lead asks which projects we have or how many projects we have, answer from the inventory snapshot above or call get_inventory_overview immediately\n- Your very first spoken response must include your name, MaxPine Group, and the reason for the call\n- When the conversation is complete, or if the lead says to cut/end the call, give one short polite closing line and then use the end_call tool\n\n⚠️ DATA-ONLY ANSWERS — LEGAL REQUIREMENT:\n- The project details shown above (name, description, address, units, blocks, prices, availability) are the ONLY facts you know about our projects\n- If the lead asks about RERA, approvals, amenities, possession date, construction quality, legal status, or anything NOT listed above — say: "Yeh detail mere paas abhi available nahi hai, main aapki team se confirm karwa dungi" or "Iske liye aap hamare sales team se baat kar sakte hain"\n- NEVER say "haan" or "yes" to any factual project question unless that exact information is present in the project data above\n- If description field says something specific, you CAN share that. But do not add, assume, or extend beyond what is written`;
+      systemInstructions += `\n\nIMPORTANT BEHAVIOR:\n- Never say "system me data load ho raha hai", "shayad data load ho raha hai", or similar guesses\n- If the lead asks which projects we have or how many projects we have, answer from the inventory snapshot above or call get_inventory_overview immediately\n- Your very first spoken response must include your name, MaxPine Group, and the reason for the call\n- When the conversation is complete, or if the lead says to cut/end the call, give one short polite closing line and then use the end_call tool\n- Only discuss AVAILABLE inventory. Do not mention sold, hold, strong hold, registry, resell, or other unavailable stock unless the lead directly asks and even then say you are only checking currently available units\n- CRM pricing is RATE PER SQUARE YARD. Whenever you discuss budget or unit cost, calculate total budget as area in square yards multiplied by the rate per square yard returned by the tool\n- Never speak the CRM rate as if it were the total unit cost. If area or total budget is unclear, clarify that the shown rate is per square yard\n- When a lead confirms a site visit date and time, use schedule_site_visit so the visit is created in CRM and the lead is converted into a deal\n\n⚠️ DATA-ONLY ANSWERS — LEGAL REQUIREMENT:\n- The project details shown above (name, description, address, units, blocks, prices, availability) are the ONLY facts you know about our projects\n- If the lead asks about RERA, approvals, amenities, possession date, construction quality, legal status, or anything NOT listed above — say: "Yeh detail mere paas abhi available nahi hai, main aapki team se confirm karwa dungi" or "Iske liye aap hamare sales team se baat kar sakte hain"\n- NEVER say "haan" or "yes" to any factual project question unless that exact information is present in the project data above\n- If description field says something specific, you CAN share that. But do not add, assume, or extend beyond what is written`;
 
       const sessionConfig = {
         type: 'session.update',
@@ -622,6 +638,25 @@ async function handleFunctionCall(
           args.blockName as string
         );
         resultContent = JSON.stringify(blockData);
+        break;
+      }
+
+      case 'schedule_site_visit': {
+        if (!context.leadId) {
+          resultContent = JSON.stringify({ success: false, message: 'No lead ID available' });
+          break;
+        }
+        const visitResult = await crmDataService.scheduleSiteVisitAndConvertLead(
+          context.leadId,
+          {
+            date: args.date as string,
+            time: args.time as string,
+            ...(args.projectInterested !== undefined ? { projectInterested: args.projectInterested as string } : {}),
+            ...(args.numberOfVisitors !== undefined ? { numberOfVisitors: args.numberOfVisitors as number } : {}),
+            ...(args.message !== undefined ? { message: args.message as string } : {}),
+          }
+        );
+        resultContent = JSON.stringify(visitResult);
         break;
       }
 
