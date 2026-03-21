@@ -212,4 +212,128 @@ export class ProjectsController {
       return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
+
+  /**
+   * Get blocks for a project
+   */
+  static async getBlocks(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { organizationId, userRole } = req;
+      if (!id) return res.status(400).json({ error: 'Project ID is required' });
+
+      const blocks = await ProjectsService.getBlocks(id, organizationId || null, userRole || '');
+      return res.status(200).json(blocks);
+    } catch (error: unknown) {
+      console.error('Error in getBlocks controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Create a block
+   */
+  static async createBlock(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { organizationId } = req;
+      const blockData = req.body;
+      if (!id) return res.status(400).json({ error: 'Project ID is required' });
+      if (!organizationId) return res.status(400).json({ error: 'Organization ID not found' });
+
+      const block = await ProjectsService.createBlock(id, blockData, organizationId);
+      return res.status(201).json(block);
+    } catch (error: unknown) {
+      console.error('Error in createBlock controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Update a block
+   */
+  static async updateBlock(req: CustomRequest, res: Response) {
+    try {
+      const { blockId } = req.params;
+      const { organizationId, userRole } = req;
+      const blockData = req.body;
+      if (!blockId) return res.status(400).json({ error: 'Block ID is required' });
+
+      const block = await ProjectsService.updateBlock(blockId, blockData, organizationId || null, userRole || '');
+      return res.status(200).json(block);
+    } catch (error: unknown) {
+      console.error('Error in updateBlock controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Delete a block
+   */
+  static async deleteBlock(req: CustomRequest, res: Response) {
+    try {
+      const { blockId } = req.params;
+      const { organizationId, userRole } = req;
+      if (!blockId) return res.status(400).json({ error: 'Block ID is required' });
+
+      await ProjectsService.deleteBlock(blockId, organizationId || null, userRole || '');
+      return res.status(200).json({ success: true });
+    } catch (error: unknown) {
+      console.error('Error in deleteBlock controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Create a plot
+   */
+  static async createPlot(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { organizationId, userRole } = req;
+      const plotData = req.body;
+      if (!id) return res.status(400).json({ error: 'Project ID is required' });
+
+      const plot = await ProjectsService.createPlot(id, plotData, organizationId || null, userRole || '');
+      return res.status(201).json(plot);
+    } catch (error: unknown) {
+      console.error('Error in createPlot controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Update a plot
+   */
+  static async updatePlot(req: CustomRequest, res: Response) {
+    try {
+      const { plotId } = req.params;
+      const { organizationId, userRole } = req;
+      const plotData = req.body;
+      if (!plotId) return res.status(400).json({ error: 'Plot ID is required' });
+
+      const plot = await ProjectsService.updatePlot(plotId, plotData, organizationId || null, userRole || '');
+      return res.status(200).json(plot);
+    } catch (error: unknown) {
+      console.error('Error in updatePlot controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Delete a plot
+   */
+  static async deletePlot(req: CustomRequest, res: Response) {
+    try {
+      const { plotId } = req.params;
+      const { organizationId, userRole } = req;
+      if (!plotId) return res.status(400).json({ error: 'Plot ID is required' });
+
+      await ProjectsService.deletePlot(plotId, organizationId || null, userRole || '');
+      return res.status(200).json({ success: true });
+    } catch (error: unknown) {
+      console.error('Error in deletePlot controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
 }
