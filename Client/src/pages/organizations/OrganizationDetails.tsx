@@ -891,7 +891,7 @@ export default function OrganizationDetails() {
         })
       }
 
-      const assignmentMap: Record<string, string> = 
+      const assignmentMap: Record<string, string> = {}
 
       if (assignmentType === 'specific' && selectedAgentsForReassign.length === 1) {
         // Assign all leads to single specific agent

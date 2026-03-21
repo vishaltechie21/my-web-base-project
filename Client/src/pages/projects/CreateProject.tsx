@@ -354,7 +354,7 @@ export default function CreateProject() {
   }
 
   const validateForm = (): boolean => {
-    const newErrors: Partial<Record<keyof CreateProjectData, string>> = 
+    const newErrors: Partial<Record<keyof CreateProjectData, string>> = {}
 
     // Validate project name
     const nameError = validateProjectName(formData.name)
@@ -628,7 +628,7 @@ export default function CreateProject() {
   }
 
   const validateBlockForm = () => {
-    const newErrors: Partial<Record<keyof CreateBlockData, string>> = 
+    const newErrors: Partial<Record<keyof CreateBlockData, string>> = {}
 
     // Validate block name
     const blockNameError = validateBlockName(blockForm.name)
@@ -854,7 +854,15 @@ export default function CreateProject() {
                         <input
                           type="file"
                           className="hidden"
-                          accept="image}
+                          accept="image/*"
+                          onChange={handleLogoChange}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+              <div className="space-y-4">
                 <div>
                   <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-1">
                     Project Name<span className="text-error"> *</span>
@@ -1314,9 +1322,10 @@ export default function CreateProject() {
                   )}
                 </div>
               </div>
+            </div>
 
-              
-              <div className="mt-8 pt-6 border-t border-neutral-200">
+            
+            <div className="mt-8 pt-6 border-t border-neutral-200">
                 <div className="mb-4">
                   <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
                     <i className="fas fa-users text-primary mr-3"></i>

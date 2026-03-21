@@ -60,7 +60,7 @@ export default function UsersList() {
       )
 
       // Fetch organization names
-      const organizationMap: Record<string, string> = 
+      const organizationMap: Record<string, string> = {}
       if (organizationIds.length > 0) {
         const { data: organizations, error: orgError } = await supabase
           .from('users')

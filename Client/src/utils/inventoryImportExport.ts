@@ -204,7 +204,7 @@ export const validateImportData = async (
     if (!hasStatus) missing.push('Status')
     if (!hasPrice) missing.push('Price')
     errors.push(`Missing required columns: ${missing.join(', ')}`)
-    return { isValid: false, errors, validRows: [], invalidRows: [], blocksToCreate: [], blockNameToIdMap:  }
+    return { isValid: false, errors, validRows: [], invalidRows: [], blocksToCreate: [], blockNameToIdMap: {} }
   }
 
   // Normalize status labels to status values
@@ -230,7 +230,7 @@ export const validateImportData = async (
 
   // Track blocks from import file
   const blocksFromImport = new Map<string, number>() // blockName -> unitCount
-  const blockNameToIdMap: Record<string, string> = 
+  const blockNameToIdMap: Record<string, string> = {}
 
   // Track unit numbers for duplicate detection (per block)
   // Map of block name/ID to set of unit numbers in that block

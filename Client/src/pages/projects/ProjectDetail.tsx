@@ -87,7 +87,7 @@ export default function ProjectDetail() {
   }, [id])
 
   const blockNameMap = useMemo(() => {
-    const map: Record<string, string> = 
+    const map: Record<string, string> = {}
     if (project?.blocks) {
       project.blocks.forEach(block => {
         map[block.id] = block.name
@@ -1371,7 +1371,7 @@ export default function ProjectDetail() {
           onConfirm={handleDistributionConfirm}
           projectTotal={project.number_of_plots}
           existingBlocks={project.blocks || []}
-          initialBlockCounts={}
+          initialBlockCounts={{}}
           initialNewBlocks={[]}
         />
       )}

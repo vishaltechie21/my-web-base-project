@@ -117,7 +117,7 @@ export default function Organizations() {
           .eq('role', 'agent')
           .in('parent_id', allSubIds)
         if (e3) throw e3
-        const counts: Record<string, number> = 
+        const counts: Record<string, number> = {}
         for (const r of (usersRows as unknown as Array<{ parent_id: string | null }>) ?? []) {
           const k = r.parent_id ?? ''
           counts[k] = (counts[k] ?? 0) + 1
@@ -130,7 +130,7 @@ export default function Organizations() {
       // Fetch leads count for each organization
       if (list.length) {
         const orgIds = list.map((o) => o.id)
-        const leadsCounts: Record<string, number> = 
+        const leadsCounts: Record<string, number> = {}
 
         // Use count queries for each organization to bypass 1000 limit
         const countPromises = orgIds.map(async (orgId) => {

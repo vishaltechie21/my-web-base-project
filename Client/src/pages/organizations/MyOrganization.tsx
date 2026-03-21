@@ -1171,7 +1171,7 @@ export default function MyOrganization() {
         })
       }
 
-      const assignmentMap: Record<string, string> = 
+      const assignmentMap: Record<string, string> = {}
 
       if (assignmentType === 'specific' && selectedAgentsForReassign.length === 1) {
         // Assign all leads to single specific agent
@@ -2015,7 +2015,7 @@ function EditManagerModal({
   }
 
   const validateForm = (): boolean => {
-    const newErrors: Record<string, string> = 
+    const newErrors: Record<string, string> = {}
 
     // Name validation
     const nameError = validateNameInput(formData.name)
@@ -2327,7 +2327,7 @@ function EditAgentModal({
   }
 
   const validateForm = (): boolean => {
-    const newErrors: Record<string, string> = 
+    const newErrors: Record<string, string> = {}
 
     // Name validation
     const nameError = validateNameInput(formData.name)
@@ -2685,7 +2685,7 @@ function AddAgentModal({
   }
 
   const validateForm = (): boolean => {
-    const newErrors: Record<string, string> = 
+    const newErrors: Record<string, string> = {}
 
     // Name validation
     const nameError = validateNameInput(formData.name)
