@@ -1,5 +1,5 @@
 import type { OrganizationPermission, CrmUserProfile } from '../types/user'
-import { supabase } from '../../supabase/lib/supabase'
+import { SessionContextApi } from '../services/sessionContextService'
 
 // Re-export OrganizationPermission for use in other modules
 export type { OrganizationPermission }
@@ -64,18 +64,9 @@ async function getOrganizationPermissions(organizationId: string | null): Promis
   }
 
   try {
-    const { data, error } = await supabase
-      .from('users')
-      .select('permissions')
-      .eq('id', organizationId)
-      .eq('role', 'organization')
-      .single()
-
-    if (error || !data) {
-      return []
-    }
-
-    const permissions = (data.permissions as OrganizationPermission[]) || []
+    const raw = await SessionContextApi.getOrganizationPermissions(organizationId)
+    const asStrings = (Array.isArray(raw) ? raw : []).map((p) => String(p))
+    const permissions = validatePermissions(asStrings) as OrganizationPermission[]
 
     // Update cache
     organizationPermissionsCache.set(organizationId, {
