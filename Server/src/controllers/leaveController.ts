@@ -171,7 +171,7 @@ export class LeaveController {
    */
   static async getLeaveCalendar(req: Request, res: Response): Promise<void> {
     try {
-      const { userId, userRole } = getRequestContext(req);
+      const { userId } = getRequestContext(req);
       if (!userId) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
@@ -181,6 +181,92 @@ export class LeaveController {
       const year = parseInt(req.query.year as string) || new Date().getFullYear();
       const data = await LeaveService.getLeaveCalendar(organizationId, month, year);
       res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Update leave type
+   * PUT /api/leaves/types/:id
+   */
+  static async updateLeaveType(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole } = getRequestContext(req);
+      if (userRole !== 'administrator' && userRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, error: 'ID is required' });
+        return;
+      }
+      const data = await LeaveService.updateLeaveType(id, req.body);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Deactivate leave type
+   * DELETE /api/leaves/types/:id
+   */
+  static async deactivateLeaveType(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole } = getRequestContext(req);
+      if (userRole !== 'administrator' && userRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, error: 'ID is required' });
+        return;
+      }
+      await LeaveService.deactivateLeaveType(id);
+      res.json({ success: true, message: 'Leave type deactivated' });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Initialize balances
+   * POST /api/leaves/balances/initialize
+   */
+  static async initializeBalances(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId: requesterId, userRole } = getRequestContext(req);
+      const { userId, organizationId, year } = req.body;
+      
+      if (userRole === 'agent' && requesterId !== userId) {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+
+      const data = await LeaveService.initializeLeaveBalances(userId, organizationId, year);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Override balance
+   * POST /api/leaves/balances/override
+   */
+  static async overrideBalance(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole } = getRequestContext(req);
+      if (userRole !== 'administrator' && userRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const { userId, leaveTypeId, year, ...data } = req.body;
+      const result = await LeaveService.overrideLeaveBalance(userId, leaveTypeId, year, data);
+      res.json({ success: true, data: result });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }

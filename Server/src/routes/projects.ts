@@ -29,6 +29,10 @@ router.delete('/blocks/:blockId', authorizeRole(['administrator', 'organization'
 router.post('/:id/plots', authorizeRole(['administrator', 'organization']), ProjectsController.createPlot);
 router.put('/plots/:plotId', authorizeRole(['administrator', 'organization', 'manager']), ProjectsController.updatePlot);
 router.delete('/plots/:plotId', authorizeRole(['administrator', 'organization']), ProjectsController.deletePlot);
+router.delete('/:projectId/plots-all', authorizeRole(['administrator', 'organization']), ProjectsController.deletePlotsByProjectId);
+router.post('/reassign-plot', authorizeRole(['administrator', 'organization']), ProjectsController.reassignPlotToBlock);
+router.post('/bulk-reassign-plots', authorizeRole(['administrator', 'organization']), ProjectsController.bulkReassignPlotsToBlocks);
+router.post('/auto-assign-units', authorizeRole(['administrator', 'organization']), ProjectsController.autoAssignUnitsToBlock);
 
 // Special project actions
 router.post('/reorder-grids', authorizeRole(['administrator', 'organization']), ProjectsController.reorderGrids);

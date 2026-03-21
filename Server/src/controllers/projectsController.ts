@@ -308,11 +308,11 @@ export class ProjectsController {
   static async updatePlot(req: CustomRequest, res: Response) {
     try {
       const { plotId } = req.params;
-      const { organizationId, userRole } = req;
+      const { organizationId, userRole, userId } = req;
       const plotData = req.body;
       if (!plotId) return res.status(400).json({ error: 'Plot ID is required' });
 
-      const plot = await ProjectsService.updatePlot(plotId, plotData, organizationId || null, userRole || '');
+      const plot = await ProjectsService.updatePlot(plotId, plotData, organizationId || null, userRole || '', userId || '');
       return res.status(200).json(plot);
     } catch (error: unknown) {
       console.error('Error in updatePlot controller:', error);
@@ -333,6 +333,56 @@ export class ProjectsController {
       return res.status(200).json({ success: true });
     } catch (error: unknown) {
       console.error('Error in deletePlot controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  static async deletePlotsByProjectId(req: CustomRequest, res: Response) {
+    try {
+      const { projectId } = req.params;
+      const { organizationId, userRole } = req;
+      if (!projectId) return res.status(400).json({ error: 'Project ID is required' });
+
+      await ProjectsService.deletePlotsByProjectId(projectId, organizationId || null, userRole || '');
+      return res.status(200).json({ success: true });
+    } catch (error: unknown) {
+      console.error('Error in deletePlotsByProjectId controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  static async reassignPlotToBlock(req: CustomRequest, res: Response) {
+    try {
+      const { plotId, blockId, gridRow, gridCol } = req.body;
+      const { organizationId, userRole, userId } = req;
+      const updated = await ProjectsService.reassignPlotToBlock(plotId, blockId, gridRow, gridCol, organizationId || null, userRole || '', userId || '');
+      return res.status(200).json(updated);
+    } catch (error: unknown) {
+      console.error('Error in reassignPlotToBlock controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  static async bulkReassignPlotsToBlocks(req: CustomRequest, res: Response) {
+    try {
+      const { reassignments } = req.body;
+      const { organizationId, userRole, userId } = req;
+      const results = await ProjectsService.bulkReassignPlotsToBlocks(reassignments, organizationId || null, userRole || '', userId || '');
+      return res.status(200).json(results);
+    } catch (error: unknown) {
+      console.error('Error in bulkReassignPlotsToBlocks controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  static async autoAssignUnitsToBlock(req: CustomRequest, res: Response) {
+    try {
+      const { blockId, blockData, projectId } = req.body;
+      const { organizationId, userRole, userId } = req;
+      const count = await ProjectsService.autoAssignUnitsToBlock(blockId, blockData, projectId, organizationId || null, userRole || '', userId || '');
+      return res.status(200).json({ count });
+    } catch (error: unknown) {
+      console.error('Error in autoAssignUnitsToBlock controller:', error);
       return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }

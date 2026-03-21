@@ -74,7 +74,7 @@ export default function CreateHr() {
   })
 
   const validateForm = (): boolean => {
-    const nextErrors: Partial<FormState> = 
+    const nextErrors: Partial<FormState> = {};
     if (!form.name.trim()) {
       nextErrors.name = 'Name is required'
     } else if (/\d/.test(form.name.trim())) {

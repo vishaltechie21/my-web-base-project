@@ -51,24 +51,58 @@ export class LeaveService {
     end_date: string;
     reason: string;
   }): Promise<LeaveRequest> {
-    // Calculate total days
+    // 1. Get user and organization context
+    const { data: user } = await supabase.from('users').select('date_of_joining, organization_id').eq('id', userId).single();
+    if (!user) throw new Error('User not found');
+
+    // 2. Validate against joining date
     const startDate = new Date(data.start_date);
     const endDate = new Date(data.end_date);
+    if (user.date_of_joining) {
+      const joiningDate = new Date(user.date_of_joining);
+      if (startDate < joiningDate) {
+        throw new Error(`Cannot request leave before joining date (${new Date(user.date_of_joining).toLocaleDateString()})`);
+      }
+    }
+
+    if (startDate > endDate) throw new Error('End date must be after start date');
+
     const timeDiff = endDate.getTime() - startDate.getTime();
     const totalDays = Math.ceil(timeDiff / (1000 * 60 * 60 * 24)) + 1;
 
-    // Check balance
+    // 3. Check for overlapping requests
+    const { data: overlapping } = await supabase
+      .from('leave_requests')
+      .select('id')
+      .eq('user_id', userId)
+      .neq('status', 'rejected')
+      .lte('start_date', data.end_date)
+      .gte('end_date', data.start_date)
+      .maybeSingle();
+    
+    if (overlapping) throw new Error('Overlap with another leave request');
+
+    // 4. Check balance
     const currentYear = new Date().getFullYear();
     const { data: balance } = await supabase
       .from('leave_balances')
-      .select('available_days')
+      .select('allocated_days, used_days')
       .eq('user_id', userId)
       .eq('leave_type_id', data.leave_type_id)
       .eq('year', currentYear)
       .maybeSingle();
 
-    if (balance && (balance.available_days || 0) < totalDays) {
-      throw new Error(`Insufficient leave balance. Available: ${balance.available_days} days`);
+    if (balance) {
+      const available = (balance.allocated_days || 0) - (balance.used_days || 0);
+      if (available < totalDays) {
+        throw new Error(`Insufficient leave balance. Available: ${available} days`);
+      }
+    } else {
+        // Find default days
+        const { data: type } = await supabase.from('leave_types').select('max_days_per_year').eq('id', data.leave_type_id).single();
+        if (type && (type.max_days_per_year || 0) < totalDays) {
+            throw new Error(`Insufficient leave balance. Max allowed: ${type.max_days_per_year} days`);
+        }
     }
 
     const { data: leaveRequest, error } = await supabase
@@ -303,5 +337,93 @@ export class LeaveService {
     }
 
     return calendar;
+  }
+
+  /**
+   * Update leave type
+   */
+  static async updateLeaveType(leaveTypeId: string, data: Partial<LeaveType>): Promise<LeaveType> {
+    const { data: leaveType, error } = await supabase
+      .from('leave_types')
+      .update({
+        ...data,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', leaveTypeId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return leaveType as LeaveType;
+  }
+
+  /**
+   * Deactivate leave type
+   */
+  static async deactivateLeaveType(leaveTypeId: string): Promise<LeaveType> {
+    const { data: leaveType, error } = await supabase
+      .from('leave_types')
+      .update({
+        is_active: false,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', leaveTypeId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return leaveType as LeaveType;
+  }
+
+  /**
+   * Initialize leave balances for a user
+   */
+  static async initializeLeaveBalances(userId: string, organizationId: string, year: number): Promise<LeaveBalance[]> {
+    const { data: types } = await supabase.from('leave_types').select('*').eq('organization_id', organizationId).eq('is_active', true);
+    if (!types || types.length === 0) return [];
+
+    const balances: LeaveBalance[] = [];
+    for (const type of types) {
+      const { data: existing } = await supabase.from('leave_balances').select('id').eq('user_id', userId).eq('leave_type_id', type.id).eq('year', year).maybeSingle();
+      if (!existing) {
+        const { data: balance, error } = await supabase.from('leave_balances').insert({
+          user_id: userId,
+          leave_type_id: type.id,
+          year,
+          allocated_days: type.max_days_per_year || 0,
+          used_days: 0,
+          carried_forward_days: 0,
+          updated_at: new Date().toISOString()
+        }).select().single();
+        if (balance) balances.push(balance as LeaveBalance);
+      }
+    }
+    return balances;
+  }
+
+  /**
+   * Override leave balance
+   */
+  static async overrideLeaveBalance(userId: string, leaveTypeId: string, year: number, data: { allocated_days: number, used_days: number, carried_forward_days: number }): Promise<LeaveBalance> {
+     const { data: existing } = await supabase.from('leave_balances').select('id').eq('user_id', userId).eq('leave_type_id', leaveTypeId).eq('year', year).maybeSingle();
+     
+     if (existing) {
+       const { data: result, error } = await supabase.from('leave_balances').update({
+         ...data,
+         updated_at: new Date().toISOString()
+       }).eq('id', existing.id).select().single();
+       if (error) throw error;
+       return result as LeaveBalance;
+     } else {
+       const { data: balance, error } = await supabase.from('leave_balances').insert({
+         user_id: userId,
+         leave_type_id: leaveTypeId,
+         year,
+         ...data,
+         updated_at: new Date().toISOString()
+       }).select().single();
+       if (error) throw error;
+       return balance as LeaveBalance;
+     }
   }
 }

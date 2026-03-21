@@ -695,7 +695,7 @@ function AppraisalModal({
     }
 
     await onSave({
-      ...(isEditMode ?  : { userId: formData.userId }),
+      ...(isEditMode ? { id: formData.id } : { userId: formData.userId }),
       appraisal_period: formData.appraisal_period,
       start_date: formData.start_date,
       end_date: formData.end_date,
