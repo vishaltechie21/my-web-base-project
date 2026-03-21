@@ -112,7 +112,7 @@ class MetaAdsAPI {
       const leads = data.data || [];
 
       for (const lead of leads) {
-        const fields: Record<string, string> = ;
+        const fields: Record<string, string> = {}
 
         (lead.field_data || []).forEach((f: MetaLeadFieldData) => {
           if (f.values?.length) {

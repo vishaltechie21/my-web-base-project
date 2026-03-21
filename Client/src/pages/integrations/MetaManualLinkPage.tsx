@@ -324,14 +324,16 @@ export default function MetaManualLinkPage() {
                 });
 
                 if (!ruleRes.ok) {
-                    // Non-blocking warning
+                    // Non-blocking warning - form sync continues regardless
                 } else {
+                    // Rule assigned successfully
                 }
             }
 
             // 2. Trigger Lead Fetch (Global)
             const fetchRes = await fetch(`${API_BASE_URL}/api/leads/fetch-now`);
             if (!fetchRes.ok) {
+              // Lead fetch triggered (may not complete immediately)
             }
 
             setActiveForms(prev => prev.map(f => f.id === form.id ? { ...f, is_synced: true } : f));

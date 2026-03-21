@@ -481,7 +481,7 @@ export default function PlotDetailsModal({
   }
 
   const validateForm = (): boolean => {
-    const newErrors: Partial<Record<string, string>> = 
+    const newErrors: Partial<Record<string, string>> = {}
 
     const unitNumber = formData.plot_number.trim()
     const unitLocationValue = unitLocation.trim()

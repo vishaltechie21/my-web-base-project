@@ -93,7 +93,7 @@ export default function MissedCalls() {
           // Ensure nested objects like dateRange are also merged if partial
           dateRange: {
             ...defaultFilters.dateRange,
-            ...(parsed.dateRange || )
+            ...(parsed.dateRange || {})
           }
         };
       } catch (e) {

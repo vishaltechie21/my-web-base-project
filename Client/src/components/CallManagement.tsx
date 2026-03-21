@@ -171,7 +171,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           // Ensure nested objects like dateRange are also merged if partial
           dateRange: {
             ...defaultFilters.dateRange,
-            ...(parsed.dateRange || )
+            ...(parsed.dateRange || {})
           }
         };
       } catch (e) {

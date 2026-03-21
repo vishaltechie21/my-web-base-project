@@ -92,7 +92,7 @@ export default function TataTelePage() {
                     ...parsed,
                     dateRange: {
                         ...defaultFilters.dateRange,
-                        ...(parsed.dateRange || )
+                        ...(parsed.dateRange || {})
                     }
                 };
             } catch (e) {

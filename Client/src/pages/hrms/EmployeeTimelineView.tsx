@@ -210,7 +210,7 @@ export default function EmployeeTimelineView({
                   title: event.title,
                   description: event.description || '',
                   date: event.event_date || event.created_at || new Date().toISOString(),
-                  metadata: (event.metadata as Record<string, unknown>) || 
+                  metadata: (event.metadata as Record<string, unknown>) || {}
                 }}
                 showAbsoluteTime={showAbsoluteTime}
               />

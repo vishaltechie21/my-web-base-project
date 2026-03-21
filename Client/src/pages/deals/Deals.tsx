@@ -251,7 +251,7 @@ export default function Deals() {
 
                 const metadata = (event.metadata && typeof event.metadata === 'object'
                   ? event.metadata
-                  : ) as Record<string, unknown>
+                  : {}) as Record<string, unknown>
 
                 const requestedStage = typeof metadata.requested_stage === 'string'
                   ? metadata.requested_stage

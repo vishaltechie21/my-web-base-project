@@ -92,7 +92,7 @@ export default function CallerDeskPage() {
                     ...parsed,
                     dateRange: {
                         ...defaultFilters.dateRange,
-                        ...(parsed.dateRange || )
+                        ...(parsed.dateRange || {})
                     }
                 };
             } catch (e) {

@@ -23,6 +23,7 @@ export async function autoInitializeLeaveBalances(
     const response = await balanceService.initializeLeaveBalanceForEmployee(userId, organizationId)
 
     if (response.success) {
+      // Leave balances initialized successfully
     } else {
       // Don't throw - initialization failures should not block the main flow
     }

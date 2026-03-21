@@ -1068,6 +1068,7 @@ export default function DealQuotationModal({
           }
 
           if (releasedUnits.length > 0 || failedUnits.length > 0) {
+            // Units were processed - no additional action needed
           }
         }
       }
@@ -1340,6 +1341,7 @@ export default function DealQuotationModal({
           // All units failed to update - this is critical
           throw new Error(`Failed to set units to hold. Please try again.`)
         } else if (unitsFailed.length > 0) {
+          // Some units failed but others succeeded - continue with update
         }
       }
 

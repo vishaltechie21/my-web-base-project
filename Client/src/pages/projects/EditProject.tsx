@@ -885,6 +885,7 @@ export default function EditProject() {
                 )
 
                 if (assignedCount > 0) {
+                  // Units auto-assigned successfully
                 }
               } catch (assignError) {
                 // Log but don't fail block creation if auto-assignment fails

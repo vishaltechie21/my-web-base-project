@@ -336,8 +336,9 @@ class GoogleAdsAPI {
       });
 
       if (campaignResponse.ok) {
-        const campaignData = await campaignResponse.json();
-      } // Campaign data fetched, but not used in current implementation
+        // Campaign data fetched, but not used in current implementation
+        // await campaignResponse.json();
+      }
 
       // 3. Get Ad Group Information
       const adGroupQuery = `
@@ -366,9 +367,11 @@ class GoogleAdsAPI {
       });
 
       if (adGroupResponse.ok) {
-        const adGroupData = await adGroupResponse.json();
+        // Ad group data fetched, but not used in current implementation
+        // await adGroupResponse.json();
       } else {
-      }// Ad group data fetched, but not used in current implementation
+        // Failed to fetch ad group data
+      }
       // 4. Get Keywords Information
       const keywordQuery = `
         SELECT 
@@ -464,8 +467,9 @@ class GoogleAdsAPI {
           query: performanceQuery
         })
       });
-
-      if (performanceResponse.ok) {
+// Performance data fetched, but not used in current implementation
+        // await performanceResponse.json();
+      }
         const performanceData = await performanceResponse.json();
       } // Performance data fetched, but not used in current implementation
 

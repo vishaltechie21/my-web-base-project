@@ -205,7 +205,7 @@ export default function TaskDetailsModal({
     setIsSubmitting(true)
 
     try {
-      const updates: Partial<TaskMetadata> = 
+      const updates: Partial<TaskMetadata> = {}
 
       if (formData.task_status !== task.task_metadata.task_status) {
         updates.task_status = formData.task_status

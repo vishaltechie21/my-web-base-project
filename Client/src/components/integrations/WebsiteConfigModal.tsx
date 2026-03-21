@@ -183,7 +183,7 @@ export default function WebsiteConfigModal({
     }
 
     // Smart field mapping based on field names/labels
-    const fieldMapping: Record<string, string> = ;
+    const fieldMapping: Record<string, string> = {}
     allFields.forEach((field) => {
       const lowerName = (field.name || '').toLowerCase();
       const lowerLabel = (field.bestLabel || '').toLowerCase();

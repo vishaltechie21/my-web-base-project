@@ -45,7 +45,7 @@ async function ensureMessagingInitialized(): Promise<void> {
   try {
     messaging = getMessaging(app);
 
-    onMessage(messaging, (payload) => {
+    onMessage(messaging, (_payload) => {
       // You can show in-app notifications here
     });
   } catch (error) {

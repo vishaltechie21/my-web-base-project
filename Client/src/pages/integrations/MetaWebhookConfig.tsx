@@ -199,7 +199,8 @@ export default function MetaWebhookConfig() {
         throw new Error(errorData.error || errorData.message || `Failed to update rule: ${res.status} ${res.statusText}`);
       }
 
-      const responseData = await res.json();
+      // Response successful - database updated and forms reloaded
+      // Final response data not used, relying on loadFormsAndRules() to refresh state
 
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();

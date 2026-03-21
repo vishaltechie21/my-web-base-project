@@ -91,7 +91,7 @@ class LinkedInAdsAPI {
   /**
    * Exchange authorization code for tokens
    */
-  async exchangeCodeForTokens(code: string): Promise<{
+  async exchangeCodeForTokens(_code: string): Promise<{
     access_token: string;
     token_type: string;
     expires_in: number;
@@ -113,7 +113,7 @@ class LinkedInAdsAPI {
   /**
    * Get LinkedIn Ads accounts for the authenticated user
    */
-  async getAccounts(accessToken: string): Promise<LinkedInAdsAccount[]> {
+  async getAccounts(_accessToken: string): Promise<LinkedInAdsAccount[]> {
     // Mock implementation for testing - LinkedIn API requires proper authentication
 
     // Simulate API delay

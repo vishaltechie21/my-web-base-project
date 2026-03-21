@@ -84,6 +84,7 @@ export class NotificationService {
           });
 
           if (!response.ok) {
+            // Webhook failed - continuing with other webhooks
           }
         } catch (error) {
           console.error(`Error triggering webhook ${url}:`, error);

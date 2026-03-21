@@ -123,7 +123,7 @@ export default function EditEmployeeModal({
     }
 
     const validate = () => {
-        const newErrors: Record<string, string> = 
+        const newErrors: Record<string, string> = {}
 
         // Name Validation
         const nameError = validateNameInput(formData.name)

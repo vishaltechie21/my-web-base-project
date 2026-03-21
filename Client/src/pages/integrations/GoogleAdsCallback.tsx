@@ -204,7 +204,7 @@ export default function GoogleAdsCallback() {
       });
 
       if (backendResponse.ok) {
-        const result = await backendResponse.json();
+        // Result processed - currently not storing callback details
         setStatus('success');
         
         // Clean up and redirect

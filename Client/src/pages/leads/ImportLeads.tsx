@@ -803,7 +803,7 @@ export default function ImportLeads() {
       }>()
 
       const CHUNK_SIZE = 50
-      let processedCount = 0
+      // processedCount tracking reserved for future progress reporting
       const assignedLeadIds = new Set<string>()
 
       for (let i = 0; i < leadIds.length; i += CHUNK_SIZE) {

@@ -258,7 +258,8 @@ export default function ReopenDealModal({
                     const leadName = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '') || 'Deal'
                     
 
-                    const notificationRequest: CreateNotificationRequest = {
+                    // Notification would be sent here (currently only creating timeline event)
+                    // const notificationRequest: CreateNotificationRequest = {
                         user_id: lead.organization_id,
                         title: 'Deal Reopen Request',
                         body: `${userName} has requested to reopen the deal "${leadName}" and move it to ${reopenSelectedStage} stage. Reason: ${reopenDescription.trim()}`,
@@ -378,7 +379,7 @@ export default function ReopenDealModal({
                 if (latestReopenRequest?.event_id) {
                     try {
                         const updatedMetadata = {
-                            ...(latestReopenRequest.metadata || ),
+                            ...(latestReopenRequest.metadata || {}),
                             status: 'approved',
                             approved_at: new Date().toISOString(),
                             approved_by: userName,

@@ -361,6 +361,7 @@ export default function ProjectDetail() {
 
     // If filters hide this unit, log and treat as edit instead of create
     if (!filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) && plot) {
+      // Unit exists but is filtered out - treat existing plot as edit
     }
 
     // Determine blockId:

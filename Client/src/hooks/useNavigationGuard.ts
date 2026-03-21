@@ -52,7 +52,7 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
 
   useEffect(() => {
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent<NavigationGuardDetail>).detail ?? 
+      const detail = (event as CustomEvent<NavigationGuardDetail>).detail ?? {}
       const disabled = Boolean(detail.disabled)
 
       setGuardState({

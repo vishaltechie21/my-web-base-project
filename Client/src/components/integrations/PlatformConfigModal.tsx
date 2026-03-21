@@ -200,7 +200,7 @@ export default function PlatformConfigModal({
     }
 
     // Smart field mapping based on field names/labels
-    const fieldMapping: Record<string, string> = ;
+    const fieldMapping: Record<string, string> = {}
     allFields.forEach((field) => {
       const lowerName = (field.name || '').toLowerCase();
       const lowerLabel = (field.bestLabel || '').toLowerCase();
@@ -433,7 +433,8 @@ export default function PlatformConfigModal({
           })
         })
           .then(res => res.json())
-          .then(data => {
+          .then(_data => {
+            // Response processed - retroactive assignment triggered
           })
           .catch(err => {
             console.error('Error triggering retroactive assignment:', err);

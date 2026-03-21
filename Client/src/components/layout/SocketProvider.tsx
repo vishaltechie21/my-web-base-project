@@ -83,6 +83,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
             }
           }));
         } else {
+          // Silent ignore if socket data is invalid
         }
       });
       // Listen for call status update events (ringing, answered, etc.)

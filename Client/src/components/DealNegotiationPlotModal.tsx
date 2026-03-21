@@ -1011,6 +1011,7 @@ export default function DealNegotiationPlotModal({
           }
 
           if (releasedUnits.length > 0 || failedUnits.length > 0) {
+            // Units were processed - no additional action needed
           }
         }
       } catch (releaseError) {

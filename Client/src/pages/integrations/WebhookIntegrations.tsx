@@ -150,9 +150,12 @@ export default function WebhookIntegrations() {
         // Check again after reload
         const formStillNotFound = !forms.find(f => f.id === formId);
         if (formStillNotFound) {
+          // Form not found after reload - may be deleted
         } else {
+          // Form found after reload - continue with update
         }
       } else {
+        // Form already assigned - no need to reload
       }
 
       setUpdatingRule(formId);
@@ -231,7 +234,7 @@ Please check the backend server logs for more details.`;
         throw new Error(errorMessage);
       }
       
-      const responseData = await res.json();
+      // Response successful - response data not used, relying on loadFormsAndRules() for update
       
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();
@@ -288,7 +291,7 @@ Please check the backend server logs for more details.`;
         throw new Error(errorData.error || errorData.message || 'Failed to sync forms');
       }
 
-      const data = await res.json();
+      // Response successful - data not used, relying on loadFormsAndRules() delay for refresh
       
       // Reload forms after a short delay to ensure database is updated
       setTimeout(async () => {

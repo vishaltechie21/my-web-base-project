@@ -60,7 +60,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
   const statusCounts = activities.reduce((acc, activity) => {
     acc[activity.status] = (acc[activity.status] || 0) + 1
     return acc
-  },  as Record<string, number>)
+  }, {} as Record<string, number>)
 
   const totalActivities = activities.length
   const qualifiedCount = statusCounts['Qualified'] || 0

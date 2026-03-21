@@ -2855,6 +2855,7 @@ export default function LeadProfile() {
 
                 // Ignore task error if table doesn't have lead_id or other issue, as call_logs is the primary blocker reported
                 if (tasksError) {
+                  // Task deletion optional - not critical to lead deletion
                 }
 
                 // 4. Finally delete the lead

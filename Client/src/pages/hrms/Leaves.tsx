@@ -163,7 +163,7 @@ export default function Leaves() {
             managerId?: string
             organizationId?: string
             hrManagerId?: string
-          } = 
+          } = {}
 
           // If filtering by specific team member, use userId filter
           if (filteredTeamMemberId && (profile.role === 'manager' || profile.role === 'hr')) {

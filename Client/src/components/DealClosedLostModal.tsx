@@ -389,7 +389,7 @@ export default function DealClosedLostModal({
 
           await Promise.all(
             eventsToExpire.map((event) => {
-              const metadata = (event.metadata as Record<string, unknown>) || 
+              const metadata = (event.metadata as Record<string, unknown>) || {}
               const updatedMetadata = {
                 ...metadata,
                 status: 'expired',

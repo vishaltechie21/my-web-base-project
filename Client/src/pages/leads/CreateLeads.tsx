@@ -170,7 +170,7 @@ async function checkDuplicateLead(
 
   // Extract the last 10 digits for searching (ignoring country code for search)
   // This helps find matches even if one has +91 and the other doesn't
-  const phoneDigits = normalizedPhone.replace(/\D/g, '').slice(-10);
+  // phoneDigits extraction logic kept for reference, currently using normalizedPhone directly
 
   const authData = localStorage.getItem('supabase.auth.token');
   let token = '';

@@ -42,7 +42,7 @@ export class AssignmentService {
       if (ruleId) {
         const { data: ruleData, error: ruleError } = await supabase
           .from('assignment_rules')
-          .select('assignment_method, rule_name, is_active')
+          .select('assignment_method, is_active')
           .eq('id', ruleId)
           .single();
 
@@ -411,6 +411,7 @@ export class AssignmentService {
       
       // Debug: Log the actual structure of the first item
       if (data.length > 0) {
+        // Data exists for validation
       }
 
       // Filter in JavaScript: only include agents with role='agent' and allowed statuses

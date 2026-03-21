@@ -154,8 +154,8 @@ class CallerDeskAPI {
    * Currently logs and returns false to indicate the operation is not supported.
    */
   async updateCallOutcome(
-    callId: string,
-    payload: { outcome: string | null; notes?: string }
+    _callId: string,
+    _payload: { outcome: string | null; notes?: string }
   ): Promise<boolean> {
     // Not implemented for CallerDesk
     return false;

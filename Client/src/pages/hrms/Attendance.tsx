@@ -818,7 +818,7 @@ export default function Attendance() {
         }
 
         // Prepare updates for times
-        const updates: Record<string, string | number> = 
+        const updates: Record<string, string | number> = {}
         let needsUpdate = false
 
         if (record.check_in_time !== checkInDateTime.toISOString()) {

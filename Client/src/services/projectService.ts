@@ -600,6 +600,7 @@ export class ProjectService {
           .filter((id): id is string => Boolean(id && typeof id === 'string'))
 
         if (plotIds.length === 0) {
+          // No plots to delete - project has no plots
         } else {
           // First, delete quotation_items that reference these plots
           // Check if there are any quotation items first to avoid unnecessary queries

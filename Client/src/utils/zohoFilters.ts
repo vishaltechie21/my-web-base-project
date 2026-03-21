@@ -18,7 +18,7 @@ export const getSafeSessionItem = (key: string, defaultValue: string = ''): stri
   try {
     const item = sessionStorage.getItem(key)
     return item === null ? defaultValue : item
-  } catch (error) {
+  } catch (_error) {
     return defaultValue
   }
 }

@@ -75,9 +75,10 @@ export default function Dashboard() {
 
     try {
       const managerService = new ManagerService(user)
-      const [teamMembers, performanceMetrics] = await Promise.all([
+      const [teamMembers] = await Promise.all([
         managerService.getTeamMembers(),
         managerService.getTeamPerformanceMetrics()
+        // performanceMetrics fetched but not used yet - reserved for future dashboard enhancements
       ])
 
       // Map ManagerTeamMember to TeamMemberWithPerformance
@@ -752,7 +753,7 @@ function TeamMembersList({ members, navigate }: {
     if (!acc[managerId]) acc[managerId] = []
     acc[managerId].push(agent)
     return acc
-  },  as Record<string, typeof agents>)
+  }, {} as Record<string, typeof agents>)
 
   // Toggle collapse state for a manager
   const toggleManager = (managerId: string, e: React.MouseEvent) => {

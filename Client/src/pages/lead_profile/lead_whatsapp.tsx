@@ -162,7 +162,7 @@ export default function LeadWhatsapp() {
             }
         };
 
-        const handleStatusUpdate = (data: unknown) => {
+        const handleStatusUpdate = (_data: unknown) => {
             // Optionally update message status (read/delivered icons)
         };
 
