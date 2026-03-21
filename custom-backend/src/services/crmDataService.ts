@@ -41,7 +41,15 @@ function parseAreaSqYard(value: unknown): number | null {
     return parsed * 4840;
   }
 
+  if (raw.includes('sq yd') || raw.includes('sqyd') || raw.includes('square yard') || raw.includes('square yards') || raw.includes('gaj') || raw.includes('gaz')) {
+    return parsed;
+  }
+
   return parsed;
+}
+
+function parseRequestedAreaSqYard(value: unknown): number | null {
+  return parseAreaSqYard(value);
 }
 
 function enrichUnitBudget<T extends { plot_size?: unknown; price?: unknown }>(unit: T): T & {
@@ -348,7 +356,7 @@ export const crmDataService = {
 
       const projectIds = projects.map(p => p.id);
 
-      let query = supabase
+      const query = supabase
         .from('plots')
         .select('id, plot_number, plot_size, price, status, unit_description, project_id, block_id')
         .in('project_id', projectIds)
@@ -366,28 +374,56 @@ export const crmDataService = {
       const blockMap = new Map((blocks || []).map(block => [block.id, block.name]));
 
       const normalizedType = filters.propertyType?.toLowerCase().trim();
+      const requestedAreaSqYard = parseRequestedAreaSqYard(filters.propertyType);
+      const enrichedPlots = plots.map((plot) => enrichUnitBudget(plot));
+      type EnrichedPlot = (typeof enrichedPlots)[number];
 
-      return plots
-        .map((plot) => enrichUnitBudget(plot))
-        .filter((plot) => {
-          if (filters.minBudget && (plot.estimated_total_budget === null || plot.estimated_total_budget < filters.minBudget)) {
-            return false;
-          }
+      const matchesBudget = (plot: EnrichedPlot) => {
+        if (filters.maxBudget && (plot.estimated_total_budget === null || plot.estimated_total_budget > filters.maxBudget)) {
+          return false;
+        }
+        if (filters.minBudget && plot.estimated_total_budget !== null && plot.estimated_total_budget >= filters.minBudget) {
+          return true;
+        }
+        // Do not exclude cheaper units when the lead budget is higher than available stock.
+        return !filters.minBudget;
+      };
+
+      const matchesAreaOrType = (plot: EnrichedPlot) => {
+        if (requestedAreaSqYard !== null) {
+          if (plot.area_sq_yard === null) return false;
+          const tolerance = Math.max(10, requestedAreaSqYard * 0.15);
+          return Math.abs(plot.area_sq_yard - requestedAreaSqYard) <= tolerance;
+        }
+
+        if (!normalizedType) return true;
+        const haystack = [
+          plot.plot_size,
+          plot.unit_description,
+          blockMap.get(plot.block_id),
+          projectMap.get(plot.project_id)?.name,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        return haystack.includes(normalizedType);
+      };
+
+      let matchedPlots = enrichedPlots
+        .filter((plot) => matchesBudget(plot) && matchesAreaOrType(plot));
+
+      // If the lead's lower budget expectation is above current stock,
+      // still show valid affordable options instead of saying nothing is available.
+      if (matchedPlots.length === 0) {
+        matchedPlots = enrichedPlots.filter((plot) => {
           if (filters.maxBudget && (plot.estimated_total_budget === null || plot.estimated_total_budget > filters.maxBudget)) {
             return false;
           }
-          if (!normalizedType) return true;
-          const haystack = [
-            plot.plot_size,
-            plot.unit_description,
-            blockMap.get(plot.block_id),
-            projectMap.get(plot.project_id)?.name,
-          ]
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase();
-          return haystack.includes(normalizedType);
-        })
+          return matchesAreaOrType(plot);
+        });
+      }
+
+      return matchedPlots
         .slice(0, 20)
         .map(plot => ({
           unit_number: plot.plot_number,
@@ -501,7 +537,13 @@ export const crmDataService = {
 
       const blockMap = new Map((blocks || []).map((block) => [block.id, block.name]));
       const normalizedType = unitType?.toLowerCase().trim();
-      const filteredPlots = (plots || []).filter((plot) => {
+      const requestedAreaSqYard = parseRequestedAreaSqYard(unitType);
+      const filteredPlots = (plots || []).map((plot) => enrichUnitBudget(plot)).filter((plot) => {
+        if (requestedAreaSqYard !== null) {
+          if (plot.area_sq_yard === null) return false;
+          const tolerance = Math.max(10, requestedAreaSqYard * 0.15);
+          return Math.abs(plot.area_sq_yard - requestedAreaSqYard) <= tolerance;
+        }
         if (!normalizedType) return true;
         return [plot.plot_size, plot.unit_description, blockMap.get(plot.block_id)]
           .filter(Boolean)
@@ -513,16 +555,16 @@ export const crmDataService = {
       return {
         project_name: project?.name || 'Unknown',
         available_units: filteredPlots.length,
+        note: 'Only currently available units are shown.',
         units: filteredPlots.map(p => {
-          const enriched = enrichUnitBudget(p);
           return {
-          unit_number: p.plot_number,
-          size: p.plot_size,
-          rate_per_sq_yard: enriched.rate_per_sq_yard,
-          estimated_total_budget: enriched.estimated_total_budget,
-          area_sq_yard: enriched.area_sq_yard,
-          description: p.unit_description,
-          block_name: blockMap.get(p.block_id) || null,
+            unit_number: p.plot_number,
+            size: p.plot_size,
+          rate_per_sq_yard: p.rate_per_sq_yard,
+          estimated_total_budget: p.estimated_total_budget,
+          area_sq_yard: p.area_sq_yard,
+            description: p.unit_description,
+            block_name: blockMap.get(p.block_id) || null,
           };
         }),
       };
