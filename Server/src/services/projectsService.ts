@@ -503,4 +503,154 @@ export class ProjectsService {
         last_action_date: plot.updated_at
     }));
   }
+
+  /**
+   * Get all blocks for a project
+   */
+  static async getBlocks(projectId: string, organizationId: string | null, userRole: string) {
+    let checkQuery = supabase.from('projects').select('id').eq('id', projectId)
+    if (userRole !== 'administrator' && organizationId) {
+      checkQuery = checkQuery.eq('organization_id', organizationId)
+    }
+    const { data: project } = await checkQuery.single()
+    if (!project) throw new Error('Project not found or unauthorized')
+
+    const { data: blocks, error } = await supabase
+      .from('blocks')
+      .select('*')
+      .eq('project_id', projectId)
+      .order('created_at', { ascending: true })
+
+    if (error) throw error
+    return (blocks as Block[]) || []
+  }
+
+  /**
+   * Update block details
+   */
+  static async updateBlock(blockId: string, data: UpdateBlockData, organizationId: string | null, userRole: string) {
+    const { data: block } = await supabase.from('blocks').select('project_id').eq('id', blockId).single()
+    if (!block) throw new Error('Block not found')
+
+    let checkQuery = supabase.from('projects').select('id').eq('id', block.project_id)
+    if (userRole !== 'administrator' && organizationId) {
+      checkQuery = checkQuery.eq('organization_id', organizationId)
+    }
+    const { data: project } = await checkQuery.single()
+    if (!project) throw new Error('Access denied')
+
+    const { data: updatedBlock, error } = await supabase
+      .from('blocks')
+      .update({
+        ...data,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', blockId)
+      .select()
+      .single()
+
+    if (error) throw error
+    return updatedBlock as Block
+  }
+
+  /**
+   * Delete a block
+   */
+  static async deleteBlock(blockId: string, organizationId: string | null, userRole: string) {
+    const { data: block } = await supabase.from('blocks').select('project_id').eq('id', blockId).single()
+    if (!block) throw new Error('Block not found')
+
+    let checkQuery = supabase.from('projects').select('id').eq('id', block.project_id)
+    if (userRole !== 'administrator' && organizationId) {
+      checkQuery = checkQuery.eq('organization_id', organizationId)
+    }
+    const { data: project } = await checkQuery.single()
+    if (!project) throw new Error('Access denied')
+
+    // Check if block has plots
+    const { count } = await supabase
+      .from('plots')
+      .select('*', { count: 'exact', head: true })
+      .eq('block_id', blockId)
+
+    if (count && count > 0) {
+      throw new Error('Cannot delete block. It likely contains units. Remove all units from the block first.')
+    }
+
+    const { error } = await supabase.from('blocks').delete().eq('id', blockId)
+    if (error) throw error
+    return { success: true }
+  }
+
+  /**
+   * Create a new plot
+   */
+  static async createPlot(projectId: string, data: CreatePlotData, organizationId: string | null, userRole: string) {
+    let checkQuery = supabase.from('projects').select('id').eq('id', projectId)
+    if (userRole !== 'administrator' && organizationId) {
+      checkQuery = checkQuery.eq('organization_id', organizationId)
+    }
+    const { data: project } = await checkQuery.single()
+    if (!project) throw new Error('Project not found or unauthorized')
+
+    const { data: plot, error } = await supabase
+      .from('plots')
+      .insert({
+        ...data,
+        project_id: projectId,
+        updated_at: new Date().toISOString()
+      })
+      .select()
+      .single()
+
+    if (error) throw error
+    return plot as Plot
+  }
+
+  /**
+   * Update plot details
+   */
+  static async updatePlot(plotId: string, data: UpdatePlotData, organizationId: string | null, userRole: string) {
+    const { data: plot } = await supabase.from('plots').select('project_id').eq('id', plotId).single()
+    if (!plot) throw new Error('Plot not found')
+
+    let checkQuery = supabase.from('projects').select('id').eq('id', plot.project_id)
+    if (userRole !== 'administrator' && organizationId) {
+      checkQuery = checkQuery.eq('organization_id', organizationId)
+    }
+    const { data: project } = await checkQuery.single()
+    if (!project) throw new Error('Access denied')
+
+    const { data: updatedPlot, error } = await supabase
+      .from('plots')
+      .update({
+        ...data,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', plotId)
+      .select()
+      .single()
+
+    if (error) throw error
+    return updatedPlot as Plot
+  }
+
+  /**
+   * Delete a plot
+   */
+  static async deletePlot(plotId: string, organizationId: string | null, userRole: string) {
+    const { data: plot } = await supabase.from('plots').select('project_id').eq('id', plotId).single()
+    if (!plot) throw new Error('Plot not found')
+
+    let checkQuery = supabase.from('projects').select('id').eq('id', plot.project_id)
+    if (userRole !== 'administrator' && organizationId) {
+      checkQuery = checkQuery.eq('organization_id', organizationId)
+    }
+    const { data: project } = await checkQuery.single()
+    if (!project) throw new Error('Access denied')
+
+    const { error } = await supabase.from('plots').delete().eq('id', plotId)
+    if (error) throw error
+    return { success: true }
+  }
 }

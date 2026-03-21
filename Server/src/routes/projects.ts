@@ -1,25 +1,38 @@
 import { Router } from 'express';
-import { extractUserFromHeaders } from '../middleware/auth.js';
+import { authenticateJWT, authorizeRole } from '../middleware/auth.js';
 import { ProjectsController } from '../controllers/projectsController.js';
 
 const router = Router();
 
 // Apply auth middleware to all routes
-router.use(extractUserFromHeaders);
+router.use(authenticateJWT);
 
 // Project management
 router.get('/', ProjectsController.getLeadsProjects);
 router.get('/overdue-units', ProjectsController.getOverdueUnits);
-router.get('/:id', ProjectsController.getProject);
-router.post('/', ProjectsController.createProject);
-router.put('/:id', ProjectsController.updateProject);
-router.delete('/:id', ProjectsController.deleteProject);
-
-// Special project actions
-router.post('/reorder-grids', ProjectsController.reorderGrids);
-router.post('/release-unit', ProjectsController.releaseUnitFromHold);
-router.post('/cleanup-holds', ProjectsController.cleanupExpiredHolds);
 router.get('/inventory-dashboard', ProjectsController.getInventoryDashboardData);
 router.get('/status-units', ProjectsController.getStatusUnits);
+router.get('/:id', ProjectsController.getProject);
+
+// Admin/Organization only routes
+router.post('/', authorizeRole(['administrator', 'organization']), ProjectsController.createProject);
+router.put('/:id', authorizeRole(['administrator', 'organization']), ProjectsController.updateProject);
+router.delete('/:id', authorizeRole(['administrator', 'organization']), ProjectsController.deleteProject);
+
+// Block management
+router.get('/:id/blocks', ProjectsController.getBlocks);
+router.post('/:id/blocks', authorizeRole(['administrator', 'organization']), ProjectsController.createBlock);
+router.put('/blocks/:blockId', authorizeRole(['administrator', 'organization']), ProjectsController.updateBlock);
+router.delete('/blocks/:blockId', authorizeRole(['administrator', 'organization']), ProjectsController.deleteBlock);
+
+// Plot management
+router.post('/:id/plots', authorizeRole(['administrator', 'organization']), ProjectsController.createPlot);
+router.put('/plots/:plotId', authorizeRole(['administrator', 'organization', 'manager']), ProjectsController.updatePlot);
+router.delete('/plots/:plotId', authorizeRole(['administrator', 'organization']), ProjectsController.deletePlot);
+
+// Special project actions
+router.post('/reorder-grids', authorizeRole(['administrator', 'organization']), ProjectsController.reorderGrids);
+router.post('/release-unit', ProjectsController.releaseUnitFromHold);
+router.post('/cleanup-holds', authorizeRole(['administrator', 'organization', 'manager']), ProjectsController.cleanupExpiredHolds);
 
 export default router;
