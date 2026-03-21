@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
+import { fetchDealsBoardRows, fetchDealsStageCounts } from '../../services/dealsBoardApi'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
@@ -31,12 +31,6 @@ type DealRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
   assigned_user?: { name: string; email: string } | null;
   reopenRequest?: ReopenRequestInfo | null;
-}
-
-type TimelineEventRow = Database['public']['Tables']['timeline_events']['Row']
-
-type TimelineEventWithLead = TimelineEventRow & {
-  lead: DealRow | null;
 }
 
 const MAX_REASON_PREVIEW_LENGTH = 140
@@ -186,198 +180,24 @@ export default function Deals() {
         setError(null)
 
         try {
-          if (viewType === 'reopen') {
-            let timelineQuery = supabase
-              .from('timeline_events')
-              .select(`
-              id,
-              event_date,
-              organization_id,
-              metadata,
-              lead:leads (
-                *,
-                organization:users!leads_organization_id_fkey(name, email),
-                assigned_user:users!leads_assigned_to_fkey(name, email)
-              )
-            `)
-              .eq('title', 'Deal Reopen Request')
-              .eq('event_type', 'status_change')
-              .contains('metadata', { request_type: 'reopen_deal', status: 'pending' })
-              .order('event_date', { ascending: false })
+          const rawRows = await fetchDealsBoardRows({
+            viewType,
+            stageFilter,
+            stageFilterValue
+          })
 
-            if (currentProfile.role === 'organization') {
-              timelineQuery = timelineQuery.eq('organization_id', currentProfile.id)
-            } else if (currentProfile.role === 'manager') {
-              // Managers can see all reopen requests from their agents
-              // First, fetch all requests for the organization, then filter client-side
-              // This is necessary because Supabase JSONB queries don't support OR with multiple contains
-              timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id || currentProfile.id)
-            } else if (currentProfile.role === 'agent') {
-              timelineQuery = timelineQuery.contains('metadata', { requested_by_id: currentProfile.id })
-            } else if (currentProfile.role === 'administrator' && currentProfile.organization_id) {
-              timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id)
-            }
+          if (!isMounted) return
 
-            const { data: timelineData, error: timelineError } = await timelineQuery.returns<TimelineEventWithLead[]>()
+          setRows(rawRows as DealRow[])
 
-            if (timelineError) {
-              throw timelineError
-            }
-
-            if (!isMounted) return
-
-            // For managers, get their agent IDs to filter requests
-            let managerAgentIds: string[] = []
-            if (currentProfile.role === 'manager') {
-              const { data: managerAgents, error: agentsError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', currentProfile.id)
-                .eq('role', 'agent')
-
-              if (agentsError) {
-                console.error('Error fetching manager agents:', agentsError)
-              } else {
-                managerAgentIds = managerAgents?.map(agent => agent.id) || []
+          if (viewType !== 'won' && viewType !== 'lost' && viewType !== 'reopen') {
+            void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
+              if (processedCount > 0 && isMounted) {
+                // Background expiry processing (same as before)
               }
-            }
-
-            const mappedRows = (timelineData ?? [])
-              .map((event) => {
-                const lead = event.lead as (DealRow | null)
-                if (!lead || lead.is_deal !== true) {
-                  return null
-                }
-
-                const metadata = (event.metadata && typeof event.metadata === 'object'
-                  ? event.metadata
-                  : {}) as Record<string, unknown>
-
-                const requestedStage = typeof metadata.requested_stage === 'string'
-                  ? metadata.requested_stage
-                  : lead.deal_stage || 'Qualified'
-
-                const requestedBy = typeof metadata.requested_by === 'string'
-                  ? metadata.requested_by
-                  : 'Unknown'
-
-                const requestedByRole = typeof metadata.requested_by_role === 'string'
-                  ? metadata.requested_by_role
-                  : 'agent'
-
-                const requestedById = typeof metadata.requested_by_id === 'string'
-                  ? metadata.requested_by_id
-                  : null
-
-                const reason = typeof metadata.reason === 'string'
-                  ? metadata.reason
-                  : ''
-
-                const requestedAt = typeof metadata.timestamp === 'string'
-                  ? metadata.timestamp
-                  : (event.event_date ?? new Date().toISOString())
-
-                const row: DealRow = {
-                  ...lead,
-                  reopenRequest: {
-                    eventId: event.id,
-                    requestedStage,
-                    requestedBy,
-                    requestedByRole,
-                    requestedById,
-                    reason,
-                    requestedAt
-                  }
-                }
-
-                return row
-              })
-              .filter((row): row is DealRow => row !== null)
-              .filter((row) => ['Closed Lost', 'Closed Won'].includes(row.deal_stage || ''))
-              // For managers, only show requests from their agents
-              .filter((row) => {
-                if (currentProfile.role === 'manager') {
-                  if (managerAgentIds.length === 0) {
-                    return false // No agents, show nothing
-                  }
-                  return row.reopenRequest?.requestedById && managerAgentIds.includes(row.reopenRequest.requestedById)
-                }
-                return true
-              })
-
-            setRows(mappedRows)
-          } else {
-            let query = supabase
-              .from('leads')
-              .select(`
-              *,
-              organization:users!leads_organization_id_fkey(name, email),
-              assigned_user:users!leads_assigned_to_fkey(name, email)
-            `)
-              .eq('is_deal', true)
-              .order('created_at', { ascending: false })
-
-            if (stageFilterValue) {
-              query = query.eq('deal_stage', stageFilterValue)
-            } else if (stageFilter === 'Qualified') {
-              // Handle Qualified filter - include deals with Qualified stage or null deal_stage
-              query = query.or('deal_stage.eq.Qualified,deal_stage.is.null')
-            } else if (stageFilter !== 'all' && stageFilter !== 'Other') {
-              // Handle other stage filters
-              query = query.eq('deal_stage', stageFilter)
-            } else if (stageFilter === 'Other') {
-              // Handle Other filter - Closed Won or Closed Lost
-              query = query.in('deal_stage', ['Closed Won', 'Closed Lost'])
-            }
-
-            if (currentProfile.role === 'organization') {
-              query = query.eq('organization_id', currentProfile.id)
-            } else if (currentProfile.role === 'manager') {
-              const { data: managerAgents, error: agentsError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', currentProfile.id)
-                .eq('role', 'agent')
-
-              if (agentsError) throw agentsError
-
-              const agentIds = managerAgents?.map(agent => agent.id) || []
-              if (agentIds.length > 0) {
-                query = query.in('assigned_to', agentIds)
-              } else {
-                query = query.eq('id', 'no-deals-for-manager')
-              }
-            } else if (currentProfile.role === 'agent') {
-              query = query.eq('assigned_to', currentProfile.id)
-            }
-
-            const { data, error } = await query
-
-            if (!isMounted) return
-
-            if (error) {
-              throw error
-            }
-
-            const mappedDeals = (data ?? []).map(deal => ({
-              ...deal,
-              reopenRequest: null
-            }))
-
-            setRows(mappedDeals)
-
-            // Check for expired quotations in background (async, don't block UI)
-            // Check all deals (not filtered by won/lost) for expired quotations
-            if (viewType !== 'won' && viewType !== 'lost') {
-              void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
-                if (processedCount > 0 && isMounted) {
-                  // Refresh deals data to reflect released units
-                  // Note: We don't automatically refresh to avoid disrupting user experience
-                }
-              }).catch((error: unknown) => {
-                console.error('Error checking expired quotations:', error)
-              })
-            }
+            }).catch((error: unknown) => {
+              console.error('Error checking expired quotations:', error)
+            })
           }
         } catch (fetchError) {
           if (!isMounted) return
@@ -408,130 +228,14 @@ export default function Deals() {
         }
 
         try {
-          // Build base query with role-based filtering
-          const buildBaseQuery = () => {
-            let query = supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('is_deal', true)
-
-            if (profile.role === 'organization') {
-              query = query.eq('organization_id', profile.id)
-            } else if (profile.role === 'manager') {
-              // Managers see deals assigned to their agents
-              // This will be handled separately
-            } else if (profile.role === 'agent') {
-              query = query.eq('assigned_to', profile.id)
-            }
-            // Administrators see all deals (no additional filter)
-
-            return query
-          }
-
-          // Fetch total deals count
-          const { count: totalCount, error: totalError } = await buildBaseQuery()
-
-          // Fetch Qualified count (including deals with null deal_stage, as they default to Qualified)
-          const { count: qualified, error: qualifiedError } = await buildBaseQuery()
-            .or('deal_stage.eq.Qualified,deal_stage.is.null')
-
-          // Fetch Site Visit count
-          const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
-            .eq('deal_stage', 'Site Visit')
-
-          // Fetch Quotation count
-          const { count: quotation, error: quotationError } = await buildBaseQuery()
-            .eq('deal_stage', 'Quotation')
-
-          // Fetch Negotiation count
-          const { count: negotiation, error: negotiationError } = await buildBaseQuery()
-            .eq('deal_stage', 'Negotiation')
-
-          // Fetch Other Deals count (Closed Won + Closed Lost)
-          const { count: otherDeals, error: otherDealsError } = await buildBaseQuery()
-            .in('deal_stage', ['Closed Won', 'Closed Lost'])
-
-          // Handle manager role separately
-          if (profile.role === 'manager') {
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', profile.id)
-              .eq('role', 'agent')
-
-            if (!agentsError && managerAgents) {
-              const agentIds = managerAgents.map(agent => agent.id)
-              const allowedAssignees = [profile.id, ...agentIds]
-
-              const { count: totalCountManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-
-              const { count: qualifiedManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .or('deal_stage.eq.Qualified,deal_stage.is.null')
-
-              const { count: siteVisitManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .eq('deal_stage', 'Site Visit')
-
-              const { count: quotationManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .eq('deal_stage', 'Quotation')
-
-              const { count: negotiationManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .eq('deal_stage', 'Negotiation')
-
-              const { count: otherDealsManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .in('deal_stage', ['Closed Won', 'Closed Lost'])
-
-              if (!isMounted) return
-              setTotalDealsCount(totalCountManager || 0)
-              setQualifiedCount(qualifiedManager || 0)
-              setSiteVisitCount(siteVisitManager || 0)
-              // setSideVisitCount(sideVisitManager || 0)
-              setQuotationCount(quotationManager || 0)
-              setNegotiationCount(negotiationManager || 0)
-              setOtherDealsCount(otherDealsManager || 0)
-              return
-            }
-          }
-
+          const counts = await fetchDealsStageCounts()
           if (!isMounted) return
-
-          if (totalError) console.error('Error fetching total deals count:', totalError)
-          if (qualifiedError) console.error('Error fetching qualified count:', qualifiedError)
-          if (siteVisitError) console.error('Error fetching site visit count:', siteVisitError)
-
-          if (quotationError) console.error('Error fetching quotation count:', quotationError)
-          if (negotiationError) console.error('Error fetching negotiation count:', negotiationError)
-          if (otherDealsError) console.error('Error fetching other deals count:', otherDealsError)
-
-          setTotalDealsCount(totalCount || 0)
-          setQualifiedCount(qualified || 0)
-          setSiteVisitCount(siteVisit || 0)
-          setQuotationCount(quotation || 0)
-          setNegotiationCount(negotiation || 0)
-          setOtherDealsCount(otherDeals || 0)
+          setTotalDealsCount(counts.totalDealsCount)
+          setQualifiedCount(counts.qualifiedCount)
+          setSiteVisitCount(counts.siteVisitCount)
+          setQuotationCount(counts.quotationCount)
+          setNegotiationCount(counts.negotiationCount)
+          setOtherDealsCount(counts.otherDealsCount)
         } catch (error) {
           console.error('Error fetching deal counts:', error)
           if (isMounted) {

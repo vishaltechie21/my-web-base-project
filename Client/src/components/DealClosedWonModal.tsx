@@ -1,9 +1,14 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
+import { fetchLeadByIdApi, updateLeadApi, fetchAssignableUsersForLeads, fetchUserForAssignment } from '../services/leadsServerApi'
+import {
+  fetchPlotsByIdsForDeal,
+  fetchProjectNameForDeal,
+  fetchBlockNameForDeal,
+  fetchPendingReleaseRequestsForPlots
+} from '../services/dealInventoryReadApi'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
-import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { SaleService } from '../services/saleService'
 import { QuotationService } from '../services/quotationService'
 import { NumberInput } from './NumberInput'
@@ -281,15 +286,7 @@ export default function DealClosedWonModal({
           return
         }
 
-        const { data, error } = await supabase
-          .from('users')
-          .select('id, name, organization_id')
-          .eq('organization_id', organizationScopeId)
-          .order('name', { ascending: true })
-
-        if (error) {
-          throw error
-        }
+        const data = await fetchAssignableUsersForLeads(organizationScopeId)
 
         const uniqueNames = new Set<string>()
         if (profile.name) {
@@ -313,18 +310,16 @@ export default function DealClosedWonModal({
   const loadDealDetails = useCallback(async () => {
     setIsLoadingDetails(true)
     try {
-      const { data: leadData, error: leadError } = await supabase
-        .from('leads')
-        .select('full_name, plot_id, primary_plot_id, plot_ids, assigned_to, deal_stage')
-        .eq('id', leadId)
-        .single()
+      const { lead: leadData } = await fetchLeadByIdApi(leadId)
 
-      if (leadError) {
-        throw leadError
-      }
-
-      setSoldTo(leadData?.full_name || '')
-      const linkedPlotIds = normalizeLeadPlotIds(leadData || undefined)
+      setSoldTo((leadData?.full_name as string) || '')
+      const linkedPlotIds = normalizeLeadPlotIds(
+        leadData as {
+          plot_ids?: string[] | null
+          primary_plot_id?: string | null
+          plot_id?: string | null
+        }
+      )
       setPlotIds(linkedPlotIds)
       const newSelectedIds = new Set(linkedPlotIds)
       setSelectedSoldUnitIds(newSelectedIds)
@@ -372,50 +367,33 @@ export default function DealClosedWonModal({
       }
 
       let assignedUserName = ''
-      if (leadData?.assigned_to) {
-        const { data: assignedUser } = await supabase
-          .from('users')
-          .select('name')
-          .eq('id', leadData.assigned_to)
-          .single()
-        assignedUserName = assignedUser?.name || ''
+      const assigneeId = leadData?.assigned_to as string | null | undefined
+      if (assigneeId) {
+        try {
+          const assignedUser = await fetchUserForAssignment(assigneeId)
+          assignedUserName = assignedUser?.name || ''
+        } catch {
+          assignedUserName = ''
+        }
       }
 
       setSoldBy(assignedUserName || defaultUserName)
 
       if (hasInventoryFeature && linkedPlotIds.length > 0) {
-        const { data: plotRecords, error: plotsError } = await supabase
-          .from('plots')
-          .select('id, plot_number, status, hold_by, project_id, block_id')
-          .in('id', linkedPlotIds)
-
-        if (plotsError) {
-          throw plotsError
-        }
+        const plotRecords = await fetchPlotsByIdsForDeal(linkedPlotIds)
 
         const enrichedUnits: DealUnitDetail[] = []
         if (plotRecords) {
           for (const plot of plotRecords) {
             let projectName = 'Unknown Project'
             if (plot.project_id) {
-              const { data: projectData } = await supabase
-                .from('projects')
-                .select('name')
-                .eq('id', plot.project_id)
-                .single()
-              if (projectData?.name) {
-                projectName = projectData.name
-              }
+              const name = await fetchProjectNameForDeal(plot.project_id)
+              if (name) projectName = name
             }
 
             let sectionName: string | null = null
             if (plot.block_id) {
-              const { data: blockData } = await supabase
-                .from('blocks')
-                .select('name')
-                .eq('id', plot.block_id)
-                .single()
-              sectionName = blockData?.name || null
+              sectionName = await fetchBlockNameForDeal(plot.block_id)
             }
 
             enrichedUnits.push({
@@ -835,31 +813,11 @@ export default function DealClosedWonModal({
         : []
       const nowIso = new Date().toISOString()
 
-      // Get current deal data to track old stage
-      const { data: currentLead } = await supabase
-        .from('leads')
-        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
-        .eq('id', leadId)
-        .single()
+      const { lead: currentLead } = await fetchLeadByIdApi(leadId)
 
-      const oldStage = currentLead?.deal_stage || 'Not Set'
+      const oldStage = (currentLead?.deal_stage as string) || 'Not Set'
 
-      // Get current user session
-      const savedSession = localStorage.getItem('user_session')
-
-      // Get current user ID for sale creation
-      let userId = ''
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession) as { user_id: string }
-          if (parsed.user_id) {
-            userId = parsed.user_id
-          }
-        } catch (e) {
-          console.error('Error parsing user session:', e)
-        }
-      }
-
+      const userId = profile.id
       if (!userId) {
         throw new Error('User ID not found')
       }
@@ -927,14 +885,7 @@ export default function DealClosedWonModal({
 
       // For non-inventory mode or if sale wasn't created, update plots manually (old flow)
       if (hasInventoryFeature && plotIds.length > 0 && !saleCreated) {
-        const { data: latestUnits, error: latestUnitsError } = await supabase
-          .from('plots')
-          .select('id, plot_number, status')
-          .in('id', plotIds)
-
-        if (latestUnitsError) {
-          throw latestUnitsError
-        }
+        const latestUnits = await fetchPlotsByIdsForDeal(plotIds)
 
         const alreadySoldUnits =
           latestUnits?.filter(unit => soldUnitIds.includes(unit.id) && unit.status === 'sold') || []
@@ -953,7 +904,7 @@ export default function DealClosedWonModal({
         }
 
         // Check for pending release requests
-        const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(soldUnitIds)
+        const pendingRequests = await fetchPendingReleaseRequestsForPlots(soldUnitIds)
         if (pendingRequests.size > 0) {
           const affectedUnits = Array.from(pendingRequests.values())
             .map(req => `${req.plot_number} (${req.reason})`)
@@ -1021,19 +972,14 @@ export default function DealClosedWonModal({
         ? Number(amount) // This should match sale.total_amount
         : Number(amount)
 
-      const { error } = await supabase
-        .from('leads')
-        .update({
-          deal_stage: 'Closed Won',
-          deal_value: finalDealValue,
-          deal_end_date: nowIso.split('T')[0],
-          plot_id: hasInventoryFeature ? primaryUnitId : null,
-          primary_plot_id: hasInventoryFeature ? primaryUnitId : null,
-          plot_ids: hasInventoryFeature ? soldUnitIds : []
-        })
-        .eq('id', leadId)
-
-      if (error) throw error
+      await updateLeadApi(leadId, {
+        deal_stage: 'Closed Won',
+        deal_value: finalDealValue,
+        deal_end_date: nowIso.split('T')[0],
+        plot_id: hasInventoryFeature ? primaryUnitId : null,
+        primary_plot_id: hasInventoryFeature ? primaryUnitId : null,
+        plot_ids: hasInventoryFeature ? soldUnitIds : []
+      })
 
       const soldUnitsList = hasInventoryFeature
         ? unitDetails.filter(unit => soldUnitIds.includes(unit.id))
@@ -1042,23 +988,7 @@ export default function DealClosedWonModal({
         ? unitDetails.filter(unit => unitsToReleaseIds.includes(unit.id))
         : []
 
-      // Get current user info for timeline event
-      let userName = 'Unknown User'
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession)
-          const { data: userProfile } = await supabase
-            .from('users')
-            .select('name')
-            .eq('id', parsed.user_id)
-            .single()
-          if (userProfile?.name) {
-            userName = userProfile.name
-          }
-        } catch (e) {
-          console.error('Error getting user name:', e)
-        }
-      }
+      const userName = profile?.name?.trim() || 'Unknown User'
 
       // Create timeline event for closing deal as Won using timelineService directly to get eventId
       try {

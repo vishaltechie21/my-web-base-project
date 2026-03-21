@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
+import { fetchLeadByIdApi, updateLeadApi, fetchUserForAssignment } from '../services/leadsServerApi'
+import { fetchPlotsByIdsForDeal, fetchProjectNameForDeal, fetchBlockNameForDeal } from '../services/dealInventoryReadApi'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
 import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from '../hooks/useFeatures'
 import { useProfile } from '../hooks/useProfile'
-import type { Json } from '../../supabase/types/database.types'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
 
 const bringSwalToFront = () => {
@@ -84,16 +84,12 @@ export default function DealClosedLostModal({
     if (isOpen) {
       const loadInitials = async () => {
         try {
-          const { data: currentLead } = await supabase
-            .from('leads')
-            .select('deal_value, deal_loss_reason, deal_stage')
-            .eq('id', leadId)
-            .single()
+          const { lead: currentLead } = await fetchLeadByIdApi(leadId)
 
           if (currentLead?.deal_stage === 'Closed Lost') {
             setInitialValues({
               budget: currentLead.deal_value ? String(currentLead.deal_value) : '',
-              lossReason: currentLead.deal_loss_reason || '',
+              lossReason: (currentLead.deal_loss_reason as string) || '',
               customReason: ''
             })
             // Pre-fill form with existing values
@@ -179,25 +175,27 @@ export default function DealClosedLostModal({
 
     setIsSaving(true)
     try {
-      // Get current deal data to track old stage
-      const { data: currentLead } = await supabase
-        .from('leads')
-        .select('deal_stage, plot_id, primary_plot_id, plot_ids, assigned_to')
-        .eq('id', leadId)
-        .single()
+      const { lead: currentLead } = await fetchLeadByIdApi(leadId)
 
       let agentName = profile?.name
-      if (currentLead?.assigned_to) {
-        const { data: assignee } = await supabase
-          .from('users')
-          .select('name')
-          .eq('id', currentLead.assigned_to)
-          .single()
-        if (assignee?.name) agentName = assignee.name
+      const assignedTo = currentLead?.assigned_to as string | null | undefined
+      if (assignedTo) {
+        try {
+          const assignee = await fetchUserForAssignment(assignedTo)
+          if (assignee?.name) agentName = assignee.name
+        } catch {
+          /* keep profile name */
+        }
       }
 
-      const oldStage = currentLead?.deal_stage || 'Not Set'
-      const linkedPlotIds = normalizeLeadPlotIds(currentLead || undefined)
+      const oldStage = (currentLead?.deal_stage as string) || 'Not Set'
+      const linkedPlotIds = normalizeLeadPlotIds(
+        currentLead as {
+          plot_ids?: string[] | null
+          primary_plot_id?: string | null
+          plot_id?: string | null
+        }
+      )
 
       // Determine the final reason text
       const finalReason = lossReason === 'Other' ? customReason.trim() : lossReason
@@ -221,12 +219,7 @@ export default function DealClosedLostModal({
         plot_ids: []
       }
 
-      const { error } = await supabase
-        .from('leads')
-        .update(leadUpdatePayload)
-        .eq('id', leadId)
-
-      if (error) throw error
+      await updateLeadApi(leadId, leadUpdatePayload as Record<string, unknown>)
 
       const releasedUnitDescriptions: string[] = []
       if (hasInventoryFeature && linkedPlotIds.length > 0) {
@@ -236,13 +229,9 @@ export default function DealClosedLostModal({
 
         for (const plotId of linkedPlotIds) {
           try {
-            const { data: plotRecord } = await supabase
-              .from('plots')
-              .select('plot_number, project_id, block_id')
-              .eq('id', plotId)
-              .single()
+            const plotRows = await fetchPlotsByIdsForDeal([plotId])
+            const plotRecord = plotRows[0]
 
-            // Update using ProjectService to ensure timeline events are created
             await ProjectService.releaseUnitFromHold(
               plotId,
               profile,
@@ -250,41 +239,25 @@ export default function DealClosedLostModal({
             )
 
             if (plotRecord?.plot_number) {
-              // Fetch project name
               let projectName = 'Unknown Project'
               if (plotRecord.project_id) {
                 try {
-                  const { data: projectData } = await supabase
-                    .from('projects')
-                    .select('name')
-                    .eq('id', plotRecord.project_id)
-                    .single()
-                  if (projectData?.name) {
-                    projectName = projectData.name
-                  }
+                  const name = await fetchProjectNameForDeal(plotRecord.project_id)
+                  if (name) projectName = name
                 } catch (e) {
                   console.error('Error fetching project name:', e)
                 }
               }
 
-              // Fetch block/section name if available
               let blockName: string | null = null
               if (plotRecord.block_id) {
                 try {
-                  const { data: blockData } = await supabase
-                    .from('blocks')
-                    .select('name')
-                    .eq('id', plotRecord.block_id)
-                    .single()
-                  if (blockData?.name) {
-                    blockName = blockData.name
-                  }
+                  blockName = await fetchBlockNameForDeal(plotRecord.block_id)
                 } catch (e) {
                   console.error('Error fetching block name:', e)
                 }
               }
 
-              // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
               let unitDesc = plotRecord.plot_number
               if (blockName) {
                 unitDesc = `${plotRecord.plot_number} (${projectName}, ${blockName})`
@@ -295,29 +268,11 @@ export default function DealClosedLostModal({
             }
           } catch (plotResetError) {
             console.error(`Error releasing unit ${plotId}:`, plotResetError)
-            // Continue with other units even if one fails
           }
         }
       }
 
-      // Get current user info for timeline event
-      const savedSession = localStorage.getItem('user_session')
-      let userName = 'Unknown User'
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession)
-          const { data: userProfile } = await supabase
-            .from('users')
-            .select('name')
-            .eq('id', parsed.user_id)
-            .single()
-          if (userProfile?.name) {
-            userName = userProfile.name
-          }
-        } catch (e) {
-          console.error('Error getting user name:', e)
-        }
-      }
+      const userName = profile?.name?.trim() || 'Unknown User'
 
       // Create timeline event for closing deal as Lost using timelineService directly to get eventId
       try {
@@ -368,38 +323,8 @@ export default function DealClosedLostModal({
         // Don't throw - allow the deal update to succeed even if timeline event fails
       }
 
-      // Mark any pending reopen requests as expired when deal is closed lost
       try {
-        const { data: reopenEvents, error: reopenError } = await supabase
-          .from('timeline_events')
-          .select('id, metadata')
-          .eq('lead_id', leadId)
-          .eq('title', 'Deal Reopen Request')
-
-        if (reopenError) {
-          console.error('Error fetching reopen requests to expire:', reopenError)
-        } else {
-          const nowIso = new Date().toISOString()
-          const eventsToExpire =
-            reopenEvents?.filter((event) => {
-              if (!event.metadata || typeof event.metadata !== 'object') return false
-              const metadata = event.metadata as Record<string, unknown>
-              return metadata.status === 'pending'
-            }) || []
-
-          await Promise.all(
-            eventsToExpire.map((event) => {
-              const metadata = (event.metadata as Record<string, unknown>) || {}
-              const updatedMetadata = {
-                ...metadata,
-                status: 'expired',
-                expired_at: nowIso,
-                expired_reason: 'Deal closed as lost'
-              }
-              return timelineService.updateTimelineEvent(event.id, { metadata: updatedMetadata as Json })
-            })
-          )
-        }
+        await timelineService.expirePendingReopenRequestsForLead(leadId, 'Deal closed as lost')
       } catch (expireError) {
         console.error('Error expiring pending reopen requests:', expireError)
       }

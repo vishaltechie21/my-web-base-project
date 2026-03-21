@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
+import { fetchLeadByIdApi, updateLeadApi } from '../services/leadsServerApi'
+import { useProfile } from '../hooks/useProfile'
 import { NotificationService } from '../services/notificationService'
 import type { CreateNotificationRequest } from '../types/notification'
 import type { Database, Json } from '../../supabase/types/database.types'
@@ -164,29 +165,9 @@ export default function ReopenDealModal({
 
         setIsReopening(true)
         try {
-            // Get current user info
-            const savedSession = localStorage.getItem('user_session')
-            let userId: string | null = null
-            let userName = 'Unknown User'
-            let currentUserRole = 'agent'
-
-            if (savedSession) {
-                try {
-                    const parsed = JSON.parse(savedSession)
-                    userId = parsed.user_id
-                    const { data: userProfile } = await supabase
-                        .from('users')
-                        .select('name, role')
-                        .eq('id', userId)
-                        .single()
-                    if (userProfile) {
-                        userName = userProfile.name || 'Unknown User'
-                        currentUserRole = userProfile.role || 'agent'
-                    }
-                } catch (e) {
-                    console.error('Error getting user info:', e)
-                }
-            }
+            const userId = profile?.id ?? null
+            const userName = profile?.name?.trim() || 'Unknown User'
+            const currentUserRole = profile?.role || 'agent'
 
             const isRequestMode = userRole !== 'organization'
 
@@ -286,28 +267,16 @@ export default function ReopenDealModal({
                     })
                 }, 300)
             } else {
-                // Actual reopen mode: Update deal stage and clear end date
-                const { data: currentLead } = await supabase
-                    .from('leads')
-                    .select('deal_stage, deal_end_date')
-                    .eq('id', lead.id)
-                    .single()
+                const { lead: currentLead } = await fetchLeadByIdApi(lead.id)
 
-                const oldStage = currentLead?.deal_stage || 'Not Set'
-                
-                // Use the original request reason if available, otherwise use organization's description
+                const oldStage = (currentLead?.deal_stage as string) || 'Not Set'
+
                 const reopenReason = latestReopenRequest?.reason || reopenDescription.trim() || 'Deal reopened by organization'
 
-                // Update deal to reopen it
-                const { error } = await supabase
-                    .from('leads')
-                    .update({
-                        deal_stage: reopenSelectedStage,
-                        deal_end_date: null // Clear end date when reopening
-                    })
-                    .eq('id', lead.id)
-
-                if (error) throw error
+                await updateLeadApi(lead.id, {
+                    deal_stage: reopenSelectedStage,
+                    deal_end_date: null
+                })
 
                 // Create timeline event for reopening
                 const eventId = await timelineService.createTimelineEvent({
