@@ -88,6 +88,11 @@ export default function Dashboard() {
     }
   }, [user, dateRange])
 
+  // Optional callback for refreshing manager data (used by getRoleSpecificSections; manager data comes from dashboardData)
+  const loadManagerData = useCallback(() => {
+    // No-op: manager data is loaded via useDashboardData and synced in useEffect
+  }, [])
+
   // Load pipeline analytics data with custom date range
   const loadPipelineAnalyticsData = useCallback(async () => {
     if (!user) return
