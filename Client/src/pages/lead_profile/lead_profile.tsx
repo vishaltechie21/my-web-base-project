@@ -1019,7 +1019,7 @@ export default function LeadProfile() {
     const handleCancelEdit = () => {
         // Reset all editing states first
         setIsEditing(false)
-        setFormData(lead || )
+        setFormData(lead || {})
         setOriginalFormData()
         setFormErrors()
         // Also cancel any individual field edits when global edit is cancelled

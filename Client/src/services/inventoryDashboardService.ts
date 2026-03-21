@@ -1,5 +1,6 @@
 import type { CrmUserProfile } from '../types/user'
-import { API_BASE_URL } from '../api'
+
+const API_BASE_URL = import.meta.env.VITE_API_URL
 
 export interface InventoryMetric {
   label: string
@@ -104,7 +105,7 @@ async function parseJson<T>(response: Response): Promise<T> {
  * Inventory dashboard — all DB access via backend API.
  */
 class InventoryDashboardService {
-  private user: CrmUserProfile | null
+    private user: CrmUserProfile | null
 
   constructor(user: CrmUserProfile | null) {
     this.user = user
@@ -115,42 +116,83 @@ class InventoryDashboardService {
     return this.user
   }
 
-  async getProjects(): Promise<{ id: string; name: string }[]> {
-    this.ensureUser()
-    const response = await fetch(`${BASE_URL}/projects`, {
-      method: 'GET',
-      headers: buildHeaders(),
-    })
-    return parseJson(response)
-  }
+    private getHeaders(): Record<string, string> {
+        if (!this.user) return { 'Content-Type': 'application/json' }
+        const organizationId = this.getOrganizationId() || ''
+        return {
+            'x-user-id': this.user.id,
+            'x-user-role': this.user.role,
+            'x-organization-id': organizationId,
+            'Content-Type': 'application/json'
+        }
+    }
 
-  async getInventoryDashboardData(days: number = 30, projectId?: string): Promise<InventoryDashboardData> {
-    this.ensureUser()
-    const params = new URLSearchParams()
-    params.set('days', String(days))
-    if (projectId) params.set('projectId', projectId)
-    const response = await fetch(`${BASE_URL}/?${params.toString()}`, {
-      method: 'GET',
-      headers: buildHeaders(),
-    })
-    return parseJson(response)
-  }
+    async getProjects(): Promise<{ id: string, name: string }[]> {
+        if (!this.user) throw new Error('User not authenticated')
 
-  async getStatusUnits(statusLabel: string, days?: number, projectId?: string): Promise<UnitDetail[]> {
-    this.ensureUser()
-    const params = new URLSearchParams()
-    if (days !== undefined) params.set('days', String(days))
-    if (projectId) params.set('projectId', projectId)
-    const q = params.toString()
-    const response = await fetch(
-      `${BASE_URL}/status-units/${encodeURIComponent(statusLabel)}${q ? `?${q}` : ''}`,
-      {
-        method: 'GET',
-        headers: buildHeaders(),
-      }
-    )
-    return parseJson(response)
-  }
+        const response = await fetch(`${API_BASE_URL}/api/projects`, {
+            headers: this.getHeaders()
+        })
+
+        if (!response.ok) {
+            throw new Error('Failed to fetch projects')
+        }
+
+        return await response.json()
+    }
+
+    async getInventoryDashboardData(days: number = 30, projectId?: string): Promise<InventoryDashboardData> {
+        if (!this.user) throw new Error('User not authenticated')
+
+        const url = new URL(`${API_BASE_URL}/api/projects/inventory-dashboard`)
+        url.searchParams.append('days', days.toString())
+        if (projectId) url.searchParams.append('projectId', projectId)
+
+        const response = await fetch(url.toString(), {
+            headers: this.getHeaders()
+        })
+
+        if (!response.ok) {
+            throw new Error('Failed to fetch inventory dashboard data')
+        }
+
+        return await response.json()
+    }
+
+    async getStatusUnits(statusLabel: string, days?: number, projectId?: string): Promise<UnitDetail[]> {
+        if (!this.user) throw new Error('User not authenticated')
+        
+        const url = new URL(`${API_BASE_URL}/api/projects/status-units`)
+        url.searchParams.append('statusLabel', statusLabel)
+        if (days !== undefined) url.searchParams.append('days', days.toString())
+        if (projectId) url.searchParams.append('projectId', projectId)
+
+        const response = await fetch(url.toString(), {
+            headers: this.getHeaders()
+        })
+
+        if (!response.ok) {
+            throw new Error('Failed to fetch status units')
+        }
+
+        return await response.json()
+    }
+
+    getEmptyDashboardData(): InventoryDashboardData {
+        return {
+            metrics: {
+                totalUnits: { label: 'Total Units', value: 0, trend: 0, trendDirection: 'neutral' },
+                availableUnits: { label: 'Available', value: 0, trend: 0, trendDirection: 'neutral' },
+                bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' },
+                holdUnits: { label: 'Hold', value: 0, trend: 0, trendDirection: 'neutral' },
+                strongHoldUnits: { label: 'Strong Hold', value: 0, trend: 0, trendDirection: 'neutral' },
+                soldUnits: { label: 'Sold', value: 0, trend: 0, trendDirection: 'neutral' }
+            },
+            actionTrends: [],
+            statusDistribution: [],
+            recentActions: []
+        }
+    }
 }
 
 export const inventoryDashboardService = (user: CrmUserProfile | null) =>

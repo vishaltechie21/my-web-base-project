@@ -37,7 +37,6 @@ let envPath: string | null = null;
 for (const path of possiblePaths) {
     if (existsSync(path)) {
         envPath = path;
-        console.log(`✅ Found environment file at: ${envPath}`);
         break;
     }
 }

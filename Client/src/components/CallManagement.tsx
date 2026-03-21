@@ -190,8 +190,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     tataTeleCalls: 0,
     callerDeskCalls: 0,
     allTimeTotalCalls: 0,
-    callsByDay: ,
-    callsByAgent: 
+    callsByDay: {},
+    callsByAgent: {}
   });
   const [showFilters, _setShowFilters] = useState(false);
   const [callLimit, setCallLimit] = useState(() => getCallsPerPageFromSearchParams(searchParams))
@@ -742,14 +742,14 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       const calls = (allCalls || []) as unknown as CallLogStatsRow[];
 
       // Calculate calls by day
-      const callsByDay: { [key: string]: number } = ;
+      const callsByDay: { [key: string]: number } = {};
       calls.forEach(call => {
         const date = new Date(call.created_at).toISOString().split('T')[0];
         callsByDay[date] = (callsByDay[date] || 0) + 1;
       });
 
       // Calculate calls by agent
-      const callsByAgent: { [key: string]: number } = ;
+      const callsByAgent: { [key: string]: number } = {};
       calls.forEach(call => {
         const users = call.users as { name?: string } | null;
         const agentName = users?.name || 'Unknown';
@@ -873,7 +873,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         searchTerm: phone
       }));
       setCurrentPage(1);
-      navigate(location.pathname, { replace: true, state:  });
+      navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location.state, location.pathname, navigate]);
 
@@ -924,7 +924,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       if (format === 'csv') {
         const csvContent = [
-          Object.keys(data[0] || ).join(','),
+          Object.keys(data[0] || {}).join(','),
           ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
         ].join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

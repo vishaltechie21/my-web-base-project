@@ -255,31 +255,7 @@ export default function ReopenDealModal({
                         throw new Error('Organization ID is required for notification')
                     }
 
-                    const leadName = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '') || 'Deal'
-                    
-
-                    // Notification would be sent here (currently only creating timeline event)
-                    // const notificationRequest: CreateNotificationRequest = {
-                        user_id: lead.organization_id,
-                        title: 'Deal Reopen Request',
-                        body: `${userName} has requested to reopen the deal "${leadName}" and move it to ${reopenSelectedStage} stage. Reason: ${reopenDescription.trim()}`,
-                        type: 'lead_updated',
-                        priority: 'high',
-                        channels: ['in_app', 'push', 'email'],
-                        lead_id: lead.id,
-                        organization_id: lead.organization_id,
-                        action_type: 'deal_reopen_request',
-                        metadata: {
-                            requested_by: userName,
-                            requested_by_role: currentUserRole,
-                            requested_by_id: userId,
-                            requested_stage: reopenSelectedStage,
-                            reason: reopenDescription.trim(),
-                            current_stage: lead.deal_stage || 'Closed',
-                            lead_name: leadName,
-                            timestamp: new Date().toISOString()
-                        }
-                    }
+                    // Notification payload intentionally omitted here; timeline event acts as source of truth.
 
                 } catch (notificationError) {
                     console.error('❌ Error sending notification:', notificationError)

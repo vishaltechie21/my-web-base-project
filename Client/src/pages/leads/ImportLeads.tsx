@@ -472,7 +472,7 @@ function addInFileMobileDuplicateErrors(
 
     indices.forEach(index => {
       const existing = updatedMap.get(index)
-      const errors = existing?.errors ?? 
+      const errors = existing?.errors ?? {}
 
       if (!errors.phone) {
         errors.phone = 'Duplicate mobile number in import file'

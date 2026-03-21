@@ -1,11 +1,11 @@
 import './src/config/env.js';
 
-// Temporary check for CallerDesk environment variables
-console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
-console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
+const DEBUG_SERVER_LOGS = process.env.DEBUG_SERVER_LOGS === 'true';
+const debugLog = (...args: unknown[]) => {
+  if (DEBUG_SERVER_LOGS) {
+    console.log(...args);
+  }
+};
 
 import express from 'express';
 import cors from 'cors';
@@ -78,10 +78,10 @@ const io = new SocketIOServer(server, {
 
 app.use(cors());
 
-// Global logger to track incoming requests
-app.use((req, res, next) => {
-    console.log(`[Server] Incoming ${req.method} request to: ${req.url}`);
-    next();
+// Optional global request logger
+app.use((req, _res, next) => {
+  debugLog(`[Server] Incoming ${req.method} request to: ${req.url}`);
+  next();
 });
 
 // JSON body parser - MUST be before routes
@@ -95,15 +95,15 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Debug middleware for CallerDesk webhook (only log for specific route)
 app.use('/callerdesk/webhook', (req, res, next) => {
-  console.log('🔍 [Server] CallerDesk webhook request received');
-  console.log('🔍 [Server] Method:', req.method);
-  console.log('🔍 [Server] URL:', req.url);
-  console.log('🔍 [Server] Content-Type:', req.headers['content-type']);
+  debugLog('🔍 [Server] CallerDesk webhook request received');
+  debugLog('🔍 [Server] Method:', req.method);
+  debugLog('🔍 [Server] URL:', req.url);
+  debugLog('🔍 [Server] Content-Type:', req.headers['content-type']);
   // Log body availability
   if (req.body && Object.keys(req.body).length > 0) {
-    console.log('🔍 [Server] Body parsed successfully:', JSON.stringify(req.body).substring(0, 500));
+    debugLog('🔍 [Server] Body parsed successfully:', JSON.stringify(req.body).substring(0, 500));
   } else {
-    console.log('🔍 [Server] Body is empty or not parsed. Check Content-Type header.');
+    debugLog('🔍 [Server] Body is empty or not parsed. Check Content-Type header.');
   }
   next();
 });
@@ -175,7 +175,7 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
       req.body = {};
     }
 
-    console.log(`📞 [Server] CallerDesk Webhook: ${req.body.CallSid || req.body.call_id || 'no-id'} (${req.body.Status || req.body.status || 'no-status'})`);
+    debugLog(`📞 [Server] CallerDesk Webhook: ${req.body.CallSid || req.body.call_id || 'no-id'} (${req.body.Status || req.body.status || 'no-status'})`);
 
     // 1. Resolve Organization ID
     // Check if token matches integration_key in config table OR organization_token in users table
@@ -204,7 +204,7 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 
       if (userOrg) {
         organizationId = userOrg.id;
-        console.log('✅ [Server] Matched Organization via Organization/CallerDesk Token');
+        debugLog('✅ [Server] Matched Organization via Organization/CallerDesk Token');
       }
     }
 
@@ -218,7 +218,7 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
     let payload = req.body;
 
     if (payload.CallSid || payload.SourceNumber) {
-      console.log('🔄 [Server] Detected Custom/Legacy Payload format. Normalizing...');
+      debugLog('🔄 [Server] Detected Custom/Legacy Payload format. Normalizing...');
 
       const cleanTime = (t: string | undefined) => {
         if (!t) return null;
@@ -676,19 +676,13 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
 
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
-  // Get production URL from environment or use default
-  const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://crm.maxpinetechnology.com';
   const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
 
-  console.log(`🚀 RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
-  console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
-  console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
-  console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
-  console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
-  console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
   console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
-  console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
-  console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  debugLog(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
+  debugLog(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  debugLog(`CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
+  debugLog(`CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
 
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);

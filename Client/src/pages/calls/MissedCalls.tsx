@@ -426,7 +426,7 @@ export default function MissedCalls() {
 
       if (format === 'csv') {
         const csvContent = [
-          Object.keys(data[0] || ).join(','),
+          Object.keys(data[0] || {}).join(','),
           ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
         ].join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

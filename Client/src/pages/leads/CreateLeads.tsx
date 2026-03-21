@@ -680,7 +680,7 @@ const LeadForm: React.FC = () => {
    * @returns true if form is valid, false otherwise
    */
   const validate = (): boolean => {
-    const newErrors: FormErrors = ;
+    const newErrors: FormErrors = {};
 
     if (!form.firstName.trim()) {
       newErrors.firstName = 'First name is required';

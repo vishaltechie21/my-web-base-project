@@ -199,7 +199,7 @@ class TimelineService {
         event_subtype: eventData.event_subtype,
         title: eventData.title,
         description: eventData.description || null,
-        metadata: (eventData.metadata || ) as Json,
+        metadata: (eventData.metadata || {}) as Json,
         outcome: eventData.outcome || null,
         priority: eventData.priority || 'normal',
         is_private: eventData.is_private || false,
