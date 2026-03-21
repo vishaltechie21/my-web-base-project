@@ -1,4 +1,5 @@
 import { supabase } from '../../supabase/lib/supabase'
+import { API_BASE_URL } from '../api'
 import type { Json } from '../../supabase/types/database.types'
 import type { CrmUserProfile } from '../types/user'
 import type {
@@ -34,6 +35,18 @@ interface TimelineChange {
 }
 
 export class ProjectService {
+  /**
+   * Helper to get common headers for API calls
+   */
+  private static getHeaders(user: CrmUserProfile) {
+    return {
+      'Content-Type': 'application/json',
+      'x-user-id': user.id || '',
+      'x-user-role': user.role || '',
+      'x-organization-id': user.organization_id || ''
+    }
+  }
+
   /**
    * Calculate grid dimensions for projects without blocks
    * Returns dimensions that result in approximately number_of_plots total cells
@@ -117,80 +130,18 @@ export class ProjectService {
    */
   static async getProjects(user: CrmUserProfile, includeHidden = false): Promise<Project[]> {
     try {
-      const isAdministrator = user.role === 'administrator'
-      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+      const url = new URL(`${API_BASE_URL}/api/projects`)
+      if (includeHidden) url.searchParams.append('includeHidden', 'true')
 
-      if (!isAdministrator && !organizationId) {
-        throw new Error('Organization ID not found')
+      const response = await fetch(url.toString(), {
+        headers: this.getHeaders(user)
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch projects')
       }
 
-      // If user is an agent, filter by assigned projects
-      if (user.role === 'agent') {
-        // First get project IDs assigned to this agent
-        const { data: assignments, error: assignmentsError } = await supabase
-          .from('project_agents')
-          .select('project_id')
-          .eq('agent_id', user.id)
-          .eq('is_active', true)
-
-        if (assignmentsError) {
-          console.error('Error fetching project assignments:', assignmentsError)
-          throw new Error(`Failed to fetch project assignments: ${assignmentsError.message}`)
-        }
-
-        const projectIds = (assignments || []).map(a => a.project_id)
-
-        // If no assignments, return empty array
-        if (projectIds.length === 0) {
-          return []
-        }
-
-        // Get projects for these IDs that belong to the organization
-        let agentQuery = supabase
-          .from('projects')
-          .select('*')
-          .eq('organization_id', organizationId)
-          .in('id', projectIds)
-
-        if (!includeHidden) {
-          agentQuery = agentQuery.or('is_hidden.is.null,is_hidden.eq.false')
-        }
-
-        const { data, error } = await agentQuery
-          .order('created_at', { ascending: false })
-
-        if (error) {
-          console.error('Error fetching projects for agent:', error)
-          throw new Error(`Failed to fetch projects: ${error.message}`)
-        }
-
-        const projects = (data as Project[]) || []
-        return includeHidden ? projects : projects.filter(p => p.is_hidden !== true)
-      }
-
-      // For organizations/managers/administrators
-      let query = supabase
-        .from('projects')
-        .select('*')
-
-      if (!isAdministrator) {
-        query = query.eq('organization_id', organizationId)
-      }
-
-      if (!includeHidden) {
-        query = query.or('is_hidden.is.null,is_hidden.eq.false')
-      }
-
-      const { data, error } = await query
-        .order('created_at', { ascending: false })
-
-      if (error) {
-        console.error('Error fetching projects:', error)
-        throw new Error(`Failed to fetch projects: ${error.message}`)
-      }
-
-      const projects = (data as Project[]) || []
-      return includeHidden ? projects : projects.filter(p => p.is_hidden !== true)
+      return await response.json()
     } catch (error) {
       console.error('Error in getProjects:', error)
       throw error
@@ -203,29 +154,30 @@ export class ProjectService {
    */
   static async getProjectsForOrganizationId(organizationId: string, includeHidden = false): Promise<Project[]> {
     try {
-      if (!organizationId) {
-        throw new Error('Organization ID not found')
+      const url = new URL(`${API_BASE_URL}/api/projects`)
+      url.searchParams.append('organizationId', organizationId)
+      if (includeHidden) url.searchParams.append('includeHidden', 'true')
+
+      // Since the frontend is likely an admin's browser, the auth header
+      // will provide the necessary permissions check on the server
+      const authData = localStorage.getItem('supabase.auth.token')
+      let token = ''
+      if (authData) {
+        const parsed = JSON.parse(authData)
+        token = parsed.currentSession?.access_token || ''
       }
 
-      let query = supabase
-        .from('projects')
-        .select('*')
-        .eq('organization_id', organizationId)
+      const response = await fetch(url.toString(), {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      })
 
-      if (!includeHidden) {
-        query = query.or('is_hidden.is.null,is_hidden.eq.false')
+      if (!response.ok) {
+        throw new Error('Failed to fetch projects for organization')
       }
 
-      const { data, error } = await query
-        .order('created_at', { ascending: false })
-
-      if (error) {
-        console.error('Error fetching projects for organization:', error)
-        throw new Error(`Failed to fetch projects: ${error.message}`)
-      }
-
-      const projects = (data as Project[]) || []
-      return includeHidden ? projects : projects.filter(p => p.is_hidden !== true)
+      return await response.json()
     } catch (error) {
       console.error('Error in getProjectsForOrganizationId:', error)
       throw error
@@ -237,86 +189,15 @@ export class ProjectService {
    */
   static async getProject(projectId: string, user: CrmUserProfile): Promise<ProjectWithPlots> {
     try {
-      // Administrators can view any project's inventory irrespective of organization
-      let projectQuery = supabase
-        .from('projects')
-        .select('*')
-        .eq('id', projectId)
+      const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
+        headers: this.getHeaders(user)
+      })
 
-      if (user.role !== 'administrator') {
-        const organizationId = this.getOrganizationId(user)
-        if (!organizationId) {
-          throw new Error('Organization ID not found')
-        }
-        projectQuery = projectQuery.eq('organization_id', organizationId)
+      if (!response.ok) {
+        throw new Error('Project not found or access denied')
       }
 
-      const { data: projectData, error: projectError } = await projectQuery.single()
-
-      if (projectError) {
-        console.error('Error fetching project:', projectError)
-        throw new Error(`Failed to fetch project: ${projectError.message}`)
-      }
-
-      if (!projectData) {
-        throw new Error('Project not found')
-      }
-
-      // Fetch plots for this project - use pagination to handle large datasets
-      // Supabase has a default limit of 1000 rows, so we need to fetch in batches
-      let allPlots: Plot[] = []
-      let hasMore = true
-      let offset = 0
-      const batchSize = 1000
-
-      while (hasMore) {
-        const { data: plotsBatch, error: plotsError } = await supabase
-          .from('plots')
-          .select('*')
-          .eq('project_id', projectId)
-          .order('created_at', { ascending: true })
-          .range(offset, offset + batchSize - 1)
-
-        if (plotsError) {
-          console.error('Error fetching plots:', plotsError)
-          throw new Error(`Failed to fetch plots: ${plotsError.message}`)
-        }
-
-        if (plotsBatch && plotsBatch.length > 0) {
-          allPlots = [...allPlots, ...(plotsBatch as Plot[])]
-          offset += batchSize
-          hasMore = plotsBatch.length === batchSize
-        } else {
-          hasMore = false
-        }
-      }
-
-      const plotsData = allPlots
-
-      const cleanupPromises = this.cleanupExpiredHolds(plotsData)
-      if (cleanupPromises.length > 0) {
-        Promise.all(cleanupPromises).catch(err => console.error('Error cleaning up expired holds:', err))
-      }
-
-      // Fetch blocks for this project (empty array for backward compatibility)
-      const { data: blocksData, error: blocksError } = await supabase
-        .from('blocks')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: true })
-
-      // Don't throw error if blocks table doesn't exist yet (backward compatibility)
-      // This allows the code to work before migration is applied
-      if (blocksError && blocksError.code !== '42P01') {
-        console.error('Error fetching blocks:', blocksError)
-      }
-
-      return {
-        ...(projectData as Project),
-        plots: (plotsData as Plot[]) || [],
-        blocks: (blocksData as Block[]) || [],
-        assigned_agents: []
-      }
+      return await response.json()
     } catch (error) {
       console.error('Error in getProject:', error)
       throw error
@@ -328,56 +209,15 @@ export class ProjectService {
    */
   static async getOverdueUnits(user: CrmUserProfile): Promise<OverdueUnit[]> {
     try {
-      const isAdministrator = user.role === 'administrator'
-      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+      const response = await fetch(`${API_BASE_URL}/api/projects/overdue-units`, {
+        headers: this.getHeaders(user)
+      })
 
-      if (!isAdministrator && !organizationId) {
-        throw new Error('Organization ID not found')
+      if (!response.ok) {
+        throw new Error('Failed to fetch overdue units')
       }
 
-      const now = new Date().toISOString()
-      let query
-
-      // If agent, filter by hold_by. Logic checks if the user is holding it (by ID or Name).
-      if (user.role === 'agent') {
-        const nameFilter = user.name ? `,hold_by.eq."${user.name}"` : '';
-        query = supabase
-          .from('plots')
-          .select(`
-            *,
-            projects (id, name),
-            blocks (id, name),
-            leads:leads!plot_id (id, full_name, deal_stage)
-          `)
-          .eq('status', 'strong_hold')
-          .lt('hold_valid_till', now)
-          .or(`hold_by.eq.${user.id}${nameFilter}`)
-      } else {
-        // For manager/organization/administrator, fetch overdue strong holds
-        query = supabase
-          .from('plots')
-          .select(`
-            *,
-            projects!inner (id, name, organization_id),
-            blocks (id, name),
-            leads:leads!plot_id (id, full_name, deal_stage)
-          `)
-          .eq('status', 'strong_hold')
-          .lt('hold_valid_till', now)
-
-        if (!isAdministrator) {
-          query = query.eq('projects.organization_id', organizationId)
-        }
-      }
-
-      const { data, error } = await query
-
-      if (error) {
-        console.error('Error fetching overdue units query:', error)
-        throw new Error(`Failed to fetch overdue units: ${error.message}`)
-      }
-
-      return (data || []) as unknown as OverdueUnit[]
+      return await response.json()
     } catch (error) {
       console.error('Error in getOverdueUnits:', error)
       throw error

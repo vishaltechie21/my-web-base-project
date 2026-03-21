@@ -1,0 +1,168 @@
+import { Response } from 'express';
+import { CustomRequest } from '../middleware/auth.js';
+import { ProjectsService } from '../services/projectsService.js';
+
+export class ProjectsController {
+  /**
+   * Get all projects for an organization
+   */
+  static async getLeadsProjects(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId, userRole, userId } = req;
+      if (!organizationId && userRole !== 'administrator') {
+        return res.status(400).json({ error: 'Organization ID not found' });
+      }
+
+      const includeHidden = req.query.includeHidden === 'true';
+      const projects = await ProjectsService.getLeadsProjects(
+        organizationId || '', 
+        userRole || '', 
+        userId || '', 
+        includeHidden,
+        req.query.organizationId as string
+      );
+      
+      return res.status(200).json(projects);
+    } catch (error: unknown) {
+      console.error('Error in getLeadsProjects controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Get project by ID
+   */
+  static async getProject(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { organizationId, userRole } = req;
+
+      if (!id) return res.status(400).json({ error: 'Project ID is required' });
+
+      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '');
+      return res.status(200).json(project);
+    } catch (error: unknown) {
+      console.error('Error in getProject controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Create a new project
+   */
+  static async createProject(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId, userId } = req;
+      if (!organizationId) return res.status(400).json({ error: 'Organization ID not found' });
+
+      const projectData = req.body;
+      const project = await ProjectsService.createProject(projectData, organizationId, userId || '');
+      
+      return res.status(201).json(project);
+    } catch (error: unknown) {
+      console.error('Error in createProject controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Update project details
+   */
+  static async updateProject(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { organizationId, userRole } = req;
+      const projectData = req.body;
+
+      if (!id) return res.status(400).json({ error: 'Project ID is required' });
+
+      const project = await ProjectsService.updateProject(id, projectData, organizationId || null, userRole || '');
+      return res.status(200).json(project);
+    } catch (error: unknown) {
+      console.error('Error in updateProject controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Delete project
+   */
+  static async deleteProject(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { organizationId, userRole } = req;
+
+      if (!id) return res.status(400).json({ error: 'Project ID is required' });
+
+      await ProjectsService.deleteProject(id, organizationId || null, userRole || '');
+      return res.status(200).json({ success: true });
+    } catch (error: unknown) {
+      console.error('Error in deleteProject controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Reorder grids for a project/block
+   */
+  static async reorderGrids(req: CustomRequest, res: Response) {
+    try {
+      const { projectId, blockId } = req.body;
+      if (!projectId) return res.status(400).json({ error: 'Project ID is required' });
+
+      await ProjectsService.reorderGrids(projectId, blockId || null);
+      return res.status(200).json({ success: true });
+    } catch (error: unknown) {
+      console.error('Error in reorderGrids controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Release unit from hold
+   */
+  static async releaseUnitFromHold(req: CustomRequest, res: Response) {
+    try {
+      const { plotId, requesterName } = req.body;
+      const { userId } = req;
+      if (!plotId) return res.status(400).json({ error: 'Plot ID is required' });
+
+      await ProjectsService.releaseUnitFromHold(plotId, userId || '', requesterName);
+      return res.status(200).json({ success: true });
+    } catch (error: unknown) {
+      console.error('Error in releaseUnitFromHold controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Cleanup expired holds
+   */
+  static async cleanupExpiredHolds(req: CustomRequest, res: Response) {
+    try {
+      const results = await ProjectsService.cleanupExpiredHolds();
+      return res.status(200).json({ success: true, cleanedCount: results.length });
+    } catch (error: unknown) {
+      console.error('Error in cleanupExpiredHolds controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Get overdue units
+   */
+  static async getOverdueUnits(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId, userRole, userId } = req;
+      if (!organizationId && userRole !== 'administrator') {
+        return res.status(400).json({ error: 'Organization ID not found' });
+      }
+
+      const overdueUnits = await ProjectsService.getOverdueUnits(organizationId || null, userRole || '', userId || '');
+      return res.status(200).json(overdueUnits);
+    } catch (error: unknown) {
+      console.error('Error in getOverdueUnits controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+}

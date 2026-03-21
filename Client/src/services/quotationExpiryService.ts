@@ -316,16 +316,16 @@ export class QuotationExpiryService {
 
       // Build update payload - only include fields that need updating
       const updatePayload: {
-        plot_ids?: string[] | null
+        plot_ids?: string[]
         plot_id?: string | null
         primary_plot_id?: string | null
         deal_stage?: string
         deal_value?: number | null
-      } = 
+      } = {}
 
       // Always update plot_ids, plot_id, and primary_plot_id when units are released
       if (releasedUnitIds.length > 0) {
-        updatePayload.plot_ids = updatedPlotIds.length > 0 ? updatedPlotIds : null
+        updatePayload.plot_ids = updatedPlotIds.length > 0 ? updatedPlotIds : []
         updatePayload.plot_id = finalPlotId
         updatePayload.primary_plot_id = finalPrimaryPlotId
       }

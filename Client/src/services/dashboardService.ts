@@ -343,13 +343,6 @@ export class DashboardService {
     const allTimeLeads = totalLeads !== null && totalLeads !== undefined
       ? totalLeads
       : (leads.length || 0)
-
-<<<<<<< HEAD
-=======
-    if (totalLeads === null || totalLeads === undefined) {
-    }
-
->>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -440,6 +433,7 @@ export class DashboardService {
     }).length || 0)
 
     if (totalDeals === null || totalDeals === undefined) {
+      // Count query failed - using fallback calculation
     }
 
     // Calculate revenue based on actual deal values
@@ -554,13 +548,6 @@ export class DashboardService {
     const allTimeLeads = totalLeads !== null && totalLeads !== undefined
       ? totalLeads
       : (leads.length || 0)
-
-<<<<<<< HEAD
-=======
-    if (totalLeads === null || totalLeads === undefined) {
-    }
-
->>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -600,12 +587,10 @@ export class DashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
     }).length || 0)
 
-<<<<<<< HEAD
-=======
     if (totalDeals === null || totalDeals === undefined) {
+      // Count query failed - using fallback calculation
     }
 
->>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
     const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
@@ -697,13 +682,6 @@ export class DashboardService {
     const allTimeLeads = totalLeads !== null && totalLeads !== undefined
       ? totalLeads
       : (leads.length || 0)
-
-<<<<<<< HEAD
-=======
-    if (totalLeads === null || totalLeads === undefined) {
-    }
-
->>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -744,6 +722,7 @@ export class DashboardService {
     }).length || 0)
 
     if (totalDeals === null || totalDeals === undefined) {
+      // Count query failed - using fallback calculation
     }
 
     // Calculate revenue based on actual deal values
