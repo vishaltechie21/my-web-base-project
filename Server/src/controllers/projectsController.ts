@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { CustomRequest } from '../middleware/auth.js';
 import { ProjectsService } from '../services/projectsService.js';
+import { QuotationHoldMapService } from '../services/quotationHoldMapService.js';
 
 export class ProjectsController {
   /**
@@ -25,6 +26,35 @@ export class ProjectsController {
       return res.status(200).json(projects);
     } catch (error: unknown) {
       console.error('Error in getLeadsProjects controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
+   * Quotation hold expiry map for inventory UI (same rules as project access).
+   */
+  static async getQuotationHoldMap(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { organizationId, userRole, userId } = req;
+      if (!id) return res.status(400).json({ error: 'Project ID is required' });
+      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+
+      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '');
+      const plots = (project as { plots?: { id: string }[] }).plots || [];
+      const plotIds = plots.map((p) => p.id);
+
+      const holdMap = await QuotationHoldMapService.getHoldInfoMapForProject(
+        id,
+        plotIds,
+        userId,
+        userRole || '',
+        organizationId
+      );
+
+      return res.status(200).json({ success: true, holdMap });
+    } catch (error: unknown) {
+      console.error('Error in getQuotationHoldMap controller:', error);
       return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }

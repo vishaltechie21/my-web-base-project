@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
 import type { Database } from '../../supabase/types/database.types'
 import Swal from 'sweetalert2'
+import { fetchAssignableUsersForLeads, updateLeadApi } from '../services/leadsServerApi'
+import { timelineService } from '../services/timelineService'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -56,16 +57,15 @@ export default function DealConversionModal({
   const fetchAssignableUsers = async () => {
     setLoadingUsers(true)
     try {
-      // Fetch all users in the organization who can own deals (all roles except guest)
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, name, email, role')
-        .eq('status', 'active')
-        .in('role', ['administrator', 'organization', 'manager', 'agent', 'independent_agent', 'channel_partner'])
-        .order('name')
-
-      if (error) throw error
-      setAssignableUsers(data || [])
+      const orgId = lead.organization_id || undefined
+      const data = await fetchAssignableUsersForLeads(orgId)
+      setAssignableUsers(
+        data.filter((u) =>
+          ['administrator', 'organization', 'manager', 'agent', 'independent_agent', 'channel_partner'].includes(
+            u.role
+          )
+        )
+      )
     } catch (error) {
       console.error('Error fetching assignable users:', error)
       await Swal.fire({
@@ -146,29 +146,21 @@ export default function DealConversionModal({
         assigned_to: dealOwner
       }
 
-      const { error: updateError } = await supabase
-        .from('leads')
-        .update(updateData)
-        .eq('id', lead.id)
+      await updateLeadApi(lead.id, updateData as Record<string, unknown>)
 
-      if (updateError) throw updateError
-
-      // Create timeline event for the conversion
       const selectedOwner = assignableUsers.find(u => u.id === dealOwner)
       const ownerName = selectedOwner?.name || 'Unknown'
 
-      await supabase
-        .from('timeline_events')
-        .insert({
-          lead_id: lead.id,
-          event_type: 'status_change',
-          event_subtype: 'lead_assigned',
-          title: 'Lead Converted to Deal',
-          description: `Lead converted to deal and assigned to ${ownerName}`,
-          event_date: new Date().toISOString(),
-          agent_id: dealOwner,
-          organization_id: lead.organization_id || ''
-        })
+      await timelineService.createTimelineEvent({
+        lead_id: lead.id,
+        event_type: 'status_change',
+        event_subtype: 'lead_assigned',
+        title: 'Lead Converted to Deal',
+        description: `Lead converted to deal and assigned to ${ownerName}`,
+        metadata: { owner_id: dealOwner, owner_name: ownerName },
+        priority: 'normal',
+        is_private: false
+      })
 
       // Close modal first, then show success message
       onClose()

@@ -37,7 +37,12 @@ export class LeadsController {
         return res.status(400).json({ success: false, error: 'Lead ID is required' });
       }
 
-      const lead = await LeadsService.getLeadById(id, userRole || '', userId || '');
+      const lead = await LeadsService.getLeadById(
+        id,
+        userRole || '',
+        userId || '',
+        req.organizationId ?? null
+      );
       return res.status(200).json({ success: true, lead });
     } catch (error: unknown) {
       console.error('Error in getLeadById:', error);
