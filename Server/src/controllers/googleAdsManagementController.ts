@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import type { CustomRequest } from '../middleware/auth.js';
 import { supabase } from '../config/database.js';
 import { GoogleAdsAPI } from '../services/googleAdsService.js';
 
@@ -220,6 +221,76 @@ const mapConversionRow = (row: GoogleAdsConversionRow) => ({
 });
 
 export class GoogleAdsManagementController {
+  /**
+   * Active Google Ads account for the authenticated user (from X-User-Id).
+   * Does not expose other users' accounts.
+   */
+  static async getMyGoogleAdsAccount(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as CustomRequest;
+      const userId = typed.userId?.trim();
+      if (!userId) {
+        res.status(401).json({ error: 'Authentication required' });
+        return;
+      }
+
+      const { data: userRow, error: userErr } = await supabase
+        .from('users')
+        .select('id, role')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (userErr || !userRow) {
+        res.status(404).json({ error: 'User not found' });
+        return;
+      }
+
+      const headerRole = typed.userRole;
+      if (headerRole && headerRole !== userRow.role) {
+        res.status(403).json({ error: 'Session role does not match user record' });
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('ad_accounts')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('platform', 'google_ads')
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (error) {
+        console.error('getMyGoogleAdsAccount:', error);
+        res.status(500).json({ error: error.message });
+        return;
+      }
+
+      if (!data) {
+        res.json({ account: null });
+        return;
+      }
+
+      const platformData =
+        data.platform_data && typeof data.platform_data === 'object' && !Array.isArray(data.platform_data)
+          ? (data.platform_data as Record<string, unknown>)
+          : {};
+
+      res.json({
+        account: {
+          id: data.id as string,
+          customerId: data.account_id as string,
+          descriptiveName: (data.account_name as string) || '',
+          currencyCode: typeof platformData.currency === 'string' ? platformData.currency : 'USD',
+          timeZone: typeof platformData.timezone === 'string' ? platformData.timezone : 'America/New_York',
+          lastSyncAt: data.last_sync_at ? String(data.last_sync_at) : undefined,
+        },
+      });
+    } catch (err) {
+      console.error('getMyGoogleAdsAccount:', err);
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
+    }
+  }
+
   // Sync all data for an ad account
   static async syncAllData(req: Request, res: Response): Promise<void> {
     try {

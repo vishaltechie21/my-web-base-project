@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../../supabase/lib/supabase';
 import { GoogleAdsManagementService } from '../services/GoogleAdsManagementService';
 import type {
   GoogleAdsCampaign,
@@ -34,29 +33,26 @@ export function useGoogleAdsAccount(userId: string): UseGoogleAdsAccountResult {
     setError(null);
 
     try {
-      const { data, error: fetchError } = await supabase
-        .from('ad_accounts')
-        .select('*')
-        .eq('user_id', userId)
-        .eq('platform', 'google_ads')
-        .eq('is_active', true)
-        .single();
-
-      if (fetchError) throw fetchError;
-
-      if (data) {
-        setAccount({
-          id: data.id,
-          customerId: data.account_id,
-          descriptiveName: data.account_name,
-          currencyCode: data.platform_data?.currency || 'USD',
-          timeZone: data.platform_data?.timezone || 'America/New_York',
-          lastSyncAt: data.last_sync_at,
-        });
+      const savedSession = localStorage.getItem('user_session');
+      let sessionUserId: string | undefined;
+      if (savedSession) {
+        try {
+          sessionUserId = (JSON.parse(savedSession) as { user_id?: string }).user_id;
+        } catch {
+          sessionUserId = undefined;
+        }
       }
+      if (!sessionUserId || sessionUserId !== userId) {
+        setAccount(null);
+        return;
+      }
+
+      const acc = await GoogleAdsManagementService.getMyGoogleAdsAccount();
+      setAccount(acc);
     } catch (err) {
       console.error('Error fetching Google Ads account:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch account');
+      setAccount(null);
     } finally {
       setLoading(false);
     }

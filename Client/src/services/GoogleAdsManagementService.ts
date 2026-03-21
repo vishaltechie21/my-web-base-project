@@ -1,4 +1,5 @@
 import type {
+  GoogleAdsAccount,
   GoogleAdsCampaign,
   GoogleAdsAdGroup,
   GoogleAdsKeyword,
@@ -10,6 +11,60 @@ import type {
 
 export class GoogleAdsManagementService {
   private static baseUrl = import.meta.env.VITE_APP_URL;
+
+  private static buildSessionHeaders(): HeadersInit {
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+    };
+    const savedSession = localStorage.getItem('user_session');
+    if (savedSession) {
+      try {
+        const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string };
+        headers['X-User-Id'] = parsed.user_id ?? '';
+        headers['X-User-Role'] = parsed.role ?? '';
+      } catch {
+        headers['X-User-Id'] = '';
+        headers['X-User-Role'] = '';
+      }
+    } else {
+      headers['X-User-Id'] = '';
+      headers['X-User-Role'] = '';
+    }
+    return headers;
+  }
+
+  /**
+   * Active Google Ads account for the logged-in user (backend + session headers; no Supabase from browser).
+   */
+  static async getMyGoogleAdsAccount(): Promise<GoogleAdsAccount | null> {
+    const headers = this.buildSessionHeaders();
+    if (!headers['X-User-Id']) {
+      return null;
+    }
+
+    const response = await fetch(`${this.baseUrl}/api/google-ads-management/account/me`, {
+      method: 'GET',
+      headers,
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      const errBody = await response.json().catch(() => ({}));
+      throw new Error((errBody as { error?: string }).error || 'Unauthorized');
+    }
+
+    if (response.status === 404) {
+      const errBody = await response.json().catch(() => ({}));
+      throw new Error((errBody as { error?: string }).error || 'User not found');
+    }
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error((error as { error?: string }).error || 'Failed to fetch Google Ads account');
+    }
+
+    const data = (await response.json()) as { account: GoogleAdsAccount | null };
+    return data.account ?? null;
+  }
 
   // Sync operations
   static async syncAllData(adAccountId: string): Promise<GoogleAdsSyncResponse> {
