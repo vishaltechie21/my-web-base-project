@@ -53,6 +53,7 @@ import feedbackRoutes from './src/routes/feedback.js';
 import uploadRoutes from './src/routes/upload.js';
 import propertiesRoutes from './src/routes/properties.js';
 import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
+import leadsRoutes from './src/routes/leads.js';
 
 
 const app = express();
@@ -305,6 +306,7 @@ app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/properties', propertiesRoutes);
+app.use('/api/leads', leadsRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);

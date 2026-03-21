@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_BASE_URL } from '../../../api'
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
@@ -881,7 +882,6 @@ export default function ImportLeads() {
         }
 
         await Promise.all(updatesForChunk)
-        processedCount += leadsChunk.length
       }
 
       if (timelineEvents.length > 0) {
@@ -1620,17 +1620,41 @@ export default function ImportLeads() {
         return { ...lead, id: uniqueId }
       })
 
-      // Insert all leads - use insert to create new records
-      const { data: insertData, error } = await supabase
-        .from('leads')
-        .insert(leadsToInsert)
-        .select()
+      const authData = localStorage.getItem('supabase.auth.token');
+      let token = '';
+      if (authData) {
+        const parsed = JSON.parse(authData);
+        token = parsed.currentSession?.access_token || '';
+      }
+
+      let insertData;
+      let error = null;
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/leads/import`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ leads: leadsToInsert, organization_id: organizationId })
+        });
+        
+        const result = await response.json();
+        if (response.ok && result.success) {
+          insertData = result.leads;
+        } else {
+          error = new Error(result.error || 'Import failed via API');
+        }
+      } catch (e) {
+        error = e as Error;
+      }
 
       if (error) {
         setIsImporting(false)
         Swal.close()
         console.error('Import error:', error)
-        showErrorPopup(`Database error: ${error.message}. Please check your data and try again.`)
+        showErrorPopup(`API error: ${error.message}. Please check your data and try again.`)
         return
       }
 
@@ -1644,6 +1668,7 @@ export default function ImportLeads() {
 
       // Check if all leads were imported
       if (insertData.length < leadsToImport.length) {
+        // Some leads were not imported due to errors
       }
 
       if (insertData && insertData.length > 0) {

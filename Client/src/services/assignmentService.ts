@@ -62,7 +62,7 @@ export class AssignmentService {
           return null;
         }
 
-        ruleName = ruleData.rule_name;
+        // ruleName = ruleData.rule_name;
         if (ruleData.assignment_method) {
           assignmentMethod = ruleData.assignment_method as AssignmentMethod;
         }
@@ -104,7 +104,7 @@ export class AssignmentService {
       }
 
       if (assignedAgentId) {
-        const assignedAgent = agents.find(a => a.agent_id === assignedAgentId);
+        // Agent selected successfully
       } else {
         console.error('❌ Assignment algorithm returned null');
       }
@@ -332,8 +332,6 @@ export class AssignmentService {
 
 
       const leadParts = this.buildLeadLocationParts(lead);
-      const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
-
 
       if (!leadParts.city && !leadParts.street && !leadParts.state) {
         return await this.assignRoundRobin(agents, ruleId);
@@ -439,6 +437,8 @@ export class AssignmentService {
           const isValidStatus = VALID_AGENT_STATUSES.has(normalizedStatus);
           
           if (!isValidRole || !isValidStatus) {
+            // Skip agents with invalid role or status
+            return false;
           }
           
           return isValidRole && isValidStatus;
@@ -465,6 +465,8 @@ export class AssignmentService {
 
       
       if (validAgents.length === 0) {
+        // No valid agents found in the rule
+        return [];
       }
 
       return validAgents;

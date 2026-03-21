@@ -10,8 +10,6 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/firebase-messaging-sw.js', {
       scope: '/'
     })
-      .then((registration) => {
-      })
       .catch((error) => {
         console.error('❌ Service Worker registration failed:', error);
       });

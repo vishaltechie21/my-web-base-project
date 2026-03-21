@@ -157,12 +157,9 @@ class GoogleAdsAPI {
     // Get detailed account information for each customer
     const accounts: GoogleAdsAccount[] = [];
     for (const customerId of customerIds) {
-      try {
-        const account = await this.getAccountDetails(accessToken, customerId);
-        if (account) {
-          accounts.push(account);
-        }
-      } catch (error) {
+      const account = await this.getAccountDetails(accessToken, customerId);
+      if (account) {
+        accounts.push(account);
       }
     }
 
@@ -306,8 +303,7 @@ class GoogleAdsAPI {
       });
 
       if (accountResponse.ok) {
-        const accountData = await accountResponse.json();
-      } else {
+        // Account data fetched, but not used in current implementation
       }
 
       // 2. Get Campaign Information
@@ -342,8 +338,7 @@ class GoogleAdsAPI {
 
       if (campaignResponse.ok) {
         const campaignData = await campaignResponse.json();
-      } else {
-      }
+      } // Campaign data fetched, but not used in current implementation
 
       // 3. Get Ad Group Information
       const adGroupQuery = `
@@ -374,8 +369,7 @@ class GoogleAdsAPI {
       if (adGroupResponse.ok) {
         const adGroupData = await adGroupResponse.json();
       } else {
-      }
-
+      }// Ad group data fetched, but not used in current implementation
       // 4. Get Keywords Information
       const keywordQuery = `
         SELECT 
@@ -405,8 +399,7 @@ class GoogleAdsAPI {
       });
 
       if (keywordResponse.ok) {
-        const keywordData = await keywordResponse.json();
-      } else {
+        // Keyword data fetched, but not used in current implementation
       }
 
       // 5. Get Conversion Actions
@@ -436,8 +429,7 @@ class GoogleAdsAPI {
       });
 
       if (conversionResponse.ok) {
-        const conversionData = await conversionResponse.json();
-      } else {
+        // Conversion data fetched, but not used in current implementation
       }
 
       // 6. Get Performance Data (if available)
@@ -476,8 +468,7 @@ class GoogleAdsAPI {
 
       if (performanceResponse.ok) {
         const performanceData = await performanceResponse.json();
-      } else {
-      }
+      } // Performance data fetched, but not used in current implementation
 
       // 7. Create leads from real campaign data
 

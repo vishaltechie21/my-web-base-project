@@ -280,7 +280,6 @@ export default function ReopenDealModal({
                         }
                     }
 
-                    const notification = await NotificationService.createNotification(notificationRequest)
                 } catch (notificationError) {
                     console.error('❌ Error sending notification:', notificationError)
                     if (notificationError instanceof Error) {

@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, type NavigateOptions, type To } from 'react-router-dom';
-import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
+import { API_BASE_URL } from '../../api';
 import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
@@ -172,100 +172,66 @@ async function checkDuplicateLead(
   // This helps find matches even if one has +91 and the other doesn't
   const phoneDigits = normalizedPhone.replace(/\D/g, '').slice(-10);
 
-  let query = supabase
-    .from('leads')
-    .select(`
-      id,
-      full_name,
-      phone,
-      email,
-      assigned_user:users!leads_assigned_to_fkey(name, email)
-    `)
-    .eq('organization_id', organizationId)
-    .not('phone', 'is', null) // Only check phone numbers
-
-  // Use server-side filtering to find potential matches
-  // This is critical because .limit(100) without a filter checks random leads
-  if (phoneDigits.length >= 10) {
-    query = query.ilike('phone', `%${phoneDigits}%`)
-  } else {
-    // Fallback for very short numbers
-    query = query.eq('phone', normalizedPhone)
+  const authData = localStorage.getItem('supabase.auth.token');
+  let token = '';
+  if (authData) {
+    const parsed = JSON.parse(authData);
+    token = parsed.currentSession?.access_token || '';
   }
 
-  if (excludeLeadId) {
-    query = query.neq('id', excludeLeadId)
-  }
+  // Use a custom backend API call or an RPC if available
+  // Here we simulate it by using the fetch API if an endpoint is created
+  // The correct endpoint to check duplicates
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/leads?phone=${encodeURIComponent(normalizedPhone)}&organization_id=${organizationId}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    
+    // We expect the backend to return { data: leadsData } matching the phone 
+    if (response.ok) {
+      const { data: leadsData } = await response.json();
+      
+      if (!leadsData || leadsData.length === 0) {
+        return { isDuplicate: false, duplicateType: 'none', duplicateLead: null }
+      }
+      
+      // Look for matches
+      for (const lead of leadsData) {
+        if (excludeLeadId && lead.id === excludeLeadId) continue;
+        
+        let phoneMatch = false
+        if (normalizedPhone && lead.phone) {
+          const leadPhoneNormalized = normalizePhone(lead.phone)
+          if (leadPhoneNormalized) {
+            if (leadPhoneNormalized === normalizedPhone) {
+              phoneMatch = true
+            } else {
+              const leadDigits = leadPhoneNormalized.replace(/\\D/g, '').slice(-10);
+              const inputDigits = normalizedPhone.replace(/\\D/g, '').slice(-10);
+              if (leadDigits === inputDigits && leadDigits.length === 10) {
+                phoneMatch = true
+              }
+            }
+          }
+        }
 
-  query = query.limit(50) // Reduced limit as we are now filtering
-
-  const { data: leadsData, error } = await query
-
-  if (error) {
-    console.error('Error checking for duplicates:', error)
-    return {
-      isDuplicate: false,
-      duplicateType: 'none',
-      duplicateLead: null
-    }
-  }
-
-  if (!leadsData || leadsData.length === 0) {
-    return {
-      isDuplicate: false,
-      duplicateType: 'none',
-      duplicateLead: null
-    }
-  }
-
-  for (const lead of leadsData) {
-    let phoneMatch = false
-    // NOTE: Email matching removed - only phone-based duplicates are checked
-
-    if (normalizedPhone && lead.phone) {
-      const leadPhoneNormalized = normalizePhone(lead.phone)
-
-      // Check if either strict match OR last 10 digits match
-      // This handles cases like +919876543210 vs 9876543210
-      if (leadPhoneNormalized) {
-        if (leadPhoneNormalized === normalizedPhone) {
-          phoneMatch = true
-        } else {
-          const leadDigits = leadPhoneNormalized.replace(/\D/g, '').slice(-10);
-          const inputDigits = normalizedPhone.replace(/\D/g, '').slice(-10);
-          if (leadDigits === inputDigits && leadDigits.length === 10) {
-            phoneMatch = true
+        if (phoneMatch) {
+          return {
+            isDuplicate: true,
+            duplicateType: 'phone',
+            duplicateLead: {
+              id: lead.id,
+              full_name: lead.full_name || lead.name,
+              phone: lead.phone,
+              email: lead.email,
+              assigned_user: lead.users ? { name: lead.users.name, email: lead.users.email } : null
+            }
           }
         }
       }
     }
-
-    if (phoneMatch) {
-      const duplicateType: 'phone' | 'email' | 'both' = 'phone'
-
-      let assignedUser = null
-      if (lead.assigned_user) {
-        const user = Array.isArray(lead.assigned_user) ? lead.assigned_user[0] : lead.assigned_user
-        if (user) {
-          assignedUser = {
-            name: user.name,
-            email: user.email
-          }
-        }
-      }
-
-      return {
-        isDuplicate: true,
-        duplicateType,
-        duplicateLead: {
-          id: lead.id,
-          full_name: lead.full_name,
-          phone: lead.phone,
-          email: lead.email,
-          assigned_user: assignedUser
-        }
-      }
-    }
+  } catch (error) {
+    console.error('Error checking for duplicates via fetch:', error)
   }
 
   return {
@@ -984,22 +950,47 @@ const LeadForm: React.FC = () => {
         assigned_to: me?.role === 'agent' ? me.id : null,
       };
 
-      const { data: insertedLead, error } = await supabase.from('leads').insert(payload).select().single();
+      const authData = localStorage.getItem('supabase.auth.token');
+      let token = '';
+      if (authData) {
+        const parsed = JSON.parse(authData);
+        token = parsed.currentSession?.access_token || '';
+      }
 
-      if (error) {
-        console.error('Error creating lead:', error);
+      // Convert payload to expected backend structure
+      const backendPayload = {
+        name: payload.full_name || payload.first_name,
+        ...payload
+      };
+
+      const createResponse = await fetch(`${API_BASE_URL}/api/leads`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(backendPayload)
+      });
+
+      const responseData = await createResponse.json();
+      
+      if (!createResponse.ok || !responseData.success) {
+        const errorMsg = responseData.error || 'Failed to create lead';
+        console.error('Error creating lead:', errorMsg);
         setIsSubmitting(false);
-        setErrors({ company: error.message });
+        setErrors({ company: errorMsg });
 
         // Show error alert
         await Swal.fire({
           title: 'Error Creating Lead',
-          text: error.message || 'Failed to create lead. Please try again.',
+          text: errorMsg,
           icon: 'error',
           confirmButtonText: 'OK'
         });
         return;
       }
+      
+      const insertedLead = responseData.lead;
 
       if (!insertedLead) {
         setIsSubmitting(false);
