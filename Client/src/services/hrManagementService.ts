@@ -184,7 +184,7 @@ export class HrManagementService {
     }
 
     if (!rawText) {
-      return  as T
+      return rawText as T
     }
 
     try {
@@ -199,7 +199,7 @@ export class HrManagementService {
       ...options,
       headers: {
         ...this.getAuthHeaders(),
-        ...(options.headers ?? )
+        ...(options.headers ?? {})
       }
     })
 

@@ -562,7 +562,7 @@ export default function LeadProfile() {
                 subsourceValue === 'site visite'
 
             if (isSiteVisitSubsource) {
-                const updatePayload: Partial<LeadRow> = 
+                const updatePayload: Partial<LeadRow> = {}
 
                 if (!leadRecord.is_deal) {
                     updatePayload.is_deal = true

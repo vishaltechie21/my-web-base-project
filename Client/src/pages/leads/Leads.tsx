@@ -1845,6 +1845,7 @@ export default function Leads() {
           .in('lead_id', leadsToDelete)
 
         if (tasksError) {
+          console.error('Error deleting tasks for leads:', tasksError)
         }
 
         // 4. Finally delete the leads

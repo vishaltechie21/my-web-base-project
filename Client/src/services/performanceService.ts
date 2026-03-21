@@ -103,7 +103,7 @@ import type {
 import { HrmsTaskService } from './hrmsTaskService'
 
 export class PerformanceService {
-  constructor(private user: CrmUserProfile) 
+  constructor(private user: CrmUserProfile) { }
 
   /**
    * Get KPI templates for organization

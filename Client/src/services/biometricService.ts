@@ -102,7 +102,7 @@ export class BiometricService {
         throw new Error('You do not have permission to update biometric devices')
       }
 
-      const updateData: Record<string, unknown> = 
+      const updateData: Record<string, unknown> = {}
       if (deviceData.device_name) updateData.device_name = deviceData.device_name
       if (deviceData.device_type) updateData.device_type = deviceData.device_type
       if (deviceData.device_id) updateData.device_id = deviceData.device_id

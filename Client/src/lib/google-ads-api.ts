@@ -468,7 +468,7 @@ class GoogleAdsAPI {
 
       let performanceData: any = null;
       if (performanceResponse.ok) {
-        performanceData = await performanceResponse.json();
+        performanceData = await performanceResponse.json().catch(() => ({}));
       }
 
       // 7. Create leads from real campaign data

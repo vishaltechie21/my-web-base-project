@@ -225,7 +225,7 @@ function getRowValue(row: ExcelRow, possibleKeys: string[]): string | null {
  * @returns Validation errors object, empty if valid
  */
 function validateLead(lead: LeadsInsert, rawRow?: ExcelRow): ValidationErrors {
-  const errors: ValidationErrors = 
+  const errors: ValidationErrors = {}
 
   // First name is required
   if (!lead.first_name || !lead.first_name.trim()) {

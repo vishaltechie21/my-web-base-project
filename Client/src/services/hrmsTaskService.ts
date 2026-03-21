@@ -33,7 +33,7 @@ export class HrmsTaskService {
     eventType: 'task_assigned' | 'task_completed',
     title: string,
     description: string,
-    metadata: Record<string, unknown> = ,
+    metadata: Record<string, unknown> = {},
     priority: 'low' | 'normal' | 'high' | 'urgent' = 'normal'
   ) {
     await createEmployeeTimelineEvent(this.user, {
