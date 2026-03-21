@@ -329,10 +329,6 @@ export class AssignmentService {
       }
 
       const leadParts = this.buildLeadLocationParts(lead);
-<<<<<<< HEAD
-=======
-      const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
->>>>>>> 65250fec2114870735df148387e53ea7984a9f6e
 
       if (!leadParts.city && !leadParts.street && !leadParts.state) {
         return await this.assignRoundRobin(agents, ruleId);
