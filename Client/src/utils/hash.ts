@@ -309,7 +309,6 @@ async function legacyHashPassword(plain: string): Promise<string> {
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('');
     } catch (error) {
-      console.warn('Web Crypto API failed, falling back to pure JS SHA-256:', error);
       // Fall through to pure JS implementation
     }
   }

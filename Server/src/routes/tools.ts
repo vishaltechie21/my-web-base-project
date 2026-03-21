@@ -177,7 +177,6 @@ router.get('/form-fields', async (req, res) => {
       return;
     }
     // Basic diagnostics in logs to help identify 500s
-    console.log('[tools] scraping url:', target);
     const data = await scrapeFormFields(target);
     res.json(data);
   } catch (err: unknown) {
@@ -188,5 +187,4 @@ router.get('/form-fields', async (req, res) => {
 });
 
 export default router;
-
 

@@ -99,7 +99,6 @@ export default function MetaManualLinkPage() {
                 };
             });
 
-            console.log('Merged forms:', mergedForms);
             setActiveForms(mergedForms);
         } catch (err) {
             console.error('Error fetching forms from Meta:', err);
@@ -128,7 +127,6 @@ export default function MetaManualLinkPage() {
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Failed to verify configuration');
 
-            console.log('Config verified/saved:', data);
             setConfig(data.config);
             setStep(2);
             await fetchFormsFromMeta(data.config);
@@ -160,7 +158,6 @@ export default function MetaManualLinkPage() {
     // Auto-configure if prefill data exists
     useEffect(() => {
         if (prefill?.pageId && prefill?.pageToken && profile) {
-            console.log('Using prefilled credentials for Meta configuration');
             setPageId(prefill.pageId);
             setPageToken(prefill.pageToken);
 
@@ -232,7 +229,6 @@ export default function MetaManualLinkPage() {
                 throw new Error(data.error || data.message || 'Failed to save configuration');
             }
 
-            console.log('Config saved:', data);
             setConfig(data.config);
             setStep(2);
 
@@ -320,7 +316,6 @@ export default function MetaManualLinkPage() {
 
             // 1.5 Apply Assignment Rule if selected
             if (savedFormId && ruleToApply) {
-                console.log(`Applying rule ${ruleToApply} to form ${savedFormId}`);
                 const ruleRes = await fetch(`${API_BASE_URL}/api/meta-forms/forms/${savedFormId}/assignment-rule`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -331,17 +326,14 @@ export default function MetaManualLinkPage() {
                 });
 
                 if (!ruleRes.ok) {
-                    console.warn(`Failed to set initial assignment rule: ${ruleRes.statusText}`);
                     // Non-blocking warning
                 } else {
-                    console.log('Initial assignment rule applied successfully');
                 }
             }
 
             // 2. Trigger Lead Fetch (Global)
             const fetchRes = await fetch(`${API_BASE_URL}/api/leads/fetch-now`);
             if (!fetchRes.ok) {
-                console.warn("Lead fetch trigger failed");
             }
 
             setActiveForms(prev => prev.map(f => f.id === form.id ? { ...f, is_synced: true } : f));
@@ -381,7 +373,6 @@ export default function MetaManualLinkPage() {
             params.append('fields', 'leadgen,feed');
             params.append('access_token', appAccessToken); // App Token for authentication
 
-            console.log('Sending webhook subscription request to:', url);
 
             const res = await fetch(url, {
                 method: 'POST',

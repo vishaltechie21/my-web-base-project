@@ -11,9 +11,6 @@ if ('serviceWorker' in navigator) {
       scope: '/'
     })
       .then((registration) => {
-        console.log('✅ Service Worker registered successfully:', registration);
-        console.log('✅ Service Worker scope:', registration.scope);
-        console.log('✅ Service Worker active:', registration.active);
       })
       .catch((error) => {
         console.error('❌ Service Worker registration failed:', error);

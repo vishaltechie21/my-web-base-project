@@ -670,11 +670,6 @@ export default function ImportLeads() {
 
   const assignLeadsToRule = async (leadIds: string[], ruleId: string) => {
     if (!profile || !ruleId || leadIds.length === 0) {
-      console.warn('⚠️ assignLeadsToRule: Missing required parameters', {
-        hasProfile: !!profile,
-        ruleId,
-        leadCount: leadIds.length
-      })
       return { assignedCount: 0, assignedLeadIds: new Set<string>() }
     }
 
@@ -684,11 +679,6 @@ export default function ImportLeads() {
       return { assignedCount: 0, assignedLeadIds: new Set<string>() }
     }
 
-    console.log('🚀 Starting bulk assignment:', {
-      leadCount: leadIds.length,
-      ruleId,
-      organizationId
-    })
 
     try {
       // 1. Fetch Rule & Logic
@@ -743,7 +733,6 @@ export default function ImportLeads() {
       }
 
       validAgents.sort((a, b) => a.assignment_order - b.assignment_order)
-      console.log(`✅ Found ${validAgents.length} valid agents for assignment`)
 
       const normalizeLocation = (value?: string | null) =>
         (value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -916,7 +905,6 @@ export default function ImportLeads() {
         .eq('agent_id', lastUsedAgent.agent_id)
 
       // Send ONE notification per agent
-      console.log(`📧 Sending bulk summary notifications to ${notificationsMap.size} agents...`)
 
       const notificationPromises = Array.from(notificationsMap.values()).map(data => {
         return supabase.from('notifications').insert({
@@ -936,10 +924,6 @@ export default function ImportLeads() {
 
       await Promise.allSettled(notificationPromises)
 
-      console.log('✅ Bulk assignment completed', {
-        processed: processedCount,
-        assigned: assignedLeadIds.size
-      })
 
       return { assignedCount: assignedLeadIds.size, assignedLeadIds }
 
@@ -1660,7 +1644,6 @@ export default function ImportLeads() {
 
       // Check if all leads were imported
       if (insertData.length < leadsToImport.length) {
-        console.warn(`Only ${insertData.length} out of ${leadsToImport.length} leads were imported`)
       }
 
       if (insertData && insertData.length > 0) {

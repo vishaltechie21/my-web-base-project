@@ -9,12 +9,10 @@ export class EmailController {
    */
   async sendEmail(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📤 Received email send request:', req.body);
       
       const { to, subject, text, html, attachments } = req.body;
 
       if (!to || !subject) {
-        console.log('❌ Missing required fields:', { to: !!to, subject: !!subject });
         res.status(400).json({
           success: false,
           error: 'Recipient email and subject are required'
@@ -22,9 +20,7 @@ export class EmailController {
         return;
       }
 
-      console.log('🔧 Checking email service configuration...');
       if (!emailService.isConfigured()) {
-        console.log('❌ Email service not configured');
         res.status(500).json({
           success: false,
           error: 'Email service not configured. Please set SENDGRID_API_KEY environment variable.'
@@ -40,10 +36,8 @@ export class EmailController {
         attachments
       };
 
-      console.log('📧 Sending email...');
       const response = await emailService.sendEmail(emailMessage);
 
-      console.log('✅ Email sent successfully:', response);
       res.json({
         success: true,
         data: {
@@ -68,12 +62,10 @@ export class EmailController {
    */
   async sendTemplateEmail(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📤 Received template email send request:', req.body);
       
       const { to, subject, templateName, templateData } = req.body;
 
       if (!to || !subject || !templateName) {
-        console.log('❌ Missing required fields:', { to: !!to, subject: !!subject, templateName: !!templateName });
         res.status(400).json({
           success: false,
           error: 'Recipient email, subject, and template name are required'
@@ -81,9 +73,7 @@ export class EmailController {
         return;
       }
 
-      console.log('🔧 Checking email service configuration...');
       if (!emailService.isConfigured()) {
-        console.log('❌ Email service not configured');
         res.status(500).json({
           success: false,
           error: 'Email service not configured. Please set SENDGRID_API_KEY environment variable.'
@@ -91,7 +81,6 @@ export class EmailController {
         return;
       }
 
-      console.log('📧 Sending template email...');
       const response = await emailService.sendTemplateEmail(
         to,
         subject,
@@ -99,7 +88,6 @@ export class EmailController {
         templateName
       );
 
-      console.log('✅ Template email sent successfully:', response);
       res.json({
         success: true,
         data: {
@@ -176,6 +164,4 @@ export class EmailController {
 }
 
 export const emailController = new EmailController();
-
-
 

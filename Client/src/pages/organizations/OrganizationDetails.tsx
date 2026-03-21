@@ -109,7 +109,6 @@ export default function OrganizationDetails() {
       if (agentError) throw agentError
       setAllOrganizationAgents(agentData || [])
 
-      console.log('Fetched organization agents:', agentData?.length || 0, agentData)
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -337,7 +336,6 @@ export default function OrganizationDetails() {
         throw new Error('Organization context is missing')
       }
 
-      console.log('Fetching leads for organization:', organization.id)
 
       // Fetch available leads scoped to this organization
       const { data: leadsData, error: leadsError } = await supabase
@@ -347,8 +345,6 @@ export default function OrganizationDetails() {
         .eq('organization_id', organization.id)
         .limit(20)
 
-      console.log('Unassigned leads:', leadsData)
-      console.log('Leads error:', leadsError)
 
       if (leadsError) throw leadsError
       setLeads(leadsData || [])
@@ -362,7 +358,6 @@ export default function OrganizationDetails() {
     if (!selectedAgent) return
 
     try {
-      console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
 
       // STEP 1: Get the lead details and check for duplicate assignment
       const { data: leadData, error: leadError } = await supabase
@@ -395,7 +390,6 @@ export default function OrganizationDetails() {
         .update({ assigned_to: selectedAgent.id })
         .eq('id', leadId)
 
-      console.log('Assignment result:', error)
 
       if (error) throw error
 

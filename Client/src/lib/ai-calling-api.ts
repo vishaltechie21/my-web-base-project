@@ -80,13 +80,6 @@ class AICallingAPI {
    */
   async initiateCall(request: AICallInitiateRequest): Promise<AICallInitiateResponse> {
     try {
-      console.log('📞 [AICallingAPI] initiateCall called with:', {
-        organizationToken: request.organizationToken ? '***' : 'missing',
-        phoneNumber: request.phoneNumber ? '***' : 'missing',
-        agentId: request.agentId ? '***' : 'missing',
-        leadId: request.leadId || 'none',
-        leadName: request.leadName || 'none'
-      });
 
       // #region agent log
       fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:76',message:'Before fetch request',data:{endpoint:'/api/ai-calling/initiate',requestBody:{hasOrgToken:!!request.organizationToken,hasPhone:!!request.phoneNumber,hasAgentId:!!request.agentId,hasLeadId:!!request.leadId}},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(()=>{});
@@ -107,7 +100,6 @@ class AICallingAPI {
       fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:85',message:'Response JSON parsed',data:{success:data.success,error:data.error,message:data.message},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(()=>{});
       // #endregion
       
-      console.log('📄 [AICallingAPI] Response data:', data);
       return data;
     } catch (error) {
       console.error('💥 [AICallingAPI] Initiate call error:', error);

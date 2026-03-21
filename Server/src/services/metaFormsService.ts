@@ -437,11 +437,6 @@ export class MetaFormsService {
       // Trim and clean formId
       formId = formId.trim();
 
-      console.log('🔍 Searching for form:', {
-        formId,
-        length: formId.length,
-        isUUID: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(formId)
-      });
 
       // First, try to get the form by UUID id
       // Use maybeSingle() first to avoid throwing error if not found, then check result
@@ -456,15 +451,6 @@ export class MetaFormsService {
       const _isNotFoundError = formError?.code === 'PGRST116' || formError?.message?.includes('No rows') || !formData;
 
       if (formError || !formData) {
-        console.log('⚠️ Form not found by UUID:', formId);
-        console.log('⚠️ Error details:', {
-          code: formError?.code,
-          message: formError?.message,
-          details: formError?.details,
-          hint: formError?.hint,
-          fullError: formError
-        });
-        console.log('⚠️ Trying form_name search as fallback...');
 
         // Try exact match first
         const { data: formByName, error: nameError } = await supabase
@@ -477,7 +463,6 @@ export class MetaFormsService {
 
         // If not found, try case-insensitive search
         if (!formByName && !nameError) {
-          console.log('⚠️ Exact form_name match not found, trying case-insensitive...');
           const { data: formsList } = await supabase
             .from('meta_forms')
             .select('id, form_id, form_name, organization_id')
@@ -487,36 +472,21 @@ export class MetaFormsService {
             const matchedForm = formsList[0];
             if (matchedForm) {
               resolvedFormByName = matchedForm;
-              console.log(` Found ${formsList.length} form(s) with case-insensitive match, using first one`);
             }
           }
         }
 
         if (resolvedFormByName) {
-          console.log('Form found by form_name, using UUID:', resolvedFormByName.id);
-          console.log(' Form details:', {
-            id: resolvedFormByName.id,
-            form_name: resolvedFormByName.form_name,
-            organization_id: resolvedFormByName.organization_id
-          });
           formData = resolvedFormByName;
           formError = null;
         } else {
           // Still not found - get all forms for debugging
-          console.log('❌ Form not found by UUID or form_name, fetching all forms for debugging...');
           const { data: allForms, error: allFormsError } = await supabase
             .from('meta_forms')
             .select('id, form_id, form_name, organization_id')
             .limit(50);
 
-          console.log('📋 All forms in database:', allForms?.length || 0);
           if (allForms) {
-            console.log('📋 Forms list:', allForms.map(f => ({
-              id: f.id,
-              form_name: f.form_name,
-              form_id: f.form_id,
-              organization_id: f.organization_id
-            })));
           }
 
           logger.error({
@@ -533,12 +503,6 @@ export class MetaFormsService {
         }
       }
 
-      console.log('📋 Form found:', {
-        id: formData.id,
-        form_name: formData.form_name,
-        organization_id: formData.organization_id,
-        ruleId
-      });
 
       // If ruleId is provided, validate it exists and belongs to the same organization
       if (ruleId) {
@@ -554,31 +518,18 @@ export class MetaFormsService {
           throw new Error(`Assignment rule not found or does not belong to this organization`);
         }
 
-        console.log('✅ Assignment rule validated:', {
-          ruleId: ruleData.id,
-          rule_name: ruleData.rule_name,
-          organization_id: ruleData.organization_id
-        });
       }
 
       // Update the assignment rule - use formData.id (the actual UUID) instead of formId parameter
       // This ensures we use the correct UUID even if we found the form by form_name
       const actualFormId = formData.id;
 
-      console.log('💾 Updating assignment_rule in database:', {
-        actualFormId,
-        ruleId,
-        ruleIdType: typeof ruleId,
-        ruleIdIsNull: ruleId === null,
-        ruleIdIsUndefined: ruleId === undefined
-      });
 
       // Prepare update payload - explicitly handle NULL values
       const updatePayload: { assignment_rule: string | null } = {
         assignment_rule: ruleId || null // Ensure null instead of undefined
       };
 
-      console.log('💾 Update payload:', updatePayload);
 
       const { data, error } = await supabase
         .from('meta_forms')
@@ -614,22 +565,10 @@ export class MetaFormsService {
         throw new Error('Form not found after update');
       }
 
-      console.log('✅ Assignment rule updated successfully:', {
-        formId: data.id,
-        form_name: data.form_name,
-        assignment_rule: data.assignment_rule
-      });
 
       // Assign existing leads if rule is provided and assignExistingLeads is true
       if (ruleId && assignExistingLeads && formData.form_id && formData.organization_id) {
         try {
-          console.log('🔄 Assigning existing leads for form:', {
-            formId: formData.id,
-            form_id: formData.form_id,
-            form_name: formData.form_name,
-            organization_id: formData.organization_id,
-            ruleId
-          });
 
           // Find existing leads that match this form
           // Try multiple matching strategies:
@@ -649,7 +588,6 @@ export class MetaFormsService {
           if (leadsError) {
             console.error('❌ Error fetching existing leads:', leadsError);
           } else if (existingLeads && existingLeads.length > 0) {
-            console.log(`📋 Found ${existingLeads.length} unassigned leads matching form "${formData.form_name}"`);
 
             // Import AssignmentService dynamically to avoid circular dependencies
             const { AssignmentService } = await import('./assignmentService.js');
@@ -678,7 +616,6 @@ export class MetaFormsService {
                     skippedCount++;
                   } else {
                     assignedCount++;
-                    console.log(`✅ Assigned lead ${lead.id} (${lead.full_name || 'Unknown'}) to agent ${assignedAgentId}`);
                   }
                 } else {
                   console.warn(`⚠️ No agent assigned for lead ${lead.id} - rule may have no agents configured`);
@@ -690,9 +627,7 @@ export class MetaFormsService {
               }
             }
 
-            console.log(`✅ Assignment complete for form "${formData.form_name}": ${assignedCount} assigned, ${skippedCount} skipped`);
           } else {
-            console.log(`ℹ️ No unassigned leads found for form "${formData.form_name}"`);
           }
         } catch (assignError) {
           console.error('❌ Error assigning existing leads (non-blocking):', assignError);
@@ -736,13 +671,6 @@ export class MetaFormsService {
     try {
       // Ensure formId is explicitly converted to string for consistent querying
       const formIdString = String(formId);
-      console.log('🔍 getFormAssignmentRuleByFormId called:', {
-        organizationId,
-        formId,
-        formIdString,
-        formIdType: typeof formId,
-        formIdStringType: typeof formIdString
-      });
 
       const { data, error } = await supabase
         .from('meta_forms')
@@ -764,25 +692,16 @@ export class MetaFormsService {
       }
 
       if (!data) {
-        console.log('ℹ️ No form found with form_id:', formIdString, 'for organization:', organizationId);
         // Try to find any forms for this organization to help debug
         const { data: orgForms } = await supabase
           .from('meta_forms')
           .select('form_id, form_name')
           .eq('organization_id', organizationId)
           .limit(5);
-        console.log('📋 Available forms for organization:', orgForms?.map(f => ({ form_id: f.form_id, form_name: f.form_name })) || []);
         return null;
       }
 
       const ruleId = data.assignment_rule || null;
-      console.log('✅ Assignment rule found:', {
-        formId: formIdString,
-        formName: data.form_name,
-        organizationId,
-        ruleId,
-        ruleIdType: typeof ruleId
-      });
 
       return ruleId;
     } catch (error) {

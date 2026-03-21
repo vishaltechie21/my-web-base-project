@@ -10,13 +10,9 @@ export class KeepAliveService {
    */
   static start(): void {
     if (this.intervalId) {
-      console.log('🔄 Keep-alive service already running');
       return;
     }
 
-    console.log('🚀 Starting keep-alive service for Render...');
-    console.log(`📍 Target URL: ${this.RENDER_URL}`);
-    console.log(`⏰ Interval: ${this.KEEP_ALIVE_INTERVAL / 1000} seconds`);
 
     this.intervalId = setInterval(async () => {
       try {
@@ -39,7 +35,6 @@ export class KeepAliveService {
     if (this.intervalId) {
       clearInterval(this.intervalId);
       this.intervalId = null;
-      console.log('🛑 Keep-alive service stopped');
     }
   }
 
@@ -52,12 +47,9 @@ export class KeepAliveService {
         timeout: 10000 // 10 second timeout
       });
 
-      console.log('✅ Keep-alive ping successful:', response.status);
     } catch (error: unknown) {
       if ((error as { code?: string }).code === 'ECONNREFUSED' || (error as { code?: string }).code === 'ETIMEDOUT') {
-        console.log('⏳ Server might be starting up, will retry next interval');
       } else if ((error as { response?: { status?: number } }).response?.status === 502) {
-        console.log('⏳ Service starting up (502), will retry next interval');
       } else {
         console.error('❌ Keep-alive ping error:', (error as { message?: string }).message);
       }

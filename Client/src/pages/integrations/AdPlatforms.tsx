@@ -432,7 +432,6 @@ export default function AdPlatforms() {
     // Construct OAuth URL
     const oauthUrl = `${API_BASE_URL}/api/facebook-leads/oauth/initiate?organizationId=${organizationId}`;
 
-    console.log(`🔗 Redirecting to Meta OAuth: ${oauthUrl}`);
 
     // Redirect the entire window to handle the OAuth landing on Meta's servers
     window.location.href = oauthUrl;

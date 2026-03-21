@@ -132,7 +132,6 @@ export default function Deals() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
 
-
   // Reset filters and filter visibility when view type changes
   // Persist filters to sessionStorage
   useEffect(() => {
@@ -377,7 +376,6 @@ export default function Deals() {
                 if (processedCount > 0 && isMounted) {
                   // Refresh deals data to reflect released units
                   // Note: We don't automatically refresh to avoid disrupting user experience
-                  console.log(`Processed ${processedCount} expired quotation(s)`)
                 }
               }).catch((error: unknown) => {
                 console.error('Error checking expired quotations:', error)
@@ -445,7 +443,6 @@ export default function Deals() {
             .eq('deal_stage', 'Site Visit')
 
 
-
           // Fetch Quotation count
           const { count: quotation, error: quotationError } = await buildBaseQuery()
             .eq('deal_stage', 'Quotation')
@@ -489,7 +486,6 @@ export default function Deals() {
                 .eq('is_deal', true)
                 .in('assigned_to', allowedAssignees)
                 .eq('deal_stage', 'Site Visit')
-
 
 
               const { count: quotationManager } = await supabase
@@ -568,7 +564,6 @@ export default function Deals() {
         // Force re-render by updating a dependency or just re-check expired quotations
         void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
           if (processedCount > 0) {
-            console.log(`Processed ${processedCount} expired quotation(s) - refreshing deals list`)
             // The deals list will be refreshed automatically via Socket.IO event
           }
         }).catch((error: unknown) => {
@@ -1373,7 +1368,6 @@ export default function Deals() {
                   </div>
                 </div>
               </div>
-
 
 
               {/* Quotation */}

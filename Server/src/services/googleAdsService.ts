@@ -24,14 +24,6 @@ export class GoogleAdsAPI {
   static async getAccounts(accessToken: string): Promise<GoogleAdsAccount[]> {
     try {
       const developerToken = this.getDeveloperToken();
-      console.log('🧪 Backend: env check -> GOOGLE_ADS_DEVELOPER_TOKEN length:', process.env.GOOGLE_ADS_DEVELOPER_TOKEN?.length || 0);
-      console.log('🧪 Backend: env check -> VITE_GOOGLE_ADS_DEVELOPER_TOKEN length:', process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN?.length || 0);
-      console.log('🧪 Backend: effective developer token length:', developerToken.length);
-      console.log('🔍 Backend: Fetching Google Ads accounts...');
-      console.log('🔑 Backend: Developer token configured:', !!developerToken);
-      console.log('🔑 Backend: Developer token length:', API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN?.length || 0);
-      console.log('🔑 Backend: Access token length:', accessToken?.length || 0);
-      console.log('🔑 Backend: Access token payload:', accessToken);
 
       if (!developerToken) {
         console.error('❌ Backend: Google Ads developer token is missing!');
@@ -57,20 +49,15 @@ export class GoogleAdsAPI {
       }
 
       // Use only API version v21
-      console.log('🔄 Backend: Using API version v21...');
 
       const headers = {
         'Authorization': `Bearer ${accessToken}`,
         'developer-token': developerToken,
       };
 
-      console.log('🧪 Backend: Request Headers Dump:');
-      console.log('   - Authorization: Bearer ' + (accessToken ? `${accessToken.substring(0, 5)}...${accessToken.slice(-5)} (Length: ${accessToken.length})` : 'UNDEFINED'));
-      console.log('   - developer-token: ' + (developerToken ? `${developerToken.substring(0, 3)}... (Length: ${developerToken.length})` : 'UNDEFINED'));
 
       // LOG THE FULL TOKEN AS REQUESTED BY USER
       if (accessToken) {
-        console.log('🔑 Backend: FULL ACCESS TOKEN PAYLOAD:', accessToken);
       } else {
         console.error('❌ Backend: ACCESS TOKEN IS MISSING OR EMPTY!');
       }
@@ -79,7 +66,6 @@ export class GoogleAdsAPI {
         console.error('❌ Backend: DEVELOPER TOKEN IS MISSING!');
       }
 
-      console.log(`📡 Backend: Fetching URL: ${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers:listAccessibleCustomers`);
 
       const response = await fetch(
         `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers:listAccessibleCustomers`,
@@ -118,14 +104,12 @@ export class GoogleAdsAPI {
         throw new Error(errorMessage);
       }
 
-      console.log('📡 Backend: API response status:', response.status);
 
       const data: GoogleAdsAccessibleCustomersResponse = await response.json();
       const customerIds = data.resourceNames?.map((name) =>
         name.replace('customers/', '')
       ) || [];
 
-      console.log('📊 Backend: Found', customerIds.length, 'customer IDs');
 
       // Get detailed account information for each customer using API version v21
       const accounts: GoogleAdsAccount[] = [];
@@ -136,7 +120,6 @@ export class GoogleAdsAPI {
             accounts.push(account);
           } else {
             // If detailed fetch failed, create basic account info from customer ID
-            console.log(`⚠️ Backend: Using basic account info for customer ${customerId} (detailed fetch failed)`);
             accounts.push({
               customerId: customerId,
               descriptiveName: `Google Ads Account ${customerId}`,
@@ -158,7 +141,6 @@ export class GoogleAdsAPI {
         }
       }
 
-      console.log('✅ Backend: Successfully fetched', accounts.length, 'accounts');
       return accounts;
     } catch (error) {
       console.error('❌ Backend: Error fetching Google Ads accounts:', error);
@@ -172,7 +154,6 @@ export class GoogleAdsAPI {
       throw new Error('Google Ads developer token is not configured');
     }
 
-    console.log(`🔍 Backend: Fetching details for customer ${customerId} using API version ${apiVersion}`);
 
     // Try method 1: Use customers:get REST endpoint (simpler, better for permissions)
     try {
@@ -189,7 +170,6 @@ export class GoogleAdsAPI {
 
       if (getResponse.ok) {
         const customerData = await getResponse.json();
-        console.log(`✅ Backend: Successfully fetched customer ${customerId} via GET endpoint`);
 
         return {
           customerId: customerData.id?.toString() || customerId,
@@ -199,10 +179,8 @@ export class GoogleAdsAPI {
           manager: customerData.manager || false,
         };
       } else {
-        console.log(`⚠️ Backend: GET endpoint failed for customer ${customerId}, status: ${getResponse.status}, trying search query...`);
       }
     } catch (getError) {
-      console.log(`⚠️ Backend: GET endpoint error for customer ${customerId}, trying search query:`, getError);
     }
 
     // Try method 2: Use search query (fallback)
@@ -232,13 +210,11 @@ export class GoogleAdsAPI {
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.log(`❌ Backend: Failed to fetch details for customer ${customerId} with API version ${apiVersion}, status: ${response.status}`);
 
       // Log detailed error for 403
       if (response.status === 403) {
         try {
           const errorJson = JSON.parse(errorText);
-          console.log(`🔍 Backend: 403 error details:`, JSON.stringify(errorJson, null, 2));
 
           // Check for DEVELOPER_TOKEN_NOT_APPROVED error
           const errorCode = errorJson.error?.details?.[0]?.errors?.[0]?.errorCode?.authorizationError;
@@ -249,7 +225,6 @@ export class GoogleAdsAPI {
             console.warn(`⚠️ Backend: Error message: ${errorMessage}`);
           }
         } catch (_e) {
-          console.log(`🔍 Backend: 403 error text:`, errorText);
         }
       }
 
@@ -260,15 +235,9 @@ export class GoogleAdsAPI {
     const result: GoogleAdsCustomer | undefined = data.results?.[0]?.customer;
 
     if (!result) {
-      console.log(`❌ Backend: No customer data found for customer ${customerId}`);
       return null;
     }
 
-    console.log(`✅ Backend: Successfully fetched details for customer ${customerId}:`, {
-      id: result.id,
-      name: result.descriptiveName,
-      currency: result.currencyCode
-    });
 
     return {
       customerId: result.id.toString(),
@@ -291,15 +260,10 @@ export class GoogleAdsAPI {
         new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       const defaultEndDate = endDate || new Date().toISOString().slice(0, 10);
 
-      console.log('🔍 Backend: Fetching REAL leads from Google Ads account...');
-      console.log('📊 Customer ID:', customerId);
-      console.log('📅 Date range:', defaultStartDate, 'to', defaultEndDate);
 
       // Use only API version v21
-      console.log('🔄 Backend: Using API version v21 for customer', customerId);
 
       // Try to fetch real conversion data first
-      console.log('📊 Backend: Fetching real conversion data...');
 
       const conversionQuery = `
         SELECT 
@@ -334,7 +298,6 @@ export class GoogleAdsAPI {
         const conversionData: GoogleAdsConversionResponse = await conversionResponse.json();
         const conversions = conversionData.results || [];
 
-        console.log('📊 Backend: Found', conversions.length, 'conversion actions');
 
         if (conversions.length > 0) {
           // Try to fetch actual conversion data
@@ -358,7 +321,6 @@ export class GoogleAdsAPI {
             LIMIT 50
           `;
 
-          console.log('📊 Backend: Fetching conversion performance data...');
 
           const performanceResponse = await fetch(
             `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
@@ -379,7 +341,6 @@ export class GoogleAdsAPI {
             const performanceData: GoogleAdsSearchResponse = await performanceResponse.json();
             const performanceResults: GoogleAdsPerformanceResult[] = performanceData.results || [];
 
-            console.log('📊 Backend: Found', performanceResults.length, 'conversion records');
 
             leads = performanceResults.map((result, index) => {
               const lead: GoogleAdsLead = {
@@ -405,32 +366,19 @@ export class GoogleAdsAPI {
                 createdTime: result.segments?.date ? new Date(result.segments.date).toISOString() : new Date().toISOString(),
               };
 
-              console.log(`✅ Backend: Created conversion lead ${index + 1}:`, {
-                leadId: lead.leadId,
-                campaignId: lead.campaignId,
-                campaignName: result.campaign?.name || 'Unknown',
-                conversionAction: result.conversionAction?.name || 'Unknown',
-                conversions: result.metrics?.conversions || 0,
-                conversionValue: result.metrics?.conversionsValue || 0,
-                date: result.segments?.date || 'Unknown'
-              });
 
               return lead;
             });
           } else {
-            console.log('❌ Backend: Failed to fetch conversion performance data');
             leads = [];
           }
         } else {
-          console.log('❌ Backend: No conversion actions found - this account may not have conversions set up');
           leads = [];
         }
       } else {
-        console.log('❌ Backend: Failed to fetch conversion actions');
         leads = [];
       }
 
-      console.log('🎉 Backend: Successfully fetched', leads.length, 'real leads from Google Ads account!');
       return leads;
     } catch (error) {
       console.error('❌ Backend: Error fetching leads from Google Ads API:', error);
@@ -494,11 +442,8 @@ export class GoogleAdsAPI {
       'Content-Type': 'application/json',
     };
 
-    console.log('🧪 Backend (getCampaignsWithMetrics): Request Headers Dump:');
-    console.log('   - Authorization: Bearer ' + (accessToken ? `${accessToken.substring(0, 5)}...${accessToken.slice(-5)} (Length: ${accessToken.length})` : 'UNDEFINED'));
     // LOG THE FULL TOKEN 
     if (accessToken) {
-      console.log('🔑 Backend (getCampaignsWithMetrics): FULL ACCESS TOKEN PAYLOAD:', accessToken);
     }
 
     const response = await fetch(
@@ -891,7 +836,6 @@ export class GoogleAdsAPI {
   }
 
   static async refreshAccessToken(refreshToken: string): Promise<{ access_token: string; expires_in: number }> {
-    console.log('🔄 Backend: Refreshing Google Ads access token...');
     
     const clientId = process.env.VITE_GOOGLE_ADS_CLIENT_ID || process.env.GOOGLE_ADS_CLIENT_ID || '';
     const clientSecret = process.env.VITE_GOOGLE_ADS_CLIENT_SECRET || process.env.GOOGLE_ADS_CLIENT_SECRET || '';
@@ -920,7 +864,6 @@ export class GoogleAdsAPI {
     }
 
     const data = await response.json();
-    console.log('✅ Backend: Successfully refreshed access token');
     return data as { access_token: string; expires_in: number };
   }
 }

@@ -88,7 +88,6 @@ export const aiCallingService = {
         ...(params.leadData != null ? { leadData: params.leadData } : {}),
         startTime: new Date()
       });
-      console.log('📞 [AI Call] Initiate: context stored for CallSid=', call.sid.substring(0, 12) + '...', '| webhooks will be sent to', baseUrl);
 
       return {
         success: true,
@@ -114,7 +113,6 @@ export const aiCallingService = {
     const callSid = (body.CallSid as string) || '';
 
     const context = callSid ? callContexts.get(callSid) : undefined;
-    console.log('📞 [AI Call] Outbound answered: CallSid=', callSid.substring(0, 12) + '...', '| hasContext=', !!context, '| contextMapSize=', callContexts.size);
 
     if (context) {
       if (context.leadId) {
@@ -166,12 +164,9 @@ export const aiCallingService = {
     const reason = !context ? 'no_context' : !speechResult ? 'no_speech' : 'ok';
     const speechLen = speechResult.length;
     const usedUnstable = !body.SpeechResult && !!body.UnstableSpeechResult;
-    console.log('📞 [AI Gather] CAUSE:', reason, '| speechResultLength=', speechLen, '| usedUnstableSpeechResult=', usedUnstable, '| hasContext=', !!context, '| bodyKeys=', bodyKeys);
     if (reason === 'no_context') {
-      console.log('📞 [AI Gather] FIX: Set AI_CALLING_BASE_URL (or BASE_URL) so Twilio webhooks hit THIS same server. For local dev use ngrok and set that URL.');
     }
     if (reason === 'no_speech') {
-      console.log('📞 [AI Gather] FIX: Twilio sent no speech text. Check: (1) Caller spoke after beep (2) speechTimeout/language (3) body keys above – ensure SpeechResult or UnstableSpeechResult present.');
     }
 
     if (speechResult && context) {

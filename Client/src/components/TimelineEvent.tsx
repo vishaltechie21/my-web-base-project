@@ -289,7 +289,6 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
       setNewNote('')
       setShowAddNote(false)
 
-      console.log('Note added successfully with ID:', noteId)
     } catch (error) {
       console.error('Error adding note:', error)
       alert('Failed to add note. Please try again.')
@@ -357,7 +356,6 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
         onNoteAdded(event.id, { id: noteId, content: editNoteContent.trim() })
       }
 
-      console.log('Note updated successfully')
     } catch (error) {
       console.error('Error updating note:', error)
       alert('Failed to update note. Please try again.')

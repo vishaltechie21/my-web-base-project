@@ -19,7 +19,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Fetching Meta forms for organization:', organization_id);
 
       const forms = await MetaFormsService.getFormsByOrganization(organization_id);
 
@@ -55,7 +54,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Fetching Meta forms with config for organization:', organization_id);
 
       const forms = await MetaFormsService.getFormsWithConfig(organization_id);
 
@@ -91,7 +89,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Fetching Meta form by ID:', formId);
 
       const form = await MetaFormsService.getFormById(formId);
 
@@ -136,7 +133,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Creating new Meta form:', formData.form_name);
 
       const form = await MetaFormsService.createForm(formData);
 
@@ -172,7 +168,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Updating Meta form:', formId);
 
       const form = await MetaFormsService.updateForm(formId, updates);
 
@@ -207,7 +202,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Deleting Meta form:', formId);
 
       await MetaFormsService.deleteForm(formId);
 
@@ -230,7 +224,6 @@ export class MetaFormsController {
    */
   static async getAllActiveForms(req: Request, res: Response): Promise<void> {
     try {
-      console.log('🔄 Fetching all active Meta forms');
 
       const forms = await MetaFormsService.getAllActiveForms();
 
@@ -275,7 +268,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Fetching Meta forms by platform:', platform, 'for organization:', organization_id);
 
       const forms = await MetaFormsService.getFormsByPlatform(organization_id, platform as 'facebook' | 'instagram');
 
@@ -321,7 +313,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Updating Meta form status:', formId, 'to', status);
 
       const form = await MetaFormsService.updateFormStatus(formId, status as 'active' | 'inactive' | 'paused');
 
@@ -356,7 +347,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Fetching Meta form statistics for organization:', organization_id);
 
       const stats = await MetaFormsService.getFormStatistics(organization_id);
 
@@ -402,10 +392,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Fetching and saving active forms from Meta API');
-      console.log(`   Organization: ${organization_id}`);
-      console.log(`   Page ID: ${page_id}`);
-      console.log(`   Platform: ${platform}`);
 
       const result = await MetaFormsService.fetchAndSaveActiveFormsFromMeta(
         organization_id,
@@ -451,14 +437,6 @@ export class MetaFormsController {
       // Decode URL encoding and trim whitespace
       formId = decodeURIComponent(formId).trim();
 
-      console.log('🔄 Setting assignment rule for form:', formId, 'to rule:', rule_id);
-      console.log('📋 FormId details:', {
-        original: req.params.formId,
-        decoded: formId,
-        length: formId.length,
-        isUUID: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(formId)
-      });
-      console.log('📋 Assign existing leads:', assign_existing !== false); // Default to true
 
       const form = await MetaFormsService.setFormAssignmentRule(
         formId,
@@ -544,7 +522,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Fetching leads for form:', formId);
 
       // 1. Get form with config to get the page token
       const form = await MetaFormsService.getFormWithConfigById(formId);
@@ -601,7 +578,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Syncing leads for Meta form:', formId);
 
       // 1. Get form to get Meta's form_id and organization_id
       const form = await MetaFormsService.getFormById(formId);
@@ -659,7 +635,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Subscribing Page to Meta App:', page_id);
 
       const result = await MetaFormsService.subscribePageToApp(page_id, page_token);
 
@@ -699,7 +674,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Syncing 24h leads for all configured Meta forms for org:', organizationId);
 
       const result = await MetaFormsService.syncAllLeadsForConfiguredForms(organizationId);
 
@@ -733,7 +707,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Triggered Meta token validation/refresh for org:', organizationId);
 
       const result = await MetaFormsService.validateAndRefreshPageTokens(organizationId);
 
@@ -763,7 +736,6 @@ export class MetaFormsController {
         return;
       }
 
-      console.log('🔄 Triggered manual full sync for all Meta forms for org:', organizationId);
 
       const result = await MetaFormsService.syncAllOrganizationLeads(organizationId);
 

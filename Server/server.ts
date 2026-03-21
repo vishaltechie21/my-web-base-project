@@ -1,13 +1,11 @@
 import './src/config/env.js';
 
 // Temporary check for CallerDesk environment variables
-console.log("🔍 CallerDesk Environment Variables Check:");
 console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
 console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
 console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
 console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
 console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
-console.log("Env mode:", process.env.NODE_ENV || "development");
 
 import express from 'express';
 import cors from 'cors';
@@ -55,7 +53,6 @@ import feedbackRoutes from './src/routes/feedback.js';
 import uploadRoutes from './src/routes/upload.js';
 import propertiesRoutes from './src/routes/properties.js';
 import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
-
 
 
 const app = express();
@@ -111,12 +108,6 @@ app.use('/callerdesk/webhook', (req, res, next) => {
 // Debug middleware for all webhook requests
 app.use((req, res, next) => {
   if (req.path.includes('webhook')) {
-    console.log(`🌐 [Incoming Request] ${req.method} ${req.path}`);
-    console.log('🔍 Headers:', JSON.stringify({
-      'user-agent': req.headers['user-agent'],
-      'x-hub-signature-256': req.headers['x-hub-signature-256'] ? 'Present' : 'Missing',
-      'host': req.headers['host']
-    }));
   }
   next();
 });
@@ -318,7 +309,6 @@ app.use('/api/properties', propertiesRoutes);
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
 const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
-console.log('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
@@ -689,8 +679,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
   console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
   console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
-  console.log(`🌐 Production Webhook URL: ${PRODUCTION_URL}/callerdesk/webhook/${INTEGRATION_KEY}`);
-  console.log(`🌐 Production Webhook URL (Integration Key): ${PRODUCTION_URL}/webhooks/callerdesk/${INTEGRATION_KEY}`);
   console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
@@ -704,7 +692,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Initialize WhatsAppWebhook with Socket.IO
   WhatsAppWebhook.setSocketIO(io);
-
 
 
   // Start quotation expiry scheduled check
@@ -746,7 +733,6 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
         await facebookLeads.setOrganization(config.organization_id);
       }
     } else {
-      console.log('ℹ️  No Meta webhook configurations found in database');
     }
   } catch (error) {
     // Only log if it's not a connection error (those are handled in the service)
@@ -758,7 +744,6 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
 
 // Socket.IO connection handling
 io.on('connection', async (socket: Socket) => {
-  console.log(`Client connected: ${socket.id} (Total: ${io.engine.clientsCount})`);
 
   // Try to load Meta configuration from database (only if not already loaded)
   // Skip loading on every connection to avoid repeated errors
@@ -871,20 +856,16 @@ io.on('connection', async (socket: Socket) => {
   });
 
   socket.on('disconnect', (reason: string) => {
-    console.log(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
   });
 });
 
 // Handle Socket.IO connection errors
 io.on('connection_error', (err: Error) => {
-  console.log('❌ Socket.IO Connection Error:', err.message);
-  console.log('🔍 Error details:', err);
 });
 
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
-  console.log('🛑 SIGTERM received, shutting down gracefully...');
   KeepAliveService.stop();
   server.close(() => {
     console.log('✅ Server closed');
@@ -893,7 +874,6 @@ process.on('SIGTERM', () => {
 });
 
 process.on('SIGINT', () => {
-  console.log('🛑 SIGINT received, shutting down gracefully...');
   KeepAliveService.stop();
   server.close(() => {
     console.log('✅ Server closed');

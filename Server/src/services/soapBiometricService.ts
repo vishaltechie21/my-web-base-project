@@ -34,19 +34,16 @@ interface ProcessingReportItem {
 const normalizeId = (id: string) => id.trim().toUpperCase();
 
 
-
 export class SoapBiometricService {
     private static isRunning = false;
     private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
 
     public static startScheduler() {
         // Auto-sync is disabled. Sync is now manual-only.
-        console.log('Biometric Sync Scheduler is disabled (Manual mode only).');
     }
 
     public static async runSync() {
         if (this.isRunning) {
-            console.log('Biometric sync already running, skipping...');
             return;
         }
 
@@ -100,7 +97,6 @@ export class SoapBiometricService {
                 return { success: true, message: 'Device reachable' };
             } catch {
                 // GET failed, try POST with minimal payload (SOAP)
-                console.log('GET probe failed, trying SOAP probe...');
             }
 
             // Try fetching logs for a very short interval (1 minute) to test auth/soap
@@ -133,7 +129,6 @@ export class SoapBiometricService {
                 throw new Error('Device not found');
             }
 
-            console.log(`Force syncing device: ${device.device_name} (${device.device_id}) from ${fromDate.toISOString()} to ${toDate.toISOString()}`);
 
             // Format dates
             const fromStr = this.formatDateForSoap(fromDate);
@@ -186,7 +181,6 @@ export class SoapBiometricService {
                 return;
             }
 
-            console.log(`Syncing device: ${device.device_name} (${device.device_id})`);
 
             // Determine time range
             // If never synced, default to start of today (00:00) as per requirements
@@ -216,7 +210,6 @@ export class SoapBiometricService {
                 // Log Success
                 await this.logSyncResult(device.id, 'success', count);
             } else {
-                console.log(`No new logs for device ${device.device_name}`);
                 // Log Success (0 records)
                 await this.logSyncResult(device.id, 'success', 0);
             }
@@ -226,7 +219,6 @@ export class SoapBiometricService {
                 .from('biometric_devices')
                 .update({ last_sync_at: toDate.toISOString() })
                 .eq('id', device.id);
-
 
 
         } catch (error) {
@@ -304,7 +296,6 @@ export class SoapBiometricService {
         let lastError: unknown;
         for (let attempt = 1; attempt <= 3; attempt++) {
             try {
-                console.log(`Fetching ${apiUrl} [${from} to ${to}] (Attempt ${attempt}/3)`);
                 const response = await axios.post(apiUrl, soapBody, {
                     headers: {
                         'Content-Type': 'application/soap+xml; charset=utf-8; action="http://tempuri.org/GetTransactionsLog"'
@@ -422,12 +413,9 @@ export class SoapBiometricService {
             const logs = this.parseLogDataString(dataStr as string);
 
             if (logs.length > 0) {
-                console.log(`[Parser] Successfully converted strDataList to JSON Array. Count: ${logs.length}`);
-                console.log(`[Parser] Sample:`, JSON.stringify(logs[0]));
             } else {
                 console.warn('[Parser] strDataList was parsed but resulted in 0 logs.');
                 // Debug: Log the structure if we failed to find valid logs
-                console.log('[Parser Debug] Parsed XML Structure:', JSON.stringify(result, null, 2));
             }
             return logs;
         } catch (e) {
@@ -520,7 +508,6 @@ export class SoapBiometricService {
             // Requirement: Match biometric_code with CRM employees where UPPER(employee_id) = biometric_code
             const normalizedEmpId = normalizeId(empId);
 
-            console.log(`Searching for user with employee_id: '${normalizedEmpId}'`);
 
             let userData = null;
 
@@ -537,7 +524,6 @@ export class SoapBiometricService {
                 // 2. Intelligent Fallback (e.g. XML "25" -> DB "MG25")
                 // Check if the id is purely numeric
                 if (/^\d+$/.test(normalizedEmpId)) {
-                    console.log(`Direct match failed for numeric ID '${normalizedEmpId}'. Trying 'MG' prefixes...`);
                     const variants = [`MG${normalizedEmpId}`];
                     // Also try padded version if length is small (e.g. 1 -> MG01)
                     if (normalizedEmpId.length < 2) {
@@ -551,14 +537,12 @@ export class SoapBiometricService {
                         .maybeSingle();
 
                     if (fallbackMatch) {
-                        console.log(`Fallback successful: '${normalizedEmpId}' -> '${fallbackMatch.employee_id}'`);
                         userData = fallbackMatch;
                     }
                 }
             }
 
             if (!userData) {
-                console.log(`User NOT found for employee_id: '${normalizedEmpId}' (including fallbacks) - Skipping.`);
                 // STRICT POLICY: Silently skip unknown employees.
                 if (report) {
                     report.push({
@@ -572,7 +556,6 @@ export class SoapBiometricService {
                 continue;
             }
 
-            console.log(`Biometric Mapping: '${normalizedEmpId}' -> User ID: ${userData.id}`);
             const userId = userData.id;
 
             // Check existing record

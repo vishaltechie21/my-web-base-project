@@ -68,7 +68,6 @@ export async function notifyNewLeadToOrganization(leadData: NewLeadNotificationD
     // Trigger push notification via webhook
     await triggerNotificationWebhook(data);
 
-    console.log(`✅ New lead notification sent to organization: ${leadData.organizationName || leadData.organizationId}`);
   } catch (error) {
     console.error('❌ Failed to send new lead notification:', error);
     // Don't throw error to avoid breaking the lead creation flow
@@ -110,7 +109,6 @@ export async function notifyBulkLeadImport(importData: BulkImportNotificationDat
     // Trigger push notification via webhook
     await triggerNotificationWebhook(data);
 
-    console.log(`✅ Bulk import notification sent to organization: ${importData.organizationName}`);
   } catch (error) {
     console.error('❌ Failed to send bulk import notification:', error);
     // Don't throw error to avoid breaking the import flow
@@ -153,7 +151,6 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncNotificat
     // Trigger push notification via webhook
     await triggerNotificationWebhook(data);
 
-    console.log(`✅ Ad platform sync notification sent to organization: ${syncData.organizationName}`);
   } catch (error) {
     console.error('❌ Failed to send ad platform sync notification:', error);
     // Don't throw error to avoid breaking the sync flow
@@ -180,7 +177,6 @@ async function triggerNotificationWebhook(notification: Record<string, unknown>)
     if (!response.ok) {
       console.error('Failed to trigger notification webhook:', response.status, response.statusText);
     } else {
-      console.log('✅ Notification webhook triggered successfully');
     }
   } catch (error) {
     console.error('❌ Error triggering notification webhook:', error);
@@ -238,7 +234,6 @@ export async function notifyAgentOfAssignment(params: {
     // Trigger the webhook so the notification processor sends email/push
     await triggerNotificationWebhook(data);
 
-    console.log(`✅ Agent assignment notification created for agent ${params.agentId}`);
   } catch (error) {
     console.error('❌ Failed to notify agent of assignment:', error);
   }

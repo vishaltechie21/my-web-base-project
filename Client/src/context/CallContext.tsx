@@ -108,7 +108,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
             // Strict check: Is this even for the current user?
             if (!user?.id || detail.agentId !== user.id) return;
 
-            console.log('Context received status update:', detail);
 
             // Ensure we have call context logic
             const activeCall = await fetchLeadInfoIfNeeded(detail.leadId);
@@ -185,7 +184,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
             return;
         }
 
-        console.log('CallContext initiateCall:', { leadId, phoneNumber, platform });
 
         // Set immediate optimistic state
         setCurrentCall({

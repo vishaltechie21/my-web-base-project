@@ -75,7 +75,6 @@ export default function CallerDeskConfig() {
       setOrganizationToken(token.trim());
       setSuccess('Token set successfully!');
       setTimeout(() => setSuccess(null), 3000);
-      console.log('✅ Organization token set:', token);
     } catch (err) {
       console.error('Error setting organization token:', err);
       setError('Failed to set token');
@@ -106,7 +105,6 @@ export default function CallerDeskConfig() {
       setOrganizationToken(newToken);
       setSuccess('Token generated successfully!');
       setTimeout(() => setSuccess(null), 3000);
-      console.log('✅ Organization token generated:', newToken);
     } catch (err) {
       console.error('Error generating organization token:', err);
       setError('Failed to generate token');
@@ -153,7 +151,6 @@ export default function CallerDeskConfig() {
 
       // Handle table doesn't exist error (PGRST205) - migration not run yet
       if (error && error.code === 'PGRST205') {
-        console.warn('CallerDesk config table does not exist. Please run the migration: 040_add_callerdesk_support.sql');
         setError('Database table not found. Please run the migration to create the CallerDesk configuration table.');
         return;
       }
@@ -188,7 +185,6 @@ export default function CallerDeskConfig() {
         });
       } else {
         // If no config exists, keep the pre-filled default values
-        console.log('No existing config, using default CallerDesk credentials');
       }
     } catch (err) {
       console.error('Error loading CallerDesk config:', err);
@@ -237,7 +233,6 @@ export default function CallerDeskConfig() {
           console.error('❌ Error updating CallerDesk config:', error);
           throw error;
         }
-        console.log('✅ CallerDesk config updated successfully');
       } else {
         // Create new config (calling_platform is already set in configData)
         const { error } = await supabase
@@ -249,7 +244,6 @@ export default function CallerDeskConfig() {
           console.error('   Config data:', configData);
           throw error;
         }
-        console.log('✅ CallerDesk config created successfully');
       }
 
       setSuccess('CallerDesk configuration saved successfully!');

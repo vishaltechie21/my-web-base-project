@@ -103,7 +103,6 @@ class MetaAdsAPI {
     );
 
     if (!response.ok) {
-      console.warn('Failed to fetch lead forms for page:', pageId);
       return [];
     }
 
@@ -130,7 +129,6 @@ class MetaAdsAPI {
       );
 
       if (!response.ok) {
-        console.warn(`Failed to fetch leads for form ${form.id}`);
         continue;
       }
 

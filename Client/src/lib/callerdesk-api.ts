@@ -75,7 +75,6 @@ class CallerDeskAPI {
    */
   async initiateCall(request: InitiateCallRequest): Promise<InitiateCallResponse> {
     try {
-      console.log('📞 [CallerDeskAPI] Initiating CallerDesk call via backend proxy...');
 
       const response = await fetch(`${API_BASE_URL}/api/callerdesk/initiate-call`, {
         method: 'POST',
@@ -91,7 +90,6 @@ class CallerDeskAPI {
       }
 
       const data = await response.json() as InitiateCallResponse;
-      console.log('✅ [CallerDeskAPI] Backend proxy response:', data);
       return data;
     } catch (error) {
       console.error('💥 [CallerDeskAPI] Exception while initiating call via proxy:', error);
@@ -116,7 +114,6 @@ class CallerDeskAPI {
       // Using the assumed endpoint for getting member list
       const url = `${this.baseUrl}/get_members?authcode=${encodeURIComponent(apiKey)}`;
 
-      console.log('🌐 [CallerDeskAPI] Fetching members from:', url);
       const response = await fetch(url, { method: 'GET' });
 
       if (!response.ok) {
@@ -137,7 +134,6 @@ class CallerDeskAPI {
         }));
       }
 
-      console.warn('⚠️ [CallerDeskAPI] Unexpected response format for getMembers:', data);
       return [];
     } catch (error) {
       console.error('💥 [CallerDeskAPI] Error fetching members:', error);
@@ -161,13 +157,6 @@ class CallerDeskAPI {
     callId: string,
     payload: { outcome: string | null; notes?: string }
   ): Promise<boolean> {
-    console.warn(
-      '⚠️ [CallerDeskAPI] updateCallOutcome is not implemented for CallerDesk yet.',
-      {
-        callId,
-        payload,
-      }
-    );
     return false;
   }
 

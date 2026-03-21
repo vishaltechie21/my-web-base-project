@@ -101,28 +101,14 @@ class TataTeleAPI {
    */
   async initiateCall(request: InitiateCallRequest): Promise<InitiateCallResponse> {
     try {
-      console.log('📞 [TataTeleAPI] initiateCall called with:', {
-        organizationToken: request.organizationToken ? '***' : 'missing',
-        phoneNumber: request.phoneNumber ? '***' : 'missing',
-        agentId: request.agentId ? '***' : 'missing',
-        leadId: request.leadId || 'none',
-        campaignId: request.campaignId || 'none',
-        campaignName: request.campaignName || 'none'
-      });
 
       const response = await this.fetchWithAuth('/api/tata-tele/initiate-call', {
         method: 'POST',
         body: JSON.stringify(request),
       });
 
-      console.log('📥 [TataTeleAPI] Received response:', {
-        status: response.status,
-        statusText: response.statusText,
-        ok: response.ok
-      });
 
       const data = await response.json();
-      console.log('📄 [TataTeleAPI] Response data:', data);
       return data;
     } catch (error) {
       console.error('💥 [TataTeleAPI] Initiate call error:', error);
@@ -160,11 +146,9 @@ class TataTeleAPI {
    */
   async getAvailableAgents(organizationToken: string): Promise<TataTeleAgent[]> {
     try {
-      console.log(`🔍 [TataTeleAPI] Fetching available agents for token: ${organizationToken}`);
       const encodedToken = encodeURIComponent(organizationToken);
       const response = await this.fetchWithAuth(`/api/tata-tele/available-agents/${encodedToken}`);
       const data = await response.json();
-      console.log(`📥 [TataTeleAPI] Available agents response:`, data);
       return data.data || [];
     } catch (error) {
       console.error('❌ [TataTeleAPI] Error fetching available agents:', error);

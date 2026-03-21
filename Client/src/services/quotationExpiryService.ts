@@ -398,9 +398,6 @@ export class QuotationExpiryService {
         alreadyReleasedUnits
       )
 
-      console.log(
-        `Quotation expired for lead ${leadId}: Released ${releasedUnits.length} unit(s), Failed: ${failedUnits.length}`
-      )
     } catch (error) {
       console.error('Error processing expired quotation:', error)
       throw error
@@ -547,7 +544,6 @@ export class QuotationExpiryService {
       }
 
       if (processedCount > 0) {
-        console.log(`Processed ${processedCount} expired quotation(s)`)
       }
 
       return processedCount

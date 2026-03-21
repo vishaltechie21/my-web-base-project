@@ -38,7 +38,6 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
     const handleTimelineUpdate = (event: CustomEvent) => {
       // Only refresh if the event is for the current lead
       if (event.detail.leadId === leadId) {
-        console.log('Timeline event created, refreshing...')
         refreshEvents()
       }
     }

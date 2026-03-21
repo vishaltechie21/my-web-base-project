@@ -15,7 +15,6 @@ export class WhatsAppService {
   get businessApiUrl() { return `https://graph.facebook.com/${this.apiVersion}`; }
 
   constructor() {
-    console.log('🔧 WhatsApp Service initialized');
     if (!this.accessToken || !this.phoneNumberId) {
       console.warn('⚠️ WhatsApp credentials not fully configured in environment.');
     }
@@ -45,8 +44,6 @@ export class WhatsAppService {
         throw new Error('WhatsApp credentials not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.');
       }
 
-      console.log('📤 Sending WhatsApp message to:', messageData.to);
-      console.log('💬 Message content:', messageData.text?.body);
 
       const response = await axios.post<WhatsAppResponse>(
         this.baseUrl,
@@ -63,7 +60,6 @@ export class WhatsAppService {
         }
       );
 
-      console.log('✅ WhatsApp message sent successfully:', response.data);
       return response.data;
 
     } catch (error: unknown) {
@@ -127,7 +123,6 @@ export class WhatsAppService {
         throw new Error('WhatsApp Business credentials not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID environment variables.');
       }
 
-      console.log('📊 Fetching WhatsApp Business Account info...');
 
       const response = await axios.get<JsonObject>(
         `${this.businessApiUrl}/${this.businessAccountId}`,
@@ -140,7 +135,6 @@ export class WhatsAppService {
         }
       );
 
-      console.log('✅ WhatsApp Business Account info retrieved:', response.data);
       return response.data;
 
     } catch (error: unknown) {
@@ -166,7 +160,6 @@ export class WhatsAppService {
         throw new Error('WhatsApp Business credentials not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID environment variables.');
       }
 
-      console.log('📋 Fetching message templates...');
 
       const response = await axios.get<JsonObject>(
         `${this.businessApiUrl}/${this.businessAccountId}/message_templates`,
@@ -179,7 +172,6 @@ export class WhatsAppService {
         }
       );
 
-      console.log('✅ Message templates retrieved:', response.data);
       return response.data;
 
     } catch (error: unknown) {
@@ -205,7 +197,6 @@ export class WhatsAppService {
         throw new Error('WhatsApp Business credentials not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID environment variables.');
       }
 
-      console.log('📱 Fetching phone numbers...');
 
       const response = await axios.get<JsonObject>(
         `${this.businessApiUrl}/${this.businessAccountId}/phone_numbers`,
@@ -218,7 +209,6 @@ export class WhatsAppService {
         }
       );
 
-      console.log('✅ Phone numbers retrieved:', response.data);
       return response.data;
 
     } catch (error: unknown) {
@@ -264,9 +254,6 @@ export class WhatsAppService {
         }
       };
 
-      console.log('📤 Sending WhatsApp template message to:', phoneNumber);
-      console.log('📋 Template:', templateName);
-      console.log('🔧 Parameters:', templateParams);
 
       const response = await axios.post<WhatsAppResponse>(
         this.baseUrl,
@@ -283,7 +270,6 @@ export class WhatsAppService {
         }
       );
 
-      console.log('✅ WhatsApp template message sent successfully:', response.data);
       return response.data;
 
     } catch (error: unknown) {

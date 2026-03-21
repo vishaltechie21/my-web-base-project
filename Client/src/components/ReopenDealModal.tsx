@@ -75,7 +75,6 @@ export default function ReopenDealModal({
     const handleSubmit = async () => {
         // Safety check: Prevent submission if modal is not explicitly opened by user
         if (!isOpen) {
-            console.warn('Attempted to submit reopen request when modal is not open')
             return
         }
 
@@ -253,18 +252,11 @@ export default function ReopenDealModal({
                 // Send notification to organization
                 try {
                     if (!lead.organization_id) {
-                        console.warn('⚠️ Cannot send notification: Organization ID is missing')
                         throw new Error('Organization ID is required for notification')
                     }
 
                     const leadName = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '') || 'Deal'
                     
-                    console.log('📧 Creating notification for reopen request:', {
-                        organization_id: lead.organization_id,
-                        lead_id: lead.id,
-                        lead_name: leadName,
-                        requested_by: userName
-                    })
 
                     const notificationRequest: CreateNotificationRequest = {
                         user_id: lead.organization_id,
@@ -289,7 +281,6 @@ export default function ReopenDealModal({
                     }
 
                     const notification = await NotificationService.createNotification(notificationRequest)
-                    console.log('✅ Notification created successfully:', notification.id)
                 } catch (notificationError) {
                     console.error('❌ Error sending notification:', notificationError)
                     if (notificationError instanceof Error) {
@@ -408,11 +399,6 @@ export default function ReopenDealModal({
                     try {
                         const leadName = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '') || 'Deal'
                         
-                        console.log('📧 Sending approval notification to requester:', {
-                            requester_id: latestReopenRequest.requested_by_id,
-                            lead_id: lead.id,
-                            lead_name: leadName
-                        })
 
                         const approvalNotification: CreateNotificationRequest = {
                             user_id: latestReopenRequest.requested_by_id,
@@ -435,7 +421,6 @@ export default function ReopenDealModal({
                         }
 
                         await NotificationService.createNotification(approvalNotification)
-                        console.log('✅ Approval notification sent to requester')
                     } catch (notificationError) {
                         console.error('❌ Error sending approval notification:', notificationError)
                         // Don't throw - allow the reopen to succeed even if notification fails

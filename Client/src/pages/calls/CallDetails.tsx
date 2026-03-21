@@ -264,7 +264,6 @@ export default function CallDetails() {
           for (const event of events) {
             const metadata = event.metadata as Record<string, unknown>;
             if (metadata && typeof metadata.new_description === 'string' && metadata.new_description) {
-              console.log('Found description in timeline event:', metadata.new_description);
               setDescription(metadata.new_description);
 
               // Optional: You could auto-save this to the call log if desired, 
@@ -549,9 +548,7 @@ export default function CallDetails() {
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
 
 
-
         <div className="flex items-center justify-between mb-6">
-
 
 
           <h2 className="text-2xl font-bold text-neutral-800">Call Information</h2>
@@ -566,14 +563,9 @@ export default function CallDetails() {
           <div className="space-y-4">
 
 
-
-
             <div>
 
             </div>
-
-
-
 
 
             <div>

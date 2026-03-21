@@ -230,7 +230,6 @@ export class GoogleAdsManagementController {
         return;
       }
 
-      console.log('🔄 Backend: Starting full sync for account:', adAccountId);
 
       // Get ad account details
       const { data: adAccount, error: accountError } = await supabase
@@ -267,7 +266,6 @@ export class GoogleAdsManagementController {
           
           // Refresh if expired or expires in less than 5 minutes, or if no expiry date is set
           if (!expiresAt || now.getTime() + 5 * 60 * 1000 >= expiresAt.getTime()) {
-            console.log('🔄 Backend: Token expired or expiring soon, refreshing...');
             try {
               const tokenData = await GoogleAdsAPI.refreshAccessToken(refreshToken);
               accessToken = tokenData.access_token;
@@ -284,7 +282,6 @@ export class GoogleAdsManagementController {
               if (updateError) {
                 console.error('❌ Backend: Failed to update token in database:', updateError);
               } else {
-                console.log('✅ Backend: Token refreshed and database updated successfully');
               }
             } catch (refreshError) {
               console.error('❌ Backend: Failed to refresh token:', refreshError);
@@ -346,7 +343,6 @@ export class GoogleAdsManagementController {
           .update({ last_sync_at: new Date().toISOString() })
           .eq('id', adAccountId);
 
-        console.log('✅ Backend: Sync completed successfully');
         res.json({
           success: true,
           recordsSynced: totalRecords,

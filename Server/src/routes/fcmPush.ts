@@ -20,7 +20,6 @@ router.post('/send', async (req, res) => {
       return;
     }
 
-    console.log('Sending FCM notification to:', tokens.length, 'tokens');
 
     const result = await sendFCMNotification(tokens, {
       title,
@@ -28,7 +27,6 @@ router.post('/send', async (req, res) => {
       data: data || {}
     });
 
-    console.log('FCM notification result:', result);
 
     res.json({
       success: true,

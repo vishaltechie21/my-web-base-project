@@ -1068,10 +1068,6 @@ export default function DealQuotationModal({
           }
 
           if (releasedUnits.length > 0 || failedUnits.length > 0) {
-            console.log(
-              `Released ${releasedUnits.length} removed unit(s) from quotation. ` +
-              `Failed: ${failedUnits.length}`
-            )
           }
         }
       }
@@ -1344,7 +1340,6 @@ export default function DealQuotationModal({
           // All units failed to update - this is critical
           throw new Error(`Failed to set units to hold. Please try again.`)
         } else if (unitsFailed.length > 0) {
-          console.warn(`Some units failed to update: ${unitsFailed.join(', ')}`)
         }
       }
 

@@ -84,7 +84,6 @@ export class NotificationService {
           });
 
           if (!response.ok) {
-            console.warn(`Failed to trigger webhook ${url}:`, await response.text());
           }
         } catch (error) {
           console.error(`Error triggering webhook ${url}:`, error);

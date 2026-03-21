@@ -72,7 +72,6 @@ async function getOrganizationPermissions(organizationId: string | null): Promis
       .single()
 
     if (error || !data) {
-      console.warn('Could not fetch organization permissions:', error)
       return []
     }
 

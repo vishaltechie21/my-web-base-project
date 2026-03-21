@@ -600,7 +600,6 @@ useEffect(() => {
         // Initialize default assignment rules for the new organization
         try {
           await DefaultRulesService.initializeDefaultRules(organizationId)
-          console.log(`✅ Default rules initialized for organization: ${organization.name}`)
         } catch (rulesError) {
           console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
           // Don't throw - organization creation was successful
@@ -616,7 +615,6 @@ useEffect(() => {
             organizationId,
             organization.leadStatuses
           )
-          console.log(`✅ Lead statuses saved for organization: ${organization.name}`)
         }
       } catch (statusError) {
         console.error('❌ Lead statuses save failed but organization creation succeeded:', statusError)
@@ -2247,5 +2245,4 @@ function PlannedUsersEditor({
     </div>
   )
 }
-
 

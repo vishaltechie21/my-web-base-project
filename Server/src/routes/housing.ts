@@ -15,7 +15,6 @@ router.post('/sync', async (req, res) => {
     try {
         const { organizationId } = req.body;
 
-        console.log('🔄 Manual Housing.com sync triggered', organizationId ? `for organization: ${organizationId}` : 'for all organizations');
 
         const result = await housingSyncService.syncLeads(organizationId);
 
@@ -58,7 +57,6 @@ router.post('/apply-rule', async (req, res) => {
             });
         }
 
-        console.log(`🔄 Applying rule ${ruleId} to unassigned leads for organization ${organizationId}`);
 
         const result = await housingSyncService.applyRuleToUnassignedLeads(organizationId, ruleId);
 

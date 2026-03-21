@@ -23,7 +23,6 @@ import {
 } from '../utils/zohoFilters';
 
 
-
 interface CallManagementProps {
   organizationToken?: string;
 }
@@ -60,7 +59,6 @@ type CallLogStatsRow = {
   created_at: string;
   users?: { name?: string } | null;
 };
-
 
 
 export default function CallManagement({ organizationToken }: CallManagementProps) {
@@ -253,10 +251,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   }, [searchParams]);
 
 
-
   const loadCallDataFromDatabase = useCallback(async () => {
     try {
-      console.log('🗄️ Loading call data from database...');
 
       // Build query with filters
       let query = supabase
@@ -493,8 +489,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         throw error;
       }
 
-      console.log('✅ Database call data loaded:', data?.length || 0, 'calls');
-      console.log('📊 Total calls count:', count);
       setCallLogs(data || []);
       setTotalCallsCount(count || 0);
 
@@ -509,7 +503,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       if (agentsError) {
         console.error('❌ Agents error:', agentsError);
       } else {
-        console.log('✅ Available agents loaded:', agentsData?.length || 0);
         // Map database format to TataTeleAgent format
         const mappedAgents: TataTeleAgent[] = (agentsData || []).map(agent => ({
           agent_id: agent.id,
@@ -530,7 +523,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   const loadStatisticsData = useCallback(async () => {
     try {
-      console.log('📊 Loading statistics data (all-time calls)...');
 
       // Pre-compute manager agent filters so we can reuse across multiple count queries
       let managerAgentIds: string[] = [];
@@ -754,7 +746,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       const calls = (allCalls || []) as unknown as CallLogStatsRow[];
 
-      console.log('📊 All-time statistics data loaded:', calls.length, 'calls');
 
       // Calculate calls by day
       const callsByDay: { [key: string]: number } = {};
@@ -794,7 +785,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         callsByAgent
       };
 
-      console.log('📈 All-time statistics calculated (with role-based filtering):', newStats);
       setStats(newStats);
 
     } catch (error) {
@@ -805,10 +795,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   const loadCallData = useCallback(async () => {
     try {
-      console.log('🚀 Starting to load call data with token:', orgToken);
-      console.log('🔍 Filters applied:', filters);
-      console.log('📊 Call limit:', callLimit);
-      console.log('📱 Platform Tab:', activePlatformTab);
 
       // Only show full-page loader on initial load, not on filter changes
       if (!initialLoadDone.current) {
@@ -835,24 +821,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   }, [filters, callLimit, orgToken, loadCallDataFromDatabase, loadStatisticsData, activePlatformTab]);
 
   useEffect(() => {
-    console.log('🔍 CallManagement Debug:', {
-      orgToken,
-      user,
-      hasOrgToken: !!orgToken,
-      userRole: user?.role,
-      profileLoading,
-      authLoading,
-      isAuthenticated,
-      localStorage: localStorage.getItem('user_session')
-    });
 
     if (authLoading || profileLoading) {
-      console.log('⏳ Auth or profile still loading...');
       return;
     }
 
     if (!isAuthenticated) {
-      console.log('❌ User not authenticated, redirecting to login');
       navigate('/login');
       return;
     }
@@ -860,7 +834,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     if (orgToken) {
       loadCallData();
     } else {
-      console.log('❌ No organization token found');
       setError('Organization token not found. Please contact your administrator.');
       setLoading(false);
     }
@@ -1230,7 +1203,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       navigate(`/calls/${call.id}`);
     }
   };
-
 
 
   const handleAddReview = (call: TataTeleCallLog) => {

@@ -78,8 +78,6 @@ export default function DealSourceStats({
 
         // Debug: Show categorization details in console
         DealSourceStatsService.debugDealCategorization()
-        console.log('📊 Raw stats before categorization:', response.stats)
-        console.log('📊 Categorized stats:', categorizedStats)
 
         setStats(categorizedStats)
       } catch (err) {

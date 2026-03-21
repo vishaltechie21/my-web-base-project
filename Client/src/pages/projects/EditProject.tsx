@@ -441,7 +441,6 @@ export default function EditProject() {
   }
 
 
-
   /**
    * Validate block totals in real-time
    */
@@ -888,7 +887,6 @@ export default function EditProject() {
                 )
 
                 if (assignedCount > 0) {
-                  console.log(`Automatically assigned ${assignedCount} units to block "${createdBlock.name}"`)
                 }
               } catch (assignError) {
                 // Log but don't fail block creation if auto-assignment fails

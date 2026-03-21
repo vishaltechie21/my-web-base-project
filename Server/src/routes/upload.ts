@@ -20,7 +20,6 @@ router.post('/', (req, res) => {
                 return res.status(400).json({ error: 'No file uploaded' });
             }
 
-            console.log('✅ [Upload] File uploaded successfully to Cloudinary:', req.file.path);
 
             return res.json({
                 message: 'File uploaded successfully',

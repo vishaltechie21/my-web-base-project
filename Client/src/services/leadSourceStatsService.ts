@@ -338,38 +338,8 @@ export class LeadSourceStatsService {
    * Debug function to show which leads fall into each category
    */
   static debugLeadCategorization(_organizationId?: string): void {
-    console.log('🔍 DEBUG: Lead Source Categorization Analysis')
-    console.log('==========================================')
 
     // This would need to be called from the component to show actual data
-    console.log('📊 Categories and their matching criteria:')
-    console.log('• Website: ad_platform === "website"')
-    console.log('• Google: lead_source contains "google" or "ads"')
-    console.log('• Meta: lead_source contains "facebook" or "meta"')
-    console.log('• Manual: lead_source contains "manual", "cold call", "external referral", or "web research"')
-    console.log('• Import Lead: lead_source contains "import", "upload", "excel", or "csv"')
-    console.log('• Tata Tele: lead_source contains "inbound" or "ivr"')
-    console.log('• CallerDesk: lead_source or description contains "callerdesk"')
-    console.log('• Other: All sources that don\'t match the above categories')
-    console.log('')
-    console.log('📝 Common lead sources that fall into "Other":')
-    console.log('• Advertisement')
-    console.log('• Cold Call')
-    console.log('• Employee Referral')
-    console.log('• External Referral')
-    console.log('• Online Store')
-    console.log('• Partner')
-    console.log('• Public Relations')
-    console.log('• Sales Email Alias')
-    console.log('• Seminar Partner')
-    console.log('• Internal Seminar')
-    console.log('• Trade Show')
-    console.log('• Web Download')
-    console.log('• Twitter')
-    console.log('• LinkedIn Ads')
-    console.log('• X Ads')
-    console.log('• Excel Import')
-    console.log('• Any custom lead sources not matching the patterns above')
   }
 
   /**

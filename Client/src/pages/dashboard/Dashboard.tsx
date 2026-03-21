@@ -74,15 +74,12 @@ export default function Dashboard() {
     if (!user || user.role !== 'manager') return
 
     try {
-      console.log('Loading manager data for user:', user.id, user.role)
       const managerService = new ManagerService(user)
       const [teamMembers, performanceMetrics] = await Promise.all([
         managerService.getTeamMembers(),
         managerService.getTeamPerformanceMetrics()
       ])
 
-      console.log('Manager team members loaded:', teamMembers)
-      console.log('Performance metrics loaded:', performanceMetrics)
       // Map ManagerTeamMember to TeamMemberWithPerformance
       const mappedMembers: TeamMemberWithPerformance[] = teamMembers.map(member => ({
         id: member.id,
@@ -458,7 +455,6 @@ export default function Dashboard() {
           )}
         </div>
       )}
-
 
 
       {/* Lead Source Statistics - Only for Organization role - Commented Out */}

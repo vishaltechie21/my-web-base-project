@@ -590,9 +590,6 @@ export class QuotationExpiryService {
         alreadyReleasedUnits
       );
 
-      console.log(
-        `Quotation expired for lead ${leadId}: Released ${releasedUnits.length} unit(s), Failed: ${failedUnits.length}`
-      );
 
       return { processed: true, releasedUnits };
     } catch (error) {
@@ -721,7 +718,6 @@ export class QuotationExpiryService {
       }
 
       if (results.length > 0) {
-        console.log(`Processed ${results.length} expired quotation(s)`);
       }
 
       return results;
@@ -736,17 +732,12 @@ export class QuotationExpiryService {
    */
   static startScheduledCheck(): void {
     if (this.isRunning) {
-      console.log('⚠️  Quotation expiry check is already running!');
       return;
     }
 
-    console.log('\n🚀 STARTING QUOTATION EXPIRY SCHEDULED CHECK');
-    console.log('⏰ Schedule: Every hour at minute 0');
-    console.log('🔄 Status: ACTIVE\n');
 
     // Schedule job to run every hour at minute 0 (e.g., 1:00, 2:00, 3:00)
     this.cronJob = schedule('0 * * * *', async () => {
-      console.log(`[${new Date().toISOString()}] Running scheduled quotation expiry check...`);
       await this.checkAllExpiredQuotations();
     }, {
       scheduled: true,
@@ -756,7 +747,6 @@ export class QuotationExpiryService {
     this.isRunning = true;
 
     // Run immediately once on startup
-    console.log('🔄 Running initial quotation expiry check...');
     void this.checkAllExpiredQuotations();
   }
 
@@ -765,7 +755,6 @@ export class QuotationExpiryService {
    */
   static stopScheduledCheck(): void {
     if (!this.isRunning) {
-      console.log('⚠️  No quotation expiry check is running!');
       return;
     }
 
@@ -775,7 +764,6 @@ export class QuotationExpiryService {
     }
 
     this.isRunning = false;
-    console.log('✅ Quotation expiry check stopped');
   }
 
   /**

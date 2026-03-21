@@ -788,14 +788,12 @@ export default function LeadProfile() {
                 timestamp: string;
             }>
 
-            console.log('📞 [LeadProfile] Received callCompleted event:', customEvent.detail)
 
             const currentLead = leadRef.current
 
             // Only process if it's for the current lead
             if (customEvent.detail.leadId === id && currentLead) {
                 const hangupCause = customEvent.detail.hangupCause;
-                console.log(`✅ [LeadProfile] Call completed for current lead. Cause: "${hangupCause || 'N/A'}"`)
 
                 const callDetails = {
                     call_status: customEvent.detail.callStatus,
@@ -809,18 +807,15 @@ export default function LeadProfile() {
                 const isAnswered = hangupCause && (hangupCause.startsWith('ANSWER') || hangupCause === 'Completed');
 
                 if (!isAnswered) {
-                    console.log(`ℹ️ [LeadProfile] Skipping popup. Hangup cause "${hangupCause}" is not a recognized answer status.`);
                     return;
                 }
 
                 // Check lead status and show appropriate modal
                 // Normalize status for comparison
                 const currentStatusNormalized = (currentLead.status || '').trim().toLowerCase();
-                console.log(`[LeadProfile] Checking status: "${currentLead.status}" (normalized: "${currentStatusNormalized}")`);
 
                 if (currentStatusNormalized === 'not contacted' || currentStatusNormalized === 'new' || currentStatusNormalized === 'uncontacted') {
                     // Also trigger on webhook completion as a fail-safe
-                    console.log('✅ [LeadProfile] Lead status is "Not Contacted", showing status change modal via webhook')
 
                     setPendingStatusChange({
                         oldStatus: currentLead.status || 'Not Contacted',
@@ -830,7 +825,6 @@ export default function LeadProfile() {
                     setShowStatusChangeModal(true)
                 } else if (currentStatusNormalized === 'attempted to contact') {
                     // Show status change modal for Attempted to Contact -> Contacted
-                    console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing status change modal`)
 
                     setPendingStatusChange({
                         oldStatus: currentLead.status || '',
@@ -839,19 +833,15 @@ export default function LeadProfile() {
                     })
 
                     setShowStatusChangeModal(true)
-                    console.log('✅ [LeadProfile] Status change modal opened for call completion')
 
                 } else if (currentStatusNormalized === 'contacted' || currentStatusNormalized === 'follow up') {
                     // Lead is already "Contacted" or "Follow Up", show generic description modal
-                    console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing call description modal`)
 
                     setCallDescriptionDetails(callDetails)
                     setShowCallDescriptionModal(true)
-                    console.log('✅ [LeadProfile] Call description modal opened')
 
                 } else {
                     // For any other status, don't show popup
-                    console.log(`ℹ️ [LeadProfile] Lead status is "${currentLead.status}", not showing any modal`)
                 }
             }
         }
@@ -866,7 +856,6 @@ export default function LeadProfile() {
     useEffect(() => {
         const handleTimelineEventCreated = (event: Event) => {
             const detail = (event as CustomEvent).detail;
-            console.log('📅 [LeadProfile] Timeline event created:', detail);
 
             if (detail.leadId !== id) return;
 
@@ -878,7 +867,6 @@ export default function LeadProfile() {
 
                 // If lead is already Contacted or Follow Up, show description modal immediately so agent can type notes
                 if (currentLead && isContactedOrFollowUp) {
-                    console.log(`✅ [LeadProfile] New call started for "${currentLead.status}" lead. Opening description modal.`);
                     // We don't have call details yet (duration etc), but we can open the modal for notes.
                     setCallDescriptionDetails({
                         call_status: 'Initiated',
@@ -2869,7 +2857,6 @@ export default function LeadProfile() {
 
                 // Ignore task error if table doesn't have lead_id or other issue, as call_logs is the primary blocker reported
                 if (tasksError) {
-                    console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
                 }
 
                 // 4. Finally delete the lead

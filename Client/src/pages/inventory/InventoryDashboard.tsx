@@ -44,7 +44,6 @@ export default function InventoryDashboard() {
 
         // Listen for socket-triggered inventory updates
         const handleInventoryUpdate = () => {
-            console.log('🔄 Inventory updated elsewhere, refreshing dashboard...');
             loadData();
         };
 

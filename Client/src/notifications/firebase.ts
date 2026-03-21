@@ -46,7 +46,6 @@ async function ensureMessagingInitialized(): Promise<void> {
     messaging = getMessaging(app);
 
     onMessage(messaging, (payload) => {
-      console.log("📱 Foreground message received:", payload);
       // You can show in-app notifications here
     });
   } catch (error) {
@@ -58,7 +57,6 @@ async function ensureMessagingInitialized(): Promise<void> {
 
 export async function requestNotificationPermission(userId: string) {
   try {
-    console.log("🔧 Starting notification permission request for:", userId);
 
     await ensureMessagingInitialized();
 
@@ -73,7 +71,6 @@ export async function requestNotificationPermission(userId: string) {
       return null;
     }
 
-    console.log("🔧 Firebase messaging is supported");
 
     if ("serviceWorker" in navigator) {
       const registration = await navigator.serviceWorker.getRegistration(
@@ -83,29 +80,20 @@ export async function requestNotificationPermission(userId: string) {
         console.error("❌ Service worker not registered");
         return null;
       }
-      console.log("🔧 Service worker registered:", registration.scope);
     }
 
     const permission = await Notification.requestPermission();
-    console.log("🔧 Permission result:", permission);
 
     if (permission === "granted") {
-      console.log("🔧 Requesting FCM token...");
 
       const token = await getToken(messaging, {
         vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY || import.meta.env.VITE_VAPID_KEY,
       });
 
-      console.log(
-        "🔧 FCM Token received:",
-        token ? `${token.substring(0, 20)}...` : "null",
-      );
 
       if (token) {
-        console.log("🔧 Saving token to database...");
         const result = await saveTokenToDatabase(userId, token);
         if (result.success) {
-          console.log("✅ FCM token saved successfully 👉 " + token);
           return token;
         }
         console.error("❌ Failed to save FCM token:", result.error);
@@ -113,7 +101,6 @@ export async function requestNotificationPermission(userId: string) {
         console.error("❌ No FCM token received");
       }
     } else {
-      console.warn("❌ Notification permission denied");
     }
   } catch (error) {
     console.error("❌ Error in notification permission:", error);
@@ -126,7 +113,6 @@ export async function requestNotificationPermission(userId: string) {
 
 async function saveTokenToDatabase(userId: string, token: string) {
   try {
-    console.log("🔧 Attempting to save token for user:", userId);
 
     // Store FCM token directly in users table (using existing fcm_token column)
     const { data, error } = await supabase
@@ -146,7 +132,6 @@ async function saveTokenToDatabase(userId: string, token: string) {
       return { success: false, error };
     }
 
-    console.log("✅ Token saved to users table successfully:", data);
     return { success: true, data };
   } catch (err) {
     console.error("❌ Exception saving token:", err);

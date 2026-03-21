@@ -208,7 +208,6 @@ export default function Leaves() {
                   }
                 } else {
                   // Initialization failed, but don't block
-                  console.warn('Failed to initialize leave balances:', initResponse.message)
                   setLeaveBalances([])
                 }
               } else {

@@ -13,10 +13,6 @@ export class FacebookLeadAdsController {
         return;
       }
 
-      console.log('🔄 Backend: Processing Facebook Lead Ads fetch request...');
-      console.log('📊 Account ID:', accountId);
-      console.log('📅 Date range:', startDate || 'default', 'to', endDate || 'default');
-      console.log('👤 User ID:', userId || 'Not provided');
 
       // 1. Identify organization
       let organizationId = null;
@@ -36,7 +32,6 @@ export class FacebookLeadAdsController {
       const metaAdsAPI = new MetaAdsAPI();
       const fetchedLeads = await metaAdsAPI.getLeads(accessToken, accountId, startDate, endDate);
 
-      console.log('✅ Backend: Successfully fetched', fetchedLeads.length, 'Facebook leads');
 
       // 3. Process and save leads
       let savedCount = 0;
@@ -87,7 +82,6 @@ export class FacebookLeadAdsController {
                 .maybeSingle();
 
               if (existingLead) {
-                console.log(`⚠️ Lead ${lead.leadId} already exists (by ad_lead_id), skipping duplicate`);
                 duplicateCount++;
                 continue;
               }
@@ -165,8 +159,6 @@ export class FacebookLeadAdsController {
         return;
       }
 
-      console.log('🔄 Backend: Processing Facebook Lead Forms fetch request...');
-      console.log('📊 Account ID:', accountId);
 
       // Use MetaAdsAPI directly
       const metaAdsAPI = new MetaAdsAPI();
@@ -174,7 +166,6 @@ export class FacebookLeadAdsController {
       // Fetch lead forms from Facebook Graph API
       const leadForms = await metaAdsAPI.getLeadForms(accessToken, accountId);
 
-      console.log('✅ Backend: Successfully fetched', leadForms.length, 'lead forms');
       res.json({
         success: true,
         leadForms: leadForms,
@@ -198,8 +189,6 @@ export class FacebookLeadAdsController {
         return;
       }
 
-      console.log('🔄 Backend: Processing Active Forms in Campaigns fetch request...');
-      console.log('📊 Account ID:', accountId);
 
       // Use MetaAdsAPI directly
       const metaAdsAPI = new MetaAdsAPI();
@@ -207,7 +196,6 @@ export class FacebookLeadAdsController {
       // Fetch active forms in campaigns from Facebook Graph API
       const activeFormsInCampaigns = await metaAdsAPI.getActiveFormsInCampaigns(accessToken, accountId);
 
-      console.log('✅ Backend: Successfully fetched', activeFormsInCampaigns.length, 'active forms in campaigns');
       res.json({
         success: true,
         activeFormsInCampaigns: activeFormsInCampaigns,

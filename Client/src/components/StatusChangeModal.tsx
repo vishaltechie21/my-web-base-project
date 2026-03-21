@@ -102,7 +102,6 @@ export default function StatusChangeModal({
 
   useEffect(() => {
     if (callDetails) {
-      console.log('📞 StatusChangeModal received callDetails:', callDetails)
       const status = callDetails.call_status?.toLowerCase()
 
       // If lead is currently "Not Contacted", DO NOT jump to "Contacted" even if answered.

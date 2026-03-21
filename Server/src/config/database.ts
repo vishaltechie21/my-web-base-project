@@ -74,11 +74,9 @@ export async function reloadSchemaCache(): Promise<void> {
     if (error && error.code !== 'PGRST204') {
       // PGRST204 means the function doesn't exist, which is expected
       // We'll try an alternative method
-      console.log('⚠️ Schema cache reload via RPC not available, using alternative method');
     } else {
       console.log('✅ Schema cache reload signal sent');
     }
   } catch {
-    console.log('ℹ️ Schema cache reload not available (this is normal for hosted Supabase)');
   }
 }

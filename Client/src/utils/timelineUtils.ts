@@ -88,7 +88,6 @@ export async function createAutoTimelineEvent(data: AutoTimelineEventData): Prom
       }
     }))
 
-    console.log('Timeline event created successfully:', eventId)
   } catch (error) {
     console.error('Error creating timeline event:', error)
   }
@@ -177,7 +176,6 @@ export async function clearTimelineEvents(leadId: string): Promise<boolean> {
     const events = await timelineService.getLeadTimelineEvents(leadId)
 
     if (!events || events.length === 0) {
-      console.log('No timeline events found for lead:', leadId)
       return true
     }
 
@@ -189,7 +187,6 @@ export async function clearTimelineEvents(leadId: string): Promise<boolean> {
     const results = await Promise.all(deletePromises)
     const successCount = results.length
 
-    console.log(`Cleared ${successCount} timeline events for lead: ${leadId}`)
     return successCount > 0
   } catch (error) {
     console.error('Error clearing timeline events:', error)
@@ -208,7 +205,6 @@ export function clearAllTimelineEventsFromStorage(): void {
     localStorage.removeItem(key)
   })
 
-  console.log(`Cleared ${timelineKeys.length} timeline event sets from localStorage`)
 }
 
 /**
@@ -302,7 +298,6 @@ export async function createLeadUpdateTimelineEvent(
     const { fields, sections } = detectChangedFields(oldData, newData)
 
     if (fields.length === 0) {
-      console.log('No fields changed, skipping timeline event')
       return
     }
 
@@ -398,7 +393,6 @@ export async function createLeadUpdateTimelineEvent(
       metadata
     })
 
-    console.log('Lead update timeline event created')
   } catch (error) {
     console.error('Error creating lead update timeline event:', error)
   }

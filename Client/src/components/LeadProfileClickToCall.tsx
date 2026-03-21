@@ -138,7 +138,6 @@ export default function LeadProfileClickToCall({
         };
 
         if (onStatusChangeInitiated && nextMap[normalizedStatus]) {
-            console.log(`🚀 [LeadProfileClickToCall] Optimistically triggering status change modal for: ${normalizedStatus} -> ${nextMap[normalizedStatus]}`);
             onStatusChangeInitiated(currentStatus || 'Not Contacted', nextMap[normalizedStatus]);
         }
 

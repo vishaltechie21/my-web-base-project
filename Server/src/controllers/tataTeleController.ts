@@ -22,15 +22,6 @@ export class TataTeleController {
       const { organizationToken } = req.params;
 
       // Enhanced logging for debugging
-      console.log('\n📞 ========== TATA TELE WEBHOOK RECEIVED ==========');
-      console.log('📅 Timestamp:', new Date().toISOString());
-      console.log('🔑 Organization Token:', organizationToken);
-      console.log('📦 Request Method:', req.method);
-      console.log('🌐 Request URL:', req.url);
-      console.log('📋 Content-Type:', req.headers['content-type']);
-      console.log('📊 Request Body Type:', typeof req.body);
-      console.log('📊 Request Body:', JSON.stringify(req.body, null, 2));
-      console.log('📊 Request Body Keys:', Object.keys(req.body || {}));
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -47,7 +38,6 @@ export class TataTeleController {
         return;
       }
 
-      console.log("🏢 Organization found:", organization.name, `(ID: ${organization.id})`);
 
       // Process the webhook payload
       const payload: TataTeleWebhookPayload = req.body;
@@ -64,12 +54,10 @@ export class TataTeleController {
       // Normalize: ensure uuid field is populated for downstream processing
       if (!payload.uuid && callIdentifier) {
         (payload as unknown as Record<string, unknown>).uuid = callIdentifier;
-        console.log('🔄 Normalized call identifier to uuid:', callIdentifier);
       }
 
       // Auto-detect direction if missing (for inbound calls)
       if (!payload.direction) {
-        console.log('⚠️ Direction field missing, attempting auto-detection...');
 
         // Check if it's an inbound call by looking for clues:
         // 1. If there's no "Dialer" or "outbound" in any field
@@ -82,23 +70,11 @@ export class TataTeleController {
 
         if (!hasDialerIndication) {
           (payload as unknown as Record<string, unknown>).direction = 'inbound';
-          console.log('✅ Auto-detected as inbound call (direction field was missing)');
         } else {
           (payload as unknown as Record<string, unknown>).direction = 'outbound';
-          console.log('✅ Auto-detected as outbound call (direction field was missing)');
         }
       }
 
-      console.log('✅ Payload validation passed');
-      console.log('📞 Call Direction:', payload.direction);
-      console.log('🆔 Call Identifier (uuid/call_id/ref_id):', callIdentifier);
-      console.log('📞 Caller Number:', payload.caller_id_number);
-      console.log('📞 Called Number:', payload.call_to_number);
-      console.log('📊 Call Status:', payload.call_status);
-      console.log('📊 Hangup Cause:', payload.hangup_cause);
-      console.log('⏱️ Duration:', payload.duration);
-      console.log('💰 Billsec:', payload.billsec);
-      console.log('🎙️ Recording URL:', payload.recording_url);
 
       // NEW: Fire real-time status updates (ringing, answered, etc.)
       await TataTeleService.emitRealtimeCallStatus(payload as unknown as Record<string, unknown>, organization.id);
@@ -106,8 +82,6 @@ export class TataTeleController {
       // Process the webhook
       await TataTeleService.processWebhook(payload, organization.id);
 
-      console.log('✅ Successfully processed Tata Tele webhook');
-      console.log('📞 ========== WEBHOOK PROCESSING COMPLETE ==========\n');
       res.status(200).json({ success: true, message: 'Webhook processed successfully' });
 
     } catch (error) {
@@ -131,14 +105,6 @@ export class TataTeleController {
         campaignName
       } = req.body;
 
-      console.log('📞 [TataTeleController] Initiating outbound call:', {
-        organizationToken: organizationToken ? '***' : 'missing',
-        leadId: leadId || 'none',
-        phoneNumber: phoneNumber ? '***' : 'missing',
-        agentId: agentId ? '***' : 'missing',
-        campaignId: campaignId || 'none',
-        campaignName: campaignName || 'none'
-      });
 
       // Validate required fields
       if (!organizationToken || !phoneNumber || !agentId) {
@@ -154,7 +120,6 @@ export class TataTeleController {
         return;
       }
 
-      console.log('✅ [TataTeleController] All required fields present, calling service...');
 
       const request: CallInitiationRequest = {
         organizationToken,
@@ -167,15 +132,8 @@ export class TataTeleController {
 
       const result: CallInitiationResponse = await TataTeleService.initiateOutboundCall(request);
 
-      console.log('📤 [TataTeleController] Service returned result:', {
-        success: result.success,
-        callId: result.callId,
-        message: result.message,
-        error: result.error
-      });
 
       if (result.success) {
-        console.log('✅ [TataTeleController] Call initiated successfully:', result.callId);
         res.status(200).json(result);
       } else {
         console.error('❌ [TataTeleController] Call initiation failed:', result.message);
@@ -201,7 +159,6 @@ export class TataTeleController {
       const { organizationToken } = req.params;
       const { limit = 50 } = req.query;
 
-      console.log('📊 Fetching call logs for organization:', organizationToken);
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -219,7 +176,6 @@ export class TataTeleController {
 
       const callLogs = await TataTeleService.getCallLogs(organization.id, Number(limit));
 
-      console.log('✅ Retrieved call logs:', callLogs.length);
       res.status(200).json({
         success: true,
         data: callLogs,
@@ -240,7 +196,6 @@ export class TataTeleController {
       const { callId } = req.params;
       const { outcome, notes } = req.body;
 
-      console.log('📝 Updating call outcome:', { callId, outcome, notes });
 
       // Validate required fields
       if (!callId || !outcome) {
@@ -264,7 +219,6 @@ export class TataTeleController {
       const success = await TataTeleService.updateCallOutcome(callId, outcome, notes);
 
       if (success) {
-        console.log('✅ Call outcome updated successfully');
         res.status(200).json({
           success: true,
           message: 'Call outcome updated successfully'
@@ -290,7 +244,6 @@ export class TataTeleController {
     try {
       const { organizationToken } = req.params;
 
-      console.log('👥 Fetching available agents for organization:', organizationToken);
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -307,11 +260,9 @@ export class TataTeleController {
         return;
       }
 
-      console.log(`✅ [TataTeleController] Found organization: ${organization.name} (${organization.id})`);
 
       const availableAgents = await TataTeleService.getAvailableAgents(organization.id);
 
-      console.log('✅ Retrieved available agents:', availableAgents.length);
       res.status(200).json({
         success: true,
         data: availableAgents,
@@ -332,7 +283,6 @@ export class TataTeleController {
       const { organizationToken } = req.params;
       const { agentId, isAvailable } = req.body;
 
-      console.log('🔄 Updating agent availability:', { organizationToken, agentId, isAvailable });
 
       // Validate required fields
       if (!organizationToken || !agentId || typeof isAvailable !== 'boolean') {
@@ -378,7 +328,6 @@ export class TataTeleController {
         return;
       }
 
-      console.log('✅ Agent availability updated successfully');
       res.status(200).json({
         success: true,
         message: 'Agent availability updated successfully'
@@ -398,7 +347,6 @@ export class TataTeleController {
       const { organizationToken } = req.params;
       const { incomingNumber, callerNumber } = req.body;
 
-      console.log('🔄 Handling call routing request:', { organizationToken, incomingNumber, callerNumber });
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -421,7 +369,6 @@ export class TataTeleController {
         callerNumber: callerNumber || ''
       };
 
-      console.log('📞 Routing request details:', routingRequest);
 
       // Generate call ID for routing
       const callId = `tt_inbound_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -439,10 +386,8 @@ export class TataTeleController {
       };
 
       if (routingResponse.success) {
-        console.log('✅ Call routed successfully to agent:', routingResponse.agentName);
         res.status(200).json(routingResponse);
       } else {
-        console.log('⚠️ No available agents, routing to voicemail');
         res.status(200).json(routingResponse);
       }
 
@@ -457,8 +402,6 @@ export class TataTeleController {
    */
   static async testWebhook(req: Request, res: Response): Promise<void> {
     try {
-      console.log('🧪 Testing Tata Tele webhook endpoint');
-      console.log('📊 Request body:', JSON.stringify(req.body, null, 2));
 
       res.status(200).json({
         success: true,
@@ -474,7 +417,6 @@ export class TataTeleController {
 
   static async testConnection(req: Request, res: Response): Promise<void> {
     try {
-      console.log('🔍 Received test connection request body:', JSON.stringify(req.body, null, 2));
       const { organizationToken, apiKey, apiSecret, accountId, phoneNumber } = req.body;
 
       if (!organizationToken || !apiKey || !apiSecret || !accountId || !phoneNumber) {

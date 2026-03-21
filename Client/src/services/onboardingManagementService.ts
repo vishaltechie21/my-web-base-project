@@ -1119,7 +1119,6 @@ export class OnboardingManagementService {
 
       if (error) {
         // If table doesn't exist or other error, return false
-        console.warn(`Error checking ${type} checklist:`, error)
         return false
       }
 

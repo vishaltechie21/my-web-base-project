@@ -131,7 +131,6 @@ export default function PlatformConfigModal({
   }, [isOpen, platform, platformName, profile]);
 
 
-
   const handleEscape = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       onClose();
@@ -436,7 +435,6 @@ export default function PlatformConfigModal({
         })
           .then(res => res.json())
           .then(data => {
-            console.log('Retroactive assignment triggered:', data);
           })
           .catch(err => {
             console.error('Error triggering retroactive assignment:', err);

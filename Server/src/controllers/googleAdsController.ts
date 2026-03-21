@@ -14,8 +14,6 @@ export class GoogleAdsController {
         return;
       }
 
-      console.log('🔄 Backend: Processing Google Ads account fetch request...');
-      console.log('👤 User ID:', userId);
 
       // Fetch Google Ads accounts
       const accounts = await GoogleAdsAPI.getAccounts(accessToken);
@@ -25,13 +23,11 @@ export class GoogleAdsController {
         return;
       }
 
-      console.log(`📊 Backend: Found ${accounts.length} account(s)`);
 
       // If only one account, auto-select it
       // If multiple accounts, return all for user selection
       if (accounts.length === 1) {
         const selectedAccount = accounts[0]!;
-        console.log('📊 Backend: Auto-selecting single account:', selectedAccount);
 
         // Check if account already exists
         const { data: existingAccount } = await supabase
@@ -44,7 +40,6 @@ export class GoogleAdsController {
 
         if (existingAccount) {
           // Account already exists, update it
-          console.log('📊 Backend: Account already exists, updating existing record');
           const { error: updateError } = await supabase
             .from('ad_accounts')
             .update({
@@ -102,7 +97,6 @@ export class GoogleAdsController {
           }
         }
 
-        console.log('✅ Backend: Successfully updated account in database');
         res.json({ 
           success: true, 
           account: selectedAccount,
@@ -120,7 +114,6 @@ export class GoogleAdsController {
             return;
           }
 
-          console.log('📊 Backend: User selected account:', selectedAccount);
 
           // Check if account already exists
           const { data: existingAccount } = await supabase
@@ -133,7 +126,6 @@ export class GoogleAdsController {
 
           if (existingAccount) {
             // Account already exists, update it
-            console.log('📊 Backend: Account already exists, updating existing record');
             const { error: updateError } = await supabase
               .from('ad_accounts')
               .update({
@@ -191,7 +183,6 @@ export class GoogleAdsController {
             }
           }
 
-          console.log('✅ Backend: Successfully updated selected account in database');
           res.json({ 
             success: true, 
             account: selectedAccount,
@@ -199,7 +190,6 @@ export class GoogleAdsController {
           });
         } else {
           // Return all accounts for user selection
-          console.log('📊 Backend: Multiple accounts found, returning all for user selection');
           res.json({ 
             success: true, 
             accounts: accounts,
@@ -225,14 +215,10 @@ export class GoogleAdsController {
         return;
       }
 
-      console.log('🔄 Backend: Processing Google Ads leads fetch request...');
-      console.log('📊 Customer ID:', customerId);
-      console.log('📅 Date range:', startDate || 'default', 'to', endDate || 'default');
 
       // Fetch leads from Google Ads API
       const leads = await GoogleAdsAPI.getLeads(accessToken, customerId, startDate, endDate);
 
-      console.log('✅ Backend: Successfully fetched', leads.length, 'leads');
       res.json({ 
         success: true, 
         leads: leads,

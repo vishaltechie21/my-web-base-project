@@ -406,7 +406,6 @@ export const validateImportData = async (
       }
 
 
-
       // Validate Dimension Unit (must be "ft")
       if (!dimensionUnitStr) {
         const msg = `Row ${rowNum}: Dimension Unit is required when Plot Size is provided for unit "${unitNumber}".`
@@ -871,7 +870,6 @@ export const executeImport = async (
       for (const blockId of createdBlockIds) {
         const successCountForBlock = blockUnitSuccessCounts.get(blockId) || 0
         if (successCountForBlock === 0) {
-          console.log(`Cleaning up empty block ${blockId} because no units were successfully imported.`)
           try {
             await ProjectService.deleteBlock(blockId, userProfile)
           } catch (cleanupError) {

@@ -77,8 +77,6 @@ export default function LeadSourceStats({
 
         // Debug: Show categorization details in console
         LeadSourceStatsService.debugLeadCategorization(organizationId)
-        console.log('📊 Raw stats before categorization:', response.stats)
-        console.log('📊 Categorized stats:', categorizedStats)
 
         const filteredCategorizedStats = categorizedStats.filter(s => s.source.toLowerCase() !== 'tata tele')
         setStats(filteredCategorizedStats)

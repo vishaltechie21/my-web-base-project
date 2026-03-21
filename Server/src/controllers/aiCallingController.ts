@@ -102,7 +102,6 @@ export const aiCallingController = {
     const bodyKeys = req.body && typeof req.body === 'object' ? Object.keys(req.body).sort().join(', ') : 'none';
     const speechLen = req.body?.SpeechResult != null ? String(req.body.SpeechResult).length : -1;
     const unstableLen = req.body?.UnstableSpeechResult != null ? String(req.body.UnstableSpeechResult).length : -1;
-    console.log('📞 [AI Gather] INCOMING: Content-Type=', contentType, '| body keys=', bodyKeys, '| SpeechResult length=', speechLen, '| UnstableSpeechResult length=', unstableLen);
     try {
       const twiml = await aiCallingService.handleGather(req.body);
       res.type('text/xml');

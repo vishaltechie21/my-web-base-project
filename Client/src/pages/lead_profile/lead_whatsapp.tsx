@@ -136,10 +136,8 @@ export default function LeadWhatsapp() {
         const socket = metaSocket.connect();
         if (!socket) return;
 
-        console.log('🔌 Subscribing to WhatsApp real-time updates');
 
         const handleReceivedMessage = (data: SocketMessageData) => {
-            console.log('⚡ Received real-time WhatsApp message:', data);
 
             // Check if this message belongs to the current chat
             const decodedPhone = phoneNumber ? decodeURIComponent(phoneNumber) : '';
@@ -166,7 +164,6 @@ export default function LeadWhatsapp() {
         };
 
         const handleStatusUpdate = (data: unknown) => {
-            console.log('📊 WhatsApp status update:', data);
             // Optionally update message status (read/delivered icons)
         };
 

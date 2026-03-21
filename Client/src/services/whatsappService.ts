@@ -100,7 +100,6 @@ export const whatsappService = {
     async getWorkflows() {
         const orgId = getOrganizationId();
         if (!orgId) {
-            console.warn('No organization ID found for fetching workflows');
             return [];
         }
 

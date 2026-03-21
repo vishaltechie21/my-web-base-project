@@ -58,7 +58,6 @@ export default function ProjectDetail() {
   const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
 
 
-
   // Unit distribution modal state (for manual distribution)
   const [showDistributionModal, setShowDistributionModal] = useState(false)
 
@@ -330,7 +329,6 @@ export default function ProjectDetail() {
       // Only refresh if it's for same project
       const customEvent = event as CustomEvent<{ projectId: string }>
       if (customEvent.detail?.projectId === id) {
-        console.log('🔄 Project inventory updated elsewhere, refreshing view...');
         void fetchProject();
       }
     };
@@ -364,7 +362,6 @@ export default function ProjectDetail() {
 
     // If filters hide this unit, log and treat as edit instead of create
     if (!filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) && plot) {
-      console.warn('Selected cell contains an existing unit hidden by current filters. Opening unit for editing instead of create.', { gridRow, gridCol, plot_number: plot.plot_number })
     }
 
     // Determine blockId:
@@ -676,7 +673,6 @@ export default function ProjectDetail() {
     document.body.appendChild(fileInput)
     fileInput.click()
   }, [project, profile, fetchProject, handleDownloadSampleTemplate, navigate])
-
 
 
   /**

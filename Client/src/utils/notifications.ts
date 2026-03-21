@@ -118,7 +118,6 @@ export async function notifyLeadAssignment(assignmentData: LeadAssignmentData): 
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Lead assignment notification sent to ${assignmentData.assignedToUserName}`)
   } catch (error) {
     console.error('❌ Failed to send lead assignment notification:', error)
     // Don't throw error to avoid breaking the lead assignment flow
@@ -154,7 +153,6 @@ export async function notifyOrganizationLeadAssignment(assignmentData: LeadAssig
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Organization notification sent for lead assignment to ${assignmentData.assignedToUserName}`)
   } catch (error) {
     console.error('❌ Failed to send organization lead assignment notification:', error)
     // Don't throw error to avoid breaking the lead assignment flow
@@ -196,7 +194,6 @@ export async function notifyBulkAssignment(data: BulkAssignmentData): Promise<vo
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Bulk assignment notification sent to ${data.userName}`)
   } catch (error) {
     console.error('❌ Failed to send bulk assignment notification:', error)
   }
@@ -235,7 +232,6 @@ export async function notifyNewLeadToOrganization(leadData: NewLeadData): Promis
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ New lead notification sent to organization: ${leadData.organizationName || leadData.organizationId}`)
   } catch (error) {
     console.error('❌ Failed to send new lead notification:', error)
     // Don't throw error to avoid breaking the lead creation flow
@@ -264,7 +260,6 @@ export async function notifyBulkLeadImport(importData: BulkImportData): Promise<
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Bulk import notification sent to organization: ${importData.organizationName}`)
   } catch (error) {
     console.error('❌ Failed to send bulk import notification:', error)
     // Don't throw error to avoid breaking the import flow
@@ -294,7 +289,6 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncData): Pr
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Ad platform sync notification sent to organization: ${syncData.organizationName}`)
   } catch (error) {
     console.error('❌ Failed to send ad platform sync notification:', error)
     // Don't throw error to avoid breaking the sync flow
@@ -334,7 +328,6 @@ export async function notifyUserCreation(userData: UserCreationData): Promise<vo
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ User creation notification sent to organization: ${userData.organizationName || userData.organizationId}`)
   } catch (error) {
     console.error('❌ Failed to send user creation notification:', error)
     // Don't throw error to avoid breaking the user creation flow
@@ -370,7 +363,6 @@ export async function notifyUserApproval(approvalData: UserApprovalData): Promis
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ User approval notification sent to organization: ${approvalData.organizationName || approvalData.organizationId}`)
   } catch (error) {
     console.error('❌ Failed to send user approval notification:', error)
     // Don't throw error to avoid breaking the user approval flow
@@ -401,7 +393,6 @@ export async function notifyNewUserWelcome(userData: UserCreationData): Promise<
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Welcome notification sent to new user: ${userData.userName}`)
   } catch (error) {
     console.error('❌ Failed to send welcome notification:', error)
     // Don't throw error to avoid breaking the user creation flow
@@ -478,7 +469,6 @@ export async function notifyOrganizationWelcome(welcomeData: OrganizationWelcome
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Organization welcome notification sent to: ${welcomeData.organizationName}`)
   } catch (error) {
     console.error('❌ Failed to send organization welcome notification:', error)
     // Don't throw error to avoid breaking the organization creation flow

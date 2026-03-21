@@ -54,7 +54,6 @@ export class MetaOAuthController {
                 `&return_scopes=true` +
                 `&response_type=code`;
 
-            console.log(`🔗 Redirecting to Facebook OAuth: ${oauthUrl}`);
             res.redirect(oauthUrl);
         } catch (error) {
             console.error('❌ Error initiating Meta OAuth:', error);
@@ -86,7 +85,6 @@ export class MetaOAuthController {
                 return;
             }
 
-            console.log(`🔄 Exchanging code for access token... (Org: ${organizationId})`);
 
             // Exchange code for User Access Token
             const tokenResponse = await axios.get(`${MetaOAuthController.FB_BASE_URL}/${MetaOAuthController.FB_API_VERSION}/oauth/access_token`, {
@@ -99,8 +97,6 @@ export class MetaOAuthController {
             });
 
             const userAccessToken = tokenResponse.data.access_token;
-            console.log('✅ User Access Token obtained');
-            console.log('User Token Info:', JSON.stringify(tokenResponse.data));
 
             // Check debug info for the token
             try {
@@ -112,14 +108,12 @@ export class MetaOAuthController {
                 });
                 const debugData = debugResponse.data?.data || {};
                 const tokenScopes: string[] = debugData.scopes || [];
-                console.log('Token Permissions Debug:', JSON.stringify(tokenScopes));
 
                 const missingScopes = MetaOAuthController.REQUIRED_SCOPES.filter((scope) => !tokenScopes.includes(scope));
                 if (missingScopes.length > 0) {
                     console.warn('⚠️ Missing required scopes from debug_token:', JSON.stringify(missingScopes));
                 }
             } catch (_debugErr) {
-                console.log('Could not fetch debug info for token');
             }
 
             // Verify explicit granted/declined status of each permission
@@ -136,13 +130,10 @@ export class MetaOAuthController {
                     .map((entry) => entry.permission);
                 const missingFromPermissions = MetaOAuthController.REQUIRED_SCOPES.filter((scope) => !granted.includes(scope));
 
-                console.log('Permissions API (granted):', JSON.stringify(granted));
-                console.log('Permissions API (declined):', JSON.stringify(declined));
                 if (missingFromPermissions.length > 0) {
                     console.warn('⚠️ Missing required scopes from me/permissions:', JSON.stringify(missingFromPermissions));
                 }
             } catch (permissionsErr) {
-                console.log('Could not fetch me/permissions for token');
                 console.error(permissionsErr);
             }
 
@@ -154,9 +145,7 @@ export class MetaOAuthController {
                 }
             });
 
-            console.log('Raw Pages Response:', JSON.stringify(pagesResponse.data));
             const pages = Array.isArray(pagesResponse.data?.data) ? pagesResponse.data.data : [];
-            console.log(`✅ Fetched ${pages?.length || 0} pages`);
 
             if (!pages.length) {
                 const errorMessage =
@@ -194,15 +183,12 @@ export class MetaOAuthController {
                     let savedConfig;
                     if (existing) {
                         savedConfig = await MetaConfigService.updateConfig(existing.id, config);
-                        console.log(`✅ Updated config for page: ${page.name}`);
                     } else {
                         savedConfig = await MetaConfigService.createConfig(config);
-                        console.log(`✅ Created new config for page: ${page.name}`);
                     }
 
                     // Step 3: Automatically fetch and save forms for this page
                     try {
-                        console.log(`📡 Fetching active forms for ${page.name}...`);
                         const formResult = await MetaFormsService.fetchAndSaveActiveFormsFromMeta(
                             organizationId as string,
                             savedConfig.id,
@@ -210,7 +196,6 @@ export class MetaOAuthController {
                             page.access_token,
                             'facebook'
                         );
-                        console.log(`✅ Synced ${formResult.fetched} forms for ${page.name}`);
                     } catch (formError) {
                         console.error(`❌ Failed to fetch forms for ${page.name}:`, formError);
                     }
@@ -218,7 +203,6 @@ export class MetaOAuthController {
                     // Step 4: Subscribe page to webhooks for real-time lead capture
                     const subResult = await MetaFormsService.subscribePageToApp(page.id, page.access_token);
                     if (subResult.success) {
-                        console.log(`✅ Subscribed page ${page.name} to webhooks`);
                     } else {
                         console.error(`❌ Failed to subscribe page ${page.name}: ${subResult.message}`);
                     }
@@ -231,15 +215,12 @@ export class MetaOAuthController {
 
             // Step 4: Final Step - Trigger initial lead sync for all forms we just added/updated
             try {
-                console.log(`📡 Triggering initial lead sync for organization ${organizationId}...`);
                 const syncResult = await MetaFormsService.syncAllOrganizationLeads(organizationId as string);
-                console.log(`✅ Initial sync complete: ${syncResult.totalNewLeads} leads captured.`);
             } catch (syncError) {
                 console.error('❌ Failed initial lead sync:', syncError);
             }
 
             // Redirect back to frontend with success
-            console.log(`🚀 Redirecting user back to frontend: ${frontendUrl}`);
             res.redirect(`${frontendUrl}/integrations/meta-ads/callback?status=success&pages=${encodeURIComponent(JSON.stringify(savedPages))}`);
 
         } catch (error: unknown) {

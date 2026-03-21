@@ -35,11 +35,6 @@ export class AssignmentService {
   ): Promise<string | null> {
 
     try {
-      console.log('🔄 assignLeadToRule called:', {
-        leadId: lead.id,
-        organizationId,
-        ruleId: ruleId || 'none'
-      });
 
       // Get assignment method from rule if ruleId is provided
       let assignmentMethod: AssignmentMethod = 'round_robin';
@@ -72,16 +67,9 @@ export class AssignmentService {
           assignmentMethod = ruleData.assignment_method as AssignmentMethod;
         }
 
-        console.log('✅ Rule found:', {
-          ruleId,
-          ruleName,
-          assignmentMethod,
-          isActive: ruleData.is_active
-        });
       }
 
       // Get available agents
-      console.log('👥 Fetching agents...');
       const agents = ruleId
         ? await this.getRuleAgents(ruleId)
         : await this.getOrganizationAgents(organizationId);
@@ -95,7 +83,6 @@ export class AssignmentService {
         return null;
       }
 
-      console.log(`✅ Found ${agents.length} agents for assignment`);
 
       // Route to appropriate assignment algorithm
       let assignedAgentId: string | null = null;
@@ -113,19 +100,11 @@ export class AssignmentService {
           assignedAgentId = await this.assignLocationBased(agents, lead, ruleId);
           break;
         default:
-          console.warn(`⚠️ Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
           assignedAgentId = await this.assignRoundRobin(agents, ruleId);
       }
 
       if (assignedAgentId) {
         const assignedAgent = agents.find(a => a.agent_id === assignedAgentId);
-        console.log('✅ Lead assigned:', {
-          leadId: lead.id,
-          agentId: assignedAgentId,
-          agentName: assignedAgent?.name || 'Unknown',
-          method: assignmentMethod,
-          ruleName: ruleName || 'none'
-        });
       } else {
         console.error('❌ Assignment algorithm returned null');
       }
@@ -212,7 +191,6 @@ export class AssignmentService {
         return null;
       }
 
-      console.log(`🔄 Round Robin: Assigned to ${selectedAgent.name} (Order: ${newOrder})`);
       return selectedAgent.agent_id;
     } catch (error) {
       console.error('Error in assignRoundRobin:', error);
@@ -223,10 +201,8 @@ export class AssignmentService {
   // Load-Based Assignment
   private static async assignLoadBased(agents: AgentWithLoad[], ruleId?: string): Promise<string | null> {
     try {
-      console.log('⚖️ Load-Based Assignment: Calculating agent loads...');
 
       if (!agents || agents.length === 0) {
-        console.log('No agents available for load-based assignment');
         return null;
       }
 
@@ -267,7 +243,6 @@ export class AssignmentService {
         return null;
       }
 
-      console.log(`⚖️ Load-Based: Assigned to ${leastLoadedAgent.name} (${leastLoadedAgent.leadCount} open leads)`);
       return leastLoadedAgent.agent_id;
     } catch (error) {
       console.error('Error in assignLoadBased:', error);
@@ -279,8 +254,6 @@ export class AssignmentService {
   // Performance-Based Assignment (PLACEHOLDER)
   private static async assignPerformanceBased(agents: AgentWithLoad[], ruleId?: string): Promise<string | null> {
     try {
-      console.log('⭐ Performance-Based Assignment: Not yet implemented');
-      console.log('🔧 Fallback to Round Robin');
 
       // TODO: Implement performance-based assignment
       // For now, fall back to Round Robin
@@ -354,19 +327,15 @@ export class AssignmentService {
   private static async assignLocationBased(agents: AgentWithLoad[], lead: Lead, ruleId?: string): Promise<string | null> {
     try {
       if (!ruleId) {
-        console.warn('⚠️ Location-based assignment is only supported for assignment rules. Fallback to Round Robin.');
         return await this.assignRoundRobin(agents, ruleId);
       }
 
-      console.log('📍 Location-Based Assignment: Checking lead location...');
 
       const leadParts = this.buildLeadLocationParts(lead);
       const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
 
-      console.log('📍 Lead Location:', leadLocationLabel || 'Unknown');
 
       if (!leadParts.city && !leadParts.street && !leadParts.state) {
-        console.warn('⚠️ Lead has no location/city. Fallback to Round Robin.');
         return await this.assignRoundRobin(agents, ruleId);
       }
 
@@ -375,10 +344,8 @@ export class AssignmentService {
         return this.locationMatches(leadParts, agentParts);
       });
 
-      console.log(`📍 Found ${matchingAgents.length} agents matching location "${leadLocationLabel}"`);
 
       if (matchingAgents.length === 0) {
-        console.warn(`⚠️ No agents found for location "${leadLocationLabel}". Skipping assignment.`);
         return null;
       }
 
@@ -412,7 +379,6 @@ export class AssignmentService {
         return null;
       }
 
-      console.log(`🔄 Location-Based: Assigned to ${selectedAgent.name} (Order: ${newOrder})`);
       return selectedAgent.agent_id;
     } catch (error) {
       console.error('Error in assignLocationBased:', error);
@@ -423,7 +389,6 @@ export class AssignmentService {
   // Get agents for a specific rule
   private static async getRuleAgents(ruleId: string): Promise<AgentWithLoad[]> {
     try {
-      console.log('🔍 getRuleAgents called for ruleId:', ruleId);
       
       const { data, error } = await supabase
         .from('assignment_rule_agents')
@@ -442,15 +407,12 @@ export class AssignmentService {
       }
 
       if (!data || data.length === 0) {
-        console.warn('⚠️ No assignment_rule_agents found for rule:', ruleId);
         return [];
       }
 
-      console.log(`📋 Found ${data.length} assignment_rule_agents entries for rule ${ruleId}`);
       
       // Debug: Log the actual structure of the first item
       if (data.length > 0) {
-        console.log('🔍 Sample data structure:', JSON.stringify(data[0], null, 2));
       }
 
       // Filter in JavaScript: only include agents with role='agent' and allowed statuses
@@ -468,7 +430,6 @@ export class AssignmentService {
           }
           
           if (!user) {
-            console.warn(`⚠️ Agent ${item.agent_id} has no user record`);
             return false;
           }
 
@@ -478,7 +439,6 @@ export class AssignmentService {
           const isValidStatus = VALID_AGENT_STATUSES.has(normalizedStatus);
           
           if (!isValidRole || !isValidStatus) {
-            console.warn(`⚠️ Agent ${item.agent_id} filtered out: role=${user.role}, status=${user.status}`);
           }
           
           return isValidRole && isValidStatus;
@@ -503,10 +463,8 @@ export class AssignmentService {
           };
         });
 
-      console.log(`✅ Filtered to ${validAgents.length} valid active agents for rule ${ruleId}`);
       
       if (validAgents.length === 0) {
-        console.warn('⚠️ No valid active agents found after filtering for rule:', ruleId);
       }
 
       return validAgents;

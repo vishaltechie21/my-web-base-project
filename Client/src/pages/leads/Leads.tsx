@@ -1464,15 +1464,6 @@ export default function Leads() {
       return
     }
 
-    console.log('Starting lead assignment:', {
-      leadId: assigningLead.id,
-      userId,
-      userName,
-      profile: profile?.role,
-      organizationId: profile?.organization_id,
-      currentUserId: profile?.id,
-      authUser: await supabase.auth.getUser()
-    })
 
     try {
       // STEP 1: Check for duplicate assignment
@@ -1533,14 +1524,6 @@ export default function Leads() {
         }
       }
 
-      console.log('User data fetched:', userData)
-
-      console.log('Updating lead with:', {
-        leadId: assigningLead.id,
-        assignedTo: userId,
-        userIdType: typeof userId,
-        userIdLength: userId?.length
-      })
 
       // Validate UUID format
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -1569,7 +1552,6 @@ export default function Leads() {
         throw error
       }
 
-      console.log('Lead updated successfully')
 
       // Update local state immediately with assigned user information
       setRows(prevRows =>
@@ -1612,7 +1594,6 @@ export default function Leads() {
         console.error('Error recording assignment timeline event:', timelineError)
       }
 
-      console.log('Local state updated, closing modal')
 
       // Close modal first for immediate feedback
       setShowAssignModal(false)
@@ -1649,7 +1630,6 @@ export default function Leads() {
     } catch (error) {
       console.error('Error assigning lead:', error)
 
-      console.log('Assignment failed, closing modal')
 
       // Close modal even on error
       setShowAssignModal(false)
@@ -1662,7 +1642,6 @@ export default function Leads() {
       })
     }
   }
-
 
 
   // Open bulk assign modal (validate selection first)
@@ -1877,7 +1856,6 @@ export default function Leads() {
           .in('lead_id', leadsToDelete)
 
         if (tasksError) {
-          console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
         }
 
         // 4. Finally delete the leads
@@ -3136,10 +3114,8 @@ export default function Leads() {
                 currentUserRole={profile?.role || 'agent'}
                 loadingUsers={loadingUsers}
                 onClose={() => {
-                  console.log('Modal close button clicked')
                   setShowAssignModal(false)
                   setAssigningLead(null)
-                  console.log('Modal closed - showAssignModal:', false, 'assigningLead:', null)
                 }}
                 onAssign={handleAssignLeadToUser}
               />
@@ -3205,11 +3181,9 @@ function AssignLeadModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    console.log('Form submitted with selectedUserId:', selectedUserId)
     if (!selectedUserId) return
 
     const selectedUser = filteredAssignableUsers.find(user => user.id === selectedUserId)
-    console.log('Selected user:', selectedUser)
     if (selectedUser?.role === 'channel_partner' && !(currentUserRole === 'administrator' || currentUserRole === 'organization')) {
       void Swal.fire({
         title: 'Not Allowed',
@@ -3221,7 +3195,6 @@ function AssignLeadModal({
       return
     }
     if (selectedUser) {
-      console.log('Calling onAssign with:', selectedUserId, selectedUser.name)
       onAssign(selectedUserId, selectedUser.name)
       // Reset the form after assignment
       setSelectedUserId('')

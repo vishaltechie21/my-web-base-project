@@ -107,11 +107,9 @@ export default function MyOrganization() {
   const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0
 
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
-    console.log('Applying filters:', filters)
     setZohoFilters(filters)
     const activeCount = filters.fieldFilters.filter(f => f.active).length
     setActiveZohoFiltersCount(activeCount)
-
 
 
   }
@@ -574,7 +572,6 @@ export default function MyOrganization() {
         throw new Error('Organization context is missing')
       }
 
-      console.log('Fetching leads for organization:', organization.id)
 
       // Fetch available leads scoped to this organization
       const { data: leadsData, error: leadsError } = await supabase
@@ -584,8 +581,6 @@ export default function MyOrganization() {
         .eq('organization_id', organization.id)
         .limit(20)
 
-      console.log('Unassigned leads:', leadsData)
-      console.log('Leads error:', leadsError)
 
       if (leadsError) throw leadsError
       setLeads(leadsData || [])
@@ -1822,7 +1817,6 @@ export default function MyOrganization() {
           )}
 
 
-
           {/* Add Manager Modal and others... */}
           {showAddManagerModal && (
             <AddManagerModal
@@ -2615,7 +2609,6 @@ function EditAgentModal({
           </div>
 
 
-
           <OrganizationPasswordReset organization={agent} />
 
           {/* Footer */}
@@ -2990,7 +2983,6 @@ function AddAgentModal({
               />
             </div>
           </div>
-
 
 
           <div className="flex items-center space-x-2">
@@ -3524,7 +3516,6 @@ function AddManagerModal({
             </div>
 
 
-
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Profile Image (Optional)
@@ -3690,7 +3681,6 @@ function AddManagerModal({
                       <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
                     )}
                   </div>
-
 
 
                   <div>

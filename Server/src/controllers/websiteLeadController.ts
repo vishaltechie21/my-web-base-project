@@ -85,8 +85,6 @@ export class WebsiteLeadController {
         "_" +
         Math.random().toString(36).substring(2, 11);
 
-      console.log("📥 Website lead payload:", req.body);
-      console.log("🏢 Organization:", organization.name);
 
       // Check for duplicate leads before inserting
       const duplicateCheckData = {
@@ -99,7 +97,6 @@ export class WebsiteLeadController {
       const duplicateValidation = await LeadValidator.validateLeadCreation(duplicateCheckData, 'reject');
       
       if (!duplicateValidation.isValid) {
-        console.log("🚫 Duplicate lead detected:", duplicateValidation.reason);
         res.status(409).json({ 
           error: 'Duplicate lead detected',
           message: duplicateValidation.reason,
@@ -109,20 +106,16 @@ export class WebsiteLeadController {
         return;
       }
 
-      console.log("✅ No duplicate found, proceeding with lead creation");
 
       // Fetch website configuration to get rule_id if web_page is provided
       let websiteRuleId: string | null = null;
       
       if (!web_page) {
-        console.log("ℹ️ No web_page provided, skipping website rule assignment");
       } else {
-        console.log("🔍 Looking for website configuration with web_page:", web_page);
         
         try {
           // Normalize the incoming web_page URL
           const normalizedReceivedUrl = normalizeUrl(web_page);
-          console.log("   Normalized received URL:", normalizedReceivedUrl);
           
           // Get all active websites for this organization
           const { data: allWebsites, error: websitesError } = await supabase
@@ -134,37 +127,24 @@ export class WebsiteLeadController {
           if (websitesError) {
             console.error("❌ Error fetching website configurations:", websitesError);
           } else if (allWebsites && allWebsites.length > 0) {
-            console.log("📋 Available website configurations:", allWebsites.map(w => w.website_url));
             
             // Try to find a match using URL normalization
             const matchingWebsite = allWebsites.find(website => {
               const normalizedConfiguredUrl = normalizeUrl(website.website_url);
-              console.log(`   Comparing: "${normalizedReceivedUrl}" with "${normalizedConfiguredUrl}"`);
               
               // Check if URLs match using normalization
               return urlsMatch(website.website_url, web_page);
             });
 
             if (matchingWebsite) {
-              console.log("✅ Found URL match:", {
-                received: web_page,
-                configured: matchingWebsite.website_url,
-                website_name: matchingWebsite.website_name
-              });
               
               if (matchingWebsite.rule_id) {
                 websiteRuleId = matchingWebsite.rule_id;
-                console.log("📋 Found website configuration with rule_id:", websiteRuleId);
               } else {
-                console.log("⚠️ Website found but has no rule_id configured");
               }
             } else {
-              console.log("❌ No URL match found after checking all websites");
-              console.log("   Received URL:", web_page);
-              console.log("   Available URLs:", allWebsites.map(w => w.website_url));
             }
           } else {
-            console.log("⚠️ No website configurations found for this organization");
           }
         } catch (err) {
           console.error("❌ Error looking up website configuration:", err);
@@ -252,7 +232,6 @@ export class WebsiteLeadController {
       // Assign lead to rule if website configuration was found
       let assignedUserId: string | null = null;
       if (websiteRuleId && data) {
-        console.log("🎯 Attempting to assign lead to rule:", websiteRuleId);
         try {
           assignedUserId = await AssignmentService.assignLeadToRule(
             data,
@@ -261,7 +240,6 @@ export class WebsiteLeadController {
           );
           
           if (assignedUserId) {
-            console.log("✅ Assignment service returned user ID:", assignedUserId);
             
             // Update the lead with assigned user
             const { error: updateError } = await supabase
@@ -272,7 +250,6 @@ export class WebsiteLeadController {
             if (updateError) {
               console.error("❌ Failed to update lead with assigned user:", updateError);
             } else {
-              console.log("✅ Successfully updated lead with assigned user:", assignedUserId);
               // Update data object to reflect assignment
               data.assigned_to = assignedUserId;
               // Notify the assigned agent so they receive email/push/in-app alerts
@@ -292,7 +269,6 @@ export class WebsiteLeadController {
               }
             }
           } else {
-            console.log("⚠️ Assignment service returned null - no agent available for rule:", websiteRuleId);
           }
         } catch (assignError) {
           console.error("❌ Error in assignment process:", assignError);
@@ -302,10 +278,8 @@ export class WebsiteLeadController {
         }
       } else {
         if (!websiteRuleId) {
-          console.log("ℹ️ No assignment rule configured for this website");
         }
         if (!data) {
-          console.log("⚠️ No lead data available for assignment");
         }
       }
 
@@ -358,7 +332,6 @@ export class WebsiteLeadController {
             console.error('❌ Failed to create timeline event for website lead:', timelineError);
             // Don't fail the request if timeline creation fails
           } else {
-            console.log('✅ Timeline event created for website lead:', data.id);
           }
         } catch (timelineErr) {
           console.error('❌ Error creating timeline event:', timelineErr);
@@ -437,7 +410,6 @@ export class WebsiteLeadController {
         "_" +
         Math.random().toString(36).substring(2, 11);
 
-      console.log("📥 Website lead payload:", req.body);
 
       // Check for duplicate leads before inserting
       const duplicateCheckData = {
@@ -450,7 +422,6 @@ export class WebsiteLeadController {
       const duplicateValidation = await LeadValidator.validateLeadCreation(duplicateCheckData, 'reject');
       
       if (!duplicateValidation.isValid) {
-        console.log("🚫 Duplicate lead detected:", duplicateValidation.reason);
         res.status(409).json({ 
           error: 'Duplicate lead detected',
           message: duplicateValidation.reason,
@@ -460,7 +431,6 @@ export class WebsiteLeadController {
         return;
       }
 
-      console.log("✅ No duplicate found, proceeding with lead creation");
 
       const { data, error } = await supabase
         .from("leads")
@@ -575,7 +545,6 @@ export class WebsiteLeadController {
             console.error('❌ Failed to create timeline event for website lead:', timelineError);
             // Don't fail the request if timeline creation fails
           } else {
-            console.log('✅ Timeline event created for website lead:', data.id);
           }
         } catch (timelineErr) {
           console.error('❌ Error creating timeline event:', timelineErr);

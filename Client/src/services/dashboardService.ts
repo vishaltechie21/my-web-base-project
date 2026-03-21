@@ -314,12 +314,6 @@ export class DashboardService {
     const { count: totalLeads, error: countError } = await countQuery
 
     // Debug logging to verify count query result
-    console.log('🔍 Dashboard Lead Count Debug:', {
-      role: this.user?.role,
-      organizationId: this.user?.id,
-      countFromQuery: totalLeads,
-      countError: countError
-    })
 
     // Also get leads data for other calculations (deals, revenue, etc.)
     const leadsQuery = await this.buildLeadsQuery()
@@ -351,10 +345,8 @@ export class DashboardService {
       : (leads.length || 0)
 
     if (totalLeads === null || totalLeads === undefined) {
-      console.warn('⚠️ Lead count query returned null/undefined, using data query length:', leads.length)
     }
 
-    console.log('✅ Final all-time lead count being used:', allTimeLeads)
 
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
@@ -446,10 +438,8 @@ export class DashboardService {
     }).length || 0)
 
     if (totalDeals === null || totalDeals === undefined) {
-      console.warn('⚠️ Deal count query returned null/undefined, using data query filter length')
     }
 
-    console.log('✅ Final deal count being used:', deals)
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -533,12 +523,6 @@ export class DashboardService {
       .or('is_deal.is.null,is_deal.eq.false')
 
     // Debug logging to verify count query result
-    console.log('🔍 Manager Dashboard Lead Count Debug:', {
-      managerId: this.user?.id,
-      agentIds: agentIds.length,
-      countFromQuery: totalLeads,
-      countError: countError
-    })
 
     if (countError) {
       console.error('Error fetching lead count:', countError)
@@ -571,10 +555,8 @@ export class DashboardService {
       : (leads.length || 0)
 
     if (totalLeads === null || totalLeads === undefined) {
-      console.warn('⚠️ Manager Lead count query returned null/undefined, using data query length:', leads.length)
     }
 
-    console.log('✅ Manager Final all-time lead count being used:', allTimeLeads)
 
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
@@ -616,10 +598,8 @@ export class DashboardService {
     }).length || 0)
 
     if (totalDeals === null || totalDeals === undefined) {
-      console.warn('⚠️ Manager Deal count query returned null/undefined, using data query filter length')
     }
 
-    console.log('✅ Manager Final deal count being used:', deals)
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -684,11 +664,6 @@ export class DashboardService {
       .or('is_deal.is.null,is_deal.eq.false')
 
     // Debug logging to verify count query result
-    console.log('🔍 Agent Dashboard Lead Count Debug:', {
-      agentId: this.user?.id,
-      countFromQuery: totalLeads,
-      countError: countError
-    })
 
     if (countError) {
       console.error('Error fetching lead count:', countError)
@@ -719,10 +694,8 @@ export class DashboardService {
       : (leads.length || 0)
 
     if (totalLeads === null || totalLeads === undefined) {
-      console.warn('⚠️ Agent Lead count query returned null/undefined, using data query length:', leads.length)
     }
 
-    console.log('✅ Agent Final all-time lead count being used:', allTimeLeads)
 
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
@@ -764,10 +737,8 @@ export class DashboardService {
     }).length || 0)
 
     if (totalDeals === null || totalDeals === undefined) {
-      console.warn('⚠️ Agent Deal count query returned null/undefined, using data query filter length')
     }
 
-    console.log('✅ Agent Final deal count being used:', deals)
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)

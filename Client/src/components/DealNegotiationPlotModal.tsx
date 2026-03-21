@@ -1011,9 +1011,6 @@ export default function DealNegotiationPlotModal({
           }
 
           if (releasedUnits.length > 0 || failedUnits.length > 0) {
-            console.log(
-              `Released ${releasedUnits.length} unit(s) from previous stages. Failed: ${failedUnits.length}`
-            )
           }
         }
       } catch (releaseError) {

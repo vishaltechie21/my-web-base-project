@@ -96,7 +96,6 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 const currentStatus = lead.status || 'Not Contacted'
                 const newStatus = 'Attempted to Contact'
 
-                console.log('[Call Init] Current status:', currentStatus, 'Target status:', newStatus)
 
                 // Close call modal first
                 setShowCallModal(false)
@@ -120,17 +119,13 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                         newStatus: newStatus
                     })
 
-                    console.log('[Call Init] Setting status change modal. Current:', currentStatus, 'New:', newStatus)
-                    console.log('[Call Init] pendingStatusChange set')
 
                     // Show status change modal after 5 seconds without showing the success Swal popup
                     setTimeout(() => {
                         setShowStatusChangeModal(true)
-                        console.log('[Call Init] Status change modal opened after 5 seconds delay')
                     }, 2000)
                 } else {
                     // Just show success message without status change modal
-                    console.log('[Call Init] Lead already contacted, skipping status change modal')
                     await Swal.fire({
                         title: 'Call Initiated',
                         text: `Call initiated successfully! Call ID: ${result.callId}`,

@@ -92,13 +92,11 @@ export default function MetaWebhookConfig() {
   const loadFormsAndRules = useCallback(async () => {
     const orgId = user?.organization_id || user?.id;
     if (!orgId) {
-      console.log('⚠️ No organization ID available');
       return;
     }
 
     try {
       setLoadingForms(true);
-      console.log('🔄 Loading forms for organization:', orgId);
 
       // Ensure default rules exist before loading
       if (user?.role === 'organization') {
@@ -126,16 +124,12 @@ export default function MetaWebhookConfig() {
         throw formsRes.error;
       }
 
-      console.log('📋 Forms loaded:', formsRes.data?.length || 0);
-      console.log('📋 Rules from RuleManagementService:', rulesList?.length || 0);
-      console.log('📋 All rules from DB:', rulesCheckRes.data?.length || 0);
 
       // Use rules from direct DB query - this includes all rules regardless of agents
       // RuleManagementService only returns rules with agents, so use the direct query
       // Filter to only include active rules for the dropdown
       const allRules = (rulesCheckRes.data || rulesList || []).filter((r: { is_active?: boolean }) => r.is_active !== false);
 
-      console.log('📋 Using rules:', allRules?.length || 0);
 
       // Map assignment rules to forms using the assignment_rule column
       // Include all rules in the map (even inactive ones) so we can show existing assignments
@@ -158,7 +152,6 @@ export default function MetaWebhookConfig() {
         id: r.id,
         rule_name: r.rule_name || r.name || 'Unnamed Rule'
       }));
-      console.log('📋 Mapped rules:', mappedRules);
       setRules(mappedRules);
     } catch (err) {
       console.error('❌ Error loading forms and rules:', err);
@@ -188,13 +181,6 @@ export default function MetaWebhookConfig() {
       const url = `${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`;
       const requestBody = { rule_id: ruleId };
 
-      console.log('🔄 Updating assignment rule:', {
-        url,
-        formId,
-        ruleId,
-        requestBody,
-        apiBaseUrl: API_BASE_URL
-      });
 
       const res = await fetch(url, {
         method: 'POST',
@@ -202,7 +188,6 @@ export default function MetaWebhookConfig() {
         body: JSON.stringify(requestBody)
       });
 
-      console.log('📡 Response status:', res.status, res.statusText);
 
       if (!res.ok) {
         const errorText = await res.text();
@@ -219,7 +204,6 @@ export default function MetaWebhookConfig() {
       }
 
       const responseData = await res.json();
-      console.log('✅ Assignment rule update success:', responseData);
 
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();
@@ -249,12 +233,6 @@ export default function MetaWebhookConfig() {
       // Use the first config to sync forms
       const config = configs[0];
 
-      console.log('🔄 Syncing forms from Meta...', {
-        organization_id: orgId,
-        meta_config_id: config.id,
-        page_id: config.page_id,
-        platform: 'facebook'
-      });
 
       const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/fetch-from-meta`, {
         method: 'POST',
@@ -281,7 +259,6 @@ export default function MetaWebhookConfig() {
       }
 
       const data = await res.json();
-      console.log('✅ Sync response:', data);
 
       if (data.fetched === 0) {
         setSuccess('No forms found on Meta. Make sure you have active lead forms on your Meta page.');
@@ -785,7 +762,6 @@ export default function MetaWebhookConfig() {
           </div>
         </div>
       )}
-
 
 
       {/* Add/Edit Form */}

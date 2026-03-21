@@ -80,7 +80,6 @@ export default function WebsiteConfigModal({
           throw new Error('Organization not found');
         }
 
-        console.log('Loading rules for organization ID:', orgUser.id);
 
         // Load only active rules for this specific organization
         const { data: rulesData, error } = await supabase
@@ -95,8 +94,6 @@ export default function WebsiteConfigModal({
           throw error;
         }
 
-        console.log(`Loaded ${rulesData?.length || 0} rules for organization ${orgUser.id}`);
-        console.log('Rules:', rulesData);
 
         setRules(rulesData || []);
       } catch (err) {

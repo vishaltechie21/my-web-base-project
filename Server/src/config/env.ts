@@ -7,13 +7,11 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-console.log('🔌 initializing env from:', __dirname);
 
 // Determine which env file to use
 const isProduction = process.env.NODE_ENV === 'production';
 const envFile = isProduction ? '.env.production' : '.env';
 
-console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}, searching for: ${envFile}`);
 
 // Try multiple possible paths for .env file
 // We want to reach the project root or the monorepo root
@@ -49,7 +47,6 @@ for (const path of possiblePaths) {
 if (envPath) {
     dotenv.config({ path: envPath });
 } else {
-    console.log(`⚠️ No ${envFile} file found, using process.env`);
     dotenv.config();
 }
 

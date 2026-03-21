@@ -11,7 +11,6 @@ export class GoogleAdsWebhook {
   static async handleWebhookByToken(req: Request, res: Response): Promise<void> {
     try {
       const { organizationToken } = req.params;
-      console.log('📥 Received Google Ads webhook for organization:', organizationToken);
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -27,7 +26,6 @@ export class GoogleAdsWebhook {
         return;
       }
 
-      console.log("🏢 Organization found:", organization.name);
 
       // Process the webhook with organization context
       const payload: GoogleAdsWebhookPayload = req.body;
@@ -125,9 +123,7 @@ export class GoogleAdsWebhook {
           // Set assigned agent
           if (assignedAgentId) {
             transformedLead.assigned_to = assignedAgentId;
-            console.log('🎯 Lead assigned to agent:', assignedAgentId);
           } else {
-            console.log('⚠️ No agent assigned - no available agents or rules');
           }
           
           // Insert into database
@@ -141,7 +137,6 @@ export class GoogleAdsWebhook {
             throw new Error(`Database error: ${error.message}`);
           }
 
-          console.log('✅ Successfully inserted lead for organization:', organization.name, 'Lead ID:', data.id);
           
           // Send notification for new lead creation
           const leadName = data.full_name || `${data.first_name || ''} ${data.last_name || ''}`.trim() || 'Unknown Lead';
@@ -185,7 +180,6 @@ export class GoogleAdsWebhook {
         }
       };
 
-      console.log('📊 Webhook result:', result);
       res.json(result);
 
     } catch (error) {
@@ -199,7 +193,6 @@ export class GoogleAdsWebhook {
   
   static async handleWebhook(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📥 Received Google Ads webhook:', JSON.stringify(req.body, null, 2));
 
       const payload: GoogleAdsWebhookPayload = req.body;
 
@@ -305,7 +298,6 @@ export class GoogleAdsWebhook {
             throw new Error(`Database error: ${error.message}`);
           }
 
-          console.log('✅ Successfully inserted lead:', data.id);
           processedLeads.push({
             id: data.id,
             email: data.email,
@@ -334,7 +326,6 @@ export class GoogleAdsWebhook {
         }
       };
 
-      console.log('📊 Webhook result:', result);
       res.json(result);
 
     } catch (error) {
@@ -374,7 +365,6 @@ export class GoogleAdsWebhook {
       lead: testLead
     };
 
-    console.log('🧪 Running test webhook with payload:', testPayload);
     
     // Process the test
     try {

@@ -162,11 +162,9 @@ export class HrmsDashboardService {
     }
 
     if (!data || data.length === 0) {
-      console.log(`No employees found for organization ${organizationId}`);
       return [];
     }
 
-    console.log(`Found ${data.length} employees for organization ${organizationId}`);
 
     // Filter to only include active employees (status='active' or status is NULL/undefined)
     // Match the logic from Employees page: !emp.status || emp.status === 'active'
@@ -179,7 +177,6 @@ export class HrmsDashboardService {
       })
       .map((row: { id: string }) => row.id);
 
-    console.log(`Filtered to ${activeEmployees.length} active employees out of ${data.length} total`);
     return activeEmployees;
   }
 
@@ -600,5 +597,4 @@ export class HrmsDashboardService {
     };
   }
 }
-
 

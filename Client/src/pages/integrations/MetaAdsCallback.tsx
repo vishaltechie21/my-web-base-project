@@ -31,7 +31,6 @@ export default function MetaAdsCallback() {
         const state = searchParams.get('state'); // This is our organizationId
 
         if (code && state) {
-          console.log('📦 Received code from Meta, forwarding to backend...');
 
           // Use VITE_BACKEND_URL if available, otherwise assume backend is on the same origin (production behavior)
           const backendBaseUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;

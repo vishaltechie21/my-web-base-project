@@ -5,7 +5,6 @@ const router = express.Router();
 
 // Test endpoint to verify route is working
 router.get('/test', (req, res) => {
-  console.log('✅ [aiCalling] Test endpoint hit!');
   res.json({ success: true, message: 'AI Calling route is working' });
 });
 

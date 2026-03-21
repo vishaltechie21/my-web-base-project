@@ -49,13 +49,11 @@ export default function WebhookIntegrations() {
   const loadFormsAndRules = useCallback(async () => {
     const orgId = user?.organization_id || user?.id;
     if (!orgId) {
-      console.log('⚠️ No organization ID available');
       return;
     }
 
     try {
       setLoadingForms(true);
-      console.log('🔄 Loading forms for organization:', orgId);
       
       // Build query - for administrators, also load forms with NULL organization_id
       let formsQuery = supabase
@@ -89,16 +87,12 @@ export default function WebhookIntegrations() {
         throw formsRes.error;
       }
       
-      console.log('📋 Forms loaded:', formsRes.data?.length || 0);
-      console.log('📋 Rules from RuleManagementService:', rulesList?.length || 0);
-      console.log('📋 All rules from DB:', rulesCheckRes.data?.length || 0);
       
       // Use rules from direct DB query if RuleManagementService returns empty (rules without agents)
       const allRules = rulesList && rulesList.length > 0 
         ? rulesList 
         : (rulesCheckRes.data || []);
       
-      console.log('📋 Using rules:', allRules?.length || 0);
       
       // Map assignment rules to forms using the assignment_rule column
       interface Rule {
@@ -130,7 +124,6 @@ export default function WebhookIntegrations() {
         id: r.id, 
         rule_name: r.rule_name || r.name || 'Unnamed Rule'
       }));
-      console.log('📋 Mapped rules:', mappedRules);
       setRules(mappedRules);
     } catch (err) {
       console.error('❌ Error loading forms and rules:', err);
@@ -142,17 +135,9 @@ export default function WebhookIntegrations() {
   // Update form assignment rule
   const handleUpdateFormRule = useCallback(async (formId: string, ruleId: string | null) => {
     try {
-      console.log('🔄 handleUpdateFormRule called:', { formId, ruleId, formIdType: typeof formId, formIdLength: formId?.length });
       
       // Validate form exists in current state before making API call
       const formExists = forms.find(f => f.id === formId);
-      console.log('🔍 Form lookup result:', { 
-        formExists: !!formExists, 
-        formId, 
-        totalForms: forms.length,
-        formIds: forms.map(f => f.id),
-        formNames: forms.map(f => f.form_name)
-      });
       
       if (!formExists) {
         console.error('❌ Form not found in current state:', formId);
@@ -160,23 +145,14 @@ export default function WebhookIntegrations() {
         console.error('❌ Current user:', { id: user?.id, role: user?.role, organization_id: user?.organization_id });
         
         // Try to reload forms in case they were updated
-        console.log('🔄 Reloading forms...');
         await loadFormsAndRules();
         
         // Check again after reload
         const formStillNotFound = !forms.find(f => f.id === formId);
         if (formStillNotFound) {
-          console.warn('⚠️ Form still not in loaded list after reload. Proceeding with API call - backend will validate.');
-          console.warn('⚠️ This might happen if the form belongs to a different organization.');
         } else {
-          console.log('✅ Form found after reload!');
         }
       } else {
-        console.log('✅ Form found in current state:', { 
-          id: formExists.id, 
-          form_name: formExists.form_name,
-          current_rule_id: formExists.current_rule_id 
-        });
       }
 
       setUpdatingRule(formId);
@@ -208,17 +184,6 @@ export default function WebhookIntegrations() {
       const url = `${API_BASE_URL}/api/meta-forms/forms/${encodedFormId}/assignment-rule`;
       const requestBody = { rule_id: ruleId };
       
-      console.log('🔄 Updating assignment rule:', {
-        url,
-        formId,
-        encodedFormId,
-        formName: formExists?.form_name,
-        formMetaId: formExists?.form_id,
-        ruleId,
-        requestBody,
-        apiBaseUrl: API_BASE_URL,
-        isValidUUID
-      });
       
       const res = await fetch(url, {
         method: 'POST',
@@ -226,8 +191,6 @@ export default function WebhookIntegrations() {
         body: JSON.stringify(requestBody)
       });
 
-      console.log('📡 Response status:', res.status, res.statusText);
-      console.log('📡 Response headers:', Object.fromEntries(res.headers.entries()));
       
       if (!res.ok) {
         const errorText = await res.text();
@@ -269,7 +232,6 @@ Please check the backend server logs for more details.`;
       }
       
       const responseData = await res.json();
-      console.log('✅ Assignment rule update success:', responseData);
       
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();
@@ -292,7 +254,6 @@ Please check the backend server logs for more details.`;
   const handleSyncForms = useCallback(async () => {
     const orgId = user?.organization_id || user?.id;
     if (!orgId || !metaWebhookConfigs.length) {
-      console.log('⚠️ Missing organization ID or configs');
       return;
     }
 
@@ -302,12 +263,6 @@ Please check the backend server logs for more details.`;
       // Use the first config to sync forms
       const config = metaWebhookConfigs[0];
       
-      console.log('🔄 Syncing forms from Meta...', {
-        organization_id: orgId,
-        meta_config_id: config.id,
-        page_id: config.page_id,
-        platform: 'facebook'
-      });
       
       const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/fetch-from-meta`, {
         method: 'POST',
@@ -334,7 +289,6 @@ Please check the backend server logs for more details.`;
       }
 
       const data = await res.json();
-      console.log('✅ Sync response:', data);
       
       // Reload forms after a short delay to ensure database is updated
       setTimeout(async () => {

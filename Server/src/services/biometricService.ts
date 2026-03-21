@@ -144,7 +144,6 @@ export class BiometricService {
   private static async syncZKTDevice(device: BiometricDevice): Promise<BiometricSyncResult> {
     // TODO: Implement ZKTeco device integration
     // This would typically use ZKTeco SDK or API
-    console.log('Syncing ZKTeco device:', device.device_id);
     
     return {
       status: 'success',
@@ -158,7 +157,6 @@ export class BiometricService {
   private static async syncRealTimeDevice(device: BiometricDevice): Promise<BiometricSyncResult> {
     // TODO: Implement real-time device integration
     // This would typically use WebSocket or similar real-time connection
-    console.log('Syncing real-time device:', device.device_id);
     
     return {
       status: 'success',
@@ -258,7 +256,6 @@ export class BiometricService {
    */
   private static async syncGenericDevice(device: BiometricDevice): Promise<BiometricSyncResult> {
     // Generic implementation for unknown device types
-    console.log('Syncing generic device:', device.device_id);
     
     return {
       status: 'success',

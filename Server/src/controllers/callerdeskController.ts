@@ -18,12 +18,10 @@ export class CallerDeskController {
    */
   static async handleWebhook(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📞 [CallerDeskController] Received CallerDesk webhook (without token)');
 
       // Process the webhook payload
       const payload: CallerDeskWebhookPayload = req.body;
 
-      console.log('📥 [CallerDeskController] Received webhook payload:', JSON.stringify(payload, null, 2));
 
       await CallerDeskController.processWebhookInternal(payload, res);
 
@@ -39,9 +37,7 @@ export class CallerDeskController {
    */
   static async handleGetWebhook(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📞 [CallerDeskController] Received CallerDesk GET webhook');
       const query = req.query;
-      console.log('📥 [CallerDeskController] Received GET query params:', JSON.stringify(query, null, 2));
 
       // Map GET params to CallerDeskWebhookPayload
       // Param names based on user request: SourceNumber, DestinationNumber, CallDuration, Status, StartTime, EndTime, CallSid, CallRecordingUrl, Direction
@@ -131,7 +127,6 @@ export class CallerDeskController {
         )
       );
       if (matchedConfig) {
-        console.log('✅ Matched organization via DialWhomNumber:', payload.dial_whom_number);
       }
     }
 
@@ -149,13 +144,10 @@ export class CallerDeskController {
     // If no match by phone, use the first active config (for single-org setups)
     if (!matchedConfig && configs.length === 1) {
       matchedConfig = configs[0];
-      console.log('⚠️ No phone match found, using single active config');
     }
 
     if (!matchedConfig) {
       console.error("❌ Could not determine organization from webhook payload");
-      console.log('Available configs:', configs.map(c => ({ org_id: c.organization_id, phone: c.smartflo_phone_number })));
-      console.log('Payload phone:', phoneToMatch);
       res.status(404).json({ error: 'Could not determine organization' });
       return;
     }
@@ -174,7 +166,6 @@ export class CallerDeskController {
       return;
     }
 
-    console.log("🏢 [CallerDeskController] Organization found:", organization.name, "(matched logic)");
 
     // NEW: Fire real-time status updates (ringing, answered, etc.)
     await CallerDeskService.emitRealtimeCallStatus(payload as unknown as Record<string, unknown>, organization.id);
@@ -182,7 +173,6 @@ export class CallerDeskController {
     // Process the webhook
     await CallerDeskService.processWebhook(payload, organization.id);
 
-    console.log('✅ [CallerDeskController] Successfully processed CallerDesk webhook');
     res.status(200).json({ success: true, message: 'Webhook processed successfully' });
   }
 
@@ -192,7 +182,6 @@ export class CallerDeskController {
   static async handleWebhookByToken(req: Request, res: Response): Promise<void> {
     try {
       const { organizationToken } = req.params;
-      console.log('📞 [CallerDeskController] Received CallerDesk webhook for organization:', organizationToken);
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -208,12 +197,10 @@ export class CallerDeskController {
         return;
       }
 
-      console.log("🏢 [CallerDeskController] Organization found:", organization.name);
 
       // Process the webhook payload
       const payload: CallerDeskWebhookPayload = req.body;
 
-      console.log('📥 [CallerDeskController] Received webhook payload:', JSON.stringify(payload, null, 2));
 
       // Validate required fields
       if (!payload || typeof payload !== 'object') {
@@ -240,7 +227,6 @@ export class CallerDeskController {
       // Process the webhook
       await CallerDeskService.processWebhook(payload, organization.id);
 
-      console.log('✅ [CallerDeskController] Successfully processed CallerDesk webhook');
       res.status(200).json({ success: true, message: 'Webhook processed successfully' });
 
     } catch (error) {
@@ -255,7 +241,6 @@ export class CallerDeskController {
   static async handleWebhookByIntegrationKey(req: Request, res: Response): Promise<void> {
     try {
       const { integrationKey } = req.params;
-      console.log('📞 Received CallerDesk webhook for integration key:', integrationKey);
 
       // Find organization by integration key
       const { data: config, error: configError } = await supabase
@@ -286,12 +271,10 @@ export class CallerDeskController {
         return;
       }
 
-      console.log("🏢 [CallerDeskController] Organization found:", organization.name, "(matched by integration key)");
 
       // Process the webhook payload
       const payload: CallerDeskWebhookPayload = req.body;
 
-      console.log('📥 [CallerDeskController] Received webhook payload:', JSON.stringify(payload, null, 2));
 
       // Validate required fields
       if (!payload || typeof payload !== 'object') {
@@ -315,7 +298,6 @@ export class CallerDeskController {
       // Process the webhook
       await CallerDeskService.processWebhook(payload, organization.id);
 
-      console.log('✅ [CallerDeskController] Successfully processed CallerDesk webhook');
       res.status(200).json({ success: true, message: 'Webhook processed successfully' });
 
     } catch (error) {
@@ -342,7 +324,6 @@ export class CallerDeskController {
         memberId
       } = req.body;
 
-      console.log('📞 [CallerDeskController] Initiating outbound call');
 
       // Validate required fields
       if (!organizationToken || !phoneNumber || !agentId) {
@@ -514,7 +495,6 @@ export class CallerDeskController {
       const { organizationToken } = req.params;
       const { incomingNumber, callerNumber } = req.body;
 
-      console.log('🔄 Handling call routing request:', { organizationToken, incomingNumber, callerNumber });
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -546,9 +526,7 @@ export class CallerDeskController {
       };
 
       if (routingResponse.success) {
-        console.log('✅ Call routed to agent:', routingResponse.agentName);
       } else {
-        console.log('⚠️ No available agents found');
       }
 
       res.status(200).json(routingResponse);
@@ -563,7 +541,6 @@ export class CallerDeskController {
    */
   static async testConnection(req: Request, res: Response): Promise<void> {
     try {
-      console.log('🔍 Received CallerDesk test connection request body:', JSON.stringify(req.body, null, 2));
       const { organizationToken, apiKey, apiSecret, integrationKey, accountId } = req.body;
 
       if (!organizationToken || !apiKey || !apiSecret || !integrationKey || !accountId) {

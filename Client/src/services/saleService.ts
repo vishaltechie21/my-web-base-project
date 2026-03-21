@@ -178,7 +178,6 @@ export class SaleService {
       if (leadUpdateError) {
         console.error('Error updating lead deal_value:', leadUpdateError)
         // Don't fail the sale if lead update fails, just log it
-        console.warn('Sale created but lead deal_value was not updated')
       }
 
       return {

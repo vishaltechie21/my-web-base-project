@@ -59,7 +59,6 @@ async function getOrganizationFeatures(organizationId: string | null): Promise<C
       .single()
 
     if (error || !data) {
-      console.warn('Could not fetch organization features:', error)
       return []
     }
 

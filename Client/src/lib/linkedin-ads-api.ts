@@ -98,7 +98,6 @@ class LinkedInAdsAPI {
   }> {
     // Mock implementation for testing - LinkedIn token endpoint has CORS restrictions
     // In production, this should be handled by a backend server
-    console.log('Mock: Exchanging code for tokens', { code: code.substring(0, 10) + '...' });
 
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 1000));
@@ -116,7 +115,6 @@ class LinkedInAdsAPI {
    */
   async getAccounts(accessToken: string): Promise<LinkedInAdsAccount[]> {
     // Mock implementation for testing - LinkedIn API requires proper authentication
-    console.log('Mock: Fetching LinkedIn ad accounts', { accessToken: accessToken.substring(0, 10) + '...' });
 
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 500));

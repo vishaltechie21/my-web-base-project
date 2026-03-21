@@ -67,14 +67,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
             if (userError || !userData) {
               // User not found or invalid - clear session
-              console.warn('User not found in database, clearing session')
               localStorage.removeItem('user_session')
               if (isMounted) {
                 setSession(null)
               }
             } else if (userData.status !== 'active') {
               // User is inactive - clear session
-              console.warn('User is inactive, clearing session')
               localStorage.removeItem('user_session')
               if (isMounted) {
                 setSession(null)
@@ -85,7 +83,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 const orgSuspended = await isOrganizationSuspended(userData.organization_id)
                 if (orgSuspended) {
                   // Organization is suspended - clear session
-                  console.warn('Organization is suspended, clearing session')
                   localStorage.removeItem('user_session')
                   if (isMounted) {
                     setSession(null)
@@ -147,7 +144,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const initializeNotifications = async () => {
       if (session?.user_id && !loading) {
         try {
-          console.log('🔔 Initializing notifications for user:', session.user_id)
           await requestNotificationPermission(session.user_id as string)
         } catch (error) {
           console.error('❌ Failed to initialize notifications:', error)

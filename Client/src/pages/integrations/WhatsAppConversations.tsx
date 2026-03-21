@@ -73,7 +73,6 @@ export default function WhatsAppConversations() {
     const onDisconnect = () => setSocketConnected(false);
 
     const onMessageReceived = (data: SocketMessage) => {
-      console.log('📬 Live Chat: Global message received', data);
 
       // 1. Update/Add to conversations list
       setConversations(prev => {
