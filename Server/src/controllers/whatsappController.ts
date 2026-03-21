@@ -54,7 +54,7 @@ export class WhatsAppController {
           .eq('phone_number', validatedPhoneNumber)
           .single();
 
-        const existingMetadata = existingData?.metadata || ;
+        const existingMetadata = existingData?.metadata || {};
         const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
 
         // Append new outgoing message
@@ -187,7 +187,7 @@ export class WhatsAppController {
           .eq('phone_number', validatedPhoneNumber)
           .single();
 
-        const existingMetadata = existingData?.metadata || ;
+        const existingMetadata = existingData?.metadata || {};
         const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
 
         // Append new outgoing template message

@@ -64,7 +64,7 @@ router.post('/process', async (req, res) => {
           const result = await sendFCMNotification([userData.fcm_token], {
             title: notification.title,
             body: notification.body,
-            data: notification.metadata || 
+            data: notification.metadata || {}
           });
 
           pushResult = { 

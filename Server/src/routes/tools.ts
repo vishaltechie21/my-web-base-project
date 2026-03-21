@@ -48,7 +48,7 @@ function pickBestLabel(candidate: {
   );
 }
 
-async function scrapeFormFields(targetUrl: string, options: { navigationTimeoutMs?: number; waitAfterLoadMs?: number } = ) {
+async function scrapeFormFields(targetUrl: string, options: { navigationTimeoutMs?: number; waitAfterLoadMs?: number } = {}) {
   const navigationTimeoutMs = options.navigationTimeoutMs || 30000;
   const waitAfterLoadMs = options.waitAfterLoadMs || 1000;
 

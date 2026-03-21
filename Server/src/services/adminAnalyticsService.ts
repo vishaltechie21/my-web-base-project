@@ -93,7 +93,7 @@ export class AdminAnalyticsService {
 
       if (error) throw error;
 
-      const cityMap: Record<string, number> = ;
+      const cityMap: Record<string, number> = {};
       const props = (data || []) as DbProperty[];
       props.forEach((p) => {
         const city = p.location || 'Unknown';
@@ -152,7 +152,7 @@ export class AdminAnalyticsService {
 
       if (error) throw error;
 
-      const amenityMap: Record<string, number> = ;
+      const amenityMap: Record<string, number> = {};
       const props = (data || []) as DbProperty[];
       props.forEach((p) => {
         if (p.amenities && Array.isArray(p.amenities)) {

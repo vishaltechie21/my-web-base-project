@@ -82,10 +82,10 @@ export const aiCallingService = {
       });
 
       callContexts.set(call.sid, {
-        ...(params.leadId ? { leadId: params.leadId } : ),
+        ...(params.leadId ? { leadId: params.leadId } : {}),
         agentId: params.agentId,
         organizationToken: params.organizationToken,
-        ...(params.leadData != null ? { leadData: params.leadData } : ),
+        ...(params.leadData != null ? { leadData: params.leadData } : {}),
         startTime: new Date()
       });
 
