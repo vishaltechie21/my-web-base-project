@@ -503,7 +503,7 @@ export default function DealSiteVisitModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -514,9 +514,9 @@ export default function DealSiteVisitModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4 border border-neutral-200">
-        {}
+        
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <h2 className="text-2xl font-semibold text-neutral-800">Schedule Site Visit</h2>
           <button
@@ -527,11 +527,11 @@ export default function DealSiteVisitModal({
           </button>
         </div>
 
-        {}
+        
         <div className="p-6 space-y-6">
-          {}
+          
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-calendar mr-2 text-primary"></i>
@@ -549,7 +549,7 @@ export default function DealSiteVisitModal({
               <p className="mt-1 text-xs text-neutral-500">Select the preferred date</p>
             </div>
 
-            {}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-clock mr-2 text-info"></i>
@@ -587,7 +587,7 @@ export default function DealSiteVisitModal({
               </p>
             </div>
 
-            {}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-building mr-2 text-success"></i>
@@ -637,7 +637,7 @@ export default function DealSiteVisitModal({
               </p>
             </div>
 
-            {}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-users mr-2 text-warning"></i>
@@ -666,7 +666,7 @@ export default function DealSiteVisitModal({
             </div>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Stage
@@ -683,7 +683,7 @@ export default function DealSiteVisitModal({
           </div>
         </div>
 
-        {}
+        
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
           <button
             onClick={handleCancel}

@@ -272,7 +272,7 @@ export class AssignmentService {
   }
 
   private static escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return value.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
   }
 
   private static wordBoundaryMatch(value: string, text: string): boolean {

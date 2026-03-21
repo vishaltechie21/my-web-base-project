@@ -163,7 +163,7 @@ export default function Leaves() {
             managerId?: string
             organizationId?: string
             hrManagerId?: string
-          } = {}
+          } = 
 
           // If filtering by specific team member, use userId filter
           if (filteredTeamMemberId && (profile.role === 'manager' || profile.role === 'hr')) {
@@ -473,7 +473,7 @@ export default function Leaves() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {}
+      
       <div className="mb-8 flex items-center justify-between">
         <div className="flex items-center">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -490,7 +490,7 @@ export default function Leaves() {
               <button
                 onClick={() => {
                   setFilteredTeamMemberId(null)
-                  setSearchParams({})
+                  setSearchParams()
                 }}
                 className="mt-2 text-sm text-primary hover:text-primary/80 flex items-center cursor-pointer"
               >
@@ -511,7 +511,7 @@ export default function Leaves() {
         )}
       </div>
 
-      {}
+      
       {(profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'organization') && (
         <div className="mb-8 bg-background-secondary p-4 rounded-lg shadow border flex items-center justify-between">
           <div className="flex items-center space-x-4">
@@ -525,7 +525,7 @@ export default function Leaves() {
                 const val = e.target.value
                 setFilteredTeamMemberId(val === '' ? null : val)
                 if (val === '') {
-                  setSearchParams({})
+                  setSearchParams()
                 } else {
                   setSearchParams({ teamMemberId: val })
                 }
@@ -542,7 +542,7 @@ export default function Leaves() {
               <button
                 onClick={() => {
                   setFilteredTeamMemberId(null)
-                  setSearchParams({})
+                  setSearchParams()
                 }}
                 className="text-sm text-primary hover:text-primary/80 flex items-center cursor-pointer"
               >
@@ -555,12 +555,12 @@ export default function Leaves() {
         </div>
       )}
 
-      {}
+      
       {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other') && (
         <>
-          {}
+          
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {}
+            
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('requests')}>
               <div className="flex items-center justify-between">
                 <div>
@@ -578,7 +578,7 @@ export default function Leaves() {
               </p>
             </div>
 
-            {}
+            
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('balance')}>
               <div className="flex items-center justify-between">
                 <div>
@@ -592,7 +592,7 @@ export default function Leaves() {
               <p className="text-xs text-neutral-500 mt-2">Total across all leave types</p>
             </div>
 
-            {}
+            
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
               <div className="flex items-center justify-between">
                 <div>
@@ -610,7 +610,7 @@ export default function Leaves() {
               </p>
             </div>
 
-            {}
+            
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
               <div className="flex items-center justify-between">
                 <div>
@@ -627,7 +627,7 @@ export default function Leaves() {
             </div>
           </div>
 
-          {}
+          
           {displayBalances.length > 0 && (
             <div className="mb-8">
               <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
@@ -682,7 +682,7 @@ export default function Leaves() {
         </>
       )}
 
-      {}
+      
       <div className="mb-6 border-b border-neutral-200">
         <div className="flex space-x-1">
           {[
@@ -707,7 +707,7 @@ export default function Leaves() {
         </div>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         {activeTab === 'requests' && (
           <LeaveRequestsTab
@@ -735,7 +735,7 @@ export default function Leaves() {
               if (id) {
                 setSearchParams({ teamMemberId: id })
               } else {
-                setSearchParams({})
+                setSearchParams()
               }
             }}
             globalEmployees={employees}
@@ -768,7 +768,7 @@ export default function Leaves() {
         )}
       </div>
 
-      {}
+      
       {showRequestForm && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
@@ -1006,7 +1006,7 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
                   </div>
                 </div>
 
-                {}
+                
                 <div className="mb-3">
                   <div className="flex justify-between text-xs text-neutral-600 mb-1">
                     <span>Utilization</span>
@@ -1025,7 +1025,7 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
                   </div>
                 </div>
 
-                {}
+                
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-neutral-600">Allocated:</span>
@@ -1265,7 +1265,7 @@ function LeaveCalendarTab({
           Leave Calendar
         </h2>
 
-        {}
+        
         <div className="flex items-center gap-2">
           {canManageHolidays && (
             <button
@@ -1291,9 +1291,9 @@ function LeaveCalendarTab({
         </div>
       </div>
 
-      {}
+      
       <div className="mb-6 space-y-4">
-        {}
+        
         {(profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'hr') && (
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -1319,9 +1319,9 @@ function LeaveCalendarTab({
           </div>
         )}
 
-        {}
+        
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Status
@@ -1342,7 +1342,7 @@ function LeaveCalendarTab({
             </div>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Leave Type
@@ -1363,7 +1363,7 @@ function LeaveCalendarTab({
         </div>
       </div>
 
-      {}
+      
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         <div className="bg-white p-4 rounded-lg border">
           <p className="text-sm text-neutral-600 mb-1">Total Leaves</p>
@@ -1383,9 +1383,9 @@ function LeaveCalendarTab({
         </div>
       </div>
 
-      {}
+      
       <div className="bg-white rounded-lg border border-neutral-200 overflow-hidden">
-        {}
+        
         <div className="flex items-center justify-between p-4 border-b border-neutral-200">
           <button
             onClick={handlePrevMonth}
@@ -1412,9 +1412,9 @@ function LeaveCalendarTab({
           </button>
         </div>
 
-        {}
+        
         <div className="p-4">
-          {}
+          
           <div className="grid grid-cols-7 gap-2 mb-2">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
               <div
@@ -1426,7 +1426,7 @@ function LeaveCalendarTab({
             ))}
           </div>
 
-          {}
+          
           <div className="grid grid-cols-7 gap-2">
             {calendarDays.map((day, index) => {
               const isCurrentMonth = isSameMonth(day, currentDate)
@@ -1452,7 +1452,7 @@ function LeaveCalendarTab({
                     {format(day, 'd')}
                   </div>
                   <div className="space-y-1">
-                    {}
+                    
                     {dayHolidays.map((holiday, holidayIndex) => (
                       <div
                         key={`holiday-${holiday.id}-${holidayIndex}`}
@@ -1470,7 +1470,7 @@ function LeaveCalendarTab({
                       </div>
                     ))}
 
-                    {}
+                    
                     {dayEvents.slice(0, dayHolidays.length > 0 ? 2 : 3).map((event, eventIndex) => {
                       const leave = event.leave
                       return (
@@ -1506,7 +1506,7 @@ function LeaveCalendarTab({
         </div>
       </div>
 
-      {}
+      
       <div className="mt-6 flex flex-wrap gap-4 items-center">
         <span className="text-sm font-medium text-neutral-700">Legend:</span>
         <div className="flex items-center gap-2">
@@ -1531,7 +1531,7 @@ function LeaveCalendarTab({
         </div>
       </div>
 
-      {}
+      
       {showLeaveModal && selectedLeave && (() => {
         // For managers: prevent approving their own leave requests
         const isOwnRequest = profile?.role === 'manager' && selectedLeave.user_id === profile.id
@@ -1565,7 +1565,7 @@ function LeaveCalendarTab({
         )
       })()}
 
-      {}
+      
       {showHolidayModal && selectedHoliday && (
         <HolidayDetailsModal
           holiday={selectedHoliday}
@@ -1613,7 +1613,7 @@ function LeaveCalendarTab({
         />
       )}
 
-      {}
+      
       {showHolidayForm && (
         <HolidayFormModal
           holiday={selectedHoliday}
@@ -2552,7 +2552,7 @@ function LeaveTypesTab({
         </div>
       )}
 
-      {}
+      
       {showCreateForm && isOrgAdmin && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"

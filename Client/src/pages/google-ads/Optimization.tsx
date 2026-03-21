@@ -245,7 +245,7 @@ export default function GoogleAdsOptimization() {
                 </button>
             </div>
 
-            {}
+            
             <div className="flex border-b border-neutral-200 mb-6 overflow-x-auto">
                 <button
                     onClick={() => setActiveTab('negative')}
@@ -292,7 +292,7 @@ export default function GoogleAdsOptimization() {
                 </div>
             )}
 
-            {}
+            
             {loading ? (
                 <div className="p-12 text-center bg-background-secondary rounded-lg border">
                     <i className="fas fa-circle-notch fa-spin text-3xl text-primary mb-4"></i>
@@ -387,7 +387,7 @@ export default function GoogleAdsOptimization() {
 
                     {activeTab === 'audience' && audienceData && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {}
+                            
                             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                                 <h3 className="text-lg font-bold text-neutral-900 mb-4 flex items-center">
                                     <i className="fas fa-venus-mars text-primary mr-2"></i> Gender Performance
@@ -416,7 +416,7 @@ export default function GoogleAdsOptimization() {
                                 </div>
                             </div>
 
-                            {}
+                            
                             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                                 <h3 className="text-lg font-bold text-neutral-900 mb-4 flex items-center">
                                     <i className="fas fa-birthday-cake text-primary mr-2"></i> Age Range Performance

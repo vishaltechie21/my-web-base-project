@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS employee_timeline_events (
     title VARCHAR(255) NOT NULL,
     description TEXT,
     notes TEXT,
-    metadata JSONB DEFAULT '{}',
+    metadata JSONB DEFAULT '',
     outcome VARCHAR(50),
     priority VARCHAR(20) DEFAULT 'normal' CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
     is_private BOOLEAN DEFAULT FALSE,

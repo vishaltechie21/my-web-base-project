@@ -660,7 +660,7 @@ export default function ProfileSettings() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center mb-4">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -676,10 +676,10 @@ export default function ProfileSettings() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {}
+        
         <div className="lg:col-span-1">
           <div className="bg-white rounded-lg shadow-lg border">
-            {}
+            
             <div className="p-6 border-b border-neutral-200">
               <div className="flex items-center space-x-4">
                 <Avatar name={profile.name} imageSrc={profileImage} size="lg" />
@@ -696,7 +696,7 @@ export default function ProfileSettings() {
               </div>
             </div>
 
-            {}
+            
             <div className="p-4">
               <nav className="space-y-2">
                 <button
@@ -746,10 +746,10 @@ export default function ProfileSettings() {
           </div>
         </div>
 
-        {}
+        
         <div className="lg:col-span-2">
           <div className="bg-white rounded-lg shadow-lg border">
-            {}
+            
             {activeTab === 'profile' && (
               <div className="p-6">
                 <div className="mb-6">
@@ -946,7 +946,7 @@ export default function ProfileSettings() {
               </div>
             )}
 
-            {}
+            
             {activeTab === 'security' && profile?.role === 'administrator' && (
               <div className="p-6">
                 <div className="mb-6">
@@ -1058,7 +1058,7 @@ export default function ProfileSettings() {
               </div>
             )}
 
-            {}
+            
             {activeTab === 'preferences' && (
               <div className="p-6">
                 <div className="mb-6">
@@ -1068,7 +1068,7 @@ export default function ProfileSettings() {
 
                 <form onSubmit={handlePreferencesUpdate} className="space-y-6">
                   <div className="space-y-4">
-                    {}
+                    
                     <div className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg hover:border-primary-200 transition-colors duration-200">
                       <div className="flex items-center space-x-3">
                         <div className="flex-shrink-0">
@@ -1141,10 +1141,10 @@ export default function ProfileSettings() {
         </div>
       </div>
 
-      {}
+      
       {showDownloadModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {}
+          
           <div
             className="absolute inset-0 backdrop-blur-sm transition-opacity"
             style={{
@@ -1154,7 +1154,7 @@ export default function ProfileSettings() {
             onClick={() => setShowDownloadModal(false)}
             aria-hidden="true"
           />
-          {}
+          
           <div className="relative bg-white rounded-lg shadow-lg border border-neutral-200 p-6 max-w-md w-full">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-xl font-semibold text-neutral-900">Download Data</h3>

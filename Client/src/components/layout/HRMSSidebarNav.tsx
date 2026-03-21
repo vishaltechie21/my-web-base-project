@@ -149,7 +149,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
-      {}
+      
       <div>
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem
@@ -163,7 +163,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       </div>
 
-      {}
+      
       {isOther && profile?.profile_type === 'trainer' && (
         <div>
           <NavItem
@@ -176,7 +176,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {}
+      
       {showEmployees && (
         <div>
           <NavItem
@@ -189,7 +189,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {}
+      
       {showAttendance && (
         <div>
           {(isOrganization || isHr) ? (
@@ -234,7 +234,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {}
+      
       {showLeaves && (
         <div>
           <NavItem
@@ -247,7 +247,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {}
+      
       {showPerformance && (
         <div>
           <NavItem
@@ -260,10 +260,10 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {}
+      
       {showDocuments && (
         <div>
-          {}
+          
           {(isOther || isAgent || isManager) ? (
             <NavItem
               to="/hrms/documents"
@@ -283,7 +283,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               />
               {!collapsed && documentsOpen && (
                 <div className="pl-6 space-y-2 mt-2">
-                  {}
+                  
                   {(isAdministrator || isOrganization || isHr) && canManageDocuments && (
                     <NavItem
                       to="/hrms/ManageDocuments"
@@ -300,7 +300,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {}
+      
       {showTasks && (
         <div>
           <NavItem
@@ -313,7 +313,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {}
+      
       <div>
         <NavItem
           to="/feedback"
@@ -324,7 +324,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         />
       </div>
 
-      {}
+      
       {showBoarding && (
         <div>
           <SectionHeader
@@ -386,7 +386,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {}
+      
       {showIntegrationSection && (
         <div>
           <SectionHeader
@@ -420,7 +420,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           )}
         </div>
       )}
-      {}
+      
       {isOrganization && (
         <div className="space-y-2">
           <SectionHeader
@@ -465,7 +465,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {}
+      
       {isHr && (
         <div className="space-y-2">
           <SectionHeader

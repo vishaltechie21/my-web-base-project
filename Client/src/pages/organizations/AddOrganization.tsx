@@ -98,10 +98,10 @@ export default function AddOrganization() {
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
   const [showHrmsPermissions, setShowHrmsPermissions] = useState(false)
-  const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>({})
-  const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
-  const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
-  const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>({})
+  const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>()
+  const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>()
+  const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>()
+  const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>()
   const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
   const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
 
@@ -722,7 +722,7 @@ useEffect(() => {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center space-x-4">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-primary shadow-lg">
@@ -735,7 +735,7 @@ useEffect(() => {
         </div>
       </div>
 
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -755,7 +755,7 @@ useEffect(() => {
         </div>
       </div>
 
-      {}
+      
       {responseMsg && (
         <div className={`mb-6 rounded-xl border p-4 shadow-sm ${responseMsg.type === 'success'
             ? 'border-success-light bg-success-light'
@@ -782,7 +782,7 @@ useEffect(() => {
         </div>
       )}
 
-      {}
+      
       {createdSummary && (
         <div className="mb-6 rounded-xl border border-success-light bg-success-light p-6 shadow-sm">
           <div className="flex items-center mb-4">
@@ -818,7 +818,7 @@ useEffect(() => {
         </div>
       )}
 
-      {}
+      
       <div className="rounded-2xl bg-white p-8 shadow-lg ring-1 ring-neutral-200">
         {step === 1 && (
           <div>
@@ -1144,7 +1144,7 @@ useEffect(() => {
                 </div>
               ))}
 
-              {}
+              
               <div className="mt-2 group">
                 <label className={`flex items-start space-x-4 p-4 rounded-xl border transition-all duration-200 ${hrmsFeatureSelected ? 'border-neutral-200 hover:border-primary-300 hover:bg-primary-100 cursor-pointer' : 'border-neutral-200 bg-neutral-50'}`}>
                   <div className="flex-shrink-0 mt-1">
@@ -1204,7 +1204,7 @@ useEffect(() => {
                       </label>
                     </div>
 
-                    {}
+                    
                     <div className="mb-4">
                       <label className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                         <input
@@ -1232,7 +1232,7 @@ useEffect(() => {
                       </label>
                     </div>
 
-                    {}
+                    
                     <div className="mb-4">
                       <label className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                         <input
@@ -1312,7 +1312,7 @@ useEffect(() => {
               </div>
             </div>
 
-            {}
+            
             <div className="mt-6">
               <div className="group">
                 <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
@@ -1355,7 +1355,7 @@ useEffect(() => {
                 </label>
               </div>
 
-              {}
+              
               {showStatusOptions && (
                 <div className="mt-4 ml-9 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
                   <div className="mb-3">
@@ -1925,7 +1925,7 @@ function PlannedUsersEditor({
   onImageError?: (message: string) => void
   onImageSuccess?: () => void
 }) {
-  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<string, string | null>>({})
+  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<string, string | null>>()
 
   // Validation function for agent phone input (same as manager)
   const validateAgentPhoneInput = (raw: string): string | null => {
@@ -2019,7 +2019,7 @@ function PlannedUsersEditor({
             <div className="text-xs text-neutral-500">Minimum 1 agent required for every manager</div>
           </div>
         </div>
-        {}
+        
       </div>
 
       {(existing ?? []).length === 0 ? (

@@ -69,7 +69,7 @@ export class LeadSourceStatsService {
       }
 
       // Get total count
-      const totalQuery = buildCountQuery({})
+      const totalQuery = buildCountQuery()
       const { count: totalCount } = await totalQuery
       const total = totalCount || 0
 
@@ -262,7 +262,7 @@ export class LeadSourceStatsService {
 
       const results = await Promise.all(countPromises)
 
-      const sourceCounts: Record<string, number> = {}
+      const sourceCounts: Record<string, number> = 
 
       // Website count (from ad_platform)
       const websiteCount = results[0]?.count || 0
@@ -347,8 +347,8 @@ export class LeadSourceStatsService {
    * Website category comes from ad_platform, others from lead_source
    */
   static categorizeLeadSources(stats: LeadSourceStats[]): LeadSourceStats[] {
-    const categorized: Record<string, LeadSourceStats> = {}
-    const manualSources: Record<string, number> = {}
+    const categorized: Record<string, LeadSourceStats> = 
+    const manualSources: Record<string, number> = 
 
     stats.forEach(stat => {
       const source = stat.source.toLowerCase()

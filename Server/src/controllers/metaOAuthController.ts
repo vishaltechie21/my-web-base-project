@@ -105,7 +105,7 @@ export class MetaOAuthController {
                         access_token: `${MetaOAuthController.CLIENT_ID}|${MetaOAuthController.CLIENT_SECRET}` // App Access Token
                     }
                 });
-                const debugData = debugResponse.data?.data || {};
+                const debugData = debugResponse.data?.data || ;
                 const tokenScopes: string[] = debugData.scopes || [];
 
                 const missingScopes = MetaOAuthController.REQUIRED_SCOPES.filter((scope) => !tokenScopes.includes(scope));

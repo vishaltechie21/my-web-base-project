@@ -115,7 +115,7 @@ export class WhatsAppWebhook {
                 .eq('phone_number', from)
                 .single();
 
-            const existingMetadata = (existingData?.metadata || {}) as { messages?: unknown[] };
+            const existingMetadata = (existingData?.metadata || ) as { messages?: unknown[] };
             const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
 
             // 2. Append new message

@@ -311,7 +311,7 @@ export default function ClickToCall({
             }}
             className="fixed z-[9999] bg-white rounded-xl shadow-2xl border border-neutral-100 flex flex-col animate-in fade-in zoom-in duration-200 overflow-hidden w-[350px] max-h-[80vh]"
           >
-            {}
+            
             <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
               <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider">Select Provider</span>
             </div>

@@ -140,7 +140,7 @@ Example Integration:
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center mb-4">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -155,7 +155,7 @@ Example Integration:
         </div>
       </div>
 
-      {}
+      
       <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
@@ -239,7 +239,7 @@ Example Integration:
                               Copy
                             </button>
 
-                            {}
+                            
                           </>
                         ) : (
                           <button
@@ -266,7 +266,7 @@ Example Integration:
         )}
       </div>
 
-      {}
+      
       <div className="mt-8 bg-primary-100 border border-primary-100 rounded-lg p-6">
         <h3 className="text-lg font-semibold text-primary-dark mb-3">
           <i className="fas fa-info-circle mr-2"></i>

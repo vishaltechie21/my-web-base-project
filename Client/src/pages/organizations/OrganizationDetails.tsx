@@ -55,7 +55,7 @@ export default function OrganizationDetails() {
   const [selectedManagerForEdit, setSelectedManagerForEdit] = useState<CrmUserProfile | null>(null)
   const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
   const [leads, setLeads] = useState<Lead[]>([])
-  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
+  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>()
   const [showReassignManagerModal, setShowReassignManagerModal] = useState(false)
   const [managerToDelete, setManagerToDelete] = useState<CrmUserProfile | null>(null)
   const [agentsToReassign, setAgentsToReassign] = useState<CrmUserProfile[]>([])
@@ -172,7 +172,7 @@ export default function OrganizationDetails() {
       })
 
       const results = await Promise.all(countPromises)
-      const counts: Record<string, number> = {}
+      const counts: Record<string, number> = 
       results.forEach(result => {
         counts[result.agentId] = result.count
       })
@@ -187,7 +187,7 @@ export default function OrganizationDetails() {
     setShowAgents(false)
     setSelectedManager(null)
     setAgents([])
-    setAgentLeadCounts({})
+    setAgentLeadCounts()
   }
 
   // Create Manager - Using Backend API (secure password hashing on backend)
@@ -891,7 +891,7 @@ export default function OrganizationDetails() {
         })
       }
 
-      const assignmentMap: Record<string, string> = {}
+      const assignmentMap: Record<string, string> = 
 
       if (assignmentType === 'specific' && selectedAgentsForReassign.length === 1) {
         // Assign all leads to single specific agent
@@ -1100,7 +1100,7 @@ export default function OrganizationDetails() {
 
   return (
     <div className="min-h-screen bg-neutral-100">
-      {}
+      
       <div className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
@@ -1135,9 +1135,9 @@ export default function OrganizationDetails() {
         </div>
       </div>
 
-      {}
+      
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {}
+        
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <div className="bg-primary-100 rounded-lg p-6 cursor-pointer hover:shadow-md transition-shadow duration-200">
             <div className="flex items-center">
@@ -1176,7 +1176,7 @@ export default function OrganizationDetails() {
           </div>
         </div>
 
-        {}
+        
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-lg font-semibold text-neutral-800">
@@ -1205,7 +1205,7 @@ export default function OrganizationDetails() {
               {managers.map((manager) => (
                 <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                   <div className="p-6">
-                    {}
+                    
                     <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-center space-x-3 min-w-0">
                         <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
@@ -1228,7 +1228,7 @@ export default function OrganizationDetails() {
                       </span>
                     </div>
 
-                    {}
+                    
                     <div className="mb-4">
                       <div className="text-center p-3 bg-neutral-50 rounded-lg border border-neutral-200">
                         <div className="text-lg font-bold text-neutral-800">
@@ -1238,7 +1238,7 @@ export default function OrganizationDetails() {
                       </div>
                     </div>
 
-                    {}
+                    
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => handleViewAgents(manager)}
@@ -1282,7 +1282,7 @@ export default function OrganizationDetails() {
           )}
         </div>
 
-        {}
+        
         {showAgents && selectedManager && (
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
@@ -1312,7 +1312,7 @@ export default function OrganizationDetails() {
                 {agents.map((agent) => (
                   <div key={agent.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                     <div className="p-6">
-                      {}
+                      
                       <div className="flex items-start justify-between gap-3 mb-4">
                         <div className="flex items-center space-x-3 min-w-0">
                           <div className="w-12 h-12 bg-success rounded-full flex items-center justify-center">
@@ -1335,7 +1335,7 @@ export default function OrganizationDetails() {
                         </span>
                       </div>
 
-                      {}
+                      
                       <div className="mb-4">
                         <div className="text-center p-3 bg-neutral-50 rounded-lg border border-neutral-200">
                           <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
@@ -1343,7 +1343,7 @@ export default function OrganizationDetails() {
                         </div>
                       </div>
 
-                      {}
+                      
                       <div className="flex flex-wrap gap-2">
                         <button
                           onClick={() => handleEditAgent(agent)}
@@ -1352,7 +1352,7 @@ export default function OrganizationDetails() {
                           <i className="fas fa-edit mr-1"></i>
                           Edit
                         </button>
-                        {}
+                        
                         {profile?.role !== 'administrator' && (
                           <button
                             onClick={() => handleAssignLead(agent)}
@@ -1377,13 +1377,13 @@ export default function OrganizationDetails() {
           </div>
         )}
 
-        {}
+        
         <div className="mt-8 text-center text-sm text-neutral-500">
           Organization created on {createdDate}
         </div>
       </div>
 
-      {}
+      
       {showAddManagerModal && (
         <AddManagerModal
           onClose={() => setShowAddManagerModal(false)}
@@ -1391,7 +1391,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {}
+      
       {showAddAgentModal && selectedManagerForAgent && (
         <AddAgentModal
           manager={selectedManagerForAgent}
@@ -1431,7 +1431,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {}
+      
       {showEditManagerModal && selectedManagerForEdit && (
         <EditManagerModal
           manager={selectedManagerForEdit}
@@ -1443,7 +1443,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {}
+      
       {showEditAgentModal && selectedAgentForEdit && (
         <EditAgentModal
           agent={selectedAgentForEdit}
@@ -1455,7 +1455,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {}
+      
       {showLeadAssignmentModal && selectedAgent && (
         <LeadAssignmentModal
           user={selectedAgent}
@@ -1469,7 +1469,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {}
+      
       {showReassignManagerModal && managerToDelete && (
         <ReassignManagerAgentsModal
           manager={managerToDelete}
@@ -1487,7 +1487,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {}
+      
       {showReassignAgentLeadsModal && agentToDelete && (
         <ReassignAgentLeadsModal
           agent={agentToDelete}
@@ -1563,7 +1563,7 @@ function EditManagerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1574,9 +1574,9 @@ function EditManagerModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
-        {}
+        
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Manager</h2>
@@ -1589,7 +1589,7 @@ function EditManagerModal({
           </div>
         </div>
 
-        {}
+        
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -1651,7 +1651,7 @@ function EditManagerModal({
 
           <OrganizationPasswordReset organization={manager} />
 
-          {}
+          
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
@@ -1734,7 +1734,7 @@ function EditAgentModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1745,9 +1745,9 @@ function EditAgentModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
-        {}
+        
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Agent</h2>
@@ -1760,7 +1760,7 @@ function EditAgentModal({
           </div>
         </div>
 
-        {}
+        
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -1902,7 +1902,7 @@ function EditAgentModal({
 
           <OrganizationPasswordReset organization={agent} />
 
-          {}
+          
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
@@ -1976,7 +1976,7 @@ function AddAgentModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1987,9 +1987,9 @@ function AddAgentModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
-        {}
+        
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
@@ -2005,7 +2005,7 @@ function AddAgentModal({
           </div>
         </div>
 
-        {}
+        
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -2104,7 +2104,7 @@ function AddAgentModal({
             />
           </div>
 
-          {}
+          
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
@@ -2151,11 +2151,11 @@ function AddManagerModal({
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [managerNameError, setManagerNameError] = useState<string | null>(null)
-  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>()
   const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
   const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
-  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
-  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>()
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>()
 
   const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string, originalValue?: string) => {
     setAgents(prevAgents =>
@@ -2253,7 +2253,7 @@ function AddManagerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2264,9 +2264,9 @@ function AddManagerModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
-        {}
+        
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Add Manager</h2>
@@ -2279,7 +2279,7 @@ function AddManagerModal({
           </div>
         </div>
 
-        {}
+        
         <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
           <div className="p-6 space-y-4 overflow-y-auto">
             <div>
@@ -2451,7 +2451,7 @@ function AddManagerModal({
             </div>
           </div>
 
-          {}
+          
           <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t border-neutral-200">
             <button
               type="button"
@@ -2489,7 +2489,7 @@ function LeadAssignmentModal({
   return (
     <div className="fixed inset-0 bg-neutral-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-        {}
+        
         <div className="bg-gradient-warning px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
@@ -2505,7 +2505,7 @@ function LeadAssignmentModal({
           </div>
         </div>
 
-        {}
+        
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           {leads.length === 0 ? (
             <div className="text-center py-12">
@@ -2536,7 +2536,7 @@ function LeadAssignmentModal({
           )}
         </div>
 
-        {}
+        
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end flex-shrink-0">
           <button
             onClick={onClose}
@@ -2570,7 +2570,7 @@ function ReassignManagerAgentsModal({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2581,9 +2581,9 @@ function ReassignManagerAgentsModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
-        {}
+        
         <div className="bg-gradient-warning px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
@@ -2599,7 +2599,7 @@ function ReassignManagerAgentsModal({
           </div>
         </div>
 
-        {}
+        
         <div className="p-6 overflow-y-auto max-h-[70vh]">
           <div className="mb-6">
             <p className="text-neutral-700 mb-4">
@@ -2607,7 +2607,7 @@ function ReassignManagerAgentsModal({
               You must reassign these agents to another manager before deleting. Leads assigned to these agents will move with them.
             </p>
 
-            {}
+            
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-users mr-2 text-primary"></i>
@@ -2630,7 +2630,7 @@ function ReassignManagerAgentsModal({
               </div>
             </div>
 
-            {}
+            
             <div>
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-user-tie mr-2 text-success"></i>
@@ -2663,7 +2663,7 @@ function ReassignManagerAgentsModal({
           </div>
         </div>
 
-        {}
+        
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
@@ -2727,7 +2727,7 @@ function ReassignAgentLeadsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2738,9 +2738,9 @@ function ReassignAgentLeadsModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
-        {}
+        
         <div className="bg-gradient-warning px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
@@ -2756,7 +2756,7 @@ function ReassignAgentLeadsModal({
           </div>
         </div>
 
-        {}
+        
         <div className="p-6 overflow-y-auto max-h-[70vh]">
           <div className="mb-6">
             <p className="text-neutral-700 mb-4">
@@ -2764,7 +2764,7 @@ function ReassignAgentLeadsModal({
               You must reassign these leads to agents under a manager before deleting. Select a manager and choose how to distribute the leads.
             </p>
 
-            {}
+            
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-list mr-2 text-primary"></i>
@@ -2789,7 +2789,7 @@ function ReassignAgentLeadsModal({
               </div>
             </div>
 
-            {}
+            
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-user-tie mr-2 text-success"></i>
@@ -2820,7 +2820,7 @@ function ReassignAgentLeadsModal({
               )}
             </div>
 
-            {}
+            
             {selectedManager && availableAgents.length > 0 && (
               <div className="mb-6">
                 <h3 className="text-sm font-semibold text-neutral-700 mb-3">
@@ -2863,7 +2863,7 @@ function ReassignAgentLeadsModal({
               </div>
             )}
 
-            {}
+            
             {assignmentType === 'specific' && selectedManager && availableAgents.length > 0 && (
               <div className="mb-6">
                 <h3 className="text-sm font-semibold text-neutral-700 mb-3">
@@ -2894,7 +2894,7 @@ function ReassignAgentLeadsModal({
               </div>
             )}
 
-            {}
+            
             {assignmentType === 'all' && selectedManager && availableAgents.length > 0 && (
               <div>
                 <h3 className="text-sm font-semibold text-neutral-700 mb-3">
@@ -2939,7 +2939,7 @@ function ReassignAgentLeadsModal({
           </div>
         </div>
 
-        {}
+        
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}

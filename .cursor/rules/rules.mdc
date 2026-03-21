@@ -414,7 +414,7 @@ role_naming_convention:
   # Examples of correct usage
   correct_examples:
     - "const [agents, setAgents] = useState<CrmUserProfile[]>([])"
-    - "const handleCreateAgent = async (agentData: AgentFormData) => {}"
+    - "const handleCreateAgent = async (agentData: AgentFormData) => "
     - "title: 'Create Agent'"
     - "placeholder: 'Enter agent name'"
     - "role: 'agent'"

@@ -36,9 +36,9 @@ export default function Organizations() {
   const { data: me, loading } = useProfile()
   const { attemptNavigation } = useNavigationGuard()
   const [organizations, setOrganizations] = useState<CrmUserProfile[]>([])
-  const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>({})
-  const [userCountBySub, setUserCountBySub] = useState<Record<string, number>>({})
-  const [leadsCountByOrg, setLeadsCountByOrg] = useState<Record<string, number>>({})
+  const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>()
+  const [userCountBySub, setUserCountBySub] = useState<Record<string, number>>()
+  const [leadsCountByOrg, setLeadsCountByOrg] = useState<Record<string, number>>()
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showCreateManagerModal, setShowCreateManagerModal] = useState(false)
@@ -90,7 +90,7 @@ export default function Organizations() {
       const list = (sa as unknown as CrmUserProfile[]) ?? []
       setOrganizations(list)
 
-      const byOrg: Record<string, CrmUserProfile[]> = {}
+      const byOrg: Record<string, CrmUserProfile[]> = 
       if (list.length) {
         const orgIds = list.map((o) => o.id)
         const { data: subs, error: e2 } = await supabase
@@ -117,20 +117,20 @@ export default function Organizations() {
           .eq('role', 'agent')
           .in('parent_id', allSubIds)
         if (e3) throw e3
-        const counts: Record<string, number> = {}
+        const counts: Record<string, number> = 
         for (const r of (usersRows as unknown as Array<{ parent_id: string | null }>) ?? []) {
           const k = r.parent_id ?? ''
           counts[k] = (counts[k] ?? 0) + 1
         }
         setUserCountBySub(counts)
       } else {
-        setUserCountBySub({})
+        setUserCountBySub()
       }
 
       // Fetch leads count for each organization
       if (list.length) {
         const orgIds = list.map((o) => o.id)
-        const leadsCounts: Record<string, number> = {}
+        const leadsCounts: Record<string, number> = 
 
         // Use count queries for each organization to bypass 1000 limit
         const countPromises = orgIds.map(async (orgId) => {
@@ -154,7 +154,7 @@ export default function Organizations() {
 
         setLeadsCountByOrg(leadsCounts)
       } else {
-        setLeadsCountByOrg({})
+        setLeadsCountByOrg()
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load organizations')
@@ -551,7 +551,7 @@ export default function Organizations() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-6 sm:mb-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
           <div className="flex items-center space-x-3 sm:space-x-4">
@@ -567,7 +567,7 @@ export default function Organizations() {
         </div>
       </div>
 
-      {}
+      
       {error && (
         <div className="mb-6 rounded-xl border border-error-light bg-error-light p-4 shadow-sm">
           <div className="flex items-center">
@@ -582,7 +582,7 @@ export default function Organizations() {
         </div>
       )}
 
-      {}
+      
       {fetching && (
         <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-100 rounded-full mb-4">
@@ -593,7 +593,7 @@ export default function Organizations() {
         </div>
       )}
 
-      {}
+      
       {empty && (
         <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-neutral-100 rounded-full mb-6">
@@ -610,7 +610,7 @@ export default function Organizations() {
         </div>
       )}
 
-      {}
+      
       {!fetching && !error && organizations.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-3">
           {organizations.map((org) => (
@@ -642,7 +642,7 @@ export default function Organizations() {
         </div>
       )}
 
-      {}
+      
       {showCreateManagerModal && (
         <CreateManagerModal
           organization={organizations[0]} // Use first organization as default
@@ -653,7 +653,7 @@ export default function Organizations() {
         />
       )}
 
-      {}
+      
       {showCreateAgentModal && selectedManager && (
         <CreateAgentModal
           manager={selectedManager}
@@ -666,7 +666,7 @@ export default function Organizations() {
         />
       )}
 
-      {}
+      
       {showPermissionModal && selectedOrganization && (
         <PermissionManagementModal
           organization={organizations.find(org => org.id === selectedOrganization)!}
@@ -678,7 +678,7 @@ export default function Organizations() {
         />
       )}
 
-      {}
+      
       {showFeatureModal && selectedOrganizationForFeatures && (
         <FeatureManagementModal
           organization={organizations.find(org => org.id === selectedOrganizationForFeatures)!}
@@ -701,7 +701,7 @@ export default function Organizations() {
         />
       )}
 
-      {}
+      
       {showEditModal && editingOrganization && (
         <EditOrganizationModal
           organization={editingOrganization}
@@ -713,7 +713,7 @@ export default function Organizations() {
         />
       )}
 
-      {}
+      
       {showCreateAgentModal && selectedManager && selectedManager.organization_id && (
         <CreateAgentModal
           manager={selectedManager}
@@ -759,7 +759,7 @@ function OrganizationBox({
 
   return (
     <div className="bg-white rounded-lg border border-neutral-200 hover:shadow-lg transition-shadow duration-200">
-      {}
+      
       <div className="p-6 border-b border-neutral-100">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
@@ -776,9 +776,9 @@ function OrganizationBox({
         </div>
       </div>
 
-      {}
+      
       <div className="p-6">
-        {}
+        
         <div className="grid grid-cols-3 gap-4 mb-6">
           <div className="text-center">
             <button
@@ -812,7 +812,7 @@ function OrganizationBox({
           </div>
         </div>
 
-        {}
+        
         {org.permissions && (org.permissions as OrganizationPermission[]).length > 0 && (
           <div className="mb-6">
             <h4 className="text-sm font-medium text-neutral-700 mb-2">Permissions</h4>
@@ -844,7 +844,7 @@ function OrganizationBox({
           </div>
         )}
 
-        {}
+        
         {org.features && (org.features as CRMFeature[]).length > 0 && (
           <div className="mb-6">
             <h4 className="text-sm font-medium text-neutral-700 mb-2">Features</h4>
@@ -876,7 +876,7 @@ function OrganizationBox({
           </div>
         )}
 
-        {}
+        
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => onManagePermissions()}
@@ -978,11 +978,11 @@ function CreateManagerModal({
   const [formError, setFormError] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const [managerNameError, setManagerNameError] = useState<string | null>(null)
-  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>()
   const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
   const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
-  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
-  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>()
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1940,7 +1940,7 @@ function PermissionManagementModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1951,9 +1951,9 @@ function PermissionManagementModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
-        {}
+        
         <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
@@ -1969,7 +1969,7 @@ function PermissionManagementModal({
           </div>
         </div>
 
-        {}
+        
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-4">
             {Object.entries(PERMISSION_DESCRIPTIONS).map(([permission, description]) => (
@@ -1992,7 +1992,7 @@ function PermissionManagementModal({
           </div>
         </div>
 
-        {}
+        
         <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
@@ -2041,7 +2041,7 @@ function FeatureManagementModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2052,9 +2052,9 @@ function FeatureManagementModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
-        {}
+        
         <div className="bg-gradient-to-r from-success to-success-light px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
@@ -2070,7 +2070,7 @@ function FeatureManagementModal({
           </div>
         </div>
 
-        {}
+        
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-4">
             {Object.entries(FEATURE_DESCRIPTIONS).map(([feature, description]) => (
@@ -2093,7 +2093,7 @@ function FeatureManagementModal({
           </div>
         </div>
 
-        {}
+        
         <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
@@ -2150,7 +2150,7 @@ function EditOrganizationModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2161,9 +2161,9 @@ function EditOrganizationModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
-        {}
+        
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Organization</h2>
@@ -2176,7 +2176,7 @@ function EditOrganizationModal({
           </div>
         </div>
 
-        {}
+        
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-1">
@@ -2220,7 +2220,7 @@ function EditOrganizationModal({
 
           <OrganizationPasswordReset organization={organization} />
 
-          {}
+          
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"

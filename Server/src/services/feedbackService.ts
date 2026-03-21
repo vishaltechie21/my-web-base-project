@@ -33,7 +33,7 @@ export class FeedbackService {
   /**
    * Get Feedback List based on Role
    */
-  static async getFeedbackList(userId: string, orgId: string | null, role: string, filters: { status?: string; type?: string; priority?: string } = {}): Promise<Feedback[]> {
+  static async getFeedbackList(userId: string, orgId: string | null, role: string, filters: { status?: string; type?: string; priority?: string } = ): Promise<Feedback[]> {
     let query = supabase
       .from('feedback')
       .select('*');

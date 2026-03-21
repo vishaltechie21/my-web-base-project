@@ -257,12 +257,12 @@ export default function Dashboard() {
     return (
       <div className="mx-auto w-full max-w-7xl">
         <div className="animate-pulse">
-          {}
+          
           <div className="mb-8">
             <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
           </div>
 
-          {}
+          
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
             {[...Array(4)].map((_, i) => (
               <div key={i} className="bg-background-secondary rounded-2xl shadow-lg overflow-hidden">
@@ -271,7 +271,7 @@ export default function Dashboard() {
             ))}
           </div>
 
-          {}
+          
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
             <div className="lg:col-span-2 h-full">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg h-full flex flex-col">
@@ -328,7 +328,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center mb-4">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -350,7 +350,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {}
+      
       <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
         ? 'sm:grid-cols-2 lg:grid-cols-4'
         : user?.role === 'agent'
@@ -376,10 +376,10 @@ export default function Dashboard() {
         })}
       </div>
 
-      {}
+      
       {user?.role === 'administrator' ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-          {}
+          
           <div className="lg:col-span-2 h-full">
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
@@ -403,7 +403,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {}
+          
           <div className="h-full">
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
@@ -422,7 +422,7 @@ export default function Dashboard() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
-          {}
+          
           {(user?.role === 'organization' || user?.role === 'agent') && (
             <div className="h-full min-w-0">
               <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
@@ -447,7 +447,7 @@ export default function Dashboard() {
               </div>
             </div>
           )}
-          {}
+          
           {(user?.role === 'organization' || user?.role === 'agent') && (
             <div className="h-full min-w-0">
               <MissedCallNotifications />
@@ -456,10 +456,10 @@ export default function Dashboard() {
         </div>
       )}
 
-      {}
-      {}
+      
+      
 
-      {}
+      
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
     </div>
   )
@@ -615,7 +615,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
             />
             <Legend content={renderPipelineLegend} />
 
-            {}
+            
             {userRole === 'agent' ? (
               // Agent dashboard: Show lead status lines
               <>
@@ -686,7 +686,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
             ) : (
               // Manager/Organization dashboard: Show user count lines
               <>
-                {}
+                
                 {userRole !== 'manager' && (
                   <Line
                     type="monotone"
@@ -752,7 +752,7 @@ function TeamMembersList({ members, navigate }: {
     if (!acc[managerId]) acc[managerId] = []
     acc[managerId].push(agent)
     return acc
-  }, {} as Record<string, typeof agents>)
+  },  as Record<string, typeof agents>)
 
   // Toggle collapse state for a manager
   const toggleManager = (managerId: string, e: React.MouseEvent) => {
@@ -826,7 +826,7 @@ function TeamMembersList({ members, navigate }: {
 
         return (
           <div key={manager.id} className="bg-background-secondary rounded-lg border-2 border-neutral-200 hover:border-primary transition-colors duration-200 overflow-hidden">
-            {}
+            
             <div
               className="bg-gradient-to-r from-primary/10 to-primary/5 p-5 border-b border-neutral-200 cursor-pointer hover:from-primary/15 hover:to-primary/10 transition-all duration-200 group"
               onClick={() => handleManagerClick()}
@@ -868,7 +868,7 @@ function TeamMembersList({ members, navigate }: {
               </div>
             </div>
 
-            {}
+            
             {!isCollapsed && hasAgents && (
               <div className="p-4 space-y-2 bg-neutral-50/50">
                 <div className="flex items-center mb-3">
@@ -906,7 +906,7 @@ function TeamMembersList({ members, navigate }: {
                       </div>
                       <i className="fas fa-chevron-right text-neutral-300 group-hover:text-primary transition-colors duration-200 text-xs"></i>
                     </div>
-                    {}
+                    
                     {index < agentsByManager[manager.id].length - 1 && (
                       <div className="absolute left-8 bottom-0 w-0.5 h-3 bg-neutral-200"></div>
                     )}
@@ -915,7 +915,7 @@ function TeamMembersList({ members, navigate }: {
               </div>
             )}
 
-            {}
+            
             {!isCollapsed && (!agentsByManager[manager.id] || agentsByManager[manager.id].length === 0) && (
               <div className="p-6">
                 <div className="text-center py-3 text-sm text-neutral-400">
@@ -1387,7 +1387,7 @@ function getRoleSpecificSections(
     case 'organization':
       return (
         <>
-          {}
+          
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -1406,7 +1406,7 @@ function getRoleSpecificSections(
             </div>
           )}
 
-          {}
+          
           {recentLeads && recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -1452,9 +1452,9 @@ function getRoleSpecificSections(
     case 'manager':
       return (
         <>
-          {}
+          
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
-            {}
+            
             {pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
               <div className="h-full min-w-0">
                 <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
@@ -1480,13 +1480,13 @@ function getRoleSpecificSections(
               </div>
             )}
 
-            {}
+            
             <div className="h-full min-w-0">
               <MissedCallNotifications />
             </div>
           </div>
 
-          {}
+          
           {recentLeads && recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -1511,7 +1511,7 @@ function getRoleSpecificSections(
     default:
       return (
         <>
-          {}
+          
           {recentLeads && recentLeads.length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">

@@ -154,7 +154,7 @@ export const validateImportData = async (
   const DIMENSION_UNIT_ALIASES = ['dimension unit', 'dimension unit (ft only)', 'unit', 'dimension_unit', 'unit of measure']
 
   // Find actual headers present in the file
-  const firstRow = rawData[0] || {}
+  const firstRow = rawData[0] || 
   const allRowKeys = Object.keys(firstRow)
   const hasUnitNumber = UNIT_NUMBER_ALIASES.some(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))
   const hasStatus = STATUS_ALIASES.some(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))
@@ -204,7 +204,7 @@ export const validateImportData = async (
     if (!hasStatus) missing.push('Status')
     if (!hasPrice) missing.push('Price')
     errors.push(`Missing required columns: ${missing.join(', ')}`)
-    return { isValid: false, errors, validRows: [], invalidRows: [], blocksToCreate: [], blockNameToIdMap: {} }
+    return { isValid: false, errors, validRows: [], invalidRows: [], blocksToCreate: [], blockNameToIdMap:  }
   }
 
   // Normalize status labels to status values
@@ -230,7 +230,7 @@ export const validateImportData = async (
 
   // Track blocks from import file
   const blocksFromImport = new Map<string, number>() // blockName -> unitCount
-  const blockNameToIdMap: Record<string, string> = {}
+  const blockNameToIdMap: Record<string, string> = 
 
   // Track unit numbers for duplicate detection (per block)
   // Map of block name/ID to set of unit numbers in that block

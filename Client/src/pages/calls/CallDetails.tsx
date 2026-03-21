@@ -518,7 +518,7 @@ export default function CallDetails() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
@@ -541,7 +541,7 @@ export default function CallDetails() {
         </div>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
 
         <div className="flex items-center justify-between mb-6">
@@ -554,7 +554,7 @@ export default function CallDetails() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {}
+          
           <div className="space-y-4">
 
             <div>
@@ -649,7 +649,7 @@ export default function CallDetails() {
             )}
           </div>
 
-          {}
+          
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
@@ -715,7 +715,7 @@ export default function CallDetails() {
               <div className="text-lg text-neutral-800">
                 {callDetails.recording_url ? (
                   <div className="space-y-3">
-                    {}
+                    
                     <audio
                       controls
                       src={callDetails.recording_url}
@@ -734,7 +734,7 @@ export default function CallDetails() {
         </div>
       </div>
 
-      {}
+      
       {(callDetails.leads || callDetails.webhook_metadata?.campaign_name || callDetails.webhook_metadata?.campaign_id || callDetails.webhook_metadata?.broadcast_lead_fields) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
@@ -785,7 +785,7 @@ export default function CallDetails() {
         </div>
       )}
 
-      {}
+      
       {(callDetails.users || callDetails.tata_agent_name || callDetails.agent_number || callDetails.agent_id || callDetails.webhook_metadata?.answered_agent || callDetails.webhook_metadata?.missed_agent) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
@@ -838,7 +838,7 @@ export default function CallDetails() {
         </div>
       )}
 
-      {}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
         <h2 className="text-2xl font-bold text-neutral-800 mb-6">
           <i className="fas fa-clipboard-check text-primary mr-2"></i>
@@ -913,7 +913,7 @@ export default function CallDetails() {
         </div>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
         <h2 className="text-2xl font-bold text-neutral-800 mb-6 flex items-center justify-between">
           <div className="flex items-center">
@@ -982,9 +982,9 @@ export default function CallDetails() {
         </div>
       </div>
 
-      {}
-      {}
-      {}
+      
+      
+      
     </div>
   );
 }

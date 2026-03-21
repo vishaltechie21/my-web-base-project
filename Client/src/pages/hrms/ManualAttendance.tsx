@@ -209,7 +209,7 @@ export default function ManualAttendance() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {}
+      
       <div className="mb-8 flex items-center">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
           <i className="fas fa-edit text-white text-xl"></i>
@@ -244,7 +244,7 @@ export default function ManualAttendance() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {}
+            
             <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-2">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -363,7 +363,7 @@ export default function ManualAttendance() {
               </div>
             </form>
 
-            {}
+            
             <div className="lg:col-span-1">
               <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 h-full">
                 <h3 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">

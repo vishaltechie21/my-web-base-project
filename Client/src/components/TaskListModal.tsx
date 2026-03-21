@@ -125,16 +125,16 @@ export default function TaskListModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      {}
+      
       <div
         className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300"
         onClick={onClose}
       />
 
-      {}
+      
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col transform transition-all">
-          {}
+          
           <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
             <div>
               <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
@@ -158,7 +158,7 @@ export default function TaskListModal({
             </button>
           </div>
 
-          {}
+          
           <div className="flex-1 overflow-y-auto p-6">
             {loading ? (
               <div className="flex items-center justify-center py-12">
@@ -206,10 +206,10 @@ export default function TaskListModal({
                     className="p-4 border border-gray-200 rounded-lg hover:border-blue-300 hover:shadow-md transition-all duration-200 cursor-pointer group"
                   >
                     <div className="flex items-start justify-between">
-                      {}
+                      
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-3 mb-2">
-                          {}
+                          
                           <div
                             className={`w-8 h-8 rounded-full flex items-center justify-center ${getTaskTypeColor(
                               task.task_metadata.task_type
@@ -222,12 +222,12 @@ export default function TaskListModal({
                             />
                           </div>
 
-                          {}
+                          
                           <h4 className="font-semibold text-gray-900 truncate group-hover:text-blue-600 transition-colors">
                             {task.task_metadata.task_subject}
                           </h4>
 
-                          {}
+                          
                           <span
                             className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(
                               task.task_metadata.task_priority
@@ -237,14 +237,14 @@ export default function TaskListModal({
                           </span>
                         </div>
 
-                        {}
+                        
                         {task.description && (
                           <p className="text-sm text-gray-600 mb-2 line-clamp-2 break-words overflow-hidden">
                             {task.description}
                           </p>
                         )}
 
-                        {}
+                        
                         {task.task_metadata.task_type === "meeting" &&
                           task.task_metadata.meeting_date && (
                             <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
@@ -257,7 +257,7 @@ export default function TaskListModal({
                             </div>
                           )}
 
-                        {}
+                        
                         {task.task_metadata.due_date && (
                           <div className="flex items-center gap-2 text-sm text-gray-600 mb-2">
                             <i className="fas fa-clock text-xs" />
@@ -269,7 +269,7 @@ export default function TaskListModal({
                           </div>
                         )}
 
-                        {}
+                        
                         <div className="flex items-center gap-4 text-xs text-gray-500">
                           <span>
                             Created by {task.creator_name} (
@@ -285,7 +285,7 @@ export default function TaskListModal({
                         </div>
                       </div>
 
-                      {}
+                      
                       <div className="flex items-center gap-2 ml-4">
                         {status === "closed" &&
                           task.task_metadata.completed_at && (
@@ -305,7 +305,7 @@ export default function TaskListModal({
             )}
           </div>
 
-          {}
+          
           <div className="p-6 border-t border-gray-200 flex-shrink-0">
             <button
               onClick={onClose}

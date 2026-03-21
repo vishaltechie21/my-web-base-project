@@ -51,19 +51,19 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
 
   const modalContent = (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      {}
+      
       <div
         className="fixed inset-0 bg-black/30 backdrop-blur-sm transition-all duration-300"
         onClick={handleCancel}
       />
 
-      {}
+      
       <div className="flex min-h-full items-center justify-center p-4">
         <div
           className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 border border-neutral-200 max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
-          {}
+          
           <div className="flex items-center justify-between p-6 border-b border-neutral-200 sticky top-0 bg-white z-10">
             <div>
               <h2 className="text-2xl font-semibold text-neutral-800">Create WhatsApp Template</h2>
@@ -77,12 +77,12 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
             </button>
           </div>
 
-          {}
+          
           <form onSubmit={handleSubmit}>
             <div className="p-6 space-y-6">
-              {}
+              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {}
+                
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Template Name <span className="text-error">*</span>
@@ -98,7 +98,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                   <p className="text-xs text-neutral-500 mt-1">Lowercase with underscores only.</p>
                 </div>
 
-                {}
+                
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Language <span className="text-error">*</span>
@@ -117,7 +117,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                   </select>
                 </div>
 
-                {}
+                
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Category <span className="text-error">*</span>
@@ -135,7 +135,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 </div>
               </div>
 
-              {}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Header <span className="text-neutral-500 text-xs">(optional)</span>
@@ -149,7 +149,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 />
               </div>
 
-              {}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Body <span className="text-error">*</span>
@@ -164,7 +164,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 />
               </div>
 
-              {}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Body Example Params (comma separated)
@@ -178,7 +178,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 />
               </div>
 
-              {}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Footer <span className="text-neutral-500 text-xs">(optional)</span>
@@ -192,7 +192,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 />
               </div>
 
-              {}
+              
               <div className="bg-info-light border border-info/20 rounded-lg p-4">
                 <p className="text-sm text-neutral-700">
                   Meta will review the template. Status will update once approved or rejected.
@@ -200,7 +200,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
               </div>
             </div>
 
-            {}
+            
             <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex gap-3 justify-end">
               <button
                 type="button"
@@ -279,7 +279,7 @@ export default function WhatsAppTemplates() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <div className="flex items-center">
@@ -296,7 +296,7 @@ export default function WhatsAppTemplates() {
         </div>
       </div>
 
-      {}
+      
       <div className="flex justify-end gap-1 mb-8">
         <button
           onClick={() => setShowCreateModal(true)}
@@ -307,7 +307,7 @@ export default function WhatsAppTemplates() {
         </button>
       </div>
 
-      {}
+      
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 mb-8">
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <div className="flex items-center justify-between">
@@ -358,7 +358,7 @@ export default function WhatsAppTemplates() {
         </div>
       </div>
 
-      {}
+      
       <div className="flex gap-4 mb-6">
         <div className="flex-1">
           <label className="block text-sm font-medium text-neutral-700 mb-2">Status</label>
@@ -388,7 +388,7 @@ export default function WhatsAppTemplates() {
         </div>
       </div>
 
-      {}
+      
       <div className="mb-6 flex justify-between items-center">
         <p className="text-neutral-600">Showing {filteredTemplates.length} of {templates.length} templates</p>
         <button
@@ -478,7 +478,7 @@ export default function WhatsAppTemplates() {
         </div>
       )}
 
-      {}
+      
       <CreateTemplateModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}

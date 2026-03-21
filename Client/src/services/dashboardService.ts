@@ -799,7 +799,7 @@ export class DashboardService {
       const status = lead.status || 'Not Contacted'
       acc[status] = (acc[status] || 0) + 1
       return acc
-    }, {} as Record<string, number>)
+    },  as Record<string, number>)
 
     const total = leadsData.length
     const stages: PipelineStage[] = [

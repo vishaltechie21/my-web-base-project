@@ -69,7 +69,7 @@ export async function reloadSchemaCache(): Promise<void> {
   try {
     // Send NOTIFY signal to PostgREST to reload schema cache
     // This uses the pgrst schema cache reload mechanism
-    const { error } = await supabase.rpc('pgrst_watch', {});
+    const { error } = await supabase.rpc('pgrst_watch', );
 
     if (error && error.code !== 'PGRST204') {
       // PGRST204 means the function doesn't exist, which is expected

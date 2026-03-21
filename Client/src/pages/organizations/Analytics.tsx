@@ -80,7 +80,7 @@ export default function OrganizationAnalytics() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {}
+      
       <div className="mb-8 flex items-center">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
           <i className="fas fa-chart-line text-white text-xl" />
@@ -91,7 +91,7 @@ export default function OrganizationAnalytics() {
         </div>
       </div>
 
-      {}
+      
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <MetricCard 
           title="Total Users" 
@@ -138,7 +138,7 @@ export default function OrganizationAnalytics() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        {}
+        
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
             <i className="fas fa-city w-5 h-5 mr-2 text-neutral-600" />
@@ -164,7 +164,7 @@ export default function OrganizationAnalytics() {
           </div>
         </div>
 
-        {}
+        
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
             <i className="fas fa-swimming-pool w-5 h-5 mr-2 text-neutral-600" />
@@ -200,7 +200,7 @@ export default function OrganizationAnalytics() {
         </div>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -252,11 +252,11 @@ export default function OrganizationAnalytics() {
         </div>
       </div>
 
-      {}
+      
       {selectedProperty && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-sm">
           <div className="bg-background-secondary w-full max-w-2xl rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in duration-200">
-            {}
+            
             <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/50">
               <h3 className="text-xl font-bold text-neutral-900">Property Details</h3>
               <button 
@@ -268,7 +268,7 @@ export default function OrganizationAnalytics() {
               </button>
             </div>
 
-            {}
+            
             <div className="p-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="col-span-full">
@@ -382,7 +382,7 @@ export default function OrganizationAnalytics() {
               </div>
             </div>
 
-            {}
+            
             <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-100 flex justify-end">
               <button 
                 onClick={() => setSelectedProperty(null)}

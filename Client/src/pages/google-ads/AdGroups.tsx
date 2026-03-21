@@ -104,7 +104,7 @@ export default function GoogleAdsAdGroups() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {}
+      
       {showZohoFilters && profile && (
         <div
           className={`${!isFilterHovered ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -124,7 +124,7 @@ export default function GoogleAdsAdGroups() {
         </div>
       )}
 
-      {}
+      
       <div className="flex-1 min-w-0">
         <div className="mx-auto w-full max-w-7xl">
           <div className="flex items-start justify-between mb-8">

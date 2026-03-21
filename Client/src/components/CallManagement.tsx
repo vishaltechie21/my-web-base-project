@@ -171,7 +171,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           // Ensure nested objects like dateRange are also merged if partial
           dateRange: {
             ...defaultFilters.dateRange,
-            ...(parsed.dateRange || {})
+            ...(parsed.dateRange || )
           }
         };
       } catch (e) {
@@ -190,8 +190,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     tataTeleCalls: 0,
     callerDeskCalls: 0,
     allTimeTotalCalls: 0,
-    callsByDay: {},
-    callsByAgent: {}
+    callsByDay: ,
+    callsByAgent: 
   });
   const [showFilters, _setShowFilters] = useState(false);
   const [callLimit, setCallLimit] = useState(() => getCallsPerPageFromSearchParams(searchParams))
@@ -742,14 +742,14 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       const calls = (allCalls || []) as unknown as CallLogStatsRow[];
 
       // Calculate calls by day
-      const callsByDay: { [key: string]: number } = {};
+      const callsByDay: { [key: string]: number } = ;
       calls.forEach(call => {
         const date = new Date(call.created_at).toISOString().split('T')[0];
         callsByDay[date] = (callsByDay[date] || 0) + 1;
       });
 
       // Calculate calls by agent
-      const callsByAgent: { [key: string]: number } = {};
+      const callsByAgent: { [key: string]: number } = ;
       calls.forEach(call => {
         const users = call.users as { name?: string } | null;
         const agentName = users?.name || 'Unknown';
@@ -873,7 +873,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         searchTerm: phone
       }));
       setCurrentPage(1);
-      navigate(location.pathname, { replace: true, state: {} });
+      navigate(location.pathname, { replace: true, state:  });
     }
   }, [location.state, location.pathname, navigate]);
 
@@ -924,7 +924,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       if (format === 'csv') {
         const csvContent = [
-          Object.keys(data[0] || {}).join(','),
+          Object.keys(data[0] || ).join(','),
           ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
         ].join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1208,7 +1208,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   return (
     <div className="flex w-full h-full min-h-0 overflow-hidden">
-      {}
+      
       <div
         className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
         onMouseEnter={() => setIsFilterHovered(true)}
@@ -1227,10 +1227,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         />
       </div>
 
-      {}
+      
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl">
-          {}
+          
           <div className="mb-8">
             <div className="flex items-center justify-between">
               <div className="flex items-center">
@@ -1262,7 +1262,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     />
                   </div>
                 </div>
-                {}
+                
                 <div className="relative group">
                   <button
                     data-filter-toggle="true"
@@ -1292,7 +1292,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           </div>
 
-          {}
+          
           {showFilters && (
             <div className="mb-6">
               <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
@@ -1301,7 +1301,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   Advanced Filters
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {}
+                  
                   <div>
                     <label className="block text-sm font-medium text-neutral-700 mb-2">Date Range</label>
                     <div className="flex gap-2">
@@ -1320,7 +1320,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     </div>
                   </div>
 
-                  {}
+                  
                   <div>
                     <label className="block text-sm font-medium text-neutral-700 mb-2">Call Type</label>
                     <select
@@ -1334,7 +1334,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     </select>
                   </div>
 
-                  {}
+                  
                   <div>
                     <label className="block text-sm font-medium text-neutral-700 mb-2">Call Status</label>
                     <select
@@ -1350,7 +1350,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     </select>
                   </div>
 
-                  {}
+                  
                   <div>
                     <label className="block text-sm font-medium text-neutral-700 mb-2">Agent</label>
                     <select
@@ -1367,7 +1367,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     </select>
                   </div>
 
-                  {}
+                  
                   <div className="flex items-end">
                     <button
                       onClick={resetFilters}
@@ -1382,7 +1382,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           )}
 
-          {}
+          
           <div className="mb-4">
             <div className="border-b border-neutral-200">
               <nav className="-mb-px flex space-x-8" aria-label="Tabs">
@@ -1399,7 +1399,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     {stats.allTimeTotalCalls}
                   </span>
                 </button>
-                {}
+                
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'
@@ -1531,7 +1531,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
           </div>
 
-          {}
+          
           {error && (
             <div className="bg-error/10 border border-error/20 text-error px-4 py-3 rounded-lg mb-6">
               <i className="fas fa-exclamation-triangle mr-2"></i>
@@ -1539,7 +1539,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           )}
 
-          {}
+          
           {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.callStatus !== 'all' || filters.agentId || filters.leadId) && (
             <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1558,7 +1558,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     </div>
                   </div>
 
-                  {}
+                  
                   {activeFilterDetails.length > 0 && (
                     <div className="ml-11 mt-2 space-y-2">
                       {activeFilterDetails.map((filter, index) => (
@@ -1638,7 +1638,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           )}
 
-          {}
+          
           {showAvailableAgents && (
             <div className="mb-8">
               <div className="bg-background-secondary rounded-lg shadow-lg border">
@@ -1688,7 +1688,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
           {!showAvailableAgents && (
             <div className="grid grid-cols-1 gap-8">
-              {}
+              
               <div className="relative">
                 {tableLoading && (
                   <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
@@ -1872,7 +1872,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     </table>
                   </div>
 
-                  {}
+                  
                   {totalPages > 1 && (
                     <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
                       <div className="flex items-center justify-between">
@@ -1927,7 +1927,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           )}
 
-          {}
+          
           {showOutcomeModal && selectedCall && (
             <CallOutcomeUpdate
               call={selectedCall}
@@ -1939,7 +1939,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             />
           )}
 
-          {}
+          
           {showReviewModal && selectedCall && (
             <CallReviewModal
               call={selectedCall}
@@ -1954,7 +1954,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           )}
         </div>
       </div>
-      {}
+      
     </div>
   );
 }

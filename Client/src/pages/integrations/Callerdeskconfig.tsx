@@ -325,7 +325,7 @@ export default function CallerDeskConfig() {
 
   return (
     <div className="mx-auto w-full max-w-7xl relative">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <button
@@ -348,7 +348,7 @@ export default function CallerDeskConfig() {
         </div>
       </div>
 
-      {}
+      
       {error && (
         <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
           <div className="flex">
@@ -371,7 +371,7 @@ export default function CallerDeskConfig() {
         </div>
       )}
 
-      {}
+      
       {success && (
         <div className="mb-6 p-4 bg-success-light border border-success-light rounded-lg">
           <div className="flex">
@@ -394,7 +394,7 @@ export default function CallerDeskConfig() {
         </div>
       )}
 
-      {}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-2">
@@ -407,7 +407,7 @@ export default function CallerDeskConfig() {
         </div>
 
         <div className="space-y-6">
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-key text-primary mr-2"></i>
@@ -425,7 +425,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-lock text-primary mr-2"></i>
@@ -443,7 +443,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-link text-primary mr-2"></i>
@@ -461,7 +461,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-user text-primary mr-2"></i>
@@ -479,7 +479,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-id-card text-primary mr-2"></i>
@@ -497,7 +497,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-phone text-primary mr-2"></i>
@@ -515,7 +515,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="flex items-center">
               <input
@@ -535,7 +535,7 @@ export default function CallerDeskConfig() {
           </div>
         </div>
 
-        {}
+        
         <div className="flex items-center justify-between mt-8 pt-6 border-t border-neutral-200">
           <div className="flex space-x-4">
             <button
@@ -575,7 +575,7 @@ export default function CallerDeskConfig() {
         </div>
       </div>
 
-      {}
+      
       <div className="mt-8 bg-info-light border border-info-light rounded-lg p-6">
         <div className="flex items-start">
           <div className="flex-shrink-0">
@@ -584,7 +584,7 @@ export default function CallerDeskConfig() {
           <div className="ml-3">
             <h3 className="text-lg font-semibold text-info-dark mb-2">Integration Information</h3>
             <div className="space-y-4 text-sm text-info">
-              {}
+              
               <div>
                 <p className="font-semibold mb-1">Organization Token:</p>
                 <div className="flex items-center gap-2">
@@ -621,7 +621,7 @@ export default function CallerDeskConfig() {
 
               </div>
 
-              {}
+              
               <div>
                 <p className="font-semibold mb-1 flex items-center gap-2">
                   Webhook URL (Integration Key - Recommended):
@@ -655,7 +655,7 @@ export default function CallerDeskConfig() {
                 </p>
               </div>
 
-              {}
+              
               <div>
                 <p className="font-semibold mb-1 flex items-center gap-2">
                   Webhook URL (Organization Token - Alternative):
@@ -687,7 +687,7 @@ export default function CallerDeskConfig() {
                 </div>
               </div>
 
-              {}
+              
               <div>
                 <p className="font-semibold mb-1 flex items-center gap-2">
                   Webhook URL (Simple - Works Now):
@@ -724,7 +724,7 @@ export default function CallerDeskConfig() {
         </div>
       </div>
 
-      {}
+      
       {showTestCallModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6 relative">

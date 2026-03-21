@@ -235,7 +235,7 @@ export default function DealConversionModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -246,9 +246,9 @@ export default function DealConversionModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-lg mx-4">
-        {}
+        
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <h2 className="text-2xl font-semibold text-neutral-800">Convert Lead</h2>
           <button
@@ -259,15 +259,15 @@ export default function DealConversionModal({
           </button>
         </div>
 
-        {}
+        
         <div className="p-6 space-y-6">
-          {}
+          
           <div>
             <p className="text-sm text-neutral-600 mb-1">Converting Lead</p>
             <p className="text-lg font-semibold text-neutral-900">{leadDisplayName}</p>
           </div>
 
-          {}
+          
           <div className="bg-neutral-50 rounded-lg p-4">
             <div className="flex items-center">
               <input
@@ -293,7 +293,7 @@ export default function DealConversionModal({
             )}
           </div>
 
-          {}
+          
           <div>
             <label className="flex items-center">
               <input
@@ -308,7 +308,7 @@ export default function DealConversionModal({
             </label>
           </div>
 
-          {}
+          
           {hasWarning && !lead.assigned_to && (
             <div className="bg-warning-light border border-warning rounded-lg p-4">
               <div className="flex items-start">
@@ -323,7 +323,7 @@ export default function DealConversionModal({
             </div>
           )}
 
-          {}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Owner of the New Records *
@@ -380,7 +380,7 @@ export default function DealConversionModal({
           </div>
         </div>
 
-        {}
+        
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
           <button
             onClick={handleCancel}

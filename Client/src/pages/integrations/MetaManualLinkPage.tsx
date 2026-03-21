@@ -65,7 +65,7 @@ export default function MetaManualLinkPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState<string | null>(null);
-    const [syncingMap, setSyncingMap] = useState<Record<string, boolean>>({});
+    const [syncingMap, setSyncingMap] = useState<Record<string, boolean>>();
 
     // Helper: Fetch Forms from Meta Graph API (Frontend) & Merge with DB status
     const fetchFormsFromMeta = useCallback(async (currentConfig: MetaConfig) => {
@@ -419,7 +419,7 @@ export default function MetaManualLinkPage() {
                     {step === 3 && 'Enable real-time lead delivery via Webhooks.'}
                 </p>
 
-                {}
+                
                 <div className="flex items-center mt-6 space-x-4">
                     <div className={`flex items-center ${step >= 1 ? 'text-primary' : 'text-neutral-400'}`}>
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 1 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>1</div>
@@ -452,7 +452,7 @@ export default function MetaManualLinkPage() {
                 </div>
             )}
 
-            {}
+            
             {step === 1 && (
                 <div className="bg-white rounded-xl shadow-lg p-6">
                     <form onSubmit={handleSaveCredentials}>
@@ -492,7 +492,7 @@ export default function MetaManualLinkPage() {
                 </div>
             )}
 
-            {}
+            
             {step === 2 && (
                 <div className="space-y-6">
                     <div className="bg-white rounded-xl shadow-lg overflow-hidden">
@@ -592,7 +592,7 @@ export default function MetaManualLinkPage() {
                 </div>
             )}
 
-            {}
+            
             {step === 3 && (
                 <div className="space-y-6">
                     <div className="bg-white rounded-xl shadow-lg p-6">
@@ -625,7 +625,7 @@ export default function MetaManualLinkPage() {
                             </div>
                         </div>
 
-                        {}
+                        
                         <div className="bg-neutral-50 px-4 py-3 rounded-lg border border-neutral-200 mb-6">
                             <h4 className="text-xs font-bold text-neutral-500 uppercase mb-2">System Webhook Settings</h4>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">

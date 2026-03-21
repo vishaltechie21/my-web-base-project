@@ -186,7 +186,7 @@ export default function LeaveApprovals() {
   return (
     <RoleGuard allowedRoles={['organization']}>
       <div className="mx-auto w-full max-w-7xl p-6">
-        {}
+        
         <div className="mb-8 flex items-center justify-between">
           <div className="flex items-center">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -199,7 +199,7 @@ export default function LeaveApprovals() {
           </div>
         </div>
 
-        {}
+        
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
           <div className="flex flex-col md:flex-row gap-4">
             <div className="flex-1">
@@ -232,7 +232,7 @@ export default function LeaveApprovals() {
           </div>
         </div>
 
-        {}
+        
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
             <i className="fas fa-list mr-2 text-neutral-600"></i>

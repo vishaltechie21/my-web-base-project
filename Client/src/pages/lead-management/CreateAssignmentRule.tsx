@@ -44,7 +44,7 @@ export default function CreateAssignmentRule() {
   const [agentsFromManagers, setAgentsFromManagers] = useState<Agent[]>([]);
   const [allSelectedAgents, setAllSelectedAgents] = useState<Agent[]>([]);
   const [excludedAgents, setExcludedAgents] = useState<string[]>([]); // Agents excluded even if under manager
-  const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>({});
+  const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>();
   const [, setProtectedAgentIds] = useState<Set<string>>(new Set());
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()); // Agents that were saved with THIS rule and are permanently locked
 
@@ -130,7 +130,7 @@ export default function CreateAssignmentRule() {
       setSelectedManagers([]);
       setSelectedIndividualAgents([]);
       setExcludedAgents([]);
-      setRuleErrors({});
+      setRuleErrors();
       setIsFormActive(false);
       setHasUserInteracted(false);
       pendingNavigationRef.current = null;
@@ -689,10 +689,10 @@ export default function CreateAssignmentRule() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center mb-4">
-          {}
+          
           <button
             onClick={() => void attemptNavigation('/lead-management')}
             className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
@@ -713,12 +713,12 @@ export default function CreateAssignmentRule() {
         </div>
       </div>
 
-      {}
+      
       <form id="assignment-rule-form" ref={formRef} onSubmit={handleSubmit}>
         <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 mb-8">
           <div className="px-8 py-6">
             <div className="space-y-6">
-              {}
+              
               <div>
                 <label htmlFor="rule_name" className="block text-sm font-semibold text-neutral-900 mb-2">
                   Rule Name *
@@ -746,7 +746,7 @@ export default function CreateAssignmentRule() {
                 )}
               </div>
 
-              {}
+              
               <div>
                 <label htmlFor="description" className="block text-sm font-semibold text-neutral-900 mb-2">
                   Description
@@ -767,7 +767,7 @@ export default function CreateAssignmentRule() {
                 )}
               </div>
 
-              {}
+              
               <div>
                 <label htmlFor="project_id" className="block text-sm font-semibold text-neutral-900 mb-2">
                   Project <span className="text-neutral-500 font-normal">(Optional)</span>
@@ -812,7 +812,7 @@ export default function CreateAssignmentRule() {
                 )}
               </div>
 
-              {}
+              
               <div>
                 <label htmlFor="assignment_method" className="block text-sm font-semibold text-neutral-900 mb-2">
                   Assignment Algorithm *
@@ -847,7 +847,7 @@ export default function CreateAssignmentRule() {
                 </div>
               </div>
 
-              {}
+              
               <div>
                 <label className="block text-sm font-semibold text-neutral-900 mb-2">
                   Select Managers *
@@ -1029,7 +1029,7 @@ export default function CreateAssignmentRule() {
                 </p>
               </div>
 
-              {}
+              
               {allSelectedAgents.length > 0 && (
                 <div>
                   <div className="mb-4">
@@ -1082,7 +1082,7 @@ export default function CreateAssignmentRule() {
                                 : 'border-neutral-300 bg-neutral-100 opacity-60'
                               }`}
                           >
-                            {}
+                            
                             <div className="flex-shrink-0">
                               <input
                                 type="checkbox"
@@ -1094,14 +1094,14 @@ export default function CreateAssignmentRule() {
                               />
                             </div>
 
-                            {}
+                            
                           <div className={`flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center shadow-sm group-hover:shadow-md transition-shadow ${
                             isChecked ? 'bg-success-light' : 'bg-neutral-300'
                               }`}>
                               <i className={`fas fa-user text-lg ${isChecked ? 'text-success' : 'text-neutral-500'}`}></i>
                             </div>
 
-                            {}
+                            
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center space-x-2 mb-1">
                                 <h4 className={`text-sm font-semibold truncate ${isChecked ? 'text-neutral-900' : 'text-neutral-500'}`}>
@@ -1132,7 +1132,7 @@ export default function CreateAssignmentRule() {
                               </div>
                             </div>
 
-                            {}
+                            
                             <div className="flex-shrink-0">
                               <div className={`w-2 h-2 rounded-full shadow-sm ${isChecked ? 'bg-success' : 'bg-neutral-400'}`}></div>
                             </div>
@@ -1144,7 +1144,7 @@ export default function CreateAssignmentRule() {
                 </div>
               )}
 
-              {}
+              
               <div className="bg-primary-50 p-4 rounded-lg border border-primary-200">
                 <div className="flex items-center justify-between">
                   <div>
@@ -1164,7 +1164,7 @@ export default function CreateAssignmentRule() {
                 </div>
               </div>
 
-              {}
+              
               <div className="bg-primary-50 p-4 rounded-lg border border-primary-200">
                 <div className="flex">
                   <div className="flex-shrink-0">
@@ -1187,7 +1187,7 @@ export default function CreateAssignmentRule() {
           </div>
         </div>
 
-        {}
+        
         <div className="bg-white rounded-2xl shadow-lg border border-neutral-200">
           <div className="px-8 py-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-3 sm:space-y-0">

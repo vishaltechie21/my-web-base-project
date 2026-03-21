@@ -581,7 +581,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 </div>
             )}
 
-            {}
+            
             {showCallDescriptionModal && lead && callDescriptionDetails && (
                 <CallDescriptionModal
                     isOpen={showCallDescriptionModal}

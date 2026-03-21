@@ -27,7 +27,7 @@ export default function CreateHr() {
   const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
   const [form, setForm] = useState<FormState>(initialState)
-  const [errors, setErrors] = useState<Partial<FormState>>({})
+  const [errors, setErrors] = useState<Partial<FormState>>()
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export default function CreateHr() {
     onDeny: async (to, options) => {
       // Reset form and navigate
       setForm(initialState)
-      setErrors({})
+      setErrors()
       const targetPath = typeof to === 'string' ? to : '/org/hr/list'
       navigate(targetPath, options)
       return false
@@ -74,7 +74,7 @@ export default function CreateHr() {
   })
 
   const validateForm = (): boolean => {
-    const nextErrors: Partial<FormState> = {}
+    const nextErrors: Partial<FormState> = 
     if (!form.name.trim()) {
       nextErrors.name = 'Name is required'
     } else if (/\d/.test(form.name.trim())) {

@@ -97,7 +97,7 @@ export class ExportUtils {
         const selectedFields = fields.filter(f => selectedKeys.includes(f.key));
         const processedData = data.map(rawItem => {
             const item = rawItem as Record<string, unknown>;
-            const row: Record<string, unknown> = {};
+            const row: Record<string, unknown> = ;
             selectedFields.forEach(field => {
                 let value = item[field.key];
 

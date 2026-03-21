@@ -215,14 +215,14 @@ export default function LeadProfile() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [isEditing, setIsEditing] = useState(false)
-    const [formData, setFormData] = useState<Partial<LeadRow>>({})
-    const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>({})
-    const [formErrors, setFormErrors] = useState<Partial<Record<keyof LeadRow, string>>>({})
+    const [formData, setFormData] = useState<Partial<LeadRow>>()
+    const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>()
+    const [formErrors, setFormErrors] = useState<Partial<Record<keyof LeadRow, string>>>()
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     // State for individually editing fields
     const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
-    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>({})
-    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
+    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>()
+    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>()
     const activeEditingFieldRef = useRef<keyof LeadRow | null>(null)
     const [showCallModal, setShowCallModal] = useState(false)
     const [isTimelineNoteEditing, setIsTimelineNoteEditing] = useState(false)
@@ -562,7 +562,7 @@ export default function LeadProfile() {
                 subsourceValue === 'site visite'
 
             if (isSiteVisitSubsource) {
-                const updatePayload: Partial<LeadRow> = {}
+                const updatePayload: Partial<LeadRow> = 
 
                 if (!leadRecord.is_deal) {
                     updatePayload.is_deal = true
@@ -1004,11 +1004,11 @@ export default function LeadProfile() {
         } else {
             // Cancel any individual field edits when entering global edit mode
             setEditingFields(new Set())
-            setIndividualFieldValues({})
+            setIndividualFieldValues()
             // Save original form data for comparison
             setOriginalFormData({ ...formData })
             // Clear any existing errors
-            setFormErrors({})
+            setFormErrors()
             // Enter edit mode
             setIsEditing(true)
             // Ensure Timeline is disabled while editing
@@ -1019,12 +1019,12 @@ export default function LeadProfile() {
     const handleCancelEdit = () => {
         // Reset all editing states first
         setIsEditing(false)
-        setFormData(lead || {})
-        setOriginalFormData({})
-        setFormErrors({})
+        setFormData(lead || )
+        setOriginalFormData()
+        setFormErrors()
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())
-        setIndividualFieldValues({})
+        setIndividualFieldValues()
 
         // Clear form context immediately - useEffect will also handle this
         setIsFormActive(false)
@@ -2184,7 +2184,7 @@ export default function LeadProfile() {
                 setOriginalFormData(data[0])
             }
             // Clear form errors on successful save
-            setFormErrors({})
+            setFormErrors()
             setIsEditing(false)
             // Clear form context to enable navbar immediately
             setIsFormActive(false)
@@ -2913,7 +2913,7 @@ export default function LeadProfile() {
                 onDelete={handleDeleteLead}
             />
 
-            {}
+            
             <LeadOwnerCard
                 assignedUser={assignedUser}
                 isExpanded={isLeadOwnerExpanded}
@@ -2938,7 +2938,7 @@ export default function LeadProfile() {
                 onStageChange={handleStageChange}
             />
 
-            {}
+            
             <div className="mb-4">
                 <div className="border-b border-neutral-200">
                     <nav className="-mb-px flex space-x-8">
@@ -2974,7 +2974,7 @@ export default function LeadProfile() {
                 </div>
             </div>
 
-            {}
+            
             {!isEditing && (
                 <LeadProfileToolbar
                     lead={lead}
@@ -2989,7 +2989,7 @@ export default function LeadProfile() {
                 />
             )}
 
-            {}
+            
             {activeTab === 'overview' ? (
                 <LeadProfileOverview
                     lead={lead}

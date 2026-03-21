@@ -207,7 +207,7 @@ export default function LeavePolicy() {
   return (
     <RoleGuard allowedRoles={['organization', 'administrator']}>
       <div className="mx-auto w-full max-w-7xl p-6">
-        {}
+        
         <div className="mb-8 flex items-center justify-between">
           <div className="flex items-center">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -236,7 +236,7 @@ export default function LeavePolicy() {
           </button>
         </div>
 
-        {}
+        
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
             <i className="fas fa-list mr-2 text-neutral-600"></i>
@@ -324,7 +324,7 @@ export default function LeavePolicy() {
           )}
         </div>
 
-        {}
+        
         {showCreateForm && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
             <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">

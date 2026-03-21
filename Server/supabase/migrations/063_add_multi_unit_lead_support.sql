@@ -17,11 +17,11 @@ WHERE plot_id IS NOT NULL
 
 -- Ensure array column is never null for simpler queries.
 UPDATE leads
-SET plot_ids = '{}'::uuid[]
+SET plot_ids = ''::uuid[]
 WHERE plot_ids IS NULL;
 
 ALTER TABLE leads
-ALTER COLUMN plot_ids SET DEFAULT '{}'::uuid[];
+ALTER COLUMN plot_ids SET DEFAULT ''::uuid[];
 
 ALTER TABLE leads
 ALTER COLUMN plot_ids SET NOT NULL;

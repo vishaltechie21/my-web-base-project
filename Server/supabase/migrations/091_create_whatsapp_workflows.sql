@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_workflows (
     name text NOT NULL,
     trigger_type text NOT NULL CHECK (trigger_type IN ('new_lead', 'direct_message', 'scheduler')),
     is_active boolean DEFAULT true,
-    metadata jsonb DEFAULT '{}'::jsonb, -- Store scheduler config (cron/time) or filter criteria here
+    metadata jsonb DEFAULT ''::jsonb, -- Store scheduler config (cron/time) or filter criteria here
     created_at timestamptz DEFAULT NOW(),
     updated_at timestamptz DEFAULT NOW()
 );
@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS public.whatsapp_workflow_steps (
     template_name text NOT NULL, -- Storing name/ID of the approved template
     step_order integer NOT NULL, -- Defines the sequence (1, 2, 3...)
     delay_minutes integer DEFAULT 0, -- Delay before sending this step
-    metadata jsonb DEFAULT '{}'::jsonb,
+    metadata jsonb DEFAULT ''::jsonb,
     created_at timestamptz DEFAULT NOW(),
     updated_at timestamptz DEFAULT NOW()
 );

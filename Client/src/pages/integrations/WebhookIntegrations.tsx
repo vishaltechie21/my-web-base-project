@@ -333,7 +333,7 @@ Please check the backend server logs for more details.`;
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <div className="flex items-center">
@@ -359,12 +359,12 @@ Please check the backend server logs for more details.`;
         )}
       </div>
 
-      {}
+      
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Available Webhook Integrations</h2>
         
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -432,7 +432,7 @@ Please check the backend server logs for more details.`;
             )}
           </div>
 
-          {}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -474,7 +474,7 @@ Please check the backend server logs for more details.`;
             </button>
           </div>
 
-          {}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -518,7 +518,7 @@ Please check the backend server logs for more details.`;
         </div>
       </div>
 
-      {}
+      
       {metaWebhookConfigs.length > 0 && (
         <div className="mb-8">
           <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Active Webhook Configurations</h2>
@@ -584,7 +584,7 @@ Please check the backend server logs for more details.`;
         </div>
       )}
 
-      {}
+      
       {metaWebhookConfigs.length === 0 && (
         <div className="mb-8">
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -637,7 +637,7 @@ Please check the backend server logs for more details.`;
         </div>
       )}
 
-      {}
+      
       {showFormRules && metaWebhookConfigs.length > 0 && (
         <div className="mb-8">
           <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Form Assignment Rules</h2>
@@ -730,7 +730,7 @@ Please check the backend server logs for more details.`;
         </div>
       )}
 
-      {}
+      
       <div className="mb-8">
         <div className="bg-warning/10 border border-warning/20 rounded-lg p-6">
           <div className="flex items-start">

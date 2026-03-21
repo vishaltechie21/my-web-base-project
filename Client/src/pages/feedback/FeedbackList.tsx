@@ -75,7 +75,7 @@ export default function FeedbackList() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-      {}
+      
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div className="flex items-center">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg text-white">
@@ -95,7 +95,7 @@ export default function FeedbackList() {
         </button>
       </div>
 
-      {}
+      
       <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 mb-6 flex flex-wrap gap-4 items-center">
         <div className="flex items-center gap-2">
           <i className="fas fa-filter text-gray-400"></i>
@@ -161,7 +161,7 @@ export default function FeedbackList() {
         </div>
       )}
 
-      {}
+      
       {loading && feedbacks.length === 0 ? (
         <div className="flex justify-center items-center h-64">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>

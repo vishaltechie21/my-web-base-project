@@ -14,11 +14,11 @@ export const useQuotationHolds = (
   profile: CrmUserProfile | null | undefined,
   onProjectRefresh: () => void
 ) => {
-  const [quotationHoldInfoMap, setQuotationHoldInfoMap] = useState<Record<string, QuotationHoldInfo>>({})
+  const [quotationHoldInfoMap, setQuotationHoldInfoMap] = useState<Record<string, QuotationHoldInfo>>()
 
   const loadQuotationHoldExpiries = useCallback(async () => {
     if (!project?.plots?.length) {
-      setQuotationHoldInfoMap({})
+      setQuotationHoldInfoMap()
       return
     }
 
@@ -45,11 +45,11 @@ export const useQuotationHolds = (
 
       if (error || !data) {
         console.error('Failed to load quotation hold expiries:', error)
-        setQuotationHoldInfoMap({})
+        setQuotationHoldInfoMap()
         return
       }
 
-      const nextMap: Record<string, QuotationHoldInfo> = {}
+      const nextMap: Record<string, QuotationHoldInfo> = 
 
       data.forEach(event => {
         const metadata = (event.metadata ?? null) as QuotationHoldMetadata | null
@@ -93,7 +93,7 @@ export const useQuotationHolds = (
       setQuotationHoldInfoMap(nextMap)
     } catch (err) {
       console.error('Unexpected error loading quotation holds:', err)
-      setQuotationHoldInfoMap({})
+      setQuotationHoldInfoMap()
     }
   }, [project])
 

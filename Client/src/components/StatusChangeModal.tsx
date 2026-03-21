@@ -302,7 +302,7 @@ export default function StatusChangeModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -312,9 +312,9 @@ export default function StatusChangeModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-lg mx-4 border border-neutral-200">
-        {}
+        
         <div className="flex items-center gap-4 p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-white">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg">
             <i className="fas fa-exchange-alt text-white text-xl"></i>
@@ -325,13 +325,13 @@ export default function StatusChangeModal({
           </div>
         </div>
 
-        {}
+        
         <div className="p-6 space-y-6">
-          {}
+          
           <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
             <p className="text-xs font-medium text-neutral-600 uppercase tracking-wide mb-3">Status Transition</p>
             <div className="flex items-center justify-between gap-4">
-              {}
+              
               <div className="flex-1">
                 <p className="text-xs font-medium text-neutral-600 mb-2">From</p>
                 <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(oldStatus)} font-semibold`}>
@@ -340,14 +340,14 @@ export default function StatusChangeModal({
                 </div>
               </div>
 
-              {}
+              
               <div className="flex-shrink-0 pt-6">
                 <div className="w-10 h-10 rounded-full bg-primary-light flex items-center justify-center">
                   <i className="fas fa-arrow-right text-primary text-lg"></i>
                 </div>
               </div>
 
-              {}
+              
               <div className="flex-1 text-right">
                 <p className="text-xs font-medium text-neutral-600 mb-2">To</p>
                 <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(activeNewStatus)} font-semibold ml-auto`}>
@@ -358,9 +358,9 @@ export default function StatusChangeModal({
             </div>
           </div>
 
-          {}
+          
 
-          {}
+          
           {activeNewStatus === 'Contacted' && onAddTask && (
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
               <label className="flex items-center space-x-3 cursor-pointer">
@@ -378,7 +378,7 @@ export default function StatusChangeModal({
             </div>
           )}
 
-          {}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-3 flex items-center gap-2">
               <i className="fas fa-file-alt text-primary"></i>
@@ -405,7 +405,7 @@ export default function StatusChangeModal({
               </div>
             </div>
 
-            {}
+            
             <div className="mt-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 {!isDescriptionValid ? (
@@ -433,7 +433,7 @@ export default function StatusChangeModal({
               </div>
             </div>
 
-            {}
+            
             <div className="mt-2 h-1.5 bg-neutral-200 rounded-full overflow-hidden">
               <div
                 className={`h-full transition-all duration-300 ${isDescriptionValid ? 'bg-success' : 'bg-error'
@@ -444,7 +444,7 @@ export default function StatusChangeModal({
           </div>
         </div>
 
-        {}
+        
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
           <button
             onClick={handleCancel}

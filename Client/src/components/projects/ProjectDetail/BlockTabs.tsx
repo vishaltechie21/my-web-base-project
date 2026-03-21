@@ -27,7 +27,7 @@ export default function BlockTabs({
     <div className="mb-6 bg-background-secondary rounded-lg shadow-lg border border-neutral-200">
       <div className="px-6 pt-4">
         <div className="flex border-b border-neutral-200 overflow-x-auto">
-          {}
+          
           {blocks.map((block) => (
             <button
               key={block.id}
@@ -47,7 +47,7 @@ export default function BlockTabs({
             </button>
           ))}
           
-          {}
+          
           {hasBlocks && hasUnassignedPlots && (
             <button
               key="other"

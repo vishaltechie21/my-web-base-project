@@ -52,7 +52,7 @@ create table if not exists public.notification (
     lead_id text null references public.leads(id) on delete cascade,  -- Link to leads
     organization_id uuid null references public.users(id) on delete cascade,  -- Organization scope
     action_type text null,  -- 'lead_assigned', 'lead_updated', 'user_created', etc.
-    metadata jsonb default '{}',  -- Additional data like old/new values, etc.
+    metadata jsonb default '',  -- Additional data like old/new values, etc.
     
     -- Notification delivery
     channels text[] default array['in_app']::text[],  -- 'in_app', 'email', 'sms'

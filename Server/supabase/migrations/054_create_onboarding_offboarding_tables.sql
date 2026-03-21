@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS public.employee_onboarding (
   started_at timestamptz NOT NULL DEFAULT now(),
   completed_at timestamptz NULL,
   assigned_hr_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
-  progress jsonb NOT NULL DEFAULT '{}'::jsonb,
+  progress jsonb NOT NULL DEFAULT ''::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS public.employee_offboarding (
   started_at timestamptz NOT NULL DEFAULT now(),
   completed_at timestamptz NULL,
   assigned_hr_id uuid NOT NULL REFERENCES public.users(id) ON DELETE RESTRICT,
-  progress jsonb NOT NULL DEFAULT '{}'::jsonb,
+  progress jsonb NOT NULL DEFAULT ''::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );

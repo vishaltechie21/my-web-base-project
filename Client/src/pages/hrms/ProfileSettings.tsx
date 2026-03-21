@@ -423,7 +423,7 @@ export default function HrmsProfileSettings() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -437,10 +437,10 @@ export default function HrmsProfileSettings() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {}
+        
         <div className="lg:col-span-1">
           <div className="bg-background-secondary rounded-lg shadow-lg border">
-            {}
+            
             <div className="p-6 border-b border-neutral-200">
               <div className="flex items-center space-x-4">
                 <Avatar name={profile.name} imageSrc={profileImage} size="lg" />
@@ -451,7 +451,7 @@ export default function HrmsProfileSettings() {
               </div>
             </div>
 
-            {}
+            
             <div className="p-4">
               <nav className="space-y-2">
                 <button
@@ -492,10 +492,10 @@ export default function HrmsProfileSettings() {
           </div>
         </div>
 
-        {}
+        
         <div className="lg:col-span-2">
           <div className="bg-background-secondary rounded-lg shadow-lg border">
-            {}
+            
             {activeTab === 'profile' && (
               <div className="p-6">
                 <div className="mb-6">
@@ -635,7 +635,7 @@ export default function HrmsProfileSettings() {
               </div>
             )}
 
-            {}
+            
             {activeTab === 'security' && (
               <div className="p-6">
                 <div className="mb-6">
@@ -735,7 +735,7 @@ export default function HrmsProfileSettings() {
               </div>
             )}
 
-            {}
+            
             {activeTab === 'preferences' && (
               <div className="p-6">
                 <div className="mb-6">

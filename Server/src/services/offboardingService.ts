@@ -248,7 +248,7 @@ export class OffboardingService {
       throw new Error('Checklist item not found in template')
     }
 
-    const updatedProgress = { ...(record.progress || {}) }
+    const updatedProgress = { ...(record.progress || ) }
     updatedProgress[payload.itemId] = {
       completed: payload.completed ?? true,
       completed_at: payload.completed ?? true ? new Date().toISOString() : null,
@@ -529,7 +529,7 @@ export class OffboardingService {
   }
 
   private static buildInitialProgress(items: ChecklistItem[]) {
-    const progress: Record<string, { completed: boolean }> = {}
+    const progress: Record<string, { completed: boolean }> = 
     items.forEach((item) => {
       if (item.id) {
         progress[item.id] = { completed: false }
@@ -649,7 +649,7 @@ export class OffboardingService {
       return
     }
 
-    const progress = record.progress || {}
+    const progress = record.progress || 
     const incomplete = requiredItems.filter((item) => !progress[item.id]?.completed)
     if (incomplete.length > 0) {
       const titles = incomplete.map((item) => item.title).join(', ')
@@ -674,7 +674,7 @@ export class OffboardingService {
         event_subtype: event.event_subtype || null,
         title: event.title,
         description: event.description || null,
-        metadata: event.metadata || {},
+        metadata: event.metadata || ,
         created_by: event.createdBy,
         organization_id: event.organizationId
       })

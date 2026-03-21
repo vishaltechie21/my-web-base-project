@@ -300,7 +300,7 @@ export default function WhatsAppConversations() {
 
   return (
     <div className="flex h-[calc(100vh-120px)] bg-white rounded-2xl shadow-2xl overflow-hidden border border-neutral-200">
-      {}
+      
       <div className="w-1/3 border-r border-neutral-100 flex flex-col bg-neutral-50/50">
         <div className="p-6 bg-white border-b border-neutral-100">
           <div className="flex items-center justify-between mb-6">
@@ -377,7 +377,7 @@ export default function WhatsAppConversations() {
         </div>
       </div>
 
-      {}
+      
       <div className="flex-1 flex flex-col bg-[#F0F2F5] relative">
         {!selectedLead ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-12">
@@ -394,7 +394,7 @@ export default function WhatsAppConversations() {
           </div>
         ) : (
           <>
-            {}
+            
             <div className="px-6 py-4 bg-[#F0F2F5] border-b border-neutral-200 flex items-center justify-between z-10 shadow-sm backdrop-blur-sm bg-opacity-90">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-sm">
@@ -410,7 +410,7 @@ export default function WhatsAppConversations() {
               </div>
             </div>
 
-            {}
+            
             <div className="flex-1 overflow-y-auto p-8 bg-[url('https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png')] bg-repeat">
               {fetchingHistory ? (
                 <div className="flex items-center justify-center h-full">
@@ -454,7 +454,7 @@ export default function WhatsAppConversations() {
               )}
             </div>
 
-            {}
+            
             <div className="p-4 bg-[#F0F2F5] flex items-end relative space-x-3">
               <div className="flex-1 bg-white rounded-2xl px-4 py-3 shadow-sm">
                 <textarea

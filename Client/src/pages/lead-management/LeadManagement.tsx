@@ -191,7 +191,7 @@ export default function LeadManagement() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-6 sm:mb-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
           <div className="flex items-center space-x-3 sm:space-x-4">
@@ -204,7 +204,7 @@ export default function LeadManagement() {
             </div>
           </div>
           <div className="flex items-center space-x-2 sm:space-x-3">
-            {}
+            
             <div className="relative">
               <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
               <input
@@ -228,7 +228,7 @@ export default function LeadManagement() {
         </div>
       </div>
 
-      {}
+      
       <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
           <div className="flex items-center">
@@ -296,7 +296,7 @@ export default function LeadManagement() {
         </div>
       </div>
 
-      {}
+      
       {filteredRules.length === 0 ? (
         <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-neutral-100 rounded-full mb-6">
@@ -351,7 +351,7 @@ function RuleCard({
   onDelete: () => void; 
 }) {
   // Add state for expanded groups
-   const [expandedGroups, setExpandedGroups] = useState<{[key: string]: boolean}>({});
+   const [expandedGroups, setExpandedGroups] = useState<{[key: string]: boolean}>();
 
     // Add toggle function
   const toggleGroup = (key: string) => {
@@ -363,7 +363,7 @@ function RuleCard({
 
   return (
     <div className="bg-white rounded-lg border border-neutral-200 hover:shadow-lg transition-shadow duration-200">
-      {}
+      
       <div className="p-6 border-b border-neutral-100">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
@@ -387,9 +387,9 @@ function RuleCard({
         </div>
       </div>
 
-      {}
+      
       <div className="p-6">
-        {}
+        
         <div className="mb-6">
           <h4 className="text-sm font-medium text-neutral-700 mb-3">
             Agents ({(() => {
@@ -401,7 +401,7 @@ function RuleCard({
             })()})
           </h4>
           
-          {}
+          
           <div className="space-y-3">
             {(() => {
               const agents = rule.assignment_rule_agents || [];
@@ -451,7 +451,7 @@ function RuleCard({
                         </span>
                       </div>
                     </div>
-                    {}
+                    
                     <div className="grid grid-cols-5 gap-2">
                       {visibleAgents.map((agent) => (
                         <div 
@@ -463,7 +463,7 @@ function RuleCard({
                         </div>
                       ))}
                     </div>
-                    {}
+                    
                     {group.agents.length > 5 && (
                       <div className="mt-3 flex justify-start">
                         <button
@@ -481,7 +481,7 @@ function RuleCard({
           </div>
         </div>
 
-        {}
+        
         <div className="mb-6">
           <h4 className="text-sm font-medium text-neutral-700 mb-2">Assignment Algorithm</h4>
           <div className="flex items-center space-x-2">
@@ -505,7 +505,7 @@ function RuleCard({
           </div>
         </div>
 
-        {}
+        
         <div className="flex space-x-2">
           {UI_TERMINOLOGY.SHOW_EDIT_BUTTON && (
             <button

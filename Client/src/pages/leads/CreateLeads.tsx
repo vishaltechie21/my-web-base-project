@@ -313,7 +313,7 @@ const defaultState: LeadFormState = {
 const LeadForm: React.FC = () => {
   const navigate = useNavigate();
   const [form, setForm] = useState<LeadFormState>(defaultState);
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [errors, setErrors] = useState<FormErrors>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
   const { data: me, loading: profileLoading } = useProfile();
@@ -714,7 +714,7 @@ const LeadForm: React.FC = () => {
    * @returns true if form is valid, false otherwise
    */
   const validate = (): boolean => {
-    const newErrors: FormErrors = {};
+    const newErrors: FormErrors = ;
 
     if (!form.firstName.trim()) {
       newErrors.firstName = 'First name is required';
@@ -826,7 +826,7 @@ const LeadForm: React.FC = () => {
    */
   const handleFormReset = (): void => {
     setForm(defaultState);
-    setErrors({});
+    setErrors();
     setPhoneDuplicate(null);
     setEmailDuplicate(null);
     setFormSubmitted(false);
@@ -915,7 +915,7 @@ const LeadForm: React.FC = () => {
     }
 
     setIsSubmitting(true);
-    setErrors({});
+    setErrors();
 
     try {
       // Quick duplicate check before submission (in case blur handlers didn't catch it)
@@ -1014,7 +1014,7 @@ const LeadForm: React.FC = () => {
 
       // Success: reset form and clear errors immediately for instant feedback
       setForm(defaultState);
-      setErrors({});
+      setErrors();
       setPhoneDuplicate(null);
       setEmailDuplicate(null);
       setFormSubmitted(true); // Mark form as submitted to prevent navigation blocking
@@ -1116,7 +1116,7 @@ const LeadForm: React.FC = () => {
   return (
     <div className="bg-neutral-50">
       <div className="mx-auto w-full max-w-7xl">
-        {}
+        
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center">
@@ -1157,9 +1157,9 @@ const LeadForm: React.FC = () => {
 
             <div className="px-8 py-6">
 
-              {}
+              
               <div className="space-y-6 mb-6">
-                {}
+                
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-neutral-700">Title</label>
@@ -1223,7 +1223,7 @@ const LeadForm: React.FC = () => {
                   </div>
                 </div>
 
-                {}
+                
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="grid grid-cols-4 gap-2">
                     <div className="col-span-1">
@@ -1316,7 +1316,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-phone text-primary mr-2"></i>
@@ -1450,7 +1450,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-map-marker-alt text-primary mr-2"></i>
@@ -1549,7 +1549,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-briefcase text-primary mr-2"></i>
@@ -1605,14 +1605,14 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-info-circle text-primary mr-2"></i>
                 Additional Information
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                {}
+                
 
                 <div>
                   <label className="block text-sm font-medium text-neutral-700">Date of Birth</label>
@@ -1633,7 +1633,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-align-left text-primary mr-2"></i>

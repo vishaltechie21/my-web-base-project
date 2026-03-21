@@ -247,7 +247,7 @@ export default function BiometricIntegration() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {}
+      
       <div className="mb-8 flex items-center justify-between">
         <div className="flex items-center">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -270,7 +270,7 @@ export default function BiometricIntegration() {
         </button>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4">Biometric Devices</h2>
         {devices.length === 0 ? (
@@ -331,7 +331,7 @@ export default function BiometricIntegration() {
         )}
       </div>
 
-      {}
+      
       {selectedDevice && (
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4">Sync Logs</h2>
@@ -375,7 +375,7 @@ export default function BiometricIntegration() {
         </div>
       )}
 
-      {}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
         <div
           className="p-4 bg-neutral-100 flex items-center justify-between cursor-pointer hover:bg-neutral-200 transition-colors"
@@ -437,7 +437,7 @@ export default function BiometricIntegration() {
         )}
       </div>
 
-      {}
+      
       {showDeviceForm && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"

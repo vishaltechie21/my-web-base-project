@@ -158,7 +158,7 @@ export default function OffboardingDashboard() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {}
+      
       {showFilters && (
         <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -179,10 +179,10 @@ export default function OffboardingDashboard() {
         </div>
       )}
 
-      {}
+      
       <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
-          {}
+          
           <div className="mb-8 flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center">
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -194,7 +194,7 @@ export default function OffboardingDashboard() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              {}
+              
               <button
                 data-filter-toggle="true"
                 onClick={(e) => {
@@ -228,7 +228,7 @@ export default function OffboardingDashboard() {
             </div>
           </div>
 
-          {}
+          
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -238,9 +238,9 @@ export default function OffboardingDashboard() {
             />
           )}
 
-          {}
+          
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
-            {}
+            
             <button
               type="button"
               onClick={(e) => {
@@ -260,7 +260,7 @@ export default function OffboardingDashboard() {
               <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
             </button>
 
-            {}
+            
             <button
               type="button"
               onClick={(e) => {
@@ -280,7 +280,7 @@ export default function OffboardingDashboard() {
               <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
             </button>
 
-            {}
+            
             <button
               type="button"
               onClick={(e) => {
@@ -300,7 +300,7 @@ export default function OffboardingDashboard() {
               <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
             </button>
 
-            {}
+            
             <button
               type="button"
               onClick={(e) => {
@@ -321,7 +321,7 @@ export default function OffboardingDashboard() {
             </button>
           </div>
 
-          {}
+          
           {error && (
             <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error">
               <i className="fas fa-exclamation-circle mr-2"></i>
@@ -329,7 +329,7 @@ export default function OffboardingDashboard() {
             </div>
           )}
 
-          {}
+          
           <div className="bg-background-secondary border rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-neutral-900">Offboarding Requests</h2>
@@ -362,7 +362,7 @@ export default function OffboardingDashboard() {
                     {filteredOffboardings.map((item) => {
                       const totalItems = item.checklist_template?.items.length ?? 0
                       const completedItems = totalItems
-                        ? Object.values(item.progress || {}).filter((entry) => entry?.completed).length
+                        ? Object.values(item.progress || ).filter((entry) => entry?.completed).length
                         : 0
 
                       return (

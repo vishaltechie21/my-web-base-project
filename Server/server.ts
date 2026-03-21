@@ -168,7 +168,7 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 
     // Validate that we have a body
     if (req.body === undefined || req.body === null) {
-      req.body = {};
+      req.body = ;
     }
 
     console.log(`📞 [Server] CallerDesk Webhook: ${req.body.CallSid || req.body.call_id || 'no-id'} (${req.body.Status || req.body.status || 'no-status'})`);

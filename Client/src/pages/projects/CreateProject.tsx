@@ -23,7 +23,7 @@ export default function CreateProject() {
     number_of_plots: 0,
     logo_url: null
   })
-  const [errors, setErrors] = useState<Partial<Record<keyof CreateProjectData, string>>>({})
+  const [errors, setErrors] = useState<Partial<Record<keyof CreateProjectData, string>>>()
   const [blocks, setBlocks] = useState<CreateBlockData[]>([])
   const [blockForm, setBlockForm] = useState<CreateBlockData>({
     name: '',
@@ -32,7 +32,7 @@ export default function CreateProject() {
     grid_cols: 0,
     plot_number_series_start: ''
   })
-  const [blockFormErrors, setBlockFormErrors] = useState<Partial<Record<keyof CreateBlockData, string>>>({})
+  const [blockFormErrors, setBlockFormErrors] = useState<Partial<Record<keyof CreateBlockData, string>>>()
   const [blockSectionError, setBlockSectionError] = useState<string | null>(null)
   const [showBlockForm, setShowBlockForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -354,7 +354,7 @@ export default function CreateProject() {
   }
 
   const validateForm = (): boolean => {
-    const newErrors: Partial<Record<keyof CreateProjectData, string>> = {}
+    const newErrors: Partial<Record<keyof CreateProjectData, string>> = 
 
     // Validate project name
     const nameError = validateProjectName(formData.name)
@@ -519,7 +519,7 @@ export default function CreateProject() {
       grid_cols: 0,
       plot_number_series_start: ''
     })
-    setBlockFormErrors({})
+    setBlockFormErrors()
   }
 
   const blockFormHasChanges =
@@ -569,7 +569,7 @@ export default function CreateProject() {
       })
       setBlocks([])
       resetBlockForm()
-      setErrors({})
+      setErrors()
       setBlockSectionError(null)
       setFormSubmitted(false)
       setHasFormChanges(false)
@@ -628,7 +628,7 @@ export default function CreateProject() {
   }
 
   const validateBlockForm = () => {
-    const newErrors: Partial<Record<keyof CreateBlockData, string>> = {}
+    const newErrors: Partial<Record<keyof CreateBlockData, string>> = 
 
     // Validate block name
     const blockNameError = validateBlockName(blockForm.name)
@@ -779,7 +779,7 @@ export default function CreateProject() {
   return (
     <div className="bg-neutral-50">
       <div className="mx-auto w-full max-w-7xl">
-        {}
+        
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center">
@@ -820,7 +820,7 @@ export default function CreateProject() {
 
             <div className="px-8 py-6">
               <div className="space-y-6">
-                {}
+                
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-3">
                     Project Logo
@@ -895,7 +895,7 @@ export default function CreateProject() {
                   )}
                 </div>
 
-                {}
+                
                 <div>
                   <label htmlFor="description" className="block text-sm font-medium text-neutral-700 mb-1">
                     Description
@@ -935,7 +935,7 @@ export default function CreateProject() {
                   )}
                 </div>
 
-                {}
+                
                 <div>
                   <label htmlFor="address" className="block text-sm font-medium text-neutral-700 mb-1">
                     Project Address<span className="text-error"> *</span>
@@ -976,7 +976,7 @@ export default function CreateProject() {
                   )}
                 </div>
 
-                {}
+                
                 <div>
                   <label htmlFor="number_of_plots" className="block text-sm font-medium text-neutral-700 mb-1">
                     Number of Units<span className="text-error"> *</span>
@@ -1054,7 +1054,7 @@ export default function CreateProject() {
                   })()}
                 </div>
 
-                {}
+                
                 <div className="border border-dashed border-neutral-200 rounded-xl p-6 bg-white">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -1315,7 +1315,7 @@ export default function CreateProject() {
                 </div>
               </div>
 
-              {}
+              
               <div className="mt-8 pt-6 border-t border-neutral-200">
                 <div className="mb-4">
                   <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
@@ -1334,7 +1334,7 @@ export default function CreateProject() {
                   </div>
                 ) : (
                   <>
-                    {}
+                    
                     {assignedAgentIds.length > 0 && (
                       <div className="mb-4 flex flex-wrap gap-2">
                         {availableAgents
@@ -1366,7 +1366,7 @@ export default function CreateProject() {
                       </div>
                     )}
 
-                    {}
+                    
                     <div className="relative mb-3">
                       <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
                       <input
@@ -1476,7 +1476,7 @@ export default function CreateProject() {
                 )}
               </div>
 
-              {}
+              
               <div className="mt-8 flex items-center justify-end gap-4 pt-6 border-t border-neutral-200">
                 <button
                   type="button"

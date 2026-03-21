@@ -64,7 +64,7 @@ export default function GoogleAdsDashboard() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="flex items-center justify-between mb-8">
         <div className="flex items-center">
           <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -77,7 +77,7 @@ export default function GoogleAdsDashboard() {
             </p>
           </div>
         </div>
-        {}
+        
         <div>
           <GoogleAdsSyncIndicator
             lastSyncedAt={lastSynced}
@@ -87,7 +87,7 @@ export default function GoogleAdsDashboard() {
         </div>
       </div>
 
-      {}
+      
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <GoogleAdsMetricCard
           title="Total Impressions"
@@ -115,9 +115,9 @@ export default function GoogleAdsDashboard() {
         />
       </div>
 
-      {}
+      
 
-      {}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
         <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
           <i className="fas fa-chart-pie w-5 h-5 mr-2 text-neutral-600"></i>
@@ -164,7 +164,7 @@ export default function GoogleAdsDashboard() {
         </div>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
           <i className="fas fa-star w-5 h-5 mr-2 text-neutral-600"></i>

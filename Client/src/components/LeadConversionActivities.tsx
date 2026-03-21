@@ -60,7 +60,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
   const statusCounts = activities.reduce((acc, activity) => {
     acc[activity.status] = (acc[activity.status] || 0) + 1
     return acc
-  }, {} as Record<string, number>)
+  },  as Record<string, number>)
 
   const totalActivities = activities.length
   const qualifiedCount = statusCounts['Qualified'] || 0
@@ -77,7 +77,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
 
   return (
     <div className="space-y-4">
-      {}
+      
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-background-secondary p-3 rounded-lg border border-neutral-200 shadow-sm">
           <div className="flex items-center">
@@ -128,7 +128,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
         </div>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary rounded-lg border border-neutral-200 shadow-sm">
         <div className="p-3 border-b border-neutral-200">
           <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
@@ -176,7 +176,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
                 </div>
               ))}
 
-              {}
+              
               <div className="text-center pt-2">
                 <button
                   onClick={() => navigate?.('/leads')}

@@ -478,7 +478,7 @@ export default function AdPlatforms() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <div className="flex items-center">
@@ -504,12 +504,12 @@ export default function AdPlatforms() {
         )}
       </div>
 
-      {}
+      
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Available Ad Platforms</h2>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -544,7 +544,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -583,7 +583,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -621,7 +621,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -659,7 +659,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -697,7 +697,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -735,7 +735,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -769,7 +769,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -809,7 +809,7 @@ export default function AdPlatforms() {
         </div>
       </div>
 
-      {}
+      
       {(adAccounts.length > 0 || housingConfigs.length > 0) && (
         <div className="mb-8">
           <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Connected Accounts</h2>
@@ -837,7 +837,7 @@ export default function AdPlatforms() {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-neutral-200">
-                  {}
+                  
                   {adAccounts.map((account) => (
                     <tr
                       key={account.id}
@@ -922,7 +922,7 @@ export default function AdPlatforms() {
                     </tr>
                   ))}
 
-                  {}
+                  
                   {housingConfigs.map((config) => (
                     <tr key={config.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -1001,7 +1001,7 @@ export default function AdPlatforms() {
         </div>
       )}
 
-      {}
+      
       {lastSyncResult && (
         <div className="mb-8 bg-white border border-neutral-200 rounded-lg shadow-sm overflow-hidden">
           <div className="px-6 py-4 flex items-center justify-between bg-neutral-50 border-b border-neutral-200">
@@ -1041,7 +1041,7 @@ export default function AdPlatforms() {
         </div>
       )}
 
-      {}
+      
       {showRuleModal && selectedPlatform && (
         <RuleSelectionModal
           isOpen={showRuleModal}
@@ -1055,7 +1055,7 @@ export default function AdPlatforms() {
         />
       )}
 
-      {}
+      
       {showHousingModal && (
         <PlatformConfigModal
           isOpen={showHousingModal}
@@ -1081,7 +1081,7 @@ export default function AdPlatforms() {
         />
       )}
 
-      {}
+      
       {show99acresModal && (
         <PlatformConfigModal
           isOpen={show99acresModal}
@@ -1104,7 +1104,7 @@ export default function AdPlatforms() {
         />
       )}
 
-      {}
+      
       {showNoBrokerModal && (
         <PlatformConfigModal
           isOpen={showNoBrokerModal}
@@ -1129,7 +1129,7 @@ export default function AdPlatforms() {
         />
       )}
 
-      {}
+      
       {showMagicBricksModal && (
         <PlatformConfigModal
           isOpen={showMagicBricksModal}

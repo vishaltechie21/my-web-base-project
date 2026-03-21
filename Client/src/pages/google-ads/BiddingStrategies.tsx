@@ -146,7 +146,7 @@ export default function GoogleAdsBiddingStrategies() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="flex items-start mb-8">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
           <i className="fas fa-dollar-sign text-white text-xl"></i>
@@ -157,7 +157,7 @@ export default function GoogleAdsBiddingStrategies() {
         </div>
       </div>
 
-      {}
+      
       <div className="mb-6">
         <GoogleAdsSyncIndicator
           lastSyncedAt={null}
@@ -166,7 +166,7 @@ export default function GoogleAdsBiddingStrategies() {
         />
       </div>
 
-      {}
+      
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
         <div className="bg-background-secondary p-4 rounded-lg shadow border">
           <p className="text-sm text-neutral-600">Strategies</p>
@@ -198,7 +198,7 @@ export default function GoogleAdsBiddingStrategies() {
         </div>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border">
         {loading ? (
           <div className="flex items-center justify-center py-12">
@@ -359,7 +359,7 @@ export default function GoogleAdsBiddingStrategies() {
         )}
       </div>
 
-      {}
+      
       {filteredStrategies.length > 0 && (
         <div className="mt-4 text-sm text-neutral-600">
           Showing {filteredStrategies.length} bidding strategies across {totals.campaigns} campaigns

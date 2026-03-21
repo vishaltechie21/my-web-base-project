@@ -224,7 +224,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
   return (
     <div className={`relative ${className}`} ref={notificationRef}>
-      {}
+      
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="relative p-2.5 text-neutral-600 hover:text-primary hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-xl transition-all duration-200 cursor-pointer"
@@ -232,7 +232,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       >
         <i className="fa-solid fa-bell text-xl" aria-hidden></i>
 
-        {}
+        
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 bg-error text-white text-xs rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center font-bold shadow-lg">
             {unreadCount > 99 ? '99+' : unreadCount}
@@ -240,10 +240,10 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         )}
       </button>
 
-      {}
+      
       {isOpen && (
         <>
-          {}
+          
           <div
             className="fixed inset-0 z-[9998]"
             onClick={() => setIsOpen(false)}
@@ -254,7 +254,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
             className="fixed right-4 top-20 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            {}
+            
             <div className="bg-gradient-to-r from-primary to-primary-dark p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
@@ -278,7 +278,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
               </div>
             </div>
 
-            {}
+            
             <div className="max-h-[500px] overflow-y-auto">
               {loading ? (
                 <div className="p-8 text-center">
@@ -304,12 +304,12 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                       title={notification.lead_id ? 'Click to view lead details' : undefined}
                     >
                       <div className="flex items-start gap-3">
-                        {}
+                        
                         <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 border-2 ${getPriorityBadgeStyle(notification.priority)}`}>
                           <i className={`fa-solid ${getPriorityIcon(notification.priority)} text-base`}></i>
                         </div>
 
-                        {}
+                        
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2 mb-1">
                             <h4 className="text-sm font-bold text-neutral-900 line-clamp-1">
@@ -324,7 +324,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                             {notification.body}
                           </p>
 
-                          {}
+                          
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs text-neutral-600 font-medium">
                               <i className="fa-regular fa-clock mr-1 text-neutral-500"></i>
@@ -350,7 +350,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
               )}
             </div>
 
-            {}
+            
             {!loading && notifications.length > 0 && (
               <div className="border-t border-neutral-300 p-3 bg-neutral-50">
                 <button

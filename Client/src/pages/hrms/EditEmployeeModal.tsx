@@ -46,7 +46,7 @@ export default function EditEmployeeModal({
     })
 
     const [saving, setSaving] = useState(false)
-    const [errors, setErrors] = useState<Record<string, string>>({})
+    const [errors, setErrors] = useState<Record<string, string>>()
     const [isDragActive, setIsDragActive] = useState(false)
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -123,7 +123,7 @@ export default function EditEmployeeModal({
     }
 
     const validate = () => {
-        const newErrors: Record<string, string> = {}
+        const newErrors: Record<string, string> = 
 
         // Name Validation
         const nameError = validateNameInput(formData.name)
@@ -188,16 +188,16 @@ export default function EditEmployeeModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            {}
+            
             <div
                 className="absolute inset-0 bg-neutral-900/50 backdrop-blur-sm transition-opacity"
                 onClick={onClose}
                 aria-hidden="true"
             />
 
-            {}
+            
             <div className="relative bg-white rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-                {}
+                
                 <div className="bg-gradient-to-r from-primary to-primary-dark px-6 py-4 text-white flex-shrink-0">
                     <div className="flex items-center justify-between">
                         <h2 className="text-xl font-bold">Edit Employee Details</h2>
@@ -211,11 +211,11 @@ export default function EditEmployeeModal({
                     </div>
                 </div>
 
-                {}
+                
                 <div className="p-6 overflow-y-auto flex-1 min-h-0 bg-neutral-50">
                     <form id="edit-employee-form" onSubmit={handleSubmit} className="space-y-6">
 
-                        {}
+                        
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
                             <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-user-circle mr-2 text-primary"></i>
@@ -255,7 +255,7 @@ export default function EditEmployeeModal({
                             </div>
                         </div>
 
-                        {}
+                        
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
                             <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-briefcase mr-2 text-primary"></i>
@@ -306,7 +306,7 @@ export default function EditEmployeeModal({
                             </div>
                         </div>
 
-                        {}
+                        
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
                             <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-address-card mr-2 text-primary"></i>
@@ -363,7 +363,7 @@ export default function EditEmployeeModal({
                             </div>
                         </div>
 
-                        {}
+                        
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
                             <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-file-upload mr-2 text-primary"></i>
@@ -442,7 +442,7 @@ export default function EditEmployeeModal({
                                     )}
                                 </div>
 
-                                {}
+                                
                                 {formData.documents && formData.documents.length > 0 && (
                                     <div className="mt-4 space-y-2">
                                         <h4 className="text-sm font-medium text-neutral-700">Selected Files:</h4>
@@ -477,7 +477,7 @@ export default function EditEmployeeModal({
                     </form>
                 </div>
 
-                {}
+                
                 <div className="px-6 py-4 bg-white border-t border-neutral-200 flex items-center justify-end space-x-3 flex-shrink-0">
                     <button
                         type="button"

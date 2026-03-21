@@ -501,7 +501,7 @@ export default function MetaWebhookConfig() {
 
   return (
     <div className="mx-auto w-full max-w-4xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
@@ -519,7 +519,7 @@ export default function MetaWebhookConfig() {
         </div>
       </div>
 
-      {}
+      
       <div className="bg-white rounded-lg shadow-lg p-6 mb-8 border border-neutral-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-neutral-800">App Configuration</h3>
@@ -711,7 +711,7 @@ export default function MetaWebhookConfig() {
         </div>
       </div>
 
-      {}
+      
       {error && (
         <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
           <div className="flex">
@@ -734,7 +734,7 @@ export default function MetaWebhookConfig() {
         </div>
       )}
 
-      {}
+      
       {success && (
         <div className="mb-6 p-4 bg-success-light border border-success-light rounded-lg">
           <div className="flex">
@@ -757,7 +757,7 @@ export default function MetaWebhookConfig() {
         </div>
       )}
 
-      {}
+      
       {showAddForm && (
         <div className="bg-white rounded-lg shadow-lg p-8">
           <div className="mb-6">

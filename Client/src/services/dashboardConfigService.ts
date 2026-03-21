@@ -103,7 +103,7 @@ export class DashboardConfigService {
    */
   getDashboardLayout(): { [key: string]: { x: number; y: number; w: number; h: number } } {
     const widgets = this.getAvailableWidgets()
-    const layout: { [key: string]: { x: number; y: number; w: number; h: number } } = {}
+    const layout: { [key: string]: { x: number; y: number; w: number; h: number } } = 
 
     widgets.forEach((widget, index) => {
       switch (widget.type) {

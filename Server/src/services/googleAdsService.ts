@@ -707,7 +707,7 @@ export class GoogleAdsAPI {
 
     // Merge metrics back into base results (default 0s)
     return results.map((r) => {
-      const row = this.getRecord(r) ?? {};
+      const row = this.getRecord(r) ?? ;
       const adGroupAd = this.getRecord(row.adGroupAd);
       const ad = adGroupAd ? this.getRecord(adGroupAd.ad) : null;
       const id = ad?.id;

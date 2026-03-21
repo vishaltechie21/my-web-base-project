@@ -17,7 +17,7 @@ export interface StandardResponse<T = unknown> {
 }
 
 export class LeaveRequestService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) 
 
   /**
    * Apply for leave (Agent/Employee only)

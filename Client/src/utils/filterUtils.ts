@@ -401,7 +401,7 @@ export class FilterUtils {
 
     // Process data rows
     const processedRows = rows.map(row => {
-      const processedRow: Record<string, string> = {}
+      const processedRow: Record<string, string> = 
 
       headerMapping.forEach(mapping => {
         const { csvHeader, dbField } = mapping
@@ -512,7 +512,7 @@ export class FilterUtils {
 
     // Prepare data for Excel export
     const excelData = rows.map(row => {
-      const processedRow: Record<string, string | number> = {}
+      const processedRow: Record<string, string | number> = 
 
       // Map database fields to user-friendly column names
       Object.keys(row).forEach(key => {

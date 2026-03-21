@@ -178,7 +178,7 @@ export default function MissedCallNotifications() {
             >
               All
             </button>
-            {}
+            
             <button
               onClick={() => setActiveTab('callerdesk')}
               className={`${activeTab === 'callerdesk'
@@ -230,7 +230,7 @@ export default function MissedCallNotifications() {
                       <span className="truncate max-w-[120px]" title={call.agent_name || call.tata_agent_name}>
                         Agent: {call.agent_name || call.tata_agent_name}
                       </span>
-                      {}
+                      
                     </div>
                   )}
                 </div>

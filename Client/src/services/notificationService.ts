@@ -30,7 +30,7 @@ export class NotificationService {
           lead_id: request.lead_id || null,
           organization_id: request.organization_id || null,
           action_type: request.action_type || null,
-          metadata: request.metadata || {}
+          metadata: request.metadata || 
         })
         .select()
         .single();

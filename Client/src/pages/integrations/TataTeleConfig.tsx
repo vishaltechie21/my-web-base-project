@@ -154,7 +154,7 @@ export default function TataTeleConfig() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <button
@@ -177,7 +177,7 @@ export default function TataTeleConfig() {
         </div>
       </div>
 
-      {}
+      
       {error && (
         <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
           <div className="flex">
@@ -200,7 +200,7 @@ export default function TataTeleConfig() {
         </div>
       )}
 
-      {}
+      
       {success && (
         <div className="mb-6 p-4 bg-success-light border border-success-light rounded-lg">
           <div className="flex">
@@ -223,7 +223,7 @@ export default function TataTeleConfig() {
         </div>
       )}
 
-      {}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-2">
@@ -236,7 +236,7 @@ export default function TataTeleConfig() {
         </div>
 
         <div className="space-y-6">
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-key text-primary mr-2"></i>
@@ -254,7 +254,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-lock text-primary mr-2"></i>
@@ -271,7 +271,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-id-card text-primary mr-2"></i>
@@ -289,7 +289,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-phone text-primary mr-2"></i>
@@ -307,7 +307,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="flex items-center">
               <input
@@ -327,7 +327,7 @@ export default function TataTeleConfig() {
           </div>
         </div>
 
-        {}
+        
         <div className="flex items-center justify-between mt-8 pt-6 border-t border-neutral-200">
           <div className="flex space-x-4">
             <button
@@ -348,7 +348,7 @@ export default function TataTeleConfig() {
               )}
             </button>
 
-            {}
+            
           </div>
 
           {config && (
@@ -360,7 +360,7 @@ export default function TataTeleConfig() {
         </div>
       </div>
 
-      {}
+      
       <div className="mt-8 bg-info-light border border-info-light rounded-lg p-6">
         <div className="flex items-start">
           <div className="flex-shrink-0">

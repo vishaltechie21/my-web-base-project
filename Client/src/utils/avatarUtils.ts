@@ -62,7 +62,7 @@ export function getAvatarColor(name: string): string {
  * @param config - Optional configuration overrides
  * @returns Avatar configuration object
  */
-export function generateAvatarConfig(name: string, config: AvatarConfig = {}): {
+export function generateAvatarConfig(name: string, config: AvatarConfig = ): {
   initials: string
   backgroundColor: string
   textColor: string

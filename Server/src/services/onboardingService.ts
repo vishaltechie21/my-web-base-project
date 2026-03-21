@@ -153,7 +153,7 @@ export class OnboardingService {
 
     // Initialize progress
     const checklistItems = defaultChecklist.items as Array<{ id: string; [key: string]: unknown }>;
-    const progress: Record<string, { completed: boolean }> = {};
+    const progress: Record<string, { completed: boolean }> = ;
     checklistItems.forEach((item: { id: string; [key: string]: unknown }) => {
       progress[item.id] = { completed: false };
     });

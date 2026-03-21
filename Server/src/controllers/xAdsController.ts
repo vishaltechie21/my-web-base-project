@@ -11,7 +11,7 @@ export class XAdsController {
   // OAuth2 PKCE token exchange proxy
   static async exchangeToken(req: Request, res: Response): Promise<void> {
     try {
-      const { code, redirect_uri, code_verifier, client_id } = req.body || {};
+      const { code, redirect_uri, code_verifier, client_id } = req.body || ;
       if (!code || !redirect_uri || !code_verifier || !client_id) {
         res.status(400).json({ error: 'Missing required fields: code, redirect_uri, code_verifier, client_id' });
         return;

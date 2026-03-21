@@ -193,7 +193,7 @@ export default function GoogleAdsAudiences() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {}
+      
       <div className="flex items-start mb-8">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
           <i className="fas fa-users text-white text-xl"></i>
@@ -204,7 +204,7 @@ export default function GoogleAdsAudiences() {
         </div>
       </div>
 
-      {}
+      
       <div className="mb-6">
         <GoogleAdsSyncIndicator
           lastSyncedAt={null}
@@ -213,7 +213,7 @@ export default function GoogleAdsAudiences() {
         />
       </div>
 
-      {}
+      
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <div className="bg-background-secondary p-4 rounded-lg shadow border">
           <p className="text-sm text-neutral-600">Total Audiences</p>
@@ -231,7 +231,7 @@ export default function GoogleAdsAudiences() {
         </div>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border">
         {loading ? (
           <div className="flex items-center justify-center py-12">
@@ -323,14 +323,14 @@ export default function GoogleAdsAudiences() {
         )}
       </div>
 
-      {}
+      
       {filteredAudiences.length > 0 && (
         <div className="mt-4 text-sm text-neutral-600">
           Showing {filteredAudiences.length} of {audiences.length} audiences
         </div>
       )}
 
-      {}
+      
       <div className="mt-6 p-4 bg-info/10 border border-info/20 rounded-lg">
         <div className="flex items-start">
           <i className="fas fa-info-circle text-info mt-0.5 mr-3"></i>

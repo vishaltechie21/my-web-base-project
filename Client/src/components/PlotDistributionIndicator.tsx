@@ -106,7 +106,7 @@ export default function PlotDistributionIndicator({
           </div>
 
           <div className="flex items-center gap-4 flex-wrap">
-            {}
+            
             <div className="flex items-center gap-2 px-3 py-1.5 bg-neutral-100 border border-neutral-200 rounded-lg">
               <i className="fas fa-calculator text-neutral-600 text-sm"></i>
               <span className="text-sm font-medium text-neutral-700">
@@ -116,7 +116,7 @@ export default function PlotDistributionIndicator({
             </div>
           </div>
 
-          {}
+          
           {status === 'mixed' && showWarning && (
             <div className="mt-3 p-2.5 bg-warning-light border border-warning/30 rounded-lg">
               <div className="flex items-start gap-2">

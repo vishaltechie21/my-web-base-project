@@ -200,7 +200,7 @@ export default function PlatformConfigModal({
     }
 
     // Smart field mapping based on field names/labels
-    const fieldMapping: Record<string, string> = {};
+    const fieldMapping: Record<string, string> = ;
     allFields.forEach((field) => {
       const lowerName = (field.name || '').toLowerCase();
       const lowerLabel = (field.bestLabel || '').toLowerCase();
@@ -331,7 +331,7 @@ export default function PlatformConfigModal({
     };
 
     // Build payload object - start with form fields first
-    const payloadObj: Record<string, string> = {};
+    const payloadObj: Record<string, string> = ;
 
     // Track used CRM field names to avoid duplicates
     const usedCrmFields = new Set<string>(['lead_source', 'website', 'web_page', 'subsource']);
@@ -532,15 +532,15 @@ export default function PlatformConfigModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[1050] p-4">
-      {}
+      
       <div
         className="absolute inset-0"
         onClick={onClose}
         aria-hidden="true"
       />
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        {}
+        
         <div className="bg-primary text-white p-6 rounded-t-lg">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
@@ -565,7 +565,7 @@ export default function PlatformConfigModal({
           </div>
         </div>
 
-        {}
+        
         <form onSubmit={handleSubmit} className="p-6">
           {error && (
             <div className="mb-4 p-3 bg-error-light border border-error rounded text-error text-sm">
@@ -574,7 +574,7 @@ export default function PlatformConfigModal({
             </div>
           )}
 
-          {}
+          
           <div className="mb-4">
             <label htmlFor="platform-name" className="block text-sm font-medium text-neutral-700 mb-2">
               Platform Name <span className="text-error">*</span>
@@ -592,7 +592,7 @@ export default function PlatformConfigModal({
             />
           </div>
 
-          {}
+          
           <div className="mb-4">
             <div className="hidden">
               <label htmlFor="platform-url" className="block text-sm font-medium text-neutral-700 mb-2">
@@ -639,7 +639,7 @@ export default function PlatformConfigModal({
               </p>
             </div>
 
-            {}
+            
             {platformName === 'Housing.com' && (
               <div className="bg-primary-50 p-4 rounded-lg mt-4 mb-2 border border-primary-100">
                 <h3 className="text-sm font-semibold text-primary-dark mb-4 border-b border-primary-200 pb-2">
@@ -647,7 +647,7 @@ export default function PlatformConfigModal({
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {}
+                  
                   <div>
                     <label htmlFor="profile-id" className="block text-sm font-medium text-neutral-700 mb-2">
                       Profile ID <span className="text-error">*</span>
@@ -666,7 +666,7 @@ export default function PlatformConfigModal({
                     />
                   </div>
 
-                  {}
+                  
                   <div>
                     <label htmlFor="encryption-key" className="block text-sm font-medium text-neutral-700 mb-2">
                       Encryption Key <span className="text-error">*</span>
@@ -693,7 +693,7 @@ export default function PlatformConfigModal({
               </div>
             )}
 
-            {}
+            
             {formFieldsError && (
               <div className="mt-3 p-3 bg-error-light border border-error rounded text-error text-sm">
                 <i className="fas fa-exclamation-triangle mr-2"></i>
@@ -705,7 +705,7 @@ export default function PlatformConfigModal({
               const payloads = generatePayload();
               return (
                 <div className="mt-3 space-y-4">
-                  {}
+                  
                   <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
                     <h3 className="text-sm font-semibold text-neutral-900 mb-3 flex items-center">
                       <i className="fas fa-code w-4 h-4 mr-2 text-neutral-600"></i>
@@ -715,7 +715,7 @@ export default function PlatformConfigModal({
                       Copy these payloads and send them to your developer to integrate into your platform form submission.
                     </p>
 
-                    {}
+                    
                     <div className="mb-4">
                       <div className="flex items-center justify-between mb-2">
                         <label className="text-xs font-medium text-neutral-700">JSON Payload</label>
@@ -756,7 +756,7 @@ export default function PlatformConfigModal({
             })()}
           </div>
 
-          {}
+          
           <div className="mb-6">
             <label htmlFor="rule-select" className="block text-sm font-medium text-neutral-700 mb-2">
               Assignment Rule
@@ -784,7 +784,7 @@ export default function PlatformConfigModal({
             </p>
           </div>
 
-          {}
+          
           {platformName === 'Housing.com' && (
             <div className="mb-6 p-4 bg-success/10 border border-success/20 rounded-lg">
               <div className="flex items-start">
@@ -821,7 +821,7 @@ export default function PlatformConfigModal({
             </div>
           )}
 
-          {}
+          
           <div className="flex space-x-3 pt-4 border-t border-neutral-200">
             <button
               type="button"

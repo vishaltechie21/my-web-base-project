@@ -160,7 +160,7 @@ export default function WhatsAppWorkflow() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
-      {}
+      
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
           <h1 className="text-3xl font-bold text-neutral-800">WhatsApp Workflows</h1>
@@ -175,7 +175,7 @@ export default function WhatsAppWorkflow() {
         </button>
       </div>
 
-      {}
+      
       {workflows.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-neutral-200 p-12 text-center">
           <div className="w-20 h-20 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -253,14 +253,14 @@ export default function WhatsAppWorkflow() {
         </div>
       )}
 
-      {}
+      
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setIsModalOpen(false)} />
           <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
             <h2 className="text-2xl font-bold text-neutral-800 mb-6">Create New Workflow</h2>
             <form onSubmit={handleCreateWorkflow}>
-              {}
+              
               <div className="mb-6">
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Workflow Name</label>
                 <input
@@ -274,7 +274,7 @@ export default function WhatsAppWorkflow() {
                 />
               </div>
 
-              {}
+              
               <div className="mb-6">
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Trigger</label>
                 <select
@@ -288,7 +288,7 @@ export default function WhatsAppWorkflow() {
                 </select>
               </div>
 
-              {}
+              
               <div className="mb-6">
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Action</label>
                 <select
@@ -302,7 +302,7 @@ export default function WhatsAppWorkflow() {
                 </select>
               </div>
 
-              {}
+              
               {formData.action === 'send_template' && (
                 <div className="mb-6 animate-in slide-in-from-top-2">
                   <label className="block text-sm font-medium text-neutral-700 mb-2">Select Template</label>

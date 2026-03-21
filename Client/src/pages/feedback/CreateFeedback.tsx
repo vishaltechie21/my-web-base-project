@@ -117,7 +117,7 @@ export default function CreateFeedback() {
   return (
     <div className="min-h-screen bg-background py-8 px-4 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-7xl">
-        {}
+        
         <div className="mb-8">
           <button
             onClick={() => navigate('/feedback')}
@@ -143,7 +143,7 @@ export default function CreateFeedback() {
         </div>
 
         <div className="bg-background-secondary rounded-lg shadow-lg border border-neutral-200 overflow-hidden">
-          {}
+          
           <div className="h-1 w-full bg-gray-50">
             <div className={`h-full bg-primary transition-all duration-500 ease-out ${loading ? 'w-full animate-pulse' : 'w-0'}`}></div>
           </div>
@@ -160,10 +160,10 @@ export default function CreateFeedback() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-8">
-              {}
+              
               <div className="space-y-6">
 
-                {}
+                
                 <div className="relative group">
                   <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Subject</label>
                   <div className="relative">
@@ -182,10 +182,10 @@ export default function CreateFeedback() {
                   </div>
                 </div>
 
-                {}
+                
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
 
-                  {}
+                  
                   <div className="group">
                     <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Type</label>
                     <div className="relative">
@@ -209,7 +209,7 @@ export default function CreateFeedback() {
                     </div>
                   </div>
 
-                  {}
+                  
                   <div className="group">
                     <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Priority</label>
                     <div className="relative">
@@ -232,7 +232,7 @@ export default function CreateFeedback() {
                     </div>
                   </div>
 
-                  {}
+                  
                   <div className="group">
                     <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Recipient</label>
                     <div className="relative">
@@ -255,7 +255,7 @@ export default function CreateFeedback() {
                   </div>
                 </div>
 
-                {}
+                
                 <div className="group">
                   <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 ml-1">Description</label>
                   <textarea
@@ -273,7 +273,7 @@ export default function CreateFeedback() {
 
               <div className="border-t border-gray-100 my-8"></div>
 
-              {}
+              
               <div>
                 <label className="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 ml-1">Attachments</label>
                 <div
@@ -305,7 +305,7 @@ export default function CreateFeedback() {
                   </div>
                 </div>
 
-                {}
+                
                 {selectedFiles.length > 0 && (
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {selectedFiles.map((file, index) => (
@@ -333,7 +333,7 @@ export default function CreateFeedback() {
                 )}
               </div>
 
-              {}
+              
               <div
                 className={`flex items-center p-4 rounded-xl border transition-all cursor-pointer ${formData.is_anonymous ? 'bg-amber-50 border-amber-200' : 'bg-gray-50 border-gray-200'}`}
                 onClick={() => setFormData(prev => ({ ...prev, is_anonymous: !prev.is_anonymous }))}
@@ -352,7 +352,7 @@ export default function CreateFeedback() {
                     Your identity will be hidden from the recipient. HR admins may strictly still see metadata if required for compliance.
                   </p>
                 </div>
-                {}
+                
                 <input
                   type="checkbox"
                   name="is_anonymous"
@@ -362,7 +362,7 @@ export default function CreateFeedback() {
                 />
               </div>
 
-              {}
+              
               <div className="flex items-center justify-end gap-3 pt-4">
                 <button
                   type="button"

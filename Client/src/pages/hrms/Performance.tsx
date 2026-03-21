@@ -203,7 +203,7 @@ export default function Performance() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {}
+      
       <div className="mb-8 flex items-center">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
           <i className="fas fa-chart-line text-white text-xl"></i>
@@ -214,7 +214,7 @@ export default function Performance() {
         </div>
       </div>
 
-      {}
+      
       <div className="mb-6 border-b border-neutral-200">
         <div className="flex space-x-1">
           <button
@@ -240,7 +240,7 @@ export default function Performance() {
         </div>
       </div>
 
-      {}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         {activeTab === 'kpis' && (
           <KPIsTab
@@ -260,7 +260,7 @@ export default function Performance() {
         )}
       </div>
 
-      {}
+      
       {showKPIModal && (
         <KPIModal
           kpi={selectedKPI}
@@ -277,7 +277,7 @@ export default function Performance() {
         />
       )}
 
-      {}
+      
       {showAppraisalModal && (
         <AppraisalModal
           appraisal={selectedAppraisal}
@@ -695,7 +695,7 @@ function AppraisalModal({
     }
 
     await onSave({
-      ...(isEditMode ? {} : { userId: formData.userId }),
+      ...(isEditMode ?  : { userId: formData.userId }),
       appraisal_period: formData.appraisal_period,
       start_date: formData.start_date,
       end_date: formData.end_date,

@@ -323,7 +323,7 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-                          {}
+                          
                           <Route path="/integrations/setup/ad-platforms" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="integrations">
@@ -888,12 +888,12 @@ export default function App() {
                             </FeatureGuard>
                           } />
 
-                          {}
+                          
                           <Route path="/feedback" element={<FeedbackList />} />
                           <Route path="/feedback/create" element={<CreateFeedback />} />
                           <Route path="/feedback/:id" element={<FeedbackDetail />} />
 
-                          {}
+                          
                           <Route path="/agent/dashboard" element={
                             <RoleGuard allowedRoles={['agent']}>
                               <Dashboard />
@@ -1012,7 +1012,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          {}
+                          
                           <Route path="/manager/dashboard" element={
                             <RoleGuard allowedRoles={['manager']}>
                               <Dashboard />
@@ -1138,7 +1138,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          {}
+                          
                           <Route path="/organization/dashboard" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <Dashboard />
@@ -1327,7 +1327,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          {}
+                          
                           <Route path="/superadmin/dashboard" element={
                             <RoleGuard allowedRoles={['administrator']}>
                               <Dashboard />
@@ -1432,7 +1432,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          {}
+                          
                           <Route path="/dashboard" element={<RoleBasedRedirect />} />
                           <Route path="/leads" element={<RoleBasedRedirect />} />
                           <Route path="/leads/create-leads" element={<RoleBasedRedirect />} />

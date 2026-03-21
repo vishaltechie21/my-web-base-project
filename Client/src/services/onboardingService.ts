@@ -10,7 +10,7 @@ import type {
 } from '../types/hrms'
 
 export class OnboardingService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) 
 
   // ========== ONBOARDING ==========
 
@@ -201,7 +201,7 @@ export class OnboardingService {
       }
 
       // Initialize progress object
-      const progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }> = {}
+      const progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }> = 
       template.items.forEach((item: ChecklistItem) => {
         progress[item.id] = { completed: false }
       })
@@ -554,7 +554,7 @@ export class OnboardingService {
       }
 
       // Initialize progress object
-      const progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }> = {}
+      const progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }> = 
       template.items.forEach((item: ChecklistItem) => {
         progress[item.id] = { completed: false }
       })

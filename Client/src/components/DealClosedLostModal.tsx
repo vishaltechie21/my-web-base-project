@@ -389,7 +389,7 @@ export default function DealClosedLostModal({
 
           await Promise.all(
             eventsToExpire.map((event) => {
-              const metadata = (event.metadata as Record<string, unknown>) || {}
+              const metadata = (event.metadata as Record<string, unknown>) || 
               const updatedMetadata = {
                 ...metadata,
                 status: 'expired',
@@ -471,7 +471,7 @@ export default function DealClosedLostModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -482,9 +482,9 @@ export default function DealClosedLostModal({
         aria-hidden="true"
       />
 
-      {}
+      
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4">
-        {}
+        
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <h2 className="text-2xl font-semibold text-neutral-800">Verify Details</h2>
           <button
@@ -495,9 +495,9 @@ export default function DealClosedLostModal({
           </button>
         </div>
 
-        {}
+        
         <div className="p-6 space-y-6">
-          {}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Budget *
@@ -520,7 +520,7 @@ export default function DealClosedLostModal({
             </p>
           </div>
 
-          {}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Reason for Loss *
@@ -553,7 +553,7 @@ export default function DealClosedLostModal({
             <p className="mt-1 text-xs text-neutral-500">Reason will be saved to the database</p>
           </div>
 
-          {}
+          
           {showCustomReason && (
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -570,7 +570,7 @@ export default function DealClosedLostModal({
             </div>
           )}
 
-          {}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Stage
@@ -587,7 +587,7 @@ export default function DealClosedLostModal({
           </div>
         </div>
 
-        {}
+        
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
           <button
             onClick={handleCancel}

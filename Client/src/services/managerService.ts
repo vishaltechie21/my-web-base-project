@@ -546,7 +546,7 @@ export class ManagerService {
         priority: notificationData.priority,
         channels: ['in_app', 'push', 'email'], // Ensure email notifications are sent
         lead_id: notificationData.leadId,
-        metadata: notificationData.metadata || {},
+        metadata: notificationData.metadata || ,
         organization_id: this.user?.id
       })
 

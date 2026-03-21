@@ -23,7 +23,7 @@ router.post('/send', async (req, res) => {
     const result = await sendFCMNotification(tokens, {
       title,
       body,
-      data: data || {}
+      data: data || 
     });
 
     res.json({
