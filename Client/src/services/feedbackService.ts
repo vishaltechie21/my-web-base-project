@@ -58,7 +58,7 @@ export class FeedbackService {
   /**
    * Get feedback list
    */
-  async getFeedbackList(filters: { status?: string; type?: string; priority?: string } = ): Promise<Feedback[]> {
+  async getFeedbackList(filters: { status?: string; type?: string; priority?: string } = {}): Promise<Feedback[]> {
     try {
       const queryParams = new URLSearchParams();
       if (filters.status) queryParams.append('status', filters.status);

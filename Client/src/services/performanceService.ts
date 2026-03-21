@@ -366,7 +366,7 @@ export class PerformanceService {
         throw new Error('You do not have permission to update this appraisal')
       }
 
-      const updateData: Record<string, unknown> = 
+      const updateData: Record<string, unknown> = {}
       if (data.status) updateData.status = data.status
       if (data.overall_rating !== undefined) updateData.overall_rating = data.overall_rating
       if (data.employee_comments !== undefined) updateData.employee_comments = data.employee_comments

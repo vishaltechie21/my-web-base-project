@@ -154,7 +154,7 @@ export const validateImportData = async (
   const DIMENSION_UNIT_ALIASES = ['dimension unit', 'dimension unit (ft only)', 'unit', 'dimension_unit', 'unit of measure']
 
   // Find actual headers present in the file
-  const firstRow = rawData[0] || 
+  const firstRow = rawData[0] || {}
   const allRowKeys = Object.keys(firstRow)
   const hasUnitNumber = UNIT_NUMBER_ALIASES.some(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))
   const hasStatus = STATUS_ALIASES.some(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))

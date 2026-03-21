@@ -79,7 +79,7 @@ export class WebsiteManagementService {
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ());
+        const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || 'Failed to create website configuration');
       }
 
@@ -114,7 +114,7 @@ export class WebsiteManagementService {
       );
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ());
+        const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || 'Failed to update website configuration');
       }
 
