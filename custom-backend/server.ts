@@ -73,6 +73,23 @@ const app = express();
 const server = http.createServer(app);
 aiCallingService.initializeVobizStreamServer(server);
 
+server.on('upgrade', (request, _socket) => {
+  try {
+    const rawUrl = request.url || '/';
+    const url = new URL(rawUrl, 'http://localhost');
+    if (url.pathname === '/api/ai-calling/vobiz-stream') {
+      console.log('[AI Call] Upgrade request received for VOBIZ stream', {
+        host: request.headers.host,
+        upgrade: request.headers.upgrade,
+        connection: request.headers.connection,
+        forwardedProto: request.headers['x-forwarded-proto'],
+      });
+    }
+  } catch (error) {
+    console.error('[AI Call] Failed to inspect upgrade request:', error);
+  }
+});
+
 // Initialize Socket.IO with CORS configuration
 const io = new SocketIOServer(server, {
   cors: {
@@ -150,6 +167,20 @@ app.get('/health', (req, res) => {
 app.get("/", (req, res) => {
   res.send("Server runninng!")
 })
+
+app.get('/api/ai-calling/vobiz-stream', (req, res) => {
+  console.warn('[AI Call] Plain HTTP request reached VOBIZ stream endpoint without websocket upgrade', {
+    host: req.headers.host,
+    upgrade: req.headers.upgrade,
+    connection: req.headers.connection,
+    forwardedProto: req.headers['x-forwarded-proto'],
+    userAgent: req.headers['user-agent'],
+  });
+  res.status(426).json({
+    success: false,
+    message: 'WebSocket upgrade required for /api/ai-calling/vobiz-stream',
+  });
+});
 
 // Health check endpoint for keep-alive service
 app.get("/api/google-ads/health", (req, res) => {

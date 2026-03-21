@@ -23,10 +23,11 @@ export const openaiAudioService = {
     fs.writeFileSync(filePath, buffer);
 
     const baseUrl =
-      process.env.BASE_URL ||
-      process.env.AI_CALLING_BASE_URL ||
-      process.env.VITE_APP_URL ||
-      '';
+      process.env.AI_CALLING_BASE_URL;
+
+    if (!baseUrl) {
+      throw new Error('AI_CALLING_BASE_URL is required');
+    }
 
     const cleanBaseUrl = baseUrl.replace(/\/$/, '');
     return `${cleanBaseUrl}/audio/${fileName}`;

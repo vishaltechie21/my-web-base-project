@@ -82,10 +82,7 @@ function getPreferredProvider(): AiCallingProvider {
 
 function resolvePublicBaseUrl(): string {
   const baseUrl =
-    process.env.BASE_URL ||
-    process.env.AI_CALLING_BASE_URL ||
-    process.env.VITE_APP_URL ||
-    '';
+    process.env.AI_CALLING_BASE_URL;
   if (!baseUrl) {
     throw new Error('BASE_URL or AI_CALLING_BASE_URL is required');
   }
@@ -409,13 +406,15 @@ export const aiCallingService = {
         targetNumber = digits.length === 10 ? `+91${digits}` : `+${digits}`;
       }
 
-      const baseUrl = process.env.AI_CALLING_BASE_URL || process.env.BASE_URL || process.env.VITE_APP_URL;
+      const baseUrl = process.env.AI_CALLING_BASE_URL;
 
       if (!baseUrl) {
         throw new Error('AI_CALLING_BASE_URL (or BASE_URL) is required');
       }
 
       const cleanBaseUrl = baseUrl.replace(/\/$/, '');
+      const outboundAnswerUrl = `${cleanBaseUrl}/api/ai-calling/webhook/outbound`;
+      const outboundHangupUrl = `${cleanBaseUrl}/api/ai-calling/webhook/status`;
 
       const vobizCallUrl = process.env.VOBIZ_CALL_URL;
       const vobizAuthId = process.env.VOBIZ_AUTH_ID;
@@ -436,8 +435,8 @@ export const aiCallingService = {
         {
           from: vobizCallerId,
           to: targetNumber,
-          answer_url: `${cleanBaseUrl}/api/ai-calling/webhook/outbound`,
-          hangup_url: `${cleanBaseUrl}/api/ai-calling/webhook/status`,
+          answer_url: outboundAnswerUrl,
+          hangup_url: outboundHangupUrl,
           method: 'POST',
         },
         {
@@ -453,6 +452,13 @@ export const aiCallingService = {
         (typeof response.data?.uuid === 'string' && response.data.uuid) ||
         (typeof response.data?.request_uuid === 'string' && response.data.request_uuid) ||
         `vobiz-${Date.now()}`;
+
+      console.log('[AI Call] VOBIZ outbound call initiated', {
+        callSid,
+        vobizCallUrl,
+        answerUrl: outboundAnswerUrl,
+        hangupUrl: outboundHangupUrl,
+      });
 
       const context: AiCallContext = {
         leadId: params.leadId ?? undefined,
@@ -538,6 +544,7 @@ export const aiCallingService = {
 <Response>
   <Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-l16;rate=${VOBIZ_STREAM_RATE}" streamTimeout="86400">${escapeXml(streamUrl)}</Stream>
 </Response>`;
+    console.log('[AI Call] VOBIZ outbound stream URL resolved', { callSid, streamUrl });
     console.log('[AI Call] VOBIZ outbound XML response:', xml);
     return xml;
 },
@@ -1034,13 +1041,10 @@ export const aiCallingService = {
             memberId,
             agentNum,
           });
-        } else if (allMembers.length > 0) {
-          const fb = allMembers[0]!;
-          agentNum = fb.agent_phone.replace(/\D/g, '');
-          memberId = fb.member_id;
-          console.log('[AI Call] CallerDesk member fallback selected', {
-            memberId,
-            agentNum,
+        } else {
+          console.warn('[AI Call] No CallerDesk member matched the configured SIP extension', {
+            sipExt,
+            discoveredMembers: allMembers.length,
           });
         }
       } catch (err: unknown) {
@@ -1061,6 +1065,20 @@ export const aiCallingService = {
             envAgent,
           });
         }
+      }
+
+      if (!memberId && !envAgent) {
+        callContexts.delete(callRef);
+        console.error('[AI Call] CallerDesk member resolution failed. Refusing to place AI call against an arbitrary account member.', {
+          sipExt,
+          agentNum,
+        });
+        return {
+          success: false,
+          callSid: '',
+          message: 'CallerDesk member resolution failed for the configured SIP extension. Please verify the AI agent SIP/extension mapping or set CALLERDESK_AI_AGENT_NUMBER.',
+          error: 'CALLERDESK_MEMBER_NOT_FOUND',
+        };
       }
 
       const otherVariant = agentNum.length === 10 ? `0${agentNum}` : agentNum.replace(/^0+/, '');
