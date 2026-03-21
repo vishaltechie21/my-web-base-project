@@ -823,4 +823,119 @@ export class UserController {
       });
     }
   }
+
+  /**
+   * General purpose user creation
+   * POST /api/users
+   */
+  static async createUser(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const callerId = typed.userId;
+      const callerRole = typed.userRole;
+      const { name, email, password, role, organization_id, reporting_manager_id, ...extra } = req.body;
+
+      if (!callerId || !callerRole) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      // Permissions check
+      if (callerRole !== 'administrator' && callerRole !== 'organization' && callerRole !== 'hr') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+
+      // Organization ID determination
+      const orgId = organization_id || (callerRole === 'organization' ? callerId : typed.organizationId);
+
+      // Validate email
+      const { data: existing } = await supabase.from('users').select('id').eq('email', email.toLowerCase().trim()).single();
+      if (existing) {
+        res.status(409).json({ success: false, error: 'Email already exists' });
+        return;
+      }
+
+      const plainPassword = password || generateTempPassword();
+      const passwordHash = hashPassword(plainPassword);
+
+      const { data: user, error: insertError } = await supabase
+        .from('users')
+        .insert({
+          name: name.trim(),
+          email: email.toLowerCase().trim(),
+          password_hash: passwordHash,
+          role: role || 'agent',
+          organization_id: orgId,
+          reporting_manager_id: reporting_manager_id || null,
+          status: 'active',
+          ...extra,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (insertError) throw insertError;
+
+      res.status(201).json({
+        success: true,
+        data: user,
+        tempPassword: !password ? plainPassword : undefined
+      });
+    } catch (error) {
+       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * List users with filters
+   * GET /api/users
+   */
+  static async listUsers(req: Request, res: Response): Promise<void> {
+    try {
+       const typed = req as any;
+       const callerId = typed.userId;
+       const callerRole = typed.userRole;
+       
+       if (!callerId) {
+         res.status(401).json({ success: false, error: 'Unauthorized' });
+         return;
+       }
+
+       const { role, organization_id, reporting_manager_id, status } = req.query;
+
+       let query = supabase.from('users').select('*');
+
+       if (callerRole === 'administrator') {
+         // Admins see all users or filtered by org
+         if (organization_id) {
+           query = query.eq('organization_id', organization_id);
+         }
+       } else if (callerRole === 'organization') {
+         query = query.eq('organization_id', callerId);
+       } else if (callerRole === 'manager') {
+         query = query.or(`id.eq.${callerId},reporting_manager_id.eq.${callerId},parent_id.eq.${callerId}`);
+       } else if (callerRole === 'hr') {
+         const orgId = typed.organizationId;
+         if (orgId) {
+           query = query.eq('organization_id', orgId);
+         }
+       } else {
+         // Agents only see themselves
+         query = query.eq('id', callerId);
+       }
+
+       if (role) query = query.eq('role', role);
+       if (status) query = query.eq('status', status);
+       if (reporting_manager_id) query = query.eq('reporting_manager_id', reporting_manager_id);
+
+       const { data, error } = await query.order('name');
+       if (error) throw error;
+
+       res.json({ success: true, data });
+    } catch (error) {
+       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
 }

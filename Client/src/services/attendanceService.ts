@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { API_BASE_URL } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type {
   AttendanceRecord,
@@ -7,15 +7,30 @@ import type {
   AttendanceSource
 } from '../types/hrms'
 
-const formatLocalDate = (date: Date): string => {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
 export class AttendanceService {
   constructor(private user: CrmUserProfile) { }
+
+  private getAuthHeaders(): HeadersInit {
+    const savedSession = localStorage.getItem('user_session')
+    let userId = ''
+    let userRole = ''
+
+    if (savedSession) {
+      try {
+        const session = JSON.parse(savedSession)
+        userId = session.user_id || ''
+        userRole = session.role || ''
+      } catch (e) {
+        console.error('Error parsing session:', e)
+      }
+    }
+
+    return {
+      'Content-Type': 'application/json',
+      'X-User-Id': userId,
+      'X-User-Role': userRole,
+    }
+  }
 
   /**
    * Get attendance records for a user within date range
@@ -26,64 +41,18 @@ export class AttendanceService {
     endDate: Date
   ): Promise<AttendanceRecord[]> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent' && this.user.id !== userId) {
-        throw new Error('You do not have permission to view this attendance data')
-      }
+      const startDateStr = startDate.toISOString().split('T')[0]
+      const endDateStr = endDate.toISOString().split('T')[0]
 
-      const startDateStr = formatLocalDate(startDate)
-      const endDateStr = formatLocalDate(endDate)
+      const response = await fetch(`${API_BASE_URL}/api/attendance?userId=${userId}&startDate=${startDateStr}&endDate=${endDateStr}`, {
+        headers: this.getAuthHeaders()
+      })
 
-      const { data, error } = await supabase
-        .from('attendance')
-        .select('*')
-        .eq('user_id', userId)
-        .gte('date', startDateStr)
-        .lte('date', endDateStr)
-        .order('date', { ascending: false })
-
-      if (error) {
-        console.error('Error fetching attendance records:', error)
-        throw new Error(`Failed to fetch attendance records: ${error.message}`)
-      }
-
-      return (data as AttendanceRecord[]) || []
+      if (!response.ok) throw new Error('Failed to fetch attendance records')
+      const result = await response.json()
+      return result.data || []
     } catch (error) {
       console.error('Error in getAttendanceRecords:', error)
-      throw error
-    }
-  }
-
-  /**
-   * Get attendance records for multiple users within date range (Bulk)
-   */
-  async getBulkAttendanceRecords(
-    userIds: string[],
-    startDate: Date,
-    endDate: Date
-  ): Promise<AttendanceRecord[]> {
-    try {
-      if (userIds.length === 0) return []
-
-      const startDateStr = formatLocalDate(startDate)
-      const endDateStr = formatLocalDate(endDate)
-
-      const { data, error } = await supabase
-        .from('attendance')
-        .select('*')
-        .in('user_id', userIds)
-        .gte('date', startDateStr)
-        .lte('date', endDateStr)
-        .order('date', { ascending: false })
-
-      if (error) {
-        console.error('Error fetching bulk attendance records:', error)
-        throw new Error(`Failed to fetch bulk attendance records: ${error.message}`)
-      }
-
-      return (data as AttendanceRecord[]) || []
-    } catch (error) {
-      console.error('Error in getBulkAttendanceRecords:', error)
       throw error
     }
   }
@@ -102,47 +71,23 @@ export class AttendanceService {
     }
   ): Promise<AttendanceRecord> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent' && this.user.id !== userId) {
-        throw new Error('You can only mark your own attendance')
-      }
-
-      const date = formatLocalDate(checkInTime)
-
-      // Check if attendance already exists for this date
-      const { data: existing } = await supabase
-        .from('attendance')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('date', date)
-        .single()
-
-      if (existing) {
-        throw new Error('Attendance already marked for this date')
-      }
-
-      const { data, error } = await supabase
-        .from('attendance')
-        .insert({
-          user_id: userId,
-          date,
-          check_in_time: checkInTime.toISOString(),
-          attendance_source: source,
-          status: 'present',
-          biometric_device_id: options?.biometric_device_id || null,
-          location: options?.location || null,
-          remarks: options?.remarks || null,
-          break_duration_minutes: 0
+      const response = await fetch(`${API_BASE_URL}/api/attendance/check-in`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({
+          userId,
+          checkInTime: checkInTime.toISOString(),
+          source,
+          ...options
         })
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error marking attendance:', error)
-        throw new Error(`Failed to mark attendance: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to mark attendance')
       }
-
-      return data as AttendanceRecord
+      const result = await response.json()
+      return result.data
     } catch (error) {
       console.error('Error in markAttendance:', error)
       throw error
@@ -162,52 +107,23 @@ export class AttendanceService {
     }
   ): Promise<AttendanceRecord> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent' && this.user.id !== userId) {
-        throw new Error('You can only mark your own check-out')
-      }
-
-      // Get existing attendance record
-      const { data: attendance, error: fetchError } = await supabase
-        .from('attendance')
-        .select('*')
-        .eq('id', attendanceId)
-        .eq('user_id', userId)
-        .single()
-
-      if (fetchError || !attendance) {
-        throw new Error('Attendance record not found')
-      }
-
-      if (attendance.check_out_time) {
-        throw new Error('Check-out already marked for this attendance')
-      }
-
-      // Calculate total work hours
-      const checkIn = new Date(attendance.check_in_time)
-      const checkOut = checkOutTime
-      const breakMinutes = options?.break_duration_minutes || 0
-      const workMinutes = (checkOut.getTime() - checkIn.getTime()) / (1000 * 60) - breakMinutes
-      const workHours = workMinutes / 60
-
-      const { data, error } = await supabase
-        .from('attendance')
-        .update({
-          check_out_time: checkOutTime.toISOString(),
-          break_duration_minutes: breakMinutes,
-          total_work_hours: Math.round(workHours * 100) / 100,
-          remarks: options?.remarks || attendance.remarks
+      const response = await fetch(`${API_BASE_URL}/api/attendance/check-out`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({
+          userId,
+          attendanceId,
+          checkOutTime: checkOutTime.toISOString(),
+          options
         })
-        .eq('id', attendanceId)
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error marking check-out:', error)
-        throw new Error(`Failed to mark check-out: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to mark check-out')
       }
-
-      return data as AttendanceRecord
+      const result = await response.json()
+      return result.data
     } catch (error) {
       console.error('Error in markCheckOut:', error)
       throw error
@@ -223,77 +139,15 @@ export class AttendanceService {
     year: number
   ): Promise<AttendanceSummary> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent' && this.user.id !== userId) {
-        throw new Error('You do not have permission to view this attendance summary')
-      }
-
-      const startDate = new Date(year, month - 1, 1)
-      const endDate = new Date(year, month, 0)
-
-      const { data, error } = await supabase
-        .from('attendance')
-        .select('status, total_work_hours')
-        .eq('user_id', userId)
-        .gte('date', startDate.toISOString().split('T')[0])
-        .lte('date', endDate.toISOString().split('T')[0])
-
-      if (error) {
-        console.error('Error fetching attendance summary:', error)
-        throw new Error(`Failed to fetch attendance summary: ${error.message}`)
-      }
-
-      const records = (data as Array<{ status: AttendanceStatus; total_work_hours: number | null }>) || []
-
-      const summary: AttendanceSummary = {
-        total_days: records.length,
-        present_days: records.filter((r) => r.status === 'present').length,
-        absent_days: records.filter((r) => r.status === 'absent').length,
-        half_days: records.filter((r) => r.status === 'half_day').length,
-        on_leave_days: records.filter((r) => r.status === 'on_leave').length,
-        total_work_hours: records.reduce((sum, r) => sum + (r.total_work_hours || 0), 0),
-        average_work_hours: 0
-      }
-
-      if (summary.present_days > 0) {
-        summary.average_work_hours = summary.total_work_hours / summary.present_days
-      }
-
-      return summary
-    } catch (error) {
-      console.error('Error in getAttendanceSummary:', error)
-      throw error
-    }
-  }
-
-  /**
-   * Sync biometric attendance (called from backend)
-   */
-  async syncBiometricAttendance(deviceId: string): Promise<{
-    records_processed: number
-    records_synced: number
-  }> {
-    try {
-      // This should be called from the backend service
-      // Frontend can trigger it via API call
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
-
-      const response = await fetch(`${API_BASE_URL}/api/biometric/sync/${deviceId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        }
+      const response = await fetch(`${API_BASE_URL}/api/attendance/summary?userId=${userId}&month=${month}&year=${year}`, {
+        headers: this.getAuthHeaders()
       })
 
-      if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.message || 'Failed to sync biometric attendance')
-      }
-
+      if (!response.ok) throw new Error('Failed to fetch attendance summary')
       const result = await response.json()
       return result.data
     } catch (error) {
-      console.error('Error in syncBiometricAttendance:', error)
+      console.error('Error in getAttendanceSummary:', error)
       throw error
     }
   }
@@ -307,31 +161,21 @@ export class AttendanceService {
     remarks?: string
   ): Promise<AttendanceRecord> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent') {
-        throw new Error('You do not have permission to update attendance status')
+      const response = await fetch(`${API_BASE_URL}/api/attendance/${attendanceId}/status`, {
+        method: 'PATCH',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ status, remarks })
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update attendance status')
       }
-
-      const { data, error } = await supabase
-        .from('attendance')
-        .update({
-          status,
-          remarks: remarks || null
-        })
-        .eq('id', attendanceId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error updating attendance status:', error)
-        throw new Error(`Failed to update attendance status: ${error.message}`)
-      }
-
-      return data as AttendanceRecord
+      const result = await response.json()
+      return result.data
     } catch (error) {
       console.error('Error in updateAttendanceStatus:', error)
       throw error
     }
   }
 }
-

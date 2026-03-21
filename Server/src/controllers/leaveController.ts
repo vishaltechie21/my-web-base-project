@@ -1,0 +1,188 @@
+import { Request, Response } from 'express';
+import { LeaveService } from '../services/leaveService.js';
+
+type AuthenticatedRequest = Request & {
+  userId?: string | null;
+  userRole?: string | null;
+}
+
+function getRequestContext(req: Request): { userId: string | null; userRole: string | null } {
+  const typed = req as AuthenticatedRequest;
+  return {
+    userId: typed.userId ?? null,
+    userRole: typed.userRole ?? null
+  };
+}
+
+export class LeaveController {
+  /**
+   * Get leave types
+   * GET /api/leaves/types
+   */
+  static async getLeaveTypes(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId, userRole } = getRequestContext(req);
+      if (!userId || !userRole) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const organizationId = req.query.organizationId as string || userId;
+      const data = await LeaveService.getLeaveTypes(organizationId);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Create leave type
+   * POST /api/leaves/types
+   */
+  static async createLeaveType(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (userRole !== 'administrator' && userRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const organizationId = req.body.organizationId || userId;
+      const data = await LeaveService.createLeaveType(organizationId, req.body);
+      res.status(201).json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Create leave request
+   * POST /api/leaves/request
+   */
+  static async requestLeave(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const targetUserId = req.body.user_id || userId;
+      const data = await LeaveService.requestLeave(targetUserId, req.body);
+      res.status(201).json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get requests
+   * GET /api/leaves/requests
+   */
+  static async getLeaveRequests(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId, userRole } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      const filters: any = {
+        status: req.query.status as any,
+        startDate: req.query.startDate as string,
+        endDate: req.query.endDate as string
+      };
+
+      if (userRole === 'agent') {
+        filters.userId = userId;
+      } else if (userRole === 'manager') {
+        filters.managerId = userId;
+      } else if (userRole === 'hr') {
+        filters.hrManagerId = userId;
+      } else {
+        filters.organizationId = (req.query.organizationId as string) || userId;
+      }
+
+      const data = await LeaveService.getLeaveRequests(filters);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Approve/Reject
+   * POST /api/leaves/approve
+   */
+  static async approveLeave(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (!userId || (userRole !== 'organization' && userRole !== 'manager' && userRole !== 'hr' && userRole !== 'administrator')) {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const { requestId } = req.body;
+      const data = await LeaveService.approveLeave(requestId, userId);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Reject
+   * POST /api/leaves/reject
+   */
+  static async rejectLeave(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (!userId || (userRole !== 'organization' && userRole !== 'manager' && userRole !== 'hr' && userRole !== 'administrator')) {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const { requestId, reason } = req.body;
+      const data = await LeaveService.rejectLeave(requestId, userId, reason);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get balance
+   * GET /api/leaves/balance
+   */
+  static async getLeaveBalance(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const targetUserId = req.query.userId as string || userId;
+      const year = parseInt(req.query.year as string) || new Date().getFullYear();
+      const data = await LeaveService.getLeaveBalances(targetUserId, year);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get calendar
+   * GET /api/leaves/calendar
+   */
+  static async getLeaveCalendar(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId, userRole } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const organizationId = (req.query.organizationId as string) || userId;
+      const month = parseInt(req.query.month as string) || new Date().getMonth() + 1;
+      const year = parseInt(req.query.year as string) || new Date().getFullYear();
+      const data = await LeaveService.getLeaveCalendar(organizationId, month, year);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+}

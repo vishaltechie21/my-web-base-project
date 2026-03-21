@@ -71,6 +71,7 @@ interface UserCreationResponse {
     status: string;
     tempPassword?: string;
   }>;
+  data?: any;
   tempPassword?: string;
   message?: string;
   error?: string;
@@ -171,6 +172,59 @@ export class UserService {
     } catch (error) {
       console.error('Error creating agent:', error);
       throw error;
+    }
+  }
+
+  /**
+   * List users with optional filters
+   */
+  static async listUsers(filters?: { role?: string; organization_id?: string; reporting_manager_id?: string; status?: string }): Promise<UserCreationResponse> {
+    const url = new URL(`${API_BASE_URL}/api/users`);
+    if (filters) {
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value) url.searchParams.append(key, value);
+      });
+    }
+
+    try {
+      const response = await fetch(url.toString(), {
+        headers: this.getAuthHeaders(),
+      });
+
+      const result: UserCreationResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to list users: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error listing users:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Create a user via general API
+   */
+  static async createUser(data: any): Promise<UserCreationResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
+
+      const result: UserCreationResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to create user: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+       console.error('Error creating user:', error);
+       throw error;
     }
   }
 }

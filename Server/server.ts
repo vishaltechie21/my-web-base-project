@@ -57,6 +57,8 @@ import leadsRoutes from './src/routes/leads.js';
 import crmDashboardRoutes from './src/routes/crmDashboard.js';
 import inventoryDashboardRoutes from './src/routes/inventoryDashboard.js';
 import projectsRoutes from './src/routes/projects.js';
+import leavesRoutes from './src/routes/leaves.js';
+import attendanceRoutes from './src/routes/attendance.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -312,6 +314,8 @@ app.use('/api/leads', leadsRoutes);
 app.use('/api/crm/dashboard', crmDashboardRoutes);
 app.use('/api/crm/inventory', inventoryDashboardRoutes);
 app.use('/api/projects', projectsRoutes);
+app.use('/api/leaves', leavesRoutes);
+app.use('/api/attendance', attendanceRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);

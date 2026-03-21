@@ -35,6 +35,7 @@ router.post('/reject', OnboardingController.rejectOnboarding);
 router.post('/complete-checklist-item', OnboardingController.completeChecklistItem);
 router.get('/dashboard-stats', OnboardingController.getDashboardStats);
 router.get('/my-status', OnboardingController.getMyOnboardingStatus);
+router.post('/reset-password', OnboardingController.resetPassword);
 
 export default router;
 
