@@ -15,46 +15,31 @@ import http from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import { KeepAliveService } from './src/services/keepAliveService.js';
-import googleAdsRoutes from './src/routes/googleAds.js';
-import googleAdsManagementRoutes from './src/routes/googleAdsManagement.js';
-import googleAdsOptimizationRoutes from './src/routes/googleAdsOptimization.js';
-import webhookRoutes from './src/routes/webhooks.js';
-import notificationRoutes from './src/routes/notifications.js';
-import xAdsRoutes from './src/routes/xAds.js';
-import websiteLeadRoutes from './src/routes/websiteLead.js';
-import whatsappRoutes from './src/routes/whatsapp.js';
-import fcmPushRoutes from './src/routes/fcmPush.js';
-import facebookLeadAdsRoutes from './src/routes/facebookLeadAds.js';
-import metaFormsRoutes from './src/routes/metaForms.js';
-import metaOAuthRoutes from './src/routes/metaOAuth.js';
+
+// Domain-based route routers
+import crmRoutes from './src/routes/crm/index.js';
+import integrationsRoutes from './src/routes/integrations/index.js';
+import webhookRoutes from './src/routes/webhooks/index.js';
+import notificationRoutes from './src/routes/notifications/index.js';
+import hrmsRoutes from './src/routes/hrms/index.js';
+import adminRoutes from './src/routes/admin/index.js';
+
+// Specialized webhook handlers (for direct routes that need specific paths)
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
 import { WhatsAppWebhook } from './src/webhook/whatsappWebhook.js';
-import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
-import emailRoutes from './src/routes/email.js';
-import tataTeleRoutes from './src/routes/tataTele.js';
-import aiCallingRoutes from './src/routes/aiCalling.js';
-import callerdeskRoutes from './src/routes/callerdesk.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
-import websiteManagementRoutes from './src/routes/websiteManagement.js';
-import toolsRoutes from './src/routes/tools.js';
-import userRoutes from './src/routes/users.js';
-import payrollRoutes from './src/routes/payroll.js';
-import biometricRoutes from './src/routes/biometric.js';
-import hrRoutes from './src/routes/hr.js';
-import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
-import performanceRoutes from './src/routes/performance.js';
-import onboardingRoutes from './src/routes/onboarding.js';
-import offboardingRoutes from './src/routes/offboarding.js';
 import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
 import { TataTeleService } from './src/services/tataTeleService.js';
-import housingRoutes from './src/routes/housing.js';
-import otpRoutes from './src/routes/otp.js';
-import feedbackRoutes from './src/routes/feedback.js';
-import uploadRoutes from './src/routes/upload.js';
-import propertiesRoutes from './src/routes/properties.js';
-import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
+
+// Legacy route imports (to be gradually refactored)
+import tataTeleRoutes from './src/routes/tataTele.js';
+import callerdeskRoutes from './src/routes/callerdesk.js';
+import payrollRoutes from './src/routes/payroll.js';
+import biometricRoutes from './src/routes/biometric.js';
+import aiCallingRoutes from './src/routes/aiCalling.js';
+import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
 
 
 
@@ -283,46 +268,27 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 app.post('/callerdesk/webhook/:token', handleCallerDeskWebhook);
 app.post('/api/callerdesk/webhook/:token', handleCallerDeskWebhook);
 
-// Routes
-app.use('/api/google-ads', googleAdsRoutes);
-app.use('/api/google-ads-management', googleAdsManagementRoutes);
-app.use('/api/google-ads-optimization', googleAdsOptimizationRoutes);
-app.use('/webhook', webhookRoutes);
-app.use('/webhooks', notificationRoutes);
+// ============================================
+// ROUTE REGISTRATION (Domain-Based Structure)
+// ============================================
 
-//  routes
-app.use('/api/x-ads', xAdsRoutes);
-app.use('/api/website-lead', websiteLeadRoutes);
-app.use('/api/website-management', websiteManagementRoutes);
-app.use('/api/tools', toolsRoutes);
-app.use('/api/whatsapp', whatsappRoutes);
-app.use('/api/fcm', fcmPushRoutes);
-app.use('/api/facebook-leadads', facebookLeadAdsRoutes);
-app.use('/api/meta-forms', metaFormsRoutes);
-app.use('/api/integrations/meta', metaOAuthRoutes); // Meta OAuth callback route
-app.use('/webhook/notification', notificationWebhookRoutes);
-app.use('/api/email', emailRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/hr', hrRoutes);
-app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
-app.use('/api/performance', performanceRoutes);
-app.use('/api/onboarding', onboardingRoutes);
-app.use('/api/offboarding', offboardingRoutes);
-app.use('/api/admin/analytics', adminAnalyticsRoutes);
-app.use('/api/housing', housingRoutes);
-app.use('/api/otp', otpRoutes);
-app.use('/api/feedback', feedbackRoutes);
-app.use('/api/upload', uploadRoutes);
-app.use('/api/properties', propertiesRoutes);
+// Core domains
+app.use('/api/crm', crmRoutes);              // Core CRM: users, leads, properties, feedback
+app.use('/api/integrations', integrationsRoutes); // All integrations: ads, communication
+app.use('/api/webhooks', webhookRoutes);    // Webhook handlers
+app.use('/api/notifications', notificationRoutes); // Push notifications
+app.use('/api/hrms', hrmsRoutes);            // HR Management System
+app.use('/api/admin', adminRoutes);          // Admin system, payments, analytics
 
-// Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
-app.use('/api/ai-calling', aiCallingRoutes);
-const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
-console.log('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
+// Legacy routes (being gradually refactored into domain structure)
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
+app.use('/api/ai-calling', aiCallingRoutes);
+
+const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
+console.log('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
 
 // Meta Configuration Routes
 app.post('/api/meta/set-organization', async (req, res) => {
@@ -723,6 +689,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   import('./src/services/soapBiometricService.js').then(({ SoapBiometricService }) => {
     SoapBiometricService.startScheduler();
   }).catch(err => console.error('Failed to start Biometric Service:', err));
+
+  // Initialize Subscription SaaS Jobs
+  initializeSubscriptionJobs();
 });
 
 // Initialize Facebook Services

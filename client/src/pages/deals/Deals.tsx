@@ -19,6 +19,7 @@ import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
+import TaskWidget from '../../components/TaskWidget'
 
 
 type ReopenRequestInfo = {
@@ -993,6 +994,13 @@ export default function Deals() {
         operator: filter.operator,
         rawValue
       })
+
+      // Sync to Zoho filter storage so sidebar also stays updated
+      if (next) {
+        localStorage.setItem(`filters-${entityTypeForFilters}`, JSON.stringify({ fieldFilters: next.fieldFilters }))
+      } else {
+        localStorage.removeItem(`filters-${entityTypeForFilters}`)
+      }
       if (filter.zohoFilterId === 'lead_source') {
         const values = next?.fieldFilters.find(ff => ff.id === 'lead_source' && ff.type === 'multiselect')
         if (values && Array.isArray(values.value)) {
@@ -1213,27 +1221,25 @@ export default function Deals() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar */}
-      {showZohoFilters && (
-        <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
-        >
-          <ZohoStyleFilterPanel
-            ref={zohoFilterPanelRef}
-            entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
-            userRole={profile?.role || 'agent'}
-            userId={profile?.id || ''}
-            organizationId={profile?.organization_id || undefined}
-            onApplyFilters={handleApplyZohoFilters}
-            onClearFilters={handleClearZohoFilters}
-            activeFilterCount={activeZohoFiltersCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
-            onClose={() => setShowZohoFilters(false)}
-          />
-        </div>
-      )}
+      {/* Filter Sidebar - Slider behavior */}
+      <div
+        className={`flex-shrink-0 overflow-hidden shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
+        onMouseEnter={() => setIsFilterHovered(true)}
+        onMouseLeave={() => setIsFilterHovered(false)}
+      >
+        <ZohoStyleFilterPanel
+          ref={zohoFilterPanelRef}
+          entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
+          userRole={profile?.role || 'agent'}
+          userId={profile?.id || ''}
+          organizationId={profile?.organization_id || undefined}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          isCollapsed={isFilterCollapsed && !isFilterHovered}
+          onClose={() => setShowZohoFilters(false)}
+        />
+      </div>
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 overflow-y-auto">
@@ -1286,7 +1292,6 @@ export default function Deals() {
                 <div className="relative shrink-0 group">
                   <button
                     data-filter-toggle="true"
-                    disabled={activeZohoFiltersCount > 0}
                     onClick={(e) => {
                       e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                       setShowZohoFilters(!showZohoFilters);
@@ -1305,7 +1310,7 @@ export default function Deals() {
                     {activeZohoFiltersCount > 0 && (
                       <span
                         data-filter-toggle="true"
-                        className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
                         {activeZohoFiltersCount}
                       </span>
                     )}
@@ -1467,6 +1472,19 @@ export default function Deals() {
                   >
                     <i className="fas fa-download mr-1"></i>
                     Export Results
+                  </button>
+                  <button
+                    data-filter-toggle="true"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onMouseUp={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowZohoFilters(true);
+                    }}
+                    className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                  >
+                    <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">Edit Filters</span>
                   </button>
                   <button
                     onClick={handleClearAllFilters}
@@ -1859,6 +1877,7 @@ export default function Deals() {
         availableFields={DEAL_EXPORT_FIELDS}
         title="Export Deals"
       />
+      <TaskWidget user={profile ?? null} />
     </div>
   )
 }

@@ -23,6 +23,7 @@ router.get('/cities', AdminAnalyticsController.getCitiesActivity);
  * @access  Private
  */
 router.get('/top-properties', AdminAnalyticsController.getTopProperties);
+router.get('/properties/:id', AdminAnalyticsController.getPropertyById);
 
 /**
  * @route   GET /api/admin/analytics/amenities
@@ -30,5 +31,8 @@ router.get('/top-properties', AdminAnalyticsController.getTopProperties);
  * @access  Private
  */
 router.get('/amenities', AdminAnalyticsController.getPopularAmenities);
+router.patch('/properties/:id/deactivate', AdminAnalyticsController.deactivateProperty);
+router.delete('/properties/:id', AdminAnalyticsController.deleteProperty);
+router.get('/metrics/:type', AdminAnalyticsController.getMetricDetails);
 
 export default router;

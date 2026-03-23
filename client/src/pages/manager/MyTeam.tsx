@@ -3,6 +3,7 @@ import { supabase } from '../../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 import { useNavigate } from 'react-router-dom'
+import TaskWidget from '../../components/TaskWidget'
 
 import Swal from 'sweetalert2'
 
@@ -366,6 +367,7 @@ export default function MyTeam() {
                     ))}
                 </div>
             )}
+            <TaskWidget user={profile ?? null} />
         </div>
     )
 }

@@ -31,6 +31,8 @@ export interface TopProperty {
   images?: string[];
   popularity_score?: number;
   admin_boost?: number;
+  seller_name?: string;
+  status?: string;
 }
 
 export interface PopularAmenity {
@@ -44,8 +46,6 @@ export class AdminAnalyticsService {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        // Auth headers should be handled by an interceptor or passed here if needed
-        // Assuming the backend handles auth via session/tokens if applicable
       },
     });
 
@@ -70,7 +70,38 @@ export class AdminAnalyticsService {
     return this.fetchFromBackend<TopProperty[]>('/api/admin/analytics/top-properties');
   }
 
+  static async getPropertyById(id: string): Promise<TopProperty> {
+    return this.fetchFromBackend<TopProperty>(`/api/admin/analytics/properties/${id}`);
+  }
+
   static async getPopularAmenities(): Promise<PopularAmenity[]> {
     return this.fetchFromBackend<PopularAmenity[]>('/api/admin/analytics/amenities');
+  }
+
+  static async deactivateProperty(id: string): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/api/admin/analytics/properties/${id}/deactivate`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to deactivate property');
+    }
+  }
+
+  static async deleteProperty(id: string): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/api/admin/analytics/properties/${id}`, {
+      method: 'DELETE',
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to delete property');
+    }
+  }
+
+  static async getMetricDetails(type: string): Promise<unknown[]> {
+    return this.fetchFromBackend<unknown[]>(`/api/admin/analytics/metrics/${type}`);
   }
 }

@@ -112,6 +112,52 @@ export default function Projects() {
     }
   }
 
+  const handleShowAgents = (project: ProjectWithAgents, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!project.agents || project.agents.length === 0) {
+      void Swal.fire({
+        title: 'No Agents',
+        text: 'This project has no assigned agents.',
+        icon: 'info'
+      })
+      return
+    }
+
+    const agentsListHtml = `
+      <div class="text-left space-y-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+        ${project.agents.map(agent => `
+          <div class="flex items-center p-3 rounded-lg bg-neutral-50 border border-neutral-100 mb-2">
+            <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold mr-3">
+              ${agent.users.name.charAt(0).toUpperCase()}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm font-semibold text-neutral-900 truncate">${agent.users.name}</div>
+              <div class="text-xs text-neutral-500 truncate">${agent.users.email}</div>
+            </div>
+            <div class="ml-2">
+              <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-success/10 text-success border border-success/20">
+                Active
+              </span>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `
+
+    void Swal.fire({
+      title: `<span class="text-neutral-800 font-bold">Project Agents</span>`,
+      html: agentsListHtml,
+      width: '400px',
+      showConfirmButton: true,
+      confirmButtonText: 'Close',
+      confirmButtonColor: '#0061FF',
+      customClass: {
+        container: 'swal-wide',
+        popup: 'rounded-2xl',
+        title: 'text-xl border-b pb-4 mb-4'
+      }
+    })
+  }
 
   const handleBack = () => {
     // For administrators coming from organizations page, go back to organizations
@@ -306,7 +352,11 @@ export default function Projects() {
             const colors = getColors()
             
             return (
-              <div key={key} className="bg-white p-6 rounded-2xl shadow-lg border border-neutral-100 hover:shadow-xl transition-all duration-300 group overflow-hidden relative">
+              <div 
+                key={key} 
+                onClick={() => navigate(`/inventory/details?status=${key}`)}
+                className="bg-white p-6 rounded-2xl shadow-lg border border-neutral-100 hover:shadow-xl transition-all duration-300 group overflow-hidden relative cursor-pointer active:scale-95"
+              >
                 <div className={`absolute top-0 right-0 w-24 h-24 opacity-5 -mr-6 -mt-6 rounded-full ${colors.bg}`}></div>
                 
                 <div className="flex items-start justify-between mb-4">
@@ -320,9 +370,12 @@ export default function Projects() {
                   )}
                 </div>
 
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-neutral-500 uppercase tracking-wider">{metric.label}</p>
-                  <h3 className="text-3xl font-black text-neutral-800">{metric.value.toLocaleString()}</h3>
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-neutral-500 uppercase tracking-widest">{metric.label}</p>
+                  <div className="flex items-baseline gap-1">
+                    <h3 className={`text-4xl font-black ${colors.text}`}>{metric.value.toLocaleString()}</h3>
+                    <span className="text-[10px] font-bold text-neutral-400 uppercase">Total Units</span>
+                  </div>
                 </div>
                 
                 <div className={`absolute bottom-0 left-0 h-1.5 w-full ${colors.bg}`}></div>
@@ -424,15 +477,18 @@ export default function Projects() {
 
                 <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center justify-between">
                   {/* Assigned Agents section handled below in the original file, but we'll integrate it here for the V-Card look */}
-                  <div className="flex -space-x-2">
+                  <div 
+                    className="flex -space-x-2 cursor-pointer hover:scale-105 transition-transform duration-200"
+                    onClick={(e) => handleShowAgents(project, e)}
+                    title="Click to view all agents"
+                  >
                     {project.agents?.slice(0, 3).map((agent, i) => (
                       <div 
                         key={i} 
                         className="w-8 h-8 rounded-full bg-white border-2 border-white shadow-sm flex items-center justify-center overflow-hidden"
-                        title={agent.users.name}
                       >
                         <div className="bg-primary/20 w-full h-full flex items-center justify-center text-[10px] font-bold text-primary">
-                          {agent.users.name.charAt(0)}
+                          {agent.users.name.charAt(0).toUpperCase()}
                         </div>
                       </div>
                     ))}

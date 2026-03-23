@@ -457,6 +457,18 @@ export default function CRMDoubleSidebarNav({
             <i className="fab fa-whatsapp" />
           </NavLink>
         )}
+
+        <div className="mt-auto pt-2">
+          <button
+            type="button"
+            onClick={() => setIsPanelOpen((open) => !open)}
+            className="w-10 h-10 rounded-xl flex items-center justify-center border border-[#d8ead9] bg-white text-success hover:bg-success/10 hover:text-success-dark transition-colors"
+            title={isPanelOpen ? 'Collapse sidebar panel' : 'Open sidebar panel'}
+            disabled={disabled}
+          >
+            <i className={`fas ${isPanelOpen ? 'fa-chevron-left' : 'fa-chevron-right'}`} />
+          </button>
+        </div>
       </div>
 
       {/* ── Secondary modules panel (collapsible + resizable) ─────────────── */}

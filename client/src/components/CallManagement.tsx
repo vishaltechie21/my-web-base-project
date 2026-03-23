@@ -22,6 +22,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
+import TaskWidget from './TaskWidget';
 
 
 
@@ -1181,12 +1182,23 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }
     if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return;
 
-    setZohoFilters(prev => removeSingleZohoFilterValue(prev, {
-      zohoFilterId: filter.zohoFilterId!,
-      zohoFilterType: filter.zohoFilterType!,
-      operator: filter.operator,
-      rawValue
-    }));
+    setZohoFilters(prev => {
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filter.zohoFilterId!,
+        zohoFilterType: filter.zohoFilterType!,
+        operator: filter.operator,
+        rawValue
+      });
+
+      // Sync to Zoho filter storage so sidebar also stays updated
+      if (next) {
+        localStorage.setItem(`filters-${entityTypeForFilters}`, JSON.stringify({ fieldFilters: next.fieldFilters }));
+      } else {
+        localStorage.removeItem(`filters-${entityTypeForFilters}`);
+      }
+
+      return next;
+    });
     setCurrentPage(1);
   };
 
@@ -1234,26 +1246,24 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   return (
     <div className="flex w-full h-full min-h-0 overflow-hidden">
-      {/* Zoho-Style Filter Sidebar */}
-      {showZohoFilters && (
-        <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
-        >
-          <ZohoStyleFilterPanel
-            entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
-            userRole={user?.role || 'agent'}
-            userId={user?.id || ''}
-            organizationId={user?.organization_id || undefined}
-            onApplyFilters={handleApplyZohoFilters}
-            onClearFilters={handleClearZohoFilters}
-            activeFilterCount={activeZohoFiltersCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
-            onClose={handleCloseZohoFilters}
-          />
-        </div>
-      )}
+      {/* Filter Sidebar - Slider behavior */}
+      <div
+        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
+        onMouseEnter={() => setIsFilterHovered(true)}
+        onMouseLeave={() => setIsFilterHovered(false)}
+      >
+        <ZohoStyleFilterPanel
+          entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
+          userRole={user?.role || 'agent'}
+          userId={user?.id || ''}
+          organizationId={user?.organization_id || undefined}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          isCollapsed={isFilterCollapsed && !isFilterHovered}
+          onClose={handleCloseZohoFilters}
+        />
+      </div>
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto">
@@ -1294,35 +1304,27 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <div className="relative shrink-0 group">
                   <button
                     data-filter-toggle="true"
-                    disabled={activeZohoFiltersCount > 0}
                     onClick={(e) => {
                       e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                       setShowZohoFilters(!showZohoFilters);
                     }}
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
-                      ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
-                      : showZohoFilters
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                         ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
                       } relative`}
                   >
-                    <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
                     <span data-filter-toggle="true">
                       {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
                     {activeZohoFiltersCount > 0 && (
                       <span
                         data-filter-toggle="true"
-                        className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
                         {activeZohoFiltersCount}
                       </span>
                     )}
                   </button>
-                  {activeZohoFiltersCount > 0 && (
-                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
-                      Remove the filter
-                    </div>
-                  )}
                 </div>
               </NavbarActionsPortal>
             </div>
@@ -1662,6 +1664,19 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     Export Results
                   </button>
                   <button
+                    data-filter-toggle="true"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onMouseUp={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowZohoFilters(true);
+                    }}
+                    className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                  >
+                    <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">Edit Filters</span>
+                  </button>
+                  <button
                     onClick={handleClearAllFilters}
                     className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                   >
@@ -1987,9 +2002,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               }}
             />
           )}
+      <TaskWidget user={user ?? null} />
         </div>
       </div>
-      {/* End Main Content */}
     </div>
   );
 }
+
+

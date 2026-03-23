@@ -19,6 +19,7 @@ import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
+import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
@@ -837,6 +838,7 @@ export default function Leads() {
 
   const handleClearZohoFilters = () => {
     setZohoFilters(null)
+    localStorage.removeItem('filters-leads')
     setCurrentPage(1)
   }
 
@@ -2177,6 +2179,13 @@ export default function Leads() {
         rawValue
       })
 
+      // Sync to Zoho filter storage so sidebar also stays updated
+      if (next) {
+        localStorage.setItem('filters-leads', JSON.stringify({ fieldFilters: next.fieldFilters }))
+      } else {
+        localStorage.removeItem('filters-leads')
+      }
+
       if (filter.zohoFilterId === 'lead_source') {
         setLeadSourceFilter(getLeadSourceFilterFromZoho(next?.fieldFilters ?? []))
       }
@@ -2214,11 +2223,11 @@ export default function Leads() {
       {/* Field Selection Modal */}
       <FieldSelectionModal
         isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        onExport={handlePerformExport}
+        onClose={() => setShowExportModal(false)}        onExport={handlePerformExport}
         availableFields={LEAD_EXPORT_FIELDS}
         title="Export Leads"
       />
+      <TaskWidget user={profile ?? null} />
 
 
       {/* Main Content */}
@@ -2343,7 +2352,6 @@ export default function Leads() {
                     <button
                       type="button"
                       data-filter-toggle="true"
-                      disabled={activeZohoFiltersCount > 0}
                       onMouseDown={(e) => {
                         e.stopPropagation();
                       }}
@@ -2368,7 +2376,7 @@ export default function Leads() {
                       {activeZohoFiltersCount > 0 && (
                         <span
                           data-filter-toggle="true"
-                          className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                          className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
                           {activeZohoFiltersCount}
                         </span>
                       )}
@@ -2378,7 +2386,7 @@ export default function Leads() {
                         Remove the filter
                       </div>
                     )}
-                </div>
+                  </div>
               </NavbarActionsPortal>
 
               {/* Stats Cards - Show for all roles including administrators */}
@@ -2530,6 +2538,19 @@ export default function Leads() {
                       >
                         <i className="fas fa-download mr-1"></i>
                         Export Results
+                      </button>
+                      <button
+                        data-filter-toggle="true"
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onMouseUp={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowZohoFilters(true);
+                        }}
+                        className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                      >
+                        <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                        <span data-filter-toggle="true">Edit Filters</span>
                       </button>
                       <button
                         onClick={handleClearAdvancedFilters}
