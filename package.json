@@ -9,6 +9,7 @@
     "postinstall": "cd Client && npm install && cd ../Server && npm install",
     "dev:client": "cd Client && npm run dev",
     "dev:server": "cd Server && npm run dev",
+    "dev": "concurrently \"npm run dev:client\" \"npm run dev:server\"",
     "build:client": "cd Client && npm run build",
     "build:server": "cd Server && npm run build",
     "build": "npm run build:client && npm run build:server",
@@ -21,5 +22,8 @@
     "docker:up": "docker-compose up -d --build",
     "docker:down": "docker-compose down",
     "docker:logs": "docker-compose logs -f"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
   }
 }

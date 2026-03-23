@@ -153,7 +153,7 @@ export default function LeadManagement() {
     // Search by agent ID or agent name
     return rule.assignment_rule_agents.some(agent => 
       agent.agent_id.toLowerCase().includes(searchLower) ||
-      agent.users.name.toLowerCase().includes(searchLower)
+      agent.users?.name?.toLowerCase().includes(searchLower)
     );
   });
 
@@ -351,7 +351,7 @@ function RuleCard({
   onDelete: () => void; 
 }) {
   // Add state for expanded groups
-   const [expandedGroups, setExpandedGroups] = useState<{[key: string]: boolean}>();
+   const [expandedGroups, setExpandedGroups] = useState<{[key: string]: boolean}>({});
 
     // Add toggle function
   const toggleGroup = (key: string) => {
@@ -457,9 +457,9 @@ function RuleCard({
                         <div 
                           key={agent.id} 
                           className="h-8 px-1.5 py-1 bg-white text-neutral-700 text-xs rounded border border-neutral-300 flex items-center justify-center overflow-hidden shadow-sm min-w-0"
-                          title={agent.users.name}
+                          title={agent.users?.name || 'Unknown Agent'}
                         >
-                          <span className="truncate w-full text-center">{agent.users.name}</span>
+                          <span className="truncate w-full text-center">{agent.users?.name || 'Unknown Agent'}</span>
                         </div>
                       ))}
                     </div>

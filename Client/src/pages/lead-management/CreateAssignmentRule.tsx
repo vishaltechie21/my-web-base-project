@@ -44,7 +44,7 @@ export default function CreateAssignmentRule() {
   const [agentsFromManagers, setAgentsFromManagers] = useState<Agent[]>([]);
   const [allSelectedAgents, setAllSelectedAgents] = useState<Agent[]>([]);
   const [excludedAgents, setExcludedAgents] = useState<string[]>([]); // Agents excluded even if under manager
-  const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>();
+  const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>({});
   const [, setProtectedAgentIds] = useState<Set<string>>(new Set());
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()); // Agents that were saved with THIS rule and are permanently locked
 
@@ -130,7 +130,7 @@ export default function CreateAssignmentRule() {
       setSelectedManagers([]);
       setSelectedIndividualAgents([]);
       setExcludedAgents([]);
-      setRuleErrors();
+      setRuleErrors({});
       setIsFormActive(false);
       setHasUserInteracted(false);
       pendingNavigationRef.current = null;

@@ -58,7 +58,7 @@ export default function Tasks() {
     due_date: '',
     update_reminder_hours: 24
   })
-  const [createFormErrors, setCreateFormErrors] = useState<{ title?: string; description?: string }>()
+  const [createFormErrors, setCreateFormErrors] = useState<{ title?: string; description?: string }>({})
 
   // File upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])

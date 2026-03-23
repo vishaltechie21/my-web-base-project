@@ -81,7 +81,7 @@ export default function MyOrganization() {
   const [selectedManagerForEdit, setSelectedManagerForEdit] = useState<CrmUserProfile | null>(null)
   const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
   const [leads, setLeads] = useState<Lead[]>([])
-  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>()
+  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
   const [showReassignManagerModal, setShowReassignManagerModal] = useState(false)
   const [managerToDelete, setManagerToDelete] = useState<CrmUserProfile | null>(null)
   const [agentsToReassign, setAgentsToReassign] = useState<CrmUserProfile[]>([])
@@ -341,7 +341,7 @@ export default function MyOrganization() {
       })
 
       const results = await Promise.all(countPromises)
-      const counts: Record<string, number> = 
+      const counts: Record<string, number> = {}
       results.forEach(result => {
         counts[result.agentId] = result.count
       })
@@ -440,7 +440,7 @@ export default function MyOrganization() {
     setShowAgents(false)
     setSelectedManager(null)
     setAgents([]) // Clear agents when closing the view
-    setAgentLeadCounts()
+    setAgentLeadCounts({})
   }
 
   // Create Manager - Using Backend API (secure password hashing on backend)
@@ -623,7 +623,7 @@ export default function MyOrganization() {
       // Update the lead count for this agent
       setAgentLeadCounts(prev => ({
         ...prev,
-        [selectedAgent.id]: (prev[selectedAgent.id] || 0) + 1
+        [selectedAgent.id]: (prev?.[selectedAgent.id] || 0) + 1
       }))
 
       // Close modal immediately for better UX (before showing success)
@@ -1076,6 +1076,14 @@ export default function MyOrganization() {
 
       // Refresh the complete organization agents list
       await fetchOrganizationDetails()
+
+      // Clear agent lead counts for the deleted agent
+      setAgentLeadCounts(prev => {
+        const newCounts = { ...prev };
+        delete newCounts[agent.id];
+        return newCounts;
+      });
+
     } catch (err) {
       console.error('Error deleting agent:', err)
       await Swal.fire({
@@ -1732,7 +1740,7 @@ export default function MyOrganization() {
                         
                         <div className="mb-4">
                           <div className="text-center p-3 bg-neutral-100 rounded-lg">
-                            <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
+                            <div className="text-lg font-bold text-neutral-800">{agentLeadCounts?.[agent.id] || 0}</div>
                             <div className="text-sm text-neutral-500">Leads</div>
                           </div>
                         </div>
@@ -1973,7 +1981,7 @@ function EditManagerModal({
     phone: manager.phone || ''
   })
   const [loading, setLoading] = useState(false)
-  const [errors, setErrors] = useState<Record<string, string>>()
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const hasChanges =
     formData.name.trim() !== (manager.name || '').trim() ||
     formData.email.trim() !== (manager.email || '').trim() ||
@@ -2064,7 +2072,7 @@ function EditManagerModal({
     setFormData(prev => ({ ...prev, [field]: value }))
 
     // Clear error for this field
-    if (errors[field]) {
+    if (errors?.[field]) {
       setErrors(prev => {
         const newErrors = { ...prev }
         delete newErrors[field]
@@ -2245,7 +2253,7 @@ function EditAgentModal({
     callerdesk_extension: (agent as CrmUserProfile).callerdesk_extension || ''
   })
   const [loading, setLoading] = useState(false)
-  const [errors, setErrors] = useState<Record<string, string>>()
+  const [errors, setErrors] = useState<Record<string, string>>({})
 
   // Helper to extract digits for display
   const extractPhoneDigits = (phone: string): string => {
@@ -2647,7 +2655,7 @@ function AddAgentModal({
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
-  const [errors, setErrors] = useState<Record<string, string>>()
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const hasChanges = Boolean(formData.name || formData.email || formData.password || formData.phone || formData.profileImage)
 
   const handleClose = async () => {
@@ -2742,7 +2750,7 @@ function AddAgentModal({
     setFormData(prev => ({ ...prev, [field]: value }))
 
     // Clear error for this field
-    if (errors[field]) {
+    if (errors?.[field]) {
       setErrors(prev => {
         const newErrors = { ...prev }
         delete newErrors[field]
@@ -3078,13 +3086,13 @@ function AddManagerModal({
   const [formError, setFormError] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const [managerNameError, setManagerNameError] = useState<string | null>(null)
-  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>()
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
   const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
   const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
   const [managerPhoneError, setManagerPhoneError] = useState<string | null>(null)
-  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>()
-  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>()
-  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<number, string | null>>()
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
+  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<number, string | null>>({})
 
   const handleAgentChange = (index: number, field: 'name' | 'email' | 'password' | 'phone', value: string, originalValue?: string) => {
     setAgents(prevAgents =>
