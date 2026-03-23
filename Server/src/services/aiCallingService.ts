@@ -453,12 +453,6 @@ export const aiCallingService = {
         (typeof response.data?.request_uuid === 'string' && response.data.request_uuid) ||
         `vobiz-${Date.now()}`;
 
-      console.log('[AI Call] VOBIZ outbound call initiated', {
-        callSid,
-        vobizCallUrl,
-        answerUrl: outboundAnswerUrl,
-        hangupUrl: outboundHangupUrl,
-      });
 
       const context: AiCallContext = {
         leadId: params.leadId ?? undefined,
@@ -497,7 +491,6 @@ export const aiCallingService = {
 
   handleInboundCall: async (body: Record<string, unknown>): Promise<string> => {
     const callSid = extractVobizCallSid(body);
-    console.log('[AI Call] VOBIZ inbound webhook payload:', JSON.stringify(body));
 
     if (!callSid) {
       return `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup /></Response>`;
@@ -521,17 +514,13 @@ export const aiCallingService = {
 <Response>
   <Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-l16;rate=${VOBIZ_STREAM_RATE}" streamTimeout="86400">${escapeXml(streamUrl)}</Stream>
 </Response>`;
-    console.log('[AI Call] VOBIZ inbound XML response:', xml);
     return xml;
   },
 
   handleOutboundCall: async (body: { CallSid?: string; [key: string]: unknown }): Promise<string> => {
     const callSid = extractVobizCallSid(body);
-    console.log('[AI Call] VOBIZ outbound webhook payload:', JSON.stringify(body));
-    console.log('[AI Call] VOBIZ outbound extracted callSid:', callSid || '<missing>');
 
     const context = callSid ? callContexts.get(callSid) : undefined;
-    console.log('📞 Vobiz Call Answered:', callSid);
 
     if (context) {
       context.status = 'answered';
@@ -544,8 +533,6 @@ export const aiCallingService = {
 <Response>
   <Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-l16;rate=${VOBIZ_STREAM_RATE}" streamTimeout="86400">${escapeXml(streamUrl)}</Stream>
 </Response>`;
-    console.log('[AI Call] VOBIZ outbound stream URL resolved', { callSid, streamUrl });
-    console.log('[AI Call] VOBIZ outbound XML response:', xml);
     return xml;
 },
 
@@ -555,7 +542,6 @@ export const aiCallingService = {
   handleGather: async (
   body: Record<string, unknown>
 ): Promise<string> => {
-    console.log('[AI Call] Legacy VOBIZ gather webhook hit while realtime stream mode is enabled:', JSON.stringify(body));
     return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Hangup />
@@ -566,7 +552,6 @@ export const aiCallingService = {
    * Handle call status updates
    */
   handleCallStatus: async (body: Record<string, unknown>): Promise<void> => {
-    console.log('[AI Call] VOBIZ status webhook payload:', JSON.stringify(body));
     const callStatus = String(
       (body.CallStatus as unknown) ||
       (body.call_status as unknown) ||
@@ -614,10 +599,8 @@ export const aiCallingService = {
             'X-Auth-Token': vobizAuthToken,
           },
         });
-        console.log(`[AI Call] VOBIZ hangup request sent for ${callSid}`);
       } catch (error) {
         if (axios.isAxiosError(error) && error.response?.status === 404) {
-          console.log(`[AI Call] VOBIZ hangup skipped because provider no longer has active call ${callSid}`);
         } else {
           console.error('[AI Call] VOBIZ hangup request failed, closing locally:', error);
         }
@@ -657,7 +640,6 @@ export const aiCallingService = {
     });
 
     wss.on('connection', (ws) => {
-      console.log('[AI Call] VOBIZ stream socket connected');
 
       ws.on('message', async (raw) => {
         try {
@@ -727,7 +709,6 @@ export const aiCallingService = {
           }
 
           if (eventType === 'connected') {
-            console.log('[AI Call] VOBIZ stream connected event received');
             return;
           }
 
@@ -756,7 +737,6 @@ export const aiCallingService = {
     });
 
     vobizWssInitialized = true;
-    console.log('[AI Call] VOBIZ realtime stream server initialized at /api/ai-calling/vobiz-stream');
   },
 
   handleVobizStreamStart: async (callSid: string): Promise<void> => {
@@ -869,7 +849,6 @@ export const aiCallingService = {
     );
 
     context.openaiSession = openaiSession;
-    console.log('[AI Call] VOBIZ realtime bridge started', { callSid, streamId: stream.streamId });
   },
 
   handleVobizIncomingAudio: (callSid: string, payload: Buffer, sampleRate: number, _contentType: string): void => {
@@ -893,7 +872,6 @@ export const aiCallingService = {
       vobizCallSidToStream.delete(callSid);
     }
     vobizOutboundBuffers.delete(callSid);
-    console.log('[AI Call] VOBIZ stream stopped', { callSid });
   },
 
   initiateCallerDeskCall: async (params: InitiateCallParams): Promise<{
@@ -903,11 +881,6 @@ export const aiCallingService = {
     error?: string;
   }> => {
     try {
-      console.log('[AI Call] initiateCallerDeskCall started', {
-        agentId: params.agentId,
-        leadId: params.leadId ?? null,
-        organizationTokenPresent: Boolean(params.organizationToken),
-      });
 
       let targetNumber = params.phoneNumber.replace(/[^\d]/g, '');
       if (targetNumber.length === 10) {
@@ -1037,10 +1010,6 @@ export const aiCallingService = {
         if (match) {
           agentNum = match.agent_phone.replace(/\D/g, '');
           memberId = match.member_id;
-          console.log('[AI Call] CallerDesk member matched from SIP username', {
-            memberId,
-            agentNum,
-          });
         } else {
           console.warn('[AI Call] No CallerDesk member matched the configured SIP extension', {
             sipExt,
@@ -1055,15 +1024,7 @@ export const aiCallingService = {
       if (envAgent) {
         if (!memberId) {
           agentNum = envAgent;
-          console.log('[AI Call] Using CALLERDESK_AI_AGENT_NUMBER fallback because no memberId was resolved', {
-            agentNum,
-          });
         } else {
-          console.log('[AI Call] CALLERDESK_AI_AGENT_NUMBER is set, but keeping resolved CallerDesk member routing', {
-            memberId,
-            resolvedAgentNum: agentNum,
-            envAgent,
-          });
         }
       }
 
@@ -1098,28 +1059,12 @@ export const aiCallingService = {
       let callUrl: string;
       if (memberId) {
         callUrl = `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(apiKey)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(deskphoneForApi)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}`;
-        console.log('[AI Call] Using CallerDesk click_to_call_v4', {
-          memberId,
-          targetNumber,
-          deskphoneForApi,
-        });
       } else {
         callUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(apiKey)}&calling_party_a=${encodeURIComponent(agentNum)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(deskphoneForApi)}&call_from_did=1`;
-        console.log('[AI Call] Using CallerDesk click_to_call_v2', {
-          agentNum,
-          targetNumber,
-          deskphoneForApi,
-        });
       }
 
       const response = await axios.get(callUrl);
       const data = response.data;
-      console.log('[AI Call] CallerDesk click_to_call response received', {
-        type: data?.type ?? null,
-        message: data?.message ?? null,
-        error: data?.error ?? null,
-        hasData: Boolean(data?.data),
-      });
 
       if (data?.type !== 'success') {
         callContexts.delete(callRef);
@@ -1274,7 +1219,6 @@ export const aiCallingService = {
     }
 
     hangupInProgress.add(sipCallId);
-    console.log(`[AI Call] Ending call ${sipCallId.substring(0, 16)}... Reason: ${reason}`);
 
     setTimeout(() => {
       try {

@@ -110,7 +110,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
             // AI calls have their own lifecycle; don't let generic socket events override them.
             if (currentCall?.platform === 'ai_agent') return;
 
-            console.log('Context received status update:', detail);
 
             // Ensure we have call context logic
             const activeCall = await fetchLeadInfoIfNeeded(detail.leadId);
@@ -236,7 +235,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
             return;
         }
 
-        console.log('CallContext initiateCall:', { leadId, phoneNumber, platform, aiProvider: aiProvider || null });
 
         // Set immediate optimistic state
         setCurrentCall({

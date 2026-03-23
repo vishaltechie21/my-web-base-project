@@ -1,15 +1,12 @@
 import './src/config/env.js';
 
 // Temporary check for CallerDesk environment variables
-console.log("🔍 CallerDesk Environment Variables Check:");
 console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
 console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
 console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
 console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
 console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
-console.log("Env mode:", process.env.NODE_ENV || "development");
 // AI Calling (CallerDesk SIP + OpenAI) – set in .env on server (dev or prod)
-console.log("🔍 AI Calling env (server must have these):");
 console.log("  CALLERDESK_AI_API_KEY:", process.env.CALLERDESK_AI_API_KEY ? "Set ✅" : "Missing ❌");
 console.log("  CALLERDESK_AI_DESKPHONE:", process.env.CALLERDESK_AI_DESKPHONE ? "Set ✅" : "Missing ❌");
 console.log("  CALLERDESK_AI_AGENT_NUMBER:", process.env.CALLERDESK_AI_AGENT_NUMBER ? "Set ✅" : "Missing ❌");
@@ -91,12 +88,6 @@ server.on('upgrade', (request, _socket) => {
     const rawUrl = request.url || '/';
     const url = new URL(rawUrl, 'http://localhost');
     if (url.pathname === '/api/ai-calling/vobiz-stream') {
-      console.log('[AI Call] Upgrade request received for VOBIZ stream', {
-        host: request.headers.host,
-        upgrade: request.headers.upgrade,
-        connection: request.headers.connection,
-        forwardedProto: request.headers['x-forwarded-proto'],
-      });
     }
   } catch (error) {
     console.error('[AI Call] Failed to inspect upgrade request:', error);
@@ -398,7 +389,6 @@ app.use('/api/auth', authRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
-console.log('[AI Calling] Routes registered at /api/ai-calling (CallerDesk SIP + OpenAI Realtime)');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
@@ -767,8 +757,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
   console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
   console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
-  console.log(`🌐 Production Webhook URL: ${PRODUCTION_URL}/callerdesk/webhook/${INTEGRATION_KEY}`);
-  console.log(`🌐 Production Webhook URL (Integration Key): ${PRODUCTION_URL}/webhooks/callerdesk/${INTEGRATION_KEY}`);
   console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   debugLog(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   debugLog(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
@@ -785,7 +773,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize SIP service for AI calling
   if (sipService.isConfigured()) {
     sipService.register().then(() => {
-      console.log('[SIP] SIP service registered for AI calling via CallerDesk Asterisk');
       sipService.onIncomingCall((session) => {
         aiCallingService.handleSipCall(session).catch((err) => {
           console.error('[SIP] Error handling incoming SIP call:', err);
@@ -980,7 +967,6 @@ io.on('connection_error', (err: Error) => {
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
-  console.log('SIGTERM received, shutting down gracefully...');
   sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {
@@ -990,7 +976,6 @@ process.on('SIGTERM', () => {
 });
 
 process.on('SIGINT', () => {
-  console.log('SIGINT received, shutting down gracefully...');
   sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {

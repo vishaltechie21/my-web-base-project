@@ -93,7 +93,6 @@ async function maybeTriggerAICall(leadId: string, assignedAgentId: string): Prom
       console.warn(`[AI Assignment Watcher] Auto-call failed for lead ${leadId}: ${result.message}`);
       processedAssignments.delete(dedupeKey);
     } else {
-      console.log(`[AI Assignment Watcher] Auto-call started for lead ${leadId} with AI agent ${assignedAgentId}.`);
     }
   } catch (error) {
     console.error('[AI Assignment Watcher] Error starting auto-call:', error);
@@ -118,7 +117,6 @@ export const aiLeadAssignmentWatcher = {
         }
       )
       .subscribe((status) => {
-        console.log(`[AI Assignment Watcher] Subscription status: ${status}`);
       });
   },
 };
