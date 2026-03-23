@@ -5,8 +5,6 @@ import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } fr
 
 type TimelineEvent = Database['public']['Tables']['timeline_events']['Row'];
 type TimelineNote = Database['public']['Tables']['timeline_notes']['Row'];
-type TimelineEventInsert = Database['public']['Tables']['timeline_events']['Insert'];
-type TimelineNoteInsert = Database['public']['Tables']['timeline_notes']['Insert'];
 
 export interface TimelineEventWithNotes extends TimelineEvent {
   agent_name: string;

@@ -83,4 +83,8 @@ export class LeadSourceStatsService {
 
     return result;
   }
+
+  static debugLeadCategorization(_organizationId?: string): void {
+    // Intentionally no-op in production flow.
+  }
 }

@@ -99,7 +99,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const [holdByOptions, setHoldByOptions] = useState<string[]>([])
   const [selectedBlocks, setSelectedBlocks] = useState<string[]>([])
   const [blockScopeMode, setBlockScopeMode] = useState<'all' | 'specific'>(inventoryScope === 'list' ? 'all' : 'specific')
-  const [multiSelectSearchTerms, setMultiSelectSearchTerms] = useState<Record<string, string>>()
+  const [multiSelectSearchTerms, setMultiSelectSearchTerms] = useState<Record<string, string>>({})
   const sidebarRef = useRef<HTMLDivElement>(null)
   const hasInitializedFilters = useRef<string | null>(null)
 
@@ -2274,7 +2274,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       active: false,
       value: f.type === 'multiselect' ? [] : f.type === 'daterange' ? { from: '', to: '' } : f.type === 'number' ? null : ''
     })))
-    setMultiSelectSearchTerms()
+    setMultiSelectSearchTerms({})
     setSearchTerm('')
     resetSelectedBlocks()
     setBlockScopeMode('specific')

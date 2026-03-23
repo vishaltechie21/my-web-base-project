@@ -83,4 +83,8 @@ export class DealSourceStatsService {
 
     return result;
   }
+
+  static debugDealCategorization(stats: any[]): void {
+    console.log('Debugging Deal Categorization:', stats);
+  }
 }

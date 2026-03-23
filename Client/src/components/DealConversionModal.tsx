@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import type { Database } from '../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { fetchAssignableUsersForLeads, updateLeadApi } from '../services/leadsServerApi'
@@ -36,25 +36,7 @@ export default function DealConversionModal({
   const [isConverting, setIsConverting] = useState(false)
   const [hasWarning, setHasWarning] = useState(false)
 
-  useEffect(() => {
-    if (isOpen) {
-      fetchAssignableUsers()
-      // Set the default owner to the assigned person if available, otherwise current user
-      const defaultOwner = lead.assigned_to || currentUserId
-      setDealOwner(defaultOwner)
-
-      // Show warning if lead is not assigned
-      if (!lead.assigned_to) {
-        setHasWarning(true)
-        // Clear dealOwner when lead is unassigned to prevent conversion
-        setDealOwner('')
-      } else {
-        setHasWarning(false)
-      }
-    }
-  }, [isOpen, lead.assigned_to, currentUserId])
-
-  const fetchAssignableUsers = async () => {
+  const fetchAssignableUsers = useCallback(async () => {
     setLoadingUsers(true)
     try {
       const orgId = lead.organization_id || undefined
@@ -83,7 +65,25 @@ export default function DealConversionModal({
     } finally {
       setLoadingUsers(false)
     }
-  }
+  }, [lead.organization_id])
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchAssignableUsers()
+      // Set the default owner to the assigned person if available, otherwise current user
+      const defaultOwner = lead.assigned_to || currentUserId
+      setDealOwner(defaultOwner)
+
+      // Show warning if lead is not assigned
+      if (!lead.assigned_to) {
+        setHasWarning(true)
+        // Clear dealOwner when lead is unassigned to prevent conversion
+        setDealOwner('')
+      } else {
+        setHasWarning(false)
+      }
+    }
+  }, [isOpen, lead.assigned_to, currentUserId, fetchAssignableUsers])
 
   const handleConvert = async () => {
     // First check if lead is assigned

@@ -439,7 +439,7 @@ export class ProjectService {
     }
   }
 
-  static async autoAssignUnitsToBlock(blockId: string, blockData: { number_of_plots: number, grid_cols: number }, projectId: string, user: CrmUserProfile): Promise<number> {
+  static async autoAssignUnitsToBlock(blockId: string, blockData: { number_of_plots: number, grid_cols: number }, projectId: string, _user: CrmUserProfile): Promise<number> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/projects/auto-assign-units`, {
         method: 'POST',

@@ -114,7 +114,8 @@ class MetaAdsAPI {
       for (const lead of leads) {
         const fields: Record<string, string> = {}
 
-        (lead.field_data || []).forEach((f: MetaLeadFieldData) => {
+        const fieldData = lead.field_data || []
+        fieldData.forEach((f: MetaLeadFieldData) => {
           if (f.values?.length) {
             const key = f.name.toLowerCase().replace(/\s+/g, '_');
             fields[key] = f.values[0];

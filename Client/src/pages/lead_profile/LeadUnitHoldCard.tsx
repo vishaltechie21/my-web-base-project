@@ -199,7 +199,7 @@ export default function LeadUnitHoldCard({
       map[request.plot_id].push(request)
       return map
     },
-    
+    {}
   )
 
   const renderUnitCard = (unit: LeadUnitSummary) => {

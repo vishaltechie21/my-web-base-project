@@ -279,7 +279,7 @@ const defaultState: LeadFormState = {
 const LeadForm: React.FC = () => {
   const navigate = useNavigate();
   const [form, setForm] = useState<LeadFormState>(defaultState);
-  const [errors, setErrors] = useState<FormErrors>();
+  const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
   const { data: me, loading: profileLoading } = useProfile();
@@ -881,7 +881,7 @@ const LeadForm: React.FC = () => {
     }
 
     setIsSubmitting(true);
-    setErrors();
+    setErrors({});
 
     try {
       // Quick duplicate check before submission (in case blur handlers didn't catch it)

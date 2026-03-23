@@ -1,14 +1,27 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '../types/database.types'
+import { getRuntimePublicConfig } from '../../src/config/runtimeConfig'
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string
+const runtimeConfig = getRuntimePublicConfig()
+
+const supabaseUrl =
+  runtimeConfig?.supabaseUrl ||
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ||
+  ''
+
+const supabaseAnonKey =
+  runtimeConfig?.supabaseAnonKey ||
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+  ''
+
+const resolvedSupabaseUrl = supabaseUrl || 'https://placeholder.supabase.co'
+const resolvedSupabaseAnonKey = supabaseAnonKey || 'placeholder-anon-key'
 
 if (!supabaseUrl || !supabaseAnonKey) {
   console.warn('[supabase] Missing SUPABASE_URL or SUPABASE_ANON_KEY')
 }
 
-export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
+export const supabase = createClient<Database>(resolvedSupabaseUrl, resolvedSupabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
@@ -17,6 +30,10 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
 })
 
 export async function connectivityCheck(): Promise<boolean> {
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return false
+  }
+
   try {
     const { error } = await supabase.from('_introspection').select('*').limit(1)
     if (error) return true

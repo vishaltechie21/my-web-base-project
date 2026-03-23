@@ -811,7 +811,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       setTableLoading(false);
       initialLoadDone.current = true;
     }
-  }, [filters, callLimit, orgToken, loadCallDataFromDatabase, loadStatisticsData, activePlatformTab]);
+  }, [loadCallDataFromDatabase, loadStatisticsData]);
 
   useEffect(() => {
 

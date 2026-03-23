@@ -62,45 +62,6 @@ interface RecentAction {
   }
 }
 
-const BASE_URL = `${API_BASE_URL}/api/crm/inventory`
-
-type ApiSuccess<T> = { success: true; data: T }
-type ApiFail = { success: false; error?: string }
-type ApiResponse<T> = ApiSuccess<T> | ApiFail
-
-function buildHeaders(): HeadersInit {
-  const headers: HeadersInit = { 'Content-Type': 'application/json' }
-  const savedSession = localStorage.getItem('user_session')
-  if (savedSession) {
-    try {
-      const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string }
-      headers['X-User-Id'] = parsed.user_id ?? ''
-      headers['X-User-Role'] = parsed.role ?? ''
-    } catch {
-      headers['X-User-Id'] = ''
-      headers['X-User-Role'] = ''
-    }
-  } else {
-    headers['X-User-Id'] = ''
-    headers['X-User-Role'] = ''
-  }
-  return headers
-}
-
-async function parseJson<T>(response: Response): Promise<T> {
-  let body: ApiResponse<T> | null = null
-  try {
-    body = (await response.json()) as ApiResponse<T>
-  } catch {
-    throw new Error('Invalid response from server')
-  }
-  if (!response.ok || !body || !('success' in body) || !body.success) {
-    const msg = body && 'error' in body ? body.error : response.statusText
-    throw new Error(msg || 'Request failed')
-  }
-  return (body as ApiSuccess<T>).data
-}
-
 /**
  * Inventory dashboard — all DB access via backend API.
  */

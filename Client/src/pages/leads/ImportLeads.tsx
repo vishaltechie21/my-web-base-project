@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { API_BASE_URL } from '../../../api'
+import { API_BASE_URL } from '../../api'
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
 import type { Database } from '../../../supabase/types/database.types'
@@ -18,8 +18,6 @@ import {
 } from '../../utils/sampleFileFormats'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { countCharacters } from '../lead_profile/leadProfileFormatting'
-
-const VALID_AGENT_STATUSES = new Set(['active', 'available', 'pending'])
 
 // Duplicate lead types
 type DuplicateLeadInfo = {
