@@ -131,6 +131,9 @@ import FeedbackDetail from './pages/feedback/FeedbackDetail'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
+
+import Departments from './pages/hrms/department/departments'
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -885,6 +888,14 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
                                 <ManageNotices />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+
+                          <Route path="/hrms/department" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
+                                <Departments/>
                               </RoleGuard>
                             </FeatureGuard>
                           } />

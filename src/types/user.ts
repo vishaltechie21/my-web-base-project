@@ -19,6 +19,7 @@ export type OrganizationPermission =
   | 'configure_payroll'
   | 'configure_biometric'
   | 'manage_hr_tasks'
+  | 'manage_departments' 
 
 export type CRMFeature =
   | 'leads'              // Lead Management Module
