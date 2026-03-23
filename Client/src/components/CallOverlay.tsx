@@ -90,10 +90,10 @@ export default function CallOverlay() {
                 
                 <button
                     onClick={endCall}
-                    className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-error hover:text-white text-neutral-400 transition-colors flex items-center justify-center absolute top-4 right-4 opacity-0 group-hover:opacity-100"
-                    title="End Call / Close"
+                    className="w-10 h-10 rounded-full bg-error text-white hover:bg-error-dark transition-colors flex items-center justify-center absolute top-4 right-4"
+                    title="End Call"
                 >
-                    <i className="fas fa-times text-sm"></i>
+                    <i className="fas fa-phone-slash text-sm"></i>
                 </button>
 
                 

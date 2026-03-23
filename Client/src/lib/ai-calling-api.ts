@@ -17,6 +17,7 @@ export interface AICallInitiateRequest {
   agentId: string;
   leadName?: string;
   leadData?: AICallLeadData;
+  provider?: 'callerdesk' | 'vobiz';
 }
 
 export interface AICallInitiateResponse {
@@ -122,6 +123,19 @@ class AICallingAPI {
     } catch (error) {
       console.error('Error fetching call status:', error);
       return null;
+    }
+  }
+
+  async endCall(callSid: string): Promise<{ success: boolean; message?: string }> {
+    try {
+      const response = await this.fetchWithAuth(`/api/ai-calling/end/${callSid}`, {
+        method: 'POST',
+      });
+      const data = await response.json() as { success: boolean; message?: string };
+      return data;
+    } catch (error) {
+      console.error('Error ending AI call:', error);
+      return { success: false, message: 'Failed to end AI call' };
     }
   }
 }

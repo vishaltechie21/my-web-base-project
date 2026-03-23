@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-
-import { useAIMode } from '../hooks/useAIMode';
 import { supabase } from '../../supabase/lib/supabase';
 import { useCall } from '../hooks/useCall';
 import Swal from 'sweetalert2';
+import { AI_AGENT_TYPE, getAgentType } from '../types/user';
 
 interface ClickToCallProps {
   leadId: string;
@@ -29,7 +28,6 @@ export default function ClickToCall({
   disabled
 }: ClickToCallProps) {
   const { data: user } = useProfile();
-  const { aiModeEnabled } = useAIMode();
   const { initiateCall } = useCall();
   const [isCalling, setIsCalling] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -37,10 +35,41 @@ export default function ClickToCall({
   const [showMenu, setShowMenu] = useState(false);
   const [tataTeleConfigured, setTataTeleConfigured] = useState(false);
   const [callerDeskConfigured, setCallerDeskConfigured] = useState(false);
+  const [assignedAgentProfileType, setAssignedAgentProfileType] = useState<string | null>(null);
+  const [assignedAiProvider, setAssignedAiProvider] = useState<'vobiz' | 'callerdesk' | null>(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const loadAssignedAgentType = useCallback(async () => {
+    if (!assignedAgentId) {
+      setAssignedAgentProfileType(null);
+      return null;
+    }
+
+    const { data, error } = await supabase
+      .from('users')
+      .select('agent_type, profile_type, preferences')
+      .eq('id', assignedAgentId)
+      .eq('role', 'agent')
+      .maybeSingle();
+
+    if (error) {
+      console.error('Error loading assigned agent type:', error);
+      setAssignedAgentProfileType(null);
+      setAssignedAiProvider(null);
+      return null;
+    }
+
+    const resolvedAgentType = getAgentType(data);
+    const rawProvider = String((data?.preferences as Record<string, unknown> | null)?.ai_calling_provider || '').trim().toLowerCase();
+    const resolvedProvider: 'vobiz' | 'callerdesk' | null =
+      rawProvider === 'vobiz' || rawProvider === 'callerdesk' ? rawProvider : null;
+    setAssignedAgentProfileType(resolvedAgentType);
+    setAssignedAiProvider(resolvedProvider);
+    return resolvedAgentType;
+  }, [assignedAgentId]);
 
   // Check which platforms are configured
   const checkPlatforms = useCallback(async () => {
@@ -112,6 +141,12 @@ export default function ClickToCall({
   }, [checkPlatforms]);
 
   useEffect(() => {
+    void loadAssignedAgentType();
+  }, [loadAssignedAgentType]);
+
+
+
+  useEffect(() => {
     if (showMenu) {
       if (buttonRef.current) {
         const rect = buttonRef.current.getBoundingClientRect();
@@ -153,11 +188,13 @@ export default function ClickToCall({
 
     // Ensure configs are up to date
     await checkPlatforms();
+    const resolvedAssignedAgentType = assignedAgentProfileType ?? await loadAssignedAgentType();
 
     // Check which platform to use based on availability and configuration
     // Check AI Mode first (Priority)
 
-    if (aiModeEnabled) {
+
+    if (resolvedAssignedAgentType === AI_AGENT_TYPE) {
       handleCall('ai_agent');
     } else if (userTataAvailable && userCallerDeskAvailable && tataTeleConfigured && callerDeskConfigured) {
       setShowMenu(true);
@@ -245,7 +282,8 @@ export default function ClickToCall({
         phoneNumber,
         leadName: leadName || 'Unknown Lead',
         assignedAgentId,
-        platform
+        platform,
+        aiProvider: platform === 'ai_agent' ? (assignedAiProvider || 'vobiz') : undefined
       });
 
       // 4. Success Logic
@@ -365,4 +403,3 @@ export default function ClickToCall({
     </div>
   );
 }
-

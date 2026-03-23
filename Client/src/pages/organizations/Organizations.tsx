@@ -287,7 +287,7 @@ export default function Organizations() {
 
   // Create Agent - Using Backend API (secure password hashing on backend)
   const handleCreateUser = async (
-    userData: { name: string; email: string; password: string; phone?: string; profileImage?: string | null },
+    userData: { name: string; email: string; password: string; phone?: string; profileImage?: string | null; agent_type?: 'human' | 'ai' },
     managerId: string,
     organizationId: string
   ) => {
@@ -317,7 +317,8 @@ export default function Organizations() {
         phone: userData.phone || '',
         managerId,
         organizationId,
-        profileImage: userData.profileImage ?? undefined
+        profileImage: userData.profileImage ?? undefined,
+        agent_type: userData.agent_type || 'human'
       })
 
       if (!result.success || !result.agent) {
@@ -1574,18 +1575,22 @@ function CreateAgentModal({
   manager: CrmUserProfile
   organizationId: string
   onClose: () => void
-  onCreate: (data: { name: string; email: string; password: string; phone?: string; profileImage?: string | null }, managerId: string, organizationId: string) => void
+  onCreate: (data: { name: string; email: string; password: string; phone?: string; profileImage?: string | null; agent_type?: 'human' | 'ai' }, managerId: string, organizationId: string) => void
 }) {
   const [formData, setFormData] = useState<{
     name: string;
     email: string;
     password: string;
+    phone: string;
+    agent_type: 'human' | 'ai';
     profileImage: string | null;
     _pendingFile?: File | null;
   }>({
     name: '',
     email: '',
     password: '',
+    phone: '',
+    agent_type: 'human',
     profileImage: null,
     _pendingFile: null
   })
@@ -1616,6 +1621,8 @@ function CreateAgentModal({
           name: formData.name.trim(),
           email: formData.email.trim(),
           password: formData.password,
+          phone: formData.agent_type === 'human' ? formData.phone.trim() : '',
+          agent_type: formData.agent_type,
           profileImage: profileImageUrl ?? undefined
         },
         manager.id,
@@ -1717,6 +1724,36 @@ function CreateAgentModal({
         <form onSubmit={handleSubmit} className="p-3 sm:p-6">
           <div className="space-y-4 sm:space-y-6">
             <div>
+              <label className="block text-sm font-semibold text-neutral-900 mb-2">
+                Agent Type
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, agent_type: 'human' }))}
+                  className={`rounded-xl border px-4 py-3 text-left transition-colors ${formData.agent_type === 'human'
+                    ? 'border-primary bg-primary/5 text-primary'
+                    : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                    }`}
+                >
+                  <div className="font-semibold">Human Agent</div>
+                  <div className="text-xs mt-1">Normal login and manual calling.</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, agent_type: 'ai', phone: '' }))}
+                  className={`rounded-xl border px-4 py-3 text-left transition-colors ${formData.agent_type === 'ai'
+                    ? 'border-primary bg-primary/5 text-primary'
+                    : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                    }`}
+                >
+                  <div className="font-semibold">AI Agent</div>
+                  <div className="text-xs mt-1">AI outbound calls use this agent name.</div>
+                </button>
+              </div>
+            </div>
+
+            <div>
               <label htmlFor="agent-name" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Agent Name
               </label>
@@ -1800,6 +1837,23 @@ function CreateAgentModal({
                 Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
               </p>
             </div>
+
+            {formData.agent_type === 'human' && (
+              <div>
+                <label htmlFor="agent-phone" className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Mobile Number
+                </label>
+                <input
+                  type="tel"
+                  id="agent-phone"
+                  value={formData.phone}
+                  onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                  className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary"
+                  placeholder="+91XXXXXXXXXX"
+                  required={formData.agent_type === 'human'}
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-semibold text-neutral-900 mb-2">

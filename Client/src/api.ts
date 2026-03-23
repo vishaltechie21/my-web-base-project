@@ -21,6 +21,8 @@ function resolveApiBaseUrl(): string {
     if (isLocalHost) {
       return LOCALHOST_API_BASE_URL;
     }
+    // Same origin: dev/prod frontend always talks to the backend on the same host (no wrong-server requests)
+    return window.location.origin;
   }
 
   return PRODUCTION_API_BASE_URL;
