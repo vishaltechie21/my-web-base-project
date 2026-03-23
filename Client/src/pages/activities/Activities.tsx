@@ -1077,7 +1077,7 @@ export default function Activities() {
               </div>
             </div>
 
-            {/* Results Summary */}
+            {}
             {hasActiveFilters && (
                 <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

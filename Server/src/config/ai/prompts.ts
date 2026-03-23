@@ -11,7 +11,6 @@ export const AI_PROMPTS = {
   farewell:  `Bahut shukriya aapka waqt dene ke liye. Hamari team aapko jald contact karegi. Shubh din!`,
   error:     `Hamari taraf se ek technical issue aa gayi hai. Hum aapko jald callback karenge — maafi chahte hain.`,
 
-
   // ── Main system prompt ─────────────────────────────────────────────────────
   // Injected as `instructions` inside session.update in openAIRealtimeService.ts.
   // The service appends lead data and project snapshot after this string — keep

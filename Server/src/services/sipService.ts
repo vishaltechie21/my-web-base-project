@@ -1,17 +1,3 @@
-/**
- * SIP Service for CallerDesk Asterisk Integration
- *
- * Handles SIP registration, incoming INVITE auto-answer, and bidirectional
- * RTP audio streaming.  Uses raw UDP via Node.js `dgram` module -- no
- * external SIP library dependency -- to keep the footprint minimal and
- * avoid WebRTC-only libraries that don't work server-side.
- *
- * Protocol primer used here:
- *   SIP signaling  → UDP (port 5060 by default)
- *   RTP media       → UDP (dynamic port negotiated in SDP)
- *   Audio codec     → G.711 μ-law (PCMU), 8 kHz, 20 ms ptime → 160 samples/packet
- */
-
 import dgram from 'dgram';
 import crypto from 'crypto';
 import os from 'os';
@@ -35,8 +21,7 @@ function linearToMulaw(sample: number): number {
 
   let exponent = 7;
   for (let mask = 0x4000; (biased & mask) === 0 && exponent > 0; exponent--, mask >>= 1) {
-    /* find segment */
-  }
+      }
   const mantissa = (biased >> (exponent + 3)) & 0x0f;
   let mulawByte = ~(sign | (exponent << 4) | mantissa);
   mulawByte &= 0xff;

@@ -56,7 +56,6 @@ export const aiCallingController = {
         provider
       });
 
-
       return res.json(result);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to initiate AI call';

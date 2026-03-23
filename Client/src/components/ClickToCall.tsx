@@ -144,8 +144,6 @@ export default function ClickToCall({
     void loadAssignedAgentType();
   }, [loadAssignedAgentType]);
 
-
-
   useEffect(() => {
     if (showMenu) {
       if (buttonRef.current) {
@@ -192,7 +190,6 @@ export default function ClickToCall({
 
     // Check which platform to use based on availability and configuration
     // Check AI Mode first (Priority)
-
 
     if (resolvedAssignedAgentType === AI_AGENT_TYPE) {
       handleCall('ai_agent');

@@ -33,7 +33,6 @@ export const API_BASE_URL = resolveApiBaseUrl();
 // ✅ CallerDesk external API base URL
 export const CALLERDESK_API_BASE_URL = 'https://app.callerdesk.io/api';
 
-
 /**
  * Get headers with authorization token
  */

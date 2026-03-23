@@ -184,8 +184,7 @@ export default function DealClosedLostModal({
           const assignee = await fetchUserForAssignment(assignedTo)
           if (assignee?.name) agentName = assignee.name
         } catch {
-          /* keep profile name */
-        }
+                  }
       }
 
       const oldStage = (currentLead?.deal_stage as string) || 'Not Set'

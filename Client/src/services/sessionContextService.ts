@@ -14,8 +14,7 @@ function buildAuthHeaders(): HeadersInit {
       if (parsed.user_id) headers['X-User-Id'] = parsed.user_id
       if (parsed.role) headers['X-User-Role'] = parsed.role
     } catch {
-      /* ignore */
-    }
+          }
   }
   return headers
 }

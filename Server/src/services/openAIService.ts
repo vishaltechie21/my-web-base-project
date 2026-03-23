@@ -1,12 +1,3 @@
-/**
- * OpenAI Realtime API Service
- *
- * Provides speech-to-speech AI conversation via the OpenAI Realtime
- * WebSocket API.  Supports CRM function calling (update_lead_description,
- * get_project_information) and conversation transcript tracking for
- * post-call summary.
- */
-
 import WebSocket from 'ws';
 import dotenv from 'dotenv';
 import { AI_PROMPTS } from '../config/ai/prompts.js';

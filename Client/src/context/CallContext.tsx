@@ -216,7 +216,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
         };
     }, [currentCall]);
 
-
     const initiateCall = useCallback(async ({
         leadId,
         phoneNumber,

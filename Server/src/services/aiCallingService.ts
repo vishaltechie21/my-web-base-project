@@ -1025,7 +1025,7 @@ export const aiCallingService = {
                 agent_phone: m.agent_phone ?? '',
               });
             }
-          } catch { /* skip group */ }
+          } catch {  }
         }
 
         const normalizedSip = sipExt.replace(/^0+/, '');
@@ -1092,7 +1092,7 @@ export const aiCallingService = {
             agentNum = variant;
             break;
           }
-        } catch { /* try next */ }
+        } catch {  }
       }
 
       let callUrl: string;

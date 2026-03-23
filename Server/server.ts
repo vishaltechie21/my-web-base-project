@@ -809,8 +809,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Auto-start AI calls when a lead gets assigned to an AI agent
   aiLeadAssignmentWatcher.start();
 
-
-
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
 
