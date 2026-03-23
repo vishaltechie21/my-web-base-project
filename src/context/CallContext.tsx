@@ -107,6 +107,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
             // Strict check: Is this even for the current user?
             if (!user?.id || detail.agentId !== user.id) return;
+            // AI calls have their own lifecycle; don't let generic socket events override them.
+            if (currentCall?.platform === 'ai_agent') return;
 
             console.log('Context received status update:', detail);
 
@@ -146,6 +148,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
             const detail = customEvent.detail;
 
             if (!user?.id || detail.agentId !== user.id) return;
+            // AI calls have their own lifecycle; don't let generic socket events override them.
+            if (currentCall?.platform === 'ai_agent') return;
 
             // Ensure we populate lead info if missing so overlay shows name
             await fetchLeadInfoIfNeeded(detail.leadId);
@@ -166,26 +170,74 @@ export function CallProvider({ children }: { children: ReactNode }) {
         };
     }, [user, currentCall]);
 
+    // AI Agent call lifecycle polling (backend is SIP-driven, not socket-driven)
+    useEffect(() => {
+        if (!currentCall || currentCall.platform !== 'ai_agent' || !currentCall.callId) return;
+
+        const aiCallId = currentCall.callId; // capture for closure – guaranteed string here
+        let cancelled = false;
+
+        const mapAiStatusToUi = (status: string | undefined): CallStatus => {
+            const raw = (status || '').toLowerCase();
+            if (raw === 'ringing') return 'ringing';
+            if (raw === 'answered') return 'answered';
+            if (raw === 'completed') return 'completed';
+            if (raw === 'failed' || raw === 'busy' || raw === 'no-answer' || raw === 'no_answer') return 'failed';
+            return 'dialing';
+        };
+
+        const tick = async () => {
+            if (cancelled) return;
+            const status = await aiCallingAPI.getCallStatus(aiCallId);
+            if (cancelled || !status) return;
+
+            const nextStatus = mapAiStatusToUi(status.status);
+            setCallStatus(nextStatus);
+
+            if (nextStatus === 'answered' && !currentCall.startTime) {
+                setCurrentCall(prev => prev ? ({ ...prev, startTime: Date.now() }) : null);
+            }
+
+            if (nextStatus === 'completed' || nextStatus === 'failed') {
+                cancelled = true;
+                setTimeout(() => {
+                    setCurrentCall(null);
+                    setCallStatus('idle');
+                }, 3000);
+            }
+        };
+
+        void tick();
+        const intervalId = window.setInterval(() => void tick(), 1500);
+
+        return () => {
+            cancelled = true;
+            window.clearInterval(intervalId);
+        };
+    }, [currentCall]);
+
 
     const initiateCall = useCallback(async ({
         leadId,
         phoneNumber,
         leadName,
         assignedAgentId,
-        platform
+        platform,
+        aiProvider
     }: {
         leadId: string;
         phoneNumber: string;
         leadName: string;
         assignedAgentId: string;
         platform: 'tata_tele' | 'callerdesk' | 'ai_agent';
+        aiProvider?: 'vobiz' | 'callerdesk';
     }) => {
         if (!user) {
             Swal.fire('Error', 'User profile not loaded', 'error');
             return;
         }
 
-        console.log('CallContext initiateCall:', { leadId, phoneNumber, platform });
+        console.log('CallContext initiateCall:', { leadId, phoneNumber, platform, aiProvider: aiProvider || null });
 
         // Set immediate optimistic state
         setCurrentCall({
@@ -219,7 +271,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     phoneNumber,
                     agentId: assignedAgentId,
                     leadId,
-                    leadName
+                    leadName,
+                    provider: aiProvider
                 });
             }
             // --- CallerDesk ---
@@ -280,6 +333,9 @@ export function CallProvider({ children }: { children: ReactNode }) {
 
             // If successful, we wait for socket events to update state to 'ringing', etc.
             // But we keep 'dialing' for now.
+            if (platform === 'ai_agent' && 'callSid' in result) {
+                setCurrentCall(prev => prev ? ({ ...prev, callId: result.callSid }) : null);
+            }
 
         } catch (error: unknown) {
             console.error('Call init error:', error);
@@ -294,11 +350,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }, [user]);
 
     const endCall = useCallback(() => {
-        // This is primarily for UI cleanup. Actual hangup needs API support if available.
-        // For now, we assumes calls end naturally or via softphone.
+        const active = currentCall;
+        if (active?.platform === 'ai_agent' && active.callId) {
+            void aiCallingAPI.endCall(active.callId);
+        }
         setCurrentCall(null);
         setCallStatus('idle');
-    }, []);
+    }, [currentCall]);
 
     return (
         <CallContext.Provider value={{ currentCall, callStatus, initiateCall, endCall }}>

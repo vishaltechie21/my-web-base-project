@@ -31,13 +31,14 @@ interface CreateAgentRequest {
   name: string;
   email: string;
   password?: string;
-  phone: string;
+  phone?: string;
   managerId: string;
   organizationId: string;
   profileImage?: string;
   can_call?: boolean;
   callerdesk_member_id?: string | null;
   callerdesk_extension?: string | null;
+  agent_type?: 'human' | 'ai';
 }
 
 interface UserCreationResponse {
