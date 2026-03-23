@@ -773,9 +773,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 )}
                 {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                   <NavItem
-                    to={getRoleBasedRoute('/projects', profile?.role)}
+                    to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                     icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                    label="Projects"
+                    label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
                     onClick={onNavigate}
                     collapsed={collapsed}
                     {...guardProps}
@@ -817,9 +817,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   )}
                   {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                     <NavItem
-                      to={getRoleBasedRoute('/projects', profile?.role)}
+                      to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                       icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                      label="Projects"
+                      label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
                       onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
                       collapsed={false}
                       {...guardProps}
