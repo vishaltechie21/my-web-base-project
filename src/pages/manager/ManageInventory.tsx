@@ -11,6 +11,9 @@ export default function ManageInventory() {
     const [plots, setPlots] = useState<(Plot & { blocks: { name: string } | null })[]>([])
     const [loading, setLoading] = useState(true)
     const [fetchingPlots, setFetchingPlots] = useState(false)
+    const [statusFilter, setStatusFilter] = useState<'available' | 'hold'>('available')
+    const [currentPage, setCurrentPage] = useState(1)
+    const itemsPerPage = 10
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
@@ -95,11 +98,20 @@ export default function ManageInventory() {
 
     const getStatusBadge = (status: string) => {
         const styles: Record<string, string> = {
-            'available': 'bg-emerald-100 text-emerald-700 border-emerald-200',
-            'hold': 'bg-amber-100 text-amber-700 border-amber-200',
-            'strong_hold': 'bg-purple-100 text-purple-700 border-purple-200'
+            'available': 'bg-emerald-50 text-emerald-700 border-emerald-100',
+            'hold': 'bg-amber-50 text-amber-700 border-amber-100',
+            'strong_hold': 'bg-purple-50 text-purple-700 border-purple-100'
         }
-        return styles[status] || 'bg-gray-100 text-gray-700 border-gray-200'
+        return styles[status] || 'bg-gray-50 text-gray-700 border-gray-100'
+    }
+
+    const filteredPlots = plots.filter(p => p.status === statusFilter)
+    const totalPages = Math.ceil(filteredPlots.length / itemsPerPage)
+    const paginatedPlots = filteredPlots.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+
+    const handleStatusFilterChange = (status: 'available' | 'hold') => {
+        setStatusFilter(status)
+        setCurrentPage(1)
     }
 
     if (loading) return <Loader label="Loading your projects..." />
@@ -107,29 +119,57 @@ export default function ManageInventory() {
     if (selectedProject) {
         return (
             <div className="mx-auto w-full max-w-7xl pb-12 p-4">
-                <div className="mb-8 flex items-center justify-between">
-                    <div>
-                        <button 
-                            onClick={() => setSelectedProject(null)}
-                            className="mb-4 text-sm font-medium text-primary hover:text-primary-dark transition-colors flex items-center gap-2 cursor-pointer"
+                <div className="mb-8">
+                    <button 
+                        onClick={() => setSelectedProject(null)}
+                        className="mb-4 text-sm font-medium text-primary hover:text-primary-dark transition-colors flex items-center gap-2 cursor-pointer"
+                    >
+                        <i className="fas fa-arrow-left"></i>
+                        Back to Projects
+                    </button>
+                    <h1 className="text-3xl font-bold text-neutral-800">
+                         {selectedProject.name} - Inventory
+                    </h1>
+                    <p className="text-neutral-500 mt-1">
+                        Showing {statusFilter} units for your team's project.
+                    </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-center justify-between mb-6 gap-4">
+                    <div className="flex bg-neutral-100 p-1.5 rounded-2xl border border-neutral-200 shadow-inner self-start w-full sm:w-auto">
+                        <button
+                            onClick={() => handleStatusFilterChange('available')}
+                            className={`px-8 py-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center gap-2 ${
+                                statusFilter === 'available'
+                                    ? 'bg-white text-emerald-600 shadow-sm border border-neutral-100'
+                                    : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50 cursor-pointer border border-transparent'
+                            }`}
                         >
-                            <i className="fas fa-arrow-left"></i>
-                            Back to Projects
+                            <i className={`fas fa-circle-check ${statusFilter === 'available' ? 'text-emerald-500' : 'text-neutral-400'}`}></i>
+                            AVAILABLE
                         </button>
-                        <h1 className="text-3xl font-bold text-neutral-800">
-                             {selectedProject.name} - Inventory
-                        </h1>
-                        <p className="text-neutral-500 mt-1">
-                            Showing only available and hold units for your team's project.
-                        </p>
+                        <button
+                            onClick={() => handleStatusFilterChange('hold')}
+                            className={`px-8 py-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center gap-2 ${
+                                statusFilter === 'hold'
+                                    ? 'bg-white text-amber-600 shadow-sm border border-neutral-100'
+                                    : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50 cursor-pointer border border-transparent'
+                            }`}
+                        >
+                            <i className={`fas fa-hand-paper ${statusFilter === 'hold' ? 'text-amber-500' : 'text-neutral-400'}`}></i>
+                            HOLD
+                        </button>
                     </div>
-                    <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-neutral-100 min-w-[140px] relative overflow-hidden">
+
+                    <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-neutral-100 min-w-[140px] relative overflow-hidden hidden md:block w-full sm:w-auto self-start sm:self-auto">
                         <div className="absolute top-0 right-0 w-1 h-full bg-primary/20"></div>
                         <span className="text-sm font-semibold text-neutral-500 uppercase tracking-wider block text-right">
-                            Units Count
+                             {statusFilter.toUpperCase()} COUNT
                         </span>
                         <div className="flex items-baseline justify-end gap-2">
-                             <span className="text-2xl font-bold text-neutral-800">{fetchingPlots ? '...' : plots.length}</span>
+                             <span className="text-2xl font-bold text-neutral-800">
+                                {fetchingPlots ? '...' : filteredPlots.length}
+                             </span>
                         </div>
                     </div>
                 </div>
@@ -149,42 +189,87 @@ export default function ManageInventory() {
                                         <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Status</th>
                                         <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Size</th>
                                         <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Price</th>
-                                        <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Status Date</th>
+                                        {statusFilter === 'hold' && (
+                                            <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Status Date</th>
+                                        )}
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-neutral-100">
-                                    {plots.map((plot) => (
-                                        <tr key={plot.id} className="hover:bg-neutral-50 transition-colors">
-                                            <td className="px-6 py-4 font-bold text-neutral-800">{plot.plot_number}</td>
+                                    {paginatedPlots.map((plot) => (
+                                        <tr key={plot.id} className="hover:bg-neutral-50 transition-colors group">
+                                            <td className="px-6 py-4 font-bold text-neutral-800 group-hover:text-primary transition-colors">{plot.plot_number}</td>
                                             <td className="px-6 py-4">
-                                                {plot.blocks?.name || <span className="text-neutral-400 italic text-sm">No Block</span>}
+                                                <div className="flex items-center gap-2">
+                                                    <div className="w-2 h-2 rounded-full bg-primary/30"></div>
+                                                    {plot.blocks?.name || <span className="text-neutral-400 italic text-sm">No Block</span>}
+                                                </div>
                                             </td>
                                             <td className="px-6 py-4">
-                                                <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusBadge(plot.status)}`}>
+                                                <span className={`px-3 py-1 rounded-full text-[10px] font-black border tracking-wider ${getStatusBadge(plot.status)}`}>
                                                     {plot.status.replace('_', ' ').toUpperCase()}
                                                 </span>
                                             </td>
-                                            <td className="px-6 py-4 text-neutral-600 text-sm">
-                                                {plot.plot_size || 'N/A'}
+                                            <td className="px-6 py-4 text-neutral-600 text-sm font-medium">
+                                                {plot.plot_size || 'N/A'} <span className="text-[10px] text-neutral-400">SQFT</span>
                                             </td>
-                                            <td className="px-6 py-4 text-neutral-600 font-medium">
+                                            <td className="px-6 py-4 text-neutral-800 font-black">
                                                 ₹{plot.price ? Number(plot.price).toLocaleString() : 'N/A'}
                                             </td>
-                                            <td className="px-6 py-4 text-neutral-500 text-sm">
-                                                {plot.status === 'hold' ? (plot.updated_at ? new Date(plot.updated_at).toLocaleDateString() : 'N/A') : 'N/A'}
-                                            </td>
+                                            {statusFilter === 'hold' && (
+                                                <td className="px-6 py-4 text-neutral-500 text-sm font-medium italic">
+                                                    {plot.updated_at ? new Date(plot.updated_at).toLocaleDateString() : '—'}
+                                                </td>
+                                            )}
                                         </tr>
                                     ))}
-                                    {plots.length === 0 && (
+                                    {paginatedPlots.length === 0 && (
                                         <tr>
-                                            <td colSpan={6} className="px-6 py-12 text-center text-neutral-500 italic">
-                                                No available or hold units found for this project.
+                                            <td colSpan={statusFilter === 'hold' ? 6 : 5} className="px-6 py-12 text-center text-neutral-500 italic">
+                                                No {statusFilter} units found for this project.
                                             </td>
                                         </tr>
                                     )}
                                 </tbody>
                             </table>
                         </div>
+
+                        {/* Pagination Controls */}
+                        {totalPages > 1 && (
+                            <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-100 flex items-center justify-between">
+                                <div className="text-sm text-neutral-500 font-medium">
+                                    Showing <span className="font-bold text-neutral-800">{(currentPage - 1) * itemsPerPage + 1}</span> to <span className="font-bold text-neutral-800">{Math.min(currentPage * itemsPerPage, filteredPlots.length)}</span> of <span className="font-bold text-neutral-800">{filteredPlots.length}</span> units
+                                </div>
+                                <div className="flex gap-2">
+                                    <button
+                                        onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                        disabled={currentPage === 1}
+                                        className={`px-4 py-2 rounded-lg text-sm font-bold border transition-all ${
+                                            currentPage === 1
+                                                ? 'bg-neutral-100 text-neutral-400 border-neutral-200 cursor-not-allowed'
+                                                : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50 hover:border-primary-200 hover:text-primary cursor-pointer shadow-sm active:scale-95'
+                                        }`}
+                                    >
+                                        <i className="fas fa-chevron-left mr-2"></i>
+                                        Previous
+                                    </button>
+                                    <div className="flex items-center px-4 bg-white rounded-lg border border-neutral-200 text-sm font-black text-primary shadow-sm">
+                                        {currentPage} / {totalPages}
+                                    </div>
+                                    <button
+                                        onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                        disabled={currentPage === totalPages}
+                                        className={`px-4 py-2 rounded-lg text-sm font-bold border transition-all ${
+                                            currentPage === totalPages
+                                                ? 'bg-neutral-100 text-neutral-400 border-neutral-200 cursor-not-allowed'
+                                                : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50 hover:border-primary-200 hover:text-primary cursor-pointer shadow-sm active:scale-95'
+                                        }`}
+                                    >
+                                        Next
+                                        <i className="fas fa-chevron-right ml-2"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>
