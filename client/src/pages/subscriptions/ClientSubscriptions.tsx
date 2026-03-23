@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 
 interface SubscriptionInfo {
   id: string
@@ -169,3 +169,4 @@ export default function ClientSubscriptions() {
     </div>
   )
 }
+

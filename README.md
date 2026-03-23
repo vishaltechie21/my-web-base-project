@@ -4,6 +4,7 @@ A comprehensive Customer Relationship Management (CRM) system for lead managemen
 
 ## 📋 Table of Contents
 
+- [📚 Developer Quick Start](#-developer-quick-start)
 - [System Overview](#system-overview)
 - [User Hierarchy & Roles](#user-hierarchy--roles)
 - [Lead Assignment Flow](#lead-assignment-flow)
@@ -16,6 +17,73 @@ A comprehensive Customer Relationship Management (CRM) system for lead managemen
 - [Environment Configuration](#environment-configuration)
 - [Development Workflow](#development-workflow)
 - [Deployment](#deployment)
+
+---
+
+## 📚 Developer Quick Start
+
+### For New Engineers
+
+**Getting started?** Follow this path:
+
+1. **First, understand the project**: [DEVELOPMENT.md](./documentation/DEVELOPMENT.md) - 5 min read
+   - How routes are organized
+   - How to add a new API endpoint
+   - How services work
+   - Code patterns and examples
+
+2. **Understand the database**: [SCHEMA.md](./documentation/SCHEMA.md) - 10 min read
+   - Main tables (users, leads, projects)
+   - Relationships between tables
+   - Sample queries
+
+3. **Reference the API structure**: [API_STRUCTURE.md](./documentation/API_STRUCTURE.md)
+   - All endpoints organized by domain
+   - Request/response examples
+   - Error standards
+
+4. **Clone template for new features**:
+   ```bash
+   # Follow the "Adding a New API Endpoint" section in DEVELOPMENT.md
+   # Copy an existing service/controller and adapt it
+   ```
+
+### Key Scripts
+
+```bash
+# Development
+npm run dev              # Start backend server
+npm run build            # TypeScript compilation check
+npm run build:frontend   # Build frontend with Vite
+
+# Database
+supabase start          # Local Supabase stack
+supabase stop           # Stop local stack
+
+# Testing
+curl -X POST http://localhost:3000/api/crm/users \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Test User","email":"test@example.com"}'
+```
+
+### Architecture at a Glance
+
+```
+Request → Route (/api/{domain}/{resource})
+  ↓
+Controller (validates, orchestrates)
+  ↓
+Service (BaseService - business logic, logging, retry)
+  ↓
+Database / External API
+  ↓
+Response (SuccessResponse / ErrorResponse - standardized)
+```
+
+Every endpoint follows this same clean pattern. See [DEVELOPMENT.md](./documentation/DEVELOPMENT.md) for step-by-step examples.
+
+---
 
 ## 🎯 System Overview
 

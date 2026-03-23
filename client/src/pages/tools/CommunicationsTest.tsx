@@ -12,7 +12,7 @@ export default function CommunicationsTest() {
   const [emailSubject, setEmailSubject] = useState('Test Email from Maxpine CRM');
   const [emailBody, setEmailBody] = useState('<p>Hello,</p><p>This is a <strong>test email</strong> sent from the Maxpine CRM Communication Tools page.</p>');
   const [emailLoading, setEmailLoading] = useState(false);
-  const [emailStatus, setEmailStatus] = useState<any>(null);
+  const [emailStatus, setEmailStatus] = useState<{success: boolean, message?: string, error?: string} | null>(null);
 
   // Browser Notification State
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>('default');
@@ -52,8 +52,8 @@ export default function CommunicationsTest() {
         body: notificationBody,
         icon: '/logo.png', // Assuming a logo exists
       });
-    } catch (error) {
-      console.error('Failed to show notification:', error);
+    } catch (_error) {
+      console.error('Failed to show notification:', _error);
       void Swal.fire('Error', 'Failed to trigger notification', 'error');
     }
   };
@@ -110,7 +110,7 @@ export default function CommunicationsTest() {
         title: 'Notification Created',
         text: `Success! ID: ${notification.id}. The system will now process this via the notification webhook.`,
       });
-    } catch (error) {
+    } catch (_error) {
       void Swal.fire('Error', 'Failed to create system notification', 'error');
     }
   };

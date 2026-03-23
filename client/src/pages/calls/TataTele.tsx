@@ -769,11 +769,7 @@ export default function TataTelePage() {
                                     }}
                                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                                             ? 'bg-primary text-white border-2 border-primary shadow-md'
-<<<<<<< HEAD:client/src/pages/calls/TataTele.tsx
                                             : 'bg-theme-secondary text-primary border-2 border-primary hover:bg-primary-50'
-=======
-                                            : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/calls/TataTele.tsx
                                         } relative`}
                                 >
                                     <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
@@ -788,14 +784,11 @@ export default function TataTelePage() {
                                         </span>
                                     )}
                                 </button>
-<<<<<<< HEAD:client/src/pages/calls/TataTele.tsx
                                 {activeZohoFiltersCount > 0 && (
                                     <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-primary-700 text-neutral-200 text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
                                         Remove the filter
                                     </div>
                                 )}
-=======
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/calls/TataTele.tsx
                             </div>
                         </NavbarActionsPortal>
                     </div>

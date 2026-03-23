@@ -737,17 +737,11 @@ export default function MissedCalls() {
                       e.stopPropagation();
                       setShowZohoFilters(!showZohoFilters);
                     }}
-<<<<<<< HEAD:client/src/pages/calls/MissedCalls.tsx
                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
                       ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
                       : showZohoFilters
                         ? 'bg-theme-secondary text-primary border-2 border-primary shadow-md'
                         : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
-=======
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                        ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/calls/MissedCalls.tsx
                       } relative`}
                   >
                     <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
@@ -762,14 +756,11 @@ export default function MissedCalls() {
                       </span>
                     )}
                   </button>
-<<<<<<< HEAD:client/src/pages/calls/MissedCalls.tsx
                   {activeZohoFiltersCount > 0 && (
                     <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-primary-700 text-neutral-200 text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
                       Remove the filter
                     </div>
                   )}
-=======
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/calls/MissedCalls.tsx
                 </div>
               </NavbarActionsPortal>
             </div>

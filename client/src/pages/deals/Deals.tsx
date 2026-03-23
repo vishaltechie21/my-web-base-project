@@ -16,13 +16,10 @@ import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from 
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
-<<<<<<< HEAD:client/src/pages/deals/Deals.tsx
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
-=======
 import TaskWidget from '../../components/TaskWidget'
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/deals/Deals.tsx
 
 
 type ReopenRequestInfo = {
@@ -1299,7 +1296,6 @@ export default function Deals() {
                       e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                       setShowZohoFilters(!showZohoFilters);
                     }}
-<<<<<<< HEAD:client/src/pages/deals/Deals.tsx
                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
                       ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
                       : showZohoFilters
@@ -1308,14 +1304,6 @@ export default function Deals() {
                       } relative`}
                   >
                     <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-success' : 'text-white'}`} data-filter-toggle="true"></i>
-=======
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                        ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
-                      } relative`}
-                  >
-                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/deals/Deals.tsx
                     <span data-filter-toggle="true">
                       {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
@@ -1327,14 +1315,11 @@ export default function Deals() {
                       </span>
                     )}
                   </button>
-<<<<<<< HEAD:client/src/pages/deals/Deals.tsx
                   {activeZohoFiltersCount > 0 && (
                     <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-primary-700 text-neutral-200 text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
                       Remove the filter
                     </div>
                   )}
-=======
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/deals/Deals.tsx
                 </div>
               </NavbarActionsPortal>
             </div>

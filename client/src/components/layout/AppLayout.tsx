@@ -436,45 +436,46 @@ export default function AppLayout() {
                 <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
               </div>
-              {/* Sidebar controls — polished layout for HRMS header */}
-              <div className={`absolute top-1/2 -translate-y-1/2 ${isSidebarExpanded ? 'right-3' : '-right-4'} z-[60] transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : (!autoSidebarMode ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto')}`}>
-                {isSidebarExpanded ? (
-                  <div className="flex items-center gap-2 bg-white/95 border border-neutral-200 rounded-md p-1">
-                    <button
-                      onClick={() => setAutoSidebarMode((m) => !m)}
-                      title={autoSidebarMode ? 'Auto sidebar: on' : 'Auto sidebar: off'}
-                      className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
-                    >
-                      {autoSidebarMode ? (
-                        <i className="fas fa-toggle-on text-primary text-lg" />
-                      ) : (
-                        <i className="fas fa-toggle-off text-neutral-500 text-lg" />
-                      )}
-                    </button>
-                    {!autoSidebarMode && (
-                      <button
-                        onClick={handleManualSidebarClose}
-                        title="Collapse sidebar"
-                        className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
-                      >
-                        <i className="fas fa-chevron-left" />
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  !autoSidebarMode && (
-                    <button
-                      onClick={handleManualSidebarOpen}
-                      title="Open sidebar"
-                      className="inline-flex items-center justify-center h-10 w-10 rounded-full bg-white border border-neutral-200 shadow-none text-neutral-600 hover:bg-neutral-50 transition overflow-visible"
-                    >
-                      <i className="fas fa-chevron-right text-lg" />
-                    </button>
-                  )
-                )}
-              </div>
             </div>
             <HRMSSidebarNav collapsed={!isSidebarExpanded} />
+
+            {/* Sidebar controls moved to bottom-left */}
+            <div className="absolute bottom-4 left-3 z-[60] transition-opacity duration-200">
+              {isSidebarExpanded ? (
+                <div className="flex items-center gap-2 bg-white/95 border border-neutral-200 rounded-md p-1 shadow-sm">
+                  <button
+                    onClick={() => setAutoSidebarMode((m) => !m)}
+                    title={autoSidebarMode ? 'Auto sidebar: on' : 'Auto sidebar: off'}
+                    className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
+                  >
+                    {autoSidebarMode ? (
+                      <i className="fas fa-toggle-on text-primary text-lg" />
+                    ) : (
+                      <i className="fas fa-toggle-off text-neutral-500 text-lg" />
+                    )}
+                  </button>
+                  {!autoSidebarMode && (
+                    <button
+                      onClick={handleManualSidebarClose}
+                      title="Collapse sidebar"
+                      className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
+                    >
+                      <i className="fas fa-chevron-left" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                !autoSidebarMode && (
+                  <button
+                    onClick={handleManualSidebarOpen}
+                    title="Open sidebar"
+                    className="inline-flex items-center justify-center h-10 w-10 rounded-full bg-white border border-neutral-200 shadow-sm text-neutral-600 hover:bg-neutral-50 transition"
+                  >
+                    <i className="fas fa-chevron-right text-lg" />
+                  </button>
+                )
+              )}
+            </div>
           </aside>
         )}
 

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 
 interface Plan {
@@ -368,3 +368,4 @@ export default function PlanManagement() {
     </div>
   )
 }
+

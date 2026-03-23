@@ -18,11 +18,8 @@ import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../ut
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
-<<<<<<< HEAD:client/src/pages/leads/Leads.tsx
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
-=======
 import TaskWidget from '../../components/TaskWidget'
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/leads/Leads.tsx
 import { CustomSelect } from '../../components/ui/CustomSelect'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
@@ -2199,7 +2196,6 @@ export default function Leads() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-<<<<<<< HEAD:client/src/pages/leads/Leads.tsx
       {/* Filter Sidebar: full-screen overlay on mobile/tablet, inline on lg+ */}
       {showZohoFilters && (
         <div className="fixed inset-0 z-40 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:shrink-0">
@@ -2223,24 +2219,6 @@ export default function Leads() {
           </div>
         </div>
       )}
-=======
-      {/* Filter Sidebar - Slider behavior */}
-      <div
-        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? 'w-80 mr-5 opacity-100' : 'w-0 mr-0 opacity-0'}`}
-      >
-        <ZohoStyleFilterPanel
-          ref={zohoFilterPanelRef}
-          entityType="leads"
-          userRole={profile?.role || 'agent'}
-          userId={profile?.id || ''}
-          organizationId={profile?.organization_id || undefined}
-          onApplyFilters={handleApplyZohoFilters}
-          onClearFilters={handleClearZohoFilters}
-          activeFilterCount={activeZohoFiltersCount}
-          onClose={() => setShowZohoFilters(false)}
-        />
-      </div>
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/leads/Leads.tsx
 
       {/* Field Selection Modal */}
       <FieldSelectionModal
@@ -2384,7 +2362,6 @@ export default function Leads() {
                         e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                         setShowZohoFilters(!showZohoFilters);
                       }}
-<<<<<<< HEAD:client/src/pages/leads/Leads.tsx
                       className={`inline-flex items-center rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-200 ${activeZohoFiltersCount > 0
                         ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
                         : showZohoFilters
@@ -2393,14 +2370,6 @@ export default function Leads() {
                         } relative`}
                     >
                       <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : 'text-success'}`} data-filter-toggle="true"></i>
-=======
-                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                          ? 'bg-white text-primary border-2 border-primary shadow-md'
-                          : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
-                        } relative`}
-                    >
-                      <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/leads/Leads.tsx
                       <span data-filter-toggle="true">
                         {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                       </span>
@@ -2412,16 +2381,12 @@ export default function Leads() {
                         </span>
                       )}
                     </button>
-<<<<<<< HEAD:client/src/pages/leads/Leads.tsx
                     {activeZohoFiltersCount > 0 && (
                       <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-primary-700 text-neutral-200 text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
                         Remove the filter
                       </div>
                     )}
-=======
                   </div>
->>>>>>> f0324c2800691b072bf4aa4b601bde1b21df975c:src/pages/leads/Leads.tsx
-                </div>
               </NavbarActionsPortal>
 
               {/* Stats Cards - Show for all roles including administrators */}
