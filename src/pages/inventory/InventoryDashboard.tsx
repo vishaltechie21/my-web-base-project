@@ -90,7 +90,6 @@ export default function InventoryDashboard() {
                             <option value={7}>Last 7 Days</option>
                             <option value={15}>Last 15 Days</option>
                             <option value={30}>Last 30 Days</option>
-                            <option value={90}>Last 90 Days</option>
                         </select>
                     </div>
                 </div>
@@ -101,16 +100,16 @@ export default function InventoryDashboard() {
                 {Object.entries(metrics)
                     .filter(([key]) => key !== 'totalUnits')
                     .map(([key, metric], index) => {
-                        const timeLabel = timeRange === 0 ? 'Today' : 
-                                        timeRange === 7 ? '7 Days' : 
-                                        timeRange === 15 ? '15 Days' : 
-                                        timeRange === 30 ? '30 Days' : 
+                        const timeLabel = timeRange === 0 ? 'Today' :
+                            timeRange === 7 ? '7 Days' :
+                                timeRange === 15 ? '15 Days' :
+                                    timeRange === 30 ? '30 Days' :
                                         timeRange === 90 ? '90 Days' : 'Period';
                         const displayLabel = metric.label.replace('Total', timeLabel);
-                        
+
                         return (
-                            <div 
-                                key={key} 
+                            <div
+                                key={key}
                                 onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
                                 className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 transition-all cursor-pointer group overflow-hidden relative"
                             >
