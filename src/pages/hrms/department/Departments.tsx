@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
-import type { CrmUserProfile } from "../../../types/user";
+import type { CrmUserProfile, CrmRole } from "../../../types/user";
 
 export interface Department {
   id: string;
@@ -31,43 +31,43 @@ export default function Departments() {
   // =========================
   // FETCH DATA
   // =========================
-const handleUpdateDepartment = async (id: string, data: {
-  name: string;
-  description: string;
-  department_type: "calling" | "non_calling";
-  capacity: number;
-}) => {
-  try {
-    const { error } = await supabase.from("departments").update(
-      {
-        name: data.name,
-        description: data.description,
-        department_type: data.department_type,
-        capacity: data.capacity,
-      }
-    ).eq("id", id);
+  const handleUpdateDepartment = async (id: string, data: {
+    name: string;
+    description: string;
+    department_type: "calling" | "non_calling";
+    capacity: number;
+  }) => {
+    try {
+      const { error } = await supabase.from("departments").update(
+        {
+          name: data.name,
+          description: data.description,
+          department_type: data.department_type,
+          capacity: data.capacity,
+        }
+      ).eq("id", id);
 
-    if (error) throw error;
+      if (error) throw error;
 
-    await Swal.fire({
-      title: "Updated!",
-      text: "Department updated successfully",
-      icon: "success",
-      confirmButtonColor: "#10b981",
-    });
+      await Swal.fire({
+        title: "Updated!",
+        text: "Department updated successfully",
+        icon: "success",
+        confirmButtonColor: "#10b981",
+      });
 
-    setShowEditModal(false);
-    fetchDepartments();
+      setShowEditModal(false);
+      fetchDepartments();
 
-  } catch (err: unknown) {
-    console.error(err);
-    Swal.fire({
-      title: "Error",
-      text: (err as Error).message || "An unknown error occurred",
-      icon: "error",
-    });
-  }
-};
+    } catch (err: unknown) {
+      console.error(err);
+      Swal.fire({
+        title: "Error",
+        text: (err as Error).message || "An unknown error occurred",
+        icon: "error",
+      });
+    }
+  };
 
   const fetchDepartments = async () => {
     try {
@@ -126,47 +126,47 @@ const handleUpdateDepartment = async (id: string, data: {
 
   //handle create department 
   const handleCreateDepartment = async (data: {
-  name: string;
-  description: string;
-  department_type: "calling" | "non_calling";
-  capacity: number;
-}) => {
-  try {
-    const { error } = await supabase.from("departments").insert([
-      {
-        name: data.name,
-        description: data.description,
-        department_type: data.department_type,
-        capacity: data.capacity,
-        current_strength: 0,
-        is_active: true,
-      },
-    ]);
+    name: string;
+    description: string;
+    department_type: "calling" | "non_calling";
+    capacity: number;
+  }) => {
+    try {
+      const { error } = await supabase.from("departments").insert([
+        {
+          name: data.name,
+          description: data.description,
+          department_type: data.department_type,
+          capacity: data.capacity,
+          current_strength: 0,
+          is_active: true,
+        },
+      ]);
 
-    if (error) throw error;
+      if (error) throw error;
 
-    // success
-    await Swal.fire({
-      title: "Success!",
-      text: "Department created successfully",
-      icon: "success",
-      confirmButtonColor: "#10b981",
-    });
+      // success
+      await Swal.fire({
+        title: "Success!",
+        text: "Department created successfully",
+        icon: "success",
+        confirmButtonColor: "#10b981",
+      });
 
-    setShowAddModal(false);
+      setShowAddModal(false);
 
-    // refresh list
-    fetchDepartments();
+      // refresh list
+      fetchDepartments();
 
-  } catch (err: unknown) {
-    console.error(err);
-    Swal.fire({
-      title: "Error",
-      text: (err as Error).message || "An unknown error occurred",
-      icon: "error",
-    });
-  }
-};
+    } catch (err: unknown) {
+      console.error(err);
+      Swal.fire({
+        title: "Error",
+        text: (err as Error).message || "An unknown error occurred",
+        icon: "error",
+      });
+    }
+  };
 
   // =========================
   // DELETE
@@ -279,9 +279,8 @@ const handleUpdateDepartment = async (id: string, data: {
                     {/* HEADER */}
                     <div className="flex justify-between items-start mb-4">
                       <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shadow-sm ${
-                          dept.department_type === 'calling' ? 'bg-primary/20 text-primary' : 'bg-success/20 text-success'
-                        }`}>
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shadow-sm ${dept.department_type === 'calling' ? 'bg-primary/20 text-primary' : 'bg-success/20 text-success'
+                          }`}>
                           <i className={`fas ${dept.department_type === 'calling' ? 'fa-phone-alt' : 'fa-briefcase'} text-lg`}></i>
                         </div>
                         <div>
@@ -295,11 +294,10 @@ const handleUpdateDepartment = async (id: string, data: {
                       </div>
 
                       <span
-                        className={`px-2 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full ${
-                          dept.is_active
+                        className={`px-2 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full ${dept.is_active
                             ? "bg-success/10 text-success"
                             : "bg-error/10 text-error"
-                        }`}
+                          }`}
                       >
                         {dept.is_active ? "active" : "inactive"}
                       </span>
@@ -325,7 +323,7 @@ const handleUpdateDepartment = async (id: string, data: {
 
                     {/* ACTIONS */}
                     <div className="flex gap-2">
-                      <button 
+                      <button
                         onClick={() => {
                           setSelectedDept(dept);
                           setShowViewMembersModal(true);
@@ -627,7 +625,7 @@ function AddMemberModal({
   const [loading, setLoading] = useState(true);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
-  
+
   // Filters
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [profileTypeFilter, setProfileTypeFilter] = useState<string>("");
@@ -643,7 +641,8 @@ function AddMemberModal({
         .eq("status", "active");
 
       if (roleFilter) {
-        query = query.eq("role", roleFilter as any);
+        // demo 
+        query = query.eq("role", roleFilter as CrmRole);
       }
       if (profileTypeFilter) {
         query = query.eq("profile_type", profileTypeFilter);
@@ -660,7 +659,7 @@ function AddMemberModal({
           .from("users")
           .select("profile_type")
           .not("profile_type", "is", null);
-        
+
         if (allTypes) {
           const uniqueTypes = Array.from(new Set(allTypes.map(u => u.profile_type).filter(Boolean))) as string[];
           setAvailableProfileTypes(uniqueTypes);
@@ -678,16 +677,16 @@ function AddMemberModal({
   }, [fetchEligibleUsers]);
 
   const handleToggleUser = (userId: string) => {
-    setSelectedUsers(prev => 
-      prev.includes(userId) 
-        ? prev.filter(id => id !== userId) 
+    setSelectedUsers(prev =>
+      prev.includes(userId)
+        ? prev.filter(id => id !== userId)
         : [...prev, userId]
     );
   };
 
   const handleAddMembers = async () => {
     if (selectedUsers.length === 0) return;
-    
+
     setSubmitting(true);
     try {
       // 1. Update users table
@@ -701,8 +700,8 @@ function AddMemberModal({
       // 2. Update departments table count
       const { error: deptError } = await supabase
         .from("departments")
-        .update({ 
-          current_strength: (department.current_strength || 0) + selectedUsers.length 
+        .update({
+          current_strength: (department.current_strength || 0) + selectedUsers.length
         })
         .eq("id", department.id);
 
@@ -784,9 +783,9 @@ function AddMemberModal({
         {/* User List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
           {loading ? (
-             <div className="flex justify-center items-center py-20">
-               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-             </div>
+            <div className="flex justify-center items-center py-20">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            </div>
           ) : users.length === 0 ? (
             <div className="text-center py-10">
               <i className="fas fa-users-slash text-neutral-300 text-3xl mb-3"></i>
@@ -796,54 +795,52 @@ function AddMemberModal({
             users.map(user => {
               const isAlreadyInThisDept = user.department === department.name;
               return (
-                <div 
-                  key={user.id} 
+                <div
+                  key={user.id}
                   onClick={() => !isAlreadyInThisDept && handleToggleUser(user.id)}
-                  className={`p-3 border rounded-lg flex items-center gap-3 transition-all ${
-                    isAlreadyInThisDept 
-                      ? "bg-neutral-50 border-neutral-100 opacity-60 cursor-not-allowed" 
-                      : selectedUsers.includes(user.id) 
-                        ? "bg-primary-50 border-primary shadow-sm cursor-pointer" 
+                  className={`p-3 border rounded-lg flex items-center gap-3 transition-all ${isAlreadyInThisDept
+                      ? "bg-neutral-50 border-neutral-100 opacity-60 cursor-not-allowed"
+                      : selectedUsers.includes(user.id)
+                        ? "bg-primary-50 border-primary shadow-sm cursor-pointer"
                         : "bg-white border-neutral-200 cursor-pointer hover:border-primary"
-                  }`}
+                    }`}
                 >
-                   <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                     isAlreadyInThisDept 
-                       ? "bg-neutral-200 border-neutral-300"
-                       : selectedUsers.includes(user.id) 
-                         ? "bg-primary border-primary" 
-                         : "border-neutral-300"
-                   }`}>
-                     {isAlreadyInThisDept ? (
-                       <i className="fas fa-link text-[8px] text-neutral-500"></i>
-                     ) : selectedUsers.includes(user.id) ? (
-                       <i className="fas fa-check text-[10px] text-white"></i>
-                     ) : null}
-                   </div>
+                  <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${isAlreadyInThisDept
+                      ? "bg-neutral-200 border-neutral-300"
+                      : selectedUsers.includes(user.id)
+                        ? "bg-primary border-primary"
+                        : "border-neutral-300"
+                    }`}>
+                    {isAlreadyInThisDept ? (
+                      <i className="fas fa-link text-[8px] text-neutral-500"></i>
+                    ) : selectedUsers.includes(user.id) ? (
+                      <i className="fas fa-check text-[10px] text-white"></i>
+                    ) : null}
+                  </div>
 
-                 <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0">
                     <div className="flex justify-between items-start">
                       <p className="font-semibold text-neutral-800 truncate">{user.name}</p>
                       <span className="text-[10px] bg-neutral-100 text-neutral-500 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">{user.role}</span>
                     </div>
                     <p className="text-xs text-neutral-500 truncate">{user.email}</p>
                     <div className="flex gap-2 mt-1">
-                       {user.profile_type && (
-                         <span className="text-[10px] text-primary bg-primary/10 px-1.5 py-0.5 rounded italic">
-                           {user.profile_type}
-                         </span>
-                       )}
-                       {isAlreadyInThisDept ? (
-                         <span className="text-[10px] text-success bg-success/10 px-1.5 py-0.5 rounded font-bold">
-                           Current Member
-                         </span>
-                       ) : user.department && (
-                         <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
-                           Dept: {user.department}
-                         </span>
-                       )}
+                      {user.profile_type && (
+                        <span className="text-[10px] text-primary bg-primary/10 px-1.5 py-0.5 rounded italic">
+                          {user.profile_type}
+                        </span>
+                      )}
+                      {isAlreadyInThisDept ? (
+                        <span className="text-[10px] text-success bg-success/10 px-1.5 py-0.5 rounded font-bold">
+                          Current Member
+                        </span>
+                      ) : user.department && (
+                        <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                          Dept: {user.department}
+                        </span>
+                      )}
                     </div>
-                 </div>
+                  </div>
                 </div>
               )
             })
@@ -1082,8 +1079,8 @@ function ViewMembersModal({
           ) : (
             <div className="grid grid-cols-1 gap-4">
               {members.map(member => (
-                <div 
-                  key={member.id} 
+                <div
+                  key={member.id}
                   onClick={() => {
                     onClose();
                     navigate(`/hrms/employees/${member.id}`);
