@@ -3416,6 +3416,7 @@ export type Database = {
         Row: {
           aadhaar_number: string | null
           address: string | null
+          agent_type: string | null
           bank_account_number: string | null
           bank_ifsc: string | null
           biometric_id: string | null
@@ -3479,6 +3480,7 @@ export type Database = {
         Insert: {
           aadhaar_number?: string | null
           address?: string | null
+          agent_type?: string | null
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
@@ -3544,6 +3546,7 @@ export type Database = {
         Update: {
           aadhaar_number?: string | null
           address?: string | null
+          agent_type?: string | null
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
