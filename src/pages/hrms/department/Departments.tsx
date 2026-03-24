@@ -633,7 +633,7 @@ function AddMemberModal({
       // Fetch all active users to show "full crm member" list
       let query = supabase
         .from("users")
-        .select("id, name, email, role, profile_type, department, status")
+        .select("*")
         .eq("status", "active");
 
       if (roleFilter) {
@@ -646,7 +646,7 @@ function AddMemberModal({
       const { data, error } = await query.order("name");
 
       if (error) throw error;
-      setUsers(data || []);
+      setUsers((data as any) || []);
 
       // If we don't have available profile types yet, fetch all for filter
       if (availableProfileTypes.length === 0) {
@@ -1027,13 +1027,13 @@ function ViewMembersModal({
       try {
         const { data, error } = await supabase
           .from("users")
-          .select("id, name, email, role, profile_type, department")
+          .select("*")
           .eq("department", department.name)
           .eq("status", "active")
           .order("name");
 
         if (error) throw error;
-        setMembers(data || []);
+        setMembers((data as any) || []);
       } catch (err) {
         console.error("Error fetching members:", err);
       } finally {

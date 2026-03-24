@@ -690,12 +690,12 @@ export default function Employees() {
                                 >
                                   {employee.department || employee.role || 'N/A'}
                                 </span>
-                                {employee.designation && (
+                                {(employee.designation || employee.profile_type) && (
                                   <span
                                     className="text-xs text-neutral-500 truncate cursor-help"
-                                    title={employee.designation}
+                                    title={employee.designation || employee.profile_type || ''}
                                   >
-                                    {employee.designation}
+                                    {employee.designation || employee.profile_type}
                                   </span>
                                 )}
                               </div>

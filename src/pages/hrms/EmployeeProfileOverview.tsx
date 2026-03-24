@@ -126,11 +126,11 @@ export default function EmployeeProfileOverview({
                   color="info"
                 />
               )}
-              {employeeData?.designation && (
+              {(employeeData?.designation || employee.profile_type) && (
                 <InfoCard
                   icon="fa-user-tie"
                   label="Designation"
-                  value={employeeData.designation}
+                  value={employeeData?.designation || employee.profile_type || ''}
                   color="warning"
                 />
               )}

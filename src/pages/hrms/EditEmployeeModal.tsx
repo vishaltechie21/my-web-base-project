@@ -34,7 +34,7 @@ export default function EditEmployeeModal({
         phone: employee.phone || '',
         employee_id: employeeData?.employee_id || '',
         department: employeeData?.department || '',
-        designation: employeeData?.designation || '',
+        designation: employeeData?.designation || employee.profile_type || '',
         salary: employeeData?.salary || 0,
         date_of_joining: employeeData?.date_of_joining || '',
         date_of_birth: employeeData?.date_of_birth || '',
@@ -173,6 +173,7 @@ export default function EditEmployeeModal({
             // Sanitize payload to handle empty dates
             const payload = {
                 ...formData,
+                profile_type: formData.designation,
                 date_of_birth: formData.date_of_birth || null,
                 date_of_joining: formData.date_of_joining || null,
                 salary: formData.salary ? Number(formData.salary) : null
