@@ -120,7 +120,7 @@ export default function CreateOnboarding() {
         // Load Departments
         const { data: deptsData } = await supabase
           .from('departments')
-          .select('name')
+          .select('id, name, is_active')
           .order('name')
         setDepartments(deptsData || [])
         } else {
