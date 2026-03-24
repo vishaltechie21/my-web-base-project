@@ -686,16 +686,16 @@ export default function Employees() {
                               <div className="flex flex-col gap-1 max-w-[200px]">
                                 <span
                                   className="text-sm font-medium text-neutral-900 capitalize truncate cursor-help"
-                                  title={employee.department || employee.role || 'N/A'}
+                                  title={employee.department || (employee.role === 'hr' ? 'Hr Head' : employee.role) || 'N/A'}
                                 >
-                                  {employee.department || employee.role || 'N/A'}
+                                  {employee.department || (employee.role === 'hr' ? 'Hr Head' : (employee.role === 'other' ? (employee.profile_type || employee.designation || 'Other') : employee.role)) || 'N/A'}
                                 </span>
-                                {employee.designation && (
+                                {(employee.designation || employee.profile_type) && (employee.department || employee.role !== 'other') && (
                                   <span
                                     className="text-xs text-neutral-500 truncate cursor-help"
-                                    title={employee.designation}
+                                    title={employee.designation || employee.profile_type || ''}
                                   >
-                                    {employee.designation}
+                                    {employee.designation || employee.profile_type}
                                   </span>
                                 )}
                               </div>

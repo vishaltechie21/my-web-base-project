@@ -1,9 +1,9 @@
-import { NavLink } from 'react-router-dom'
-import { useState, type MouseEvent } from 'react'
-import { useProfile } from '../../hooks/useProfile'
-import { hasPermissionSync } from '../../utils/permissions'
+import { NavLink } from "react-router-dom";
+import { useState, type MouseEvent } from "react";
+import { useProfile } from "../../hooks/useProfile";
+import { hasPermissionSync } from "../../utils/permissions";
 
-type DisabledAttemptHandler = () => void
+type DisabledAttemptHandler = () => void;
 
 function NavItem({
   to,
@@ -13,26 +13,26 @@ function NavItem({
   collapsed,
   end,
   disabled = false,
-  onDisabledAttempt
+  onDisabledAttempt,
 }: {
-  to: string
-  icon: React.ReactNode
-  label: string
-  onClick?: () => void
-  collapsed?: boolean
-  end?: boolean
-  disabled?: boolean
-  onDisabledAttempt?: DisabledAttemptHandler
+  to: string;
+  icon: React.ReactNode;
+  label: string;
+  onClick?: () => void;
+  collapsed?: boolean;
+  end?: boolean;
+  disabled?: boolean;
+  onDisabledAttempt?: DisabledAttemptHandler;
 }) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (disabled) {
-      event.preventDefault()
-      event.stopPropagation()
-      onDisabledAttempt?.()
-      return
+      event.preventDefault();
+      event.stopPropagation();
+      onDisabledAttempt?.();
+      return;
     }
-    onClick?.()
-  }
+    onClick?.();
+  };
 
   return (
     <NavLink
@@ -41,18 +41,24 @@ function NavItem({
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${isActive
-          ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
-          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary'
+        `flex items-center ${collapsed ? "h-12 justify-center px-0" : "px-4"} ${collapsed ? "gap-0" : "gap-3"} rounded-xl border py-3 text-sm transition-all duration-200 ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${
+          isActive
+            ? "border-primary/30 bg-primary/10 text-primary shadow-sm"
+            : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary"
         }`
       }
       title={label}
       aria-disabled={disabled}
     >
-      <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-neutral-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
+      <span
+        className={`text-lg transition-colors duration-200 ${collapsed ? "text-primary" : "text-neutral-500 group-hover:text-primary"}`}
+        aria-hidden
+      >
+        {icon}
+      </span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
-  )
+  );
 }
 
 function SectionHeader({
@@ -62,96 +68,142 @@ function SectionHeader({
   onClick,
   collapsed,
   disabled = false,
-  onDisabledAttempt
+  onDisabledAttempt,
 }: {
-  title: string
-  icon: React.ReactNode
-  isOpen: boolean
-  onClick: () => void
-  collapsed: boolean
-  disabled?: boolean
-  onDisabledAttempt?: DisabledAttemptHandler
+  title: string;
+  icon: React.ReactNode;
+  isOpen: boolean;
+  onClick: () => void;
+  collapsed: boolean;
+  disabled?: boolean;
+  onDisabledAttempt?: DisabledAttemptHandler;
 }) {
   const handleClick = () => {
     if (disabled) {
-      onDisabledAttempt?.()
-      return
+      onDisabledAttempt?.();
+      return;
     }
-    onClick()
-  }
+    onClick();
+  };
 
   return (
     <button
       type="button"
-      className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/20'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      className={`flex w-full items-center ${collapsed ? "justify-center h-12" : "justify-between"} rounded-xl border border-neutral-200 bg-white ${collapsed ? "px-0" : "px-4"} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-neutral-50 hover:border-primary/20"} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
       onClick={handleClick}
       aria-expanded={isOpen}
       aria-disabled={disabled}
       tabIndex={disabled ? -1 : undefined}
       title={title}
     >
-      <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-        <span className="text-neutral-500 text-lg" aria-hidden>{icon}</span>
+      <span
+        className={`flex items-center ${collapsed ? "justify-center" : ""} ${collapsed ? "gap-0" : "gap-3"}`}
+      >
+        <span className="text-neutral-500 text-lg" aria-hidden>
+          {icon}
+        </span>
         {!collapsed && <span className="font-medium">{title}</span>}
       </span>
       {!collapsed && (
         <span className="text-neutral-500" aria-hidden>
-          <i className={`fas ${isOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+          <i
+            className={`fas ${isOpen ? "fa-chevron-down" : "fa-chevron-right"} transition-transform duration-200`}
+          ></i>
         </span>
       )}
     </button>
-  )
+  );
 }
 
-export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
-  const { data: profile } = useProfile()
-  const [attendanceOpen, setAttendanceOpen] = useState(false)
-  const [integrationsOpen, setIntegrationsOpen] = useState(false)
-  const [hrAdminOpen, setHrAdminOpen] = useState(false)
-  const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false)
-  const [boardingOpen, setBoardingOpen] = useState(false)
-  const [documentsOpen, setDocumentsOpen] = useState(false)
+export default function HRMSSidebarNav({
+  onNavigate,
+  collapsed = false,
+}: {
+  onNavigate?: () => void;
+  collapsed?: boolean;
+}) {
+  const { data: profile } = useProfile();
+  const [attendanceOpen, setAttendanceOpen] = useState(false);
+  const [integrationsOpen, setIntegrationsOpen] = useState(false);
+  const [hrAdminOpen, setHrAdminOpen] = useState(false);
+  const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false);
+  const [boardingOpen, setBoardingOpen] = useState(false);
+  const [documentsOpen, setDocumentsOpen] = useState(false);
+  const [departmentOpen, setDepartmentOpen] = useState(false);
 
-  const isAdministrator = profile?.role === 'administrator'
-  const isOrganization = profile?.role === 'organization'
-  const isHr = profile?.role === 'hr'
-  const isManager = profile?.role === 'manager'
-  const isAgent = profile?.role === 'agent'
-  const isOther = profile?.role === 'other'
-  const orgPermissions = profile?.permissions ?? undefined
+  const isAdministrator = profile?.role === "administrator";
+  const isOrganization = profile?.role === "organization";
+  const isHr = profile?.role === "hr";
+  const isManager = profile?.role === "manager";
+  const isAgent = profile?.role === "agent";
+  const isOther = profile?.role === "other";
+  const orgPermissions = profile?.permissions ?? undefined;
 
   // Permission checks for each sidebar item
   // Administrator has all permissions, others need explicit permissions
-  const canViewEmployees = isAdministrator || hasPermissionSync(profile, 'view_employees', orgPermissions) || hasPermissionSync(profile, 'create_employees', orgPermissions)
-  const canManageAttendance = isAdministrator || hasPermissionSync(profile, 'manage_attendance', orgPermissions)
-  const canApproveLeaves = isAdministrator || hasPermissionSync(profile, 'approve_leaves', orgPermissions)
-  const canManagePerformance = isAdministrator || hasPermissionSync(profile, 'manage_performance', orgPermissions)
-  const canManageDocuments = isAdministrator || hasPermissionSync(profile, 'manage_documents', orgPermissions)
-  const canManageHrTasks = isAdministrator || hasPermissionSync(profile, 'manage_hr_tasks', orgPermissions)
-  const canManageOnboarding = isAdministrator || hasPermissionSync(profile, 'manage_onboarding', orgPermissions)
-  const canManageOffboarding = isAdministrator || hasPermissionSync(profile, 'manage_offboarding', orgPermissions)
-  const canConfigurePayroll = isAdministrator || hasPermissionSync(profile, 'configure_payroll', orgPermissions)
-  const canConfigureBiometric = isAdministrator || hasPermissionSync(profile, 'configure_biometric', orgPermissions)
+  const canViewEmployees =
+    isAdministrator ||
+    hasPermissionSync(profile, "view_employees", orgPermissions) ||
+    hasPermissionSync(profile, "create_employees", orgPermissions);
+  const canManageAttendance =
+    isAdministrator ||
+    hasPermissionSync(profile, "manage_attendance", orgPermissions);
+  const canApproveLeaves =
+    isAdministrator ||
+    hasPermissionSync(profile, "approve_leaves", orgPermissions);
+  const canManagePerformance =
+    isAdministrator ||
+    hasPermissionSync(profile, "manage_performance", orgPermissions);
+  const canManageDocuments =
+    isAdministrator ||
+    hasPermissionSync(profile, "manage_documents", orgPermissions);
+  const canManageHrTasks =
+    isAdministrator ||
+    hasPermissionSync(profile, "manage_hr_tasks", orgPermissions);
+  const canManageOnboarding =
+    isAdministrator ||
+    hasPermissionSync(profile, "manage_onboarding", orgPermissions);
+  const canManageOffboarding =
+    isAdministrator ||
+    hasPermissionSync(profile, "manage_offboarding", orgPermissions);
+  const canConfigurePayroll =
+    isAdministrator ||
+    hasPermissionSync(profile, "configure_payroll", orgPermissions);
+  const canConfigureBiometric =
+    isAdministrator ||
+    hasPermissionSync(profile, "configure_biometric", orgPermissions);
+  const canManageDepartments =
+    isAdministrator ||
+    hasPermissionSync(profile, "manage_departments", orgPermissions);
 
   // Show sections based on permissions - strict permission control
-  const showEmployees = (isAdministrator || isOrganization) && canViewEmployees
-  const showAttendance = canManageAttendance || isHr || isManager || isAgent
-  const showLeaves = canApproveLeaves || isHr || isManager || isAgent
-  const showPerformance = canManagePerformance || isHr || isManager || isAgent
-  const showDocuments = canManageDocuments || isHr || isManager || isAgent
-  const showTasks = canManageHrTasks || isHr || isManager || isAgent
-  const showBoarding = (canManageOnboarding || canManageOffboarding) && !isAgent && !isOther && !isAdministrator
-  const showPayrollIntegration = (isAdministrator || isOrganization) && canConfigurePayroll
-  const showBiometricIntegration = (isAdministrator || isOrganization) && canConfigureBiometric
-  const showIntegrationSection = showPayrollIntegration || showBiometricIntegration
-  const canAccessOnboarding = (isOrganization || isHr) && canManageOnboarding
-  const canAccessOffboarding = (isOrganization || isHr || isManager) && canManageOffboarding
+  const showEmployees = (isAdministrator || isOrganization) && canViewEmployees;
+  const showAttendance = canManageAttendance || isHr || isManager || isAgent;
+  const showLeaves = canApproveLeaves || isHr || isManager || isAgent;
+  const showPerformance = canManagePerformance || isHr || isManager || isAgent;
+  const showDocuments = canManageDocuments || isHr || isManager || isAgent;
+  const showTasks = canManageHrTasks || isHr || isManager || isAgent;
+  const showBoarding =
+    (canManageOnboarding || canManageOffboarding) &&
+    !isAgent &&
+    !isOther &&
+    !isAdministrator;
+  const showPayrollIntegration =
+    (isAdministrator || isOrganization) && canConfigurePayroll;
+  const showBiometricIntegration =
+    (isAdministrator || isOrganization) && canConfigureBiometric;
+  const showIntegrationSection =
+    showPayrollIntegration || showBiometricIntegration;
+  const canAccessOnboarding = (isOrganization || isHr) && canManageOnboarding;
+  const canAccessOffboarding =
+    (isOrganization || isHr || isManager) && canManageOffboarding;
+  const showDepartments = canManageDepartments || isHr || isOrganization;
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
       {/* HRMS Dashboard - Always visible */}
       <div>
-        <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
+        <div className={`space-y-2 ${collapsed ? "items-center" : ""}`}>
           <NavItem
             to="/hrms"
             icon={<i className="fas fa-chart-pie" aria-hidden></i>}
@@ -160,11 +212,20 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
             collapsed={collapsed}
             end={true}
           />
+          {profile?.id && (
+            <NavItem
+              to={`/hrms/employees/${profile.id}`}
+              icon={<i className="fas fa-user-circle" aria-hidden></i>}
+              label="My Profile"
+              onClick={onNavigate}
+              collapsed={collapsed}
+            />
+          )}
         </div>
       </div>
 
       {/* Trainer - Recording Link */}
-      {isOther && profile?.profile_type === 'trainer' && (
+      {isOther && profile?.profile_type === "trainer" && (
         <div>
           <NavItem
             to="/hrms/recordings"
@@ -192,7 +253,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {/* Attendance - Permission controlled */}
       {showAttendance && (
         <div>
-          {(isOrganization || isHr) ? (
+          {isOrganization || isHr ? (
             <>
               <SectionHeader
                 title="Attendance"
@@ -204,7 +265,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               {!collapsed && attendanceOpen && (
                 <div className="pl-6 space-y-2 mt-2">
                   <NavItem
-                    to={isHr ? '/hr/attendance' : '/hrms/attendance'}
+                    to={isHr ? "/hr/attendance" : "/hrms/attendance"}
                     icon={<i className="fas fa-list" aria-hidden></i>}
                     label="Attendance Records"
                     onClick={onNavigate}
@@ -264,7 +325,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {showDocuments && (
         <div>
           {/* For employees (other role), agents, and managers, show simple Documents link */}
-          {(isOther || isAgent || isManager) ? (
+          {isOther || isAgent || isManager ? (
             <NavItem
               to="/hrms/documents"
               icon={<i className="fas fa-file" aria-hidden></i>}
@@ -284,15 +345,18 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               {!collapsed && documentsOpen && (
                 <div className="pl-6 space-y-2 mt-2">
                   {/* Manage Documents - For Administrator, Organization, and HR */}
-                  {(isAdministrator || isOrganization || isHr) && canManageDocuments && (
-                    <NavItem
-                      to="/hrms/ManageDocuments"
-                      icon={<i className="fas fa-folder-open" aria-hidden></i>}
-                      label="Manage Documents"
-                      onClick={onNavigate}
-                      collapsed={collapsed}
-                    />
-                  )}
+                  {(isAdministrator || isOrganization || isHr) &&
+                    canManageDocuments && (
+                      <NavItem
+                        to="/hrms/ManageDocuments"
+                        icon={
+                          <i className="fas fa-folder-open" aria-hidden></i>
+                        }
+                        label="Manage Documents"
+                        onClick={onNavigate}
+                        collapsed={collapsed}
+                      />
+                    )}
                 </div>
               )}
             </>
@@ -509,7 +573,33 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           )}
         </div>
       )}
-    </div>
-  )
-}
 
+      {/* Department Section */}
+      {showDepartments && (
+        <div>
+          <SectionHeader
+            title="Department"
+            icon={<i className="fas fa-building"></i>}
+            isOpen={departmentOpen}
+            onClick={() => setDepartmentOpen(!departmentOpen)}
+            collapsed={collapsed}
+          />
+
+          {!collapsed && departmentOpen && (
+            <div className="pl-6 space-y-2 mt-2">
+              {/* Main Department Page */}
+              <NavItem
+                to="/hrms/department"
+                icon={<i className="fas fa-sitemap" aria-hidden></i>}
+                label="Department Management"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
