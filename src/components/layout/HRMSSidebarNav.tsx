@@ -212,6 +212,15 @@ export default function HRMSSidebarNav({
             collapsed={collapsed}
             end={true}
           />
+          {profile?.id && (
+            <NavItem
+              to={`/hrms/employees/${profile.id}`}
+              icon={<i className="fas fa-user-circle" aria-hidden></i>}
+              label="My Profile"
+              onClick={onNavigate}
+              collapsed={collapsed}
+            />
+          )}
         </div>
       </div>
 

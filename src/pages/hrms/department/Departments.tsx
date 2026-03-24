@@ -81,8 +81,7 @@ const handleUpdateDepartment = async (id: string, data: {
       // Fetch all active users with department assignments to calculate real-time strength
       const { data: users, error: usersError } = await supabase
         .from("users")
-        .select("department")
-        .eq("status", "active");
+        .select("department");
 
       if (usersError) throw usersError;
 
@@ -279,20 +278,27 @@ const handleUpdateDepartment = async (id: string, data: {
                   <div className="p-6">
                     {/* HEADER */}
                     <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="font-semibold text-neutral-800">
-                          {dept.name}
-                        </h3>
-                        <p className="text-sm text-neutral-500">
-                          {dept.description}
-                        </p>
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shadow-sm ${
+                          dept.department_type === 'calling' ? 'bg-primary/20 text-primary' : 'bg-success/20 text-success'
+                        }`}>
+                          <i className={`fas ${dept.department_type === 'calling' ? 'fa-phone-alt' : 'fa-briefcase'} text-lg`}></i>
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-neutral-800 text-lg">
+                            {dept.name}
+                          </h3>
+                          <p className="text-xs text-neutral-500 line-clamp-1">
+                            {dept.description}
+                          </p>
+                        </div>
                       </div>
 
                       <span
-                        className={`px-2 py-1 text-xs rounded-full ${
+                        className={`px-2 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full ${
                           dept.is_active
-                            ? "bg-success-light text-success"
-                            : "bg-error-light text-error"
+                            ? "bg-success/10 text-success"
+                            : "bg-error/10 text-error"
                         }`}
                       >
                         {dept.is_active ? "active" : "inactive"}
