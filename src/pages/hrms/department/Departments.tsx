@@ -643,7 +643,7 @@ function AddMemberModal({
         .eq("status", "active");
 
       if (roleFilter) {
-        query = query.eq("role", roleFilter);
+        query = query.eq("role", roleFilter as any);
       }
       if (profileTypeFilter) {
         query = query.eq("profile_type", profileTypeFilter);
