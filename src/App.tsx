@@ -38,6 +38,7 @@ import CreateSampleFilePage from './pages/leads/CreateSampleFilePage'
 import MyTeam from './pages/manager/MyTeam'
 import UnitReleaseRequests from './pages/manager/UnitReleaseRequests'
 import ProfileSettings from './pages/profile/ProfileSettings'
+import ManageInventory from './pages/manager/ManageInventory'
 import HrmsProfileSettings from './pages/hrms/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import GoogleAdsDashboard from './pages/google-ads/Dashboard'
@@ -642,6 +643,13 @@ export default function App() {
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="inventory_management">
                                 <EditProject />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/manager/manage-inventory" element={
+                            <RoleGuard allowedRoles={['manager']}>
+                              <FeatureGuard feature="inventory_management">
+                                <ManageInventory />
                               </FeatureGuard>
                             </RoleGuard>
                           } />

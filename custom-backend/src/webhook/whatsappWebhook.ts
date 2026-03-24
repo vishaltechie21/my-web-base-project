@@ -60,6 +60,14 @@ export class WhatsAppWebhook {
                                 // Handle message status updates (sent, delivered, read)
                                 console.log('📊 Received WhatsApp message status update');
                             }
+                        } else if (change.field === 'account_update') {
+                            const value = change.value;
+                            console.log(`💼 WhatsApp Account Update: ${value.event}`);
+
+                            if (value.event === 'PARTNER_ADDED') {
+                                console.log(`🤝 Partner added to WABA: ${value.waba_id}`);
+                                // We could store this WABA ID in the database for the corresponding organization
+                            }
                         }
                     }
                 }

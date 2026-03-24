@@ -3,13 +3,11 @@ import { aiCallingController } from '../controllers/aiCallingController.js';
 
 const router = express.Router();
 
-// Test endpoint to verify route is working
-router.get('/test', (req, res) => {
-  console.log('✅ [aiCalling] Test endpoint hit!');
-  res.json({ success: true, message: 'AI Calling route is working' });
+router.get('/test', (_req, res) => {
+  console.log('[aiCalling] Test endpoint hit');
+  res.json({ success: true, message: 'AI Calling route is working (CallerDesk SIP)' });
 });
 
-// Initiate AI call
 router.post('/initiate', async (req, res, next) => {
   try {
     await aiCallingController.initiateCall(req, res);
@@ -18,12 +16,17 @@ router.post('/initiate', async (req, res, next) => {
   }
 });
 
-// Get call status
 router.get('/status/:callSid', aiCallingController.getCallStatus);
+router.post('/end/:callSid', aiCallingController.endCall);
 
-// Twilio webhook endpoints
+// ---------------------------------------------------------------------------
+// VOBIZ Webhooks
+// ---------------------------------------------------------------------------
+router.post('/webhook/inbound', aiCallingController.handleInboundCall);
+router.post('/webhook/inbound/:organizationToken', aiCallingController.handleInboundCall);
+router.post('/webhook/inbound/:organizationToken/:agentId', aiCallingController.handleInboundCall);
 router.post('/webhook/outbound', aiCallingController.handleOutboundCall);
-router.post('/webhook/gather', aiCallingController.handleGather);
+router.post('/webhook', aiCallingController.handleGather);
 router.post('/webhook/status', aiCallingController.handleCallStatus);
 
 export default router;

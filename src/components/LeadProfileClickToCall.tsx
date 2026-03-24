@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-import { useAIMode } from '../hooks/useAIMode';
 import { supabase } from '../../supabase/lib/supabase';
 import Swal from 'sweetalert2';
 import { useCall } from '../hooks/useCall';
+import { AI_AGENT_TYPE, getAgentType } from '../types/user';
 
 interface LeadProfileClickToCallProps {
     leadId: string;
@@ -28,7 +28,6 @@ export default function LeadProfileClickToCall({
     disabled
 }: LeadProfileClickToCallProps) {
     const { data: user } = useProfile();
-    const { aiModeEnabled } = useAIMode();
     const { currentCall, callStatus, initiateCall } = useCall();
 
     // Derived state: Is this particular button representing the active call?
@@ -39,11 +38,43 @@ export default function LeadProfileClickToCall({
         tata: false,
         callerdesk: false
     });
+    const [assignedAgentProfileType, setAssignedAgentProfileType] = useState<string | null>(null);
+    const [assignedAiProvider, setAssignedAiProvider] = useState<'vobiz' | 'callerdesk' | null>(null);
     const [showMenu, setShowMenu] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
     const buttonRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+
+    const loadAssignedAgentType = useCallback(async () => {
+        if (!assignedAgentId) {
+            setAssignedAgentProfileType(null);
+            return null;
+        }
+
+            const { data, error } = await supabase
+                .from('users')
+                .select('agent_type, profile_type, preferences')
+                .eq('id', assignedAgentId)
+                .eq('role', 'agent')
+                .maybeSingle();
+
+        if (error) {
+            console.error('Error loading assigned agent type:', error);
+            setAssignedAgentProfileType(null);
+            setAssignedAiProvider(null);
+            return null;
+        }
+
+            const resolvedAgentType = getAgentType(data);
+            const rawProvider = String((data?.preferences as Record<string, unknown> | null)?.ai_calling_provider || '').trim().toLowerCase();
+            const resolvedProvider: 'vobiz' | 'callerdesk' | null =
+                rawProvider === 'vobiz' || rawProvider === 'callerdesk' ? rawProvider : null;
+
+            setAssignedAgentProfileType(resolvedAgentType);
+            setAssignedAiProvider(resolvedProvider);
+            return resolvedAgentType;
+        }, [assignedAgentId]);
 
     // --- PLATFORM CONFIGURATION CHECKS ---
     const checkPlatforms = useCallback(async () => {
@@ -80,13 +111,18 @@ export default function LeadProfileClickToCall({
         checkPlatforms();
     }, [checkPlatforms]);
 
+    useEffect(() => {
+        void loadAssignedAgentType();
+    }, [loadAssignedAgentType]);
+
     // --- CALL INITIATION LOGIC ---
     const handleButtonClick = async () => {
         if (effectiveCallState !== 'idle' || !phoneNumber || disabled) return;
 
         await checkPlatforms();
+        const resolvedAssignedAgentType = assignedAgentProfileType ?? await loadAssignedAgentType();
 
-        if (aiModeEnabled) {
+        if (resolvedAssignedAgentType === AI_AGENT_TYPE) {
             handleCall('ai_agent');
             return;
         }
@@ -148,7 +184,8 @@ export default function LeadProfileClickToCall({
                 phoneNumber,
                 leadName: leadName || 'Unknown Lead',
                 assignedAgentId,
-                platform
+                platform,
+                aiProvider: platform === 'ai_agent' ? (assignedAiProvider || 'vobiz') : undefined
             });
 
         } catch (err: unknown) {
