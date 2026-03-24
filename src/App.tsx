@@ -132,7 +132,7 @@ import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
 
-import Departments from './pages/hrms/department/departments'
+import Departments from './pages/hrms/department/Departments'
 
 export default function App() {
   return (
