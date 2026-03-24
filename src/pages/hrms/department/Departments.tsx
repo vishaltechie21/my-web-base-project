@@ -38,7 +38,7 @@ const handleUpdateDepartment = async (id: string, data: {
   capacity: number;
 }) => {
   try {
-    const { error } = await (supabase as any).from("departments").update(
+    const { error } = await supabase.from("departments").update(
       {
         name: data.name,
         description: data.description,
@@ -652,7 +652,7 @@ function AddMemberModal({
       const { data, error } = await query.order("name");
 
       if (error) throw error;
-      setUsers((data as any) || []);
+      setUsers((data as CrmUserProfile[]) || []);
 
       // If we don't have available profile types yet, fetch all for filter
       if (availableProfileTypes.length === 0) {
@@ -1039,7 +1039,7 @@ function ViewMembersModal({
           .order("name");
 
         if (error) throw error;
-        setMembers((data as any) || []);
+        setMembers((data as CrmUserProfile[]) || []);
       } catch (err) {
         console.error("Error fetching members:", err);
       } finally {
