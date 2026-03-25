@@ -295,8 +295,8 @@ export default function Departments() {
 
                       <span
                         className={`px-2 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full ${dept.is_active
-                            ? "bg-success/10 text-success"
-                            : "bg-error/10 text-error"
+                          ? "bg-success/10 text-success"
+                          : "bg-error/10 text-error"
                           }`}
                       >
                         {dept.is_active ? "active" : "inactive"}
@@ -641,7 +641,7 @@ function AddMemberModal({
         .eq("status", "active");
 
       if (roleFilter) {
-        // demo 
+
         query = query.eq("role", roleFilter as CrmRole);
       }
       if (profileTypeFilter) {
@@ -799,17 +799,17 @@ function AddMemberModal({
                   key={user.id}
                   onClick={() => !isAlreadyInThisDept && handleToggleUser(user.id)}
                   className={`p-3 border rounded-lg flex items-center gap-3 transition-all ${isAlreadyInThisDept
-                      ? "bg-neutral-50 border-neutral-100 opacity-60 cursor-not-allowed"
-                      : selectedUsers.includes(user.id)
-                        ? "bg-primary-50 border-primary shadow-sm cursor-pointer"
-                        : "bg-white border-neutral-200 cursor-pointer hover:border-primary"
+                    ? "bg-neutral-50 border-neutral-100 opacity-60 cursor-not-allowed"
+                    : selectedUsers.includes(user.id)
+                      ? "bg-primary-50 border-primary shadow-sm cursor-pointer"
+                      : "bg-white border-neutral-200 cursor-pointer hover:border-primary"
                     }`}
                 >
                   <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${isAlreadyInThisDept
-                      ? "bg-neutral-200 border-neutral-300"
-                      : selectedUsers.includes(user.id)
-                        ? "bg-primary border-primary"
-                        : "border-neutral-300"
+                    ? "bg-neutral-200 border-neutral-300"
+                    : selectedUsers.includes(user.id)
+                      ? "bg-primary border-primary"
+                      : "border-neutral-300"
                     }`}>
                     {isAlreadyInThisDept ? (
                       <i className="fas fa-link text-[8px] text-neutral-500"></i>
