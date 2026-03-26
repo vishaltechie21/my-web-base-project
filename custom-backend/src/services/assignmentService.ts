@@ -481,20 +481,39 @@ export class AssignmentService {
         .eq('is_active', true)
         .in('users.role', ASSIGNEE_ROLES)
         .eq('users.status', 'active');
-
-      if (error) {
-        console.error('❌ Error getting rule agents:', error);
-        return [];
+ 
+       if (error) {
+         console.error('❌ Error getting rule agents:', error);
+         return [];
+       }
+ 
+       interface RuleAgentWithUser {
+        agent_id: string;
+        assignment_order: number;
+        users: {
+          id: string;
+          name: string;
+          role: string;
+          status: string;
+          address?: string | null;
+          city?: string | null;
+          state?: string | null;
+        } | null;
       }
 
-      const agents = data?.map(item => ({
-        agent_id: item.agent_id,
-        name: (item as unknown as { users: { name: string } }).users.name,
-        assignment_order: item.assignment_order,
-        address: (item as unknown as { users: { address?: string | null } }).users.address ?? null,
-        city: (item as unknown as { users: { city?: string | null } }).users.city ?? null,
-        state: (item as unknown as { users: { state?: string | null } }).users.state ?? null
-      })) || [];
+      const agents = (data as unknown as RuleAgentWithUser[])
+        ?.filter(item => item.users !== null)
+        .map(item => {
+          const userItem = item.users;
+          return {
+            agent_id: item.agent_id,
+            name: userItem?.name || 'Unknown Agent',
+            assignment_order: item.assignment_order,
+            address: userItem?.address ?? null,
+            city: userItem?.city ?? null,
+            state: userItem?.state ?? null
+          };
+        }) || [];
 
       console.log('✅ getRuleAgents result:', {
         ruleId,
