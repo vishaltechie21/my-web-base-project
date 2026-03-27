@@ -15,6 +15,39 @@ export default function EmployeeProfileOverview({
   canChangeStatus = false,
   onChangeStatus
 }: EmployeeProfileOverviewProps) {
+  const handleDocumentPreview = (doc: HRMSDocument) => {
+    if (doc.file_path && doc.file_path.startsWith('http')) {
+      window.open(doc.file_path, '_blank')
+      return
+    }
+
+    if (doc.file_data) {
+      const dataUrl = `data:${doc.mime_type};base64,${doc.file_data}`
+      const win = window.open()
+      if (win) {
+        win.document.write(`<iframe src="${dataUrl}" frameborder="0" style="border:0; top:0px; left:0px; bottom:0px; right:0px; width:100%; height:100%;" allowfullscreen></iframe>`)
+      }
+    }
+  }
+
+  const handleDocumentDownload = (doc: HRMSDocument) => {
+    let url = ''
+    if (doc.file_path && doc.file_path.startsWith('http')) {
+      url = doc.file_path
+    } else if (doc.file_data) {
+      url = `data:${doc.mime_type};base64,${doc.file_data}`
+    }
+
+    if (url) {
+      const link = document.createElement('a')
+      link.href = url
+      link.download = doc.title || doc.file_name || 'document'
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+    }
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <div className="lg:col-span-2 space-y-4">
@@ -126,11 +159,11 @@ export default function EmployeeProfileOverview({
                   color="info"
                 />
               )}
-              {employeeData?.designation && (
+              {(employeeData?.designation || employee.profile_type) && (
                 <InfoCard
                   icon="fa-user-tie"
                   label="Designation"
-                  value={employeeData.designation}
+                  value={employeeData?.designation || employee.profile_type || ''}
                   color="warning"
                 />
               )}
@@ -290,7 +323,11 @@ export default function EmployeeProfileOverview({
             </h2>
             <div className="space-y-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
               {documents.map((doc) => (
-                <div key={doc.id} className="flex items-center justify-between p-3 bg-white rounded border border-neutral-200 hover:border-primary/50 transition-colors group">
+                <div 
+                  key={doc.id} 
+                  onClick={() => handleDocumentPreview(doc)}
+                  className="flex items-center justify-between p-3 bg-white rounded border border-neutral-200 hover:border-primary/50 transition-colors group cursor-pointer"
+                >
                   <div className="flex items-center space-x-3 overflow-hidden">
                     <div className="w-8 h-8 rounded bg-neutral-100 flex items-center justify-center flex-shrink-0 text-neutral-500">
                       <i className={`fas ${doc.mime_type?.includes('pdf') ? 'fa-file-pdf text-error' :
@@ -308,21 +345,28 @@ export default function EmployeeProfileOverview({
                     </div>
                   </div>
                   {/* Download/View action could be added here if needed, for now just a visual indicator */}
-                  <button
-                    onClick={() => {
-                      if (doc.file_data) {
-                        const dataUrl = `data:${doc.mime_type};base64,${doc.file_data}`
-                        const win = window.open()
-                        if (win) {
-                          win.document.write(`<iframe src="${dataUrl}" frameborder="0" style="border:0; top:0px; left:0px; bottom:0px; right:0px; width:100%; height:100%;" allowfullscreen></iframe>`)
-                        }
-                      }
-                    }}
-                    className="ml-2 p-2 text-neutral-400 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity"
-                    title="Preview"
-                  >
-                    <i className="fas fa-eye"></i>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDocumentPreview(doc);
+                      }}
+                      className="p-2 text-neutral-400 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                      title="Preview"
+                    >
+                      <i className="fas fa-eye"></i>
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDocumentDownload(doc);
+                      }}
+                      className="p-2 text-neutral-400 hover:text-success opacity-0 group-hover:opacity-100 transition-opacity"
+                      title="Download"
+                    >
+                      <i className="fas fa-download"></i>
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>

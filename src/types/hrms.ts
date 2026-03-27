@@ -25,6 +25,7 @@ export interface EmployeeProfile {
   hr_manager_id?: string | null
   biometric_id?: string | null
   last_attendance_sync?: string | null
+  profile_type?: string | null
 }
 
 export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'intern'

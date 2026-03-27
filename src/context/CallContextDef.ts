@@ -20,6 +20,7 @@ export interface CallContextType {
         leadName: string;
         assignedAgentId: string;
         platform: 'tata_tele' | 'callerdesk' | 'ai_agent';
+        aiProvider?: 'vobiz' | 'callerdesk';
     }) => Promise<void>;
     endCall: () => void; // Mostly for UI cleanup since actual hangup might happen elsewhere
 }

@@ -38,6 +38,7 @@ import CreateSampleFilePage from './pages/leads/CreateSampleFilePage'
 import MyTeam from './pages/manager/MyTeam'
 import UnitReleaseRequests from './pages/manager/UnitReleaseRequests'
 import ProfileSettings from './pages/profile/ProfileSettings'
+import ManageInventory from './pages/manager/ManageInventory'
 import HrmsProfileSettings from './pages/hrms/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import GoogleAdsDashboard from './pages/google-ads/Dashboard'
@@ -136,6 +137,9 @@ import PerformanceDashboard from './pages/performance/PerformanceDashboard'
 import CommunicationsTest from './pages/tools/CommunicationsTest'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
+
+
+import Departments from './pages/hrms/department/Departments'
 
 export default function App() {
   return (
@@ -674,6 +678,13 @@ export default function App() {
                             </RoleGuard>
                           } />
 
+                          <Route path="/manager/manage-inventory" element={
+                            <RoleGuard allowedRoles={['manager']}>
+                              <FeatureGuard feature="inventory_management">
+                                <ManageInventory />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
                           <Route path="/profile" element={<ProfileSettings />} />
                           <Route path="/hrms" element={
                             <FeatureGuard feature="hrms">
@@ -917,6 +928,14 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
                                 <ManageNotices />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+
+                          <Route path="/hrms/department" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
+                                <Departments/>
                               </RoleGuard>
                             </FeatureGuard>
                           } />

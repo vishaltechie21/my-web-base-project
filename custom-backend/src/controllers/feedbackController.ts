@@ -23,18 +23,35 @@ export class FeedbackController {
         .from('users')
         .select('organization_id')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
 
-      if (userError || !user) {
-        res.status(401).json({ error: 'User not found' });
+      if (userError) {
+        console.error('Database Error checking user:', userError);
+      }
+
+      let orgId = user?.organization_id;
+      const userRole = (req as AuthRequest).userRole as string;
+
+      // Fallback derivation for orgId
+      if (!orgId) {
+        if (userRole === 'organization') {
+          orgId = userId;
+        } else if (userRole === 'administrator') {
+          const headerOrgId = req.headers['x-organization-id'] as string;
+          if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
+            orgId = headerOrgId;
+          }
+        }
+      }
+
+      // If user not found and role not available from headers
+      if (!user && !userRole) {
+        res.status(401).json({ error: 'User context not found' });
         return;
       }
 
-      let orgId = user.organization_id;
-
       // If administrator, allow overriding organization_id from headers
-      const role = (req as AuthRequest).userRole as string;
-      if (role === 'administrator') {
+      if (userRole === 'administrator') {
         const headerOrgId = req.headers['x-organization-id'] as string;
         if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
           orgId = headerOrgId;
@@ -62,23 +79,33 @@ export class FeedbackController {
       // Fetch organization_id from user
       const { data: user, error: userError } = await supabase
         .from('users')
-        .select('organization_id')
+        .select('organization_id, role')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
 
-      if (userError || !user) {
-        res.status(401).json({ error: 'User not found' });
-        return;
+      if (userError) {
+        console.error('Database Error checking user list:', userError);
       }
 
-      let orgId = user.organization_id;
+      let orgId = user?.organization_id;
+      const userRole = (req as AuthRequest).userRole as string;
 
-      // If administrator, allow overriding organization_id from headers (from useHRMSOrganization)
-      if (role === 'administrator') {
-        const headerOrgId = req.headers['x-organization-id'] as string;
-        if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
-          orgId = headerOrgId;
+      // Fallback derivation
+      if (!orgId) {
+        if (userRole === 'organization') {
+          orgId = userId;
+        } else if (userRole === 'administrator') {
+          const headerOrgId = req.headers['x-organization-id'] as string;
+          if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
+            orgId = headerOrgId;
+          }
         }
+      }
+
+      // If user not found and role not available from headers
+      if (!user && !userRole) {
+        res.status(401).json({ error: 'User context not found' });
+        return;
       }
 
       const filters = {

@@ -4,7 +4,6 @@ import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Swal from 'sweetalert2'
-import { API_BASE_URL } from '../../api'
 
 type DisabledAttemptHandler = () => void
 
@@ -339,16 +338,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   }
 
   const handleLeadsClick = () => {
-    // 1. Trigger background sync for Meta leads (last 24h)
-    if (profile?.organization_id) {
-      const syncUrl = `${API_BASE_URL}/api/meta-forms/sync-all-configured/${profile.organization_id}`;
-      console.log('🔄 Triggering background Meta leads sync...');
-      fetch(syncUrl, { method: 'POST' }).catch(err => {
-        console.error('❌ Failed to trigger Meta sync:', err);
-      });
-    }
-
-    // 2. Standard navigation
     onNavigate?.();
   };
 
@@ -796,9 +785,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 )}
                 {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                   <NavItem
-                    to={getRoleBasedRoute('/projects', profile?.role)}
+                    to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                     icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                    label="Projects"
+                    label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
                     onClick={onNavigate}
                     collapsed={collapsed}
                     {...guardProps}
@@ -840,9 +829,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   )}
                   {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                     <NavItem
-                      to={getRoleBasedRoute('/projects', profile?.role)}
+                      to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                       icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                      label="Projects"
+                      label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
                       onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
                       collapsed={false}
                       {...guardProps}
@@ -1039,5 +1028,3 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     </div >
   );
 }
-
-

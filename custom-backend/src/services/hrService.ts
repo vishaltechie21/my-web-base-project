@@ -17,6 +17,39 @@ interface AttendanceFilter {
   endDate?: string;
 }
 
+interface LeaveRequest {
+  id: string;
+  user_id: string;
+  leave_type_id: string;
+  start_date: string;
+  end_date: string;
+  total_days: number;
+  reason: string;
+  status: string;
+  approved_by: string | null;
+  approved_at: string | null;
+  rejection_reason: string | null;
+  created_at: string;
+  updated_at: string;
+  leave_types: { id: string; name: string };
+  user: { id: string; name: string; email: string; role: string };
+}
+
+interface AttendanceRecord {
+  id: string;
+  user_id: string;
+  date: string;
+  check_in_time: string | null;
+  check_out_time: string | null;
+  total_work_hours: number | null;
+  status: string;
+  attendance_source: string;
+  remarks: string | null;
+  created_at: string;
+  updated_at: string;
+  user: { id: string; name: string; email: string; role: string };
+}
+
 type LeaveStatus = 'approved' | 'rejected';
 
 export class HrService {
@@ -267,13 +300,13 @@ export class HrService {
     return (data || []).map((row) => row.id);
   }
 
-  static async getLeaveRequestsForHr(hrId: string) {
+  static async getLeaveRequestsForHr(hrId: string): Promise<LeaveRequest[]> {
     const employeeIds = await this.getAssignedEmployeeIds(hrId);
     if (employeeIds.length === 0) {
       return [];
     }
 
-    const { data, error } = await supabase
+    const { data: rawData, error } = await supabase
       .from('leave_requests')
       .select(`
         id,
@@ -299,7 +332,7 @@ export class HrService {
       throw new Error(error.message || 'Failed to load leave requests');
     }
 
-    return data || [];
+    return (rawData as unknown as LeaveRequest[]) || [];
   }
 
   static async updateLeaveRequestStatus(
@@ -327,20 +360,19 @@ export class HrService {
       throw new Error('Unauthorized to update this leave request');
     }
 
-    const updatePayload: Record<string, unknown> = {
+    const updatePayload: {
+      status: LeaveStatus;
+      updated_at: string;
+      approved_by: string;
+      approved_at: string | null;
+      rejection_reason: string | null;
+    } = {
       status,
       updated_at: new Date().toISOString(),
+      approved_by: hrId,
+      approved_at: status === 'approved' ? new Date().toISOString() : null,
+      rejection_reason: status === 'rejected' ? (reason ?? 'Rejected by HR') : null,
     };
-
-    if (status === 'approved') {
-      updatePayload.approved_by = hrId;
-      updatePayload.approved_at = new Date().toISOString();
-      updatePayload.rejection_reason = null;
-    } else if (status === 'rejected') {
-      updatePayload.approved_by = hrId;
-      updatePayload.approved_at = null;
-      updatePayload.rejection_reason = reason ?? 'Rejected by HR';
-    }
 
     const { error } = await supabase
       .from('leave_requests')
@@ -352,7 +384,7 @@ export class HrService {
     }
   }
 
-  static async getAttendanceForHr(hrId: string, filters?: AttendanceFilter) {
+  static async getAttendanceForHr(hrId: string, filters?: AttendanceFilter): Promise<AttendanceRecord[]> {
     const employeeIds = await this.getAssignedEmployeeIds(hrId);
     if (employeeIds.length === 0) {
       return [];
@@ -363,7 +395,7 @@ export class HrService {
       ? new Date(filters.startDate)
       : new Date(endDate.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-    const { data, error } = await supabase
+    const { data: rawData, error } = await supabase
       .from('attendance')
       .select(`
         id,
@@ -388,7 +420,7 @@ export class HrService {
       throw new Error(error.message || 'Failed to load attendance records');
     }
 
-    return data || [];
+    return (rawData as unknown as AttendanceRecord[]) || [];
   }
 }
 
