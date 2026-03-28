@@ -955,7 +955,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       }
 
       {/* Subscription Management Section */}
-      {profile?.role === 'organization' && (
+      {/* {profile?.role === 'organization' && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('subscriptions')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Subscriptions"
@@ -982,10 +982,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             </div>
           )}
         </div>
-      )}
+      )} */}
 
       {/* System Tools Section */}
-      {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+      {/* {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('tools')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="System Tools"
@@ -998,19 +998,19 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && toolsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/tools/communications-test" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/tools/notification" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
 
           {collapsed && toolsOpen && (
             <div className="absolute left-full top-0 ml-3 w-48 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
               <div className="p-3 space-y-2">
-                <NavItem to="/tools/communications-test" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/tools/notification" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
               </div>
             </div>
           )}
         </div>
-      )}
+      )} */}
 
       {/* ERP Analytics - Always at the bottom */}
       {/* {hasFeature('analytics') && (profile?.role === 'administrator' || profile?.role === 'organization') && (

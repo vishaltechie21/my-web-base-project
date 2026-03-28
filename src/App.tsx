@@ -242,7 +242,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          <Route path="/tools/communications-test" element={
+                          <Route path="/tools/notification" element={
                             <RoleGuard allowedRoles={['administrator', 'organization', 'manager']}>
                               <CommunicationsTest />
                             </RoleGuard>
