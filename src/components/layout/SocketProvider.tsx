@@ -156,7 +156,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
           <div className="animate-in fade-in slide-in-from-top-4 pointer-events-auto flex w-full max-w-sm overflow-hidden rounded-2xl bg-white/95 shadow-2xl ring-1 ring-black/5 backdrop-blur-md border border-white/20">
             {/* Left accent bar */}
             <div className={`w-1 ${
-              data.type === 'deal_won' ? 'bg-warning' : 
+              data.type === 'deal_won' ? 'bg-success' : 
               data.type === 'lead_created' ? 'bg-success' : 
               'bg-primary'
             }`} />

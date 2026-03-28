@@ -90,6 +90,45 @@ export default function CommunicationsTest() {
     }
   };
 
+  const handleSendDealWonNotification = async () => {
+    if (!profile?.id) return;
+
+    try {
+      void Swal.fire({
+        title: 'Sending Deal Won...',
+        text: 'Simulating a Closed Won deal notification',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        }
+      });
+
+      // Import notifyDealWon dynamically or ensure it's imported at top
+      // For simplicity in this test, we'll use the service directly with the type
+      await NotificationService.createNotification({
+        user_id: profile.id,
+        title: 'Deal Won! 🎉',
+        body: `Congratulations! Deal for "Test Lead" has been CLOSED WON!`,
+        type: 'deal_won',
+        priority: 'urgent',
+        channels: ['in_app', 'push', 'email'],
+        metadata: {
+          lead_name: 'Test Lead',
+          final_value: 1000000,
+          timestamp: new Date().toISOString()
+        }
+      });
+      
+      void Swal.fire({
+        icon: 'success',
+        title: 'Deal Won Alert Sent',
+        text: 'A real-time toast should appear now.',
+      });
+    } catch {
+      void Swal.fire('Error', 'Failed to create deal won notification', 'error');
+    }
+  };
+
   const handleSendSystemNotification = async () => {
     if (!profile?.id) return;
 
@@ -103,12 +142,23 @@ export default function CommunicationsTest() {
         }
       });
 
-      const notification = await NotificationService.createTestNotification(profile.id);
+      await NotificationService.createNotification({
+        user_id: profile.id,
+        title: 'Real-time System Alert',
+        body: 'This is a test notification to verify socket and browser push connectivity.',
+        type: 'system_alert',
+        priority: 'high',
+        channels: ['in_app', 'push', 'email'],
+        metadata: {
+          test: true,
+          timestamp: new Date().toISOString()
+        }
+      });
       
       void Swal.fire({
         icon: 'success',
-        title: 'Notification Created',
-        text: `Success! ID: ${notification.id}. The system will now process this via the notification webhook.`,
+        title: 'Notification Sent',
+        text: 'Check your screen for any toast notifications.',
       });
     } catch {
       void Swal.fire('Error', 'Failed to create system notification', 'error');
@@ -181,22 +231,31 @@ export default function CommunicationsTest() {
                   placeholder="Enter notification message"
                 />
               </div>
-              <div className="flex gap-4">
+              <div className="flex flex-col gap-4">
                 <button
                   onClick={handleSendBrowserNotification}
                   disabled={notificationPermission !== 'granted'}
-                  className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium flex items-center justify-center gap-2"
+                  className="w-full px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-all font-medium flex items-center justify-center gap-2"
                 >
                   <i className="fas fa-paper-plane"></i>
                   Send Browser Push
                 </button>
-                <button
-                   onClick={handleSendSystemNotification}
-                   className="flex-1 px-4 py-2 border border-primary text-primary rounded-lg hover:bg-primary/10 transition-all font-medium flex items-center justify-center gap-2"
-                >
-                  <i className="fas fa-server"></i>
-                  Test System Webhook
-                </button>
+                <div className="grid grid-cols-2 gap-4">
+                  <button
+                    onClick={handleSendDealWonNotification}
+                    className="px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-all font-medium flex items-center justify-center gap-2"
+                  >
+                    <i className="fas fa-trophy"></i>
+                    Test Deal Won Alert
+                  </button>
+                  <button
+                    onClick={handleSendSystemNotification}
+                    className="px-4 py-2 border border-primary text-primary rounded-lg hover:bg-primary/10 transition-all font-medium flex items-center justify-center gap-2"
+                  >
+                    <i className="fas fa-server"></i>
+                    Test System Alert
+                  </button>
+                </div>
               </div>
               <p className="text-xs text-neutral-500 italic mt-2">
                 Note: Webhook test will create a notification in the database, which triggers both email and browser push if the backend processor is running.

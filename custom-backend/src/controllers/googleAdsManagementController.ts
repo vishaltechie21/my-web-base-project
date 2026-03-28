@@ -3,6 +3,7 @@ import { supabase } from '../config/database.js';
 import { GoogleAdsAPI } from '../services/googleAdsService.js';
 import { LeadTransformer } from '../utils/leadUtils.js';
 import { notifyNewLeadToOrganization } from '../services/notificationService.js';
+import { GoogleAdsLead } from '../types/googleAds.js';
 
 
 type Json =
@@ -845,7 +846,7 @@ export class GoogleAdsManagementController {
   }
 
   // Save leads to database
-  static async saveLeads(userId: string, leads: any[]): Promise<number> {
+  static async saveLeads(userId: string, leads: GoogleAdsLead[]): Promise<number> {
     if (!leads || leads.length === 0) return 0;
 
     let syncedCount = 0;
