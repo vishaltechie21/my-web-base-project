@@ -2981,8 +2981,8 @@ export default function Leads() {
                                 </span>
                               </td>
                               <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px] max-w-[300px]">
-                                <div className="whitespace-normal break-words">
-                                  {row.description ?? '-'}
+                                <div className="w-full truncate" title={row.description ?? '-'}>
+                                  {row.description ? truncateText(row.description, 140) : '-'}
                                 </div>
                               </td>
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
