@@ -30,8 +30,7 @@ import LeadManagement from './pages/lead-management/LeadManagement'
 import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
 import './App.css'
-import 'react-toastify/dist/ReactToastify.css'
-import { ToastContainer } from 'react-toastify'
+import { Toaster } from 'sonner'
 import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
 import CreateSampleFilePage from './pages/leads/CreateSampleFilePage'
@@ -145,9 +144,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
-        <SocketProvider>
-          <CallProvider>
-            <AuthProvider>
+        <AuthProvider>
+          <SocketProvider>
+            <CallProvider>
               <PermissionProvider>
                 <FeatureProvider>
                   <FormProvider>
@@ -1532,21 +1531,10 @@ export default function App() {
                   </FormProvider>
                 </FeatureProvider>
               </PermissionProvider>
-            </AuthProvider>
-            <ToastContainer
-              position="top-right"
-              autoClose={3000}
-              hideProgressBar={false}
-              newestOnTop
-              closeOnClick
-              rtl={false}
-              pauseOnFocusLoss
-              draggable
-              pauseOnHover
-              theme="colored"
-            />
-          </CallProvider>
-        </SocketProvider>
+              <Toaster position="top-right" richColors closeButton expand={false} offset={80} />
+            </CallProvider>
+          </SocketProvider>
+        </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>
   )

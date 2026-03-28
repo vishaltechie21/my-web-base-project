@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { metaSocket } from '../../lib/socket'
 import { useProfile } from '../../hooks/useProfile'
+import { toast } from 'sonner'
+
 import { SocketContext, type SocketContextType } from './SocketContextDef'
 
 interface SocketProviderProps {
@@ -12,8 +14,9 @@ export function SocketProvider({ children }: SocketProviderProps) {
   const { data: profile } = useProfile();
 
   useEffect(() => {
-    // Connect to Socket.IO
-    const socketInstance = metaSocket.connect();
+    // Connect to Socket.IO with user ID for targeted notifications
+    const socketInstance = metaSocket.connect(profile?.id);
+
 
     if (socketInstance) {
       // Listen for connection events
@@ -124,6 +127,89 @@ export function SocketProvider({ children }: SocketProviderProps) {
           detail: data
         }));
       });
+
+      // Listen for real-time notifications for UI Toasts
+      socketInstance.on('notification', (data: {
+        id: string;
+        title: string;
+        body: string;
+        type: string;
+      }) => {
+        console.log('🔔 [Socket] Received notification event:', data);
+        
+        // Helper for icons based on notification type
+        const getNotificationIcon = (type: string) => {
+          switch (type) {
+            case 'lead_assigned': return <i className="fas fa-user-plus text-primary"></i>;
+            case 'lead_created': return <i className="fas fa-magic text-success"></i>;
+            case 'deal_created': return <i className="fas fa-handshake text-info"></i>;
+            case 'deal_won': return <i className="fas fa-trophy text-warning"></i>;
+            case 'unit_booked': return <i className="fas fa-key text-success"></i>;
+            case 'unit_registered': return <i className="fas fa-file-signature text-primary"></i>;
+            case 'quotation_expired': return <i className="fas fa-clock text-error"></i>;
+            default: return <i className="fas fa-bell text-neutral-500"></i>;
+          }
+        };
+
+        // Show ultra-premium sonner toast
+        toast.custom(() => (
+          <div className="animate-in fade-in slide-in-from-top-4 pointer-events-auto flex w-full max-w-sm overflow-hidden rounded-2xl bg-white/95 shadow-2xl ring-1 ring-black/5 backdrop-blur-md border border-white/20">
+            {/* Left accent bar */}
+            <div className={`w-1 ${
+              data.type === 'deal_won' ? 'bg-warning' : 
+              data.type === 'lead_created' ? 'bg-success' : 
+              'bg-primary'
+            }`} />
+            
+            <div className="flex flex-1 items-center p-4">
+              <div className="flex-shrink-0">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-50 border border-neutral-100 shadow-sm text-xl">
+                  {getNotificationIcon(data.type)}
+                </div>
+              </div>
+              <div className="ml-4 flex-1">
+                <h3 className="text-sm font-bold text-neutral-900 leading-tight">
+                  {data.title}
+                </h3>
+                <p className="mt-1 text-sm text-neutral-600 line-clamp-2 leading-relaxed">
+                  {data.body}
+                </p>
+              </div>
+              <div className="ml-4 flex-shrink-0">
+                <button
+                  onClick={() => toast.dismiss(data.id)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-all duration-200"
+                >
+                  <i className="fas fa-times"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        ), {
+          duration: 6000,
+          id: data.id,
+        });
+
+        // Also show browser push notification if permission is granted
+        if ('Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification(data.title, {
+              body: data.body,
+              icon: '/logo.png',
+              tag: `notification-${data.id}`, // Deduplicate
+              requireInteraction: false
+            });
+          } catch (err) {
+            console.error('Failed to show browser notification:', err);
+          }
+        }
+
+        // Dispatch custom event for notification center or other components
+        window.dispatchEvent(new CustomEvent('newNotification', {
+          detail: data
+        }));
+      });
+
     }
 
     // Cleanup on unmount
@@ -136,7 +222,9 @@ export function SocketProvider({ children }: SocketProviderProps) {
         socketInstance.off('call-completed');
         socketInstance.off('call-status-update');
         socketInstance.off('inventory-updated');
+        socketInstance.off('notification');
       }
+
     };
   }, [profile]);
 

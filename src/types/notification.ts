@@ -19,7 +19,12 @@ export type NotificationType =
   | 'attendance_missing'
   | 'onboarding_task_due'
   | 'offboarding_task_due'
-  | 'onboarding';
+  | 'onboarding'
+  | 'deal_created'
+  | 'deal_won'
+  | 'unit_booked'
+  | 'unit_registered';
+
 
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
 

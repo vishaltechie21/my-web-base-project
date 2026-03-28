@@ -1752,6 +1752,12 @@ export default function MyOrganization() {
                                   </p>
                                 ) : null;
                               })()}
+                              {agent.department && (
+                                <p className="text-xs text-neutral-400 truncate" title={`Department: ${agent.department}`}>
+                                  <i className="fas fa-building mr-1"></i>
+                                  {agent.department}
+                                </p>
+                              )}
                             </div>
                           </div>
                           <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'

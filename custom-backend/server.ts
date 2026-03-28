@@ -68,6 +68,8 @@ import propertiesRoutes from './src/routes/properties.js';
 import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
 import paymentRoutes from './src/routes/payments.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
+import { NotificationSocketService } from './src/services/notificationSocketService.js';
+
 
 
 
@@ -103,6 +105,22 @@ const io = new SocketIOServer(server, {
   pingInterval: 25000,       // 25 seconds
   transports: ['websocket', 'polling'], // Fallback to polling if websocket fails
   allowEIO3: true           // Backward compatibility
+});
+
+// Configure Socket.IO rooms for targeted notifications
+io.on('connection', (socket: Socket) => {
+  const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+  
+  if (userId && typeof userId === 'string') {
+    socket.join(`user:${userId}`);
+    console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
+  }
+
+  socket.on('disconnect', () => {
+    if (userId) {
+      socket.leave(`user:${userId}`);
+    }
+  });
 });
 
 // Middleware
@@ -749,6 +767,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize TataTeleService with Socket.IO for real-time call events
   TataTeleService.setSocketIO(io);
   CallerDeskService.setSocketIO(io);
+  NotificationSocketService.setSocketIO(io);
 
   // Initialize SIP service for AI calling
   if (sipService.isConfigured()) {

@@ -3,6 +3,7 @@ import { supabase } from '../config/database.js';
 import { MetaConfigService, MetaWebhookConfig } from './metaConfigService.js';
 import { DuplicateLeadService, type LeadData } from './duplicateLeadService.js';
 import { getMetaLeadsSinceTimestamp, isLeadWithinLookback, META_LEADS_LOOKBACK_HOURS } from '../utils/metaLeadWindow.js';
+import { notifyNewLeadToOrganization } from './notificationService.js';
 
 export class FacebookLeadsService {
   private baseUrl: string = 'https://graph.facebook.com/v24.0';
@@ -429,6 +430,19 @@ export class FacebookLeadsService {
       if (error) {
         console.error('❌ Error saving lead:', error);
         return false;
+      }
+
+      // Notify stakeholders about the new lead
+      if (data) {
+        await notifyNewLeadToOrganization({
+          leadId: data.id,
+          leadName: data.full_name || 'New Lead',
+          leadSource: data.lead_source || 'Meta Ads',
+          organizationId: data.organization_id,
+          leadEmail: data.email,
+          leadPhone: data.phone,
+          createdByUserName: 'Meta Ads System'
+        });
       }
 
       // Post-insert verification: Check if assigned_to was saved correctly

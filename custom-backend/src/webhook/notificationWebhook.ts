@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { sendFCMNotification } from '../config/firebase.js';
 import { emailService } from '../services/emailService.js';
+import { NotificationSocketService } from '../services/notificationSocketService.js';
+
 
 export interface NotificationWebhookPayload {
   id: number;
@@ -46,7 +48,17 @@ export const handleNotificationWebhook = async (req: Request, res: Response) => 
       await processSMSNotification(payload);
     }
 
-    console.log(`Notification ${payload.id} processed successfully`);
+    // AFTER processing all channels (push, email, etc.), 
+    // also EMIT a real-time socket event for the UI Toast
+    NotificationSocketService.emitNotification(payload.user_id, {
+      id: payload.id.toString(),
+      title: payload.title,
+      body: payload.body,
+      type: payload.type,
+      metadata: payload.metadata
+    });
+
+    console.log(`Notification ${payload.id} processed successfully and emitted to socket`);
     return res.status(200).json({ 
       success: true, 
       message: 'Notification processed successfully',
