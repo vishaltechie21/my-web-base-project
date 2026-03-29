@@ -15,7 +15,7 @@
     "android": {
       "package": "com.maxpine.crm",
       "adaptiveIcon": {
-        "backgroundColor": "#10b981",
+        "backgroundColor": "#057642",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "edgeToEdgeEnabled": true,
@@ -31,7 +31,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#10b981",
+          "backgroundColor": "#057642",
           "dark": {
             "backgroundColor": "#000000"
           }
@@ -39,7 +39,6 @@
       ]
     ],
     "experiments": {
-      "typedRoutes": true,
       "reactCompiler": true
     }
   }

@@ -46,9 +46,9 @@ function StatCard({ title, value, icon, isDate = false }: {
   isDate?: boolean
 }) {
   return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
+    <div className="bg-white/95 p-6 rounded-2xl shadow-[0_12px_32px_rgba(5,118,66,0.12)] cursor-pointer hover:shadow-[0_18px_40px_rgba(5,118,66,0.16)] transition-all duration-200">
       <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
+        <div className="w-12 h-12 bg-primary/10 rounded-2xl flex items-center justify-center mr-4">
           <i className={`${icon} text-xl text-primary`}></i>
         </div>
         <div>
@@ -1456,7 +1456,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
       {showZohoFilters && (
         <div
 
-          className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative"
+          className="w-80 flex-shrink-0 overflow-hidden shadow-[0_16px_36px_rgba(15,23,42,0.10)] rounded-2xl mr-5 transition-all duration-300 relative"
 
         >
           <ZohoStyleFilterPanel
@@ -1478,18 +1478,18 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
         <div className="mx-auto w-full max-w-7xl">
           {/* Header Section */}
           <div className="mb-8">
-            <div className="flex items-center mb-4">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <div className="mb-4 flex items-center rounded-2xl bg-[linear-gradient(135deg,rgba(5,118,66,0.08),rgba(255,255,255,0.92)_36%,rgba(238,253,246,0.9))] px-6 py-5 shadow-[0_14px_34px_rgba(15,23,42,0.08)]">
+              <div className="w-12 h-12 bg-primary rounded-2xl flex items-center justify-center mr-4 shadow-[0_10px_24px_rgba(5,118,66,0.28)]">
                 <i className="fas fa-building text-white text-xl"></i>
               </div>
               <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2 whitespace-nowrap">{organization.name}</h1>
-                <p className="text-neutral-600 text-lg">
+                <h1 className="text-[2.15rem] leading-tight font-black tracking-tight text-neutral-900 mb-1 whitespace-nowrap">{organization.name}</h1>
+                <p className="text-neutral-600 text-base leading-6">
                   Welcome back , <span className="font-medium">{organization.name}</span> - Organization
                 </p>
               </div>
               <div className="flex items-center justify-end w-full ml-10 gap-4">
-                <h2 className="text-lg font-semibold text-neutral-800">
+                <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-neutral-600">
                   {!showAgents
                     ? `Managers (${managers.length})`
                     : selectedManager
@@ -1506,7 +1506,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                         placeholder={!showAgents ? 'Search managers by name, email, phone...' : 'Search agents by name, email, phone...'}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full min-w-0 pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                        className="w-full min-w-0 pl-10 pr-4 py-2.5 bg-white rounded-xl focus:outline-none focus:ring-0 text-sm text-neutral-700 placeholder:text-neutral-400 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.06)]"
                       />
                     </div>
                   </div>
@@ -1514,12 +1514,12 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                   <button
                     data-filter-toggle="true"
                     onClick={() => setShowZohoFilters(!showZohoFilters)}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-xl transition-all duration-200 bg-primary text-white hover:bg-primary-dark focus:outline-none relative shadow-sm"
                   >
-                    <i className="fas fa-filter mr-2 text-primary"></i>
+                    <i className="fas fa-filter mr-2 text-white"></i>
                     {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
                     {activeZohoFiltersCount > 0 && (
-                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      <span className="ml-2 bg-white text-primary text-xs px-2 py-1 rounded-full font-bold">
                         {activeZohoFiltersCount}
                       </span>
                     )}
@@ -1573,14 +1573,14 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
           {!showAgents && (
             <div className="mb-8">
               <div className="flex items-center justify-between mb-6">
-                <h2 className="text-lg font-semibold text-neutral-800">
+                <h2 className="text-[1.1rem] font-bold tracking-tight text-neutral-900">
                   Managers ({managers.length})
                 </h2>
                 <button
                   onClick={() => setShowAddManagerModal(true)}
                   disabled={profile?.role !== 'administrator' && !hasPermissionSync('add_managers')}
-                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${profile?.role === 'administrator' || hasPermissionSync('add_managers')
-                    ? 'bg-success text-white hover:bg-success-dark cursor-pointer'
+                  className={`px-4 py-2 text-sm font-semibold rounded-xl transition-all duration-200 ${profile?.role === 'administrator' || hasPermissionSync('add_managers')
+                    ? 'bg-primary text-white hover:bg-primary-dark shadow-sm cursor-pointer'
                     : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
                     }`}
                 >
@@ -1590,19 +1590,19 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
               </div>
 
               {managers.length === 0 ? (
-                <div className="text-center py-12 bg-white rounded-lg shadow-lg border">
+                <div className="text-center py-12 bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)]">
                   <i className="fas fa-users text-neutral-300 text-4xl mb-4"></i>
                   <p className="text-neutral-500">No managers found</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {filteredManagers.map((manager) => (
-                    <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
+                    <div key={manager.id} className="bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_36px_rgba(5,118,66,0.16)] transition-all duration-200">
                       <div className="p-6">
                         {/* Header */}
                         <div className="flex items-start justify-between gap-3 mb-4">
                           <div className="flex items-center space-x-3 min-w-0 flex-1">
-                            <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                            <div className="w-12 h-12 bg-primary/15 rounded-full flex items-center justify-center flex-shrink-0">
                               {manager.profile_image ? <img src={manager.profile_image} alt={manager.name} className="w-12 h-12 rounded-full" /> : <i className="fas fa-user-tie text-primary text-lg"></i>}
                             </div>
                             <div className="flex-1 min-w-0">
@@ -1610,9 +1610,9 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                               <p className="text-sm text-neutral-500 truncate" title={manager.email}>{manager.email}</p>
                             </div>
                           </div>
-                          <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
-                            ? 'bg-success-light text-success'
-                            : 'bg-error-light text-error'
+                          <span className={`flex-shrink-0 self-start px-2.5 py-1 text-xs font-semibold rounded-full ${manager.status === 'active'
+                            ? 'bg-success-light/80 text-success'
+                            : 'bg-error-light/85 text-error'
                             }`}>
                             {manager.status}
                           </span>
@@ -1621,7 +1621,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                         {/* Stats */}
                         <div className="mb-4">
                           <div
-                            className="text-center p-3 bg-neutral-100 rounded-lg cursor-pointer hover:bg-neutral-200 transition-colors"
+                            className="text-center p-3 bg-neutral-100 rounded-xl cursor-pointer hover:bg-primary-50 transition-colors"
                             onClick={() => handleViewAgents(manager)}
                             role="button"
                             tabIndex={0}
@@ -1643,7 +1643,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                         <div className="flex flex-wrap gap-2">
                           <button
                             onClick={() => handleViewAgents(manager)}
-                            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+                            className="flex-1 px-3 py-2 text-xs font-semibold text-primary bg-primary-100/80 rounded-xl hover:bg-primary-100 transition-colors cursor-pointer"
                           >
                             <i className="fas fa-eye mr-1"></i>
                             View Agents
@@ -1654,7 +1654,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                               setShowAddAgentModal(true)
                             }}
                             disabled={profile?.role !== 'administrator' && !hasPermissionSync('add_agents')}
-                            className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors ${profile?.role === 'administrator' || hasPermissionSync('add_agents')
+                            className={`flex-1 px-3 py-2 text-xs font-semibold rounded-xl transition-colors ${profile?.role === 'administrator' || hasPermissionSync('add_agents')
                               ? 'text-success bg-success-light hover:bg-success-light/80 cursor-pointer'
                               : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
                               }`}
@@ -1664,7 +1664,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                           </button>
                           <button
                             onClick={() => handleEditManager(manager)}
-                            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+                            className="flex-1 px-3 py-2 text-xs font-semibold text-primary bg-primary-100/80 rounded-xl hover:bg-primary-100 transition-colors cursor-pointer"
                           >
                             <i className="fas fa-edit mr-1"></i>
                             Edit
@@ -1675,7 +1675,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                                 setSelectedManagerForTransfer(manager)
                                 setShowTransferAgentsModal(true)
                               }}
-                              className="flex-1 px-3 py-2 text-xs font-medium text-info bg-info-light rounded-md hover:bg-info-light/80 transition-colors cursor-pointer"
+                              className="flex-1 px-3 py-2 text-xs font-semibold text-info bg-info-light rounded-xl hover:bg-info-light/80 transition-colors cursor-pointer"
                             >
                               <i className="fas fa-exchange-alt mr-1"></i>
                               Transfer Agents
@@ -1684,7 +1684,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                           {hasPermissionSync('delete_managers') && (
                             <button
                               onClick={() => handleDeleteManager(manager)}
-                              className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
+                              className="px-3 py-2 text-error bg-error-light/60 hover:bg-error-light rounded-xl transition-colors cursor-pointer"
                             >
                               <i className="fas fa-trash"></i>
                             </button>
@@ -1705,12 +1705,12 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                 <div className="flex items-center space-x-4">
                   <button
                     onClick={handleCloseAgents}
-                    className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
+                    className="p-2.5 text-neutral-500 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-colors cursor-pointer"
                   >
                     <i className="fas fa-arrow-left text-lg"></i>
                   </button>
                   <div>
-                    <h2 className="text-lg font-semibold text-neutral-800">
+                    <h2 className="text-[1.1rem] font-bold tracking-tight text-neutral-900">
                       {selectedManager
                         ? `Agents under ${selectedManager.name} (${agents.length})`
                         : `All Agents (${agents.length})`
@@ -1724,7 +1724,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
               </div>
 
               {agents.length === 0 ? (
-                <div className="text-center py-12 bg-white rounded-lg shadow-lg border">
+                <div className="text-center py-12 bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)]">
                   <i className="fas fa-user text-neutral-300 text-4xl mb-4"></i>
                   <p className="text-neutral-500">No agents found</p>
                 </div>
@@ -1733,14 +1733,14 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                   {filteredAgents.map((agent) => (
                     <div
                       key={agent.id}
-                      className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group"
+                      className="bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_36px_rgba(5,118,66,0.16)] transition-all duration-200 cursor-pointer group"
                       onClick={() => navigate(`/leads/agent/${agent.id}`)}
                     >
                       <div className="p-6">
                         {/* Header */}
                         <div className="flex items-start justify-between gap-3 mb-4">
                           <div className="flex items-center space-x-3 min-w-0">
-                            <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
+                            <div className="w-12 h-12 bg-success-light/80 rounded-full flex items-center justify-center">
                               {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className="fas fa-user text-success text-lg"></i>}
                             </div>
                             <div className="min-w-0">
@@ -1757,9 +1757,9 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                               })()}
                             </div>
                           </div>
-                          <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
-                            ? 'bg-success-light text-success'
-                            : 'bg-error-light text-error'
+                          <span className={`flex-shrink-0 self-start px-2.5 py-1 text-xs font-semibold rounded-full ${agent.status === 'active'
+                            ? 'bg-success-light/80 text-success'
+                            : 'bg-error-light/85 text-error'
                             }`}>
                             {agent.status}
                           </span>
@@ -1767,7 +1767,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
 
                         {/* Stats */}
                         <div className="mb-4">
-                          <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                          <div className="text-center p-3 bg-neutral-100 rounded-xl">
                             <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
                             <div className="text-sm text-neutral-500">Leads</div>
                           </div>
@@ -1789,7 +1789,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                               e.stopPropagation()
                               handleEditAgent(agent)
                             }}
-                            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+                            className="flex-1 px-3 py-2 text-xs font-semibold text-primary bg-primary-100/80 rounded-xl hover:bg-primary-100 transition-colors cursor-pointer"
                           >
                             <i className="fas fa-edit mr-1"></i>
                             Edit
@@ -1801,7 +1801,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                                 e.stopPropagation()
                                 handleAssignLead(agent)
                               }}
-                              className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
+                              className="flex-1 px-3 py-2 text-xs font-semibold text-warning bg-warning-light rounded-xl hover:bg-warning-light/80 transition-colors cursor-pointer"
                             >
                               <i className="fas fa-tasks mr-1"></i>
                               Assign Lead
@@ -1818,7 +1818,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
 
                                 setShowTransferAgentsModal(true)
                               }}
-                              className="flex-1 px-3 py-2 text-xs font-medium text-info bg-info-light rounded-md hover:bg-info-light/80 transition-colors cursor-pointer"
+                              className="flex-1 px-3 py-2 text-xs font-semibold text-info bg-info-light rounded-xl hover:bg-info-light/80 transition-colors cursor-pointer"
                             >
                               <i className="fas fa-exchange-alt mr-1"></i>
                               Transfer
@@ -1831,7 +1831,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                                 e.stopPropagation()
                                 handleDeleteAgent(agent)
                               }}
-                              className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
+                              className="px-3 py-2 text-error bg-error-light/60 hover:bg-error-light rounded-xl transition-colors cursor-pointer"
                             >
                               <i className="fas fa-trash"></i>
                             </button>

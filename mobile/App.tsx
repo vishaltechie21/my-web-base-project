@@ -1,5 +1,5 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { StyleSheet, SafeAreaView, Platform, StatusBar, BackHandler, ActivityIndicator, View, Text, Image } from 'react-native';
+import { StyleSheet, SafeAreaView, Platform, StatusBar, BackHandler, ActivityIndicator, View, Text } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { StatusBar as ExpoStatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
@@ -49,7 +49,7 @@ async function registerForPushNotificationsAsync() {
     try {
       const projectId = Constants?.expoConfig?.extra?.eas?.projectId || Constants?.easConfig?.projectId;
       token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    } catch (e) {
+    } catch (_e) {
       token = (await Notifications.getExpoPushTokenAsync()).data;
     }
   } else {
@@ -60,9 +60,29 @@ async function registerForPushNotificationsAsync() {
 }
 
 export default function App() {
-  // Production CRM URL
-  const url = 'https://crm.maxpinetechnology.com';
+  // Runtime URL selection priority:
+  // 1) EXPO_PUBLIC_WEB_URL_OVERRIDE (always wins)
+  // 2) __DEV__ ? EXPO_PUBLIC_WEB_URL_DEV : EXPO_PUBLIC_WEB_URL_PROD
+  // 3) fallback to hostUri/localhost for dev and production domain for prod
+  const envOverrideUrl = process.env.EXPO_PUBLIC_WEB_URL_OVERRIDE?.trim();
+  const envDevUrl = process.env.EXPO_PUBLIC_WEB_URL_DEV?.trim();
+  const envProdUrl = process.env.EXPO_PUBLIC_WEB_URL_PROD?.trim();
+
+  const prodUrl = envProdUrl || 'https://crm.maxpinetechnology.com';
+  const hostUri = Constants?.expoConfig?.hostUri;
+  const fallbackDevUrl = hostUri ? `http://${hostUri.split(':')[0]}:5173` : 'http://localhost:5173';
+  const devUrl = envDevUrl || fallbackDevUrl;
+  const url = envOverrideUrl || (__DEV__ ? devUrl : prodUrl);
   const isWeb = Platform.OS === 'web';
+
+  useEffect(() => {
+    if (!isWeb || typeof window === 'undefined') return;
+
+    // Expo web should open the target CRM URL directly instead of nesting WebView.
+    if (!window.location.href.startsWith(url)) {
+      window.location.replace(url);
+    }
+  }, [isWeb, url]);
 
   const webViewRef = useRef<WebView>(null);
   const [canGoBack, setCanGoBack] = useState(false);
@@ -73,14 +93,14 @@ export default function App() {
 
   // Monitor loading timeout
   useEffect(() => {
-    if (isWeb || !isLoading) return;
+    if (!isLoading) return;
 
     const timeoutId = setTimeout(() => {
       setIsLoading(false);
     }, 30000); // 30 sec timeout for slow networks
 
     return () => clearTimeout(timeoutId);
-  }, [isLoading, isWeb]);
+  }, [isLoading]);
 
   // Network Connectivity
   useEffect(() => {
@@ -163,7 +183,7 @@ export default function App() {
           <Text style={styles.logoAbbr}>MP</Text>
         </View>
         <Text style={styles.loadingTitle}>Maxpine CRM</Text>
-        <ActivityIndicator size="large" color="#10b981" />
+        <ActivityIndicator size="large" color="#057642" />
         <Text style={styles.loadingText}>Loading Workspace...</Text>
       </View>
     </View>
@@ -257,12 +277,12 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#10b981',
+    backgroundColor: '#057642', // New greenish primary color
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
     elevation: 8,
-    shadowColor: '#10b981',
+    shadowColor: '#057642',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 10,
@@ -310,7 +330,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     color: '#ffffff',
-    backgroundColor: '#10b981',
+    backgroundColor: '#057642', // New greenish primary color
     paddingHorizontal: 40,
     paddingVertical: 14,
     borderRadius: 12,

@@ -46,7 +46,11 @@ export function verifyJWT(req: CustomRequest, res: Response, next: NextFunction)
 
   try {
     const secret: string = JWT_SECRET as string;
-    const decoded = jwt.verify(token, secret) as any;
+    const decoded = jwt.verify(token, secret) as {
+      userId: string;
+      role: string;
+      organizationId?: string | null;
+    };
     
     req.userId = decoded.userId;
     req.userRole = decoded.role;

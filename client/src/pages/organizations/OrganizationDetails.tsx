@@ -1110,33 +1110,33 @@ export default function OrganizationDetails() {
   const createdDate = formatDate(organization.created_at)
 
   return (
-    <div className="min-h-screen bg-neutral-100">
+    <div className="min-h-screen bg-neutral-100/80">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b">
+      <div className="bg-white/95 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center space-x-4">
               <button
                 onClick={handleBack}
-                className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
+                className="p-2.5 text-neutral-500 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-colors cursor-pointer"
               >
                 <i className="fas fa-arrow-left text-lg"></i>
               </button>
               <div>
-                <h1 className="text-xl font-semibold text-neutral-800">{organization.name}</h1>
+                <h1 className="text-xl font-bold tracking-tight text-neutral-900">{organization.name}</h1>
                 <p className="text-sm text-neutral-500">{organization.email}</p>
               </div>
             </div>
-            <div className={`px-3 py-1 rounded-full text-sm font-medium ${organization.status === 'active'
-              ? 'bg-success-light text-success-dark'
-              : 'bg-error-light text-error-dark'
+            <div className={`px-3 py-1 rounded-full text-sm font-semibold ${organization.status === 'active'
+              ? 'bg-success-light/80 text-success'
+              : 'bg-error-light/85 text-error'
               }`}>
               {organization.status === 'active' ? 'Active' : 'Suspended'}
             </div>
             <div className="flex items-center space-x-3">
               <button
                 onClick={() => setShowStatusModal(true)}
-                className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors cursor-pointer flex items-center"
+                className="px-4 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary-dark transition-colors cursor-pointer flex items-center shadow-sm"
               >
                 <i className="fas fa-tags mr-2"></i>
                 Lead Status
@@ -1150,9 +1150,9 @@ export default function OrganizationDetails() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="bg-primary-100 rounded-lg p-6 cursor-pointer hover:shadow-md transition-shadow duration-200">
+          <div className="bg-white/95 rounded-2xl p-6 cursor-pointer shadow-[0_12px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_36px_rgba(5,118,66,0.16)] transition-all duration-200">
             <div className="flex items-center">
-              <div className="p-2 bg-primary-100 rounded-lg">
+              <div className="p-2 bg-primary/12 rounded-xl">
                 <i className="fas fa-users text-primary"></i>
               </div>
               <div className="ml-4">
@@ -1162,9 +1162,9 @@ export default function OrganizationDetails() {
             </div>
           </div>
 
-          <div className="bg-success-light rounded-lg p-6 cursor-pointer hover:shadow-md transition-shadow duration-200">
+          <div className="bg-white/95 rounded-2xl p-6 cursor-pointer shadow-[0_12px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_36px_rgba(5,118,66,0.16)] transition-all duration-200">
             <div className="flex items-center">
-              <div className="p-2 bg-success-light rounded-lg">
+              <div className="p-2 bg-success-light/80 rounded-xl">
                 <i className="fas fa-user text-success"></i>
               </div>
               <div className="ml-4">
@@ -1174,9 +1174,9 @@ export default function OrganizationDetails() {
             </div>
           </div>
 
-          <div className="bg-primary-100 rounded-lg p-6">
+          <div className="bg-white/95 rounded-2xl p-6 shadow-[0_12px_30px_rgba(15,23,42,0.10)]">
             <div className="flex items-center">
-              <div className="p-2 bg-primary-100 rounded-lg">
+              <div className="p-2 bg-primary/12 rounded-xl">
                 <i className="fas fa-calendar text-primary"></i>
               </div>
               <div className="ml-4">
@@ -1190,14 +1190,14 @@ export default function OrganizationDetails() {
         {/* Managers Section */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg font-semibold text-neutral-800">
+            <h2 className="text-[1.1rem] font-bold tracking-tight text-neutral-900">
               Managers ({managers.length})
             </h2>
             <button
               onClick={() => setShowAddManagerModal(true)}
               disabled={profile?.role !== 'administrator' && !hasPermissionSync('add_managers')}
-              className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${profile?.role === 'administrator' || hasPermissionSync('add_managers')
-                ? 'bg-success text-white hover:bg-success-dark cursor-pointer'
+              className={`px-4 py-2 text-sm font-semibold rounded-xl transition-all duration-200 ${profile?.role === 'administrator' || hasPermissionSync('add_managers')
+                ? 'bg-primary text-white hover:bg-primary-dark shadow-sm cursor-pointer'
                 : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
                 }`}
             >
@@ -1207,19 +1207,19 @@ export default function OrganizationDetails() {
           </div>
 
           {managers.length === 0 ? (
-            <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
+            <div className="text-center py-12 bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)]">
               <i className="fas fa-users text-neutral-300 text-4xl mb-4"></i>
               <p className="text-neutral-500">No managers found</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {managers.map((manager) => (
-                <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
+                <div key={manager.id} className="bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_36px_rgba(5,118,66,0.16)] transition-all duration-200">
                   <div className="p-6">
                     {/* Header */}
                     <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-center space-x-3 min-w-0">
-                        <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
+                        <div className="w-12 h-12 bg-primary/85 rounded-full flex items-center justify-center">
                           <span className="text-white font-bold text-lg">
                             {manager.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                           </span>
@@ -1229,9 +1229,9 @@ export default function OrganizationDetails() {
                           <p className="text-sm text-neutral-500 truncate" title={manager.email}>{manager.email}</p>
                         </div>
                       </div>
-                      <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${manager.status === 'active'
-                        ? 'bg-success-light text-success-dark ring-1 ring-inset ring-success/20'
-                        : 'bg-error-light text-error-dark ring-1 ring-inset ring-error/20'
+                      <span className={`flex-shrink-0 self-start px-2.5 py-1 text-xs font-semibold rounded-full ${manager.status === 'active'
+                        ? 'bg-success-light/80 text-success'
+                        : 'bg-error-light/85 text-error'
                         }`}>
                         <div className={`w-2 h-2 rounded-full mr-1 inline-block ${manager.status === 'active' ? 'bg-success' : 'bg-error'
                           }`}></div>
@@ -1241,7 +1241,7 @@ export default function OrganizationDetails() {
 
                     {/* Stats */}
                     <div className="mb-4">
-                      <div className="text-center p-3 bg-neutral-50 rounded-lg border border-neutral-200">
+                      <div className="text-center p-3 bg-neutral-100 rounded-xl">
                         <div className="text-lg font-bold text-neutral-800">
                           {allOrganizationAgents.filter(agent => agent.parent_id === manager.id).length}
                         </div>
@@ -1253,7 +1253,7 @@ export default function OrganizationDetails() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => handleViewAgents(manager)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-white bg-primary rounded-md hover:bg-primary-dark transition-colors cursor-pointer"
+                        className="flex-1 px-3 py-2 text-xs font-semibold text-primary bg-primary-100/80 rounded-xl hover:bg-primary-100 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-eye mr-1"></i>
                         View Agents
@@ -1264,8 +1264,8 @@ export default function OrganizationDetails() {
                           setShowAddAgentModal(true)
                         }}
                         disabled={profile?.role !== 'administrator' && !hasPermissionSync('add_agents')}
-                        className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors ${profile?.role === 'administrator' || hasPermissionSync('add_agents')
-                          ? 'text-white bg-success hover:bg-success-dark cursor-pointer'
+                        className={`flex-1 px-3 py-2 text-xs font-semibold rounded-xl transition-colors ${profile?.role === 'administrator' || hasPermissionSync('add_agents')
+                          ? 'text-success bg-success-light hover:bg-success-light/80 cursor-pointer'
                           : 'bg-neutral-200 text-neutral-400 cursor-not-allowed opacity-60'
                           }`}
                       >
@@ -1274,14 +1274,14 @@ export default function OrganizationDetails() {
                       </button>
                       <button
                         onClick={() => handleEditManager(manager)}
-                        className="flex-1 px-3 py-2 text-xs font-medium text-white bg-info rounded-md hover:bg-info-dark transition-colors cursor-pointer"
+                        className="flex-1 px-3 py-2 text-xs font-semibold text-info bg-info-light rounded-xl hover:bg-info-light/80 transition-colors cursor-pointer"
                       >
                         <i className="fas fa-edit mr-1"></i>
                         Edit
                       </button>
                       <button
                         onClick={() => handleDeleteManager(manager)}
-                        className="px-3 py-2 text-white bg-error rounded-md hover:bg-error-dark transition-colors cursor-pointer"
+                        className="px-3 py-2 text-error bg-error-light/60 hover:bg-error-light rounded-xl transition-colors cursor-pointer"
                       >
                         <i className="fas fa-trash"></i>
                       </button>
@@ -1300,12 +1300,12 @@ export default function OrganizationDetails() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleCloseAgents}
-                  className="p-2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
+                  className="p-2.5 text-neutral-500 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-colors cursor-pointer"
                 >
                   <i className="fas fa-arrow-left text-lg"></i>
                 </button>
                 <div>
-                  <h2 className="text-lg font-semibold text-neutral-800">
+                  <h2 className="text-[1.1rem] font-bold tracking-tight text-neutral-900">
                     Agents under {selectedManager.name} ({agents.length})
                   </h2>
                   <p className="text-sm text-neutral-500">{selectedManager.email}</p>
@@ -1314,19 +1314,19 @@ export default function OrganizationDetails() {
             </div>
 
             {agents.length === 0 ? (
-              <div className="text-center py-12 bg-white rounded-lg shadow-sm border">
+              <div className="text-center py-12 bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)]">
                 <i className="fas fa-user text-neutral-300 text-4xl mb-4"></i>
                 <p className="text-neutral-500">No agents found</p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {agents.map((agent) => (
-                  <div key={agent.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
+                  <div key={agent.id} className="bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_36px_rgba(5,118,66,0.16)] transition-all duration-200">
                     <div className="p-6">
                       {/* Header */}
                       <div className="flex items-start justify-between gap-3 mb-4">
                         <div className="flex items-center space-x-3 min-w-0">
-                          <div className="w-12 h-12 bg-success rounded-full flex items-center justify-center">
+                          <div className="w-12 h-12 bg-success/85 rounded-full flex items-center justify-center">
                             <span className="text-white font-bold text-lg">
                               {agent.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                             </span>
@@ -1336,9 +1336,9 @@ export default function OrganizationDetails() {
                             <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
                           </div>
                         </div>
-                        <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
-                          ? 'bg-success-light text-success-dark ring-1 ring-inset ring-success/20'
-                          : 'bg-error-light text-error-dark ring-1 ring-inset ring-error/20'
+                        <span className={`flex-shrink-0 self-start px-2.5 py-1 text-xs font-semibold rounded-full ${agent.status === 'active'
+                          ? 'bg-success-light/80 text-success'
+                          : 'bg-error-light/85 text-error'
                           }`}>
                           <div className={`w-2 h-2 rounded-full mr-1 inline-block ${agent.status === 'active' ? 'bg-success' : 'bg-error'
                             }`}></div>
@@ -1348,7 +1348,7 @@ export default function OrganizationDetails() {
 
                       {/* Stats */}
                       <div className="mb-4">
-                        <div className="text-center p-3 bg-neutral-50 rounded-lg border border-neutral-200">
+                        <div className="text-center p-3 bg-neutral-100 rounded-xl">
                           <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
                           <div className="text-sm text-neutral-500">Leads</div>
                         </div>
@@ -1358,7 +1358,7 @@ export default function OrganizationDetails() {
                       <div className="flex flex-wrap gap-2">
                         <button
                           onClick={() => handleEditAgent(agent)}
-                          className="flex-1 px-3 py-2 text-xs font-medium text-white bg-info rounded-md hover:bg-info-dark transition-colors cursor-pointer"
+                          className="flex-1 px-3 py-2 text-xs font-semibold text-info bg-info-light rounded-xl hover:bg-info-light/80 transition-colors cursor-pointer"
                         >
                           <i className="fas fa-edit mr-1"></i>
                           Edit
@@ -1367,7 +1367,7 @@ export default function OrganizationDetails() {
                         {profile?.role !== 'administrator' && (
                           <button
                             onClick={() => handleAssignLead(agent)}
-                            className="flex-1 px-3 py-2 text-xs font-medium text-white bg-warning rounded-md hover:bg-warning-dark transition-colors cursor-pointer"
+                            className="flex-1 px-3 py-2 text-xs font-semibold text-warning bg-warning-light rounded-xl hover:bg-warning-light/80 transition-colors cursor-pointer"
                           >
                             <i className="fas fa-tasks mr-1"></i>
                             Assign Lead
@@ -1375,7 +1375,7 @@ export default function OrganizationDetails() {
                         )}
                         <button
                           onClick={() => handleDeleteAgent(agent)}
-                          className="px-3 py-2 text-white bg-error rounded-md hover:bg-error-dark transition-colors cursor-pointer"
+                          className="px-3 py-2 text-error bg-error-light/60 hover:bg-error-light rounded-xl transition-colors cursor-pointer"
                         >
                           <i className="fas fa-trash"></i>
                         </button>
@@ -1586,7 +1586,7 @@ function EditManagerModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
         {/* Header */}
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -1611,9 +1611,9 @@ function EditManagerModal({
               value={formData.name}
               onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               maxLength={MAX_NAME_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerNameError
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${managerNameError
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -1633,9 +1633,9 @@ function EditManagerModal({
               value={formData.email}
               onChange={(e) => handleInputChange("email", sanitizeEmailInput(e.target.value))}
               maxLength={MAX_EMAIL_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerEmailError
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${managerEmailError
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -1653,7 +1653,7 @@ function EditManagerModal({
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -1667,14 +1667,14 @@ function EditManagerModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+              className="px-4 py-2 text-sm font-semibold rounded-xl bg-neutral-200 text-neutral-700 hover:bg-neutral-300 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50"
             >
               {loading ? "Updating..." : "Update Manager"}
             </button>
@@ -1757,7 +1757,7 @@ function EditAgentModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -1782,9 +1782,9 @@ function EditAgentModal({
               value={formData.name}
               onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               maxLength={MAX_NAME_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentNameError
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-success'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentNameError
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -1804,9 +1804,9 @@ function EditAgentModal({
               value={formData.email}
               onChange={(e) => handleInputChange("email", sanitizeEmailInput(e.target.value))}
               maxLength={MAX_EMAIL_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentEmailError
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-success'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentEmailError
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -1824,7 +1824,7 @@ function EditAgentModal({
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -1841,7 +1841,7 @@ function EditAgentModal({
               value={formData.phone}
               onChange={(e) => handleInputChange("phone", e.target.value)}
               placeholder="+917965082456"
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
             />
             <p className="text-xs text-neutral-500 mt-1">
               Agent's phone number for receiving calls
@@ -1858,7 +1858,7 @@ function EditAgentModal({
                 value={formData.callerdesk_member_id}
                 onChange={(e) => handleInputChange("callerdesk_member_id", e.target.value)}
                 placeholder="e.g. 12345"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
               />
             </div>
             <div>
@@ -1870,7 +1870,7 @@ function EditAgentModal({
                 value={formData.callerdesk_extension}
                 onChange={(e) => handleInputChange("callerdesk_extension", e.target.value)}
                 placeholder="e.g. *101"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
               />
             </div>
           </div>
@@ -1881,7 +1881,7 @@ function EditAgentModal({
                 type="checkbox"
                 checked={formData.is_available_for_calls}
                 onChange={(e) => setFormData(prev => ({ ...prev, is_available_for_calls: e.target.checked }))}
-                className="rounded border-neutral-300 text-success focus:ring-success"
+                className="rounded border-neutral-300 text-success focus:ring-0"
               />
               <span className="text-sm font-medium text-neutral-600">
                 <i className="fas fa-phone-alt text-primary mr-2"></i>
@@ -1899,7 +1899,7 @@ function EditAgentModal({
                 type="checkbox"
                 checked={!!formData.is_available_for_callerdesk}
                 onChange={(e) => setFormData(prev => ({ ...prev, is_available_for_callerdesk: e.target.checked }))}
-                className="rounded border-neutral-300 text-success focus:ring-success"
+                className="rounded border-neutral-300 text-success focus:ring-0"
               />
               <span className="text-sm font-medium text-neutral-600">
                 <i className="fas fa-headset text-primary mr-2"></i>
@@ -1918,14 +1918,14 @@ function EditAgentModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+              className="px-4 py-2 text-sm font-semibold rounded-xl bg-neutral-200 text-neutral-700 hover:bg-neutral-300 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-sm font-semibold rounded-xl bg-success text-white hover:bg-success-dark transition-colors disabled:opacity-50"
             >
               {loading ? "Updating..." : "Update User"}
             </button>
@@ -1999,7 +1999,7 @@ function AddAgentModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
         {/* Header */}
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -2027,9 +2027,9 @@ function AddAgentModal({
               value={formData.name}
               onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               maxLength={MAX_NAME_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentNameError
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentNameError
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2049,9 +2049,9 @@ function AddAgentModal({
               value={formData.email}
               onChange={(e) => handleInputChange("email", sanitizeEmailInput(e.target.value))}
               maxLength={MAX_EMAIL_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentEmailError
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentEmailError
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2071,9 +2071,9 @@ function AddAgentModal({
               onChange={(e) => handleInputChange("password", e.target.value)}
               minLength={MIN_PASSWORD_LENGTH}
               maxLength={MAX_PASSWORD_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentPasswordError
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentPasswordError
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2094,7 +2094,7 @@ function AddAgentModal({
               value={formData.phone}
               onChange={(e) => handleInputChange("phone", e.target.value)}
               placeholder="+91..."
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
               required
             />
             <p className="text-xs text-neutral-500 mt-1">
@@ -2111,7 +2111,7 @@ function AddAgentModal({
               value={formData.callerdesk_member_id}
               onChange={(e) => handleInputChange("callerdesk_member_id", e.target.value)}
               placeholder="Enter CallerDesk Member ID"
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
             />
           </div>
 
@@ -2120,14 +2120,14 @@ function AddAgentModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+              className="px-4 py-2 text-sm font-semibold rounded-xl bg-neutral-200 text-neutral-700 hover:bg-neutral-300 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-primary-dark transition-colors disabled:opacity-50"
             >
               {loading ? "Creating..." : "Create Agent"}
             </button>

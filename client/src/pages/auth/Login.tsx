@@ -3,7 +3,7 @@ import { useState, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { supabase } from '../../../../supabase/lib/supabase'
-import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { validatePasswordLength } from '../../utils/inputSanitizers'
 
 export default function Login() {
   const { signInWithPassword } = useAuth()
@@ -14,8 +14,6 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [userExists, setUserExists] = useState<boolean | null>(null)
-  const [emailFocused, setEmailFocused] = useState(false)
-  const [passwordFocused, setPasswordFocused] = useState(false)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const passwordInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -114,8 +112,7 @@ export default function Login() {
                   placeholder="name@company.com"
                   value={email}
                   onChange={handleEmailChange}
-                  onFocus={() => setEmailFocused(true)}
-                  onBlur={() => setEmailFocused(false)}
+                  onBlur={() => {}}
                 />
                 {userExists === true && (
                   <div className="absolute right-4 top-1/2 -translate-y-1/2 text-success animate-in zoom-in duration-300">
@@ -151,8 +148,7 @@ export default function Login() {
                       setPassword(value)
                       setPasswordError(validatePasswordLength(value))
                     }}
-                    onFocus={() => setPasswordFocused(true)}
-                    onBlur={() => setPasswordFocused(false)}
+                    onBlur={() => {}}
                     ref={passwordInputRef}
                     className={`w-full pl-12 pr-12 py-4 bg-neutral-50 border rounded-xl text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-all duration-300 ${
                       passwordError ? 'border-error focus:ring-error/10 focus:border-error' : 'border-neutral-100 focus:ring-primary/10 focus:border-primary focus:bg-white'

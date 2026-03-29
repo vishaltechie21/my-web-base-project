@@ -419,7 +419,7 @@ export default function Dashboard() {
                     <i className="fas fa-chart-line text-xl"></i>
                   </div>
                   <div className="space-y-1 sm:space-y-2">
-                    <h1 className="text-2xl font-black tracking-tight text-neutral-900 sm:text-4xl lg:text-[2.8rem]">
+                    <h1 className="text-2xl font-black tracking-tight text-neutral-900 sm:text-4xl lg:text-5xl">
                       Sales Dashboard
                     </h1>
                     <p className="max-w-2xl text-xs leading-5 text-neutral-600 sm:text-base sm:leading-6">
@@ -678,7 +678,7 @@ function StatCard({ title, value, icon, onClick, isActive, accent = 'primary', s
 
   return (
     <div
-      className={`group rounded-[1.625rem] border border-neutral-200/80 bg-gradient-to-br ${s.surface} p-5 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.05)] ring-1 ${s.ring} transition-all duration-200 ${
+      className={`group relative overflow-hidden rounded-2xl border border-neutral-200/80 bg-gradient-to-br ${s.surface} p-4 sm:rounded-[1.625rem] sm:p-5 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.05)] ring-1 ${s.ring} transition-all duration-200 ${
         isActive
           ? 'border-primary shadow-[0_24px_55px_rgba(37,99,235,0.16)]'
           : onClick
@@ -701,7 +701,7 @@ function StatCard({ title, value, icon, onClick, isActive, accent = 'primary', s
         </div>
       </div>
       <div className="flex items-end justify-between gap-4">
-        <p className={`text-4xl leading-none font-black tracking-tight ${s.valueColor}`}>{value}</p>
+        <p className={`text-2xl font-black leading-none tracking-tight sm:text-4xl ${s.valueColor}`}>{value}</p>
         <span className="rounded-full bg-white/80 px-3 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-neutral-400 shadow-sm">
           Live
         </span>
@@ -1235,11 +1235,10 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
   showMoreButton?: boolean;
   profile?: CrmUserProfile | null;
 }) {
-  const handleLeadClick = (e: React.MouseEvent<HTMLTableRowElement>, leadId: string) => {
+  const handleLeadClick = (e: React.MouseEvent, leadId: string) => {
     e.preventDefault()
     e.stopPropagation()
     if (navigate && leadId) {
-      // Lead profile route is global, not role-prefixed
       navigate(`/leads/profile/${leadId}`)
     }
   }
@@ -1252,14 +1251,70 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
 
   return (
     <div className="space-y-4">
-      <div className="overflow-hidden rounded-lg border border-neutral-200 bg-background-secondary shadow-sm">
+      {/* Mobile-Friendly Lead Cards */}
+      <div className="grid grid-cols-1 gap-4 md:hidden">
+        {leads.length > 0 ? (
+          leads.map((lead) => (
+            <div
+              key={lead.id}
+              className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition-all active:scale-[0.98] active:bg-neutral-50"
+              onClick={(e) => handleLeadClick(e, lead.id)}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm transition-transform group-hover:scale-110">
+                    <span className="text-sm font-bold">
+                      {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="truncate font-bold tracking-tight text-neutral-900">{lead.full_name || 'N/A'}</h3>
+                    <div className="flex items-center gap-2 text-[10px] text-neutral-500">
+                      <span className="truncate">{lead.lead_source || 'No Source'}</span>
+                      <span className="h-0.5 w-0.5 rounded-full bg-neutral-300"></span>
+                      <span>{formatDate(lead.created_at)}</span>
+                    </div>
+                  </div>
+                </div>
+                <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
+                  lead.status === 'Qualified' ? 'bg-success/10 text-success' :
+                  lead.status === 'Contacted' ? 'bg-info/10 text-info' :
+                  lead.status === 'Unqualified' ? 'bg-error/10 text-error' :
+                  'bg-neutral-100 text-neutral-600'
+                }`}>
+                  {lead.status || 'New'}
+                </span>
+              </div>
+              
+              <div className="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <i className="fas fa-user-tie text-[10px]"></i>
+                  </div>
+                  <span className="text-[11px] font-medium text-neutral-600">
+                    {lead.assigned_user?.name || 'Unassigned'}
+                  </span>
+                </div>
+                <i className="fas fa-arrow-right text-[10px] text-neutral-300 transition-transform group-hover:translate-x-1 group-hover:text-primary"></i>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/50 p-8 text-center">
+            <i className="fas fa-users mb-3 text-2xl text-neutral-300"></i>
+            <p className="text-sm text-neutral-500">No recent leads found</p>
+          </div>
+        )}
+      </div>
+
+      {/* Desktop-Only Table View */}
+      <div className="hidden overflow-hidden rounded-xl border border-neutral-200 bg-background-secondary shadow-sm md:block">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-neutral-200">
             <thead className="bg-neutral-50">
               <tr>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Source</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Subsource</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Lead Details</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Source Status</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Assigned Agent</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
                 <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
@@ -1270,82 +1325,65 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
                 leads.map((lead, index) => (
                   <tr
                     key={lead.id}
-                    className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
+                    className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} cursor-pointer hover:bg-primary/5 transition-colors`}
                     onClick={(e) => handleLeadClick(e, lead.id)}
                   >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="w-10 h-10 bg-primary rounded-full flex items-center justify-center mr-3 shadow-sm">
-                          <span className="text-white text-xs font-bold">
+                        <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mr-3 shadow-sm border border-primary/20">
+                          <span className="text-primary text-xs font-black">
                             {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
                           </span>
                         </div>
                         <div>
-                          <div className="text-sm font-semibold text-neutral-800">{lead.full_name || 'N/A'}</div>
-                          {lead.email && (
-                            <div className="text-xs text-neutral-500">{lead.email}</div>
-                          )}
+                          <div className="text-sm font-bold text-neutral-900">{lead.full_name || 'N/A'}</div>
+                          {lead.email && <div className="text-[11px] text-neutral-500 font-medium">{lead.email}</div>}
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="inline-flex px-2.5 py-1 text-xs font-medium rounded-md bg-info-light text-info-dark border border-info">
-                        {lead.lead_source || 'N/A'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="text-sm text-neutral-600 font-medium">
-                        {lead.subsource || 'N/A'}
-                      </span>
+                      <div className="space-y-1">
+                        <span className="block text-xs font-bold text-neutral-800 tracking-tight">{lead.lead_source || 'N/A'}</span>
+                        <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">{lead.subsource || 'Organic'}</span>
+                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       {lead.assigned_user ? (
-                        <div className="flex items-center">
-                          <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                            <span className="text-primary text-xs font-bold">
-                              {lead.assigned_user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                            </span>
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 bg-primary/5 rounded-full flex items-center justify-center">
+                            <i className="fas fa-user-tie text-[10px] text-primary"></i>
                           </div>
-                          <div>
-                            <div className="text-sm font-medium text-neutral-800">{lead.assigned_user.name}</div>
-                            <div className="text-xs text-neutral-500">{lead.assigned_user.email}</div>
-                          </div>
+                          <span className="text-sm font-semibold text-neutral-700">{lead.assigned_user.name}</span>
                         </div>
                       ) : (
-                        <span className="text-sm text-neutral-400 italic">Unassigned</span>
+                        <span className="text-xs text-neutral-400 italic font-medium">Unassigned</span>
                       )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${lead.status === 'Qualified' ? 'bg-success-light text-success-dark border border-success/20' :
-                        lead.status === 'Contacted' ? 'bg-info-light text-info border border-info/20' :
-                          lead.status === 'Unqualified' ? 'bg-error-light text-error-dark border border-error/20' :
-                            lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800 border border-neutral-200' :
-                              'bg-neutral-100 text-neutral-800 border border-neutral-200'
+                      <span className={`inline-flex px-3 py-1 text-[11px] font-black uppercase tracking-widest rounded-full ${
+                        lead.status === 'Qualified' ? 'bg-success/10 text-success' :
+                        lead.status === 'Contacted' ? 'bg-info/10 text-info' :
+                        lead.status === 'Unqualified' ? 'bg-error/10 text-error' :
+                        'bg-neutral-100 text-neutral-500'
                         }`}>
                         {lead.status || 'Not Contacted'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-neutral-400">
                       {formatDate(lead.created_at)}
                     </td>
                   </tr>
                 ))
-              ) : (
-                <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-sm text-neutral-500">
-                    No recent leads found
-                  </td>
-                </tr>
-              )}
+              ) : null}
             </tbody>
           </table>
         </div>
       </div>
       {showMoreButton && leads.length > 0 && (
-        <div className="flex justify-end">
+        <div className="flex justify-end pt-2">
           <button
             onClick={handleShowMore}
-            className="flex min-h-[44px] items-center px-4 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium shadow-sm"
+            className="flex min-h-[44px] items-center px-6 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all active:scale-95 font-bold shadow-lg shadow-primary/20"
           >
             <i className="fas fa-arrow-right mr-2"></i>
             Show More
@@ -1356,88 +1394,145 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
   )
 }
 
-function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string; assigned_user?: { id: string; name: string; email: string } | null }>, navigate?: NavigateFunction | ((path: string) => void) }) {
-  const handleLeadClick = (e: React.MouseEvent<HTMLTableRowElement>, leadId: string) => {
+function TeamLeadsList({ leads, navigate }: { 
+  leads: Array<{ 
+    id: string; 
+    full_name: string | null; 
+    company: string | null; 
+    email: string | null; 
+    status: string | null; 
+    created_at: string; 
+    assigned_user?: { id: string; name: string; email: string } | null 
+  }>, 
+  navigate?: NavigateFunction | ((path: string) => void) 
+}) {
+  const handleLeadClick = (e: React.MouseEvent, leadId: string) => {
     e.preventDefault()
     e.stopPropagation()
     if (navigate && leadId) {
-      // Lead profile route is global, not role-prefixed
       navigate(`/leads/profile/${leadId}`)
     }
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-neutral-200">
-      <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-neutral-200">
-          <thead className="bg-neutral-50">
-            <tr>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Company</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Assigned Agent</th>
-              <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
-            </tr>
-          </thead>
-          <tbody className="bg-background-secondary divide-y divide-neutral-100">
-            {leads.map((lead, index) => (
-              <tr
-                key={lead.id}
-                className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
-                onClick={(e) => handleLeadClick(e, lead.id)}
-              >
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="flex items-center">
-                    <div className="w-8 h-8 bg-neutral-400 rounded-full flex items-center justify-center mr-3">
-                      <span className="text-white text-xs font-bold">
-                        {(lead.full_name || 'N/A').split(' ').map(n => n[0]).join('').toUpperCase()}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold text-neutral-800">{lead.full_name || 'N/A'}</div>
-                      {lead.email && (
-                        <div className="text-xs text-neutral-500">{lead.email}</div>
-                      )}
-                    </div>
+    <div className="space-y-4">
+      {/* Mobile-Friendly Grid for Team Leads */}
+      <div className="grid grid-cols-1 gap-4 md:hidden">
+        {leads.length > 0 ? (
+          leads.map((lead) => (
+            <div
+              key={lead.id}
+              className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition-all active:scale-[0.98] active:bg-neutral-50"
+              onClick={(e) => handleLeadClick(e, lead.id)}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm transition-transform group-hover:scale-110">
+                    <span className="text-sm font-bold">
+                      {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
+                    </span>
                   </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600 font-medium">
-                  {lead.company || 'N/A'}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <span className={`inline-flex px-3 py-1 text-xs font-semibold rounded-full ${lead.status === 'Qualified' ? 'bg-success-light text-success-dark' :
-                    lead.status === 'Contacted' ? 'bg-info-light text-info' :
-                      lead.status === 'Unqualified' ? 'bg-error-light text-error-dark' :
-                        lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800' :
-                          'bg-neutral-100 text-neutral-800'
-                    }`}>
-                    {lead.status || 'Not Contacted'}
+                  <div className="min-w-0">
+                    <h3 className="truncate font-bold tracking-tight text-neutral-900">{lead.full_name || 'N/A'}</h3>
+                    <p className="truncate text-xs text-neutral-500 font-medium mt-0.5">{lead.company || 'Private Client'}</p>
+                  </div>
+                </div>
+                <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[9px] font-black uppercase tracking-wider ${
+                  lead.status === 'Qualified' ? 'bg-success/10 text-success' :
+                  lead.status === 'Contacted' ? 'bg-info/10 text-info' :
+                  'bg-neutral-100 text-neutral-600'
+                }`}>
+                  {lead.status || 'New'}
+                </span>
+              </div>
+              
+              <div className="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3">
+                <div className="flex items-center gap-2 text-[11px] font-bold text-neutral-400 uppercase tracking-tighter">
+                   {formatDate(lead.created_at)}
+                </div>
+                <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-neutral-50">
+                  <i className="fas fa-user-circle text-[10px] text-neutral-400"></i>
+                  <span className="text-[10px] font-bold text-neutral-600 truncate max-w-[80px]">
+                    {lead.assigned_user?.name || 'Unassigned'}
                   </span>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600">
-                  {lead.assigned_user ? (
+                </div>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/50 p-8 text-center">
+            <i className="fas fa-users mb-3 text-2xl text-neutral-300"></i>
+            <p className="text-sm text-neutral-500">No team leads found</p>
+          </div>
+        )}
+      </div>
+
+      {/* Desktop-Only Table View */}
+      <div className="hidden overflow-hidden rounded-xl border border-neutral-200 bg-background-secondary shadow-sm md:block">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-neutral-200">
+            <thead className="bg-neutral-50">
+              <tr>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Agent Details</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Company info</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Assigned Agent</th>
+                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
+              </tr>
+            </thead>
+            <tbody className="bg-background-secondary divide-y divide-neutral-100">
+              {leads.map((lead, index) => (
+                <tr
+                  key={lead.id}
+                  className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} cursor-pointer hover:bg-primary/5 transition-colors duration-200`}
+                  onClick={(e) => handleLeadClick(e, lead.id)}
+                >
+                  <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
-                      <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center mr-2">
-                        <span className="text-white text-xs font-bold">
-                          {lead.assigned_user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                      <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mr-3 shadow-sm border border-primary/20">
+                        <span className="text-primary text-xs font-black">
+                          {(lead.full_name || 'N/A').split(' ').map(n => n[0]).join('').toUpperCase()}
                         </span>
                       </div>
                       <div>
-                        <div className="text-sm font-medium text-neutral-800">{lead.assigned_user.name}</div>
-                        <div className="text-xs text-neutral-500">{lead.assigned_user.email}</div>
+                        <div className="text-sm font-bold text-neutral-900">{lead.full_name || 'N/A'}</div>
+                        {lead.email && <div className="text-[11px] text-neutral-500 font-medium">{lead.email}</div>}
                       </div>
                     </div>
-                  ) : (
-                    <span className="text-neutral-400 text-sm">Unassigned</span>
-                  )}
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                  {formatDate(lead.created_at)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-xs text-neutral-600 font-bold">
+                    {lead.company || 'N/A'}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span className={`inline-flex px-3 py-1 text-[10px] font-black uppercase tracking-widest rounded-full ${lead.status === 'Qualified' ? 'bg-success/10 text-success' :
+                      lead.status === 'Contacted' ? 'bg-info/10 text-info' :
+                      lead.status === 'Unqualified' ? 'bg-error/10 text-error' :
+                      lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800' :
+                      'bg-neutral-100 text-neutral-800'
+                      }`}>
+                      {lead.status || 'Not Contacted'}
+                    </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-600">
+                    {lead.assigned_user ? (
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 bg-primary/5 rounded-full flex items-center justify-center">
+                          <i className="fas fa-user-circle text-primary text-[10px]"></i>
+                        </div>
+                        <span className="text-xs font-semibold text-neutral-700">{lead.assigned_user.name}</span>
+                      </div>
+                    ) : (
+                      <span className="text-neutral-400 text-xs italic font-medium">Unassigned</span>
+                    )}
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-neutral-400">
+                    {formatDate(lead.created_at)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   )
