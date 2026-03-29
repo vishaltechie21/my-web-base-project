@@ -23,7 +23,9 @@ import {
   X,
   Menu,
   Briefcase,
-  UserRound
+  UserRound,
+  Users,
+  RefreshCw
 } from 'lucide-react'
 
 function isHrmsModuleContentPath(pathname: string): boolean {
@@ -561,7 +563,7 @@ export default function AppLayout() {
         {/* Main Content */}
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <div
-            className="flex h-16 min-h-16 shrink-0 items-center gap-2 border-b border-primary/10 bg-gradient-to-r from-primary/10 to-primary/20 px-3 lg:gap-3 lg:px-6 shadow-sm relative z-50 w-full min-w-0"
+            className="flex h-16 min-h-16 shrink-0 items-center gap-2 border-b border-neutral-200 bg-white px-3 lg:gap-3 lg:px-6 shadow-[0_4px_12px_rgba(15,23,42,0.08)] relative z-50 w-full min-w-0"
           >
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -592,7 +594,7 @@ export default function AppLayout() {
                   <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                     <button
                       onClick={() => { void attemptNavigation('/dashboard') }}
-                      className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'crm'
+                      className={`min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer ${activeModule === 'crm'
                         ? 'bg-primary text-white'
                         : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                         }`}
@@ -607,13 +609,13 @@ export default function AppLayout() {
                           onClick={() => { void attemptNavigation('/hrms') }}
                           disabled={guardState.disabled}
                           aria-disabled={guardState.disabled}
-                          className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                          className={`min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
                             ? 'bg-primary text-white'
                             : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                             }`}
                           title={`HRMS - ${selectedOrgForHRMS.name}`}
                         >
-                          <i className="fas fa-user-tie mr-1.5"></i>
+                          <Users className="mr-1.5 w-4 h-4" />
                           <span className="hidden sm:inline">HRMS</span>
                         </button>
                         {availableOrgsCount > 1 && (
@@ -621,13 +623,13 @@ export default function AppLayout() {
                             onClick={async () => await handleSelectOrganizationForHRMS()}
                             disabled={guardState.disabled}
                             aria-disabled={guardState.disabled}
-                            className={`px-2 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                          className={`px-2 py-1.5 rounded-xl text-sm font-semibold transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
                               ? 'bg-primary/20 text-primary hover:bg-primary/30'
                               : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                               }`}
                             title="Change Organization"
                           >
-                            <i className="fas fa-exchange-alt"></i>
+                            <RefreshCw className="w-4 h-4" />
                           </button>
                         )}
                       </div>
@@ -643,13 +645,13 @@ export default function AppLayout() {
                         }}
                         disabled={guardState.disabled}
                         aria-disabled={guardState.disabled}
-                        className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                        className={`min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
                           ? 'bg-primary text-white'
                           : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                           }`}
                         title="Switch to HRMS"
                       >
-                        <i className="fas fa-user-tie mr-1.5"></i>
+                        <Users className="mr-1.5 w-4 h-4" />
                         <span className="hidden sm:inline">HRMS</span>
                       </button>
                     )}

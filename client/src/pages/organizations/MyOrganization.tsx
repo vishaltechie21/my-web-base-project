@@ -2147,7 +2147,7 @@ function EditManagerModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
         {/* Header */}
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -2172,9 +2172,9 @@ function EditManagerModal({
               value={formData.name}
               onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               maxLength={MAX_NAME_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.name
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${errors.name
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2194,9 +2194,9 @@ function EditManagerModal({
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
               maxLength={MAX_EMAIL_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.email
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${errors.email
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2217,10 +2217,7 @@ function EditManagerModal({
               disabled
               readOnly
               maxLength={15}
-              className={`w-full px-3 py-2 border rounded-md bg-neutral-100 text-neutral-500 cursor-not-allowed focus:outline-none ${errors.phone
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
-                }`}
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-100 text-neutral-500 cursor-not-allowed focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]`}
               placeholder="Manager's phone number"
             />
           </div>
@@ -2232,7 +2229,7 @@ function EditManagerModal({
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -2242,18 +2239,18 @@ function EditManagerModal({
           <OrganizationPasswordReset organization={manager} />
 
           {/* Footer */}
-          <div className="flex items-center justify-end space-x-3 pt-4">
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-neutral-200 -mx-6 -mb-6 px-6 py-4">
             <button
               type="button"
               onClick={() => { void handleClose() }}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+              className="px-4 py-2 bg-neutral-200 text-neutral-700 text-sm font-semibold rounded-xl hover:bg-neutral-300 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary-dark transition-colors disabled:opacity-50"
             >
               {loading ? "Updating..." : "Update Manager"}
             </button>
@@ -2457,7 +2454,7 @@ function EditAgentModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -2482,9 +2479,9 @@ function EditAgentModal({
               value={formData.name}
               onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               maxLength={MAX_NAME_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.name
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-success'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${errors.name
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2504,9 +2501,9 @@ function EditAgentModal({
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
               maxLength={MAX_EMAIL_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.email
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-success'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${errors.email
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2524,7 +2521,7 @@ function EditAgentModal({
             <select
               value={formData.status}
               onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -2544,9 +2541,9 @@ function EditAgentModal({
                 type="tel"
                 value={extractPhoneDigits(formData.phone)}
                 onChange={handlePhoneChange}
-                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 ${errors.phone
-                  ? 'border-error focus:ring-error focus:border-error'
-                  : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2.5 bg-neutral-50 text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${errors.phone
+                  ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                  : ''
                   }`}
                 placeholder="9876543210"
                 maxLength={10}
@@ -2570,7 +2567,7 @@ function EditAgentModal({
                 value={formData.callerdesk_member_id}
                 onChange={(e) => handleInputChange("callerdesk_member_id", e.target.value)}
                 placeholder="e.g. 12345"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
               />
               <p className="text-[10px] text-neutral-500 mt-0.5">Numeric ID from CallerDesk</p>
             </div>
@@ -2583,7 +2580,7 @@ function EditAgentModal({
                 value={formData.callerdesk_extension}
                 onChange={(e) => handleInputChange("callerdesk_extension", e.target.value)}
                 placeholder="e.g. *101"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
               />
               <p className="text-[10px] text-neutral-500 mt-0.5">Short extension (optional)</p>
             </div>
@@ -2595,11 +2592,11 @@ function EditAgentModal({
               id="edit_is_available_for_calls"
               checked={formData.is_available_for_calls}
               onChange={(e) => handleCheckboxChange(e.target.checked)}
-              className="h-4 w-4 bg-white border-neutral-300 rounded text-primary focus:ring-primary"
+              className="h-4 w-4 bg-white border-neutral-300 rounded text-success focus:ring-0"
             />
             <label htmlFor="edit_is_available_for_calls" className="text-sm text-neutral-700 select-none cursor-pointer">
               <span className="text-sm font-medium text-neutral-600">
-                <i className="fas fa-phone-alt text-primary mr-2"></i>
+                <i className="fas fa-phone-alt text-success mr-2"></i>
                 Available for Tata Tele Services
               </span>
             </label>
@@ -2618,7 +2615,7 @@ function EditAgentModal({
               maxLength={10}
               onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_member_id: e.target.value }))}
               placeholder="Enter CallerDesk Member ID"
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
             />
           </div>
 
@@ -2628,10 +2625,10 @@ function EditAgentModal({
                 type="checkbox"
                 checked={!!formData.is_available_for_callerdesk}
                 onChange={(e) => setFormData(prev => ({ ...prev, is_available_for_callerdesk: e.target.checked }))}
-                className="rounded border-neutral-300 text-success focus:ring-success"
+                className="rounded border-neutral-300 text-success focus:ring-0"
               />
               <span className="text-sm font-medium text-neutral-600">
-                <i className="fas fa-headset text-primary mr-2"></i>
+                <i className="fas fa-headset text-success mr-2"></i>
                 Available for CallerDesk
               </span>
             </label>
@@ -2645,18 +2642,18 @@ function EditAgentModal({
           <OrganizationPasswordReset organization={agent} />
 
           {/* Footer */}
-          <div className="flex items-center justify-end space-x-3 pt-4">
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-neutral-200 -mx-6 -mb-6 px-6 py-4">
             <button
               type="button"
               onClick={() => { void handleClose() }}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+              className="px-4 py-2 bg-neutral-200 text-neutral-700 text-sm font-semibold rounded-xl hover:bg-neutral-300 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-success text-white text-sm font-semibold rounded-xl hover:bg-success-dark transition-colors disabled:opacity-50"
             >
               {loading ? "Updating..." : "Update Agent"}
             </button>
@@ -2875,7 +2872,7 @@ function AddAgentModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
         {/* Header */}
         <div className="bg-gradient-primary px-6 py-4 text-white sticky top-0 z-10">
           <div className="flex items-center justify-between">
@@ -2903,9 +2900,9 @@ function AddAgentModal({
               value={formData.name}
               onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
               maxLength={MAX_NAME_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.name
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${errors.name
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2926,9 +2923,9 @@ function AddAgentModal({
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
               maxLength={MAX_EMAIL_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.email
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${errors.email
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2948,9 +2945,9 @@ function AddAgentModal({
               onChange={(e) => handleInputChange("password", e.target.value)}
               minLength={MIN_PASSWORD_LENGTH}
               maxLength={MAX_PASSWORD_LENGTH}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.password
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-primary'
+              className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${errors.password
+                ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                : ''
                 }`}
               required
             />
@@ -2973,9 +2970,9 @@ function AddAgentModal({
                 type="tel"
                 value={extractPhoneDigits(formData.phone)}
                 onChange={handlePhoneChange}
-                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 ${errors.phone
-                  ? 'border-error focus:ring-error focus:border-error'
-                  : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2.5 bg-neutral-50 text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${errors.phone
+                  ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                  : ''
                   }`}
                 placeholder="9876543210"
                 maxLength={10}
@@ -3000,7 +2997,7 @@ function AddAgentModal({
                 value={formData.callerdesk_member_id}
                 onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_member_id: e.target.value }))}
                 placeholder="e.g. 12345"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
               />
             </div>
             <div>
@@ -3012,7 +3009,7 @@ function AddAgentModal({
                 value={formData.callerdesk_extension}
                 onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_extension: e.target.value }))}
                 placeholder="e.g. *101"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
               />
             </div>
           </div>
@@ -3025,7 +3022,7 @@ function AddAgentModal({
               id="can_call"
               checked={formData.can_call}
               onChange={(e) => handleCheckboxChange('can_call', e.target.checked)}
-              className="h-4 w-4 bg-white border-neutral-300 rounded text-primary focus:ring-primary"
+              className="h-4 w-4 bg-white border-neutral-300 rounded text-primary focus:ring-0"
             />
             <label htmlFor="can_call" className="text-sm text-neutral-700 select-none cursor-pointer">
               Available for Calls
@@ -3072,18 +3069,18 @@ function AddAgentModal({
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end space-x-3 pt-4">
+          <div className="flex items-center justify-end space-x-3 pt-4 border-t border-neutral-200 -mx-6 -mb-6 px-6 py-4">
             <button
               type="button"
               onClick={() => { void handleClose() }}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+              className="px-4 py-2 bg-neutral-200 text-neutral-700 text-sm font-semibold rounded-xl hover:bg-neutral-300 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary-dark transition-colors disabled:opacity-50"
             >
               {loading ? "Creating..." : "Create Agent"}
             </button>
@@ -3431,7 +3428,7 @@ function AddManagerModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-primary-50 border border-primary-100 rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-primary-50 border border-primary-100 rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full transform transition-all">
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -3461,9 +3458,9 @@ function AddManagerModal({
                   handleInputChange('name', sanitized, originalValue)
                 }}
                 maxLength={MAX_NAME_LENGTH}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerNameError
-                  ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
+                className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${managerNameError
+                  ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                  : ''
                   }`}
                 required
               />
@@ -3483,9 +3480,9 @@ function AddManagerModal({
                 value={formData.email}
                 onChange={(e) => handleInputChange('email', sanitizeEmailInput(e.target.value))}
                 maxLength={MAX_EMAIL_LENGTH}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerEmailError
-                  ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
+                className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${managerEmailError
+                  ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                  : ''
                   }`}
                 required
               />
@@ -3505,9 +3502,9 @@ function AddManagerModal({
                 onChange={(e) => handleInputChange('password', e.target.value)}
                 minLength={MIN_PASSWORD_LENGTH}
                 maxLength={MAX_PASSWORD_LENGTH}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerPasswordError
-                  ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
+                className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${managerPasswordError
+                  ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                  : ''
                   }`}
                 required
               />
@@ -3530,9 +3527,9 @@ function AddManagerModal({
                   type="tel"
                   value={extractPhoneDigits(formData.phone)}
                   onChange={handlePhoneChange}
-                  className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 ${managerPhoneError
-                    ? 'border-error focus:ring-error focus:border-error'
-                    : 'border-neutral-300 focus:ring-success focus:border-success'
+                  className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2.5 bg-neutral-50 text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${managerPhoneError
+                    ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                    : ''
                     }`}
                   placeholder="9876543210"
                   maxLength={10}
@@ -3604,7 +3601,7 @@ function AddManagerModal({
               </div>
 
               {agents.map((agent, index) => (
-                <div key={`agent-${index}`} className="border border-neutral-200 rounded-lg p-4 space-y-3 bg-background-secondary">
+                <div key={`agent-${index}`} className="border border-neutral-200 rounded-xl p-4 space-y-3 bg-white shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]">
                   <div className="flex items-center justify-between">
                     <h4 className="text-sm font-semibold text-neutral-700">Agent {index + 1}</h4>
                     {agents.length > 1 && (
@@ -3628,9 +3625,9 @@ function AddManagerModal({
                       value={agent.name}
                       onChange={(event) => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
                       maxLength={MAX_NAME_LENGTH}
-                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentNameErrors[index]
-                        ? 'border-error focus:ring-error'
-                        : 'border-neutral-300 focus:ring-success'
+                      className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentNameErrors[index]
+                        ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                        : ''
                         }`}
                       required
                     />
@@ -3650,9 +3647,9 @@ function AddManagerModal({
                       value={agent.email}
                       onChange={(event) => handleAgentChange(index, 'email', sanitizeEmailInput(event.target.value))}
                       maxLength={MAX_EMAIL_LENGTH}
-                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentEmailErrors[index]
-                        ? 'border-error focus:ring-error'
-                        : 'border-neutral-300 focus:ring-success'
+                      className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentEmailErrors[index]
+                        ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                        : ''
                         }`}
                       required
                     />
@@ -3672,9 +3669,9 @@ function AddManagerModal({
                       onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
-                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentPasswordErrors[index]
-                        ? 'border-error focus:ring-error'
-                        : 'border-neutral-300 focus:ring-success'
+                      className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentPasswordErrors[index]
+                        ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                        : ''
                         }`}
                       placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                       required
@@ -3698,9 +3695,9 @@ function AddManagerModal({
                         type="tel"
                         value={extractPhoneDigits(agent.phone)}
                         onChange={(e) => handleAgentPhoneChange(index, e)}
-                        className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 ${agentPhoneErrors[index]
-                          ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-success focus:border-success'
+                        className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2.5 bg-neutral-50 text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentPhoneErrors[index]
+                          ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                          : ''
                           }`}
                         placeholder="9876543210"
                         maxLength={10}
@@ -3772,14 +3769,14 @@ function AddManagerModal({
             <button
               type="button"
               onClick={() => { void handleClose() }}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+              className="px-4 py-2 bg-neutral-200 text-neutral-700 text-sm font-semibold rounded-xl hover:bg-neutral-300 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
+              className="px-4 py-2 bg-success text-white text-sm font-semibold rounded-xl hover:bg-success-dark transition-colors disabled:opacity-50"
             >
               {loading ? "Creating..." : "Create Manager"}
             </button>
@@ -3812,7 +3809,7 @@ function LeadAssignmentModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="bg-gradient-warning px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
@@ -3864,7 +3861,7 @@ function LeadAssignmentModal({
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end flex-shrink-0">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+            className="px-4 py-2 bg-neutral-200 text-neutral-700 text-sm font-semibold rounded-xl hover:bg-neutral-300 transition-colors"
           >
             Close
           </button>
@@ -3906,7 +3903,7 @@ function ReassignManagerAgentsModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-warning px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -3991,14 +3988,14 @@ function ReassignManagerAgentsModal({
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-600 transition-colors"
+            className="px-4 py-2 bg-neutral-200 text-neutral-700 text-sm font-semibold rounded-xl hover:bg-neutral-300 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={onReassign}
             disabled={!selectedManager || managers.length === 0}
-            className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 bg-warning text-white text-sm font-semibold rounded-xl hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <i className="fas fa-user-shield mr-2"></i>
             Delete & Reassign
@@ -4063,7 +4060,7 @@ function ReassignAgentLeadsModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-4xl w-full max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-warning px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -4194,7 +4191,7 @@ function ReassignAgentLeadsModal({
                   <i className="fas fa-user-friends mr-2 text-primary"></i>
                   Select Agents
                 </h3>
-                <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-4 max-h-48 overflow-y-auto">
+                <div className="bg-neutral-50 rounded-xl border border-neutral-200 p-4 max-h-48 overflow-y-auto shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]">
                   {availableAgents.map((agt) => (
                     <label key={agt.id} className="flex items-center py-2 border-b border-neutral-200 last:border-b-0 cursor-pointer hover:bg-neutral-100">
                       <input
@@ -4267,14 +4264,14 @@ function ReassignAgentLeadsModal({
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-600 transition-colors"
+            className="px-4 py-2 bg-neutral-200 text-neutral-700 text-sm font-semibold rounded-xl hover:bg-neutral-300 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={onReassign}
             disabled={!selectedManager || managers.length === 0 || (assignmentType === 'specific' && selectedAgents.length === 0)}
-            className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 bg-warning text-white text-sm font-semibold rounded-xl hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <i className="fas fa-user-shield mr-2"></i>
             Delete & Reassign

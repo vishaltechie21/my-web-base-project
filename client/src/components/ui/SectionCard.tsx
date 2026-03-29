@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 export interface SectionCardProps {
   title?: string
   subtitle?: string
-  icon?: string
+  icon?: ReactNode
   action?: ReactNode
   children?: ReactNode
   className?: string
@@ -27,7 +27,9 @@ export const SectionCard: React.FC<SectionCardProps> = ({
           <div className="min-w-0 flex-1">
             {title && (
               <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-neutral-900">
-                {icon ? <i className={`${icon} shrink-0 text-success`}></i> : null}
+                {icon && typeof icon === 'string' ? (
+                  <i className={`${icon} shrink-0 text-success`}></i>
+                ) : icon}
                 <span className="min-w-0 break-words">{title}</span>
               </h2>
             )}

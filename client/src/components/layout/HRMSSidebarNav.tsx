@@ -187,7 +187,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem
             to="/hrms"
-            icon={<LayoutDashboard className="w-5 h-5" />}
+            icon={<img src="/hrms-asset.png" className="w-5 h-5 object-contain" />}
             label="Dashboard"
             onClick={onNavigate}
             collapsed={collapsed}
@@ -214,7 +214,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div>
           <NavItem
             to="/hrms/employees"
-            icon={<Users className="w-5 h-5" />}
+            icon={<img src="/users.png" className="w-5 h-5 object-contain" />}
             label="Employees"
             onClick={onNavigate}
             collapsed={collapsed}
@@ -258,7 +258,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           ) : (
             <NavItem
               to="/hrms/attendance"
-              icon={<i className="fas fa-calendar-check" aria-hidden></i>}
+              icon={<CalendarCheck className="w-5 h-5" />}
               label="Attendance"
               onClick={onNavigate}
               collapsed={collapsed}
@@ -300,7 +300,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           {(isOther || isAgent || isManager) ? (
             <NavItem
               to="/hrms/documents"
-              icon={<i className="fas fa-file" aria-hidden></i>}
+              icon={<FileText className="w-5 h-5" />}
               label="Documents"
               onClick={onNavigate}
               collapsed={collapsed}
@@ -338,7 +338,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div>
           <NavItem
             to="/hrms/tasks"
-            icon={<Briefcase className="w-5 h-5" />}
+            icon={<img src="/task-management-asset.png" className="w-5 h-5 object-contain" />}
             label="Task Management"
             onClick={onNavigate}
             collapsed={collapsed}

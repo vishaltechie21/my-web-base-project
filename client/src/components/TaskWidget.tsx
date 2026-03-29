@@ -4,6 +4,22 @@ import { TaskService } from '../services/taskService'
 import type { TaskWithDetails, TaskStatus } from '../types/timeline'
 import type { CrmUserProfile } from '../types/user'
 import { formatDate } from '../utils/dateFormat'
+import {
+  Phone,
+  Calendar,
+  Mail,
+  ListTodo,
+  CalendarCheck,
+  X,
+  AlertTriangle,
+  ClipboardCheck,
+  ClipboardList,
+  User,
+  AtSign,
+  ArrowRight,
+  CheckCircle2,
+  AlertCircle
+} from 'lucide-react'
 
 interface TaskWidgetProps {
   user: CrmUserProfile | null
@@ -91,10 +107,10 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
 
   const getTaskTypeIcon = (type: string) => {
     switch (type) {
-      case 'call': return 'fas fa-phone'
-      case 'meeting': return 'fas fa-calendar-alt'
-      case 'email': return 'fas fa-envelope'
-      default: return 'fas fa-tasks'
+      case 'call': return <Phone className="w-3.5 h-3.5" />
+      case 'meeting': return <Calendar className="w-3.5 h-3.5" />
+      case 'email': return <Mail className="w-3.5 h-3.5" />
+      default: return <ListTodo className="w-3.5 h-3.5" />
     }
   }
 
@@ -117,7 +133,7 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
           <div className="bg-primary p-4 flex items-center justify-between shadow-md">
             <div>
               <h3 className="text-white font-bold flex items-center">
-                <i className="fas fa-calendar-check mr-2"></i>
+                <CalendarCheck className="w-4 h-4 mr-2" />
                 My Tasks
               </h3>
               <p className="text-white/70 text-[10px] uppercase tracking-wider font-semibold">
@@ -128,7 +144,7 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
               onClick={() => setIsOpen(false)}
               className="w-8 h-8 rounded-full bg-white/10 text-white hover:bg-white/20 transition-all flex items-center justify-center"
             >
-              <i className="fas fa-times"></i>
+              <X className="w-4 h-4" />
             </button>
           </div>
 
@@ -170,7 +186,7 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
               </div>
             ) : error ? (
               <div className="text-center py-8 px-4 bg-white rounded-xl border border-error-light m-2">
-                <i className="fas fa-exclamation-triangle text-error text-3xl mb-2"></i>
+                <AlertTriangle className="w-8 h-8 text-error mx-auto mb-2" />
                 <p className="text-neutral-700 font-bold mb-1">{error}</p>
                 <p className="text-xs text-neutral-500 mb-3">Something went wrong while connecting to the server.</p>
                 <button 
@@ -183,7 +199,7 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
             ) : tasks.length === 0 ? (
               <div className="text-center py-12 bg-white rounded-xl border border-dashed border-neutral-200 m-2">
                 <div className="w-16 h-16 bg-neutral-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-neutral-100">
-                  <i className={`fas ${activeTab === 'open' ? 'fa-clipboard-check' : 'fa-clipboard-list'} text-neutral-300 text-2xl`}></i>
+                  {activeTab === 'open' ? <ClipboardCheck className="w-8 h-8 text-neutral-300" /> : <ClipboardList className="w-8 h-8 text-neutral-300" />}
                 </div>
                 <p className="text-neutral-600 font-bold">No {activeTab} tasks</p>
                 <p className="text-neutral-400 text-[10px] mt-1 px-8">
@@ -206,7 +222,7 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
                       task.task_metadata.task_type === 'meeting' ? 'bg-success/10 text-success' :
                       'bg-warning/10 text-warning-dark'
                     }`}>
-                      <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-sm`}></i>
+                      {getTaskTypeIcon(task.task_metadata.task_type)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2 mb-1">
@@ -219,18 +235,18 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
                       </div>
                       {task.lead_name && (
                         <p className="text-xs text-neutral-600 flex items-center mb-1 font-medium bg-neutral-100/50 w-fit px-2 py-0.5 rounded-md">
-                          <i className="fas fa-user-tag mr-1.5 text-neutral-400"></i>
+                          <User className="w-3 h-3 mr-1.5 text-neutral-400" />
                           {task.lead_name}
                         </p>
                       )}
                       <div className="flex items-center justify-between mt-2 pt-2 border-t border-neutral-50">
                         <p className="text-[10px] text-neutral-500 flex items-center font-bold">
-                          <i className="far fa-calendar-alt mr-1 text-primary"></i>
+                          <Calendar className="w-3 h-3 mr-1 text-primary" />
                           {task.task_metadata.due_date ? formatDate(task.task_metadata.due_date) : formatDate(task.created_at)}
                         </p>
                         {user.role !== 'agent' && (
                           <div className="flex items-center bg-primary/5 rounded-full px-2 py-0.5">
-                            <i className="fas fa-at text-[8px] text-primary mr-1"></i>
+                            <AtSign className="w-2 h-2 text-primary mr-1" />
                             <span className="text-[10px] text-primary font-bold">
                               {task.creator_name.split(' ')[0]}
                             </span>
@@ -253,7 +269,7 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
               onClick={() => navigate(activeTab === 'open' ? '/activities' : '/activities/closed')}
               className="text-[10px] text-primary font-bold hover:underline flex items-center gap-1"
             >
-              View All <i className="fas fa-arrow-right text-[8px]"></i>
+              View All <ArrowRight className="w-2 h-2" />
             </button>
           </div>
         </div>
@@ -267,7 +283,7 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
         }`}
       >
         <div className="relative">
-          <i className={`fas ${isOpen ? 'fa-times' : 'fa-calendar-check'} text-xl group-hover:rotate-12 transition-transform`}></i>
+          {isOpen ? <X className="w-5 h-5 group-hover:rotate-12 transition-transform" /> : <CalendarCheck className="w-5 h-5 group-hover:rotate-12 transition-transform" />}
           {!isOpen && openTasksCount > 0 && (
             <span className="absolute -top-3 -right-3 bg-error text-white text-[10px] font-black w-6 h-6 rounded-full flex items-center justify-center border-2 border-white shadow-lg animate-bounce">
               {openTasksCount}

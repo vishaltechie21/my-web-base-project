@@ -23,6 +23,32 @@ import {
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
 import TaskWidget from './TaskWidget';
+import {
+  Phone,
+  PhoneOff,
+  Search,
+  Filter,
+  List,
+  Building2,
+  Headset,
+  PlayCircle,
+  PauseCircle,
+  XCircle,
+  Users,
+  RotateCcw,
+  AlertTriangle,
+  Download,
+  Edit,
+  X,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  VolumeX,
+  Star,
+  MoreHorizontal
+} from 'lucide-react';
 
 
 
@@ -1273,7 +1299,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             <div className="flex items-center justify-between">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-phone text-white text-xl"></i>
+                  <Phone className="text-white w-6 h-6" />
                 </div>
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Management</h1>
@@ -1285,7 +1311,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               <NavbarActionsPortal>
                 <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
                   <div className="relative min-w-0 w-full max-w-[min(100%,18rem)] sm:max-w-[20rem] md:max-w-[22rem]">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 w-4 h-4" />
                     <input
                       type="text"
                       placeholder="Search by phone..."
@@ -1305,15 +1331,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   <button
                     data-filter-toggle="true"
                     onClick={(e) => {
-                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
+                      e.stopPropagation();
                       setShowZohoFilters(!showZohoFilters);
                     }}
                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                         ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary/90 hover:shadow-lg'
                       } relative`}
                   >
-                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <Filter className={`mr-2 w-4 h-4 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true" />
                     <span data-filter-toggle="true">
                       {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
@@ -1409,9 +1435,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   <div className="flex items-end">
                     <button
                       onClick={resetFilters}
-                      className="w-full px-4 py-2 bg-neutral-500 text-white rounded-md hover:bg-neutral-600 transition-colors"
+                      className="w-full px-4 py-2 bg-neutral-500 text-white rounded-md hover:bg-neutral-600 transition-colors flex items-center justify-center"
                     >
-                      <i className="fas fa-undo mr-2"></i>
+                      <RotateCcw className="mr-2 w-4 h-4" />
                       Reset Filters
                     </button>
                   </div>
@@ -1431,25 +1457,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
                     } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
                 >
-                  <i className="fas fa-list-ul mr-2"></i>
+                  <List className="mr-2 w-4 h-4" />
                   All Calls
                   <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'all' ? 'text-primary' : 'text-neutral-400'}`}>
                     {stats.allTimeTotalCalls}
                   </span>
                 </button>
-                {/* <button
-                  onClick={() => setActivePlatformTab('tata_tele')}
-                  className={`${activePlatformTab === 'tata_tele'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                >
-                  <i className="fas fa-building mr-2"></i>
-                  Tata Tele
-                  <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'tata_tele' ? 'text-primary' : 'text-neutral-400'}`}>
-                    {stats.tataTeleCalls}
-                  </span>
-                </button> */}
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'
@@ -1457,7 +1470,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
                     } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
                 >
-                  <i className="fas fa-headset mr-2"></i>
+                  <Headset className="mr-2 w-4 h-4" />
                   Caller Desk
                   <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'callerdesk' ? 'text-primary' : 'text-neutral-400'}`}>
                     {stats.callerDeskCalls}
@@ -1489,7 +1502,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             >
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-phone text-xl text-primary"></i>
+                  <Phone className="w-6 h-6 text-primary" />
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">Total Calls</p>
@@ -1512,7 +1525,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             >
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-play-circle text-xl text-warning"></i>
+                  <PlayCircle className="w-6 h-6 text-warning" />
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">Other Calls</p>
@@ -1534,7 +1547,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             >
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-times-circle text-xl text-error"></i>
+                  <XCircle className="w-6 h-6 text-error" />
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
@@ -1569,7 +1582,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               >
                 <div className="flex items-center">
                   <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
-                    <i className="fas fa-users text-xl text-info"></i>
+                    <Users className="w-6 h-6 text-info" />
                   </div>
                   <div>
                     <p className="text-sm font-medium text-neutral-600">Available Agents</p>
@@ -1583,8 +1596,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
           {/* Error Message */}
           {error && (
-            <div className="bg-error/10 border border-error/20 text-error px-4 py-3 rounded-lg mb-6">
-              <i className="fas fa-exclamation-triangle mr-2"></i>
+            <div className="bg-error/10 border border-error/20 text-error px-4 py-3 rounded-lg mb-6 flex items-center">
+              <AlertTriangle className="mr-2 w-5 h-5" />
               {error}
             </div>
           )}
@@ -1596,7 +1609,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <div className="flex-1">
                   <div className="flex items-center mb-2">
                     <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-filter text-white text-sm"></i>
+                      <Filter className="text-white w-4 h-4" />
                     </div>
                     <div className="flex-1">
                       <span className="text-primary font-semibold text-sm block">
@@ -1643,7 +1656,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                       className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
                                       aria-label={`Remove ${filter.name} filter`}
                                     >
-                                      <i className="fas fa-times text-[10px]"></i>
+                                      <X className="w-3 h-3" />
                                     </button>
                                   </span>
                                 ))}
@@ -1658,9 +1671,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <div className="flex items-center space-x-2 sm:ml-4">
                   <button
                     onClick={() => handleExportFilteredResults('csv')}
-                    className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                    className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer flex items-center"
                   >
-                    <i className="fas fa-download mr-1"></i>
+                    <Download className="mr-1 w-4 h-4" />
                     Export Results
                   </button>
                   <button
@@ -1671,16 +1684,16 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       e.stopPropagation();
                       setShowZohoFilters(true);
                     }}
-                    className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                    className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20 flex items-center"
                   >
-                    <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                    <Edit className="mr-1 w-4 h-4" data-filter-toggle="true" />
                     <span data-filter-toggle="true">Edit Filters</span>
                   </button>
                   <button
                     onClick={handleClearAllFilters}
-                    className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                    className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10 flex items-center"
                   >
-                    <i className="fas fa-times mr-1"></i>
+                    <X className="mr-1 w-4 h-4" />
                     Clear Filters
                   </button>
                 </div>
@@ -1701,13 +1714,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     onClick={() => setShowAvailableAgents(false)}
                     className="text-neutral-500 hover:text-neutral-700"
                   >
-                    <i className="fas fa-times"></i>
+                    <X className="w-5 h-5" />
                   </button>
                 </div>
                 <div className="p-6">
                   {availableAgents.length === 0 ? (
                     <div className="text-center text-neutral-500 py-8">
-                      <i className="fas fa-users text-4xl mb-4 block"></i>
+                      <Users className="w-12 h-12 mx-auto mb-4 block text-neutral-300" />
                       No available agents
                     </div>
                   ) : (
@@ -1716,7 +1729,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                         <div key={agent.agent_id} className="flex items-center justify-between p-4 bg-neutral-50 rounded-lg hover:bg-neutral-100 transition-colors">
                           <div className="flex items-center">
                             <div className="flex-shrink-0">
-                              <i className="fas fa-user text-success mr-3"></i>
+                              <Users className="text-success mr-3 w-5 h-5" />
                             </div>
                             <div>
                               <p className="text-sm font-medium text-neutral-900">{agent.agent_name}</p>
@@ -1743,7 +1756,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 {tableLoading && (
                   <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
                     <div className="flex items-center gap-2 text-primary font-medium">
-                      <i className="fas fa-spinner fa-spin"></i>
+                      <Loader2 className="w-5 h-5 animate-spin" />
                       Loading calls...
                     </div>
                   </div>
@@ -1759,7 +1772,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       </div>
                       <div className="flex items-center space-x-3 px-4 py-2 rounded-lg">
                         <label className="text-sm font-semibold text-neutral-600 flex items-center gap-2">
-                          <i className="fas fa-list-ul text-neutral-400"></i>
+                          <List className="text-neutral-400 w-4 h-4" />
                           Show:
                         </label>
                         <select
@@ -1819,8 +1832,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       <tbody className="bg-background-secondary divide-y divide-neutral-200">
                         {callLogs.length === 0 ? (
                           <tr>
-                            <td colSpan={8} className="px-6 py-12 text-center text-neutral-500">
-                              <i className="fas fa-phone-slash text-4xl mb-4 block"></i>
+                            <td colSpan={8} className="px-6 py-12 text-center text-neutral-400">
+                              <PhoneOff className="w-12 h-12 mx-auto mb-4 block opacity-20" />
                               No calls found
                             </td>
                           </tr>
@@ -1835,7 +1848,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               >
                                 <td className="px-6 py-4 whitespace-nowrap">
                                   <div className="flex items-center">
-                                    <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
+                                    <Phone className="text-primary w-4 h-4 mr-4" />
                                     <div>
                                       <div className="text-sm font-bold text-neutral-900 leading-tight">
                                         {call.caller_number}
@@ -1896,10 +1909,14 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                         }`}
                                       title={(!call.call_duration || call.call_duration === 0) ? "No recording (0s duration)" : (playingAudioId === call.id ? "Pause Recording" : "Play Recording")}
                                     >
-                                      <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-2xl`}></i>
+                                      {playingAudioId === call.id ? (
+                                        <PauseCircle className="w-6 h-6" />
+                                      ) : (
+                                        <PlayCircle className="w-6 h-6" />
+                                      )}
                                     </button>
                                   ) : (
-                                    <i className="fas fa-volume-mute text-neutral-200 text-xl" title="No recording available"></i>
+                                    <VolumeX className="text-neutral-200 w-5 h-5" title="No recording available" />
                                   )}
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -1910,7 +1927,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                     }}
                                     className="text-primary-600 hover:text-primary-800 transition-colors duration-200 flex items-center font-bold text-xs"
                                   >
-                                    <i className="fas fa-star mr-1.5 text-primary-500"></i>
+                                    <Star className="mr-1.5 w-3.5 h-3.5 text-primary" />
                                     Add Review
                                   </button>
                                 </td>
@@ -1930,17 +1947,17 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                           <button
                             onClick={goToFirstPage}
                             disabled={currentPage === 1}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                           >
-                            <i className="fas fa-angle-double-left mr-1"></i>
+                            <ChevronsLeft className="mr-1 w-4 h-4" />
                             First
                           </button>
                           <button
                             onClick={goToPreviousPage}
                             disabled={currentPage === 1}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                           >
-                            <i className="fas fa-angle-left mr-1"></i>
+                            <ChevronLeft className="mr-1 w-4 h-4" />
                             Previous
                           </button>
                         </div>
@@ -1955,18 +1972,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                           <button
                             onClick={goToNextPage}
                             disabled={currentPage === totalPages}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                           >
                             Next
-                            <i className="fas fa-angle-right ml-1"></i>
+                            <ChevronRight className="ml-1 w-4 h-4" />
                           </button>
                           <button
                             onClick={goToLastPage}
                             disabled={currentPage === totalPages}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                           >
                             Last
-                            <i className="fas fa-angle-double-right ml-1"></i>
+                            <ChevronsRight className="ml-1 w-4 h-4" />
                           </button>
                         </div>
                       </div>

@@ -190,7 +190,7 @@ export default function CRMDoubleSidebarNav({
                 id: 'view-leads',
                 label: 'View Leads',
                 to: `${getRoleBasedRoute('/leads', profile?.role)}?status=all`,
-                icon: <List className="w-5 h-5" />,
+                icon: <img src="/leads-management.png" className="w-5 h-5 object-contain" />,
                 onClick: handleLeadsClick,
               },
               ...(profile?.role !== 'administrator'
@@ -206,14 +206,14 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'deals',
         label: 'Deals Management',
-        icon: <TrendingUp className="w-5 h-5" />,
+        icon: <img src="/deals-management.png" className="w-5 h-5 object-contain" />,
         visible: hasDealsFeature,
         matchers: ['/deals'],
         groups: [
           {
             id: 'deals-main',
             items: [
-              { id: 'view-deals', label: 'View Deals', to: getRoleBasedRoute('/deals', profile?.role), icon: <List className="w-5 h-5" /> },
+              { id: 'view-deals', label: 'View Deals', to: getRoleBasedRoute('/deals', profile?.role), icon: <img src="/deals-management.png" className="w-5 h-5 object-contain" /> },
               { id: 'won-deals', label: 'Won Deals', to: getRoleBasedRoute('/deals/won', profile?.role), icon: <Trophy className="w-5 h-5" /> },
               { id: 'lost-deals', label: 'Lost Deals', to: getRoleBasedRoute('/deals/lost', profile?.role), icon: <Undo className="w-5 h-5 rotate-180" /> },
               { id: 'reopen-deals', label: 'Reopen Requests', to: getRoleBasedRoute('/deals/reopen', profile?.role), icon: <Undo className="w-5 h-5" /> },
@@ -250,7 +250,7 @@ export default function CRMDoubleSidebarNav({
           {
             id: 'tasks-main',
             items: [
-              { id: 'open-tasks', label: 'Open Tasks', to: getRoleBasedRoute('/activities', profile?.role), icon: <ListTodo className="w-5 h-5" />, onClick: handleOpenActivities },
+              { id: 'open-tasks', label: 'Open Tasks', to: getRoleBasedRoute('/activities', profile?.role), icon: <img src="/task-management-asset.png" className="w-5 h-5 object-contain" />, onClick: handleOpenActivities },
               { id: 'closed-tasks', label: 'Closed Tasks', to: getRoleBasedRoute('/activities/closed', profile?.role), icon: <ShieldCheck className="w-5 h-5" />, onClick: handleOpenActivities },
             ],
           },
@@ -276,7 +276,7 @@ export default function CRMDoubleSidebarNav({
             id: 'google-group',
             label: 'Google Ads',
             items: [
-              { id: 'ga-dashboard', label: 'Dashboard', to: '/google-ads/dashboard', icon: <ChartLine className="w-5 h-5" /> },
+              { id: 'ga-dashboard', label: 'Dashboard', to: '/google-ads/dashboard', icon: <img src="/analytics-asset.png" className="w-5 h-5 object-contain" /> },
               { id: 'ga-campaigns', label: 'Campaigns', to: '/google-ads/campaigns', icon: <Megaphone className="w-5 h-5" /> },
               { id: 'ga-adgroups', label: 'Ad Groups', to: '/google-ads/ad-groups', icon: <Layers className="w-5 h-5" /> },
               { id: 'ga-keywords', label: 'Keywords', to: '/google-ads/keywords', icon: <Key className="w-5 h-5" /> },
@@ -289,13 +289,13 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'rules',
         label: 'Rules Management',
-        icon: 'fas fa-sitemap',
+        icon: <GitBranch className="w-5 h-5" />,
         visible: hasAssignmentRulesFeature && profile?.role === 'organization',
         matchers: ['/lead-management'],
         groups: [
           {
             id: 'rules-main',
-            items: [{ id: 'rules-list', label: 'Rules', to: getRoleBasedRoute('/lead-management', profile?.role), icon: 'fas fa-route' }],
+            items: [{ id: 'rules-list', label: 'Rules', to: getRoleBasedRoute('/lead-management', profile?.role), icon: <GitBranch className="w-5 h-5" /> }],
           },
         ],
       },

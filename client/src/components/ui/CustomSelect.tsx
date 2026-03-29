@@ -1,10 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ChevronDown, Search, Check } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 export interface SelectOption {
     value: string | number;
     label: string;
-    icon?: string;
+    icon?: ReactNode;
 }
 
 interface CustomSelectProps {
@@ -81,16 +83,26 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         `}
             >
                 <div className="flex items-center gap-2">
-                    {selectedOption?.icon && <i className={`${selectedOption.icon} text-primary`}></i>}
+                    {selectedOption?.icon && (
+                        <span className="text-primary">
+                            {typeof selectedOption.icon === 'string' ? (
+                                <i className={selectedOption.icon}></i>
+                            ) : (
+                                selectedOption.icon
+                            )}
+                        </span>
+                    )}
                     <span className={selectedOption ? 'text-neutral-900' : 'text-neutral-500'}>
                         {selectedOption ? selectedOption.label : placeholder}
                     </span>
                 </div>
-                <motion.i
+                <motion.div
                     animate={{ rotate: isOpen ? 180 : 0 }}
                     transition={{ duration: 0.2 }}
-                    className="fas fa-chevron-down text-neutral-400 text-xs"
-                ></motion.i>
+                    className="text-neutral-400"
+                >
+                    <ChevronDown className="w-4 h-4" />
+                </motion.div>
             </button>
 
             <AnimatePresence>
@@ -111,7 +123,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                         {options.length > 5 && (
                             <div className="p-2 border-b border-neutral-100 mb-1">
                                 <div className="relative">
-                                    <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
+                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 w-3.5 h-3.5" />
                                     <input
                                         autoFocus
                                         type="text"
@@ -145,16 +157,23 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                     `}
                                     >
                                         {option.icon && (
-                                            <i className={`${option.icon} ${option.value === value ? 'text-white' : 'text-neutral-400 group-hover:text-primary'
-                                                }`}></i>
+                                            <span className={`${option.value === value ? 'text-white' : 'text-neutral-400 group-hover:text-primary'}`}>
+                                                {typeof option.icon === 'string' ? (
+                                                    <i className={option.icon}></i>
+                                                ) : (
+                                                    option.icon
+                                                )}
+                                            </span>
                                         )}
                                         <span className="flex-1 font-medium">{option.label}</span>
                                         {option.value === value && (
-                                            <motion.i
+                                            <motion.div
                                                 initial={{ scale: 0 }}
                                                 animate={{ scale: 1 }}
-                                                className="fas fa-check text-[10px]"
-                                            ></motion.i>
+                                                className="text-white"
+                                            >
+                                                <Check className="w-3.5 h-3.5" />
+                                            </motion.div>
                                         )}
                                     </button>
                                 ))

@@ -18,9 +18,8 @@ import {
   Handshake,
   TrendingUp,
   UserRound,
-  ChartBar,
+  BarChart,
   Phone,
-  UserClock,
   Plus,
   Calendar,
   ChevronRight,
@@ -28,11 +27,12 @@ import {
   ArrowRight,
   Bolt,
   Mic,
-  BarChart,
   Target,
   ClipboardList,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Briefcase,
+  PlusCircle
 } from 'lucide-react'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
@@ -313,18 +313,17 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6">
         <div className="animate-pulse">
           {/* Header Skeleton */}
-          <div className="mb-8">
-            <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
+          <div className="mb-4 sm:mb-6 lg:mb-8">
+            <div className="bg-neutral-200 rounded-lg p-4 sm:p-6 h-20 sm:h-24"></div>
           </div>
 
           {/* Metrics Cards Skeleton */}
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
+          <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-4 sm:mb-6 lg:mb-8">
             {[...Array(4)].map((_, i) => (
               <div key={i} className="bg-background-secondary rounded-2xl shadow-lg overflow-hidden">
-                <div className="bg-gradient-to-r from-neutral-200 to-neutral-300 p-6 h-32"></div>
               </div>
             ))}
           </div>
@@ -357,13 +356,10 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <h1 className="text-xl font-semibold text-neutral-900 sm:text-2xl">Dashboard</h1>
-        <div className="mt-4 rounded-lg bg-error-light p-4">
+      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6">
+        <h1 className="text-lg sm:text-xl font-semibold text-neutral-900 lg:text-2xl">Dashboard</h1>
+        <div className="mt-3 sm:mt-4 rounded-lg bg-error-light p-3 sm:p-4">
           <div className="flex">
-            <div className="ml-3">
-              <h3 className="text-sm font-medium text-error-dark">Error loading dashboard</h3>
-              <div className="mt-2 text-sm text-error">{error}</div>
             </div>
           </div>
         </div>
@@ -373,10 +369,6 @@ export default function Dashboard() {
 
   if (!dashboardData) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <h1 className="text-xl font-semibold text-neutral-900 sm:text-2xl">Dashboard</h1>
-        <div className="mt-4 rounded-lg bg-neutral-50 p-4">
-          <p className="text-sm text-neutral-600">No dashboard data available</p>
         </div>
       </div>
     )
@@ -425,46 +417,46 @@ export default function Dashboard() {
   ]
 
   return (
-    <div className="mx-auto w-full max-w-[1480px] space-y-6 px-4 pb-8 sm:space-y-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-[1480px] space-y-4 px-3 pb-6 sm:space-y-6 sm:px-4 lg:space-y-8 lg:px-6">
       <section className="relative overflow-hidden rounded-3xl border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.18),_transparent_40%),linear-gradient(135deg,_#f6fff7,_#ffffff_58%,_#f3f4f6)] p-5 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:rounded-[40px] sm:p-8 lg:p-10">
         <div className="pointer-events-none absolute -right-10 top-0 h-44 w-44 rounded-full bg-[#dcfce7]/70 blur-3xl"></div>
         <div className="pointer-events-none absolute bottom-0 left-0 h-40 w-40 rounded-full bg-white/60 blur-2xl"></div>
-        <div className="relative grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_360px]">
+        <div className="relative grid gap-6 md:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+              <div className="space-y-4 min-w-0">
                 <span className="inline-flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-success shadow-sm backdrop-blur">
-                  <i className="fas fa-arrow-trend-up text-[11px]"></i>
+                  <TrendingUp className="w-3.5 h-3.5" />
                   Performance Overview
                 </span>
-                <div className="flex items-start gap-4">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-success text-white shadow-[0_16px_30px_rgba(22,163,74,0.25)]">
-                    <i className="fas fa-chart-line text-xl"></i>
+                <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-success text-white shadow-[0_16px_30px_rgba(22,163,74,0.25)] shrink-0 sm:h-14 sm:w-14">
+                    <LayoutDashboard className="w-5 h-5 sm:w-6 sm:h-6" />
                   </div>
-                  <div className="space-y-1 sm:space-y-2">
-                    <h1 className="text-2xl font-black tracking-tight text-neutral-900 sm:text-4xl lg:text-5xl">
+                  <div className="space-y-1 sm:space-y-2 min-w-0 flex-1">
+                    <h1 className="text-xl font-black tracking-tight text-neutral-900 sm:text-3xl lg:text-4xl">
                       Sales Dashboard
                     </h1>
-                    <p className="max-w-2xl text-xs leading-5 text-neutral-600 sm:text-base sm:leading-6">
+                    <p className="text-xs leading-5 text-neutral-600 sm:text-sm sm:leading-6 line-clamp-3">
                       {heroDescription}
                     </p>
                   </div>
                 </div>
               </div>
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-2 lg:gap-3">
                 <button
                   type="button"
-                  className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:bg-white sm:flex-initial"
+                  className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:bg-white sm:flex-initial"
                 >
-                  <Calendar className="w-4 h-4 text-neutral-500" />
+                  <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500" />
                   <span className="truncate">This Month</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(getRoleBasedRoute('/deals', profile?.role))}
-                  className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full bg-success px-5 py-2 text-sm font-semibold text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] transition-colors hover:bg-success-dark sm:flex-initial"
+                  className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full bg-success px-3 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] transition-colors hover:bg-success-dark sm:flex-initial"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   <span className="truncate">New Deal</span>
                 </button>
               </div>
@@ -485,42 +477,41 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="rounded-[28px] border border-white/80 bg-white/88 p-5 shadow-[0_24px_50px_rgba(15,23,42,0.08)] backdrop-blur sm:p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex min-w-0 items-center gap-3">
-                <Avatar name={userName} imageSrc={profile?.profile_image || undefined} size="lg" className="shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-neutral-400">Dashboard owner</p>
-                  <p className="truncate text-base font-bold text-neutral-900 sm:text-lg">{userName}</p>
-                  <p className="truncate text-xs text-neutral-500 sm:text-sm">{formatRoleLabel((userRole || 'agent') as CrmUserProfile['role'])}</p>
+          <div className="rounded-[20px] sm:rounded-[28px] border border-white/80 bg-white/88 p-4 sm:p-5 shadow-[0_24px_50px_rgba(15,23,42,0.08)] backdrop-blur md:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                <Avatar name={userName} imageSrc={profile?.profile_image || undefined} size="md" className="shrink-0 sm:w-12 sm:h-12" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-neutral-400">Dashboard owner</p>
+                  <p className="truncate text-sm font-bold text-neutral-900 sm:text-base">{userName}</p>
+                  <p className="truncate text-xs text-neutral-500">{formatRoleLabel((userRole || 'agent') as CrmUserProfile['role'])}</p>
                 </div>
               </div>
-              <span className="inline-flex shrink-0 items-center rounded-full bg-success/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-success">
+              <span className="inline-flex shrink-0 items-center rounded-full bg-success/10 px-2.5 py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-success">
                 Live
               </span>
             </div>
 
-            <div className="mt-6 rounded-[24px] bg-neutral-950 px-5 py-6 text-white shadow-[0_18px_40px_rgba(15,23,42,0.26)] sm:px-6">
+            <div className="mt-4 sm:mt-6 rounded-[18px] sm:rounded-[24px] bg-neutral-950 px-4 sm:px-5 py-4 sm:py-6 text-white shadow-[0_18px_40px_rgba(15,23,42,0.26)] sm:px-6">
               <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/60">{overviewLabel}</p>
-              <div className="mt-3 flex items-end justify-between gap-4">
-                <div>
-                  <p className="text-4xl font-black tracking-tight">{overviewValue}</p>
-                  <p className="mt-2 text-sm text-white/70">Updated from current CRM activity and assignment data.</p>
+              <div className="mt-2 sm:mt-3 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 sm:gap-4">
+                <div className="min-w-0"><p className="text-3xl sm:text-4xl font-black tracking-tight">{overviewValue}</p>
+                  <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-white/70 line-clamp-2">Updated from current CRM activity and assignment data.</p>
                 </div>
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-lg text-white">
-                  <i className="fas fa-signal"></i>
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 text-lg text-white shrink-0 sm:h-12 sm:w-12">
+                  <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" />
                 </span>
               </div>
             </div>
 
-            <div className="mt-5 space-y-3">
-              <div className="flex items-center justify-between rounded-2xl bg-neutral-50 px-4 py-3">
-                <span className="text-sm font-medium text-neutral-600">Conversion focus</span>
-                <span className="text-sm font-semibold text-neutral-900">{metrics.deals.total.toLocaleString()} active deals</span>
+            <div className="mt-4 sm:mt-5 space-y-2 sm:space-y-3">
+              <div className="flex items-center justify-between rounded-xl sm:rounded-2xl bg-neutral-50 px-3 sm:px-4 py-2 sm:py-3">
+                <span className="text-xs sm:text-sm font-medium text-neutral-600 line-clamp-1">Conversion focus</span>
+                <span className="text-xs sm:text-sm font-semibold text-neutral-900 text-right ml-2">{metrics.deals.total.toLocaleString()} deals</span>
               </div>
-              <div className="flex items-center justify-between rounded-2xl bg-neutral-50 px-4 py-3">
-                <span className="text-sm font-medium text-neutral-600">Response pressure</span>
-                <span className="text-sm font-semibold text-neutral-900">{metrics.activities.total.toLocaleString()} pending actions</span>
+              <div className="flex items-center justify-between rounded-xl sm:rounded-2xl bg-neutral-50 px-3 sm:px-4 py-2 sm:py-3">
+                <span className="text-xs sm:text-sm font-medium text-neutral-600 line-clamp-1">Response pressure</span>
+                <span className="text-xs sm:text-sm font-semibold text-neutral-900 text-right ml-2">{metrics.activities.total.toLocaleString()} actions</span>
               </div>
             </div>
           </div>
@@ -528,16 +519,13 @@ export default function Dashboard() {
       </section>
 
       {/* Metrics Cards */}
-      <div className={`grid grid-cols-1 gap-5 ${user?.role === 'administrator'
-        ? 'sm:grid-cols-2 lg:grid-cols-4'
-        : user?.role === 'agent'
-          ? 'sm:grid-cols-2 lg:grid-cols-4'
-          : user?.role === 'manager'
-            ? 'sm:grid-cols-1 lg:grid-cols-3'
-            : user?.role === 'organization'
-              ? 'sm:grid-cols-2 lg:grid-cols-4'
-              : 'sm:grid-cols-1 lg:grid-cols-2'
-        }`}>
+      <div className={`grid grid-cols-1 gap-4 sm:gap-5 ${
+        user?.role === 'administrator' ? 'sm:grid-cols-2 lg:grid-cols-4' :
+        user?.role === 'agent' ? 'sm:grid-cols-2 lg:grid-cols-4' :
+        user?.role === 'manager' ? 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3' :
+        user?.role === 'organization' ? 'sm:grid-cols-2 lg:grid-cols-4' :
+        'sm:grid-cols-2 lg:grid-cols-2'
+      }`}>
         {getMetricsCards({
           userRole: user?.role,
           metrics,
@@ -555,9 +543,9 @@ export default function Dashboard() {
 
       {/* Main Content Grid */}
       {user?.role === 'administrator' ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-3">
           {/* System Analytics */}
-          <div className="lg:col-span-2 h-full">
+          <div className="md:col-span-2 h-full">
             <DashboardPanel
               title="System Analytics"
               description="Monthly growth across organizations, managers, agents, and leads."
@@ -586,7 +574,7 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
           {/* Pipeline Overview - Only for Organization and Agent roles */}
           {(user?.role === 'organization' || user?.role === 'agent') && (
             <div className="h-full min-w-0">
@@ -655,15 +643,15 @@ function DashboardPanel({
   className?: string
 }) {
   return (
-    <div className={`h-full min-w-0 rounded-[1.75rem] border border-[#d8ead9] bg-[linear-gradient(180deg,_rgba(247,252,248,0.96),_rgba(255,255,255,0.94))] p-4 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.08)] backdrop-blur sm:p-6 ${className}`}>
+    <div className={`h-full min-w-0 rounded-[1.5rem] sm:rounded-[1.75rem] border border-[#d8ead9] bg-[linear-gradient(180deg,_rgba(247,252,248,0.96),_rgba(255,255,255,0.94))] p-3 sm:p-4 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.08)] backdrop-blur md:p-6 ${className}`}>
       {/* min-width on title block prevents flex-1 + min-w-0 from collapsing to one character column beside date controls */}
-      <div className="mb-4 flex min-w-0 flex-col gap-4 sm:mb-6 md:flex-row md:flex-wrap md:items-start md:justify-between md:gap-4">
-        <div className="flex w-full min-w-[min(100%,17.5rem)] flex-1 items-start gap-3">
-          <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm">
+      <div className="mb-3 sm:mb-4 flex min-w-0 flex-col gap-3 sm:gap-4 lg:flex-row lg:flex-wrap lg:items-start lg:justify-between lg:gap-4">
+        <div className="flex w-full min-w-0 flex-1 items-start gap-2 sm:gap-3">
+          <span className="mt-0.5 flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm text-sm sm:text-base">
             {icon}
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl">{title}</h2>
+            <h2 className="text-base sm:text-lg font-bold tracking-tight text-neutral-900 md:text-xl">{title}</h2>
             {description ? (
               <p className="mt-1 max-w-full text-pretty text-xs leading-relaxed text-neutral-500 sm:text-sm sm:leading-6">
                 {description}
@@ -672,10 +660,10 @@ function DashboardPanel({
           </div>
         </div>
         {action ? (
-          <div className="w-full max-w-full shrink-0 md:w-auto md:min-w-0">{action}</div>
+          <div className="w-full shrink-0 lg:w-auto lg:min-w-0 lg:max-w-full">{action}</div>
         ) : null}
       </div>
-      <div className="h-[calc(100%-5.5rem)] min-h-[17.5rem]">{children}</div>
+      <div className="h-[calc(100%-4rem)] sm:h-[calc(100%-5.5rem)] min-h-[280px] sm:min-h-[17.5rem]">{children}</div>
     </div>
   )
 }
@@ -701,7 +689,7 @@ function StatCard({ title, value, icon, onClick, isActive, accent = 'primary', s
 
   return (
     <div
-      className={`group relative overflow-hidden rounded-2xl border border-neutral-200/80 bg-gradient-to-br ${s.surface} p-4 sm:rounded-[1.625rem] sm:p-5 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.05)] ring-1 ${s.ring} transition-all duration-200 ${
+      className={`group relative overflow-hidden rounded-xl sm:rounded-2xl border border-neutral-200/80 bg-gradient-to-br ${s.surface} p-3 sm:p-4 sm:rounded-[1.625rem] sm:p-5 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.05)] ring-1 ${s.ring} transition-all duration-200 ${
         isActive
           ? 'border-primary shadow-[0_24px_55px_rgba(37,99,235,0.16)]'
           : onClick
@@ -710,22 +698,22 @@ function StatCard({ title, value, icon, onClick, isActive, accent = 'primary', s
       }`}
       onClick={onClick}
     >
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div>
-          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.28em] text-neutral-400">{title}</p>
-          {subtitle && <p className="mt-3 text-sm font-medium leading-6 text-neutral-500 break-words">{subtitle}</p>}
+      <div className="mb-4 sm:mb-6 flex items-start justify-between gap-3 sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.28em] text-neutral-400 truncate">{title}</p>
+          {subtitle && <p className="mt-2 sm:mt-3 text-xs sm:text-sm font-medium leading-5 sm:leading-6 text-neutral-500 break-words line-clamp-2">{subtitle}</p>}
         </div>
-        <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${s.bg} flex-shrink-0`}>
+        <div className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-2xl ${s.bg} flex-shrink-0`}>
           {isImageIcon ? (
-            <img src={icon.startsWith('/') ? icon : `/${icon}`} alt={title} className="w-5 h-5 object-contain" />
+            <img src={icon.startsWith('/') ? icon : `/${icon}`} alt={title} className="w-4 h-4 sm:w-5 sm:h-5 object-contain" />
           ) : (
-            <i className={`${icon} text-lg ${s.iconColor}`}></i>
+            <i className={`${icon} text-base sm:text-lg ${s.iconColor}`}></i>
           )}
         </div>
       </div>
-      <div className="flex items-end justify-between gap-4">
-        <p className={`text-2xl font-black leading-none tracking-tight sm:text-4xl ${s.valueColor}`}>{value}</p>
-        <span className="rounded-full bg-white/80 px-3 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-neutral-400 shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-4">
+        <p className={`text-xl sm:text-2xl font-black leading-none tracking-tight md:text-3xl lg:text-4xl ${s.valueColor}`}>{value}</p>
+        <span className="rounded-full bg-white/80 px-2.5 sm:px-3 py-1 text-[0.625rem] sm:text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-neutral-400 shadow-sm whitespace-nowrap">
           Live
         </span>
       </div>
@@ -747,60 +735,60 @@ function TeamPerformanceCards({ members, navigate }: {
     <div className="mb-8 rounded-[28px] border border-neutral-200/80 bg-white/90 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-2xl font-black tracking-tight text-neutral-900">Team Performance</h2>
-          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-neutral-500">
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-neutral-900">Team Performance</h2>
+          <p className="mt-1 max-w-2xl text-xs sm:text-sm leading-relaxed text-neutral-500">
             High-visibility cards for managers and agents who are currently driving the pipeline.
           </p>
         </div>
         <button
           type="button"
           onClick={() => navigate?.('/my-organization')}
-          className="min-h-[44px] shrink-0 self-start rounded-full border border-success/30 bg-white px-4 py-2.5 text-sm font-semibold text-success shadow-sm transition-colors hover:bg-success/5"
+          className="min-h-[44px] shrink-0 self-start rounded-full border border-success/30 bg-white px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-success shadow-sm transition-colors hover:bg-success/5 whitespace-nowrap"
         >
           View All Members
         </button>
       </div>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {visibleMembers.map((member) => (
           <div
             key={member.id}
             onClick={() => navigate?.('/my-organization')}
-            className="relative flex min-h-[220px] cursor-pointer flex-col rounded-[24px] border border-neutral-200 bg-[linear-gradient(180deg,_#ffffff,_#f9fafb)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(15,23,42,0.1)]"
+            className="relative flex min-h-[200px] sm:min-h-[220px] cursor-pointer flex-col rounded-[20px] sm:rounded-[24px] border border-neutral-200 bg-[linear-gradient(180deg,_#ffffff,_#f9fafb)] p-4 sm:p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(15,23,42,0.1)]"
           >
             <span
-              className={`absolute right-4 top-4 max-w-[40%] truncate rounded-full px-2.5 py-1 text-center text-[10px] font-semibold uppercase tracking-[0.18em] ${member.status === 'active' ? 'bg-success/10 text-success' : 'bg-neutral-100 text-neutral-500'}`}
+              className={`absolute right-3 sm:right-4 top-3 sm:top-4 max-w-[45%] truncate rounded-full px-2 sm:px-2.5 py-1 text-center text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.18em] ${member.status === 'active' ? 'bg-success/10 text-success' : 'bg-neutral-100 text-neutral-500'}`}
               title={member.status}
             >
               {member.status}
             </span>
-            <div className="mb-4 flex gap-3 pr-[4.5rem]">
+            <div className="mb-3 sm:mb-4 flex gap-2 sm:gap-3 pr-[4.5rem]">
               <div className="shrink-0">
-                <Avatar name={member.name} imageSrc={member.profile_image || undefined} size="lg" />
+                <Avatar name={member.name} imageSrc={member.profile_image || undefined} size="md" className="w-9 h-9 sm:w-11 sm:h-11" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 break-words text-base font-bold leading-snug text-neutral-900" title={member.name}>
+                <p className="line-clamp-2 break-words text-sm sm:text-base font-bold leading-snug text-neutral-900" title={member.name}>
                   {member.name}
                 </p>
                 <p
-                  className="mt-1 line-clamp-2 break-all text-xs leading-snug text-neutral-500"
+                  className="mt-1 line-clamp-1 break-all text-[11px] sm:text-xs leading-snug text-neutral-500"
                   title={member.email}
                 >
                   {member.email}
                 </p>
               </div>
             </div>
-            <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-neutral-50 px-3 py-2.5">
-              <span className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">Role</span>
-              <span className="text-sm font-semibold text-neutral-800">{formatRoleLabel(member.role as CrmUserProfile['role'])}</span>
+            <div className="mb-3 sm:mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl sm:rounded-2xl bg-neutral-50 px-2 sm:px-3 py-2">
+              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">Role</span>
+              <span className="text-xs sm:text-sm font-semibold text-neutral-800">{formatRoleLabel(member.role as CrmUserProfile['role'])}</span>
             </div>
-            <div className="mt-auto grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-success/10 px-3 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-success/70">Leads</p>
-                <p className="mt-2 text-xl font-black tracking-tight text-success">{member.performance?.totalLeads?.toLocaleString() ?? '0'}</p>
+            <div className="mt-auto grid grid-cols-2 gap-2 sm:gap-3">
+              <div className="rounded-xl sm:rounded-2xl bg-success/10 px-2 sm:px-3 py-2 sm:py-3">
+                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-success/70">Leads</p>
+                <p className="mt-1 sm:mt-2 text-lg sm:text-xl font-black tracking-tight text-success">{member.performance?.totalLeads?.toLocaleString() ?? '0'}</p>
               </div>
-              <div className="rounded-2xl bg-neutral-100 px-3 py-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Conversion</p>
-                <p className="mt-2 text-xl font-black tracking-tight text-neutral-900">{member.performance?.conversionRate != null ? `${member.performance.conversionRate}%` : '0%'}</p>
+              <div className="rounded-xl sm:rounded-2xl bg-neutral-100 px-2 sm:px-3 py-2 sm:py-3">
+                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Conversion</p>
+                <p className="mt-1 sm:mt-2 text-lg sm:text-xl font-black tracking-tight text-neutral-900">{member.performance?.conversionRate != null ? `${member.performance.conversionRate}%` : '0%'}</p>
               </div>
             </div>
           </div>
@@ -1122,7 +1110,7 @@ export function TeamMembersList({ members, navigate }: {
                   <span className="text-xs text-neutral-500 capitalize">{member.status}</span>
                 </div>
               </div>
-              <i className="fas fa-chevron-right text-neutral-400 group-hover:text-primary transition-colors duration-200"></i>
+              <ArrowRight className="w-4 h-4 text-neutral-400 group-hover:text-primary transition-colors duration-200" />
             </div>
           </div>
         ))}
@@ -1146,7 +1134,7 @@ export function TeamMembersList({ members, navigate }: {
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-4 flex-1 min-w-0">
                   <div className="w-14 h-14 bg-primary rounded-full flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform duration-200">
-                    <i className="fas fa-user-tie text-white text-lg"></i>
+                    <UserRound className="w-6 h-6 text-white" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center space-x-2">
@@ -1159,7 +1147,7 @@ export function TeamMembersList({ members, navigate }: {
                     <div className="text-xs text-neutral-500 truncate">{manager.email}</div>
                     <div className="flex items-center mt-1 space-x-2">
                       <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-primary/20 text-primary">
-                        <i className="fas fa-briefcase mr-1 text-xs"></i>
+                        <Briefcase className="w-3 h-3 mr-1" />
                         {formatRoleLabel(manager.role as CrmUserProfile['role'])}
                       </span>
                       <span className="text-xs text-neutral-500 capitalize">{manager.status}</span>
@@ -1173,7 +1161,7 @@ export function TeamMembersList({ members, navigate }: {
                       className="p-1.5 rounded-md hover:bg-primary/20 transition-colors duration-200"
                       title={isCollapsed ? 'Expand agents' : 'Collapse agents'}
                     >
-                      <i className={`fas fa-chevron-down text-neutral-600 transition-transform duration-200 ${isCollapsed ? '' : 'rotate-180'}`}></i>
+                      <ChevronDown className={`w-4 h-4 text-neutral-600 transition-transform duration-200 ${isCollapsed ? '' : 'rotate-180'}`} />
                     </button>
                   )}
                 </div>
@@ -1184,7 +1172,7 @@ export function TeamMembersList({ members, navigate }: {
             {!isCollapsed && hasAgents && (
               <div className="p-4 space-y-2 bg-neutral-50/50">
                 <div className="flex items-center mb-3">
-                  <i className="fas fa-users text-primary text-sm mr-2"></i>
+                  <Users className="w-4 h-4 text-primary mr-2" />
                   <span className="text-sm font-semibold text-neutral-700">Agents ({agentsByManager[manager.id].length})</span>
                 </div>
                 {agentsByManager[manager.id].map((agent, index) => (
@@ -1216,7 +1204,7 @@ export function TeamMembersList({ members, navigate }: {
                           <span className="text-xs text-neutral-500 capitalize">{agent.status}</span>
                         </div>
                       </div>
-                      <i className="fas fa-chevron-right text-neutral-300 group-hover:text-primary transition-colors duration-200 text-xs"></i>
+                      <ChevronRight className="w-4 h-4 text-neutral-300 group-hover:text-primary transition-colors duration-200" />
                     </div>
                     {/* Connect line */}
                     {index < agentsByManager[manager.id].length - 1 && (
@@ -1231,7 +1219,7 @@ export function TeamMembersList({ members, navigate }: {
             {!isCollapsed && (!agentsByManager[manager.id] || agentsByManager[manager.id].length === 0) && (
               <div className="p-6">
                 <div className="text-center py-3 text-sm text-neutral-400">
-                  <i className="fas fa-users text-3xl text-neutral-300 mb-2"></i>
+                  <Users className="w-10 h-10 text-neutral-300 mx-auto mb-2" />
                   <p className="mt-2">No agents under this manager</p>
                 </div>
               </div>
@@ -1312,19 +1300,19 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
               <div className="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3">
                 <div className="flex items-center gap-2">
                   <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <i className="fas fa-user-tie text-[10px]"></i>
+                    <UserRound className="w-3 h-3" />
                   </div>
                   <span className="text-[11px] font-medium text-neutral-600">
                     {lead.assigned_user?.name || 'Unassigned'}
                   </span>
                 </div>
-                <i className="fas fa-arrow-right text-[10px] text-neutral-300 transition-transform group-hover:translate-x-1 group-hover:text-primary"></i>
+                <ArrowRight className="w-3 h-3 text-neutral-300 transition-transform group-hover:translate-x-1 group-hover:text-primary" />
               </div>
             </div>
           ))
         ) : (
           <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/50 p-8 text-center">
-            <i className="fas fa-users mb-3 text-2xl text-neutral-300"></i>
+            <Users className="w-8 h-8 mb-3 text-neutral-300" />
             <p className="text-sm text-neutral-500">No recent leads found</p>
           </div>
         )}
@@ -1374,7 +1362,7 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
                       {lead.assigned_user ? (
                         <div className="flex items-center gap-2">
                           <div className="w-7 h-7 bg-primary/5 rounded-full flex items-center justify-center">
-                            <i className="fas fa-user-tie text-[10px] text-primary"></i>
+                            <UserRound className="w-3 h-3 text-primary" />
                           </div>
                           <span className="text-sm font-semibold text-neutral-700">{lead.assigned_user.name}</span>
                         </div>
@@ -1408,7 +1396,7 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
             onClick={handleShowMore}
             className="flex min-h-[44px] items-center px-6 py-2.5 bg-primary text-white rounded-xl hover:bg-primary-dark transition-all active:scale-95 font-bold shadow-lg shadow-primary/20"
           >
-            <i className="fas fa-arrow-right mr-2"></i>
+            <ArrowRight className="w-4 h-4 mr-2" />
             Show More
           </button>
         </div>
@@ -1474,7 +1462,7 @@ function TeamLeadsList({ leads, navigate }: {
                    {formatDate(lead.created_at)}
                 </div>
                 <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-neutral-50">
-                  <i className="fas fa-user-circle text-[10px] text-neutral-400"></i>
+                  <Users className="w-2.5 h-2.5 text-neutral-400" />
                   <span className="text-[10px] font-bold text-neutral-600 truncate max-w-[80px]">
                     {lead.assigned_user?.name || 'Unassigned'}
                   </span>
@@ -1484,7 +1472,7 @@ function TeamLeadsList({ leads, navigate }: {
           ))
         ) : (
           <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/50 p-8 text-center">
-            <i className="fas fa-users mb-3 text-2xl text-neutral-300"></i>
+            <Users className="w-8 h-8 mb-3 text-neutral-300 mx-auto" />
             <p className="text-sm text-neutral-500">No team leads found</p>
           </div>
         )}
@@ -1540,7 +1528,7 @@ function TeamLeadsList({ leads, navigate }: {
                     {lead.assigned_user ? (
                       <div className="flex items-center gap-2">
                         <div className="w-7 h-7 bg-primary/5 rounded-full flex items-center justify-center">
-                          <i className="fas fa-user-circle text-primary text-[10px]"></i>
+                          <Users className="w-3 h-3 text-primary" />
                         </div>
                         <span className="text-xs font-semibold text-neutral-700">{lead.assigned_user.name}</span>
                       </div>
@@ -1599,7 +1587,7 @@ function getMetricsCards({
           <StatCard
             title="Total Organizations"
             value={(metrics.organizations?.total || 0).toLocaleString()}
-            icon="fas fa-building"
+            icon="totaluserdepartment-logo.png"
             accent="primary"
             subtitle="Platform accounts"
             onClick={() => {
@@ -1611,7 +1599,7 @@ function getMetricsCards({
           <StatCard
             title="Total Deals"
             value={metrics.deals.total.toLocaleString()}
-            icon="fas fa-handshake"
+            icon="TotalDeal.png"
             accent="purple"
             subtitle="Tracked opportunities"
             onClick={() => {
@@ -1729,7 +1717,7 @@ function getMetricsCards({
           <StatCard
             title="Total Agents"
             value={(managerTeamMembers?.length || agentCount || 0).toLocaleString()}
-            icon="fas fa-users"
+            icon="users.png"
             accent="success"
             onClick={() => {
               setActiveCard?.('agents')
@@ -1826,7 +1814,7 @@ function getRoleSpecificSections(
               className="mb-8"
               title="Recent Leads"
               subtitle="Latest 10 leads from your organization"
-              icon="fas fa-users"
+              icon={<Users className="w-5 h-5 text-success" />}
             >
               <RecentLeadsList
                     leads={recentLeads.map(lead => {
@@ -1868,7 +1856,7 @@ function getRoleSpecificSections(
                   <DashboardPanel
                     title="Pipeline Overview"
                     description="Team-level pipeline movement and stage pressure for the selected period."
-                    icon="fas fa-chart-line"
+                    icon={<BarChart className="w-5 h-5" />}
                     action={
                       <PipelineAnalyticsControls
                         dateRange={pipelineDateRange}
@@ -1901,7 +1889,7 @@ function getRoleSpecificSections(
             <SectionCard
               className="mb-8"
               title="Team Leads"
-              icon="fas fa-users"
+              icon={<Users className="w-5 h-5 text-success" />}
             >
               <TeamLeadsList leads={recentLeads as LeadRow[]} navigate={navigate} />
             </SectionCard>
@@ -1918,7 +1906,7 @@ function getRoleSpecificSections(
             <SectionCard
               className="mb-8"
               title="My Recent Leads"
-              icon="fas fa-users"
+              icon={<Users className="w-5 h-5 text-success" />}
             >
               <RecentLeadsList leads={recentLeads} navigate={navigate as NavigateFunction} profile={profile} />
             </SectionCard>
@@ -2279,7 +2267,7 @@ function QuickActionsPanel() {
     {
       title: 'Manage Organizations',
       description: 'View all organizations',
-      icon: '📋',
+      icon: <Building2 className="w-6 h-6 text-success" />,
       onClick: () => navigate(getRoleBasedRoute('/organizations', profile?.role)),
       color: 'bg-success-light hover:bg-success border-success'
     }
@@ -2294,7 +2282,7 @@ function QuickActionsPanel() {
           className={`w-full p-4 rounded-lg border transition-colors duration-200 cursor-pointer ${action.color}`}
         >
           <div className="flex items-center space-x-3">
-            <div className="text-2xl">{action.icon}</div>
+            <div className="flex-shrink-0">{action.icon}</div>
             <div className="text-left">
               <div className="font-semibold text-neutral-800">{action.title}</div>
               <div className="text-sm text-neutral-600">{action.description}</div>

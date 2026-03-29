@@ -4,6 +4,13 @@ import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { formatDateTime } from '../utils/timeFormat';
 import { buildPhoneVariants } from '../utils/phoneUtils';
+import {
+  PhoneOff,
+  CheckCircle2,
+  User,
+  Eye,
+  ArrowRight
+} from 'lucide-react';
 
 interface MissedCallNotification {
   id: string;
@@ -158,7 +165,7 @@ export default function MissedCallNotifications() {
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-lg font-semibold text-neutral-800 flex items-center">
             <span className="mr-2 flex h-9 w-9 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm">
-              <i className="fas fa-phone-slash"></i>
+              <PhoneOff className="w-4 h-4" />
             </span>
             Missed Calls
           </h3>
@@ -214,7 +221,7 @@ export default function MissedCallNotifications() {
         </div>
       ) : missedCalls.length === 0 ? (
         <div className="text-center py-8 text-neutral-500">
-          <i className="fas fa-check-circle text-3xl mb-2 text-success"></i>
+          <CheckCircle2 className="w-10 h-10 mx-auto mb-2 text-success" />
           <p>No missed calls</p>
         </div>
       ) : (
@@ -224,7 +231,7 @@ export default function MissedCallNotifications() {
               <div key={call.id} className="flex items-center justify-between rounded-2xl border border-[#d7ead8] bg-white px-4 py-3 shadow-sm transition-colors duration-200 hover:bg-[#f7fcf8]">
                 <div className="flex items-center flex-1">
                   <div className="mr-3 flex h-10 w-10 items-center justify-center rounded-full bg-success text-white shadow-sm">
-                    <i className="fas fa-phone-slash text-white text-sm"></i>
+                    <PhoneOff className="w-4 h-4 text-white" />
                   </div>
                   <div className="flex-1 mr-3">
                     <div className="text-sm font-semibold text-neutral-900">
@@ -236,7 +243,7 @@ export default function MissedCallNotifications() {
                   </div>
                   {(call.agent_name || call.tata_agent_name) && (
                     <div className="mr-3 flex items-center text-sm font-medium text-neutral-600">
-                      <i className="fas fa-user mr-1 text-success"></i>
+                      <User className="w-3 h-3 mr-1 text-success" />
                       <span className="truncate max-w-[120px]" title={call.agent_name || call.tata_agent_name}>
                         Agent: {call.agent_name || call.tata_agent_name}
                       </span>
@@ -261,7 +268,7 @@ export default function MissedCallNotifications() {
                     }}
                     className="cursor-pointer text-success transition-colors hover:text-success-dark text-sm"
                   >
-                    <i className="fas fa-eye"></i>
+                    <Eye className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -273,7 +280,7 @@ export default function MissedCallNotifications() {
                 onClick={handleShowMore}
                 className="flex items-center rounded-full bg-success px-4 py-2 font-medium text-white shadow-sm transition-colors duration-200 hover:bg-success-dark"
               >
-                <i className="fas fa-arrow-right mr-2"></i>
+                <ArrowRight className="w-4 h-4 mr-2" />
                 Show More
               </button>
             </div>
