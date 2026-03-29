@@ -2,6 +2,39 @@ import { NavLink } from 'react-router-dom'
 import { useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { hasPermissionSync } from '../../utils/permissions'
+import {
+  LayoutDashboard,
+  Users,
+  Clock,
+  Calendar,
+  Banknote,
+  Trophy,
+  Settings,
+  ChevronDown,
+  ChevronRight,
+  UserCheck,
+  Building2,
+  CalendarCheck,
+  CalendarX,
+  CreditCard,
+  FileText,
+  ShieldCheck,
+  UserPlus,
+  Plug,
+  Mic,
+  List,
+  Edit,
+  CalendarDays,
+  FolderOpen,
+  FileDigit,
+  MessageSquare,
+  UserMinus,
+  Fingerprint,
+  RotateCcw,
+  Contact,
+  Megaphone,
+  Briefcase
+} from 'lucide-react'
 
 type DisabledAttemptHandler = () => void
 
@@ -96,7 +129,7 @@ function SectionHeader({
       </span>
       {!collapsed && (
         <span className="text-neutral-500" aria-hidden>
-          <i className={`fas ${isOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+          {isOpen ? <ChevronDown className="w-4 h-4 transition-transform duration-200" /> : <ChevronRight className="w-4 h-4 transition-transform duration-200" />}
         </span>
       )}
     </button>
@@ -154,7 +187,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem
             to="/hrms"
-            icon={<i className="fas fa-chart-pie" aria-hidden></i>}
+            icon={<LayoutDashboard className="w-5 h-5" />}
             label="Dashboard"
             onClick={onNavigate}
             collapsed={collapsed}
@@ -168,7 +201,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div>
           <NavItem
             to="/hrms/recordings"
-            icon={<i className="fas fa-microphone-alt" aria-hidden></i>}
+            icon={<Mic className="w-5 h-5" />}
             label="Recording"
             onClick={onNavigate}
             collapsed={collapsed}
@@ -181,7 +214,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div>
           <NavItem
             to="/hrms/employees"
-            icon={<i className="fas fa-users" aria-hidden></i>}
+            icon={<Users className="w-5 h-5" />}
             label="Employees"
             onClick={onNavigate}
             collapsed={collapsed}
@@ -196,7 +229,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
             <>
               <SectionHeader
                 title="Attendance"
-                icon={<i className="fas fa-calendar-check" aria-hidden></i>}
+                icon={<CalendarCheck className="w-5 h-5" />}
                 isOpen={attendanceOpen}
                 onClick={() => setAttendanceOpen(!attendanceOpen)}
                 collapsed={collapsed}
@@ -205,7 +238,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                 <div className="pl-6 space-y-2 mt-2">
                   <NavItem
                     to={isHr ? '/hr/attendance' : '/hrms/attendance'}
-                    icon={<i className="fas fa-list" aria-hidden></i>}
+                    icon={<List className="w-4 h-4" />}
                     label="Attendance Records"
                     onClick={onNavigate}
                     collapsed={collapsed}
@@ -213,7 +246,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                   {isHr && canManageAttendance && (
                     <NavItem
                       to="/hrms/attendance/manual"
-                      icon={<i className="fas fa-edit" aria-hidden></i>}
+                      icon={<Edit className="w-4 h-4" />}
                       label="Manual Attendance"
                       onClick={onNavigate}
                       collapsed={collapsed}
@@ -239,7 +272,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div>
           <NavItem
             to="/hrms/leaves"
-            icon={<i className="fas fa-calendar-times" aria-hidden></i>}
+            icon={<CalendarDays className="w-5 h-5" />}
             label="Leaves"
             onClick={onNavigate}
             collapsed={collapsed}
@@ -252,7 +285,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div>
           <NavItem
             to="/hrms/performance"
-            icon={<i className="fas fa-chart-line" aria-hidden></i>}
+            icon={<Trophy className="w-5 h-5" />}
             label="Performance"
             onClick={onNavigate}
             collapsed={collapsed}
@@ -276,7 +309,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
             <>
               <SectionHeader
                 title="Documents"
-                icon={<i className="fas fa-file" aria-hidden></i>}
+                icon={<FileText className="w-5 h-5" />}
                 isOpen={documentsOpen}
                 onClick={() => setDocumentsOpen(!documentsOpen)}
                 collapsed={collapsed}
@@ -287,7 +320,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                   {(isAdministrator || isOrganization || isHr) && canManageDocuments && (
                     <NavItem
                       to="/hrms/ManageDocuments"
-                      icon={<i className="fas fa-folder-open" aria-hidden></i>}
+                      icon={<FolderOpen className="w-4 h-4" />}
                       label="Manage Documents"
                       onClick={onNavigate}
                       collapsed={collapsed}
@@ -305,7 +338,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div>
           <NavItem
             to="/hrms/tasks"
-            icon={<i className="fas fa-tasks" aria-hidden></i>}
+            icon={<Briefcase className="w-5 h-5" />}
             label="Task Management"
             onClick={onNavigate}
             collapsed={collapsed}
@@ -317,7 +350,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       <div>
         <NavItem
           to="/feedback"
-          icon={<i className="fas fa-comment-dots" aria-hidden></i>}
+          icon={<MessageSquare className="w-5 h-5" />}
           label="Feedback"
           onClick={onNavigate}
           collapsed={collapsed}
@@ -329,7 +362,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div>
           <SectionHeader
             title="Boarding"
-            icon={<i className="fas fa-user-plus"></i>}
+            icon={<UserPlus className="w-5 h-5" />}
             isOpen={boardingOpen}
             onClick={() => setBoardingOpen(!boardingOpen)}
             collapsed={collapsed}
@@ -339,7 +372,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               {canAccessOnboarding && (
                 <NavItem
                   to="/hrms/onboarding"
-                  icon={<i className="fas fa-user-plus" aria-hidden></i>}
+                  icon={<UserPlus className="w-4 h-4" />}
                   label="Onboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
@@ -348,7 +381,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               {canAccessOffboarding && (
                 <NavItem
                   to="/hrms/offboarding"
-                  icon={<i className="fas fa-user-minus" aria-hidden></i>}
+                  icon={<UserMinus className="w-4 h-4" />}
                   label="Offboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
@@ -357,7 +390,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               {(isOrganization || isHr) && canManageOnboarding && (
                 <NavItem
                   to="/hrms/onboarding/checklists"
-                  icon={<i className="fas fa-list-check" aria-hidden></i>}
+                  icon={<List className="w-4 h-4" />}
                   label="Onboarding Checklists"
                   onClick={onNavigate}
                   collapsed={collapsed}
@@ -366,7 +399,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               {(isOrganization || isHr) && canManageOffboarding && (
                 <NavItem
                   to="/hrms/offboarding/checklists"
-                  icon={<i className="fas fa-list-check" aria-hidden></i>}
+                  icon={<List className="w-4 h-4" />}
                   label="Offboarding Checklists"
                   onClick={onNavigate}
                   collapsed={collapsed}
@@ -375,7 +408,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               {isAgent && canManageOffboarding && (
                 <NavItem
                   to="/hrms/offboarding/my"
-                  icon={<i className="fas fa-user-shield" aria-hidden></i>}
+                  icon={<ShieldCheck className="w-4 h-4" />}
                   label="My Offboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
@@ -391,7 +424,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div>
           <SectionHeader
             title="Integration"
-            icon={<i className="fas fa-plug"></i>}
+            icon={<Plug className="w-5 h-5" />}
             isOpen={integrationsOpen}
             onClick={() => setIntegrationsOpen(!integrationsOpen)}
             collapsed={collapsed}
@@ -401,7 +434,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               {showBiometricIntegration && (
                 <NavItem
                   to="/hrms/biometric"
-                  icon={<i className="fas fa-fingerprint" aria-hidden></i>}
+                  icon={<Fingerprint className="w-4 h-4" />}
                   label="Bio Integration"
                   onClick={onNavigate}
                   collapsed={collapsed}
@@ -410,7 +443,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               {showPayrollIntegration && (
                 <NavItem
                   to="/hrms/payroll"
-                  icon={<i className="fas fa-dollar-sign" aria-hidden></i>}
+                  icon={<Banknote className="w-4 h-4" />}
                   label="Payroll Integration"
                   onClick={onNavigate}
                   collapsed={collapsed}
@@ -425,7 +458,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         <div className="space-y-2">
           <SectionHeader
             title="HR Administration"
-            icon={<i className="fas fa-user-gear"></i>}
+            icon={<Settings className="w-5 h-5" />}
             isOpen={hrAdminOpen}
             onClick={() => setHrAdminOpen(!hrAdminOpen)}
             collapsed={collapsed}
@@ -434,28 +467,28 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
             <div className="pl-6 space-y-2">
               <NavItem
                 to="/org/hr/list"
-                icon={<i className="fas fa-address-book" aria-hidden></i>}
+                icon={<Contact className="w-4 h-4" />}
                 label="HR Directory"
                 onClick={onNavigate}
                 collapsed={collapsed}
               />
               <NavItem
                 to="/org/hr/create"
-                icon={<i className="fas fa-user-plus" aria-hidden></i>}
+                icon={<UserPlus className="w-4 h-4" />}
                 label="Create HR"
                 onClick={onNavigate}
                 collapsed={collapsed}
               />
               <NavItem
                 to="/org/hr/assign"
-                icon={<i className="fas fa-random" aria-hidden></i>}
+                icon={<RotateCcw className="w-4 h-4" />}
                 label="Assign HR"
                 onClick={onNavigate}
                 collapsed={collapsed}
               />
               <NavItem
                 to="/hr/notices"
-                icon={<i className="fas fa-bullhorn" aria-hidden></i>}
+                icon={<Megaphone className="w-4 h-4" />}
                 label="Manage Notices"
                 onClick={onNavigate}
                 collapsed={collapsed}

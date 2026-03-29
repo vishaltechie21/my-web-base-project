@@ -2276,7 +2276,7 @@ function AddManagerModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full transform transition-all">
         {/* Header */}
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -2302,9 +2302,9 @@ function AddManagerModal({
                 value={formData.name}
                 onChange={(e) => handleInputChange('name', sanitizeAlphabeticInput(e.target.value))}
                 maxLength={MAX_NAME_LENGTH}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerNameError
-                  ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
+                className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${managerNameError
+                  ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                  : ''
                   }`}
                 required
               />
@@ -2324,9 +2324,9 @@ function AddManagerModal({
                 value={formData.email}
                 onChange={(e) => handleInputChange('email', sanitizeEmailInput(e.target.value))}
                 maxLength={MAX_EMAIL_LENGTH}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerEmailError
-                  ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
+                className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${managerEmailError
+                  ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                  : ''
                   }`}
                 required
               />
@@ -2346,9 +2346,9 @@ function AddManagerModal({
                 onChange={(e) => handleInputChange('password', e.target.value)}
                 minLength={MIN_PASSWORD_LENGTH}
                 maxLength={MAX_PASSWORD_LENGTH}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${managerPasswordError
-                  ? 'border-error focus:ring-error'
-                  : 'border-neutral-300 focus:ring-success'
+                className={`w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${managerPasswordError
+                  ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                  : ''
                   }`}
                 required
               />
@@ -2365,7 +2365,7 @@ function AddManagerModal({
                 <button
                   type="button"
                   onClick={handleAddAgent}
-                  className="inline-flex items-center px-3 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors"
+                  className="inline-flex items-center px-3 py-2 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary-dark transition-colors"
                 >
                   <i className="fas fa-plus mr-2"></i>
                   Add Agent
@@ -2373,7 +2373,7 @@ function AddManagerModal({
               </div>
 
               {agents.map((agent, index) => (
-                <div key={`agent-${index}`} className="border border-neutral-200 rounded-lg p-4 space-y-3 bg-background-secondary">
+                <div key={`agent-${index}`} className="rounded-xl p-4 space-y-3 bg-neutral-50 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]">
                   <div className="flex items-center justify-between">
                     <h4 className="text-sm font-semibold text-neutral-700">Agent {index + 1}</h4>
                     {agents.length > 1 && (
@@ -2396,9 +2396,9 @@ function AddManagerModal({
                       value={agent.name}
                       onChange={(event) => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
                       maxLength={MAX_NAME_LENGTH}
-                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentNameErrors[index]
-                        ? 'border-error focus:ring-error'
-                        : 'border-neutral-300 focus:ring-success'
+                      className={`w-full px-3 py-2.5 rounded-xl bg-white focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentNameErrors[index]
+                        ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                        : ''
                         }`}
                       required
                     />
@@ -2418,9 +2418,9 @@ function AddManagerModal({
                       value={agent.email}
                       onChange={(event) => handleAgentChange(index, 'email', sanitizeEmailInput(event.target.value))}
                       maxLength={MAX_EMAIL_LENGTH}
-                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentEmailErrors[index]
-                        ? 'border-error focus:ring-error'
-                        : 'border-neutral-300 focus:ring-success'
+                      className={`w-full px-3 py-2.5 rounded-xl bg-white focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentEmailErrors[index]
+                        ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                        : ''
                         }`}
                       required
                     />
@@ -2440,9 +2440,9 @@ function AddManagerModal({
                       onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
-                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentPasswordErrors[index]
-                        ? 'border-error focus:ring-error'
-                        : 'border-neutral-300 focus:ring-success'
+                      className={`w-full px-3 py-2.5 rounded-xl bg-white focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] ${agentPasswordErrors[index]
+                        ? 'shadow-[inset_0_0_0_1px_rgba(239,68,68,0.55)]'
+                        : ''
                         }`}
                       placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                       required
@@ -2467,14 +2467,14 @@ function AddManagerModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+              className="px-4 py-2 text-sm font-semibold rounded-xl bg-neutral-200 text-neutral-700 hover:bg-neutral-300 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors disabled:opacity-50"
+              className="px-4 py-2 text-sm font-semibold rounded-xl bg-success text-white hover:bg-success-dark transition-colors disabled:opacity-50"
             >
               {loading ? 'Creating...' : 'Create Manager'}
             </button>
@@ -2499,7 +2499,7 @@ function LeadAssignmentModal({
 }) {
   return (
     <div className="fixed inset-0 bg-neutral-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+      <div className="bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="bg-gradient-warning px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
@@ -2526,7 +2526,7 @@ function LeadAssignmentModal({
           ) : (
             <div className="space-y-4">
               {leads.map((lead) => (
-                <div key={lead.id} className="border border-neutral-200 rounded-lg p-4 hover:bg-neutral-100 transition-colors">
+                <div key={lead.id} className="rounded-xl p-4 bg-neutral-50 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] hover:bg-neutral-100 transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex-1">
                       <h3 className="font-semibold text-neutral-800">{lead.full_name || lead.first_name || lead.last_name || 'Unnamed Lead'}</h3>
@@ -2536,7 +2536,7 @@ function LeadAssignmentModal({
                     </div>
                     <button
                       onClick={() => onAssignLead(lead.id)}
-                      className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors"
+                      className="px-4 py-2 bg-warning text-white text-sm font-semibold rounded-xl hover:bg-warning-dark transition-colors"
                     >
                       Assign
                     </button>
@@ -2551,7 +2551,7 @@ function LeadAssignmentModal({
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end flex-shrink-0">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-500 transition-colors"
+            className="px-4 py-2 text-sm font-semibold rounded-xl bg-neutral-200 text-neutral-700 hover:bg-neutral-300 transition-colors"
           >
             Close
           </button>
@@ -2593,7 +2593,7 @@ function ReassignManagerAgentsModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-warning px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -2624,7 +2624,7 @@ function ReassignManagerAgentsModal({
                 <i className="fas fa-users mr-2 text-primary"></i>
                 Agents to Reassign ({agents.length})
               </h3>
-              <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-4 max-h-48 overflow-y-auto">
+              <div className="bg-neutral-50 rounded-xl p-4 max-h-48 overflow-y-auto shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]">
                 {agents.map((agent) => (
                   <div key={agent.id} className="flex items-center justify-between py-2 border-b border-neutral-200 last:border-b-0">
                     <div className="flex items-center">
@@ -2660,7 +2660,7 @@ function ReassignManagerAgentsModal({
                 <select
                   value={selectedManager}
                   onChange={(e) => onSelectManager(e.target.value)}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-warning text-neutral-900"
+                  className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 text-neutral-900 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
                 >
                   <option value="">Select a manager...</option>
                   {managers.map((mgr) => (
@@ -2678,14 +2678,14 @@ function ReassignManagerAgentsModal({
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-600 transition-colors"
+            className="px-4 py-2 text-sm font-semibold rounded-xl bg-neutral-200 text-neutral-700 hover:bg-neutral-300 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={onReassign}
             disabled={!selectedManager || managers.length === 0}
-            className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 bg-warning text-white text-sm font-semibold rounded-xl hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <i className="fas fa-user-shield mr-2"></i>
             Delete & Reassign
@@ -2750,7 +2750,7 @@ function ReassignAgentLeadsModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-4xl w-full max-h-[90vh] overflow-hidden">
         {/* Header */}
         <div className="bg-gradient-warning px-6 py-4 text-white">
           <div className="flex items-center justify-between">
@@ -2781,7 +2781,7 @@ function ReassignAgentLeadsModal({
                 <i className="fas fa-list mr-2 text-primary"></i>
                 Leads to Reassign ({leads.length})
               </h3>
-              <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-4 max-h-48 overflow-y-auto">
+              <div className="bg-neutral-50 rounded-xl p-4 max-h-48 overflow-y-auto shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]">
                 {leads.map((lead) => (
                   <div key={lead.id} className="flex items-center justify-between py-2 border-b border-neutral-200 last:border-b-0">
                     <div className="flex items-center">
@@ -2819,7 +2819,7 @@ function ReassignAgentLeadsModal({
                 <select
                   value={selectedManager}
                   onChange={(e) => onSelectManager(e.target.value)}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-warning text-neutral-900"
+                  className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 text-neutral-900 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
                 >
                   <option value="">Select a manager...</option>
                   {managers.map((mgr) => (
@@ -2842,7 +2842,7 @@ function ReassignAgentLeadsModal({
                   <button
                     type="button"
                     onClick={() => onSelectAssignmentType('all')}
-                    className={`p-4 border-2 rounded-lg transition-all ${assignmentType === 'all'
+                    className={`p-4 border-2 rounded-xl transition-all ${assignmentType === 'all'
                       ? 'border-primary bg-primary-50'
                       : 'border-neutral-300 hover:border-neutral-400'
                       }`}
@@ -2858,7 +2858,7 @@ function ReassignAgentLeadsModal({
                   <button
                     type="button"
                     onClick={() => onSelectAssignmentType('specific')}
-                    className={`p-4 border-2 rounded-lg transition-all ${assignmentType === 'specific'
+                    className={`p-4 border-2 rounded-xl transition-all ${assignmentType === 'specific'
                       ? 'border-primary bg-primary-50'
                       : 'border-neutral-300 hover:border-neutral-400'
                       }`}
@@ -2881,14 +2881,14 @@ function ReassignAgentLeadsModal({
                   <i className="fas fa-user-friends mr-2 text-primary"></i>
                   Select Agents
                 </h3>
-                <div className="bg-neutral-50 rounded-lg border border-neutral-200 p-4 max-h-48 overflow-y-auto">
+                <div className="bg-neutral-50 rounded-xl p-4 max-h-48 overflow-y-auto shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]">
                   {availableAgents.map((agt) => (
                     <label key={agt.id} className="flex items-center py-2 border-b border-neutral-200 last:border-b-0 cursor-pointer hover:bg-neutral-100">
                       <input
                         type="checkbox"
                         checked={selectedAgents.includes(agt.id)}
                         onChange={() => handleAgentToggle(agt.id)}
-                        className="rounded border-neutral-300 text-primary focus:ring-primary mr-3"
+                        className="rounded border-neutral-300 text-primary focus:ring-0 mr-3"
                       />
                       <div className="flex items-center">
                         <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-3">
@@ -2916,7 +2916,7 @@ function ReassignAgentLeadsModal({
                   <button
                     type="button"
                     onClick={() => onSelectAssignmentMethod('round_robin')}
-                    className={`p-4 border-2 rounded-lg transition-all ${assignmentMethod === 'round_robin'
+                    className={`p-4 border-2 rounded-xl transition-all ${assignmentMethod === 'round_robin'
                       ? 'border-primary bg-primary-50'
                       : 'border-neutral-300 hover:border-neutral-400'
                       }`}
@@ -2932,7 +2932,7 @@ function ReassignAgentLeadsModal({
                   <button
                     type="button"
                     onClick={() => onSelectAssignmentMethod('random')}
-                    className={`p-4 border-2 rounded-lg transition-all ${assignmentMethod === 'random'
+                    className={`p-4 border-2 rounded-xl transition-all ${assignmentMethod === 'random'
                       ? 'border-primary bg-primary-50'
                       : 'border-neutral-300 hover:border-neutral-400'
                       }`}
@@ -2954,14 +2954,14 @@ function ReassignAgentLeadsModal({
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
-            className="px-4 py-2 bg-neutral-500 text-white text-sm font-medium rounded-md hover:bg-neutral-600 transition-colors"
+            className="px-4 py-2 text-sm font-semibold rounded-xl bg-neutral-200 text-neutral-700 hover:bg-neutral-300 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={onReassign}
             disabled={!selectedManager || managers.length === 0 || (assignmentType === 'specific' && selectedAgents.length === 0)}
-            className="px-4 py-2 bg-warning text-white text-sm font-medium rounded-md hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2 bg-warning text-white text-sm font-semibold rounded-xl hover:bg-warning-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <i className="fas fa-user-shield mr-2"></i>
             Delete & Reassign

@@ -15,6 +15,16 @@ import { supabase } from '../../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
+import {
+  ToggleRight,
+  ToggleLeft,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Menu,
+  Briefcase,
+  UserRound
+} from 'lucide-react'
 
 function isHrmsModuleContentPath(pathname: string): boolean {
   if (pathname.startsWith('/hrms')) return true
@@ -449,9 +459,9 @@ export default function AppLayout() {
                     className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
                   >
                     {autoSidebarMode ? (
-                      <i className="fas fa-toggle-on text-primary text-lg" />
+                      <ToggleRight className="text-primary w-6 h-6" />
                     ) : (
-                      <i className="fas fa-toggle-off text-neutral-500 text-lg" />
+                      <ToggleLeft className="text-neutral-500 w-6 h-6" />
                     )}
                   </button>
                   {!autoSidebarMode && (
@@ -460,7 +470,7 @@ export default function AppLayout() {
                       title="Collapse sidebar"
                       className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
                     >
-                      <i className="fas fa-chevron-left" />
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
                   )}
                 </div>
@@ -471,7 +481,7 @@ export default function AppLayout() {
                     title="Open sidebar"
                     className="inline-flex items-center justify-center h-10 w-10 rounded-full bg-white border border-neutral-200 shadow-sm text-neutral-600 hover:bg-neutral-50 transition"
                   >
-                    <i className="fas fa-chevron-right text-lg" />
+                    <ChevronRight className="w-5 h-5" />
                   </button>
                 )
               )}
@@ -515,7 +525,7 @@ export default function AppLayout() {
                         </div>
                       ) : (
                         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shrink-0">
-                          <i className="fas fa-user-tie text-white text-xl"></i>
+                          <UserRound className="text-white w-6 h-6" />
                         </div>
                       )
                     ) : (
@@ -529,7 +539,7 @@ export default function AppLayout() {
                   className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm hover:bg-neutral-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200 cursor-pointer"
                   onClick={() => setSidebarOpen(false)}
                 >
-                  <i className="fa-solid fa-xmark text-lg" aria-hidden></i>
+                  <X className="w-5 h-5" aria-hidden />
                 </button>
               </div>
               {isHRMSModule ? (
@@ -560,7 +570,7 @@ export default function AppLayout() {
                 onClick={() => setSidebarOpen(true)}
                 disabled={shouldDisableNavigation}
               >
-                <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
+                <Menu className="text-neutral-600 w-5 h-5" aria-hidden />
               </button>
               <div className="hidden min-w-0 max-w-[min(11rem,30vw)] flex items-center gap-2 text-sm font-semibold text-neutral-800 sm:max-w-[min(13rem,34vw)] lg:flex xl:max-w-[min(16rem,22vw)]">
                 <Avatar name={displayName} imageSrc={displayImage} size="sm" className="shrink-0" />
@@ -588,7 +598,7 @@ export default function AppLayout() {
                         }`}
                       title="Switch to CRM"
                     >
-                      <i className="fas fa-briefcase mr-1.5"></i>
+                      <Briefcase className="mr-1.5 w-4 h-4" />
                       <span className="hidden sm:inline">CRM</span>
                     </button>
                     {profile?.role === 'administrator' && selectedOrgForHRMS ? (

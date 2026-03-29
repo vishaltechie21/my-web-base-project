@@ -11,6 +11,29 @@ import type { Props as LegendContentProps } from 'recharts/types/component/Defau
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
+import {
+  LayoutDashboard,
+  Users,
+  Building2,
+  Handshake,
+  TrendingUp,
+  UserRound,
+  ChartBar,
+  Phone,
+  UserClock,
+  Plus,
+  Calendar,
+  ChevronRight,
+  ChevronDown,
+  ArrowRight,
+  Bolt,
+  Mic,
+  BarChart,
+  Target,
+  ClipboardList,
+  CheckCircle2,
+  AlertCircle
+} from 'lucide-react'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
 import Avatar from '../../components/Avatar'
@@ -387,17 +410,17 @@ export default function Dashboard() {
     {
       label: 'Total leads',
       value: metrics.leads.total.toLocaleString(),
-      icon: 'fas fa-bullseye'
+      icon: <Target className="w-5 h-5" />
     },
     {
       label: 'Deals tracked',
       value: metrics.deals.total.toLocaleString(),
-      icon: 'fas fa-handshake'
+      icon: <Handshake className="w-5 h-5" />
     },
     {
       label: 'Open tasks',
       value: metrics.activities.total.toLocaleString(),
-      icon: 'fas fa-list-check'
+      icon: <ClipboardList className="w-5 h-5" />
     }
   ]
 
@@ -433,7 +456,7 @@ export default function Dashboard() {
                   type="button"
                   className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:bg-white sm:flex-initial"
                 >
-                  <i className="fas fa-calendar-alt text-neutral-500"></i>
+                  <Calendar className="w-4 h-4 text-neutral-500" />
                   <span className="truncate">This Month</span>
                 </button>
                 <button
@@ -441,7 +464,7 @@ export default function Dashboard() {
                   onClick={() => navigate(getRoleBasedRoute('/deals', profile?.role))}
                   className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full bg-success px-5 py-2 text-sm font-semibold text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] transition-colors hover:bg-success-dark sm:flex-initial"
                 >
-                  <i className="fas fa-plus"></i>
+                  <Plus className="w-4 h-4" />
                   <span className="truncate">New Deal</span>
                 </button>
               </div>
@@ -453,7 +476,7 @@ export default function Dashboard() {
                   <div className="mb-3 flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-400">{item.label}</span>
                     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-success/10 text-success">
-                      <i className={item.icon}></i>
+                      {item.icon}
                     </span>
                   </div>
                   <div className="text-3xl font-black tracking-tight text-neutral-900">{item.value}</div>
@@ -538,7 +561,7 @@ export default function Dashboard() {
             <DashboardPanel
               title="System Analytics"
               description="Monthly growth across organizations, managers, agents, and leads."
-              icon="fas fa-chart-column"
+              icon={<BarChart className="w-5 h-5" />}
               action={
                 <SystemAnalyticsControls
                   dateRange={dateRange}
@@ -556,7 +579,7 @@ export default function Dashboard() {
             <DashboardPanel
               title="Quick Actions"
               description="Shortcuts for the most common admin workflows."
-              icon="fas fa-bolt"
+              icon={<PlusCircle className="w-5 h-5" />}
             >
               <QuickActionsPanel />
             </DashboardPanel>
@@ -626,7 +649,7 @@ function DashboardPanel({
 }: {
   title: string
   description?: string
-  icon: string
+  icon: ReactNode
   action?: ReactNode
   children: ReactNode
   className?: string
@@ -637,7 +660,7 @@ function DashboardPanel({
       <div className="mb-4 flex min-w-0 flex-col gap-4 sm:mb-6 md:flex-row md:flex-wrap md:items-start md:justify-between md:gap-4">
         <div className="flex w-full min-w-[min(100%,17.5rem)] flex-1 items-start gap-3">
           <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm">
-            <i className={icon}></i>
+            {icon}
           </span>
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl">{title}</h2>
@@ -1724,7 +1747,7 @@ function getMetricsCards({
           <StatCard
             title="All Leads"
             value={metrics.leads.total.toLocaleString()}
-            icon="fas fa-chart-bar"
+            icon="TotalLead.png"
             accent="primary"
             onClick={() => {
               setActiveCard?.('all-leads')
@@ -1735,7 +1758,7 @@ function getMetricsCards({
           <StatCard
             title="Contacted Leads"
             value={(contactedLeadsCount || 0).toLocaleString()}
-            icon="fas fa-phone"
+            icon="Converted1.png"
             accent="success"
             onClick={() => {
               setActiveCard?.('contacted-leads')
@@ -1746,7 +1769,7 @@ function getMetricsCards({
           <StatCard
             title="Non Contacted"
             value={(nonContactedLeadsCount || 0).toLocaleString()}
-            icon="fas fa-user-clock"
+            icon="NotContacted.png"
             accent="warning"
             onClick={() => {
               setActiveCard?.('uncontacted-leads')
@@ -1757,7 +1780,7 @@ function getMetricsCards({
           <StatCard
             title="All Deals"
             value={metrics.deals.total.toLocaleString()}
-            icon="fas fa-handshake"
+            icon="TotalDeal.png"
             accent="purple"
             onClick={() => {
               setActiveCard?.('deals')

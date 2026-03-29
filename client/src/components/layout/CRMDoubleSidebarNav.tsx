@@ -4,6 +4,39 @@ import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { API_BASE_URL } from '../../api'
+import {
+  LayoutDashboard,
+  Users,
+  ClipboardList,
+  TrendingUp,
+  Phone,
+  ListTodo,
+  Plug,
+  GitBranch,
+  Building2,
+  Warehouse,
+  ShieldCheck,
+  Megaphone,
+  Search,
+  ChevronLeft,
+  Briefcase,
+  List,
+  PlusCircle,
+  FileDown,
+  ChevronRight,
+  ChevronDown,
+  Undo,
+  Unlock,
+  Headset,
+  FileText,
+  MessageSquare,
+  Network,
+  ChartLine,
+  Layers,
+  Key,
+  Gamepad,
+  Trophy
+} from 'lucide-react'
 
 // ── Dimension constants (pattern from double-sidebar architecture) ──────────
 const PRIMARY_SIDEBAR_WIDTH = 64    // px — icon rail width
@@ -28,7 +61,7 @@ interface ModuleItem {
   id: string
   label: string
   to: string
-  icon: string
+  icon: React.ReactNode
   onClick?: () => void
 }
 
@@ -41,7 +74,7 @@ interface ModuleGroup {
 interface SectionConfig {
   id: SectionId
   label: string
-  icon: string
+  icon: React.ReactNode
   visible: boolean
   groups: ModuleGroup[]
   matchers: string[]
@@ -146,7 +179,7 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'leads',
         label: 'Lead Management',
-        icon: 'fas fa-users',
+        icon: <ClipboardList className="w-5 h-5" />,
         visible: hasLeadsFeature,
         matchers: ['/leads'],
         groups: [
@@ -157,14 +190,14 @@ export default function CRMDoubleSidebarNav({
                 id: 'view-leads',
                 label: 'View Leads',
                 to: `${getRoleBasedRoute('/leads', profile?.role)}?status=all`,
-                icon: 'fas fa-list',
+                icon: <List className="w-5 h-5" />,
                 onClick: handleLeadsClick,
               },
               ...(profile?.role !== 'administrator'
-                ? [{ id: 'create-lead', label: 'Create Lead', to: getRoleBasedRoute('/leads/create-leads', profile?.role), icon: 'fas fa-plus-circle' }]
+                ? [{ id: 'create-lead', label: 'Create Lead', to: getRoleBasedRoute('/leads/create-leads', profile?.role), icon: <PlusCircle className="w-5 h-5" /> }]
                 : []),
               ...(profile?.role === 'organization'
-                ? [{ id: 'import-leads', label: 'Import Leads', to: getRoleBasedRoute('/leads/import', profile?.role), icon: 'fas fa-file-arrow-up' }]
+                ? [{ id: 'import-leads', label: 'Import Leads', to: getRoleBasedRoute('/leads/import', profile?.role), icon: <FileDown className="w-5 h-5" /> }]
                 : []),
             ],
           },
@@ -173,19 +206,19 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'deals',
         label: 'Deals Management',
-        icon: 'fas fa-handshake',
+        icon: <TrendingUp className="w-5 h-5" />,
         visible: hasDealsFeature,
         matchers: ['/deals'],
         groups: [
           {
             id: 'deals-main',
             items: [
-              { id: 'view-deals', label: 'View Deals', to: getRoleBasedRoute('/deals', profile?.role), icon: 'fas fa-list' },
-              { id: 'won-deals', label: 'Won Deals', to: getRoleBasedRoute('/deals/won', profile?.role), icon: 'fas fa-check-circle' },
-              { id: 'lost-deals', label: 'Lost Deals', to: getRoleBasedRoute('/deals/lost', profile?.role), icon: 'fas fa-times-circle' },
-              { id: 'reopen-deals', label: 'Reopen Requests', to: getRoleBasedRoute('/deals/reopen', profile?.role), icon: 'fas fa-undo' },
+              { id: 'view-deals', label: 'View Deals', to: getRoleBasedRoute('/deals', profile?.role), icon: <List className="w-5 h-5" /> },
+              { id: 'won-deals', label: 'Won Deals', to: getRoleBasedRoute('/deals/won', profile?.role), icon: <Trophy className="w-5 h-5" /> },
+              { id: 'lost-deals', label: 'Lost Deals', to: getRoleBasedRoute('/deals/lost', profile?.role), icon: <Undo className="w-5 h-5 rotate-180" /> },
+              { id: 'reopen-deals', label: 'Reopen Requests', to: getRoleBasedRoute('/deals/reopen', profile?.role), icon: <Undo className="w-5 h-5" /> },
               ...(profile?.role === 'agent'
-                ? [{ id: 'unit-release-agent', label: 'Unit Release Requests', to: getRoleBasedRoute('/deals/unit-release-requests', profile?.role), icon: 'fas fa-unlock' }]
+                ? [{ id: 'unit-release-agent', label: 'Unit Release Requests', to: getRoleBasedRoute('/deals/unit-release-requests', profile?.role), icon: <Unlock className="w-5 h-5" /> }]
                 : []),
             ],
           },
@@ -194,15 +227,15 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'calls',
         label: 'Call Management',
-        icon: 'fas fa-phone',
+        icon: <Phone className="w-5 h-5" />,
         visible: hasCallingFeature,
         matchers: ['/calls'],
         groups: [
           {
             id: 'calls-main',
             items: [
-              { id: 'call-history', label: 'Call History', to: getRoleBasedRoute('/calls', profile?.role), icon: 'fas fa-phone' },
-              { id: 'caller-desk', label: 'Caller Desk', to: getRoleBasedRoute('/calls/caller-desk', profile?.role), icon: 'fas fa-headset' },
+              { id: 'call-history', label: 'Call History', to: getRoleBasedRoute('/calls', profile?.role), icon: <Phone className="w-5 h-5" /> },
+              { id: 'caller-desk', label: 'Caller Desk', to: getRoleBasedRoute('/calls/caller-desk', profile?.role), icon: <Headset className="w-5 h-5" /> },
             ],
           },
         ],
@@ -210,15 +243,15 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'tasks',
         label: 'Task Management',
-        icon: 'fas fa-list-check',
+        icon: <ListTodo className="w-5 h-5" />,
         visible: hasTasksFeature,
         matchers: ['/activities'],
         groups: [
           {
             id: 'tasks-main',
             items: [
-              { id: 'open-tasks', label: 'Open Tasks', to: getRoleBasedRoute('/activities', profile?.role), icon: 'fas fa-list-check', onClick: handleOpenActivities },
-              { id: 'closed-tasks', label: 'Closed Tasks', to: getRoleBasedRoute('/activities/closed', profile?.role), icon: 'fas fa-check-circle', onClick: handleOpenActivities },
+              { id: 'open-tasks', label: 'Open Tasks', to: getRoleBasedRoute('/activities', profile?.role), icon: <ListTodo className="w-5 h-5" />, onClick: handleOpenActivities },
+              { id: 'closed-tasks', label: 'Closed Tasks', to: getRoleBasedRoute('/activities/closed', profile?.role), icon: <ShieldCheck className="w-5 h-5" />, onClick: handleOpenActivities },
             ],
           },
         ],
@@ -226,7 +259,7 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'integrations',
         label: 'Platform Integrations',
-        icon: 'fas fa-plug',
+        icon: <Plug className="w-5 h-5" />,
         visible: hasIntegrationsFeature && profile?.role === 'organization',
         matchers: ['/integrations', '/google-ads'],
         groups: [
@@ -234,21 +267,21 @@ export default function CRMDoubleSidebarNav({
             id: 'whatsapp-group',
             label: 'WhatsApp',
             items: [
-              { id: 'wa-templates', label: 'Templates', to: getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role), icon: 'fas fa-file-alt' },
-              { id: 'wa-conversations', label: 'Conversations', to: getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role), icon: 'fas fa-comments' },
-              { id: 'wa-workflow', label: 'Workflow', to: getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role), icon: 'fas fa-project-diagram' },
+              { id: 'wa-templates', label: 'Templates', to: getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role), icon: <MessageSquare className="w-5 h-5" /> },
+              { id: 'wa-conversations', label: 'Conversations', to: getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role), icon: <MessageSquare className="w-5 h-5" /> },
+              { id: 'wa-workflow', label: 'Workflow', to: getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role), icon: <Network className="w-5 h-5" /> },
             ],
           },
           {
             id: 'google-group',
             label: 'Google Ads',
             items: [
-              { id: 'ga-dashboard', label: 'Dashboard', to: '/google-ads/dashboard', icon: 'fas fa-chart-line' },
-              { id: 'ga-campaigns', label: 'Campaigns', to: '/google-ads/campaigns', icon: 'fas fa-bullhorn' },
-              { id: 'ga-adgroups', label: 'Ad Groups', to: '/google-ads/ad-groups', icon: 'fas fa-layer-group' },
-              { id: 'ga-keywords', label: 'Keywords', to: '/google-ads/keywords', icon: 'fas fa-key' },
-              { id: 'ga-ads', label: 'Ads', to: '/google-ads/ads', icon: 'fas fa-ad' },
-              { id: 'ga-conversions', label: 'Conversions', to: '/google-ads/conversions', icon: 'fas fa-trophy' },
+              { id: 'ga-dashboard', label: 'Dashboard', to: '/google-ads/dashboard', icon: <ChartLine className="w-5 h-5" /> },
+              { id: 'ga-campaigns', label: 'Campaigns', to: '/google-ads/campaigns', icon: <Megaphone className="w-5 h-5" /> },
+              { id: 'ga-adgroups', label: 'Ad Groups', to: '/google-ads/ad-groups', icon: <Layers className="w-5 h-5" /> },
+              { id: 'ga-keywords', label: 'Keywords', to: '/google-ads/keywords', icon: <Key className="w-5 h-5" /> },
+              { id: 'ga-ads', label: 'Ads', to: '/google-ads/ads', icon: <Gamepad className="w-5 h-5" /> },
+              { id: 'ga-conversions', label: 'Conversions', to: '/google-ads/conversions', icon: <Trophy className="w-5 h-5" /> },
             ],
           },
         ],
@@ -269,15 +302,15 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'team',
         label: 'Team Management',
-        icon: 'fas fa-users-cog',
+        icon: <Users className="w-5 h-5" />,
         visible: hasTeamManagementFeature && (showTeamSection || showManagerOrgSection),
         matchers: ['/my-organization', '/manager/my-team'],
         groups: [
           {
             id: 'team-main',
             items: [
-              ...(showTeamSection ? [{ id: 'team-members', label: 'Team Members', to: getRoleBasedRoute('/my-organization', profile?.role), icon: 'fas fa-users' }] : []),
-              ...(showManagerOrgSection ? [{ id: 'my-team', label: 'My Team', to: getRoleBasedRoute('/manager/my-team', profile?.role), icon: 'fas fa-users' }] : []),
+              ...(showTeamSection ? [{ id: 'team-members', label: 'Team Members', to: getRoleBasedRoute('/my-organization', profile?.role), icon: <Users className="w-5 h-5" /> }] : []),
+              ...(showManagerOrgSection ? [{ id: 'my-team', label: 'My Team', to: getRoleBasedRoute('/manager/my-team', profile?.role), icon: <Users className="w-5 h-5" /> }] : []),
             ],
           },
         ],
@@ -285,7 +318,7 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'inventory',
         label: ['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management',
-        icon: 'fas fa-warehouse',
+        icon: <Warehouse className="w-5 h-5" />,
         visible: hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || ''),
         matchers: ['/inventory', '/projects', '/deals/unit-release-requests'],
         groups: [
@@ -293,14 +326,14 @@ export default function CRMDoubleSidebarNav({
             id: 'inventory-main',
             items: [
               ...(profile?.role === 'administrator'
-                ? [{ id: 'inventory-dashboard', label: 'Dashboard', to: getRoleBasedRoute('/inventory/dashboard', profile?.role), icon: 'fas fa-chart-line' }]
+                ? [{ id: 'inventory-dashboard', label: 'Dashboard', to: getRoleBasedRoute('/inventory/dashboard', profile?.role), icon: <ChartLine className="w-5 h-5" /> }]
                 : []),
               ...(profile?.role !== 'administrator' && profile?.role !== 'agent'
-                ? [{ id: 'inventory-projects', label: 'Projects', to: getRoleBasedRoute('/projects', profile?.role), icon: 'fas fa-warehouse' }]
+                ? [{ id: 'inventory-projects', label: 'Projects', to: getRoleBasedRoute('/projects', profile?.role), icon: <Warehouse className="w-5 h-5" /> }]
                 : []),
-              { id: 'overdue-units', label: 'Overdue Units', to: getRoleBasedRoute('/inventory/overdue-units', profile?.role), icon: 'fas fa-clock' },
+              { id: 'overdue-units', label: 'Overdue Units', to: getRoleBasedRoute('/inventory/overdue-units', profile?.role), icon: <ShieldCheck className="w-5 h-5" /> },
               ...(profile?.role === 'manager'
-                ? [{ id: 'unit-release-manager', label: 'Unit Release Requests', to: getRoleBasedRoute('/deals/unit-release-requests', profile?.role), icon: 'fas fa-unlock' }]
+                ? [{ id: 'unit-release-manager', label: 'Unit Release Requests', to: getRoleBasedRoute('/deals/unit-release-requests', profile?.role), icon: <Unlock className="w-5 h-5" /> }]
                 : []),
             ],
           },
@@ -309,28 +342,28 @@ export default function CRMDoubleSidebarNav({
       {
         id: 'organizations',
         label: 'Organizations',
-        icon: 'fas fa-building',
+        icon: <Building2 className="w-5 h-5" />,
         visible: Boolean(showOrgSection),
         matchers: ['/organizations'],
         groups: [
           {
             id: 'org-main',
-            items: [{ id: 'my-orgs', label: 'My Organizations', to: getRoleBasedRoute('/organizations', profile?.role), icon: 'fas fa-building' }],
+            items: [{ id: 'my-orgs', label: 'My Organizations', to: getRoleBasedRoute('/organizations', profile?.role), icon: <Building2 className="w-5 h-5" /> }],
           },
         ],
       },
       {
         id: 'independent',
         label: 'Independent Team',
-        icon: 'fas fa-user-friends',
+        icon: <Network className="w-5 h-5" />,
         visible: profile?.role === 'administrator' || profile?.role === 'organization',
         matchers: ['/channel-partners', '/independent-team'],
         groups: [
           {
             id: 'independent-main',
             items: [
-              { id: 'channel-partner', label: 'Manage Channel Partner', to: getRoleBasedRoute('/channel-partners', profile?.role), icon: 'fas fa-handshake' },
-              { id: 'independent-team', label: 'Manage Independent Team', to: getRoleBasedRoute('/independent-team', profile?.role), icon: 'fas fa-user-friends' },
+              { id: 'channel-partner', label: 'Manage Channel Partner', to: getRoleBasedRoute('/channel-partners', profile?.role), icon: <Briefcase className="w-5 h-5" /> },
+              { id: 'independent-team', label: 'Manage Independent Team', to: getRoleBasedRoute('/independent-team', profile?.role), icon: <Users className="w-5 h-5" /> },
             ],
           },
         ],
@@ -420,7 +453,7 @@ export default function CRMDoubleSidebarNav({
           onClick={onNavigate}
           title="Dashboard"
         >
-          <i className="fas fa-chart-pie" />
+          <LayoutDashboard className="w-5 h-5" />
         </NavLink>
 
         {/* Section icons */}
@@ -437,7 +470,7 @@ export default function CRMDoubleSidebarNav({
               title={section.label}
               disabled={disabled}
             >
-              <i className={section.icon} />
+              {section.icon}
             </button>
           )
         })}
@@ -454,7 +487,7 @@ export default function CRMDoubleSidebarNav({
             onClick={onNavigate}
             title="Live Messages"
           >
-            <i className="fab fa-whatsapp" />
+            <MessageSquare className="w-5 h-5" />
           </NavLink>
         )}
 
@@ -466,7 +499,7 @@ export default function CRMDoubleSidebarNav({
             title={isPanelOpen ? 'Collapse sidebar panel' : 'Open sidebar panel'}
             disabled={disabled}
           >
-            <i className={`fas ${isPanelOpen ? 'fa-chevron-left' : 'fa-chevron-right'}`} />
+            {isPanelOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           </button>
         </div>
       </div>
@@ -486,7 +519,7 @@ export default function CRMDoubleSidebarNav({
 
           {/* Search */}
           <div className="relative px-3 pt-2 pb-2 border-b border-[#eef6ef] shrink-0">
-            <i className="fas fa-search absolute left-6 top-1/2 -translate-y-1/2 text-success/60 text-xs pointer-events-none" />
+            <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-success/60 w-3 h-3 pointer-events-none" />
             <input
               type="text"
               value={searchTerm}
@@ -525,7 +558,7 @@ export default function CRMDoubleSidebarNav({
                           }`
                         }
                       >
-                        <i className={`${item.icon} text-xs w-4 text-center shrink-0 !text-success`} />
+                        <span className="shrink-0">{item.icon}</span>
                         <span className="truncate !text-success font-bold">{item.label}</span>
                       </NavLink>
                     ))}
