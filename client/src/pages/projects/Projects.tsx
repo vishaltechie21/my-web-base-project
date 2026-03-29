@@ -355,26 +355,26 @@ export default function Projects() {
               <div 
                 key={key} 
                 onClick={() => navigate(`/inventory/details?status=${key}`)}
-                className="bg-white p-6 rounded-2xl shadow-lg border border-neutral-100 hover:shadow-xl transition-all duration-300 group overflow-hidden relative cursor-pointer active:scale-95"
+                className="relative cursor-pointer overflow-hidden rounded-2xl border border-neutral-200 bg-[linear-gradient(180deg,_#ffffff,_#f8faf9)] p-5 shadow-[0_10px_28px_rgba(15,23,42,0.08)] ring-1 ring-neutral-100 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_rgba(15,23,42,0.12)] active:scale-[0.98]"
               >
-                <div className={`absolute top-0 right-0 w-24 h-24 opacity-5 -mr-6 -mt-6 rounded-full ${colors.bg}`}></div>
+                <div className={`pointer-events-none absolute right-0 top-0 h-24 w-24 rounded-full opacity-10 blur-[1px] ${colors.bg} -mr-8 -mt-8`}></div>
                 
-                <div className="flex items-start justify-between mb-4">
-                  <div className={`w-12 h-12 ${colors.bg}/10 rounded-xl flex items-center justify-center`}>
-                    <i className={`fas ${getIcon()} ${colors.text} text-xl`}></i>
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${colors.bg}/10 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]`}>
+                    <i className={`fas ${getIcon()} ${colors.text} text-base`}></i>
                   </div>
                   {metric.trend !== 0 && (
-                    <span className={`text-xs font-bold px-2 py-1 rounded-full ${metric.trendDirection === 'up' ? 'bg-success-light text-success' : 'bg-error-light text-error'}`}>
+                    <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${metric.trendDirection === 'up' ? 'bg-success/12 text-success' : 'bg-error/10 text-error'}`}>
                       {metric.trend > 0 ? '+' : ''}{metric.trend}%
                     </span>
                   )}
                 </div>
 
-                <div className="space-y-2">
-                  <p className="text-xs font-bold text-neutral-500 uppercase tracking-widest">{metric.label}</p>
-                  <div className="flex items-baseline gap-1">
-                    <h3 className={`text-4xl font-black ${colors.text}`}>{metric.value.toLocaleString()}</h3>
-                    <span className="text-[10px] font-bold text-neutral-400 uppercase">Total Units</span>
+                <div className="space-y-1.5">
+                  <p className="line-clamp-3 min-h-[3rem] text-xs font-bold uppercase tracking-[0.18em] text-neutral-500">{metric.label}</p>
+                  <div className="flex items-end gap-1.5">
+                    <h3 className={`text-5xl font-black leading-none tracking-tight ${colors.text}`}>{metric.value.toLocaleString()}</h3>
+                    <span className="pb-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">Units</span>
                   </div>
                 </div>
                 

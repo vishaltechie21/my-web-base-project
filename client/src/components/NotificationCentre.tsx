@@ -6,6 +6,21 @@ import { useAuth } from './layout/auth-context';
 import type { Notification } from '../types/notification';
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { useNavigationGuard } from '../hooks/useNavigationGuard';
+import {
+  Bell,
+  BellOff,
+  Search,
+  CheckCircle2,
+  AlertTriangle,
+  AlertCircle,
+  Clock,
+  Send,
+  X,
+  CheckCheck,
+  Info,
+  Circle,
+  Loader2
+} from 'lucide-react';
 
 interface NotificationCentreProps {
   className?: string;
@@ -35,13 +50,13 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       setLoading(false);
     }
   }, [user?.id]);
-  const getPriorityIcon = (priority: Notification['priority']) => {
+  const renderPriorityIcon = (priority: Notification['priority'], className: string = 'w-5 h-5') => {
     switch (priority) {
-      case 'urgent': return 'fa-circle-exclamation';
-      case 'high': return 'fa-triangle-exclamation';
-      case 'normal': return 'fa-circle-info';
-      case 'low': return 'fa-circle';
-      default: return 'fa-circle-info';
+      case 'urgent': return <AlertCircle className={`${className} text-error`} />;
+      case 'high': return <AlertTriangle className={`${className} text-warning`} />;
+      case 'normal': return <Info className={`${className} text-primary`} />;
+      case 'low': return <Circle className={`${className} text-neutral-400`} />;
+      default: return <Info className={`${className} text-primary`} />;
     }
   };
 
@@ -121,8 +136,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
               draggable: true,
               theme: "colored",
               icon: () => {
-                const iconClass = getPriorityIcon(newNotification.priority);
-                return <i className={`fa-solid ${iconClass}`}></i>;
+                return renderPriorityIcon(newNotification.priority, 'w-6 h-6');
               }
             }
           );
@@ -236,7 +250,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         className="relative p-2.5 text-neutral-600 hover:text-primary hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-xl transition-all duration-200 cursor-pointer"
         aria-label="Notifications"
       >
-        <i className="fa-solid fa-bell text-xl" aria-hidden></i>
+        <Bell className="w-6 h-6" aria-hidden />
 
         {/* Unread Count Badge - Enhanced */}
         {unreadCount > 0 && (
@@ -261,11 +275,11 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header - Dashboard style */}
-            <div className="bg-gradient-to-r from-primary to-primary-dark p-5 shadow-lg border-b border-primary-dark/20 text-white">
+            <div className="bg-gradient-primary-header p-5 shadow-lg border-b border-primary-dark/20 text-white">
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
                   <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center mr-3 backdrop-blur-sm border border-white/10 shadow-inner">
-                    <i className="fa-solid fa-bell text-white text-lg"></i>
+                    <Bell className="w-6 h-6 text-white" />
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-white tracking-tight">Notifications</h3>
@@ -279,7 +293,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                   className="text-white/80 hover:text-white hover:bg-white/10 p-2 rounded-xl transition-all duration-300 cursor-pointer"
                   aria-label="Close notifications"
                 >
-                  <i className="fa-solid fa-xmark text-xl"></i>
+                  <X className="w-6 h-6" />
                 </button>
               </div>
             </div>
@@ -294,7 +308,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
               ) : notifications.length === 0 ? (
                 <div className="p-8 text-center">
                   <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i className="fa-solid fa-bell-slash text-neutral-500 text-2xl"></i>
+                    <BellOff className="w-8 h-8 text-neutral-500" />
                   </div>
                   <p className="text-neutral-800 font-bold mb-1">No notifications yet</p>
                   <p className="text-neutral-600 text-sm">We'll notify you when something happens</p>
@@ -312,7 +326,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                       <div className="flex items-start gap-3">
                         {/* Priority Icon */}
                         <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 border-2 ${getPriorityBadgeStyle(notification.priority)}`}>
-                          <i className={`fa-solid ${getPriorityIcon(notification.priority)} text-base`}></i>
+                          {renderPriorityIcon(notification.priority)}
                         </div>
 
                         {/* Content */}
@@ -332,14 +346,14 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
                           {/* Footer */}
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs text-neutral-600 font-medium">
-                              <i className="fa-regular fa-clock mr-1 text-neutral-500"></i>
+                            <span className="text-xs text-neutral-600 font-medium flex items-center">
+                              <Clock className="w-3.5 h-3.5 mr-1 text-neutral-500" />
                               {formatTimeAgo(notification.created_at)}
                             </span>
 
                             {notification.channels.includes('push') && (
-                              <span className="text-xs bg-success-light text-success px-2 py-1 rounded-full font-semibold border border-success">
-                                <i className="fa-solid fa-paper-plane mr-1"></i>
+                              <span className="text-xs bg-success-light text-success px-2 py-1 rounded-full font-semibold border border-success flex items-center">
+                                <Send className="w-3.5 h-3.5 mr-1" />
                                 Push
                               </span>
                             )}
@@ -362,12 +376,12 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                 <button
                   onClick={handleMarkAllAsRead}
                   disabled={unreadCount === 0}
-                  className={`w-full text-center text-sm font-semibold transition-colors cursor-pointer ${unreadCount === 0
+                  className={`w-full flex items-center justify-center text-sm font-semibold transition-colors cursor-pointer ${unreadCount === 0
                     ? 'text-neutral-400 cursor-not-allowed'
                     : 'text-primary hover:text-primary-dark'
                     }`}
                 >
-                  <i className="fa-solid fa-check-double mr-2"></i>
+                  <CheckCheck className="w-4 h-4 mr-2" />
                   Mark all as read
                 </button>
               </div>

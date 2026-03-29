@@ -581,7 +581,7 @@ export default function AppLayout() {
                 </span>
               </div>
             </div>
-            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-visible">
               <div
                 id="app-navbar-actions"
                 className="hidden min-h-0 min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto overflow-y-visible lg:flex [&::-webkit-scrollbar]:h-0 [&::-webkit-scrollbar]:w-0"
@@ -594,14 +594,14 @@ export default function AppLayout() {
                   <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                     <button
                       onClick={() => { void attemptNavigation('/dashboard') }}
-                      className={`min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 cursor-pointer ${activeModule === 'crm'
+                      className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-sm leading-none font-semibold transition-colors duration-200 cursor-pointer ${activeModule === 'crm'
                         ? 'bg-primary text-white'
                         : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                         }`}
                       title="Switch to CRM"
                     >
-                      <Briefcase className="mr-1.5 w-4 h-4" />
-                      <span className="hidden sm:inline">CRM</span>
+                      <Briefcase className="w-4 h-4" />
+                      <span className="hidden sm:inline leading-none">CRM</span>
                     </button>
                     {profile?.role === 'administrator' && selectedOrgForHRMS ? (
                       <div className="flex items-center gap-2">
@@ -609,14 +609,14 @@ export default function AppLayout() {
                           onClick={() => { void attemptNavigation('/hrms') }}
                           disabled={guardState.disabled}
                           aria-disabled={guardState.disabled}
-                          className={`min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                          className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-sm leading-none font-semibold transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
                             ? 'bg-primary text-white'
                             : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                             }`}
                           title={`HRMS - ${selectedOrgForHRMS.name}`}
                         >
-                          <Users className="mr-1.5 w-4 h-4" />
-                          <span className="hidden sm:inline">HRMS</span>
+                          <Users className="w-4 h-4" />
+                          <span className="hidden sm:inline leading-none">HRMS</span>
                         </button>
                         {availableOrgsCount > 1 && (
                           <button
@@ -645,14 +645,14 @@ export default function AppLayout() {
                         }}
                         disabled={guardState.disabled}
                         aria-disabled={guardState.disabled}
-                        className={`min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                        className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-sm leading-none font-semibold transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
                           ? 'bg-primary text-white'
                           : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                           }`}
                         title="Switch to HRMS"
                       >
-                        <Users className="mr-1.5 w-4 h-4" />
-                        <span className="hidden sm:inline">HRMS</span>
+                        <Users className="w-4 h-4" />
+                        <span className="hidden sm:inline leading-none">HRMS</span>
                       </button>
                     )}
                   </div>

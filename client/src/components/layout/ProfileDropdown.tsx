@@ -5,6 +5,12 @@ import Avatar from '../Avatar'
 import Swal from 'sweetalert2'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { useModule } from './module-context'
+import {
+  ChevronDown,
+  Settings,
+  LogOut,
+  User
+} from 'lucide-react'
 import type { Database } from '../../../../supabase/types/database.types'
 
 interface ProfileDropdownProps {
@@ -98,7 +104,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
 
   return (
     <>
-      <div className="relative" ref={dropdownRef}>
+      <div className="relative z-[70]" ref={dropdownRef}>
         {/* Profile Button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
@@ -114,12 +120,12 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
             <div className="text-xs font-bold text-neutral-800 leading-tight">{userData?.name || 'User'}</div>
             <div className="text-[10px] text-primary/70 font-semibold uppercase tracking-wider">{formatRoleLabel(userData?.role ?? null)}</div>
           </div>
-          <i className={`fa-solid fa-chevron-down text-primary/40 text-[10px] transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
+          <ChevronDown className={`w-3.5 h-3.5 text-primary/40 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
         </button>
 
         {/* Dropdown Menu - Positioned with animation */}
         {isOpen && (
-          <div className="absolute right-0 top-full mt-3 w-74 bg-white rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] border border-[#dbead9] z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="absolute right-0 top-full mt-3 w-72 min-w-[18rem] bg-white rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] border border-[#dbead9] z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
             {/* Profile Header */}
             <div className="px-5 py-4 border-b border-[#dbead9] bg-[linear-gradient(135deg,_#f6fff7,_#ffffff)]">
               <div className="flex items-center gap-3">
@@ -159,7 +165,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                 aria-disabled={signOutGuard.disabled}
                 className={`flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors duration-200 ${signOutGuard.disabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-700 hover:bg-neutral-50 cursor-pointer'}`}
               >
-                <i className={`fa-solid fa-user-cog w-4 ${signOutGuard.disabled ? 'text-neutral-400' : 'text-neutral-400'}`} aria-hidden></i>
+                <Settings className={`w-4 h-4 ${signOutGuard.disabled ? 'text-neutral-400' : 'text-neutral-400'}`} aria-hidden />
                 <span>Profile Settings</span>
               </button>
 
@@ -170,7 +176,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                 className={`flex w-full items-center gap-3 px-4 py-2 text-sm transition-colors duration-200 ${signOutGuard.disabled ? 'text-neutral-400 cursor-not-allowed' : 'text-error hover:bg-error-light cursor-pointer'}`}
                 aria-disabled={signOutGuard.disabled}
               >
-                <i className={`fa-solid fa-right-from-bracket w-4 ${signOutGuard.disabled ? 'text-neutral-400' : 'text-error'}`} aria-hidden></i>
+                <LogOut className={`w-4 h-4 ${signOutGuard.disabled ? 'text-neutral-400' : 'text-error'}`} aria-hidden />
                 <span>Sign out</span>
               </button>
             </div>

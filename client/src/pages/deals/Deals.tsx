@@ -20,6 +20,27 @@ import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
 import TaskWidget from '../../components/TaskWidget'
+import { NavbarSearch } from '../../components/ui/NavbarSearch'
+import { NavbarFilterButton } from '../../components/ui/NavbarFilterButton'
+import {
+  Search,
+  Filter,
+  Users,
+  Handshake,
+  CheckCircle,
+  XCircle,
+  Undo,
+  MapPin,
+  FileText,
+  IndianRupee,
+  LayoutGrid,
+  BarChart,
+  Phone,
+  Clock,
+  MoreHorizontal,
+  User,
+  UserTie
+} from 'lucide-react'
 
 
 type ReopenRequestInfo = {
@@ -1249,7 +1270,15 @@ export default function Deals() {
             <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-success rounded-xl flex items-center justify-center mr-4 shadow-[0_14px_30px_rgba(22,163,74,0.22)]">
-                  <i className={`fas ${headerIconName} text-white text-xl`}></i>
+                  {viewType === 'won' ? (
+                    <CheckCircle className="text-white w-6 h-6" />
+                  ) : viewType === 'lost' ? (
+                    <XCircle className="text-white w-6 h-6" />
+                  ) : viewType === 'reopen' ? (
+                    <Undo className="text-white w-6 h-6" />
+                  ) : (
+                    <Handshake className="text-white w-6 h-6" />
+                  )}
                 </div>
                 <div>
                   <h1 className="text-4xl font-black tracking-tight text-neutral-900 mb-2">
@@ -1268,59 +1297,23 @@ export default function Deals() {
               </div>
 
               {/* Action buttons */}
-              <NavbarActionsPortal>
-                {/* Search Bar */}
-                <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
-                  <div className="relative min-w-0 w-full max-w-[min(100%,16rem)] sm:max-w-[18rem] md:max-w-[20rem]">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-success/70"></i>
-                    <input
-                      type="text"
-                      placeholder={
-                        viewType === 'won' ? 'Search won deals...' :
-                          viewType === 'lost' ? 'Search lost deals...' :
-                            viewType === 'reopen' ? 'Search reopen requests...' :
-                              'Search deals...'
-                      }
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full min-w-0 pl-10 pr-4 py-2 border border-primary-200 bg-theme-secondary rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
-                    />
-                  </div>
-                </div>
-
-                {/* Filter Toggle Button */}
-                <div className="relative shrink-0 group">
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                      setShowZohoFilters(!showZohoFilters);
-                    }}
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
-                      ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
-                      : showZohoFilters
-                        ? 'bg-theme-secondary text-success border-2 border-success shadow-md'
-                        : 'bg-success text-white border-2 border-success hover:bg-success-dark'
-                      } relative`}
-                  >
-                    <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-success' : 'text-white'}`} data-filter-toggle="true"></i>
-                    <span data-filter-toggle="true">
-                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                    </span>
-                    {activeZohoFiltersCount > 0 && (
-                      <span
-                        data-filter-toggle="true"
-                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
-                        {activeZohoFiltersCount}
-                      </span>
-                    )}
-                  </button>
-                  {activeZohoFiltersCount > 0 && (
-                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-primary-700 text-neutral-200 text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
-                      Remove the filter
-                    </div>
-                  )}
-                </div>
+              <NavbarActionsPortal className="flex-nowrap">
+                <NavbarSearch 
+                  value={searchTerm}
+                  onChange={setSearchTerm}
+                  placeholder={
+                    viewType === 'won' ? 'Search won deals...' :
+                      viewType === 'lost' ? 'Search lost deals...' :
+                        viewType === 'reopen' ? 'Search reopen requests...' :
+                          'Search deals...'
+                  }
+                />
+                <NavbarFilterButton 
+                  showFilters={showZohoFilters}
+                  setShowFilters={setShowZohoFilters}
+                  activeFilterCount={activeZohoFiltersCount}
+                  disabled={activeZohoFiltersCount > 0}
+                />
               </NavbarActionsPortal>
             </div>
           </div>
@@ -1331,12 +1324,12 @@ export default function Deals() {
           {/* Deal Stage Cards - Only show for main deals view */}
           {viewType === 'all' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6">
-              <MetricCard title="Total Deals" value={totalDealsCount} icon="fas fa-handshake" isActive={stageFilter === 'all'} onClick={() => handleStageCardClick('all')} />
-              <MetricCard title="Qualified" value={qualifiedCount} icon="fas fa-check-circle" isActive={stageFilter === 'Qualified'} onClick={() => handleStageCardClick('Qualified')} />
-              <MetricCard title="Site Visits" value={siteVisitCount} icon="fas fa-map-marker-alt" isActive={stageFilter === 'Site Visit'} onClick={() => handleStageCardClick('Site Visit')} />
-              <MetricCard title="Quotation" value={quotationCount} icon="fas fa-file-invoice" isActive={stageFilter === 'Quotation'} onClick={() => handleStageCardClick('Quotation')} />
-              <MetricCard title="Negotiation" value={negotiationCount} icon="fas fa-comments-dollar" isActive={stageFilter === 'Negotiation'} onClick={() => handleStageCardClick('Negotiation')} />
-              <MetricCard title="Other Deals" value={otherDealsCount} icon="fas fa-ellipsis-h" isActive={stageFilter === 'Other'} onClick={() => handleStageCardClick('Other')} />
+              <MetricCard title="Total Deals" value={totalDealsCount} icon={<Handshake className="w-5 h-5" />} isActive={stageFilter === 'all'} onClick={() => handleStageCardClick('all')} />
+              <MetricCard title="Qualified" value={qualifiedCount} icon={<CheckCircle className="w-5 h-5" />} isActive={stageFilter === 'Qualified'} onClick={() => handleStageCardClick('Qualified')} />
+              <MetricCard title="Site Visits" value={siteVisitCount} icon={<MapPin className="w-5 h-5" />} isActive={stageFilter === 'Site Visit'} onClick={() => handleStageCardClick('Site Visit')} />
+              <MetricCard title="Quotation" value={quotationCount} icon={<FileText className="w-5 h-5" />} isActive={stageFilter === 'Quotation'} onClick={() => handleStageCardClick('Quotation')} />
+              <MetricCard title="Negotiation" value={negotiationCount} icon={<IndianRupee className="w-5 h-5" />} isActive={stageFilter === 'Negotiation'} onClick={() => handleStageCardClick('Negotiation')} />
+              <MetricCard title="Other Deals" value={otherDealsCount} icon={<LayoutGrid className="w-5 h-5" />} isActive={stageFilter === 'Other'} onClick={() => handleStageCardClick('Other')} />
             </div>
           )}
 
@@ -1370,13 +1363,13 @@ export default function Deals() {
                 <MetricCard
                   title="Deal Name"
                   value={selectedDealForPreview.full_name || `${selectedDealForPreview.first_name ?? ''} ${selectedDealForPreview.last_name ?? ''}`.trim() || 'Unknown'}
-                  icon="fas fa-user"
+                  icon={<User className="w-5 h-5" />}
                   valueClassName="text-neutral-900 text-lg"
                 />
                 <MetricCard
                   title="Stage"
                   value={selectedDealForPreview.deal_stage || 'Qualified'}
-                  icon="fas fa-chart-line"
+                  icon={<BarChart className="w-5 h-5" />}
                 />
                 <MetricCard
                   title="Deal Value"
@@ -1387,12 +1380,12 @@ export default function Deals() {
                       useGrouping: true,
                     })}`
                     : '-'}
-                  icon="fas fa-indian-rupee-sign"
+                  icon={<IndianRupee className="w-5 h-5" />}
                 />
                 <MetricCard
                   title="Assigned To"
                   value={selectedDealForPreview.assigned_user?.name || 'Unassigned'}
-                  icon="fas fa-user-tie"
+                  icon={<UserTie className="w-5 h-5" />}
                   valueClassName="text-neutral-900 text-lg"
                 />
               </div>

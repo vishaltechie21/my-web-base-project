@@ -14,6 +14,7 @@ import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } f
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
 import Loader from '../../components/Loader'
+import { SectionCard } from '../../components/ui/SectionCard'
 import { format, parseISO } from 'date-fns'
 
 type TaskAssignableUser = {
@@ -821,16 +822,17 @@ export default function Tasks() {
           </div>
 
           {/* Tasks Table */}
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-            <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-lg font-semibold text-neutral-900">Tasks</h2>
-              {filteredTasks.length > 0 && (
-                <div className="text-sm text-neutral-600">
-                  {filteredTasks.length} task{filteredTasks.length !== 1 ? 's' : ''}
-                </div>
-              )}
-            </div>
-            <div className="overflow-x-auto">
+          <SectionCard
+            title="Tasks"
+            icon="fas fa-list-check"
+            action={filteredTasks.length > 0 ? (
+              <div className="text-sm text-neutral-600">
+                {filteredTasks.length} task{filteredTasks.length !== 1 ? 's' : ''}
+              </div>
+            ) : undefined}
+            contentClassName="p-0"
+          >
+            <div className="overflow-x-auto px-4 pb-4 sm:px-6 sm:pb-6">
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-neutral-200">
@@ -990,7 +992,7 @@ export default function Tasks() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </SectionCard>
         </div>
       </div>
 

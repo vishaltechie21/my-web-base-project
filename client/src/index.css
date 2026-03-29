@@ -224,6 +224,18 @@
   .border-primary-300 {
     border-color: var(--color-primary-300);
   }
+  
+  .border-success {
+    border-color: var(--color-success);
+  }
+
+  .border-error {
+    border-color: var(--color-error);
+  }
+
+  .border-warning {
+    border-color: var(--color-warning);
+  }
 
   .hover\:bg-primary-dark:hover {
     background-color: var(--color-primary-dark);

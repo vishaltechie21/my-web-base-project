@@ -23,6 +23,8 @@ import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
+import { NavbarSearch } from '../../components/ui/NavbarSearch'
+import { NavbarFilterButton } from '../../components/ui/NavbarFilterButton'
 import {
   Loader2,
   Lock,
@@ -61,6 +63,7 @@ import {
   Calendar,
   Settings,
   UserCheck,
+  Tag,
   Clock,
   User,
   AlignLeft,
@@ -2382,57 +2385,18 @@ export default function Leads() {
                 </div>
               </div>
 
-              <NavbarActionsPortal>
-                <div className="relative min-w-0 w-full max-w-full flex-1 sm:max-w-[28rem] lg:max-w-[36rem] xl:max-w-[40rem]">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-success/70" />
-                  <input
-                    type="text"
-                    placeholder="Search leads by name, email, phone, or description..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full min-w-0 rounded-2xl border border-primary-200 bg-theme-secondary py-3 pl-12 pr-4 text-sm text-neutral-700 shadow-sm outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary"
-                  />
-                </div>
-
-                <div className="relative shrink-0 group justify-self-start xl:justify-self-end">
-                    <button
-                      type="button"
-                      data-filter-toggle="true"
-                      onMouseDown={(e) => {
-                        e.stopPropagation();
-                      }}
-                      onMouseUp={(e) => {
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                        setShowZohoFilters(!showZohoFilters);
-                      }}
-                      className={`inline-flex items-center rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-200 ${activeZohoFiltersCount > 0
-                        ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
-                        : showZohoFilters
-                          ? 'bg-theme-secondary text-success border-2 border-primary-200 shadow-md'
-                          : 'bg-primary-50 text-success border-2 border-primary-200 hover:bg-primary-100'
-                        } relative`}
-                    >
-                      <Filter className={`w-4 h-4 mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : 'text-success'}`} data-filter-toggle="true" />
-                      <span data-filter-toggle="true">
-                        {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                      </span>
-                      {activeZohoFiltersCount > 0 && (
-                        <span
-                          data-filter-toggle="true"
-                          className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
-                          {activeZohoFiltersCount}
-                        </span>
-                      )}
-                    </button>
-                    {activeZohoFiltersCount > 0 && (
-                      <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-primary-700 text-neutral-200 text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
-                        Remove the filter
-                      </div>
-                    )}
-                  </div>
+              <NavbarActionsPortal className="flex-nowrap">
+                <NavbarSearch 
+                  value={searchTerm}
+                  onChange={setSearchTerm}
+                  placeholder="Search leads by name, email, phone..."
+                />
+                <NavbarFilterButton 
+                  showFilters={showZohoFilters}
+                  setShowFilters={setShowZohoFilters}
+                  activeFilterCount={activeZohoFiltersCount}
+                  disabled={activeZohoFiltersCount > 0}
+                />
               </NavbarActionsPortal>
 
               {/* Stats Cards - Show for all roles including administrators */}

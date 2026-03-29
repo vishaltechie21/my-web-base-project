@@ -49,6 +49,8 @@ import {
   Star,
   MoreHorizontal
 } from 'lucide-react';
+import { NavbarSearch } from './ui/NavbarSearch';
+import { NavbarFilterButton } from './ui/NavbarFilterButton';
 
 
 
@@ -1308,50 +1310,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </p>
                 </div>
               </div>
-              <NavbarActionsPortal>
-                <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
-                  <div className="relative min-w-0 w-full max-w-[min(100%,18rem)] sm:max-w-[20rem] md:max-w-[22rem]">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 w-4 h-4" />
-                    <input
-                      type="text"
-                      placeholder="Search by phone..."
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      className="w-full min-w-0 pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-medium text-sm"
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter') {
-                          handleFilterChange('searchTerm', searchInput);
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
-                {/* Filter Toggle Button */}
-                <div className="relative shrink-0 group">
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowZohoFilters(!showZohoFilters);
-                    }}
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                        ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary/90 hover:shadow-lg'
-                      } relative`}
-                  >
-                    <Filter className={`mr-2 w-4 h-4 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true" />
-                    <span data-filter-toggle="true">
-                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                    </span>
-                    {activeZohoFiltersCount > 0 && (
-                      <span
-                        data-filter-toggle="true"
-                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
-                        {activeZohoFiltersCount}
-                      </span>
-                    )}
-                  </button>
-                </div>
+              <NavbarActionsPortal className="flex-nowrap">
+                <NavbarSearch 
+                  value={searchInput}
+                  onChange={setSearchInput}
+                  onEnter={() => handleFilterChange('searchTerm', searchInput)}
+                  placeholder="Search by phone..."
+                />
+                <NavbarFilterButton 
+                  showFilters={showZohoFilters}
+                  setShowFilters={setShowZohoFilters}
+                  activeFilterCount={activeZohoFiltersCount}
+                />
               </NavbarActionsPortal>
             </div>
           </div>
@@ -1916,7 +1886,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                       )}
                                     </button>
                                   ) : (
-                                    <VolumeX className="text-neutral-200 w-5 h-5" title="No recording available" />
+                                    <VolumeX className="text-neutral-200 w-5 h-5" aria-label="No recording available" />
                                   )}
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">

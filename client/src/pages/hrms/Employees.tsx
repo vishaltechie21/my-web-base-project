@@ -10,6 +10,8 @@ import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import { NavbarSearch } from '../../components/ui/NavbarSearch'
+import { NavbarFilterButton } from '../../components/ui/NavbarFilterButton'
 import {
   Users,
   Search,
@@ -429,44 +431,18 @@ export default function Employees() {
                 </div>
 
                 {/* Action buttons */}
-                <NavbarActionsPortal>
-                  {/* Search Bar */}
-                  <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
-                    <div className="relative min-w-0 w-full max-w-[min(100%,16rem)] sm:max-w-[18rem] md:max-w-[20rem]">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 w-4 h-4" />
-                      <input
-                        type="text"
-                        placeholder="Search by name, email, or role..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full min-w-0 rounded-lg border border-neutral-300 py-2 pr-4 pl-10 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Filter Toggle Button */}
-                  <div className="shrink-0">
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (activeFilterCount > 0) {
-                        setShowFilters(true)
-                      } else {
-                        setShowFilters(!showFilters)
-                      }
-                    }}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                  >
-                    <Filter className="w-4 h-4 mr-2" />
-                    {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                    {activeFilterCount > 0 && (
-                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                        {activeFilterCount}
-                      </span>
-                    )}
-                  </button>
-                  </div>
+                <NavbarActionsPortal className="flex-nowrap">
+                  <NavbarSearch 
+                    value={searchTerm}
+                    onChange={setSearchTerm}
+                    placeholder="Search by name, email, or role..."
+                  />
+                  <NavbarFilterButton 
+                    showFilters={showFilters}
+                    setShowFilters={setShowFilters}
+                    activeFilterCount={activeFilterCount}
+                    label={activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                  />
                 </NavbarActionsPortal>
               </div>
             </div>
