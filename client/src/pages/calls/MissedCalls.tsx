@@ -17,6 +17,23 @@ import {
   removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal';
+import {
+  PhoneOff,
+  Search,
+  Filter,
+  Edit,
+  X,
+  Download,
+  List,
+  Headset,
+  Loader2,
+  Eye,
+  ChevronsLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsRight,
+  AlertTriangle
+} from 'lucide-react';
 
 interface CallLog {
   id: string;
@@ -705,7 +722,7 @@ export default function MissedCalls() {
             <div className="flex items-center justify-between">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-error rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-phone-slash text-white text-xl"></i>
+                  <PhoneOff className="text-white w-6 h-6" />
                 </div>
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2">Missed Calls</h1>
@@ -719,7 +736,7 @@ export default function MissedCalls() {
               <NavbarActionsPortal>
                 <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
                   <div className="relative min-w-0 w-full max-w-[min(100%,18rem)] sm:max-w-[20rem] md:max-w-[22rem]">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 w-4 h-4" />
                     <input
                       type="text"
                       placeholder="Search by phone..."
@@ -768,7 +785,7 @@ export default function MissedCalls() {
             {error && (
               <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
                 <div className="flex items-center">
-                  <i className="fas fa-exclamation-triangle text-error mr-2"></i>
+                  <AlertTriangle className="text-error mr-2 w-5 h-5" />
                   <span className="text-error font-medium">Error: {error}</span>
                 </div>
               </div>
@@ -781,7 +798,7 @@ export default function MissedCalls() {
                   <div className="flex-1">
                     <div className="flex items-center mb-2">
                       <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                        <i className="fas fa-filter text-white text-sm"></i>
+                        <Filter className="text-white w-4 h-4" />
                       </div>
                       <div className="flex-1">
                         <span className="text-primary font-semibold text-sm block">
@@ -828,7 +845,7 @@ export default function MissedCalls() {
                                         className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
                                         aria-label={`Remove ${filter.name} filter`}
                                       >
-                                        <i className="fas fa-times text-[10px]"></i>
+                                        <X className="w-3 h-3" />
                                       </button>
                                     </span>
                                   ))}
@@ -843,9 +860,9 @@ export default function MissedCalls() {
                   <div className="flex items-center space-x-2 sm:ml-4">
                     <button
                       onClick={() => handleExportFilteredResults('csv')}
-                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer flex items-center"
                     >
-                      <i className="fas fa-download mr-1"></i>
+                      <Download className="mr-1 w-4 h-4" />
                       Export Results
                     </button>
                     <button
@@ -856,16 +873,16 @@ export default function MissedCalls() {
                         e.stopPropagation();
                         setShowZohoFilters(true);
                       }}
-                      className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                      className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20 flex items-center"
                     >
-                      <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                      <Edit className="mr-1 w-4 h-4" data-filter-toggle="true" />
                       <span data-filter-toggle="true">Edit Filters</span>
                     </button>
                     <button
                       onClick={handleClearAllFilters}
-                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10 flex items-center"
                     >
-                      <i className="fas fa-times mr-1"></i>
+                      <X className="mr-1 w-4 h-4" />
                       Clear Filters
                     </button>
                   </div>
@@ -1090,21 +1107,20 @@ export default function MissedCalls() {
                 {totalCallsCount > 0 && (
                   <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
                     <div className="flex items-center justify-between">
-                      {/* Left side: First and Previous buttons */}
-                      <div className="flex items-center gap-2">
+                      {/* Left side: First and Previous buttons */}                       <div className="flex items-center gap-2">
                         <button
                           onClick={goToFirstPage}
                           disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200 flex items-center"
                         >
-                          <i className="fas fa-angle-double-left"></i> First
+                          <ChevronsLeft className="w-4 h-4 mr-1" /> First
                         </button>
                         <button
                           onClick={goToPreviousPage}
                           disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200 flex items-center"
                         >
-                          <i className="fas fa-angle-left"></i> Previous
+                          <ChevronLeft className="w-4 h-4 mr-1" /> Previous
                         </button>
                       </div>
 
@@ -1118,18 +1134,19 @@ export default function MissedCalls() {
                         <button
                           onClick={goToNextPage}
                           disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200 flex items-center"
                         >
-                          Next <i className="fas fa-angle-right"></i>
+                          Next <ChevronRight className="w-4 h-4 ml-1" />
                         </button>
                         <button
                           onClick={goToLastPage}
                           disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200 flex items-center"
                         >
-                          Last <i className="fas fa-angle-double-right"></i>
+                          Last <ChevronsRight className="w-4 h-4 ml-1" />
                         </button>
                       </div>
+
                     </div>
                   </div>
                 )}

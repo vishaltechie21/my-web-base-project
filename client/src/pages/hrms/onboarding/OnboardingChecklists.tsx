@@ -3,6 +3,17 @@ import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingService } from '../../../services/onboardingService'
 import type { ChecklistItem, OnboardingChecklist } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
+import {
+  Ban,
+  ListChecks,
+  AlertCircle,
+  Plus,
+  Loader2,
+  Save,
+  Edit,
+  Trash2,
+  Circle
+} from 'lucide-react'
 
 type ChecklistItemDraft = Omit<ChecklistItem, 'description'> & {
   description?: string
@@ -166,7 +177,7 @@ export default function OnboardingChecklists() {
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-ban text-error text-2xl"></i>
+            <Ban className="w-8 h-8 text-error" />
           </div>
           <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
           <p className="text-neutral-600">Only Organization accounts can manage onboarding checklists.</p>
@@ -179,7 +190,7 @@ export default function OnboardingChecklists() {
     <div className="mx-auto w-full max-w-7xl p-6">
       <div className="mb-8 flex items-center">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-list-check text-white text-xl"></i>
+          <ListChecks className="w-6 h-6 text-white" />
         </div>
         <div>
           <h1 className="text-4xl font-bold text-neutral-800 mb-2">Onboarding Checklists</h1>
@@ -188,8 +199,8 @@ export default function OnboardingChecklists() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error">
-          <i className="fas fa-exclamation-circle mr-2"></i>
+        <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error flex items-center">
+          <AlertCircle className="w-5 h-5 mr-2" />
           {error}
         </div>
       )}
@@ -278,7 +289,7 @@ export default function OnboardingChecklists() {
                 onClick={addItem}
                 className="inline-flex items-center gap-2 rounded-lg border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-primary hover:bg-primary/20 transition-colors"
               >
-                <i className="fas fa-plus"></i>
+                <Plus className="w-4 h-4" />
                 Add Item
               </button>
             </div>
@@ -324,12 +335,12 @@ export default function OnboardingChecklists() {
             >
               {submitting ? (
                 <>
-                  <i className="fas fa-spinner fa-spin"></i>
-                  Saving...
-                </>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Saving...
+              </>
               ) : (
                 <>
-                  <i className="fas fa-save"></i>
+                  <Save className="w-4 h-4 mr-2" />
                   Save Checklist
                 </>
               )}
@@ -380,22 +391,22 @@ export default function OnboardingChecklists() {
                     <button
                       type="button"
                       onClick={() => handleEdit(checklist)}
-                      className="text-xs bg-primary/10 text-primary px-2 py-1 rounded hover:bg-primary/20"
+                      className="text-xs bg-primary/10 text-primary px-2 py-1 rounded hover:bg-primary/20 flex items-center"
                     >
-                      <i className="fas fa-edit mr-1"></i> Edit
+                      <Edit className="w-3 h-3 mr-1" /> Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDelete(checklist.id)}
-                      className="text-xs bg-error/10 text-error px-2 py-1 rounded hover:bg-error/20"
+                      className="text-xs bg-error/10 text-error px-2 py-1 rounded hover:bg-error/20 flex items-center"
                     >
-                      <i className="fas fa-trash mr-1"></i> Delete
+                      <Trash2 className="w-3 h-3 mr-1" /> Delete
                     </button>
                   </div>
                   <div className="mt-3 space-y-1 text-sm text-neutral-600">
                     {checklist.items.slice(0, 4).map((item) => (
                       <div key={item.id} className="flex items-center gap-2">
-                        <i className="fas fa-circle text-[6px] text-neutral-400"></i>
+                        <Circle className="w-1.5 h-1.5 text-neutral-400 fill-current" />
                         <span>{item.title}</span>
                       </div>
                     ))}

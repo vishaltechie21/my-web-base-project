@@ -10,6 +10,30 @@ import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import {
+  Users,
+  Search,
+  Filter,
+  Briefcase,
+  User,
+  ShieldCheck,
+  UserCircle,
+  List,
+  Mail,
+  Building2,
+  Info,
+  Settings,
+  Cake,
+  CheckCircle2,
+  PauseCircle,
+  XCircle,
+  Eye,
+  ChevronsLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsRight,
+  HelpCircle
+} from 'lucide-react'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -299,6 +323,19 @@ export default function Employees() {
     setCurrentPage(1)
   }, [debouncedSearchTerm, zohoFilters])
 
+  const renderStatusIcon = (status: string | null | undefined, className: string = 'w-4 h-4') => {
+    switch (status?.toLowerCase()) {
+      case 'active':
+        return <CheckCircle2 className={`${className} text-success`} />
+      case 'inactive':
+        return <PauseCircle className={`${className} text-neutral-400`} />
+      case 'suspended':
+        return <XCircle className={`${className} text-error`} />
+      default:
+        return <HelpCircle className={`${className} text-neutral-300`} />
+    }
+  }
+
   // Smooth pagination handler
   const handlePageChange = (newPage: number) => {
     if (newPage === currentPage) return
@@ -377,7 +414,7 @@ export default function Employees() {
               <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex min-w-0 items-center">
                   <div className="mr-4 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg">
-                    <i className="fas fa-users text-white text-xl"></i>
+                    <Users className="w-6 h-6 text-white" />
                   </div>
                   <div className="min-w-0">
                     <h1 className="mb-2 text-4xl font-bold text-neutral-800 break-words">Employees</h1>
@@ -396,7 +433,7 @@ export default function Employees() {
                   {/* Search Bar */}
                   <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
                     <div className="relative min-w-0 w-full max-w-[min(100%,16rem)] sm:max-w-[18rem] md:max-w-[20rem]">
-                      <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 w-4 h-4" />
                       <input
                         type="text"
                         placeholder="Search by name, email, or role..."
@@ -421,7 +458,7 @@ export default function Employees() {
                     }}
                     className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                   >
-                    <i className="fas fa-filter mr-2 text-primary"></i>
+                    <Filter className="w-4 h-4 mr-2" />
                     {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
                     {activeFilterCount > 0 && (
                       <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
@@ -465,7 +502,7 @@ export default function Employees() {
                     <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.total}</p>
                   </div>
                   <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-users text-black text-xl"></i>
+                    <Users className="w-6 h-6 text-primary" />
                   </div>
                 </div>
               </div>
@@ -487,7 +524,7 @@ export default function Employees() {
                     <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.manager}</p>
                   </div>
                   <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-user-tie text-black text-xl"></i>
+                    <Briefcase className="w-6 h-6 text-primary" />
                   </div>
                 </div>
               </div>
@@ -509,7 +546,7 @@ export default function Employees() {
                     <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.agent}</p>
                   </div>
                   <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-user-tie text-black text-xl"></i>
+                    <User className="w-6 h-6 text-green-600" />
                   </div>
                 </div>
               </div>
@@ -531,7 +568,7 @@ export default function Employees() {
                     <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.hr}</p>
                   </div>
                   <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-user-shield text-black text-xl"></i>
+                    <ShieldCheck className="w-6 h-6 text-purple-600" />
                   </div>
                 </div>
               </div>
@@ -553,7 +590,7 @@ export default function Employees() {
                     <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.other}</p>
                   </div>
                   <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-user-circle text-black text-xl"></i>
+                    <UserCircle className="w-6 h-6 text-orange-600" />
                   </div>
                 </div>
               </div>
@@ -572,7 +609,7 @@ export default function Employees() {
                   </div>
                   <div className="flex flex-wrap items-center gap-3 rounded-lg bg-primary/5 px-4 py-2">
                     <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                      <i className="fas fa-list-ul text-primary"></i>
+                      <List className="w-4 h-4 text-primary" />
                       Show:
                     </label>
                     <select
@@ -612,23 +649,23 @@ export default function Employees() {
                   <thead className="bg-neutral-50">
                     <tr>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
-                        <i className="fas fa-user mr-2"></i>
+                        <User className="w-4 h-4 mr-2" />
                         Name
                       </th>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
-                        <i className="fas fa-envelope mr-2"></i>
+                        <Mail className="w-4 h-4 mr-2" />
                         Email
                       </th>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-building mr-2"></i>
+                        <Building2 className="w-4 h-4 mr-2" />
                         Department
                       </th>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-info-circle mr-2"></i>
+                        <Info className="w-4 h-4 mr-2" />
                         Status
                       </th>
                       <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[150px]">
-                        <i className="fas fa-cog mr-2"></i>
+                        <Settings className="w-4 h-4 mr-2" />
                         Actions
                       </th>
                     </tr>
@@ -638,7 +675,7 @@ export default function Employees() {
                       <tr>
                         <td colSpan={5} className="px-6 py-12 text-center">
                           <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                            <i className="fas fa-users text-neutral-400 text-2xl"></i>
+                            <Users className="w-8 h-8 text-neutral-400" />
                           </div>
                           <p className="text-neutral-600 text-lg mb-2">No employees found</p>
                           <p className="text-neutral-400 text-sm">
@@ -668,7 +705,7 @@ export default function Employees() {
                                   />
                                 ) : (
                                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3">
-                                    <i className="fas fa-user text-primary"></i>
+                                    <User className="w-5 h-5 text-primary" />
                                   </div>
                                 )}
                                 <div className="min-w-0 flex-1">
@@ -677,7 +714,7 @@ export default function Employees() {
                                   </div>
                                   {isBirthday && (
                                     <span className="inline-flex items-center gap-1 mt-1 px-2 py-1 bg-warning/10 text-warning rounded-full text-xs font-semibold">
-                                      <i className="fas fa-birthday-cake"></i>
+                                      <Cake className="w-3 h-3" />
                                       Birthday
                                     </span>
                                   )}
@@ -714,12 +751,9 @@ export default function Employees() {
                                     : 'bg-error-light text-error-dark border-error/30'
                                   }`}
                               >
-                                <i className={`fas ${employee.status === 'active'
-                                  ? 'fa-check-circle'
-                                  : employee.status === 'inactive'
-                                    ? 'fa-pause-circle'
-                                    : 'fa-times-circle'
-                                  } mr-1.5`}></i>
+                                <span className="mr-1.5 flex items-center">
+                                  {renderStatusIcon(employee.status)}
+                                </span>
                                 {employee.status}
                               </span>
                             </td>
@@ -732,7 +766,7 @@ export default function Employees() {
                                   }}
                                   className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                  <i className="fas fa-eye mr-2"></i>
+                                  <Eye className="w-4 h-4 mr-2" />
                                   View
                                 </button>
                               </div>
@@ -755,7 +789,7 @@ export default function Employees() {
                         disabled={currentPage === 1 || isPaginating}
                         className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
-                        <i className="fas fa-angle-double-left mr-1"></i>
+                        <ChevronsLeft className="w-4 h-4 mr-1" />
                         First
                       </button>
                       <button
@@ -763,7 +797,7 @@ export default function Employees() {
                         disabled={currentPage === 1 || isPaginating}
                         className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
-                        <i className="fas fa-angle-left mr-1"></i>
+                        <ChevronLeft className="w-4 h-4 mr-1" />
                         Previous
                       </button>
                     </div>
@@ -781,7 +815,7 @@ export default function Employees() {
                         className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         Next
-                        <i className="fas fa-angle-right ml-1"></i>
+                        <ChevronRight className="w-4 h-4 ml-1" />
                       </button>
                       <button
                         onClick={() => handlePageChange(totalPages)}
@@ -789,7 +823,7 @@ export default function Employees() {
                         className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                       >
                         Last
-                        <i className="fas fa-angle-double-right ml-1"></i>
+                        <ChevronsRight className="w-4 h-4 ml-1" />
                       </button>
                     </div>
                   </div>

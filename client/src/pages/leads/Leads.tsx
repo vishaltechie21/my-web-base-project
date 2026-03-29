@@ -23,6 +23,54 @@ import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
+import {
+  Loader2,
+  Lock,
+  Info,
+  ArrowLeft,
+  Users,
+  Leaf,
+  RefreshCw,
+  Search,
+  Filter,
+  BarChart,
+  Phone,
+  MoreHorizontal,
+  X,
+  Download,
+  Edit,
+  CheckSquare,
+  RotateCcw,
+  UserPlus,
+  Trash2,
+  List,
+  CheckCheck,
+  ListChecks,
+  ChevronDown,
+  MousePointer2,
+  Layers,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  Ban,
+  Wallet,
+  RotateCw,
+  Building2,
+  Mail,
+  Megaphone,
+  Calendar,
+  Settings,
+  UserCheck,
+  Clock,
+  User,
+  AlignLeft,
+  ChevronsLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsRight,
+  Handshake,
+  UserCog
+} from 'lucide-react'
 
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
@@ -1938,26 +1986,26 @@ export default function Leads() {
     }
   }
 
-  const getStatusIcon = (status: string | null) => {
+  const renderStatusIcon = (status: string | null, className: string = 'w-3.5 h-3.5') => {
     switch (status) {
       case 'Qualified':
-        return 'fa-check-circle'
+        return <CheckCircle2 className={`${className} text-success`} />
       case 'Contacted':
-        return 'fa-phone'
+        return <Phone className={`${className} text-primary`} />
       case 'Attempted to Contact':
-        return 'fa-clock'
+        return <Clock className={`${className} text-warning`} />
       case 'Not Contacted':
-        return 'fa-user-clock'
+        return <Clock className={`${className} text-neutral-400`} />
       case 'Unqualified':
-        return 'fa-times-circle'
+        return <XCircle className={`${className} text-error`} />
       case 'Junk Lead':
-        return 'fa-ban'
+        return <Ban className={`${className} text-error`} />
       case 'Low Budget':
-        return 'fa-wallet'
+        return <Wallet className={`${className} text-neutral-500`} />
       case 'Follow Up':
-        return 'fa-history'
+        return <RotateCw className={`${className} text-info`} />
       default:
-        return 'fa-exclamation-triangle'
+        return <AlertTriangle className={`${className} text-warning`} />
     }
   }
 
@@ -2236,9 +2284,7 @@ export default function Leads() {
         {profileLoading ? (
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-              </div>
+                <Loader2 className="w-10 h-10 text-primary animate-spin" />
               <h3 className="text-lg font-semibold text-neutral-900 mb-2">Loading...</h3>
               <p className="text-neutral-600">Checking permissions...</p>
             </div>
@@ -2247,7 +2293,7 @@ export default function Leads() {
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="text-center max-w-md">
               <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
-                <i className="fas fa-lock text-error text-2xl"></i>
+                <Lock className="w-8 h-8 text-error" />
               </div>
               <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
               <p className="text-neutral-600 mb-4">
@@ -2255,7 +2301,7 @@ export default function Leads() {
               </p>
               <div className="bg-warning-light border border-warning-light rounded-lg p-4">
                 <div className="flex items-center">
-                  <i className="fas fa-info-circle text-warning mr-2"></i>
+                  <Info className="w-5 h-5 text-warning mr-2" />
                   <p className="text-sm text-warning-dark">
                     Your current role: <span className="font-semibold">{profile?.role || 'Unknown'}</span>
                   </p>
@@ -2265,7 +2311,7 @@ export default function Leads() {
                 onClick={() => navigate(-1)}
                 className="mt-4 min-h-[44px] bg-primary text-white px-6 py-2.5 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
               >
-                <i className="fas fa-arrow-left mr-2"></i>
+                <ArrowLeft className="w-5 h-5 mr-2" />
                 Go Back
               </button>
             </div>
@@ -2281,15 +2327,15 @@ export default function Leads() {
                       onClick={() => navigate(-1)}
                       className="mr-4 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl border border-[#d8ead9] bg-white/85 p-3 text-neutral-600 shadow-sm transition-colors duration-200 hover:bg-white hover:text-success cursor-pointer"
                     >
-                      <i className="fas fa-arrow-left text-xl"></i>
+                      <ArrowLeft className="w-5 h-5" />
                     </button>
                   )}
                   <div className="mr-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-success text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] flex-shrink-0">
-                    <i className="fas fa-users text-white text-xl"></i>
+                    <Users className="w-6 h-6 text-white" />
                   </div>
                   <div>
                     <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-success shadow-sm">
-                      <i className="fas fa-leaf text-[10px]"></i>
+                      <Leaf className="w-3 h-3" />
                       Lead Workspace
                     </span>
                     <h1 className="text-4xl font-black tracking-tight text-neutral-900 mb-1">
@@ -2321,12 +2367,12 @@ export default function Leads() {
                     >
                       {isRefreshingHousing ? (
                         <>
-                          <i className="fas fa-spinner fa-spin mr-2"></i>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                           Syncing...
                         </>
                       ) : (
                         <>
-                          <i className="fas fa-sync-alt mr-2"></i>
+                          <RefreshCw className="w-4 h-4 mr-2" />
                           Refresh
                         </>
                       )}
@@ -2338,7 +2384,7 @@ export default function Leads() {
 
               <NavbarActionsPortal>
                 <div className="relative min-w-0 w-full max-w-full flex-1 sm:max-w-[28rem] lg:max-w-[36rem] xl:max-w-[40rem]">
-                  <i className="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-success/70"></i>
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-success/70" />
                   <input
                     type="text"
                     placeholder="Search leads by name, email, phone, or description..."
@@ -2369,7 +2415,7 @@ export default function Leads() {
                           : 'bg-primary-50 text-success border-2 border-primary-200 hover:bg-primary-100'
                         } relative`}
                     >
-                      <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : 'text-success'}`} data-filter-toggle="true"></i>
+                      <Filter className={`w-4 h-4 mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : 'text-success'}`} data-filter-toggle="true" />
                       <span data-filter-toggle="true">
                         {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                       </span>
@@ -2395,7 +2441,7 @@ export default function Leads() {
                 <MetricCard
                   title={profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' : profile?.role === 'manager' ? 'Agent Leads' : 'Total Leads'}
                   value={totalLeadsCount}
-                  icon="fas fa-chart-bar"
+                  icon={<BarChart className="w-5 h-5" />}
                   isActive={statusFilter === 'all'}
                   onClick={() => setStatusFilter('all')}
                 />
@@ -2404,7 +2450,7 @@ export default function Leads() {
                 <MetricCard
                   title="Contacted Leads"
                   value={contactedCount}
-                  icon="fas fa-phone"
+                  icon={<Phone className="w-5 h-5" />}
                   isActive={statusFilter === 'Contacted'}
                   onClick={() => setStatusFilter('Contacted')}
                 />
@@ -2413,7 +2459,7 @@ export default function Leads() {
                 <MetricCard
                   title="Non Contacted Leads"
                   value={notContactedCount}
-                  icon="fas fa-user-clock"
+                  icon={<Clock className="w-5 h-5" />}
                   isActive={statusFilter === 'Not Contacted'}
                   onClick={() => setStatusFilter('Not Contacted')}
                 />
@@ -2422,7 +2468,7 @@ export default function Leads() {
                 <MetricCard
                   title="Other Lead"
                   value={otherLeadCount}
-                  icon="fas fa-ellipsis-h"
+                  icon={<MoreHorizontal className="w-5 h-5" />}
                   isActive={statusFilter === 'Other'}
                   onClick={() => setStatusFilter('Other')}
                 />
@@ -2463,7 +2509,7 @@ export default function Leads() {
                     <div className="flex-1">
                       <div className="flex items-center mb-2">
                         <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
-                          <i className="fas fa-filter text-white text-base"></i>
+                          <Filter className="w-5 h-5 text-white" />
                         </div>
                         <div className="flex-1">
                           <span className="text-primary font-bold text-base block mb-1">
@@ -2519,7 +2565,7 @@ export default function Leads() {
                                           className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
                                           aria-label={`Remove ${filter.name} filter`}
                                         >
-                                          <i className="fas fa-times text-[10px]"></i>
+                                          <X className="w-2.5 h-2.5" />
                                         </button>
                                       </span>
                                     ))}
@@ -2536,7 +2582,7 @@ export default function Leads() {
                         onClick={() => handleExportFilteredResults('csv')}
                         className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
                       >
-                        <i className="fas fa-download mr-1"></i>
+                        <Download className="w-4 h-4 mr-1" />
                         Export Results
                       </button>
                       <button
@@ -2549,14 +2595,14 @@ export default function Leads() {
                         }}
                         className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
                       >
-                        <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                        <Edit className="w-4 h-4 mr-1" data-filter-toggle="true" />
                         <span data-filter-toggle="true">Edit Filters</span>
                       </button>
                       <button
                         onClick={handleClearAdvancedFilters}
                         className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                       >
-                        <i className="fas fa-times mr-1"></i>
+                        <X className="w-4 h-4 mr-1" />
                         Clear Filters
                       </button>
                     </div>
@@ -2581,7 +2627,7 @@ export default function Leads() {
                   {/* Left: Selected Info */}
                   <div className="flex items-center gap-3 text-white">
                     <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
-                      <i className="fas fa-check-square text-white"></i>
+                      <CheckSquare className="w-5 h-5 text-white" />
                     </div>
                     <span className="font-semibold text-sm sm:text-base">
                       {selectedLeads.size} lead{selectedLeads.size !== 1 ? 's' : ''} selected
@@ -2605,7 +2651,7 @@ export default function Leads() {
             shadow-sm hover:shadow-md
           "
                     >
-                      <i className="fas fa-undo-alt text-xs"></i>
+                      <RotateCcw className="w-4 h-4 mr-2" />
                       Clear Selection
                     </button>
 
@@ -2616,7 +2662,7 @@ export default function Leads() {
                         disabled={!canBulkAssign}
                         title={bulkAssignDisabledReason || 'Bulk assign selected leads'}
                         className={`inline-flex items-center gap-2 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md ${canBulkAssign ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-emerald-300 cursor-not-allowed'}`}>
-                        <i className="fas fa-user-plus text-sm"></i>
+                        <UserPlus className="w-4 h-4 mr-2" />
                         Bulk Assign
                       </button>
                     )}
@@ -2634,7 +2680,7 @@ export default function Leads() {
               shadow-sm hover:shadow-md
             "
                       >
-                        <i className="fas fa-trash-alt text-sm"></i>
+                        <Trash2 className="w-4 h-4 mr-2" />
                         Delete Selected
                       </button>
                     )}
@@ -2657,7 +2703,7 @@ export default function Leads() {
               <SectionCard
                 title="Recent Leads"
                 subtitle={totalItems === 0 ? 'View 0 of total 0 items' : `View ${startIndex + 1}-${Math.min(endIndex, totalItems)} of total ${totalItems} items`}
-                icon="fas fa-list"
+                icon={<List className="w-5 h-5 text-success" />}
                 contentClassName="p-0 overflow-hidden table-wrapper"
                 action={
                   <div className="flex flex-row items-center">
@@ -2679,14 +2725,14 @@ export default function Leads() {
                               }`}
                             title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
                           >
-                            <i className={`fas ${isSelectionMode ? 'fa-check-double' : 'fa-list-check'} text-sm`}></i>
+                            {isSelectionMode ? <CheckCheck className="w-4 h-4" /> : <ListChecks className="w-4 h-4" />}
                             <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
                             {selectedLeads.size > 0 && (
                               <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
                                 {selectedLeads.size}
                               </span>
                             )}
-                            {!isSelectionMode && <i className={`fas fa-chevron-down ml-1 text-[10px] transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`}></i>}
+                            {!isSelectionMode && <ChevronDown className={`w-3.5 h-3.5 ml-1 transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`} />}
                           </button>
                           {showSelectionDropdown && !isSelectionMode && (
                             <>
@@ -2704,7 +2750,7 @@ export default function Leads() {
                                   className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
                                 >
                                   <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                                    <i className="fas fa-check-double text-xs"></i>
+                                    <CheckCheck className="w-4 h-4" />
                                   </div>
                                   <div>
                                     <div className="font-bold">Select all on page</div>
@@ -2719,7 +2765,7 @@ export default function Leads() {
                                   className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
                                 >
                                   <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
-                                    <i className="fas fa-mouse-pointer text-xs"></i>
+                                    <MousePointer2 className="w-4 h-4" />
                                   </div>
                                   <div>
                                     <div className="font-bold">Manual selection</div>
@@ -2734,7 +2780,7 @@ export default function Leads() {
                     )}
                     <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl border border-primary/5">
                       <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
-                        <i className="fas fa-layer-group text-primary/70"></i>
+                        <Layers className="w-4 h-4 text-primary/70" />
                         Show:
                       </label>
                       <CustomSelect
@@ -2771,14 +2817,14 @@ export default function Leads() {
                 {loading ? (
                   <div className="p-12 text-center">
                     <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                      <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+                      <Loader2 className="w-10 h-10 text-primary animate-spin" />
                     </div>
                     <p className="text-neutral-600 text-lg">Loading leads...</p>
                   </div>
                 ) : error ? (
                   <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
                     <div className="flex items-center">
-                      <i className="fas fa-exclamation-triangle text-error mr-3"></i>
+                      <AlertTriangle className="w-8 h-8 text-error mr-3" />
                       <div>
                         <h3 className="text-error-dark font-semibold">Error Loading Leads</h3>
                         <p className="text-error">{error}</p>
@@ -2788,7 +2834,7 @@ export default function Leads() {
                 ) : totalItems === 0 ? (
                   <div className="p-12 text-center">
                     <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
-                      <i className="fas fa-users text-neutral-400 text-2xl"></i>
+                      <Users className="w-10 h-10 text-neutral-400" />
                     </div>
                     <h3 className="text-lg font-semibold text-neutral-900 mb-2">No leads found</h3>
                     <p className="text-neutral-600 mb-4">
@@ -2822,56 +2868,76 @@ export default function Leads() {
                               </th>
                             )}
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
-                              <i className="fas fa-user mr-2"></i>
-                              Name
+                              <div className="flex items-center gap-2">
+                                <User className="w-4 h-4" />
+                                Name
+                              </div>
                             </th>
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
-                              <i className="fas fa-envelope mr-2"></i>
-                              Email
+                              <div className="flex items-center gap-2">
+                                <Mail className="w-4 h-4" />
+                                Email
+                              </div>
                             </th>
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                              <i className="fas fa-phone mr-2"></i>
-                              Phone
+                              <div className="flex items-center gap-2">
+                                <Phone className="w-4 h-4" />
+                                Phone
+                              </div>
                             </th>
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                              <i className="fas fa-bullhorn mr-2"></i>
-                              Source
+                              <div className="flex items-center gap-2">
+                                <Megaphone className="w-4 h-4" />
+                                Source
+                              </div>
                             </th>
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[160px]">
-                              <i className="fas fa-tag mr-2"></i>
-                              Subsources
+                              <div className="flex items-center gap-2">
+                                <Tag className="w-4 h-4" />
+                                Subsources
+                              </div>
                             </th>
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                              <i className="fas fa-info-circle mr-2"></i>
-                              Status
+                              <div className="flex items-center gap-2">
+                                <Info className="w-4 h-4" />
+                                Status
+                              </div>
                             </th>
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-[280px] max-w-[280px]">
-                              <i className="fas fa-align-left mr-2"></i>
-                              Description
+                              <div className="flex items-center gap-2">
+                                <AlignLeft className="w-4 h-4" />
+                                Description
+                              </div>
                             </th>
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                              <i className="fas fa-calendar mr-2"></i>
-                              Created
+                              <div className="flex items-center gap-2">
+                                <Calendar className="w-4 h-4" />
+                                Created
+                              </div>
                             </th>
 
                             {profile?.role === 'administrator' && (
                               <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[180px]">
-                                <i className="fas fa-building mr-2"></i>
-                                Organization
+                                <div className="flex items-center gap-2">
+                                  <Building2 className="w-4 h-4" />
+                                  Organization
+                                </div>
                               </th>
                             )}
                             <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
-                              {(profile?.role === 'organization' || profile?.role === 'administrator') ? (
-                                <>
-                                  <i className="fas fa-cog mr-2"></i>
-                                  Actions
-                                </>
-                              ) : (
-                                <>
-                                  <i className="fas fa-user-check mr-2"></i>
-                                  Assigned To
-                                </>
-                              )}
+                              <div className="flex items-center justify-center gap-2">
+                                {(profile?.role === 'organization' || profile?.role === 'administrator') ? (
+                                  <>
+                                    <Settings className="w-4 h-4" />
+                                    Actions
+                                  </>
+                                ) : (
+                                  <>
+                                    <UserCheck className="w-4 h-4" />
+                                    Assigned To
+                                  </>
+                                )}
+                              </div>
                             </th>
                           </tr>
                         </thead>
@@ -2898,7 +2964,7 @@ export default function Leads() {
                               <td className="px-3 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
                                   <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
-                                    <i className="fas fa-user text-primary"></i>
+                                    <User className="w-5 h-5 text-primary" />
                                   </div>
                                   <div className="min-w-0 flex-1">
                                     <div
@@ -2931,15 +2997,17 @@ export default function Leads() {
                                   title={row.subsource ?? '-'}
                                   style={{ maxWidth: '180px' }}
                                 >
-                                  <i className="fas fa-tag text-[10px]"></i>
+                                  <Tag className="w-2.5 h-2.5" />
                                   <span className="truncate">{row.subsource ?? '-'}</span>
                                 </span>
                               </td>
                               <td className="px-3 py-4 whitespace-nowrap">
-                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(row.status)}`}>
-                                  <i className={`fas ${getStatusIcon(row.status)} mr-1.5`}></i>
-                                  {row.status ?? 'Not Contacted'}
-                                </span>
+                                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(row.status)}`}>
+                                    <span className="mr-1.5 flex items-center">
+                                      {renderStatusIcon(row.status)}
+                                    </span>
+                                    {row.status ?? 'Not Contacted'}
+                                  </span>
                               </td>
                               <td className="w-[280px] max-w-[280px] overflow-hidden px-3 py-4 align-top text-sm text-neutral-900">
                                 <div
@@ -2951,7 +3019,7 @@ export default function Leads() {
                               </td>
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
                                 <div className="flex items-center">
-                                  <i className="fas fa-clock mr-2 text-primary"></i>
+                                  <Clock className="w-4 h-4 mr-2 text-primary" />
                                   {(() => {
                                     const date = new Date(row.created_at);
                                     const day = String(date.getDate()).padStart(2, '0');
@@ -2966,7 +3034,7 @@ export default function Leads() {
                                   {row.organization ? (
                                     <div className="flex items-center">
                                       <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                                        <i className="fas fa-building text-primary text-xs"></i>
+                                        <Building2 className="w-4 h-4 text-primary" />
                                       </div>
                                       <div>
                                         <div className="font-medium text-neutral-900">{row.organization.name}</div>
@@ -2991,7 +3059,7 @@ export default function Leads() {
                                       {row.assigned_user ? (
                                         <>
                                           <span className="bg-success-light text-success-dark px-3 py-2 rounded-lg text-xs font-semibold flex items-center">
-                                            <i className="fas fa-user-check mr-2"></i>
+                                            <UserCheck className="w-4 h-4 mr-2" />
                                             Assigned to {row.assigned_user.name}
                                           </span>
                                           <button
@@ -3003,7 +3071,7 @@ export default function Leads() {
                                             title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot reassign junk or unqualified leads' : 'Reassign Lead'}
                                             disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                           >
-                                            <i className="fas fa-user-edit mr-2"></i>
+                                            <UserCog className="w-4 h-4 mr-2" />
                                             Reassign
                                           </button>
                                         </>
@@ -3017,7 +3085,7 @@ export default function Leads() {
                                           title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead'}
                                           disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                         >
-                                          <i className="fas fa-user-plus mr-2"></i>
+                                          <UserPlus className="w-4 h-4 mr-2" />
                                           Assign
                                         </button>
                                       )}
@@ -3026,7 +3094,7 @@ export default function Leads() {
                                   {/* Show assigned user info for roles without assign permissions */}
                                   {profile?.role !== 'organization' && profile?.role !== 'manager' && profile?.role !== 'administrator' && row.assigned_user && (
                                     <div className="text-sm text-neutral-600">
-                                      <i className="fas fa-user-check text-success mr-1"></i>
+                                      <UserCheck className="w-4 h-4 text-success mr-1.5" />
                                       {row.assigned_user.name}
                                     </div>
                                   )}
@@ -3048,7 +3116,7 @@ export default function Leads() {
                               disabled={currentPage === 1 || isPaginating}
                               className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                              <i className="fas fa-angle-double-left mr-1"></i>
+                              <ChevronsLeft className="w-4 h-4 mr-1" />
                               First
                             </button>
                             <button
@@ -3056,7 +3124,7 @@ export default function Leads() {
                               disabled={currentPage === 1 || isPaginating}
                               className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                              <i className="fas fa-angle-left mr-1"></i>
+                              <ChevronLeft className="w-4 h-4 mr-1" />
                               Previous
                             </button>
                           </div>
@@ -3074,7 +3142,7 @@ export default function Leads() {
                               className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                               Next
-                              <i className="fas fa-angle-right ml-1"></i>
+                              <ChevronRight className="w-4 h-4 ml-1" />
                             </button>
                             <button
                               onClick={() => handlePageChange(totalPages)}
@@ -3082,7 +3150,7 @@ export default function Leads() {
                               className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                               Last
-                              <i className="fas fa-angle-double-right ml-1"></i>
+                              <ChevronsRight className="w-4 h-4 ml-1" />
                             </button>
                           </div>
                         </div>
@@ -3211,7 +3279,7 @@ function AssignLeadModal({
         <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
           <div className="flex items-center">
             <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
-              <i className="fas fa-user-plus text-white"></i>
+              <UserPlus className="w-6 h-6 text-white" />
             </div>
             <h2 className="text-xl font-semibold text-neutral-900">Assign Lead</h2>
           </div>
@@ -3219,7 +3287,7 @@ function AssignLeadModal({
             onClick={onClose}
             className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-2 hover:bg-neutral-100 rounded-lg"
           >
-            <i className="fas fa-times text-xl"></i>
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -3239,12 +3307,12 @@ function AssignLeadModal({
             </label>
             {loadingUsers ? (
               <div className="flex items-center justify-center p-4 border border-neutral-300 rounded-lg">
-                <i className="fas fa-spinner fa-spin text-primary mr-2"></i>
+                <Loader2 className="w-5 h-5 text-primary animate-spin mr-2" />
                 <span className="text-neutral-600">Loading agents...</span>
               </div>
             ) : filteredAssignableUsers.length === 0 ? (
               <div className="p-4 border border-neutral-300 rounded-lg text-center">
-                <i className="fas fa-users text-neutral-400 text-2xl mb-2"></i>
+                <Users className="w-8 h-8 text-neutral-400 mx-auto mb-2" />
                 <p className="text-neutral-600">No agents available for assignment from this organization</p>
               </div>
             ) : (
@@ -3256,7 +3324,7 @@ function AssignLeadModal({
                   ...filteredAssignableUsers.map((user) => ({
                     value: user.id,
                     label: `${user.name} (${user.email})`,
-                    icon: user.role === 'channel_partner' ? 'fas fa-handshake' : user.role === 'independent_agent' ? 'fas fa-user-tie' : 'fas fa-user'
+                    icon: user.role === 'channel_partner' ? <Handshake className="w-4 h-4" /> : user.role === 'independent_agent' ? <UserCog className="w-4 h-4" /> : <User className="w-4 h-4" />
                   }))
                 ]}
                 className="w-full"
@@ -3278,7 +3346,7 @@ function AssignLeadModal({
               disabled={!selectedUserId || loadingUsers}
               className="min-h-[44px] px-6 py-2.5 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <i className="fas fa-user-plus mr-2"></i>
+              <UserPlus className="w-4 h-4 mr-2" />
               Assign Lead
             </button>
           </div>
@@ -3339,14 +3407,14 @@ function BulkAssignModal({
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-emerald-600 text-white rounded-lg flex items-center justify-center">
-              <i className="fas fa-users"></i>
+              <Users className="w-6 h-6" />
             </div>
             <div>
               <h3 className="text-lg font-semibold">Bulk Assign {leads.length} lead{leads.length !== 1 ? 's' : ''}</h3>
               <p className="text-sm text-neutral-500">Selected leads must be unassigned to proceed.</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 p-2 rounded-lg"><i className="fas fa-times"></i></button>
+          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 p-2 rounded-lg"><X className="w-5 h-5" /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -3365,7 +3433,7 @@ function BulkAssignModal({
                   ...filteredAssignableUsers.map(u => ({
                     value: u.id,
                     label: `${u.name} (${u.email})${u.organization_id ? ` — ${u.organization_id}` : ''}`,
-                    icon: 'fas fa-user-plus'
+                    icon: <UserPlus className="w-4 h-4" />
                   }))
                 ]}
                 className="w-full"
@@ -3376,7 +3444,7 @@ function BulkAssignModal({
           <div className="flex items-center justify-end gap-3 pt-4 border-t">
             <button type="button" onClick={onClose} className="px-4 py-2 bg-neutral-100 rounded-md">Cancel</button>
             <button type="submit" disabled={!selectedUserId || loadingUsers || isAssigning} className={`px-4 py-2 text-white rounded-md ${selectedUserId && !loadingUsers && !isAssigning ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-emerald-300 cursor-not-allowed'}`}>
-              {isAssigning ? (<><i className="fas fa-spinner fa-spin mr-2"></i>Assigning...</>) : (<><i className="fas fa-user-plus mr-2" />Assign {leads.length}</>)}
+              {isAssigning ? (<><Loader2 className="w-4 h-4 mr-2 animate-spin" />Assigning...</>) : (<><UserPlus className="w-4 h-4 mr-2" />Assign {leads.length}</>)}
             </button>
           </div>
         </form>

@@ -15,6 +15,22 @@ import {
 import Loader from '../../../components/Loader'
 import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
+import {
+  Ban,
+  ArrowLeft,
+  UserPlus,
+  AlertCircle,
+  User,
+  Briefcase,
+  Users,
+  IdCard,
+  Landmark,
+  Phone,
+  FileText,
+  File,
+  Loader2,
+  Check
+} from 'lucide-react'
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12
@@ -299,7 +315,7 @@ export default function CreateOnboarding() {
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-ban text-error text-2xl"></i>
+            <Ban className="w-8 h-8 text-error" />
           </div>
           <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
           <p className="text-neutral-600">Only Organization, HR, and Administrators can create onboarding.</p>
@@ -321,10 +337,10 @@ export default function CreateOnboarding() {
           onClick={() => void attemptNavigation('/hrms/onboarding')}
           className="mr-4 text-neutral-600 hover:text-neutral-900"
         >
-          <i className="fas fa-arrow-left text-xl"></i>
+          <ArrowLeft className="w-6 h-6" />
         </button>
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-user-plus text-white text-xl"></i>
+          <UserPlus className="w-6 h-6 text-white" />
         </div>
         <div>
           <h1 className="text-4xl font-bold text-neutral-800 mb-2">Create New Onboarding</h1>
@@ -333,8 +349,8 @@ export default function CreateOnboarding() {
       </div>
 
       {error && (
-        <div className="mb-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
-          <i className="fas fa-exclamation-circle mr-2"></i>
+        <div className="mb-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error flex items-center">
+          <AlertCircle className="w-5 h-5 mr-2" />
           {error}
         </div>
       )}
@@ -344,7 +360,7 @@ export default function CreateOnboarding() {
           {/* Basic Information */}
           <div className="lg:col-span-2">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-              <i className="fas fa-user w-5 h-5 mr-2 text-neutral-600"></i>
+              <User className="w-5 h-5 mr-2 text-neutral-600" />
               Basic Information
             </h2>
           </div>
@@ -463,7 +479,7 @@ export default function CreateOnboarding() {
           {/* Employment Details */}
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-              <i className="fas fa-briefcase w-5 h-5 mr-2 text-neutral-600"></i>
+              <Briefcase className="w-5 h-5 mr-2 text-neutral-600" />
               Employment Details
             </h2>
           </div>
@@ -609,7 +625,7 @@ export default function CreateOnboarding() {
           {/* Assignments */}
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-              <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
+              <Users className="w-5 h-5 mr-2 text-neutral-600" />
               Assignments
             </h2>
           </div>
@@ -649,7 +665,7 @@ export default function CreateOnboarding() {
           {/* Personal Information */}
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-              <i className="fas fa-id-card w-5 h-5 mr-2 text-neutral-600"></i>
+              <IdCard className="w-5 h-5 mr-2 text-neutral-600" />
               Personal Information
             </h2>
           </div>
@@ -715,7 +731,7 @@ export default function CreateOnboarding() {
           {/* Bank Details */}
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-              <i className="fas fa-university w-5 h-5 mr-2 text-neutral-600"></i>
+              <Landmark className="w-5 h-5 mr-2 text-neutral-600" />
               Bank Details
             </h2>
           </div>
@@ -770,7 +786,7 @@ export default function CreateOnboarding() {
           {/* Emergency Contact */}
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-              <i className="fas fa-phone w-5 h-5 mr-2 text-neutral-600"></i>
+              <Phone className="w-5 h-5 mr-2 text-neutral-600" />
               Emergency Contact
             </h2>
           </div>
@@ -830,7 +846,7 @@ export default function CreateOnboarding() {
           {/* Resume Upload */}
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-              <i className="fas fa-file-pdf w-5 h-5 mr-2 text-neutral-600"></i>
+              <FileText className="w-5 h-5 mr-2 text-neutral-600" />
               Resume Upload
             </h2>
           </div>
@@ -853,8 +869,8 @@ export default function CreateOnboarding() {
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
             />
             {formData.resume && (
-              <p className="mt-2 text-sm text-neutral-600">
-                <i className="fas fa-file mr-2"></i>
+              <p className="mt-2 text-sm text-neutral-600 flex items-center">
+                <File className="w-4 h-4 mr-2" />
                 Selected: {formData.resume.name} ({(formData.resume.size / 1024).toFixed(1)} KB)
               </p>
             )}
@@ -877,12 +893,12 @@ export default function CreateOnboarding() {
           >
             {submitting ? (
               <>
-                <i className="fas fa-spinner fa-spin mr-2"></i>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 Creating...
               </>
             ) : (
               <>
-                <i className="fas fa-check mr-2"></i>
+                <Check className="w-4 h-4 mr-2" />
                 Create Onboarding
               </>
             )}

@@ -1905,7 +1905,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                         ? 'text-neutral-300 cursor-not-allowed'
                                         : playingAudioId === call.id
                                           ? 'text-primary scale-110'
-                                          : 'text-[#22c55e] hover:scale-110'
+                                          : 'text-success hover:scale-110'
                                         }`}
                                       title={(!call.call_duration || call.call_duration === 0) ? "No recording (0s duration)" : (playingAudioId === call.id ? "Pause Recording" : "Play Recording")}
                                     >

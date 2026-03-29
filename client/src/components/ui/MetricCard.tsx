@@ -3,7 +3,7 @@ import React from 'react'
 export interface MetricCardProps {
   title: string
   value: string | number
-  icon?: string
+  icon?: React.ReactNode
   subtitle?: string
   onClick?: () => void
   isActive?: boolean
@@ -36,7 +36,11 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         <p className="text-xs font-medium text-neutral-500 truncate uppercase tracking-[0.12em]">{title}</p>
         {icon ? (
           <div className="w-10 h-10 bg-success/10 rounded-lg flex items-center justify-center flex-shrink-0">
-            <i className={`${icon} text-success text-lg`} />
+            {typeof icon === 'string' ? (
+              <i className={`${icon} text-success text-lg`} />
+            ) : (
+              <div className="text-success">{icon}</div>
+            )}
           </div>
         ) : null}
       </div>

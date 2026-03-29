@@ -21,6 +21,30 @@ import {
 } from '../../utils/zohoFilters';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
+import { 
+  PhoneCall, 
+  Search, 
+  Filter, 
+  Download, 
+  List, 
+  Headset, 
+  Building2, 
+  Loader2, 
+  Eye, 
+  PlayCircle, 
+  PauseCircle, 
+  Clock, 
+  Calendar, 
+  PhoneOff, 
+  X, 
+  Edit, 
+  ChevronLeft, 
+  ChevronRight, 
+  ChevronsLeft, 
+  ChevronsRight,
+  AlertTriangle,
+  CheckCircle2
+} from 'lucide-react';
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal';
 
 interface CallLog {
@@ -769,7 +793,7 @@ export default function CompletedCalls() {
           {error && (
             <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
               <div className="flex items-center">
-                <i className="fas fa-exclamation-triangle text-error mr-2"></i>
+                <AlertTriangle className="text-error mr-2 w-5 h-5" />
                 <span className="text-error font-medium">Error: {error}</span>
               </div>
             </div>
@@ -779,7 +803,7 @@ export default function CompletedCalls() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
             <div className="flex items-center">
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-phone text-white text-xl"></i>
+                <PhoneCall className="text-white w-6 h-6" />
               </div>
               <div>
                 <h1 className="text-4xl font-bold text-neutral-800 mb-2">Completed Calls</h1>
@@ -797,7 +821,7 @@ export default function CompletedCalls() {
                     onChange={(e) => setSearchInput(e.target.value)}
                     className="w-full min-w-0 pl-10 pr-4 py-2.5 bg-theme-secondary border border-primary-200 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200"
                   />
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 w-4 h-4" />
                 </div>
               </div>
 
@@ -813,7 +837,7 @@ export default function CompletedCalls() {
                       : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
                     } relative`}
                 >
-                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
+                  <Filter className={`mr-2 w-4 h-4 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true" />
                   <span data-filter-toggle="true">
                     {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                   </span>
@@ -836,7 +860,7 @@ export default function CompletedCalls() {
                 <div className="flex-1">
                   <div className="flex items-center mb-2">
                     <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-filter text-white text-sm"></i>
+                      <Filter className="text-white w-4 h-4" />
                     </div>
                     <div className="flex-1">
                       <span className="text-primary font-semibold text-sm block">
@@ -883,7 +907,7 @@ export default function CompletedCalls() {
                                       className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
                                       aria-label={`Remove ${filter.name} filter`}
                                     >
-                                      <i className="fas fa-times text-[10px]"></i>
+                                      <X className="w-3 h-3" />
                                     </button>
                                   </span>
                                 ))}
@@ -900,7 +924,7 @@ export default function CompletedCalls() {
                     onClick={() => handleExportFilteredResults('csv')}
                     className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
                   >
-                    <i className="fas fa-download mr-1"></i>
+                    <Download className="w-4 h-4 mr-1" />
                     Export Results
                   </button>
                   <button
@@ -913,14 +937,14 @@ export default function CompletedCalls() {
                     }}
                     className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
                   >
-                    <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                    <Edit className="w-4 h-4 mr-1" data-filter-toggle="true" />
                     <span data-filter-toggle="true">Edit Filters</span>
                   </button>
                   <button
                     onClick={handleClearAllFilters}
                     className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                   >
-                    <i className="fas fa-times mr-1"></i>
+                    <X className="w-4 h-4 mr-1" />
                     Clear Filters
                   </button>
                 </div>
@@ -939,7 +963,7 @@ export default function CompletedCalls() {
                     : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
                     } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
                 >
-                  <i className="fas fa-list mr-2"></i>
+                  <List className="w-4 h-4 mr-2" />
                   Total Completed
                   <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
                     {platformStats.all}
@@ -965,7 +989,7 @@ export default function CompletedCalls() {
                     : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
                     } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
                 >
-                  <i className="fas fa-headset mr-2"></i>
+                  <Headset className="w-4 h-4 mr-2" />
                   CallerDesk
                   <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
                     {platformStats.callerdesk}
@@ -980,7 +1004,7 @@ export default function CompletedCalls() {
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-check-circle text-xl text-success"></i>
+                  <CheckCircle2 className="w-5 h-5 text-success" />
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">
@@ -1001,7 +1025,7 @@ export default function CompletedCalls() {
               {tableLoading && (
                 <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
                   <div className="flex items-center gap-2 text-primary font-medium">
-                    <i className="fas fa-spinner fa-spin"></i>
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     Loading calls...
                   </div>
                 </div>
@@ -1017,7 +1041,7 @@ export default function CompletedCalls() {
                     </div>
                     <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
                       <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                        <i className="fas fa-list-ul text-primary"></i>
+                        <List className="w-4 h-4 text-primary" />
                         Show:
                       </label>
                       <select
@@ -1045,7 +1069,7 @@ export default function CompletedCalls() {
                 {callLogs.length === 0 ? (
                   <div className="p-8 text-center">
                     <div className="w-16 h-16 bg-neutral-200 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <i className="fas fa-check-circle text-2xl text-neutral-400"></i>
+                      <CheckCircle2 className="w-8 h-8 text-neutral-400" />
                     </div>
                     <h3 className="text-lg font-medium text-neutral-900 mb-2">No Completed Calls</h3>
                     <p className="text-neutral-600">You haven't completed any calls yet.</p>
@@ -1103,7 +1127,7 @@ export default function CompletedCalls() {
                             >
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
-                                  <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
+                                  <PhoneCall className="w-4 h-4 text-primary mr-4" />
                                   <div>
                                     <div className="text-sm font-bold text-neutral-900 leading-tight">
                                       {call.call_type === 'outbound'
@@ -1149,7 +1173,7 @@ export default function CompletedCalls() {
                                 </div>
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap">
-                                <span className="text-sm font-bold text-[#15803d]">
+                                 <span className="text-sm font-bold text-success">
                                   {formatDuration(call.call_duration || 0)}
                                 </span>
                               </td>
@@ -1162,19 +1186,19 @@ export default function CompletedCalls() {
                                     disabled={!call.call_duration || call.call_duration === 0}
                                     onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
                                     className={`transition-all duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
-                                      ? 'text-neutral-300 cursor-not-allowed'
-                                      : playingAudioId === call.id
-                                        ? 'text-primary scale-110'
-                                        : 'text-[#22c55e] hover:scale-110'
-                                      }`}
+                                       ? 'text-neutral-300 cursor-not-allowed'
+                                       : playingAudioId === call.id
+                                         ? 'text-primary scale-110'
+                                         : 'text-success hover:scale-110'
+                                       }`}
                                     title={(!call.call_duration || call.call_duration === 0) ? "No recording for 0s call" : playingAudioId === call.id ? "Pause" : "Play"}
                                   >
-                                    <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-xl`}></i>
+                                     {playingAudioId === call.id ? <PauseCircle className="w-5 h-5" /> : <PlayCircle className="w-5 h-5" />}
                                   </button>
                                 ) : (
-                                  <span className="text-neutral-300" title="No recording available">
-                                    <i className="fas fa-volume-mute text-lg"></i>
-                                  </span>
+                                   <span className="text-neutral-300 flex items-center justify-center" title="No recording available">
+                                     <PhoneOff className="w-5 h-5" />
+                                   </span>
                                 )}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -1191,7 +1215,7 @@ export default function CompletedCalls() {
                                   }}
                                   className="text-primary-600 hover:text-primary-800 transition-colors duration-200 flex items-center font-bold text-xs"
                                 >
-                                  <i className="fas fa-eye mr-1.5 text-primary-500"></i>
+                                   <Eye className="w-3.5 h-3.5 mr-1.5 text-primary" />
                                   View
                                 </button>
                               </td>
@@ -1212,16 +1236,16 @@ export default function CompletedCalls() {
                         <button
                           onClick={goToFirstPage}
                           disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200 flex items-center"
                         >
-                          <i className="fas fa-angle-double-left"></i> First
+                          <ChevronsLeft className="w-4 h-4 mr-1" /> First
                         </button>
                         <button
                           onClick={goToPreviousPage}
                           disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200 flex items-center"
                         >
-                          <i className="fas fa-angle-left"></i> Previous
+                          <ChevronLeft className="w-4 h-4 mr-1" /> Previous
                         </button>
                       </div>
 
@@ -1235,16 +1259,16 @@ export default function CompletedCalls() {
                         <button
                           onClick={goToNextPage}
                           disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200 flex items-center"
                         >
-                          Next <i className="fas fa-angle-right"></i>
+                          Next <ChevronRight className="w-4 h-4 ml-1" />
                         </button>
                         <button
                           onClick={goToLastPage}
                           disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200 flex items-center"
                         >
-                          Last <i className="fas fa-angle-double-right"></i>
+                          Last <ChevronsRight className="w-4 h-4 ml-1" />
                         </button>
                       </div>
                     </div>

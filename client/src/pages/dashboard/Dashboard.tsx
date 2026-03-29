@@ -37,6 +37,7 @@ import {
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
 import Avatar from '../../components/Avatar'
+import Loader from '../../components/Loader'
 import { supabase } from '../../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
 import { API_BASE_URL } from '../../api'
@@ -356,12 +357,10 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6">
-        <h1 className="text-lg sm:text-xl font-semibold text-neutral-900 lg:text-2xl">Dashboard</h1>
-        <div className="mt-3 sm:mt-4 rounded-lg bg-error-light p-3 sm:p-4">
-          <div className="flex">
-            </div>
-          </div>
+      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 py-8 flex items-center justify-center">
+        <div className="bg-error/10 border border-error/20 rounded-lg p-4 flex items-center">
+          <AlertCircle className="text-error mr-2 w-5 h-5 flex-shrink-0" />
+          <span className="text-error font-medium">Error: {error}</span>
         </div>
       </div>
     )
@@ -369,6 +368,9 @@ export default function Dashboard() {
 
   if (!dashboardData) {
     return (
+      <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6 py-8">
+        <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center flex flex-col items-center justify-center">
+          <Loader label="Loading dashboard data..." embedded />
         </div>
       </div>
     )

@@ -9,6 +9,31 @@ import NavbarActionsPortal from '../../../components/layout/NavbarActionsPortal'
 import type { OnboardingDashboardStats, OnboardingListItem, OnboardingStatus, ChecklistItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../../utils/pagination'
+import {
+  Ban,
+  UserPlus,
+  Filter,
+  Plus,
+  Users,
+  Clock,
+  RotateCw,
+  CheckCircle2,
+  XCircle,
+  List,
+  Inbox,
+  User,
+  Building2,
+  Calendar,
+  Info,
+  TrendingUp,
+  Settings,
+  Eye,
+  ChevronsLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsRight,
+  Loader2
+} from 'lucide-react'
 
 export default function OnboardingDashboard() {
   const { data: profile } = useProfile()
@@ -145,14 +170,28 @@ export default function OnboardingDashboard() {
   const getStatusColor = (status: OnboardingStatus) => {
     switch (status) {
       case 'completed':
-        return 'bg-success/10 text-success'
+        return 'bg-success/10 text-success border-success/20'
       case 'in_progress':
-        return 'bg-warning/10 text-warning'
+        return 'bg-warning/10 text-warning border-warning/20'
       case 'rejected':
-        return 'bg-error/10 text-error'
+        return 'bg-error/10 text-error border-error/20'
       case 'pending':
       default:
-        return 'bg-neutral-200 text-neutral-600'
+        return 'bg-neutral-200 text-neutral-600 border-neutral-300'
+    }
+  }
+
+  const renderStatusIcon = (status: OnboardingStatus, className: string = 'w-4 h-4') => {
+    switch (status) {
+      case 'completed':
+        return <CheckCircle2 className={`${className} text-success`} />
+      case 'in_progress':
+        return <Loader2 className={`${className} text-warning animate-spin`} />
+      case 'rejected':
+        return <XCircle className={`${className} text-error`} />
+      case 'pending':
+      default:
+        return <Clock className={`${className} text-neutral-400`} />
     }
   }
 
@@ -182,7 +221,7 @@ export default function OnboardingDashboard() {
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-ban text-error text-2xl"></i>
+            <Ban className="w-8 h-8 text-error" />
           </div>
           <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
           <p className="text-neutral-600">You do not have permission to access onboarding management.</p>
@@ -225,7 +264,7 @@ export default function OnboardingDashboard() {
           <div className="mb-8 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-user-plus text-white text-xl"></i>
+                <UserPlus className="w-6 h-6 text-white" />
               </div>
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-2">
@@ -251,7 +290,7 @@ export default function OnboardingDashboard() {
                   }}
                   className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  <Filter className="w-4 h-4 mr-2" />
                   {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
                   {activeFilterCount > 0 && (
                     <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
@@ -271,7 +310,7 @@ export default function OnboardingDashboard() {
                     : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
                     }`}
                 >
-                  <i className="fas fa-plus mr-2"></i>
+                  <Plus className="w-5 h-5 mr-2" />
                   Create New {boardingType === 'onboarding' ? 'Onboarding' : 'Offboarding'}
                 </button>
               )}
@@ -304,7 +343,7 @@ export default function OnboardingDashboard() {
             >
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-medium text-neutral-600">Total Onboardings</h3>
-                <i className="fas fa-users text-primary text-xl"></i>
+                <Users className="w-5 h-5 text-primary" />
               </div>
               <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
             </button>
@@ -323,7 +362,7 @@ export default function OnboardingDashboard() {
             >
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
-                <i className="fas fa-clock text-neutral-500 text-xl"></i>
+                <Clock className="w-5 h-5 text-neutral-500" />
               </div>
               <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
             </button>
@@ -342,7 +381,7 @@ export default function OnboardingDashboard() {
             >
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
-                <i className="fas fa-spinner text-warning text-xl"></i>
+                <RotateCw className="w-5 h-5 text-warning" />
               </div>
               <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
             </button>
@@ -361,7 +400,7 @@ export default function OnboardingDashboard() {
             >
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
-                <i className="fas fa-check-circle text-success text-xl"></i>
+                <CheckCircle2 className="w-5 h-5 text-success" />
               </div>
               <p className="text-3xl font-bold text-success">{stats.completed}</p>
             </button>
@@ -380,7 +419,7 @@ export default function OnboardingDashboard() {
             >
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-medium text-neutral-600">Rejected</h3>
-                <i className="fas fa-times-circle text-error text-xl"></i>
+                <XCircle className="w-5 h-5 text-error" />
               </div>
               <p className="text-3xl font-bold text-error">{stats.rejected}</p>
             </button>
@@ -399,7 +438,7 @@ export default function OnboardingDashboard() {
                 </div>
                 <div className="flex flex-wrap items-center gap-3 rounded-lg bg-primary/5 px-4 py-2">
                   <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                    <i className="fas fa-list-ul text-primary"></i>
+                    <List className="w-4 h-4 text-primary" />
                     Show:
                   </label>
                   <select
@@ -430,7 +469,7 @@ export default function OnboardingDashboard() {
               {paginatedOnboardings.length === 0 ? (
                 <div className="text-center py-12">
                   <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i className="fas fa-inbox text-neutral-400 text-2xl"></i>
+                    <Inbox className="w-8 h-8 text-neutral-400" />
                   </div>
                   <p className="text-neutral-600">No onboardings found</p>
                 </div>
@@ -439,22 +478,22 @@ export default function OnboardingDashboard() {
                   <thead className="bg-neutral-50">
                     <tr>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
-                        <i className="fas fa-user mr-2"></i> Employee
+                        <User className="w-4 h-4 mr-2" /> Employee
                       </th>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-building mr-2"></i> Department
+                        <Building2 className="w-4 h-4 mr-2" /> Department
                       </th>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-calendar-alt mr-2"></i> Joined Date
+                        <Calendar className="w-4 h-4 mr-2" /> Joined Date
                       </th>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-info-circle mr-2"></i> Status
+                        <Info className="w-4 h-4 mr-2" /> Status
                       </th>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[150px]">
-                        <i className="fas fa-chart-line mr-2"></i> Progress
+                        <TrendingUp className="w-4 h-4 mr-2" /> Progress
                       </th>
                       <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[100px]">
-                        <i className="fas fa-cog mr-2"></i> Actions
+                        <Settings className="w-4 h-4 mr-2" /> Actions
                       </th>
                     </tr>
                   </thead>
@@ -470,7 +509,7 @@ export default function OnboardingDashboard() {
                           <td className="px-3 py-4 whitespace-nowrap">
                             <div className="flex items-center">
                               <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3 flex-shrink-0">
-                                <i className="fas fa-user text-primary"></i>
+                                <User className="w-5 h-5 text-primary" />
                               </div>
                               <div>
                                 <div className="text-sm font-semibold text-neutral-900">{onboarding.employee_name || 'N/A'}</div>
@@ -497,11 +536,9 @@ export default function OnboardingDashboard() {
                           </td>
                           <td className="px-3 py-4 whitespace-nowrap">
                             <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold capitalize ${getStatusColor(onboarding.status)}`}>
-                              <i className={`fas ${onboarding.status === 'completed' ? 'fa-check-circle' :
-                                onboarding.status === 'in_progress' ? 'fa-spinner' :
-                                  onboarding.status === 'rejected' ? 'fa-times-circle' :
-                                    'fa-clock'
-                                } mr-1.5`}></i>
+                              <span className="mr-1.5 flex items-center">
+                                {renderStatusIcon(onboarding.status)}
+                              </span>
                               {onboarding.status.replace('_', ' ')}
                             </span>
                           </td>
@@ -521,7 +558,7 @@ export default function OnboardingDashboard() {
                               onClick={() => navigate(`/hrms/onboarding/${onboarding.id}`)}
                               className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold inline-flex items-center shadow-sm"
                             >
-                              <i className="fas fa-eye mr-2"></i>
+                              <Eye className="w-4 h-4 mr-2" />
                               View
                             </button>
                           </td>
@@ -543,7 +580,7 @@ export default function OnboardingDashboard() {
                       disabled={currentPage === 1 || isPaginating}
                       className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
-                      <i className="fas fa-angle-double-left mr-1"></i>
+                      <ChevronsLeft className="w-4 h-4 mr-1" />
                       First
                     </button>
                     <button
@@ -551,7 +588,7 @@ export default function OnboardingDashboard() {
                       disabled={currentPage === 1 || isPaginating}
                       className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
-                      <i className="fas fa-angle-left mr-1"></i>
+                      <ChevronLeft className="w-4 h-4 mr-1" />
                       Previous
                     </button>
                   </div>
@@ -569,7 +606,7 @@ export default function OnboardingDashboard() {
                       className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                       Next
-                      <i className="fas fa-angle-right ml-1"></i>
+                      <ChevronRight className="w-4 h-4 ml-1" />
                     </button>
                     <button
                       onClick={() => handlePageChange(totalPages)}
@@ -577,7 +614,7 @@ export default function OnboardingDashboard() {
                       className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                       Last
-                      <i className="fas fa-angle-double-right ml-1"></i>
+                      <ChevronsRight className="w-4 h-4 ml-1" />
                     </button>
                   </div>
                 </div>

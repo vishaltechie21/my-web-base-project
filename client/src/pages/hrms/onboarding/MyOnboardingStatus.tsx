@@ -3,6 +3,13 @@ import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import type { OnboardingListItem, ChecklistItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
+import {
+  Info,
+  UserCheck,
+  ClipboardList,
+  CheckCircle2,
+  Circle
+} from 'lucide-react'
 
 export default function MyOnboardingStatus() {
   const { data: profile } = useProfile()
@@ -37,7 +44,7 @@ export default function MyOnboardingStatus() {
       <div className="mx-auto w-full max-w-7xl p-6">
         <div className="text-center py-12">
           <div className="w-16 h-16 bg-info/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-info-circle text-info text-2xl"></i>
+            <Info className="w-8 h-8 text-info" />
           </div>
           <h2 className="text-2xl font-bold text-neutral-900 mb-2">No Onboarding Found</h2>
           <p className="text-neutral-600">You don't have an active onboarding process.</p>
@@ -70,7 +77,7 @@ export default function MyOnboardingStatus() {
       {/* Header */}
       <div className="mb-8 flex items-center">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-user-check text-white text-xl"></i>
+          <UserCheck className="w-6 h-6 text-white" />
         </div>
         <div>
           <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Onboarding Status</h1>
@@ -105,7 +112,7 @@ export default function MyOnboardingStatus() {
       {/* Checklist Items */}
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-          <i className="fas fa-tasks w-5 h-5 mr-2 text-neutral-600"></i>
+          <ClipboardList className="w-5 h-5 mr-2 text-neutral-600" />
           Onboarding Checklist
         </h2>
         <div className="space-y-3">
@@ -121,7 +128,7 @@ export default function MyOnboardingStatus() {
               >
                 <div className="flex items-start gap-3">
                   <div className={`mt-1 ${isCompleted ? 'text-success' : 'text-neutral-400'}`}>
-                    <i className={`fas ${isCompleted ? 'fa-check-circle' : 'fa-circle'} text-xl`}></i>
+                    {isCompleted ? <CheckCircle2 className="w-5 h-5" /> : <Circle className="w-5 h-5" />}
                   </div>
                   <div className="flex-1">
                     <h3 className={`font-medium ${isCompleted ? 'text-success line-through' : 'text-neutral-900'}`}>

@@ -5,6 +5,29 @@ import { useProfile } from '../../hooks/useProfile';
 import { formatDateTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import Swal from 'sweetalert2';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Phone,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Calendar,
+  ArrowRight,
+  Hash,
+  MapPin,
+  Play,
+  PhoneOutgoing,
+  Square,
+  Bell,
+  IdCard,
+  Mic,
+  User,
+  Info,
+  PhoneForwarded,
+  HelpCircle,
+  Loader2
+} from 'lucide-react';
 
 interface CallDetails {
   id: string;
@@ -467,18 +490,18 @@ export default function CallDetails() {
     }
   };
 
-  const getStatusIcon = (status: string): string => {
+  const renderStatusIcon = (status: string, className: string = 'w-4 h-4') => {
     switch (status.toLowerCase()) {
       case 'answered':
-        return 'fas fa-check-circle';
+        return <CheckCircle2 className={`${className} text-success`} />
       case 'missed':
-        return 'fas fa-times-circle';
+        return <XCircle className={`${className} text-error`} />
       case 'busy':
-        return 'fas fa-clock';
+        return <Clock className={`${className} text-warning`} />
       case 'failed':
-        return 'fas fa-exclamation-triangle';
+        return <AlertTriangle className={`${className} text-error`} />
       default:
-        return 'fas fa-question-circle';
+        return <HelpCircle className={`${className} text-neutral-400`} />
     }
   };
 
@@ -508,7 +531,7 @@ export default function CallDetails() {
         <div className="bg-error/10 border border-error/20 rounded-lg p-6">
           <div className="flex items-start">
             <div className="flex-shrink-0">
-              <i className="fas fa-exclamation-triangle text-error text-xl"></i>
+              <AlertTriangle className="w-6 h-6 text-error" />
             </div>
             <div className="ml-3">
               <h3 className="text-sm font-medium text-error mb-1">Error</h3>
@@ -528,12 +551,12 @@ export default function CallDetails() {
           <div className="flex items-center">
             <button
               onClick={() => navigate(-1)}
-              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer flex items-center"
             >
-              <i className="fas fa-arrow-left text-xl"></i>
+              <ArrowLeft className="w-6 h-6" />
             </button>
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-phone text-white text-xl"></i>
+              <Phone className="w-6 h-6 text-white" />
             </div>
             <div>
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Details</h1>
@@ -556,7 +579,9 @@ export default function CallDetails() {
 
           <h2 className="text-2xl font-bold text-neutral-800">Call Information</h2>
           <div className={`flex items-center px-3 py-1 rounded-full ${getStatusColor(callDetails.call_status)}`}>
-            <i className={`${getStatusIcon(callDetails.call_status)} mr-2`}></i>
+            <span className="mr-2">
+              {renderStatusIcon(callDetails.call_status)}
+            </span>
             <span className="font-semibold capitalize">{callDetails.call_status}</span>
           </div>
         </div>
@@ -577,8 +602,8 @@ export default function CallDetails() {
 
 
             <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                <i className="fas fa-phone text-primary mr-2"></i>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1 flex items-center">
+                <Phone className="w-4 h-4 text-primary mr-2" />
                 Caller Number
               </label>
               <p className="text-lg font-mono text-neutral-800">
@@ -589,8 +614,8 @@ export default function CallDetails() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                <i className="fas fa-phone-alt text-primary mr-2"></i>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1 flex items-center">
+                <PhoneForwarded className="w-4 h-4 text-primary mr-2" />
                 Called Number
               </label>
               <p className="text-lg font-mono text-neutral-800">
@@ -601,8 +626,8 @@ export default function CallDetails() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                <i className="fas fa-clock text-primary mr-2"></i>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1 flex items-center">
+                <Clock className="w-4 h-4 text-primary mr-2" />
                 Call Duration
               </label>
               <p className="text-lg text-neutral-800">
@@ -616,8 +641,8 @@ export default function CallDetails() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                <i className="fas fa-calendar text-primary mr-2"></i>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1 flex items-center">
+                <Calendar className="w-4 h-4 text-primary mr-2" />
                 Call Type
               </label>
               <p className="text-lg text-neutral-800 capitalize">{callDetails.call_type}</p>
@@ -626,7 +651,7 @@ export default function CallDetails() {
             {callDetails.webhook_metadata?.outbound_sec !== undefined && (
               <div>
                 <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                  <i className="fas fa-arrow-right text-primary mr-2"></i>
+                  <ArrowRight className="w-4 h-4 text-primary mr-2" />
                   Outbound Duration
                 </label>
                 <p className="text-lg text-neutral-800">{callDetails.webhook_metadata.outbound_sec}s</p>
@@ -636,7 +661,7 @@ export default function CallDetails() {
             {callDetails.webhook_metadata?.digits_dialed && !isPlaceholder(callDetails.webhook_metadata.digits_dialed) && (
               <div>
                 <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                  <i className="fas fa-hashtag text-primary mr-2"></i>
+                  <Hash className="w-4 h-4 text-primary mr-2" />
                   Digits Dialed
                 </label>
                 <p className="text-lg font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.digits_dialed)}</p>
@@ -646,7 +671,7 @@ export default function CallDetails() {
             {callDetails.webhook_metadata?.customer_number_with_prefix && !isPlaceholder(callDetails.webhook_metadata.customer_number_with_prefix) && (
               <div>
                 <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                  <i className="fas fa-phone text-primary mr-2"></i>
+                  <Phone className="w-4 h-4 text-primary mr-2" />
                   Customer Number
                 </label>
                 <p className="text-lg font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.customer_number_with_prefix)}</p>
@@ -656,7 +681,7 @@ export default function CallDetails() {
             {callDetails.webhook_metadata?.billing_circle && !isPlaceholder(callDetails.webhook_metadata.billing_circle) && (
               <div>
                 <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                  <i className="fas fa-map-marker-alt text-primary mr-2"></i>
+                  <MapPin className="w-4 h-4 text-primary mr-2" />
                   Billing Circle
                 </label>
                 <p className="text-lg text-neutral-800">{formatBillingCircle(callDetails.webhook_metadata.billing_circle)}</p>
@@ -668,7 +693,7 @@ export default function CallDetails() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                <i className="fas fa-play text-primary mr-2"></i>
+                <Play className="w-4 h-4 text-primary mr-2" />
                 Start Time
               </label>
               <p className="text-lg text-neutral-800">{formatDateTime(callDetails.call_start_time)}</p>
@@ -677,7 +702,7 @@ export default function CallDetails() {
             {callDetails.webhook_metadata?.answer_stamp && !isPlaceholder(callDetails.webhook_metadata.answer_stamp) && (
               <div>
                 <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                  <i className="fas fa-phone-volume text-primary mr-2"></i>
+                  <PhoneOutgoing className="w-4 h-4 text-primary mr-2" />
                   Answer Time
                 </label>
                 <p className="text-lg text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.answer_stamp)}</p>
@@ -686,7 +711,7 @@ export default function CallDetails() {
 
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                <i className="fas fa-stop text-primary mr-2"></i>
+                <Square className="w-4 h-4 text-primary mr-2" />
                 End Time
               </label>
               <p className="text-lg text-neutral-800">
@@ -697,7 +722,7 @@ export default function CallDetails() {
             {callDetails.webhook_metadata?.agent_ring_time !== undefined && (
               <div>
                 <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                  <i className="fas fa-bell text-primary mr-2"></i>
+                  <Bell className="w-4 h-4 text-primary mr-2" />
                   Agent Ring Time
                 </label>
                 <p className="text-lg text-neutral-800">{callDetails.webhook_metadata.agent_ring_time}s</p>
@@ -707,7 +732,7 @@ export default function CallDetails() {
             {callDetails.webhook_metadata?.customer_ring_time !== undefined && !isPlaceholder(callDetails.webhook_metadata.customer_ring_time) && (
               <div>
                 <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                  <i className="fas fa-bell text-primary mr-2"></i>
+                  <Bell className="w-4 h-4 text-primary mr-2" />
                   Customer Ring Time
                 </label>
                 <p className="text-lg text-neutral-800">{callDetails.webhook_metadata.customer_ring_time}s</p>
@@ -715,16 +740,16 @@ export default function CallDetails() {
             )}
 
             <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                <i className="fas fa-id-badge text-primary mr-2"></i>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1 flex items-center">
+                <IdCard className="w-4 h-4 text-primary mr-2" />
                 {callDetails?.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}
               </label>
               <p className="text-lg font-mono text-neutral-800">{callDetails?.smartflo_call_id}</p>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">
-                <i className="fas fa-microphone text-primary mr-2"></i>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1 flex items-center">
+                <Mic className="w-4 h-4 text-primary mr-2" />
                 Recording
               </label>
               <div className="text-lg text-neutral-800">
@@ -752,8 +777,8 @@ export default function CallDetails() {
       {/* Lead Information */}
       {(callDetails.leads || callDetails.webhook_metadata?.campaign_name || callDetails.webhook_metadata?.campaign_id || callDetails.webhook_metadata?.broadcast_lead_fields) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
-          <h2 className="text-2xl font-bold text-neutral-800 mb-6">
-            <i className="fas fa-user text-primary mr-2"></i>
+          <h2 className="text-2xl font-bold text-neutral-800 mb-6 flex items-center">
+            <User className="w-6 h-6 text-primary mr-2" />
             Lead Information
           </h2>
 
