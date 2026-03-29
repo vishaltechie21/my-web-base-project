@@ -402,8 +402,8 @@ export default function Dashboard() {
   ]
 
   return (
-    <div className="mx-auto w-full max-w-[1480px] space-y-8 px-4 pb-8 sm:px-6 lg:px-8">
-      <section className="relative overflow-hidden rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.18),_transparent_40%),linear-gradient(135deg,_#f6fff7,_#ffffff_58%,_#f3f4f6)] px-4 py-4 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:px-6 sm:py-6 lg:px-10 lg:py-8">
+    <div className="mx-auto w-full max-w-[1480px] space-y-6 px-4 pb-8 sm:space-y-8 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden rounded-3xl border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.18),_transparent_40%),linear-gradient(135deg,_#f6fff7,_#ffffff_58%,_#f3f4f6)] p-5 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:rounded-[40px] sm:p-8 lg:p-10">
         <div className="pointer-events-none absolute -right-10 top-0 h-44 w-44 rounded-full bg-[#dcfce7]/70 blur-3xl"></div>
         <div className="pointer-events-none absolute bottom-0 left-0 h-40 w-40 rounded-full bg-white/60 blur-2xl"></div>
         <div className="relative grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_360px]">
@@ -418,31 +418,31 @@ export default function Dashboard() {
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-success text-white shadow-[0_16px_30px_rgba(22,163,74,0.25)]">
                     <i className="fas fa-chart-line text-xl"></i>
                   </div>
-                  <div className="space-y-2">
-                    <h1 className="text-3xl font-black tracking-tight text-neutral-900 sm:text-4xl lg:text-[2.8rem]">
+                  <div className="space-y-1 sm:space-y-2">
+                    <h1 className="text-2xl font-black tracking-tight text-neutral-900 sm:text-4xl lg:text-[2.8rem]">
                       Sales Dashboard
                     </h1>
-                    <p className="max-w-2xl text-sm leading-6 text-neutral-600 sm:text-base">
+                    <p className="max-w-2xl text-xs leading-5 text-neutral-600 sm:text-base sm:leading-6">
                       {heroDescription}
                     </p>
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
                 <button
                   type="button"
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-4 py-2.5 text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:bg-white"
+                  className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:bg-white sm:flex-initial"
                 >
                   <i className="fas fa-calendar-alt text-neutral-500"></i>
-                  This Month
+                  <span className="truncate">This Month</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate(getRoleBasedRoute('/deals', profile?.role))}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-success px-5 py-2.5 text-sm font-semibold text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] transition-colors hover:bg-success-dark"
+                  className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full bg-success px-5 py-2 text-sm font-semibold text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] transition-colors hover:bg-success-dark sm:flex-initial"
                 >
                   <i className="fas fa-plus"></i>
-                  New Deal
+                  <span className="truncate">New Deal</span>
                 </button>
               </div>
             </div>
@@ -462,22 +462,22 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <div className="rounded-[28px] border border-white/80 bg-white/88 p-5 shadow-[0_24px_50px_rgba(15,23,42,0.08)] backdrop-blur">
+          <div className="rounded-[28px] border border-white/80 bg-white/88 p-5 shadow-[0_24px_50px_rgba(15,23,42,0.08)] backdrop-blur sm:p-6">
             <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <Avatar name={userName} imageSrc={profile?.profile_image || undefined} size="lg" />
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-400">Dashboard owner</p>
-                  <p className="text-lg font-bold text-neutral-900">{userName}</p>
-                  <p className="text-sm text-neutral-500">{formatRoleLabel((userRole || 'agent') as CrmUserProfile['role'])}</p>
+              <div className="flex min-w-0 items-center gap-3">
+                <Avatar name={userName} imageSrc={profile?.profile_image || undefined} size="lg" className="shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-neutral-400">Dashboard owner</p>
+                  <p className="truncate text-base font-bold text-neutral-900 sm:text-lg">{userName}</p>
+                  <p className="truncate text-xs text-neutral-500 sm:text-sm">{formatRoleLabel((userRole || 'agent') as CrmUserProfile['role'])}</p>
                 </div>
               </div>
-              <span className="inline-flex items-center rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">
+              <span className="inline-flex shrink-0 items-center rounded-full bg-success/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-success">
                 Live
               </span>
             </div>
 
-            <div className="mt-6 rounded-[24px] bg-neutral-950 px-5 py-6 text-white shadow-[0_18px_40px_rgba(15,23,42,0.26)]">
+            <div className="mt-6 rounded-[24px] bg-neutral-950 px-5 py-6 text-white shadow-[0_18px_40px_rgba(15,23,42,0.26)] sm:px-6">
               <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/60">{overviewLabel}</p>
               <div className="mt-3 flex items-end justify-between gap-4">
                 <div>

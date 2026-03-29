@@ -562,7 +562,7 @@ export default function AppLayout() {
               >
                 <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>
-              <div className="hidden min-w-0 flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/60 px-3 py-1.5 text-xs font-semibold sm:flex shadow-sm backdrop-blur">
+              <div className="hidden min-w-0 flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/60 px-3 py-1.5 text-xs font-semibold md:flex shadow-sm backdrop-blur">
                 <Avatar name={displayName} imageSrc={displayImage} size="sm" className="shrink-0" />
                 <span className="min-w-0 truncate text-neutral-700" title={`Welcome, ${displayName}`}>
                   Welcome, <span className="text-primary font-bold">{displayName}</span>
