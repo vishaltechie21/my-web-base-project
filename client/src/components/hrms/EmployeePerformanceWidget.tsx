@@ -132,67 +132,73 @@ export default function EmployeePerformanceWidget({
 
       {/* Rating Distribution */}
       {totalRated > 0 && (
-        <div className="mb-6">
-          <h3 className="text-sm font-medium text-neutral-700 mb-3">Performance Distribution</h3>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="bg-white p-3 rounded-lg border">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-neutral-600">Excellent</span>
-                <span className="text-sm font-semibold text-success">
+        <div className="mb-8 p-5 rounded-2xl bg-neutral-50/50 border border-neutral-100">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-4 flex items-center">
+            <i className="fas fa-chart-pie mr-2 text-neutral-400" />
+            Performance Distribution
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="bg-white p-4 rounded-xl border border-neutral-100 shadow-sm transition-all hover:shadow-md">
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-bold text-neutral-700">Excellent</span>
+                <span className="px-2 py-0.5 rounded-full bg-success/10 text-success text-[10px] font-black">
                   {performance.ratingDistribution.excellent}
                 </span>
               </div>
-              <div className="w-full bg-neutral-200 rounded-full h-2">
+              <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden">
                 <div
-                  className="bg-success h-2 rounded-full"
+                  className="bg-success h-2 rounded-full transition-all duration-1000 ease-out"
                   style={{
                     width: `${(performance.ratingDistribution.excellent / totalRated) * 100}%`
                   }}
                 />
               </div>
             </div>
-            <div className="bg-white p-3 rounded-lg border">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-neutral-600">Good</span>
-                <span className="text-sm font-semibold text-info">
+
+            <div className="bg-white p-4 rounded-xl border border-neutral-100 shadow-sm transition-all hover:shadow-md">
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-bold text-neutral-700">Good</span>
+                <span className="px-2 py-0.5 rounded-full bg-info/10 text-info text-[10px] font-black">
                   {performance.ratingDistribution.good}
                 </span>
               </div>
-              <div className="w-full bg-neutral-200 rounded-full h-2">
+              <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden">
                 <div
-                  className="bg-info h-2 rounded-full"
+                  className="bg-info h-2 rounded-full transition-all duration-1000 ease-out"
                   style={{
                     width: `${(performance.ratingDistribution.good / totalRated) * 100}%`
                   }}
                 />
               </div>
             </div>
-            <div className="bg-white p-3 rounded-lg border">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-neutral-600">Average</span>
-                <span className="text-sm font-semibold text-warning">
+
+            <div className="bg-white p-4 rounded-xl border border-neutral-100 shadow-sm transition-all hover:shadow-md">
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-bold text-neutral-700">Average</span>
+                <span className="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-[10px] font-black">
                   {performance.ratingDistribution.average}
                 </span>
               </div>
-              <div className="w-full bg-neutral-200 rounded-full h-2">
+              <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden">
                 <div
-                  className="bg-warning h-2 rounded-full"
+                  className="bg-warning h-2 rounded-full transition-all duration-1000 ease-out"
                   style={{
                     width: `${(performance.ratingDistribution.average / totalRated) * 100}%`
                   }}
                 />
               </div>
             </div>
-            <div className="bg-white p-3 rounded-lg border">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-neutral-600">Needs Improvement</span>
-                <span className="text-sm font-semibold text-error">
+
+            <div className="bg-white p-4 rounded-xl border border-neutral-100 shadow-sm transition-all hover:shadow-md">
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-bold text-neutral-700">Needs Help</span>
+                <span className="px-2 py-0.5 rounded-full bg-error/10 text-error text-[10px] font-black">
                   {performance.ratingDistribution.needsImprovement}
                 </span>
               </div>
-              <div className="w-full bg-neutral-200 rounded-full h-2">
+              <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden">
                 <div
-                  className="bg-error h-2 rounded-full"
+                  className="bg-error h-2 rounded-full transition-all duration-1000 ease-out"
                   style={{
                     width: `${(performance.ratingDistribution.needsImprovement / totalRated) * 100}%`
                   }}
@@ -205,36 +211,42 @@ export default function EmployeePerformanceWidget({
 
       {/* Top Performers */}
       {performance.topPerformers.length > 0 && (
-        <div className="mb-6">
-          <h3 className="text-sm font-medium text-neutral-700 mb-3">Top Performers</h3>
-          <div className="space-y-2">
+        <div className="mb-8">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-4 flex items-center">
+            <i className="fas fa-trophy mr-2 text-warning" />
+            Top Performers
+          </h3>
+          <div className="space-y-3">
             {performance.topPerformers.slice(0, 5).map((performer, index) => (
               <div
                 key={performer.id}
-                className="bg-white p-3 rounded-lg border hover:shadow-md transition-shadow cursor-pointer"
+                className="group relative overflow-hidden bg-white p-4 rounded-2xl border border-neutral-200/80 hover:border-success/30 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 cursor-pointer"
                 onClick={() => navigate(`/hrms/employees/${performer.id}`)}
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center flex-1 min-w-0">
-                    <div className="w-8 h-8 bg-success/10 rounded-full flex items-center justify-center mr-3 flex-shrink-0">
-                      <span className="text-success text-xs font-bold">#{index + 1}</span>
+                <div className="flex items-center justify-between relative z-10">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-sm group-hover:scale-110 duration-300 ${
+                      index === 0 ? 'bg-amber-500 text-white shadow-amber-200' : 
+                      index === 1 ? 'bg-neutral-400 text-white shadow-neutral-200' : 
+                      index === 2 ? 'bg-orange-400 text-white shadow-orange-200' : 
+                      'bg-neutral-50 text-neutral-400'
+                    }`}>
+                      {index <= 2 ? <i className="fas fa-medal text-sm" /> : <span className="text-xs font-black">{index + 1}</span>}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-neutral-900 text-sm truncate">{performer.name}</p>
-                      {performer.department && (
-                        <p className="text-xs text-neutral-500 truncate">{performer.department}</p>
-                      )}
+                    <div className="min-w-0">
+                      <p className="font-bold text-neutral-900 truncate group-hover:text-primary transition-colors">
+                        {performer.name}
+                      </p>
+                      <p className="text-[10px] font-medium text-neutral-400 uppercase tracking-wider truncate">
+                        {performer.department || 'General'}
+                      </p>
                     </div>
                   </div>
-                  <div className="text-right flex-shrink-0 ml-3">
-                    {performer.performance_rating > 0 && (
-                      <div className="flex items-center gap-1">
-                        <i className="fas fa-star text-warning text-xs" />
-                        <span className="text-sm font-semibold text-neutral-900">
-                          {performer.performance_rating.toFixed(1)}
-                        </span>
-                      </div>
-                    )}
+                  <div className="flex items-center gap-2 bg-neutral-50 px-3 py-1.5 rounded-full shrink-0 ml-3">
+                    <i className="fas fa-star text-warning text-[10px]" />
+                    <span className="text-sm font-black text-neutral-900">
+                      {performer.performance_rating.toFixed(1)}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -246,35 +258,38 @@ export default function EmployeePerformanceWidget({
       {/* Recent Appraisals */}
       {performance.recentAppraisals.length > 0 && (
         <div>
-          <h3 className="text-sm font-medium text-neutral-700 mb-3">Recent Appraisals</h3>
-          <div className="space-y-2 max-h-48 overflow-y-auto">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-4 flex items-center">
+            <i className="fas fa-history mr-2 text-neutral-400" />
+            Recent Appraisals
+          </h3>
+          <div className="grid grid-cols-1 gap-3 max-h-60 overflow-y-auto pr-1 custom-scrollbar">
             {performance.recentAppraisals.slice(0, 3).map((appraisal) => (
               <div
                 key={appraisal.id}
-                className="bg-white p-3 rounded-lg border hover:shadow-md transition-shadow cursor-pointer"
+                className="bg-neutral-50/50 p-4 rounded-xl border border-neutral-100 hover:bg-white hover:border-primary/20 hover:shadow-sm transition-all duration-200 cursor-pointer"
                 onClick={() => navigate(`/hrms/performance?userId=${appraisal.user_id}`)}
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-neutral-900 text-sm truncate">{appraisal.user_name}</p>
-                    <p className="text-xs text-neutral-500">{appraisal.appraisal_period}</p>
+                  <div className="min-w-0">
+                    <p className="font-bold text-neutral-800 text-sm truncate">{appraisal.user_name}</p>
+                    <p className="text-[10px] font-medium text-neutral-400 uppercase tracking-tighter mt-0.5">{appraisal.appraisal_period}</p>
                   </div>
-                  <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                  <div className="flex items-center gap-3 shrink-0 ml-3">
                     {appraisal.overall_rating && (
-                      <div className="flex items-center gap-1">
-                        <i className="fas fa-star text-warning text-xs" />
-                        <span className="text-sm font-semibold text-neutral-900">
+                      <div className="flex items-center gap-1.5">
+                        <i className="fas fa-star text-warning text-[10px]" />
+                        <span className="text-[11px] font-black text-neutral-700">
                           {appraisal.overall_rating.toFixed(1)}
                         </span>
                       </div>
                     )}
                     <span
-                      className={`px-2 py-1 rounded text-xs font-medium ${
+                      className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest ${
                         appraisal.status === 'completed'
                           ? 'bg-success/10 text-success'
                           : appraisal.status === 'in_progress'
                           ? 'bg-info/10 text-info'
-                          : 'bg-neutral-100 text-neutral-600'
+                          : 'bg-neutral-100 text-neutral-500'
                       }`}
                     >
                       {appraisal.status}

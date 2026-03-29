@@ -10,6 +10,8 @@ import websiteManagementRouter from '../websiteManagement.js';
 import propertiesRouter from '../properties.js';
 import housingRouter from '../housing.js';
 import feedbackRouter from '../feedback.js';
+import leadsRouter from '../leads.js';
+
 
 const router = Router();
 
@@ -20,5 +22,7 @@ router.use('/websites', websiteManagementRouter);
 router.use('/properties', propertiesRouter);
 router.use('/housing', housingRouter);
 router.use('/feedback', feedbackRouter);
+router.use('/leads', leadsRouter);
+
 
 export default router;

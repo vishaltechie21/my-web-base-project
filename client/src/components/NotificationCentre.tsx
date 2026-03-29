@@ -257,26 +257,26 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
           <div
             ref={popupRef}
-            className="fixed right-4 top-20 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden"
+            className="fixed right-4 top-[68px] w-96 bg-white rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.2)] border border-[#dbead9] z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header - Dashboard style */}
-            <div className="bg-gradient-to-r from-primary to-primary-dark p-4">
+            <div className="bg-gradient-to-r from-primary to-primary-dark p-5 shadow-lg border-b border-primary-dark/20 text-white">
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
-                  <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center mr-3">
-                    <i className="fa-solid fa-bell text-primary text-lg"></i>
+                  <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center mr-3 backdrop-blur-sm border border-white/10 shadow-inner">
+                    <i className="fa-solid fa-bell text-white text-lg"></i>
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold text-primary">Notifications</h3>
-                    <p className="text-xs text-primary/80">
+                    <h3 className="text-lg font-bold text-white tracking-tight">Notifications</h3>
+                    <p className="text-xs text-white/80 font-medium">
                       {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up!'}
                     </p>
                   </div>
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="text-primary/80 hover:text-primary hover:bg-primary/10 p-2 rounded-lg transition-colors cursor-pointer"
+                  className="text-white/80 hover:text-white hover:bg-white/10 p-2 rounded-xl transition-all duration-300 cursor-pointer"
                   aria-label="Close notifications"
                 >
                   <i className="fa-solid fa-xmark text-xl"></i>

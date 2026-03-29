@@ -113,32 +113,52 @@ export default function AttendanceSummaryWidget({
       </div>
 
       {/* Today's Stats */}
-      <div className="grid grid-cols-3 gap-4 mb-6">
-        <div className="bg-white p-4 rounded-lg border text-center">
-          <div className="text-2xl font-bold text-success mb-1">{attendance.presentToday}</div>
-          <div className="text-xs text-neutral-600">Present</div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <div className="group relative overflow-hidden rounded-2xl border border-success/20 bg-gradient-to-br from-success/5 via-white to-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-success/70">Present</span>
+            <div className="w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center">
+              <i className="fas fa-user-check text-success text-xs" />
+            </div>
+          </div>
+          <div className="text-3xl font-black tracking-tight text-success">{attendance.presentToday}</div>
         </div>
-        <div className="bg-white p-4 rounded-lg border text-center">
-          <div className="text-2xl font-bold text-error mb-1">{attendance.absentToday}</div>
-          <div className="text-xs text-neutral-600">Absent</div>
+
+        <div className="group relative overflow-hidden rounded-2xl border border-error/20 bg-gradient-to-br from-error/5 via-white to-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-error/70">Absent</span>
+            <div className="w-8 h-8 rounded-lg bg-error/10 flex items-center justify-center">
+              <i className="fas fa-user-times text-error text-xs" />
+            </div>
+          </div>
+          <div className="text-3xl font-black tracking-tight text-error">{attendance.absentToday}</div>
         </div>
-        <div className="bg-white p-4 rounded-lg border text-center">
-          <div className="text-2xl font-bold text-warning mb-1">{attendance.onLeaveToday}</div>
-          <div className="text-xs text-neutral-600">On Leave</div>
+
+        <div className="group relative overflow-hidden rounded-2xl border border-warning/20 bg-gradient-to-br from-warning/5 via-white to-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
+          <div className="flex items-center justify-between mb-4">
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-warning/70">On Leave</span>
+            <div className="w-8 h-8 rounded-lg bg-warning/10 flex items-center justify-center">
+              <i className="fas fa-calendar-minus text-warning text-xs" />
+            </div>
+          </div>
+          <div className="text-3xl font-black tracking-tight text-warning">{attendance.onLeaveToday}</div>
         </div>
       </div>
 
       {/* Attendance Percentage */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-medium text-neutral-700">Attendance Rate</span>
-          <span className="text-lg font-bold text-neutral-900">
+      <div className="mb-8 p-5 rounded-2xl bg-neutral-50/50 border border-neutral-100">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-col">
+            <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">Attendance Rate</span>
+            <p className="text-xs text-neutral-400 mt-0.5">{attendance.presentToday} of {attendance.totalEmployees} employees</p>
+          </div>
+          <span className="text-2xl font-black tracking-tight text-neutral-900">
             {attendance.attendancePercentage.toFixed(1)}%
           </span>
         </div>
-        <div className="w-full bg-neutral-200 rounded-full h-3">
+        <div className="w-full bg-neutral-200 rounded-full h-2.5 overflow-hidden">
           <div
-            className={`h-3 rounded-full ${
+            className={`h-2.5 rounded-full transition-all duration-1000 ease-out shadow-[0_0_10px_rgba(34,197,94,0.3)] ${
               attendance.attendancePercentage >= 90
                 ? 'bg-success'
                 : attendance.attendancePercentage >= 75
@@ -150,21 +170,21 @@ export default function AttendanceSummaryWidget({
             style={{ width: `${Math.min(attendance.attendancePercentage, 100)}%` }}
           />
         </div>
-        <p className="text-xs text-neutral-500 mt-1">
-          {attendance.presentToday} of {attendance.totalEmployees} employees present today
-        </p>
       </div>
 
       {/* Late Arrivals */}
       {attendance.lateArrivals > 0 && (
-        <div className="mb-6 bg-warning/10 border border-warning/20 p-3 rounded-lg">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center">
-              <i className="fas fa-clock text-warning mr-2" />
-              <span className="text-sm font-medium text-neutral-700">Late Arrivals</span>
+        <div className="mb-8 p-4 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-between animate-pulse-subtle">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center">
+              <i className="fas fa-clock text-orange-600" />
             </div>
-            <span className="text-lg font-bold text-warning">{attendance.lateArrivals}</span>
+            <div>
+              <p className="text-sm font-bold text-orange-800">Late Arrivals Detected</p>
+              <p className="text-xs text-orange-600/80">{attendance.lateArrivals} employees checking in late</p>
+            </div>
           </div>
+          <i className="fas fa-chevron-right text-orange-300 text-xs" />
         </div>
       )}
 

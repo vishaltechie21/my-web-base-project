@@ -11,4 +11,9 @@ const router = Router();
 // Notification routes
 router.use('/push', notificationsRouter);
 
+// Mobile App Notification API
+import mobileNotificationsRouter from '../mobileNotifications.js';
+router.use('/', mobileNotificationsRouter);
+
 export default router;
+

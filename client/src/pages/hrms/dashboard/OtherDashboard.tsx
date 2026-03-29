@@ -11,6 +11,7 @@ import { AttendanceService } from '../../../services/attendanceService'
 import { LeaveService } from '../../../services/leaveService'
 import { DocumentService } from '../../../services/documentService'
 import Loader from '../../../components/Loader'
+import { StatCard } from './components/StatCard'
 
 interface OtherDashboardProps {
   profile: CrmUserProfile
@@ -280,105 +281,52 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
 
       {/* KPI Stats Strip */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Work Hours Card */}
-        <div
+        <StatCard
+          title={config.statLabels.hours}
+          value={stats.workHours.toFixed(1)}
+          icon="fas fa-clock"
+          variant="primary"
+          subtitle="This month's productivity"
           onClick={() => navigate('/hrms/attendance')}
-          className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-neutral-600 mb-1">{config.statLabels.hours}</p>
-              <div className="flex items-baseline gap-1">
-                <p className="text-3xl font-bold text-primary">{stats.workHours.toFixed(1)}</p>
-                <span className="text-sm font-medium text-neutral-400">hrs</span>
-              </div>
-            </div>
-            <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-              <i className="fas fa-clock text-primary text-xl"></i>
-            </div>
-          </div>
-          <p className="text-xs text-neutral-500 mt-2">
-            This month's productivity
-          </p>
-        </div>
+        />
 
-        {/* Leave Balance Card */}
-        <div
+        <StatCard
+          title={config.statLabels.leaves}
+          value={stats.leaveBalance}
+          icon="fas fa-umbrella-beach"
+          variant="success"
+          subtitle="Available Balance"
           onClick={() => navigate('/hrms/leaves')}
-          className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-neutral-600 mb-1">{config.statLabels.leaves}</p>
-              <div className="flex items-baseline gap-1">
-                <p className="text-3xl font-bold text-emerald-600">{stats.leaveBalance}</p>
-                <span className="text-sm font-medium text-neutral-400">days</span>
-              </div>
-            </div>
-            <div className="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center">
-              <i className="fas fa-umbrella-beach text-emerald-600 text-xl"></i>
-            </div>
-          </div>
-          <p className="text-xs text-neutral-500 mt-2">Available Balance</p>
-        </div>
+        />
 
-        {/* Pending Tasks / Team Stats Card */}
         {isManager && managerStats ? (
-          <div
+          <StatCard
+            title="Team Presence"
+            value={managerStats?.presentToday ?? 0}
+            icon="fas fa-users"
+            variant="warning"
+            subtitle={`/ ${managerStats?.totalTeamMembers ?? 0} Active Now`}
             onClick={() => navigate('/hrms/employees')}
-            className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-neutral-600 mb-1">Team Presence</p>
-                <div className="flex items-baseline gap-1">
-                  <p className="text-3xl font-bold text-amber-600">{managerStats?.presentToday}</p>
-                  <span className="text-sm font-medium text-neutral-400">/ {managerStats?.totalTeamMembers}</span>
-                </div>
-              </div>
-              <div className="w-12 h-12 bg-amber-50 rounded-xl flex items-center justify-center">
-                <i className="fas fa-users text-amber-600 text-xl"></i>
-              </div>
-            </div>
-            <p className="text-xs text-neutral-500 mt-2">Active Now</p>
-          </div>
+          />
         ) : (
-          <div
+          <StatCard
+            title={config.statLabels.tasks}
+            value={stats.pendingTasks}
+            icon="fas fa-tasks"
+            variant="warning"
+            subtitle="Action Required"
             onClick={() => navigate('/hrms/tasks')}
-            className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-neutral-600 mb-1">{config.statLabels.tasks}</p>
-                <p className="text-3xl font-bold text-amber-600">{stats.pendingTasks}</p>
-              </div>
-              <div className="w-12 h-12 bg-amber-50 rounded-xl flex items-center justify-center">
-                <i className="fas fa-tasks text-amber-600 text-xl"></i>
-              </div>
-            </div>
-            <p className="text-xs text-neutral-500 mt-2">Action Required</p>
-          </div>
+          />
         )}
 
-        {/* KPI Score Card */}
-        <div
+        <StatCard
+          title={config.statLabels.score}
+          value={stats.performanceScore}
+          icon="fas fa-chart-pie"
+          variant="purple"
+          subtitle="Good Standing"
           onClick={() => navigate('/hrms/performance')}
-          className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-neutral-600 mb-1">{config.statLabels.score}</p>
-              <div className="flex items-baseline gap-1">
-                <p className="text-3xl font-bold text-purple-600">{stats.performanceScore}</p>
-                <span className="text-sm font-medium text-neutral-400">/ 100</span>
-              </div>
-            </div>
-            <div className="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center">
-              <i className="fas fa-chart-pie text-purple-600 text-xl"></i>
-            </div>
-          </div>
-          <p className="text-xs text-neutral-500 mt-2">Good Standing</p>
-        </div>
+        />
       </div>
 
       {/* Main Layout Split */}

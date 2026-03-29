@@ -23,6 +23,7 @@ import webhookRoutes from './src/routes/webhooks/index.js';
 import notificationRoutes from './src/routes/notifications/index.js';
 import hrmsRoutes from './src/routes/hrms/index.js';
 import adminRoutes from './src/routes/admin/index.js';
+import authRoutes from './src/routes/auth.js';
 
 // Specialized webhook handlers (for direct routes that need specific paths)
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
@@ -279,6 +280,7 @@ app.use('/api/webhooks', webhookRoutes);    // Webhook handlers
 app.use('/api/notifications', notificationRoutes); // Push notifications
 app.use('/api/hrms', hrmsRoutes);            // HR Management System
 app.use('/api/admin', adminRoutes);          // Admin system, payments, analytics
+app.use('/api/auth', authRoutes);            // Auth: Login, Profile
 
 // Legacy routes (being gradually refactored into domain structure)
 app.use('/', tataTeleRoutes);

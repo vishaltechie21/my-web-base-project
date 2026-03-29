@@ -427,7 +427,7 @@ export default function AppLayout() {
             onMouseEnter={handleSidebarMouseEnter}
             onMouseLeave={handleSidebarMouseLeave}
           >
-            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-between relative bg-gradient-to-r from-primary/5 to-primary/10">
+            <div className="h-16 border-b border-[#dbead9] px-3 lg:px-6 font-semibold text-primary flex items-center justify-between relative bg-[linear-gradient(135deg,_#f6fff7,_#ffffff_58%,_#f3f4f6)]">
               <div
                 className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
                 onClick={() => { void handleSidebarLogoClick() }}
@@ -487,7 +487,7 @@ export default function AppLayout() {
               onClick={() => setSidebarOpen(false)}
             ></div>
             <aside className={`absolute inset-y-0 left-0 flex min-h-0 flex-col bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0 ${activeModule === 'crm' ? 'w-[min(100vw,360px)] sm:max-w-sm' : 'w-72'}`}>
-              <div className="h-16 border-b border-neutral-200 px-4 sm:px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10 shrink-0">
+              <div className="h-16 border-b border-[#dbead9] px-4 sm:px-6 font-semibold text-primary flex items-center justify-between bg-[linear-gradient(to_right,_#f6fff7,_#ffffff)] shrink-0">
                 {activeModule === 'crm' ? (
                   <span className="text-primary font-bold truncate">{sidebarBrand}</span>
                 ) : (
@@ -551,7 +551,7 @@ export default function AppLayout() {
         {/* Main Content */}
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <div
-            className="flex h-16 min-h-16 shrink-0 items-center gap-2 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10 px-3 lg:gap-3 lg:px-6 shadow-sm relative z-50 w-full min-w-0"
+            className="flex h-16 min-h-16 shrink-0 items-center gap-2 border-b border-[#dbead9] bg-[radial-gradient(circle_at_top_right,_rgba(5,118,66,0.05),_transparent_40%),linear-gradient(to_right,_#f8faf9,_#ffffff)] px-3 lg:gap-3 lg:px-6 shadow-[0_4px_12px_rgba(0,0,0,0.02)] relative z-50 w-full min-w-0"
           >
             <div className="flex shrink-0 items-center gap-2">
               <button
@@ -562,14 +562,14 @@ export default function AppLayout() {
               >
                 <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>
-              <div className="hidden min-w-0 max-w-[min(11rem,30vw)] flex items-center gap-2 text-sm font-semibold text-neutral-800 sm:max-w-[min(13rem,34vw)] lg:flex xl:max-w-[min(16rem,22vw)]">
+              <div className="hidden min-w-0 flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/60 px-3 py-1.5 text-xs font-semibold sm:flex shadow-sm backdrop-blur">
                 <Avatar name={displayName} imageSrc={displayImage} size="sm" className="shrink-0" />
-                <span className="min-w-0 truncate" title={`Welcome, ${displayName}`}>
-                  Welcome, {displayName}
+                <span className="min-w-0 truncate text-neutral-700" title={`Welcome, ${displayName}`}>
+                  Welcome, <span className="text-primary font-bold">{displayName}</span>
                 </span>
               </div>
             </div>
-            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 px-1">
               <div
                 id="app-navbar-actions"
                 className="hidden min-h-0 min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto overflow-y-visible lg:flex [&::-webkit-scrollbar]:h-0 [&::-webkit-scrollbar]:w-0"
@@ -582,9 +582,9 @@ export default function AppLayout() {
                   <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                     <button
                       onClick={() => { void attemptNavigation('/dashboard') }}
-                      className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'crm'
-                        ? 'bg-primary text-white'
-                        : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      className={`min-h-[40px] px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-300 cursor-pointer shadow-sm ${activeModule === 'crm'
+                        ? 'bg-primary text-white ring-4 ring-primary/10'
+                        : 'bg-white border border-[#dbead9] text-primary hover:bg-primary-50'
                         }`}
                       title="Switch to CRM"
                     >
@@ -597,9 +597,9 @@ export default function AppLayout() {
                           onClick={() => { void attemptNavigation('/hrms') }}
                           disabled={guardState.disabled}
                           aria-disabled={guardState.disabled}
-                          className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
-                            ? 'bg-primary text-white'
-                            : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          className={`min-h-[40px] px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-300 shadow-sm ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                            ? 'bg-primary text-white ring-4 ring-primary/10'
+                            : 'bg-white border border-[#dbead9] text-primary hover:bg-primary-50'
                             }`}
                           title={`HRMS - ${selectedOrgForHRMS.name}`}
                         >
@@ -633,9 +633,9 @@ export default function AppLayout() {
                         }}
                         disabled={guardState.disabled}
                         aria-disabled={guardState.disabled}
-                        className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
-                          ? 'bg-primary text-white'
-                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                        className={`min-h-[40px] px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition-all duration-300 shadow-sm ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                          ? 'bg-primary text-white ring-4 ring-primary/10'
+                          : 'bg-white border border-[#dbead9] text-primary hover:bg-primary-50'
                           }`}
                         title="Switch to HRMS"
                       >

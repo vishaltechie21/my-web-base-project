@@ -102,7 +102,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
         {/* Profile Button */}
         <button
           onClick={() => setIsOpen(!isOpen)}
-          className="flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200 cursor-pointer"
+          className="flex items-center gap-2 rounded-full border border-[#dbead9] bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 shadow-sm hover:bg-primary-50 hover:border-primary/30 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all duration-300 cursor-pointer whitespace-nowrap"
           aria-label="Profile menu"
         >
           <Avatar
@@ -111,17 +111,17 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
             size="sm"
           />
           <div className="hidden sm:block text-left">
-            <div className="text-sm font-semibold text-neutral-800">{userData?.name || 'User'}</div>
-            <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role ?? null)}</div>
+            <div className="text-xs font-bold text-neutral-800 leading-tight">{userData?.name || 'User'}</div>
+            <div className="text-[10px] text-primary/70 font-semibold uppercase tracking-wider">{formatRoleLabel(userData?.role ?? null)}</div>
           </div>
-          <i className={`fa-solid fa-chevron-down text-neutral-400 text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
+          <i className={`fa-solid fa-chevron-down text-primary/40 text-[10px] transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
         </button>
 
-        {/* Dropdown Menu */}
+        {/* Dropdown Menu - Positioned with animation */}
         {isOpen && (
-          <div className="absolute right-0 top-20  w-74 bg-white rounded-lg shadow-lg border border-neutral-200 z-[9999] overflow-hidden">
+          <div className="absolute right-0 top-full mt-3 w-74 bg-white rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] border border-[#dbead9] z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
             {/* Profile Header */}
-            <div className="px-4 py-3 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
+            <div className="px-5 py-4 border-b border-[#dbead9] bg-[linear-gradient(135deg,_#f6fff7,_#ffffff)]">
               <div className="flex items-center gap-3">
                 <Avatar
                   name={userData?.name || 'User'}

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type AgentDashboardData } from '../../../services/hrmsDashboardService'
 import Loader from '../../../components/Loader'
+import { StatCard } from './components/StatCard'
 import { useProfile } from '../../../hooks/useProfile'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
@@ -99,36 +100,30 @@ export default function AgentDashboard() {
 
       <SectionWrapper title="My Attendance Today" icon="fas fa-calendar-check">
         {data.attendanceToday ? (
-          <div
-            className="grid grid-cols-1 md:grid-cols-3 gap-6 cursor-pointer"
-            onClick={() => navigate('/hrms/attendance')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                navigate('/hrms/attendance')
-              }
-            }}
-          >
-            <div className="bg-white p-4 rounded-lg border hover:shadow-md transition-shadow">
-              <p className="text-sm text-neutral-500 mb-1">Status</p>
-              <p className="text-xl font-semibold text-success capitalize">{data.attendanceToday.status}</p>
-            </div>
-            <div className="bg-white p-4 rounded-lg border hover:shadow-md transition-shadow">
-              <p className="text-sm text-neutral-500 mb-1">Check-in</p>
-              <p className="text-xl font-semibold text-primary">
-                {new Date(data.attendanceToday.check_in_time).toLocaleTimeString()}
-              </p>
-            </div>
-            <div className="bg-white p-4 rounded-lg border hover:shadow-md transition-shadow">
-              <p className="text-sm text-neutral-500 mb-1">Check-out</p>
-              <p className="text-xl font-semibold text-primary">
-                {data.attendanceToday.check_out_time
-                  ? new Date(data.attendanceToday.check_out_time).toLocaleTimeString()
-                  : 'Pending'}
-              </p>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-2">
+            <StatCard
+              title="Today's Status"
+              value={data.attendanceToday.status}
+              icon="fas fa-check-circle"
+              variant="success"
+              onClick={() => navigate('/hrms/attendance')}
+            />
+            <StatCard
+              title="Check-in Time"
+              value={new Date(data.attendanceToday.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              icon="fas fa-sign-in-alt"
+              variant="primary"
+              onClick={() => navigate('/hrms/attendance')}
+            />
+            <StatCard
+              title="Check-out Time"
+              value={data.attendanceToday.check_out_time
+                ? new Date(data.attendanceToday.check_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                : 'Pending'}
+              icon="fas fa-sign-out-alt"
+              variant="warning"
+              onClick={() => navigate('/hrms/attendance')}
+            />
           </div>
         ) : (
           <div className="flex flex-col sm:flex-row items-center justify-between bg-white p-6 rounded-lg border">
@@ -144,52 +139,28 @@ export default function AgentDashboard() {
       </SectionWrapper>
 
       <SectionWrapper title="My Leave Balance Summary" icon="fas fa-umbrella-beach">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-          <div
-            className="bg-white p-4 rounded-lg border cursor-pointer hover:shadow-md transition-shadow"
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          <StatCard
+            title="Available Days"
+            value={leaveSummary.totalAvailable.toFixed(1)}
+            icon="fas fa-check-double"
+            variant="success"
             onClick={() => navigate('/hrms/leaves')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                navigate('/hrms/leaves')
-              }
-            }}
-          >
-            <p className="text-sm text-neutral-500 mb-1">Available Days</p>
-            <p className="text-3xl font-bold text-success">{leaveSummary.totalAvailable.toFixed(1)}</p>
-          </div>
-          <div
-            className="bg-white p-4 rounded-lg border cursor-pointer hover:shadow-md transition-shadow"
+          />
+          <StatCard
+            title="Used Days"
+            value={leaveSummary.totalUsed.toFixed(1)}
+            icon="fas fa-calendar-check"
+            variant="primary"
             onClick={() => navigate('/hrms/leaves')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                navigate('/hrms/leaves')
-              }
-            }}
-          >
-            <p className="text-sm text-neutral-500 mb-1">Used Days</p>
-            <p className="text-3xl font-bold text-primary">{leaveSummary.totalUsed.toFixed(1)}</p>
-          </div>
-          <div
-            className="bg-white p-4 rounded-lg border cursor-pointer hover:shadow-md transition-shadow"
+          />
+          <StatCard
+            title="Leave Types"
+            value={data.leaveBalances.length}
+            icon="fas fa-list-ul"
+            variant="info"
             onClick={() => navigate('/hrms/leaves')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                navigate('/hrms/leaves')
-              }
-            }}
-          >
-            <p className="text-sm text-neutral-500 mb-1">Leave Types</p>
-            <p className="text-3xl font-bold text-neutral-800">{data.leaveBalances.length}</p>
-          </div>
+          />
         </div>
         <div className="grid grid-cols-1 gap-4">
           {data.leaveBalances.length === 0 && (

@@ -108,14 +108,15 @@ export default function UpcomingBirthdaysWidget({
       </div>
 
       {birthdays.length === 0 ? (
-        <div className="text-center py-8">
-          <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-birthday-cake text-neutral-400 text-2xl" />
+        <div className="text-center py-12 bg-neutral-50/50 rounded-2xl border border-dashed border-neutral-200">
+          <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
+            <i className="fas fa-gift text-neutral-300 text-2xl" />
           </div>
-          <p className="text-neutral-600 text-sm">No upcoming birthdays in the next {days} days</p>
+          <p className="text-neutral-500 font-medium">No birthdays in the next {days} days</p>
+          <p className="text-neutral-400 text-xs mt-1">We'll notify you when milestones approach!</p>
         </div>
       ) : (
-        <div className="space-y-3 max-h-96 overflow-y-auto">
+        <div className="space-y-4 max-h-[460px] overflow-y-auto pr-2 custom-scrollbar">
           {birthdays.map((birthday) => {
             const isToday = birthday.days_until === 0
             const isThisWeek = birthday.days_until <= 7
@@ -123,41 +124,49 @@ export default function UpcomingBirthdaysWidget({
             return (
               <div
                 key={birthday.id}
-                className="bg-white p-4 rounded-lg border hover:shadow-md transition-shadow cursor-pointer"
+                className={`group relative overflow-hidden rounded-2xl border transition-all duration-300 hover:-translate-y-1 hover:shadow-lg cursor-pointer ${
+                  isToday 
+                    ? 'border-success/30 bg-gradient-to-br from-success/5 via-white to-white shadow-success/10' 
+                    : 'border-neutral-200/80 bg-white hover:border-primary/30'
+                }`}
                 onClick={() => navigate(`/hrms/employees/${birthday.id}`)}
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center flex-1 min-w-0">
-                    <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3 flex-shrink-0">
-                      <i className="fas fa-birthday-cake text-primary text-sm" />
+                <div className="p-4 flex items-center justify-between">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 duration-300 ${
+                      isToday ? 'bg-success text-white shadow-lg shadow-success/20' : 'bg-primary/10 text-primary'
+                    }`}>
+                      <i className={`fas ${isToday ? 'fa-cake-candles' : 'fa-birthday-cake'} text-lg`} />
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold text-neutral-900 truncate">{birthday.name}</p>
-                      <div className="flex items-center gap-2 mt-1">
-                        {birthday.department && (
-                          <span className="text-xs text-neutral-500 truncate">{birthday.department}</span>
-                        )}
-                        {birthday.designation && (
-                          <span className="text-xs text-neutral-400 truncate">• {birthday.designation}</span>
-                        )}
+                    <div className="min-w-0">
+                      <p className={`font-bold truncate ${isToday ? 'text-success' : 'text-neutral-900 text-lg'}`}>
+                        {birthday.name}
+                      </p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-xs font-medium text-neutral-500 truncate">
+                          {birthday.designation || 'Team Member'}
+                        </span>
                       </div>
                     </div>
                   </div>
-                  <div className="text-right flex-shrink-0 ml-3">
-                    {isToday ? (
-                      <span className="px-2 py-1 bg-success/10 text-success rounded text-xs font-semibold">
-                        Today!
-                      </span>
-                    ) : isThisWeek ? (
-                      <span className="px-2 py-1 bg-warning/10 text-warning rounded text-xs font-semibold">
-                        {birthday.days_until === 1 ? 'Tomorrow' : `In ${birthday.days_until} days`}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-1 bg-info/10 text-info rounded text-xs font-medium">
-                        {birthday.days_until} days
-                      </span>
-                    )}
-                    <p className="text-xs text-neutral-500 mt-1">
+
+                  <div className="text-right shrink-0">
+                    <div className="mb-1">
+                      {isToday ? (
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-success text-white text-[10px] font-black uppercase tracking-wider animate-bounce-subtle shadow-sm">
+                          Today!
+                        </span>
+                      ) : isThisWeek ? (
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-warning/10 text-warning text-[10px] font-bold uppercase tracking-wider">
+                          {birthday.days_until === 1 ? 'Tomorrow' : `In ${birthday.days_until} days`}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-info/10 text-info text-[10px] font-bold uppercase tracking-wider">
+                          {birthday.days_until} days
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-bold text-neutral-400">
                       {new Date(birthday.birthday_date).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric'
