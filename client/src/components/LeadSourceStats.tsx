@@ -203,23 +203,23 @@ export default function LeadSourceStats({
   }
 
   return (
-    <div className={`space-y-6 ${className}`}>
+    <div className={`space-y-4 ${className}`}>
       <div>
-        <h2 className="text-2xl font-bold text-neutral-800">Lead Source Statistics</h2>
+        <h2 className="text-xl font-bold text-neutral-800">Lead Source Statistics</h2>
       </div>
 
-      <div className="relative px-12 group" onWheel={handleWheel}>
+      <div className="group relative px-10" onWheel={handleWheel}>
         {/* Left Arrow */}
         <button
           onClick={prevSlide}
-          className={`absolute left-0 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white shadow-xl border border-neutral-200 text-neutral-600 hover:text-primary hover:border-primary transition-all duration-300 ${startIndex === 0 ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          className={`absolute left-0 top-1/2 z-20 -translate-y-1/2 rounded-full border border-neutral-200 bg-white p-2.5 text-neutral-600 shadow-lg transition-all duration-300 hover:border-primary hover:text-primary ${startIndex === 0 ? 'opacity-0 pointer-events-none' : 'opacity-100'
             }`}
           aria-label="Previous sources"
         >
-          <i className="fas fa-chevron-left text-lg"></i>
+          <i className="fas fa-chevron-left text-base"></i>
         </button>
 
-        <div className="overflow-hidden py-4">
+        <div className="overflow-hidden py-2">
           <div
             className="flex gap-4 transition-transform duration-500 ease-in-out"
             style={{ transform: `translateX(-${startIndex * (100 / cardsToShow)}%)` }}
@@ -228,13 +228,13 @@ export default function LeadSourceStats({
               <div
                 key={stat.source}
                 onClick={() => handleCardClick(stat.source)}
-                className={`flex-none w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-11px)] xl:w-[calc(20%-13px)] bg-theme-secondary rounded-lg p-6 border transition-all duration-200 cursor-pointer ${activeFilter === stat.source
+                className={`flex-none w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-11px)] xl:w-[calc(20%-13px)] bg-theme-secondary rounded-lg p-4 border transition-all duration-200 cursor-pointer ${activeFilter === stat.source
                   ? 'border-primary shadow-lg ring-2 ring-primary-200'
                   : 'border-neutral-200 hover:shadow-lg hover:border-primary-200'
                   }`}
               >
                 <div className="flex items-center justify-between mb-4">
-                  <div className={`${getSourceIcon(stat.source) === 'tata-ivr-logo' ? 'w-16 h-16' : 'w-12 h-12'} rounded-lg flex items-center justify-center ${getSourceColor(stat.source)}`}>
+                  <div className={`${getSourceIcon(stat.source) === 'tata-ivr-logo' ? 'w-14 h-14' : 'w-10 h-10'} rounded-lg flex items-center justify-center ${getSourceColor(stat.source)}`}>
                     {getSourceIcon(stat.source) === 'website-logo' ? (
                       <img
                         src="/website.png"
@@ -276,13 +276,13 @@ export default function LeadSourceStats({
                     )}
                   </div>
                   <div className="text-right">
-                    <div className="text-2xl font-bold text-neutral-800">{stat.count}</div>
-                    <div className="text-sm text-neutral-500">Leads</div>
+                    <div className="text-xl font-bold text-neutral-800">{stat.count}</div>
+                    <div className="text-xs text-neutral-500">Leads</div>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <h3 className="font-semibold text-neutral-800 text-lg">{stat.source}</h3>
+                  <h3 className="text-base font-semibold text-neutral-800">{stat.source}</h3>
 
                   {/* Show individual website sources for Website card */}
                   {stat.source === 'Website' && stat.subSources && stat.subSources.length > 0 && (
@@ -309,11 +309,11 @@ export default function LeadSourceStats({
         {/* Right Arrow */}
         <button
           onClick={nextSlide}
-          className={`absolute right-0 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white shadow-xl border border-neutral-200 text-neutral-600 hover:text-primary hover:border-primary transition-all duration-300 ${startIndex + cardsToShow >= stats.length ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          className={`absolute right-0 top-1/2 z-20 -translate-y-1/2 rounded-full border border-neutral-200 bg-white p-2.5 text-neutral-600 shadow-lg transition-all duration-300 hover:border-primary hover:text-primary ${startIndex + cardsToShow >= stats.length ? 'opacity-0 pointer-events-none' : 'opacity-100'
             }`}
           aria-label="Next sources"
         >
-          <i className="fas fa-chevron-right text-lg"></i>
+          <i className="fas fa-chevron-right text-base"></i>
         </button>
       </div>
     </div>

@@ -6,7 +6,7 @@ import type { Database } from '../../../../supabase/types/database.types'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart as RechartsBarChart, Bar } from 'recharts'
 import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { DashboardService } from '../../services/dashboardService'
@@ -583,7 +583,7 @@ export default function Dashboard() {
               <DashboardPanel
                 title="Pipeline Overview"
                 description="Lead movement and monthly pipeline activity across your working stages."
-                icon="fas fa-chart-line"
+                icon={<BarChart className="w-5 h-5" />}
                 action={
                   <PipelineAnalyticsControls
                     dateRange={pipelineDateRange}
@@ -853,10 +853,10 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
   if (loading) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[350px] flex items-center justify-center">
+        <div className="flex-1 bg-neutral-50 p-5 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
           <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-neutral-600 font-medium">Loading pipeline data...</p>
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary mx-auto mb-3"></div>
+            <p className="text-neutral-600 text-sm font-medium">Loading pipeline chart...</p>
           </div>
         </div>
       </div>
@@ -867,7 +867,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
   if (!data || data.length === 0) {
     return (
       <div className="h-full flex flex-col">
-        <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[350px] flex items-center justify-center">
+        <div className="flex-1 bg-neutral-50 p-5 border border-neutral-200 rounded-lg min-h-[300px] flex items-center justify-center">
           <div className="text-center">
             <svg className="w-12 h-12 text-neutral-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -885,22 +885,36 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
     )
   }
 
+  const chartData = userRole === 'agent'
+    ? data.map((item) => ({
+      month: item.month,
+      notContacted: item.notContacted || 0,
+      contacted: item.contacted || 0,
+      qualified: item.qualified || 0,
+      other:
+        (item.attemptedToContact || 0) +
+        (item.unqualified || 0) +
+        (item.junkLead || 0) +
+        (item.lostLead || 0)
+    }))
+    : data
+
   return (
     <div className="h-full flex flex-col">
-      <div className="flex-1 min-h-[350px]">
+      <div className="flex-1 min-h-[300px]">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart
-            data={data}
-            margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
+          <RechartsBarChart
+            data={chartData}
+            margin={{ top: 6, right: 6, left: 0, bottom: 8 }}
           >
             <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
             <XAxis
               dataKey="month"
               stroke="var(--color-gray-500)"
-              style={{ fontSize: '0.75rem', fontWeight: 500 }}
-              angle={-45}
+              style={{ fontSize: '0.72rem', fontWeight: 500 }}
+              angle={-35}
               textAnchor="end"
-              height={80}
+              height={68}
             />
             <YAxis
               stroke="var(--color-gray-500)"
@@ -911,116 +925,71 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                 backgroundColor: 'var(--color-white)',
                 border: '1px solid var(--color-gray-200)',
                 borderRadius: '0.5rem',
-                boxShadow: '0 0.25rem 0.375rem -0.0625rem var(--color-gray-900) / 0.1',
+                boxShadow: '0 0.25rem 0.75rem rgba(15,23,42,0.12)'
               }}
               labelStyle={{ fontWeight: 600, marginBottom: '0.5rem' }}
             />
             <Legend content={renderPipelineLegend} />
 
-            {/* Render different lines based on user role */}
             {userRole === 'agent' ? (
-              // Agent dashboard: Show lead status lines
               <>
-                <Line
-                  type="monotone"
+                <Bar
                   dataKey="notContacted"
                   stroke={pipelineColors.sage}
-                  strokeWidth={2}
-                  dot={{ fill: pipelineColors.sage, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
+                  fill={pipelineColors.sage}
                   name="Not Contacted"
+                  radius={[4, 4, 0, 0]}
                 />
-                <Line
-                  type="monotone"
-                  dataKey="attemptedToContact"
-                  stroke={pipelineColors.mint}
-                  strokeWidth={2}
-                  dot={{ fill: pipelineColors.mint, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Attempted to Contact"
-                />
-                <Line
-                  type="monotone"
+                <Bar
                   dataKey="contacted"
                   stroke={pipelineColors.emerald}
-                  strokeWidth={2}
-                  dot={{ fill: pipelineColors.emerald, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
+                  fill={pipelineColors.emerald}
                   name="Contacted"
+                  radius={[4, 4, 0, 0]}
                 />
-                <Line
-                  type="monotone"
+                <Bar
                   dataKey="qualified"
                   stroke={pipelineColors.green}
-                  strokeWidth={2}
-                  dot={{ fill: pipelineColors.green, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
+                  fill={pipelineColors.green}
                   name="Qualified"
+                  radius={[4, 4, 0, 0]}
                 />
-                <Line
-                  type="monotone"
-                  dataKey="unqualified"
-                  stroke={pipelineColors.forest}
-                  strokeWidth={2}
-                  dot={{ fill: pipelineColors.forest, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Unqualified"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="junkLead"
-                  stroke={pipelineColors.olive}
-                  strokeWidth={2}
-                  dot={{ fill: pipelineColors.olive, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Junk Lead"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="lostLead"
+                <Bar
+                  dataKey="other"
                   stroke={pipelineColors.teal}
-                  strokeWidth={2}
-                  dot={{ fill: pipelineColors.teal, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Lost Lead"
+                  fill={pipelineColors.teal}
+                  name="Other"
+                  radius={[4, 4, 0, 0]}
                 />
               </>
             ) : (
-              // Manager/Organization dashboard: Show user count lines
               <>
-                {/* Only show managers line if user is not a manager */}
                 {userRole !== 'manager' && (
-                  <Line
-                    type="monotone"
+                  <Bar
                     dataKey="managers"
                     stroke="var(--color-chart-purple)"
-                    strokeWidth={2}
-                    dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                    activeDot={{ r: 6 }}
+                    fill="var(--color-chart-purple)"
                     name="Managers"
+                    radius={[4, 4, 0, 0]}
                   />
                 )}
-                <Line
-                  type="monotone"
+                <Bar
                   dataKey="agents"
                   stroke="var(--color-success)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
+                  fill="var(--color-success)"
                   name="Agents"
+                  radius={[4, 4, 0, 0]}
                 />
-                <Line
-                  type="monotone"
+                <Bar
                   dataKey="totalLeads"
                   stroke="var(--color-warning)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
+                  fill="var(--color-warning)"
                   name="Total Leads"
+                  radius={[4, 4, 0, 0]}
                 />
               </>
             )}
-          </LineChart>
+          </RechartsBarChart>
         </ResponsiveContainer>
       </div>
     </div>

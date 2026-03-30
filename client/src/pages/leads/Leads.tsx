@@ -2285,12 +2285,8 @@ export default function Leads() {
       <div className="flex-1 min-w-0">
         {/* Permission Check */}
         {profileLoading ? (
-          <div className="flex items-center justify-center min-h-[400px]">
-            <div className="text-center">
-                <Loader2 className="w-10 h-10 text-primary animate-spin" />
-              <h3 className="text-lg font-semibold text-neutral-900 mb-2">Loading...</h3>
-              <p className="text-neutral-600">Checking permissions...</p>
-            </div>
+          <div className="flex items-center justify-center min-h-[320px]">
+            <Loader embedded />
           </div>
         ) : !canViewLeads ? (
           <div className="flex items-center justify-center min-h-[400px]">
@@ -2320,35 +2316,35 @@ export default function Leads() {
             </div>
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6">
             {/* Header */}
-            <div className="mb-8 rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.16),_transparent_38%),linear-gradient(135deg,_#f6fff7,_#ffffff_60%,_#f3f4f6)] p-4 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-6 lg:p-8">
-              <div className="mb-6 flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div className="mb-5 rounded-[24px] border border-[#cfe5d2] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.22),_transparent_36%),linear-gradient(135deg,_#edf9ef,_#f8fdf9_58%,_#eef4ef)] p-3 shadow-[0_14px_38px_rgba(15,23,42,0.08)] sm:p-4 lg:p-5">
+              <div className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                 <div className="flex items-center">
                   {viewMode === 'agent' && (
                     <button
                       onClick={() => navigate(-1)}
-                      className="mr-4 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl border border-[#d8ead9] bg-white/85 p-3 text-neutral-600 shadow-sm transition-colors duration-200 hover:bg-white hover:text-success cursor-pointer"
+                      className="mr-3 flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-[#d8ead9] bg-white/85 p-2.5 text-neutral-600 shadow-sm transition-colors duration-200 hover:bg-white hover:text-success cursor-pointer"
                     >
                       <ArrowLeft className="w-5 h-5" />
                     </button>
                   )}
-                  <div className="mr-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-success text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] flex-shrink-0">
-                    <Users className="w-6 h-6 text-white" />
+                  <div className="mr-3 flex h-12 w-12 items-center justify-center rounded-xl bg-success text-white shadow-[0_12px_24px_rgba(22,163,74,0.24)] flex-shrink-0">
+                    <Users className="w-5 h-5 text-white" />
                   </div>
                   <div>
-                    <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-success shadow-sm">
+                    <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#bbf7d0] bg-white/80 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-success shadow-sm">
                       <Leaf className="w-3 h-3" />
                       Lead Workspace
                     </span>
-                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 mb-1">
+                    <h1 className="mb-1 text-3xl font-black tracking-tight text-neutral-900 sm:text-[2rem]">
                       {viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
                         profile?.role === 'organization' ? 'Leads Management' :
                           profile?.role === 'manager' ? 'Agent Leads Overview' :
                             profile?.role === 'agent' ? 'My Assigned Leads' :
                               'Leads Management'}
                     </h1>
-                    <p className="max-w-2xl text-sm leading-6 text-neutral-600">
+                    <p className="max-w-2xl text-sm leading-5 text-neutral-600">
                       {viewMode === 'agent' ? `Viewing all leads assigned to ${selectedAgent?.name}` :
                         profile?.role === 'organization' ? "View and manage all your organization's leads" :
                           profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
@@ -2365,7 +2361,7 @@ export default function Leads() {
                     <button
                       onClick={handleRefreshHousingLeads}
                       disabled={isRefreshingHousing}
-                      className="inline-flex items-center rounded-full bg-success px-5 py-2.5 text-sm font-semibold text-white shadow-[0_14px_30px_rgba(22,163,74,0.22)] transition-all duration-200 hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="inline-flex items-center rounded-full bg-success px-4 py-2 text-sm font-semibold text-white shadow-[0_12px_24px_rgba(22,163,74,0.22)] transition-all duration-200 hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Refresh Housing.com Leads"
                     >
                       {isRefreshingHousing ? (
@@ -2400,7 +2396,7 @@ export default function Leads() {
               </NavbarActionsPortal>
 
               {/* Stats Cards - Show for all roles including administrators */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+              <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {/* Total Leads */}
                 <MetricCard
                   title={profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' : profile?.role === 'manager' ? 'Agent Leads' : 'Total Leads'}
@@ -2408,6 +2404,7 @@ export default function Leads() {
                   icon={<BarChart className="w-5 h-5" />}
                   isActive={statusFilter === 'all'}
                   onClick={() => setStatusFilter('all')}
+                  className="p-3 rounded-[14px]"
                 />
 
                 {/* Contacted Leads */}
@@ -2417,6 +2414,7 @@ export default function Leads() {
                   icon={<Phone className="w-5 h-5" />}
                   isActive={statusFilter === 'Contacted'}
                   onClick={() => setStatusFilter('Contacted')}
+                  className="p-3 rounded-[14px]"
                 />
 
                 {/* Non Contacted Leads */}
@@ -2426,6 +2424,7 @@ export default function Leads() {
                   icon={<Clock className="w-5 h-5" />}
                   isActive={statusFilter === 'Not Contacted'}
                   onClick={() => setStatusFilter('Not Contacted')}
+                  className="p-3 rounded-[14px]"
                 />
 
                 {/* Other Lead */}
@@ -2435,6 +2434,7 @@ export default function Leads() {
                   icon={<MoreHorizontal className="w-5 h-5" />}
                   isActive={statusFilter === 'Other'}
                   onClick={() => setStatusFilter('Other')}
+                  className="p-3 rounded-[14px]"
                 />
               </div>
 
@@ -2456,7 +2456,7 @@ export default function Leads() {
         )} */}
 
               {/* Lead Source Statistics */}
-              <SectionCard className="mb-8" contentClassName="p-6">
+              <SectionCard className="mb-5 border-[#cfe5d2] bg-[linear-gradient(180deg,_#f3fbf4,_#f9fdf9)]" contentClassName="p-4">
                 <LeadSourceStats
                   organizationId={profile?.organization_id || undefined}
                   agentId={viewMode === 'agent' ? selectedAgent?.id : undefined}

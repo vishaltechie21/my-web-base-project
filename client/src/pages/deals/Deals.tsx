@@ -39,7 +39,7 @@ import {
   Clock,
   MoreHorizontal,
   User,
-  UserTie
+  Briefcase
 } from 'lucide-react'
 
 
@@ -1385,7 +1385,7 @@ export default function Deals() {
                 <MetricCard
                   title="Assigned To"
                   value={selectedDealForPreview.assigned_user?.name || 'Unassigned'}
-                  icon={<UserTie className="w-5 h-5" />}
+                  icon={<Briefcase className="w-5 h-5" />}
                   valueClassName="text-neutral-900 text-lg"
                 />
               </div>

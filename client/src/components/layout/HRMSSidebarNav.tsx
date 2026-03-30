@@ -75,14 +75,14 @@ function NavItem({
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
         `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${isActive
-          ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
-          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary'
+          ? 'border-primary/35 bg-primary/10 text-primary shadow-sm'
+          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/35 hover:text-primary'
         }`
       }
       title={label}
       aria-disabled={disabled}
     >
-      <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-neutral-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
+      <span className={`text-lg transition-colors duration-200 [&>svg]:stroke-[2.4] ${collapsed ? 'text-primary' : 'text-neutral-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
@@ -116,7 +116,7 @@ function SectionHeader({
   return (
     <button
       type="button"
-      className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/20'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/35'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
       onClick={handleClick}
       aria-expanded={isOpen}
       aria-disabled={disabled}
@@ -124,7 +124,7 @@ function SectionHeader({
       title={title}
     >
       <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-        <span className="text-neutral-500 text-lg" aria-hidden>{icon}</span>
+        <span className="text-neutral-500 text-lg [&>svg]:stroke-[2.4]" aria-hidden>{icon}</span>
         {!collapsed && <span className="font-medium">{title}</span>}
       </span>
       {!collapsed && (

@@ -44,6 +44,7 @@ const SECONDARY_MIN_WIDTH   = 200   // px — minimum secondary panel width
 const SECONDARY_MAX_WIDTH   = 420   // px — maximum secondary panel width
 const SECONDARY_DEFAULT_WIDTH = 256 // px — default secondary panel width
 const LS_SECONDARY_WIDTH_KEY = 'crm_secondary_sidebar_width'
+const LS_HOVER_ONLY_MODE_KEY = 'crm_sidebar_hover_only_mode'
 
 type SectionId =
   | 'leads'
@@ -99,6 +100,13 @@ export default function CRMDoubleSidebarNav({
   const { hasFeature } = useFeatures()
   const [activeSection, setActiveSection] = useState<SectionId | null>(null)
   const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [hoverOnlyMode, setHoverOnlyMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(LS_HOVER_ONLY_MODE_KEY) === 'true'
+    } catch {
+      return false
+    }
+  })
   const [searchTerm, setSearchTerm] = useState('')
 
   // Resizable secondary sidebar — width persisted in localStorage
@@ -409,6 +417,18 @@ export default function CRMDoubleSidebarNav({
     })
   }, [location.pathname, visibleSections])
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_HOVER_ONLY_MODE_KEY, String(hoverOnlyMode))
+    } catch {
+      // ignore localStorage write issues
+    }
+
+    if (hoverOnlyMode) {
+      setIsPanelOpen(false)
+    }
+  }, [hoverOnlyMode])
+
   const activeSectionConfig = visibleSections.find((section) => section.id === activeSection)
 
   const filteredGroups = useMemo(() => {
@@ -423,8 +443,24 @@ export default function CRMDoubleSidebarNav({
       .filter((group) => group.items.length > 0)
   }, [activeSectionConfig, searchTerm])
 
+  const handleSidebarMouseEnter = () => {
+    if (hoverOnlyMode && activeSection) {
+      setIsPanelOpen(true)
+    }
+  }
+
+  const handleSidebarMouseLeave = () => {
+    if (hoverOnlyMode) {
+      setIsPanelOpen(false)
+    }
+  }
+
   return (
-    <div className="h-full flex select-none">
+    <div
+      className="h-full flex select-none"
+      onMouseEnter={handleSidebarMouseEnter}
+      onMouseLeave={handleSidebarMouseLeave}
+    >
       {/* ── Primary icon rail ─────────────────────────────────────────────── */}
       <div
         style={{ width: PRIMARY_SIDEBAR_WIDTH }}
@@ -434,7 +470,7 @@ export default function CRMDoubleSidebarNav({
         <button
           type="button"
           onClick={onLogoClick}
-          className="w-10 h-10 flex items-center justify-center mb-1 hover:opacity-90 transition-opacity shrink-0 rounded-xl"
+          className="w-10 h-10 flex items-center justify-center mb-1 transition-all shrink-0 rounded-xl border border-transparent hover:border-success/35 hover:bg-success/5"
           title={sidebarBrand}
         >
           <img src="/logo.png" alt={sidebarBrand} className="w-8 h-8 object-contain" />
@@ -446,8 +482,8 @@ export default function CRMDoubleSidebarNav({
           to={getRoleBasedRoute('/dashboard', profile?.role)}
           end
           className={({ isActive }) =>
-            `w-10 h-10 rounded-xl flex items-center justify-center transition-colors text-sm font-semibold ${
-              isActive ? 'bg-success/20 text-success shadow-sm' : 'text-success hover:bg-success/10 hover:text-success-dark'
+            `w-10 h-10 rounded-xl border flex items-center justify-center transition-all text-sm font-semibold [&>svg]:stroke-[2.4] ${
+              isActive ? 'border-success/35 bg-success/20 text-success shadow-sm' : 'border-transparent text-success hover:bg-success/10 hover:border-success/35 hover:text-success-dark'
             }`
           }
           onClick={onNavigate}
@@ -464,8 +500,8 @@ export default function CRMDoubleSidebarNav({
               key={section.id}
               type="button"
               onClick={() => handleSectionClick(section.id)}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors text-sm font-semibold ${
-                isActive ? 'bg-success/20 text-success shadow-sm' : 'text-success hover:bg-success/10 hover:text-success-dark'
+              className={`w-10 h-10 rounded-xl border flex items-center justify-center transition-all text-sm font-semibold [&>svg]:stroke-[2.4] ${
+                isActive ? 'border-success/35 bg-success/20 text-success shadow-sm' : 'border-transparent text-success hover:bg-success/10 hover:border-success/35 hover:text-success-dark'
               } ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
               title={section.label}
               disabled={disabled}
@@ -480,8 +516,8 @@ export default function CRMDoubleSidebarNav({
           <NavLink
             to={getRoleBasedRoute('/live-messages', profile?.role)}
             className={({ isActive }) =>
-              `w-10 h-10 rounded-xl flex items-center justify-center transition-colors text-sm font-semibold ${
-                isActive ? 'bg-success/20 text-success shadow-sm' : 'text-success hover:bg-success/10 hover:text-success-dark'
+              `w-10 h-10 rounded-xl border flex items-center justify-center transition-all text-sm font-semibold [&>svg]:stroke-[2.4] ${
+                isActive ? 'border-success/35 bg-success/20 text-success shadow-sm' : 'border-transparent text-success hover:bg-success/10 hover:border-success/35 hover:text-success-dark'
               }`
             }
             onClick={onNavigate}
@@ -492,15 +528,28 @@ export default function CRMDoubleSidebarNav({
         )}
 
         <div className="mt-auto pt-2">
-          <button
-            type="button"
-            onClick={() => setIsPanelOpen((open) => !open)}
-            className="w-10 h-10 rounded-xl flex items-center justify-center border border-[#d8ead9] bg-white text-success hover:bg-success/10 hover:text-success-dark transition-colors"
-            title={isPanelOpen ? 'Collapse sidebar panel' : 'Open sidebar panel'}
-            disabled={disabled}
-          >
-            {isPanelOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-          </button>
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-[#d8ead9] bg-white/95 p-1.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setHoverOnlyMode((mode) => !mode)}
+              className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${hoverOnlyMode ? 'bg-success/15 text-success border border-success/30' : 'text-neutral-600 hover:bg-neutral-100 border border-transparent'}`}
+              title={hoverOnlyMode ? 'Hover mode ON (opens on hover, closes on mouse out)' : 'Hover mode OFF'}
+              disabled={disabled}
+            >
+              <Briefcase className="w-4 h-4 stroke-[2.4]" />
+            </button>
+            {!hoverOnlyMode && (
+              <button
+                type="button"
+                onClick={() => setIsPanelOpen((open) => !open)}
+                className="w-8 h-8 rounded-lg flex items-center justify-center border border-[#d8ead9] bg-white text-success hover:bg-success/10 hover:text-success-dark transition-colors"
+                title={isPanelOpen ? 'Collapse sidebar panel' : 'Open sidebar panel'}
+                disabled={disabled}
+              >
+                {isPanelOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

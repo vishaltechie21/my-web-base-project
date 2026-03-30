@@ -23,6 +23,8 @@ import {
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
 import TaskWidget from './TaskWidget';
+import { MetricCard } from './ui/MetricCard';
+import { SectionCard } from './ui/SectionCard';
 import {
   Phone,
   PhoneOff,
@@ -1449,89 +1451,60 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               </nav>
             </div>
           </div>
-          <div
-            className="flex overflow-x-auto pb-4 gap-6 mb-8 scrollbar-hide snap-x snap-mandatory"
-          >
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'total-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
+          <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <MetricCard
+              title="Total Calls"
+              value={stats.totalCalls}
+              icon={<Phone className="w-5 h-5" />}
+              isActive={activeCard === 'total-calls'}
               onClick={() => {
                 setActiveCard('total-calls');
                 setShowAvailableAgents(false);
-                // Show all calls - reset status filter and platform filter
                 handleFilterChange('callStatus', 'all');
-                // We should also clear platform filter if it was set via card
                 if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
                   const newZohoFilters = { ...zohoFilters };
                   newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
                   handleApplyZohoFilters(newZohoFilters);
                 }
               }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                  <Phone className="w-6 h-6 text-primary" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Total Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.totalCalls}</p>
-                </div>
-              </div>
-            </div>
+              className="cursor-pointer"
+              valueClassName="text-neutral-900"
+            />
 
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'other-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
+            <MetricCard
+              title="Other Calls"
+              value={stats.otherCalls}
+              icon={<PlayCircle className="w-5 h-5" />}
+              isActive={activeCard === 'other-calls'}
               onClick={() => {
                 setActiveCard('other-calls');
                 setShowAvailableAgents(false);
-                // Filter list to show all non-completed/non-missed calls
                 handleFilterChange('callStatus', 'other');
               }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
-                  <PlayCircle className="w-6 h-6 text-warning" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Other Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.otherCalls}</p>
-                </div>
-              </div>
-            </div>
+              className="cursor-pointer"
+              valueClassName="text-neutral-900"
+            />
 
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'missed-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
+            <MetricCard
+              title="Missed Calls"
+              value={stats.missedCalls}
+              icon={<XCircle className="w-5 h-5" />}
+              isActive={activeCard === 'missed-calls'}
               onClick={() => {
                 setActiveCard('missed-calls');
                 setShowAvailableAgents(false);
                 handleFilterChange('callStatus', 'missed');
               }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <XCircle className="w-6 h-6 text-error" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
-                </div>
-              </div>
-            </div>
+              className="cursor-pointer"
+              valueClassName="text-neutral-900"
+            />
 
             {user?.role !== 'agent' && (
-              <div
-                className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'available-agents'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
-                  }`}
+              <MetricCard
+                title="Available Agents"
+                value={stats.availableAgents}
+                icon={<Users className="w-5 h-5" />}
+                isActive={activeCard === 'available-agents'}
                 onClick={() => {
                   setActiveCard('available-agents');
                   const nextShow = !showAvailableAgents;
@@ -1549,19 +1522,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     setCurrentPage(1);
                   }
                 }}
-              >
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
-                    <Users className="w-6 h-6 text-info" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-neutral-600">Available Agents</p>
-                    <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
-                  </div>
-                </div>
-              </div>
+                className="cursor-pointer"
+                valueClassName="text-neutral-900"
+              />
             )}
-
           </div>
 
           {/* Error Message */}
