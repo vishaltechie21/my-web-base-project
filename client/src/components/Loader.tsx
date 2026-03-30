@@ -1,4 +1,5 @@
 import type { FC } from 'react'
+import VishrayLoader from './VishrayLoader'
 
 interface LoaderProps {
   label?: string
@@ -7,36 +8,34 @@ interface LoaderProps {
   className?: string
 }
 
-const Loader: FC<LoaderProps> = ({ fullScreen = false, embedded = false, className }) => {
+const Loader: FC<LoaderProps> = ({ label, fullScreen = false, embedded = false, className }) => {
   const loaderShell = (
-    <div className="flex items-center justify-center">
-      <img
-        src="/logo.png"
-        alt="Company logo"
-        className="h-20 w-20 object-contain animate-pulse sm:h-24 sm:w-24"
-      />
-    </div>
+    <VishrayLoader
+      brand="Vishray"
+      label={label}
+      className={className ?? ''}
+    />
   )
 
   if (fullScreen) {
-    return (
-      <div className={`min-h-screen flex items-center justify-center bg-neutral-50 px-4 py-8 ${className ?? ''}`}>
-        <div className="w-full max-w-md">{loaderShell}</div>
-      </div>
-    )
+    return loaderShell
   }
 
   if (embedded) {
     return (
       <div className={`py-8 sm:py-10 ${className ?? ''}`}>
-        <div className="mx-auto w-full max-w-sm">{loaderShell}</div>
+        <div className="mx-auto w-full max-w-sm">
+          <VishrayLoader brand="Vishray" label={label} className="min-h-[18rem]" />
+        </div>
       </div>
     )
   }
 
   return (
     <div className={`mx-auto w-full max-w-7xl p-4 sm:p-6 ${className ?? ''}`}>
-      <div className="mx-auto w-full max-w-md">{loaderShell}</div>
+      <div className="mx-auto w-full max-w-md">
+        <VishrayLoader brand="Vishray" label={label} className="min-h-[22rem]" />
+      </div>
     </div>
   )
 }

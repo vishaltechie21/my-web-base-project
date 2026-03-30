@@ -4,6 +4,8 @@ import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { API_BASE_URL } from '../../api'
+import { usePermissions } from './permissions-context'
+import type { OrganizationPermission } from '../../types/user'
 import {
   LayoutDashboard,
   Users,
@@ -60,6 +62,11 @@ interface ModuleItem {
   to: string
   icon: React.ReactNode
   onClick?: () => void
+  /**
+   * Optional permission gate for this item.
+   * If omitted, visibility is controlled by existing feature + role rules only.
+   */
+  anyPermissions?: readonly OrganizationPermission[]
 }
 
 interface ModuleGroup {
@@ -93,6 +100,7 @@ export default function CRMDoubleSidebarNav({
 }) {
   const location = useLocation()
   const { data: profile } = useProfile()
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions()
   const { hasFeature } = useFeatures()
   const [activeSection, setActiveSection] = useState<SectionId | null>(null)
   const [isPanelOpen, setIsPanelOpen] = useState(true)
@@ -131,6 +139,20 @@ export default function CRMDoubleSidebarNav({
   const showTeamSection = profile?.role === 'organization'
   const showManagerOrgSection = profile?.role === 'manager'
   const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature
+
+  const isItemVisibleByPermissions = useCallback(
+    (item: ModuleItem): boolean => {
+      const role = profile?.role
+      const isAdministrator = role === 'administrator'
+      if (isAdministrator) return true
+
+      if (!item.anyPermissions || item.anyPermissions.length === 0) return true
+      if (permissionsLoading) return false
+
+      return item.anyPermissions.some((p) => hasPermission(p))
+    },
+    [hasPermission, permissionsLoading, profile?.role]
+  )
 
   const handleOpenActivities = () => {
     try {
@@ -314,7 +336,28 @@ export default function CRMDoubleSidebarNav({
             id: 'team-main',
             items: [
               ...(showTeamSection ? [{ id: 'team-members', label: 'Team Members', to: getRoleBasedRoute('/my-organization', profile?.role), icon: <Users className="w-5 h-5" /> }] : []),
-              ...(showManagerOrgSection ? [{ id: 'my-team', label: 'My Team', to: getRoleBasedRoute('/manager/my-team', profile?.role), icon: <Users className="w-5 h-5" /> }] : []),
+              ...(showTeamSection
+                ? [
+                    {
+                      id: 'team-members',
+                      label: 'Team Members',
+                      to: getRoleBasedRoute('/my-organization', profile?.role),
+                      icon: <Users className="w-5 h-5" />,
+                      anyPermissions: ['add_agents', 'add_managers'] as const
+                    }
+                  ]
+                : []),
+              ...(showManagerOrgSection
+                ? [
+                    {
+                      id: 'my-team',
+                      label: 'My Team',
+                      to: getRoleBasedRoute('/manager/my-team', profile?.role),
+                      icon: <Users className="w-5 h-5" />,
+                      anyPermissions: ['add_agents', 'add_managers'] as const
+                    }
+                  ]
+                : []),
             ],
           },
         ],
@@ -389,10 +432,29 @@ export default function CRMDoubleSidebarNav({
     handleLeadsClick,
   ])
 
-  const visibleSections = useMemo(
-    () => sections.filter((section) => section.visible),
-    [sections]
-  )
+  const visibleSections = useMemo(() => {
+    return sections
+      .map((section) => {
+        if (!section.visible) return null
+
+        const groups = section.groups
+          .map((group) => ({
+            ...group,
+            items: group.items.filter((item) => isItemVisibleByPermissions(item)),
+          }))
+          .filter((group) => group.items.length > 0)
+
+        if (groups.length === 0) {
+          return null
+        }
+
+        return {
+          ...section,
+          groups,
+        }
+      })
+      .filter((section): section is SectionConfig => Boolean(section))
+  }, [sections, isItemVisibleByPermissions])
 
   useEffect(() => {
     const matchingSection = visibleSections.find((section) =>

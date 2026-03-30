@@ -1022,3 +1022,35 @@ input[type="number"] {
   border-radius: 0.75rem !important;
   box-shadow: none !important;
 }
+
+/* VishrayLoader */
+.vishray-v-glow {
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--color-primary), transparent 55%));
+}
+
+.vishray-v-path {
+  stroke-dasharray: 200;
+  stroke-dashoffset: 200;
+  animation: vishrayDrawV 3s ease-in-out infinite alternate;
+}
+
+.vishray-brand-text {
+  font-size: 1.5rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  margin-left: 0.2em;
+  letter-spacing: 0.2em;
+  animation: vishrayExpandText 3s ease-in-out infinite alternate;
+}
+
+@keyframes vishrayDrawV {
+  0% { stroke-dashoffset: 200; }
+  40%, 60% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 200; }
+}
+
+@keyframes vishrayExpandText {
+  0% { letter-spacing: 0.1em; opacity: 0.6; filter: blur(2px); }
+  40%, 60% { letter-spacing: 0.4em; opacity: 1; filter: blur(0px); }
+  100% { letter-spacing: 0.1em; opacity: 0.6; filter: blur(2px); }
+}

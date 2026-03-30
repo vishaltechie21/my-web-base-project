@@ -769,7 +769,7 @@ export default function CallerDeskPage() {
                                     }}
                                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                                             ? 'bg-primary text-white border-2 border-primary shadow-md'
-                                            : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
+                                            : 'bg-theme-secondary text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
                                         } relative`}
                                 >
                                     <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
@@ -779,7 +779,7 @@ export default function CallerDeskPage() {
                                     {activeZohoFiltersCount > 0 && (
                                         <span
                                             data-filter-toggle="true"
-                                            className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
+                                            className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/20 text-white' : 'bg-primary/10 text-primary'}`}>
                                             {activeZohoFiltersCount}
                                         </span>
                                     )}
@@ -811,7 +811,7 @@ export default function CallerDeskPage() {
                                     {activeFilterDetails.length > 0 && (
                                         <div className="ml-11 mt-2 space-y-2">
                                             {activeFilterDetails.map((filter, index) => (
-                                                <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                                                <div key={index} className="bg-theme-secondary bg-opacity-60 rounded-md p-2 border border-primary/20">
                                                     <div className="flex items-start gap-2">
                                                         <span className="text-primary font-semibold text-xs flex-shrink-0">
                                                             {filter.name}
@@ -957,7 +957,7 @@ export default function CallerDeskPage() {
                         {/* Calls List */}
                         <div className="relative">
                             {tableLoading && (
-                                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                                <div className="absolute inset-0 bg-theme-secondary bg-opacity-60 z-10 flex items-center justify-center rounded-lg">
                                     <div className="flex items-center gap-2 text-primary font-medium">
                                         <i className="fas fa-spinner fa-spin"></i>
                                         Loading calls...
@@ -989,7 +989,7 @@ export default function CallerDeskPage() {
                                                     }
                                                     setCurrentPage(1);
                                                 }}
-                                                className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                                                className="px-4 py-1.5 bg-theme-secondary border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                                             >
                                                 <option value={10}>10 calls</option>
                                                 <option value={20}>20 calls</option>
@@ -1042,7 +1042,7 @@ export default function CallerDeskPage() {
                                                     </th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="bg-white divide-y divide-neutral-200">
+                                            <tbody className="bg-theme-secondary divide-y divide-neutral-200">
                                                 {callLogs.map((call) => {
                                                     const callTime = formatCallTime(call.call_start_time || call.created_at || '');
                                                     return (
@@ -1103,7 +1103,7 @@ export default function CallerDeskPage() {
                                                                 </div>
                                                             </td>
                                                             <td className="px-6 py-4 whitespace-nowrap">
-                                                                <span className="text-sm font-bold text-[#15803d]">
+                                                                <span className="text-sm font-bold text-success">
                                                                     {formatDuration(call.call_duration || 0)}
                                                                 </span>
                                                             </td>
@@ -1119,7 +1119,7 @@ export default function CallerDeskPage() {
                                                                             ? 'text-neutral-300 cursor-not-allowed'
                                                                             : playingAudioId === call.id
                                                                                 ? 'text-primary scale-110'
-                                                                                : 'text-[#22c55e] hover:scale-110'
+                                                                                : 'text-success hover:scale-110'
                                                                             }`}
                                                                         title={(!call.call_duration || call.call_duration === 0) ? "No recording for 0s call" : playingAudioId === call.id ? "Pause" : "Play"}
                                                                     >
@@ -1159,7 +1159,7 @@ export default function CallerDeskPage() {
 
                                 {/* Pagination Controls */}
                                 {totalCallsCount > 0 && (
-                                    <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
+                                    <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary rounded-b-lg">
                                         <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                                 <button
@@ -1186,14 +1186,14 @@ export default function CallerDeskPage() {
                                                 <button
                                                     onClick={goToNextPage}
                                                     disabled={currentPage === totalPages}
-                                                    className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                                                    className="px-3 py-1 text-sm border border-neutral-300 rounded bg-theme-secondary text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                                                 >
                                                     Next <i className="fas fa-angle-right"></i>
                                                 </button>
                                                 <button
                                                     onClick={goToLastPage}
                                                     disabled={currentPage === totalPages}
-                                                    className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                                                    className="px-3 py-1 text-sm border border-neutral-300 rounded bg-theme-secondary text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
                                                 >
                                                     Last <i className="fas fa-angle-double-right"></i>
                                                 </button>
