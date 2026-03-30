@@ -4,6 +4,8 @@ import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
 import { existsSync } from 'fs';
 
+const VERBOSE_SERVER_LOGS = process.env.VERBOSE_SERVER_LOGS === 'true';
+
 // Load environment variables from parent directory .env file (for local development)
 // In Docker, environment variables are loaded via docker-compose env_file
 // Supports both dev mode and production mode
@@ -27,10 +29,10 @@ for (const path of possiblePaths) {
 }
 
 if (envPath) {
-  dotenv.config({ path: envPath });
+  dotenv.config({ path: envPath, quiet: true });
 } else {
   // In Docker/production, env vars are already set via environment
-  dotenv.config();
+  dotenv.config({ quiet: true });
 }
 
 // Supabase configuration - support both production and development environment variables
@@ -48,7 +50,9 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   throw new Error('Missing required Supabase environment variables. Please set either:\n1. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (production)\n2. VITE_SUPABASE_URL and VITE_SUPABASE_SERVICE_ROLE_KEY (development)');
 }
 
-console.log('✅ Backend Supabase URL:', SUPABASE_URL);
+if (VERBOSE_SERVER_LOGS) {
+  console.log('✅ Backend Supabase URL:', SUPABASE_URL);
+}
 
 // Create Supabase client with schema options to ensure fresh schema cache
 export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
@@ -75,11 +79,17 @@ export async function reloadSchemaCache(): Promise<void> {
     if (error && error.code !== 'PGRST204') {
       // PGRST204 means the function doesn't exist, which is expected
       // We'll try an alternative method
-      console.log('⚠️ Schema cache reload via RPC not available, using alternative method');
+      if (VERBOSE_SERVER_LOGS) {
+        console.log('⚠️ Schema cache reload via RPC not available, using alternative method');
+      }
     } else {
-      console.log('✅ Schema cache reload signal sent');
+      if (VERBOSE_SERVER_LOGS) {
+        console.log('✅ Schema cache reload signal sent');
+      }
     }
   } catch {
-    console.log('ℹ️ Schema cache reload not available (this is normal for hosted Supabase)');
+    if (VERBOSE_SERVER_LOGS) {
+      console.log('ℹ️ Schema cache reload not available (this is normal for hosted Supabase)');
+    }
   }
 }

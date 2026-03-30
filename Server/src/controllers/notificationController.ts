@@ -1,11 +1,15 @@
-import { Request, Response } from 'express';
+import { Response, type Request } from 'express';
 import { supabase } from '../config/database.js';
+
+type NotificationRequest = Request & {
+  userId?: string;
+};
 
 export class NotificationController {
   /**
    * Get notifications for the current user
    */
-  static async listNotifications(req: any, res: Response): Promise<void> {
+  static async listNotifications(req: NotificationRequest, res: Response): Promise<void> {
     try {
       const { userId } = req;
       const { limit = 50 } = req.query;
@@ -39,7 +43,7 @@ export class NotificationController {
   /**
    * Mark notification as read
    */
-  static async markAsRead(req: any, res: Response): Promise<void> {
+  static async markAsRead(req: NotificationRequest, res: Response): Promise<void> {
     try {
       const { userId } = req;
       const { id } = req.params;

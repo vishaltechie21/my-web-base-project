@@ -20,6 +20,7 @@ import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import TaskWidget from '../../components/TaskWidget'
+import Loader from '../../components/Loader'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
@@ -33,7 +34,6 @@ import {
   Users,
   Leaf,
   RefreshCw,
-  Search,
   Filter,
   BarChart,
   Phone,

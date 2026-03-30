@@ -1,11 +1,17 @@
-import { Request, Response } from 'express';
+import { Response, type Request } from 'express';
 import { supabase } from '../config/database.js';
+
+type LeadListRequest = Request & {
+  userId?: string;
+  userRole?: string;
+  organizationId?: string;
+};
 
 export class LeadController {
   /**
    * List leads for the current user's role and organization
    */
-  static async listLeads(req: any, res: Response): Promise<void> {
+  static async listLeads(req: LeadListRequest, res: Response): Promise<void> {
     try {
       const { userId, userRole, organizationId } = req;
       const { page = 1, limit = 20, status, search } = req.query;

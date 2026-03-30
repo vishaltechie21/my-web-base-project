@@ -23,9 +23,6 @@ import TaskWidget from '../../components/TaskWidget'
 import { NavbarSearch } from '../../components/ui/NavbarSearch'
 import { NavbarFilterButton } from '../../components/ui/NavbarFilterButton'
 import {
-  Search,
-  Filter,
-  Users,
   Handshake,
   CheckCircle,
   XCircle,
@@ -35,9 +32,6 @@ import {
   IndianRupee,
   LayoutGrid,
   BarChart,
-  Phone,
-  Clock,
-  MoreHorizontal,
   User,
   Briefcase
 } from 'lucide-react'
@@ -1231,14 +1225,6 @@ export default function Deals() {
         return 'bg-neutral-100 text-neutral-700 border-neutral-200'
     }
   }
-
-
-  const headerIconName = useMemo(() => {
-    if (viewType === 'won') return 'fa-check-circle'
-    if (viewType === 'lost') return 'fa-times-circle'
-    if (viewType === 'reopen') return 'fa-undo'
-    return 'fa-handshake'
-  }, [viewType])
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">

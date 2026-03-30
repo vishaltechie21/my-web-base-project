@@ -8,8 +8,7 @@ import { useModule } from './module-context'
 import {
   ChevronDown,
   Settings,
-  LogOut,
-  User
+  LogOut
 } from 'lucide-react'
 import type { Database } from '../../../../supabase/types/database.types'
 

@@ -18,6 +18,19 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         output: {
+          manualChunks: (id) => {
+            if (!id.includes('node_modules')) return undefined
+
+            if (id.includes('react-router')) return 'vendor-router'
+            if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react'
+            if (id.includes('@supabase/supabase-js')) return 'vendor-supabase'
+            if (id.includes('firebase')) return 'vendor-firebase'
+            if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts'
+            if (id.includes('framer-motion')) return 'vendor-motion'
+            if (id.includes('lucide-react')) return 'vendor-icons'
+
+            return 'vendor-misc'
+          },
           // Ensure service worker is copied to root
           assetFileNames: (assetInfo) => {
             if (assetInfo.name === 'firebase-messaging-sw.js') {

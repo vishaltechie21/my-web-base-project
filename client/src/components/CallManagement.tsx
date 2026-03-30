@@ -24,14 +24,11 @@ import {
 } from '../utils/zohoFilters';
 import TaskWidget from './TaskWidget';
 import { MetricCard } from './ui/MetricCard';
-import { SectionCard } from './ui/SectionCard';
 import {
   Phone,
   PhoneOff,
-  Search,
   Filter,
   List,
-  Building2,
   Headset,
   PlayCircle,
   PauseCircle,
@@ -48,8 +45,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   VolumeX,
-  Star,
-  MoreHorizontal
+  Star
 } from 'lucide-react';
 import { NavbarSearch } from './ui/NavbarSearch';
 import { NavbarFilterButton } from './ui/NavbarFilterButton';

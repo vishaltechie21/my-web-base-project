@@ -16,9 +16,7 @@ import {
   ClipboardList,
   User,
   AtSign,
-  ArrowRight,
-  CheckCircle2,
-  AlertCircle
+  ArrowRight
 } from 'lucide-react'
 
 interface TaskWidgetProps {

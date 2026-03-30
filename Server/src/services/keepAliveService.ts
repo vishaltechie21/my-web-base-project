@@ -1,5 +1,12 @@
 import axios from 'axios';
 
+const VERBOSE_SERVER_LOGS = process.env.VERBOSE_SERVER_LOGS === 'true';
+const debugLog = (...args: unknown[]): void => {
+  if (VERBOSE_SERVER_LOGS) {
+    console.log(...args);
+  }
+};
+
 export class KeepAliveService {
   private static readonly RENDER_URL = process.env.RENDER_URL || 'https://maxpine-crm-es6v.onrender.com';
   private static readonly KEEP_ALIVE_INTERVAL = 14 * 60 * 1000; // 14 minutes (less than 15min timeout)
@@ -10,19 +17,21 @@ export class KeepAliveService {
    */
   static start(): void {
     if (this.intervalId) {
-      console.log('🔄 Keep-alive service already running');
+      debugLog('🔄 Keep-alive service already running');
       return;
     }
 
-    console.log('🚀 Starting keep-alive service for Render...');
-    console.log(`📍 Target URL: ${this.RENDER_URL}`);
-    console.log(`⏰ Interval: ${this.KEEP_ALIVE_INTERVAL / 1000} seconds`);
+    debugLog('🚀 Starting keep-alive service for Render...');
+    debugLog(`📍 Target URL: ${this.RENDER_URL}`);
+    debugLog(`⏰ Interval: ${this.KEEP_ALIVE_INTERVAL / 1000} seconds`);
 
     this.intervalId = setInterval(async () => {
       try {
         await this.pingServer();
       } catch (error) {
-        console.error('❌ Keep-alive ping failed:', error);
+        if (VERBOSE_SERVER_LOGS) {
+          console.error('❌ Keep-alive ping failed:', error);
+        }
       }
     }, this.KEEP_ALIVE_INTERVAL);
 
@@ -39,7 +48,7 @@ export class KeepAliveService {
     if (this.intervalId) {
       clearInterval(this.intervalId);
       this.intervalId = null;
-      console.log('🛑 Keep-alive service stopped');
+      debugLog('🛑 Keep-alive service stopped');
     }
   }
 
@@ -52,14 +61,16 @@ export class KeepAliveService {
         timeout: 10000 // 10 second timeout
       });
 
-      console.log('✅ Keep-alive ping successful:', response.status);
+      debugLog('✅ Keep-alive ping successful:', response.status);
     } catch (error: unknown) {
       if ((error as { code?: string }).code === 'ECONNREFUSED' || (error as { code?: string }).code === 'ETIMEDOUT') {
-        console.log('⏳ Server might be starting up, will retry next interval');
+        debugLog('⏳ Server might be starting up, will retry next interval');
       } else if ((error as { response?: { status?: number } }).response?.status === 502) {
-        console.log('⏳ Service starting up (502), will retry next interval');
+        debugLog('⏳ Service starting up (502), will retry next interval');
       } else {
-        console.error('❌ Keep-alive ping error:', (error as { message?: string }).message);
+        if (VERBOSE_SERVER_LOGS) {
+          console.error('❌ Keep-alive ping error:', (error as { message?: string }).message);
+        }
       }
     }
   }
@@ -72,7 +83,9 @@ export class KeepAliveService {
       await this.pingServer();
       return true;
     } catch (error) {
-      console.error('❌ Manual ping failed:', error);
+      if (VERBOSE_SERVER_LOGS) {
+        console.error('❌ Manual ping failed:', error);
+      }
       return false;
     }
   }

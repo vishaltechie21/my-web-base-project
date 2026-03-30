@@ -3,20 +3,12 @@ import { useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { hasPermissionSync } from '../../utils/permissions'
 import {
-  LayoutDashboard,
-  Users,
-  Clock,
-  Calendar,
   Banknote,
   Trophy,
   Settings,
   ChevronDown,
   ChevronRight,
-  UserCheck,
-  Building2,
   CalendarCheck,
-  CalendarX,
-  CreditCard,
   FileText,
   ShieldCheck,
   UserPlus,
@@ -26,14 +18,12 @@ import {
   Edit,
   CalendarDays,
   FolderOpen,
-  FileDigit,
   MessageSquare,
   UserMinus,
   Fingerprint,
   RotateCcw,
   Contact,
-  Megaphone,
-  Briefcase
+  Megaphone
 } from 'lucide-react'
 
 type DisabledAttemptHandler = () => void

@@ -3,10 +3,12 @@ import dotenv from 'dotenv';
 import { AI_PROMPTS } from '../config/ai/prompts.js';
 import { crmDataService } from './crmDataService.js';
 
-dotenv.config();
+dotenv.config({ quiet: true });
+
+const VERBOSE_SERVER_LOGS = process.env.VERBOSE_SERVER_LOGS === 'true';
 
 const apiKey = process.env.OPEN_AI_API_KEY;
-if (!apiKey) {
+if (!apiKey && VERBOSE_SERVER_LOGS) {
   console.warn('⚠️ OPEN_AI_API_KEY not found. AI calling will not work.');
 }
 

@@ -3,17 +3,15 @@ import { existsSync } from "fs";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 
+const VERBOSE_SERVER_LOGS = process.env.VERBOSE_SERVER_LOGS === 'true';
+
 // This file must be imported first to ensure env vars are loaded
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-console.log('🔌 initializing env from:', __dirname);
-
 // Determine which env file to use
 const isProduction = process.env.NODE_ENV === 'production';
 const envFile = isProduction ? '.env.production' : '.env';
-
-console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}, searching for: ${envFile}`);
 
 // Try Server/.env first, then repo root (Docker / single-file setups)
 const possiblePaths = [
@@ -39,16 +37,20 @@ let envPath: string | null = null;
 for (const path of possiblePaths) {
     if (existsSync(path)) {
         envPath = path;
-        console.log(`✅ Found environment file at: ${envPath}`);
+                if (VERBOSE_SERVER_LOGS) {
+                    console.log(`✅ Found environment file at: ${envPath}`);
+                }
         break;
     }
 }
 
 if (envPath) {
-    dotenv.config({ path: envPath });
+        dotenv.config({ path: envPath, quiet: true });
 } else {
-    console.log(`⚠️ No ${envFile} file found, using process.env`);
-    dotenv.config();
+        if (VERBOSE_SERVER_LOGS) {
+            console.log(`⚠️ No ${envFile} file found, using process.env`);
+        }
+        dotenv.config({ quiet: true });
 }
 
 export const ENV_LOADED = true;

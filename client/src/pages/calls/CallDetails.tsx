@@ -23,10 +23,8 @@ import {
   IdCard,
   Mic,
   User,
-  Info,
   PhoneForwarded,
-  HelpCircle,
-  Loader2
+  HelpCircle
 } from 'lucide-react';
 
 interface CallDetails {

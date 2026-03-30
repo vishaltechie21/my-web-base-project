@@ -9,8 +9,6 @@ import { useNavigationGuard } from '../hooks/useNavigationGuard';
 import {
   Bell,
   BellOff,
-  Search,
-  CheckCircle2,
   AlertTriangle,
   AlertCircle,
   Clock,
@@ -18,8 +16,7 @@ import {
   X,
   CheckCheck,
   Info,
-  Circle,
-  Loader2
+  Circle
 } from 'lucide-react';
 
 interface NotificationCentreProps {

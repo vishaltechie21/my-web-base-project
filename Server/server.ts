@@ -1,14 +1,5 @@
 import './src/config/env.js';
 
-// Temporary check for CallerDesk environment variables
-console.log("🔍 CallerDesk Environment Variables Check:");
-console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
-console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
-console.log("Env mode:", process.env.NODE_ENV || "development");
-
 import express from 'express';
 import cors from 'cors';
 import http from 'http';
@@ -42,6 +33,13 @@ import biometricRoutes from './src/routes/biometric.js';
 import aiCallingRoutes from './src/routes/aiCalling.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
 
+const VERBOSE_SERVER_LOGS = process.env.VERBOSE_SERVER_LOGS === 'true';
+const debugLog = (...args: unknown[]): void => {
+  if (VERBOSE_SERVER_LOGS) {
+    console.log(...args);
+  }
+};
+
 
 
 const app = express();
@@ -66,7 +64,7 @@ app.use(cors());
 
 // Global logger to track incoming requests
 app.use((req, res, next) => {
-    console.log(`[Server] Incoming ${req.method} request to: ${req.url}`);
+  debugLog(`[Server] Incoming ${req.method} request to: ${req.url}`);
     next();
 });
 
@@ -81,15 +79,15 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Debug middleware for CallerDesk webhook (only log for specific route)
 app.use('/callerdesk/webhook', (req, res, next) => {
-  console.log('🔍 [Server] CallerDesk webhook request received');
-  console.log('🔍 [Server] Method:', req.method);
-  console.log('🔍 [Server] URL:', req.url);
-  console.log('🔍 [Server] Content-Type:', req.headers['content-type']);
+  debugLog('🔍 [Server] CallerDesk webhook request received');
+  debugLog('🔍 [Server] Method:', req.method);
+  debugLog('🔍 [Server] URL:', req.url);
+  debugLog('🔍 [Server] Content-Type:', req.headers['content-type']);
   // Log body availability
   if (req.body && Object.keys(req.body).length > 0) {
-    console.log('🔍 [Server] Body parsed successfully:', JSON.stringify(req.body).substring(0, 500));
+    debugLog('🔍 [Server] Body parsed successfully:', JSON.stringify(req.body).substring(0, 500));
   } else {
-    console.log('🔍 [Server] Body is empty or not parsed. Check Content-Type header.');
+    debugLog('🔍 [Server] Body is empty or not parsed. Check Content-Type header.');
   }
   next();
 });
@@ -97,8 +95,8 @@ app.use('/callerdesk/webhook', (req, res, next) => {
 // Debug middleware for all webhook requests
 app.use((req, res, next) => {
   if (req.path.includes('webhook')) {
-    console.log(`🌐 [Incoming Request] ${req.method} ${req.path}`);
-    console.log('🔍 Headers:', JSON.stringify({
+    debugLog(`🌐 [Incoming Request] ${req.method} ${req.path}`);
+    debugLog('🔍 Headers:', JSON.stringify({
       'user-agent': req.headers['user-agent'],
       'x-hub-signature-256': req.headers['x-hub-signature-256'] ? 'Present' : 'Missing',
       'host': req.headers['host']
@@ -167,7 +165,7 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
       req.body = {};
     }
 
-    console.log(`📞 [Server] CallerDesk Webhook: ${req.body.CallSid || req.body.call_id || 'no-id'} (${req.body.Status || req.body.status || 'no-status'})`);
+    debugLog(`📞 [Server] CallerDesk Webhook: ${req.body.CallSid || req.body.call_id || 'no-id'} (${req.body.Status || req.body.status || 'no-status'})`);
 
     // 1. Resolve Organization ID
     // Check if token matches integration_key in config table OR organization_token in users table
@@ -196,7 +194,7 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 
       if (userOrg) {
         organizationId = userOrg.id;
-        console.log('✅ [Server] Matched Organization via Organization/CallerDesk Token');
+        debugLog('✅ [Server] Matched Organization via Organization/CallerDesk Token');
       }
     }
 
@@ -210,7 +208,7 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
     let payload = req.body;
 
     if (payload.CallSid || payload.SourceNumber) {
-      console.log('🔄 [Server] Detected Custom/Legacy Payload format. Normalizing...');
+      debugLog('🔄 [Server] Detected Custom/Legacy Payload format. Normalizing...');
 
       const cleanTime = (t: string | undefined) => {
         if (!t) return null;
@@ -290,7 +288,7 @@ app.use('/', biometricRoutes);
 app.use('/api/ai-calling', aiCallingRoutes);
 
 const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
-console.log('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
+debugLog('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
 
 // Meta Configuration Routes
 app.post('/api/meta/set-organization', async (req, res) => {
@@ -641,22 +639,17 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
 });
 
 // Start server
-server.listen(SERVER_CONFIG.PORT, () => {
-  // Get production URL from environment or use default
-  const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://crm.maxpinetechnology.com';
-  const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
+server.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Port ${SERVER_CONFIG.PORT} is already in use. Stop the existing process or change PORT.`);
+    process.exit(1);
+  }
 
-  console.log(`🚀 RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
-  console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
-  console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
-  console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
-  console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
-  console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
-  console.log(`🌐 Production Webhook URL: ${PRODUCTION_URL}/callerdesk/webhook/${INTEGRATION_KEY}`);
-  console.log(`🌐 Production Webhook URL (Integration Key): ${PRODUCTION_URL}/webhooks/callerdesk/${INTEGRATION_KEY}`);
-  console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
-  console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
-  console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  console.error('Server error:', error);
+});
+
+server.listen(SERVER_CONFIG.PORT, () => {
+  console.log(`Maxpine CRM Backend listening on port ${SERVER_CONFIG.PORT}`);
 
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);
@@ -711,10 +704,10 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
       if (config) {
         await facebookLeads.setOrganization(config.organization_id);
         const status = facebookLeads.getStatus();
-        console.log(`Meta configuration loaded: ${(status.forms as unknown[]).length} active forms for org ${config.organization_id}`);
+        debugLog(`Meta configuration loaded: ${(status.forms as unknown[]).length} active forms for org ${config.organization_id}`);
       }
     } else {
-      console.log('ℹ️  No Meta webhook configurations found in database');
+      debugLog('ℹ️  No Meta webhook configurations found in database');
     }
   } catch (error) {
     // Only log if it's not a connection error (those are handled in the service)
@@ -726,7 +719,7 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
 
 // Socket.IO connection handling
 io.on('connection', async (socket: Socket) => {
-  console.log(`Client connected: ${socket.id} (Total: ${io.engine.clientsCount})`);
+  debugLog(`Client connected: ${socket.id} (Total: ${io.engine.clientsCount})`);
 
   // Try to load Meta configuration from database (only if not already loaded)
   // Skip loading on every connection to avoid repeated errors
@@ -839,32 +832,31 @@ io.on('connection', async (socket: Socket) => {
   });
 
   socket.on('disconnect', (reason: string) => {
-    console.log(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
+    debugLog(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
   });
 });
 
 // Handle Socket.IO connection errors
 io.on('connection_error', (err: Error) => {
-  console.log('❌ Socket.IO Connection Error:', err.message);
-  console.log('🔍 Error details:', err);
+  console.error('Socket.IO connection error:', err.message);
 });
 
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
-  console.log('🛑 SIGTERM received, shutting down gracefully...');
+  debugLog('🛑 SIGTERM received, shutting down gracefully...');
   KeepAliveService.stop();
   server.close(() => {
-    console.log('✅ Server closed');
+    debugLog('✅ Server closed');
     process.exit(0);
   });
 });
 
 process.on('SIGINT', () => {
-  console.log('🛑 SIGINT received, shutting down gracefully...');
+  debugLog('🛑 SIGINT received, shutting down gracefully...');
   KeepAliveService.stop();
   server.close(() => {
-    console.log('✅ Server closed');
+    debugLog('✅ Server closed');
     process.exit(0);
   });
 });

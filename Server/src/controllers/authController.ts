@@ -95,7 +95,7 @@ export class AuthController {
    */
   static async me(req: Request, res: Response): Promise<void> {
     try {
-      const userId = (req as any).userId;
+      const userId = (req as Request & { userId?: string }).userId;
       
       if (!userId) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -117,7 +117,7 @@ export class AuthController {
         success: true,
         user
       });
-    } catch (error) {
+    } catch (_error) {
       res.status(500).json({ success: false, error: 'Internal server error' });
     }
   }

@@ -14,8 +14,6 @@ import { NavbarSearch } from '../../components/ui/NavbarSearch'
 import { NavbarFilterButton } from '../../components/ui/NavbarFilterButton'
 import {
   Users,
-  Search,
-  Filter,
   Briefcase,
   User,
   ShieldCheck,
