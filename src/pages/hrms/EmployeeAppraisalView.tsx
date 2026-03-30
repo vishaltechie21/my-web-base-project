@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import axios, { type AxiosError } from 'axios';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { toast } from 'sonner';
@@ -131,7 +131,7 @@ export default function EmployeeAppraisalView() {
       }
     } catch (_err) {
       console.error('Submission error:', _err);
-      const axiosError = _err as axios.AxiosError<{ error?: string }>;
+      const axiosError = _err as AxiosError<{ error?: string }>;
       toast.error(axiosError.response?.data?.error || axiosError.message || 'Failed to submit appraisal');
     } finally {
       setSubmitting(false);
