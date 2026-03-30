@@ -59,7 +59,7 @@ export default function EditEmployeeModal({
         if (name === 'name') {
             sanitizedValue = sanitizeAlphabeticInput(value)
         } else if (name === 'email') {
-            sanitizedValue = sanitizeEmailInput(value)
+            return
         } else if (name === 'phone') {
             sanitizedValue = value.replace(/[^\d+]/g, '').slice(0, MAX_PHONE_LENGTH)
         } else if (name === 'pincode') {
@@ -175,6 +175,7 @@ export default function EditEmployeeModal({
             // Sanitize payload to handle empty dates
             const payload = {
                 ...formData,
+                email: employee.email,
                 profile_type: formData.designation,
                 date_of_birth: formData.date_of_birth || null,
                 date_of_joining: formData.date_of_joining || null,
@@ -253,6 +254,7 @@ export default function EditEmployeeModal({
                                     error={errors.email}
                                     required
                                     maxLength={MAX_EMAIL_LENGTH}
+                                    disabled
                                 />
                                 <InputField
                                     label="Phone"
