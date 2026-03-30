@@ -3053,6 +3053,7 @@ export type Database = {
           },
         ]
       }
+
       properties: {
         Row: {
           admin_boost: number | null

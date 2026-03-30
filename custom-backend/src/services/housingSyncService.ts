@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import axios from 'axios';
 import { supabase } from '../config/database.js';
 import type { Server as SocketIOServer } from 'socket.io';
-
+import { notifyNewLeadToOrganization } from './notificationService.js';
 /**
  * Housing.com Lead Sync Service
  * 
@@ -599,6 +599,25 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             }
 
             console.log(`   ✅ SUCCESS - Lead inserted: ${data.id}`);
+            
+            // Notify stakeholders about the new lead from Housing.com
+            try {
+                await notifyNewLeadToOrganization({
+                    leadId: data.id,
+                    leadName: data.full_name || 'New Lead',
+                    leadSource: 'Housing.com',
+                    organizationId: organizationId,
+                    leadEmail: data.email,
+                    leadPhone: data.phone,
+                    leadCity: data.city,
+                    leadLocality: data.location,
+                    project: data.company,
+                    createdByUserName: 'Housing.com System'
+                });
+                console.log('   🔔 Notification sent for Housing.com lead');
+            } catch (notifyError) {
+                console.error('   ❌ Failed to send notification for Housing.com lead:', notifyError);
+            }
 
             // Create timeline event for lead creation and assignment
             try {

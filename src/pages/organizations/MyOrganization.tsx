@@ -18,6 +18,7 @@ import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 
 type Lead = Database['public']['Tables']['leads']['Row']
+import TaskWidget from '../../components/TaskWidget'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -1751,6 +1752,12 @@ export default function MyOrganization() {
                                   </p>
                                 ) : null;
                               })()}
+                              {agent.department && (
+                                <p className="text-xs text-neutral-400 truncate" title={`Department: ${agent.department}`}>
+                                  <i className="fas fa-building mr-1"></i>
+                                  {agent.department}
+                                </p>
+                              )}
                             </div>
                           </div>
                           <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
@@ -1989,6 +1996,7 @@ export default function MyOrganization() {
           {/* Zoho Filter Panel */}
         </div>
       </div>
+      <TaskWidget user={profile ?? null} />
     </div>
   )
 }

@@ -442,7 +442,7 @@ export default function ManageDocuments() {
     }
 
     return (
-        <div className="flex min-h-screen overflow-hidden">
+        <div className="flex min-h-full">
             {/* Filter Sidebar */}
             {showFilters && (
                 <div
@@ -467,7 +467,7 @@ export default function ManageDocuments() {
 
 
             {/* Main Content */}
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1">
                 <div className="mx-auto w-full max-w-7xl p-6">
                     {/* Header */}
                     <div className="mb-8">

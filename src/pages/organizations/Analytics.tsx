@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AdminAnalyticsService, type AdminAnalyticsOverview, type CityActivity, type TopProperty, type PopularAmenity } from '../../services/adminAnalyticsService'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts'
 
@@ -11,7 +12,7 @@ export default function OrganizationAnalytics() {
   const [amenities, setAmenities] = useState<PopularAmenity[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedProperty, setSelectedProperty] = useState<TopProperty | null>(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     let isMounted = true
@@ -45,6 +46,7 @@ export default function OrganizationAnalytics() {
     load()
     return () => { isMounted = false }
   }, [])
+
 
   if (loading) {
     return (
@@ -98,42 +100,49 @@ export default function OrganizationAnalytics() {
           value={overview?.totalUsers || 0} 
           icon="fas fa-users" 
           color="bg-primary"
+          metricType="users"
         />
         <MetricCard 
           title="Total Sellers" 
           value={overview?.totalSellers || 0} 
           icon="fas fa-user-tie" 
           color="bg-success"
+          metricType="sellers"
         />
         <MetricCard 
           title="Total Properties" 
           value={overview?.totalProperties || 0} 
           icon="fas fa-building" 
           color="bg-warning"
+          metricType="properties"
         />
         <MetricCard 
           title="Active Listings" 
           value={overview?.totalActiveListings || 0} 
           icon="fas fa-check-circle" 
           color="bg-info"
+          metricType="active"
         />
         <MetricCard 
           title="Total Views" 
           value={overview?.totalViews || 0} 
           icon="fas fa-eye" 
           color="bg-primary"
+          metricType="views"
         />
         <MetricCard 
           title="Total Saves" 
           value={overview?.totalSaves || 0} 
           icon="fas fa-heart" 
           color="bg-error"
+          metricType="saves"
         />
         <MetricCard 
           title="Contact Requests" 
           value={overview?.totalContactRequests || 0} 
           icon="fas fa-envelope-open-text" 
           color="bg-success"
+          metricType="contacts"
         />
       </div>
 
@@ -234,7 +243,7 @@ export default function OrganizationAnalytics() {
                   <tr 
                     key={prop.id} 
                     className="border-b border-neutral-200 hover:bg-neutral-50 transition-colors cursor-pointer"
-                    onClick={() => setSelectedProperty(prop)}
+                    onClick={() => navigate(`/organization/analytics/property/${prop.id}`)}
                   >
                     <td className="py-3 px-4 font-medium text-neutral-900">{prop.title}</td>
                     <td className="py-3 px-4 text-neutral-600">{prop.location}</td>
@@ -252,155 +261,30 @@ export default function OrganizationAnalytics() {
         </div>
       </div>
 
-      {/* Property Details Modal */}
-      {selectedProperty && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-sm">
-          <div className="bg-background-secondary w-full max-w-2xl rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in duration-200">
-            {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/50">
-              <h3 className="text-xl font-bold text-neutral-900">Property Details</h3>
-              <button 
-                onClick={() => setSelectedProperty(null)}
-                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-neutral-200 transition-colors"
-                title="Close"
-              >
-                <i className="fas fa-times text-neutral-500" />
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="p-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="col-span-full">
-                  <h4 className="text-2xl font-bold text-primary mb-1">{selectedProperty.title}</h4>
-                  <p className="text-neutral-500 flex items-center">
-                    <i className="fas fa-map-marker-alt mr-2" />
-                    {selectedProperty.location}
-                  </p>
-                </div>
-
-                {selectedProperty.images && selectedProperty.images.length > 0 && (
-                  <div className="col-span-full mb-2">
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-3">Property Images</p>
-                    <div className="flex overflow-x-auto gap-4 pb-2 custom-scrollbar">
-                      {selectedProperty.images.map((image, idx) => (
-                        <div key={idx} className="flex-none rounded-lg overflow-hidden border border-neutral-200 shadow-sm w-48 h-32 relative group">
-                          <img 
-                            src={image} 
-                            alt={`${selectedProperty.title} - Image ${idx + 1}`} 
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = 'https://via.placeholder.com/400x300?text=No+Image';
-                            }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="space-y-4">
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Price</p>
-                    <p className="text-2xl font-bold text-neutral-900">₹{selectedProperty.price.toLocaleString()}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Category</p>
-                    <p className="text-neutral-800 font-medium capitalize">{selectedProperty.property_category || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Listing Type</p>
-                    <p className="text-neutral-800 font-medium capitalize">{selectedProperty.listing_type || 'N/A'}</p>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="flex gap-4">
-                    <div>
-                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Bedrooms</p>
-                      <p className="text-neutral-800 font-medium">
-                        <i className="fas fa-bed mr-2 text-neutral-400" />
-                        {selectedProperty.bedrooms || 0}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Bathrooms</p>
-                      <p className="text-neutral-800 font-medium">
-                        <i className="fas fa-bath mr-2 text-neutral-400" />
-                        {selectedProperty.bathrooms || 0}
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Size (Sq.Ft)</p>
-                    <p className="text-neutral-800 font-medium">
-                      <i className="fas fa-ruler-combined mr-2 text-neutral-400" />
-                      {selectedProperty.size_sqft?.toLocaleString() || 'N/A'}
-                    </p>
-                  </div>
-                  <div className="flex gap-4">
-                    <div>
-                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Views</p>
-                      <p className="text-primary font-bold">
-                        <i className="fas fa-eye mr-2 text-primary/40" />
-                        {selectedProperty.views.toLocaleString()}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">System Score</p>
-                      <p className="text-warning-dark font-bold">
-                        <i className="fas fa-star mr-2 text-warning" />
-                        {selectedProperty.popularity_score || 0}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="col-span-full pt-4 border-t border-neutral-100">
-                  <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">Description</p>
-                  {selectedProperty.description ? (
-                    <p className="text-neutral-600 leading-relaxed text-sm">
-                      {selectedProperty.description}
-                    </p>
-                  ) : (
-                    <p className="text-neutral-400 italic text-sm">No description available for this property.</p>
-                  )}
-                </div>
-
-                {selectedProperty.amenities && selectedProperty.amenities.length > 0 && (
-                  <div className="col-span-full pt-4">
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-3">Amenities</p>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedProperty.amenities.map((amenity, idx) => (
-                        <span key={idx} className="px-3 py-1 bg-neutral-100 text-neutral-700 text-xs font-medium rounded-full border border-neutral-200">
-                          {amenity}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-100 flex justify-end">
-              <button 
-                onClick={() => setSelectedProperty(null)}
-                className="px-6 py-2 bg-primary text-white font-bold rounded-lg hover:bg-primary-dark transition-all shadow-lg hover:shadow-primary/30"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
 
-function MetricCard({ title, value, icon, color }: { title: string, value: number, icon: string, color: string }) {
+function MetricCard({ 
+  title, 
+  value, 
+  icon, 
+  color,
+  metricType 
+}: { 
+  title: string, 
+  value: number, 
+  icon: string, 
+  color: string,
+  metricType: string
+}) {
+  const navigate = useNavigate()
+  
   return (
-    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border flex items-center hover:scale-[1.02] transition-transform duration-200 cursor-default">
+    <div 
+      onClick={() => navigate(`/organization/analytics/metric/${metricType}`)}
+      className="bg-background-secondary p-6 rounded-lg shadow-lg border flex items-center hover:scale-[1.02] transition-transform duration-200 cursor-pointer group"
+    >
       <div className={`w-14 h-14 ${color} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:rotate-6 transition-transform`}>
         <i className={`${icon} text-white text-xl`} />
       </div>

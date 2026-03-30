@@ -98,8 +98,11 @@ export class EmployeeService {
         }
       }
 
-      // Extract documents from data
-      const { documents, ...profileData } = data
+      // Extract documents from data and ignore immutable identity fields
+      const { documents, ...profileData } = data as (Partial<EmployeeProfile> & { documents?: File[] } & Record<string, unknown>)
+      if ('email' in profileData) {
+        delete (profileData as Record<string, unknown>).email
+      }
 
       // Upload documents if present
       if (documents && documents.length > 0) {

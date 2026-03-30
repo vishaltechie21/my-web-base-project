@@ -21,6 +21,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
+import TaskWidget from './TaskWidget';
 
 
 
@@ -2000,9 +2001,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               }}
             />
           )}
+      <TaskWidget user={user ?? null} />
         </div>
       </div>
-      {/* End Main Content */}
     </div>
   );
 }

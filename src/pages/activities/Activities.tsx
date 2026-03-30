@@ -156,7 +156,19 @@ export default function Activities() {
 
   // Unified back handler for task detail
   const handleBack = () => {
-    navigate(-1);
+    const historyIndex = (window.history.state as { idx?: number } | null)?.idx;
+    if (typeof historyIndex === "number" && historyIndex > 0) {
+      navigate(-1);
+      return;
+    }
+
+    // Fallback for direct-opened task detail URLs with no in-app history
+    if (leadId) {
+      navigate(`/leads/profile/${leadId}`);
+      return;
+    }
+
+    navigate(isClosedTasksPage ? "/activities/closed" : "/activities");
   };
 
   const handleBackWithGuard = async () => {

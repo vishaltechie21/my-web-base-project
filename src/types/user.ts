@@ -66,6 +66,7 @@ export interface CrmUserProfile {
   created_at: string
   updated_at: string
   employee_id?: string | null
+  salary?: number | null
 }
 
 export const AI_AGENT_TYPE = 'ai'

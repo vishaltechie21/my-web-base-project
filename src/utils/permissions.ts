@@ -250,6 +250,14 @@ export function formatRoleLabel(role: CrmUserProfile['role'] | null): string {
       return 'Manager'
     case 'agent':
       return 'Agent'
+    case 'channel_partner':
+      return 'Channel Partner'
+    case 'independent_agent':
+      return 'Independent Agent'
+    case 'hr':
+      return 'HR'
+    case 'other':
+      return 'Other'
     default:
       return 'Unknown'
   }

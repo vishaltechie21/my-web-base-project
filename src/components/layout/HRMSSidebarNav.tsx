@@ -310,7 +310,7 @@ export default function HRMSSidebarNav({
 
       {/* Performance - Permission controlled */}
       {showPerformance && (
-        <div>
+        <div className="space-y-2">
           <NavItem
             to="/hrms/performance"
             icon={<i className="fas fa-chart-line" aria-hidden></i>}
@@ -318,6 +318,15 @@ export default function HRMSSidebarNav({
             onClick={onNavigate}
             collapsed={collapsed}
           />
+          {(isAdministrator || isOrganization || isHr) && (
+            <NavItem
+              to="/hrms/appraisal"
+              icon={<i className="fas fa-award" aria-hidden></i>}
+              label="Appraisal Center"
+              onClick={onNavigate}
+              collapsed={collapsed}
+            />
+          )}
         </div>
       )}
 
@@ -549,7 +558,7 @@ export default function HRMSSidebarNav({
                 collapsed={collapsed}
               />
               <NavItem
-                to="/hrms/leaves"
+                to="/hrms/leaves?mode=control"
                 icon={<i className="fas fa-clipboard-check" aria-hidden></i>}
                 label="Leave Control"
                 onClick={onNavigate}
