@@ -32,7 +32,7 @@ export default function AppraisalDashboard() {
 
         const { data, error } = await query;
         if (error) throw error;
-        setEmployees(data || []);
+        setEmployees((data as unknown as CrmUserProfile[]) || []);
 
         // Fetch latest appraisal for each employee
         const { data: appraisalData, error: appraisalError } = await supabase
