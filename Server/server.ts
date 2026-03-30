@@ -18,6 +18,13 @@ import cors from 'cors';
 import http from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
+
+// Debug logger - use instead of console.log for consistent output
+const debugLog = (...args: unknown[]): void => {
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('[DEBUG]', ...args);
+  }
+};
 import { KeepAliveService } from './src/services/keepAliveService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import googleAdsManagementRoutes from './src/routes/googleAdsManagement.js';

@@ -216,33 +216,23 @@ export default function Leaves() {
                 const balanceTypeIds = new Set(balanceResponse.data.map((b) => b.leave_type_id))
                 const missingTypes = activeLeaveTypes.filter((lt) => !balanceTypeIds.has(lt.id))
 
-                // If there are new leave types without balances, initialize them
+                // If there are new leave types without balances, initialize them via backend API
                 if (missingTypes.length > 0 && organizationId) {
-                  // Create balances for missing leave types
-                  for (const leaveType of missingTypes) {
-                    const { data: existing } = await supabase
-                      .from('leave_balances')
-                      .select('id')
-                      .eq('user_id', targetUserId)
-                      .eq('leave_type_id', leaveType.id)
-                      .eq('year', currentYear)
-                      .maybeSingle()
-
-                    if (!existing) {
-                      await supabase.from('leave_balances').insert({
-                        user_id: targetUserId,
-                        leave_type_id: leaveType.id,
-                        year: currentYear,
-                        allocated_days: leaveType.max_days_per_year || 0,
-                        used_days: 0,
-                        carried_forward_days: 0
-                      })
-                    }
-                  }
+                  // Use the backend API to create balances for missing leave types
+                  // The backend service handles this securely (server-side supabase call)
+                  const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
+                    targetUserId,
+                    organizationId,
+                    currentYear
+                  )
 
                   // Reload balances after adding missing ones
-                  balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
-                  if (balanceResponse.success && balanceResponse.data) {
+                  if (initResponse.success) {
+                    balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
+                    if (balanceResponse.success && balanceResponse.data) {
+                      setLeaveBalances(balanceResponse.data)
+                    }
+                  } else {
                     setLeaveBalances(balanceResponse.data)
                   }
                 } else {
