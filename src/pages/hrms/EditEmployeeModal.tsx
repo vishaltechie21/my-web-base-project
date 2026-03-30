@@ -5,7 +5,6 @@ import {
     sanitizeAlphabeticInput,
     validateNameInput,
     validateEmailFormat,
-    sanitizeEmailInput,
     validateInputLength,
     MAX_PHONE_LENGTH,
     MAX_ADDRESS_LENGTH,

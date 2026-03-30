@@ -132,6 +132,8 @@ import PlanManagement from './pages/subscriptions/PlanManagement'
 import ClientSubscriptions from './pages/subscriptions/ClientSubscriptions'
 import PropertyAnalyticsDetail from './pages/organizations/PropertyAnalyticsDetail'
 import AnalyticsMetricDetail from './pages/organizations/AnalyticsMetricDetail'
+import AppraisalDashboard from './pages/hrms/AppraisalDashboard'
+import EmployeeAppraisalView from './pages/hrms/EmployeeAppraisalView'
 import PerformanceDashboard from './pages/performance/PerformanceDashboard'
 import CommunicationsTest from './pages/tools/CommunicationsTest'
 import { useProfile } from './hooks/useProfile'
@@ -794,6 +796,20 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent', 'other']}>
                                 <Tasks />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/appraisal" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <AppraisalDashboard />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/appraisal/:id" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <EmployeeAppraisalView />
                               </RoleGuard>
                             </FeatureGuard>
                           } />

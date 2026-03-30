@@ -19,7 +19,7 @@ export default function ProfileSettings() {
   const [profileImage, setProfileImage] = useState<string | null>(null)
   const [profileImageError, setProfileImageError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
-  const [emailError, setEmailError] = useState<string | null>(null)
+  const [emailError] = useState<string | null>(null)
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null)
   const [initialProfileData, setInitialProfileData] = useState<{

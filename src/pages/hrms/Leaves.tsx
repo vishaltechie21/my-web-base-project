@@ -1140,13 +1140,13 @@ function LeaveCalendarTab({
   const [selectedHoliday, setSelectedHoliday] = useState<Holiday | null>(null)
   const [showHolidayForm, setShowHolidayForm] = useState(false)
 
-  const fixedHolidayDefinitions = [
-    { name: 'Republic Day', month: 1, day: 26 },
-    { name: 'Independence Day', month: 8, day: 15 },
-    { name: 'Gandhi Jayanti', month: 10, day: 2 }
-  ]
+  const buildFixedHolidaysForYear = useCallback((year: number, organizationId: string): Holiday[] => {
+    const fixedHolidayDefinitions = [
+      { name: 'Republic Day', month: 1, day: 26 },
+      { name: 'Independence Day', month: 8, day: 15 },
+      { name: 'Gandhi Jayanti', month: 10, day: 2 }
+    ]
 
-  const buildFixedHolidaysForYear = (year: number, organizationId: string): Holiday[] => {
     return fixedHolidayDefinitions.map((holiday) => {
       const month = String(holiday.month).padStart(2, '0')
       const day = String(holiday.day).padStart(2, '0')
@@ -1164,7 +1164,7 @@ function LeaveCalendarTab({
         updated_at: new Date().toISOString()
       }
     })
-  }
+  }, [])
 
   // Sync internal selection with global selection
   useEffect(() => {
@@ -1210,7 +1210,7 @@ function LeaveCalendarTab({
     }
 
     loadHolidays()
-  }, [profile, currentDate])
+  }, [profile, currentDate, buildFixedHolidaysForYear])
 
   // Filter leave requests based on filters
   const filteredLeaves = useMemo(() => {
