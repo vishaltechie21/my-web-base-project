@@ -208,7 +208,7 @@ export class HrService {
       .from('users')
       .select('id, name, role, organization_id')
       .eq('id', employeeId)
-      .in('role', ['manager', 'agent'])
+      .in('role', ['manager', 'agent', 'other'])
       .single();
 
     if (error || !data) {
@@ -276,7 +276,7 @@ export class HrService {
       .from('users')
       .select('id, name, email, role, status, organization_id, hr_manager_id, created_at, updated_at, department, designation')
       .eq('hr_manager_id', hrId)
-      .in('role', ['manager', 'agent'])
+      .in('role', ['manager', 'agent', 'other'])
       .order('name', { ascending: true });
 
     if (error) {
@@ -291,7 +291,7 @@ export class HrService {
       .from('users')
       .select('id')
       .eq('hr_manager_id', hrId)
-      .in('role', ['manager', 'agent']);
+      .in('role', ['manager', 'agent', 'other']);
 
     if (error) {
       throw new Error(error.message || 'Failed to resolve HR employees');

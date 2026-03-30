@@ -31,11 +31,11 @@ export class LeavePolicyService {
    */
   async createLeaveType(organizationId: string, data: CreateLeaveTypeData): Promise<StandardResponse<LeaveType>> {
     try {
-      // Check permissions - only Organization admins can create leave policies
-      if (this.user.role !== 'organization' && this.user.role !== 'administrator') {
+      // Check permissions - Organization/Admin/HR can create leave policies
+      if (this.user.role !== 'organization' && this.user.role !== 'administrator' && this.user.role !== 'hr') {
         return {
           success: false,
-          message: 'You do not have permission to create leave types. Only Organization admins can manage leave policies.'
+          message: 'You do not have permission to create leave types. Only Organization/Admin/HR can manage leave policies.'
         }
       }
 
@@ -165,7 +165,7 @@ export class LeavePolicyService {
   async updateLeaveType(leaveTypeId: string, data: UpdateLeaveTypeData): Promise<StandardResponse<LeaveType>> {
     try {
       // Check permissions
-      if (this.user.role !== 'organization' && this.user.role !== 'administrator') {
+      if (this.user.role !== 'organization' && this.user.role !== 'administrator' && this.user.role !== 'hr') {
         return {
           success: false,
           message: 'You do not have permission to update leave types'

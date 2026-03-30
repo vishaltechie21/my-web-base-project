@@ -549,7 +549,7 @@ export default function HRMSSidebarNav({
                 collapsed={collapsed}
               />
               <NavItem
-                to="/hrms/leaves"
+                to="/hrms/leaves?mode=control"
                 icon={<i className="fas fa-clipboard-check" aria-hidden></i>}
                 label="Leave Control"
                 onClick={onNavigate}
