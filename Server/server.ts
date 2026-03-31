@@ -1,13 +1,4 @@
 import './src/config/env.js';
- 
- // Debug logging utility
- const debugLog = (...args: any[]) => {
-   if (process.env.DEBUG === 'true' || process.env.NODE_ENV !== 'production') {
-     console.log(...args);
-   }
- };
-
-
 import express from 'express';
 import cors from 'cors';
 import http from 'http';
