@@ -55,7 +55,7 @@ export default function OrganizationDetails() {
   const [selectedManagerForEdit, setSelectedManagerForEdit] = useState<CrmUserProfile | null>(null)
   const [selectedAgentForEdit, setSelectedAgentForEdit] = useState<CrmUserProfile | null>(null)
   const [leads, setLeads] = useState<Lead[]>([])
-  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>()
+  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
   const [showReassignManagerModal, setShowReassignManagerModal] = useState(false)
   const [managerToDelete, setManagerToDelete] = useState<CrmUserProfile | null>(null)
   const [agentsToReassign, setAgentsToReassign] = useState<CrmUserProfile[]>([])
@@ -71,6 +71,11 @@ export default function OrganizationDetails() {
   const [showStatusModal, setShowStatusModal] = useState(false)
 
   const fetchOrganizationDetails = useCallback(async () => {
+    if (!id) {
+      setError('Organization id is missing')
+      return
+    }
+
     try {
       setLoading(true)
       setError(null)
@@ -172,7 +177,7 @@ export default function OrganizationDetails() {
       })
 
       const results = await Promise.all(countPromises)
-      const counts: Record<string, number> = 
+      const counts: Record<string, number> = {}
       results.forEach(result => {
         counts[result.agentId] = result.count
       })
@@ -187,7 +192,7 @@ export default function OrganizationDetails() {
     setShowAgents(false)
     setSelectedManager(null)
     setAgents([])
-    setAgentLeadCounts()
+    setAgentLeadCounts({})
   }
 
   // Create Manager - Using Backend API (secure password hashing on backend)
@@ -2231,11 +2236,11 @@ function AddManagerModal({
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [managerNameError, setManagerNameError] = useState<string | null>(null)
-  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>()
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
   const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
   const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
-  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>()
-  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>()
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
 
   const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string, originalValue?: string) => {
     setAgents(prevAgents =>

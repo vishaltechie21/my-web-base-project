@@ -1,5 +1,6 @@
 import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
+import { normalizeRole } from '../types/user'
 import type {
   EmployeeProfile,
   EmploymentType,
@@ -25,7 +26,13 @@ export class EmployeeService {
       if (!response.ok) return null
 
       const result = await response.json()
-      return result.data as CrmUserProfile | null
+      const userData = result.data as any
+      if (!userData) return null
+      
+      return {
+        ...(userData as unknown as CrmUserProfile),
+        role: normalizeRole(userData.role)
+      } as CrmUserProfile
     } catch (error) {
       console.error('Error in getEmployeeById:', error)
       return null
@@ -115,7 +122,12 @@ export class EmployeeService {
       }
 
       const result = await response.json()
-      return (result.data as CrmUserProfile[]) || []
+      const rawData = (result.data as any[]) || []
+      
+      return rawData.map(userData => ({
+        ...(userData as unknown as CrmUserProfile),
+        role: normalizeRole(userData.role)
+      })) as CrmUserProfile[]
     } catch (error) {
       console.error('Error in getEmployeesByOrganization:', error)
       throw error
@@ -141,7 +153,22 @@ export class EmployeeService {
       }
 
       const result = await response.json()
-      return result.data
+      const data = result.data as any
+      
+      return {
+        employee: data.employee ? { 
+          ...(data.employee as unknown as CrmUserProfile), 
+          role: normalizeRole(data.employee.role) 
+        } : null,
+        reportingManager: data.reportingManager ? { 
+          ...(data.reportingManager as unknown as CrmUserProfile), 
+          role: normalizeRole(data.reportingManager.role) 
+        } : null,
+        hrManager: data.hrManager ? { 
+          ...(data.hrManager as unknown as CrmUserProfile), 
+          role: normalizeRole(data.hrManager.role) 
+        } : null
+      } as any
     } catch (error) {
       console.error('Error in getEmployeeHierarchy:', error)
       throw error

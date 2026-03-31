@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
+import { normalizeRole } from '../../types/user'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../../components/Loader'
 
@@ -39,7 +40,7 @@ export default function UsersList() {
       const { data: managersAndAgents, error: usersError } = await supabase
         .from('users')
         .select('*')
-        .in('role', ['manager', 'agent'])
+        .in('role', ['manager', 'agent', 'sub_admin', 'user'])
         .order('name')
 
       if (usersError) throw usersError
@@ -77,7 +78,8 @@ export default function UsersList() {
 
       // Map users with organization names
       const usersWithOrg: UserWithOrganization[] = managersAndAgents.map((user) => ({
-        ...user,
+        ...(user as unknown as UserWithOrganization),
+        role: normalizeRole(user.role),
         organization_name: user.organization_id
           ? organizationMap[user.organization_id] || 'Unknown Organization'
           : null

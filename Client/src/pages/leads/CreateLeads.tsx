@@ -792,7 +792,7 @@ const LeadForm: React.FC = () => {
    */
   const handleFormReset = (): void => {
     setForm(defaultState);
-    setErrors();
+    setErrors({});
     setPhoneDuplicate(null);
     setEmailDuplicate(null);
     setFormSubmitted(false);
@@ -1005,7 +1005,7 @@ const LeadForm: React.FC = () => {
 
       // Success: reset form and clear errors immediately for instant feedback
       setForm(defaultState);
-      setErrors();
+      setErrors({});
       setPhoneDuplicate(null);
       setEmailDuplicate(null);
       setFormSubmitted(true); // Mark form as submitted to prevent navigation blocking

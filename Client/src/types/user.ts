@@ -1,4 +1,45 @@
-export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent' | 'channel_partner' | 'independent_agent' | 'other'
+export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent' | 'channel_partner' | 'independent_agent' | 'other' | 'user' | 'super_admin' | 'sub_admin' | 'subadmin' | 'employee' | 'hr_manager'
+
+/**
+ * Normalizes a role string from the database to the supported CrmRole union.
+ * Implements critical rules:
+ * - 'user' -> 'agent'
+ * - 'super_admin' -> 'organization'
+ * - 'sub_admin' -> 'manager'
+ */
+export function normalizeRole(role: string | null | undefined): CrmRole {
+  if (!role) return 'other'
+  
+  const lowerRole = role.toLowerCase().trim()
+  
+  switch (lowerRole) {
+    case 'administrator':
+    case 'admin':
+      return 'administrator'
+    case 'organization':
+    case 'super_admin':
+    case 'superadmin':
+      return 'organization'
+    case 'manager':
+    case 'sub_admin':
+    case 'subadmin':
+    case 'hr_manager':
+      return 'manager'
+    case 'agent':
+    case 'user':
+    case 'employee':
+      return 'agent'
+    case 'hr':
+      return 'hr'
+    case 'channel_partner':
+      return 'channel_partner'
+    case 'independent_agent':
+    case 'independent_agent':
+      return 'independent_agent'
+    default:
+      return 'other'
+  }
+}
 
 export type OrganizationPermission =
   | 'delete_managers'

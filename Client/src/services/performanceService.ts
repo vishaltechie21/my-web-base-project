@@ -1,5 +1,6 @@
 import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
+import { normalizeRole } from '../types/user'
 import type {
   KPITemplate,
   EmployeeKPI,
@@ -71,12 +72,18 @@ export class TaskPerformanceService {
 
   static async getOrganizationPerformance(period: PeriodType = 'monthly'): Promise<OrganizationKpi[]> {
     const data = await getRequest<OrganizationKpi[]>('/org', period);
-    return data;
+    return (data || []).map(kpi => ({
+      ...kpi,
+      user_role: kpi.user_role ? normalizeRole(kpi.user_role) : kpi.user_role
+    }));
   }
 
   static async getHrPerformance(period: PeriodType = 'monthly'): Promise<OrganizationKpi[]> {
     const data = await getRequest<OrganizationKpi[]>('/hr', period);
-    return data;
+    return (data || []).map(kpi => ({
+      ...kpi,
+      user_role: kpi.user_role ? normalizeRole(kpi.user_role) : kpi.user_role
+    }));
   }
 }
 
@@ -225,7 +232,11 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      return (result.data as EmployeeKPI[]) || []
+      const rawData = (result.data as any[]) || []
+      return rawData.map(kpi => ({
+        ...kpi,
+        user: kpi.user ? { ...kpi.user, role: normalizeRole(kpi.user.role) } : kpi.user
+      })) as EmployeeKPI[]
     } catch (error) {
       console.error('Error in getEmployeeKPIs:', error)
       throw error
@@ -252,7 +263,12 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      return result.data as Appraisal
+      const appraisalData = result.data as any
+      return {
+        ...appraisalData,
+        user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
+        reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
+      } as Appraisal
     } catch (error) {
       console.error('Error in createAppraisal:', error)
       throw error
@@ -279,7 +295,12 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      return result.data as Appraisal
+      const appraisalData = result.data as any
+      return {
+        ...appraisalData,
+        user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
+        reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
+      } as Appraisal
     } catch (error) {
       console.error('Error in updateAppraisal:', error)
       throw error
@@ -344,7 +365,12 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      return (result.data as Appraisal[]) || []
+      const rawData = (result.data as any[]) || []
+      return rawData.map(appraisal => ({
+        ...appraisal,
+        user: appraisal.user ? { ...appraisal.user, role: normalizeRole(appraisal.user.role) } : appraisal.user,
+        reviewer: appraisal.reviewer ? { ...appraisal.reviewer, role: normalizeRole(appraisal.reviewer.role) } : appraisal.reviewer
+      })) as Appraisal[]
     } catch (error) {
       console.error('Error in getAppraisals:', error)
       throw error

@@ -2332,7 +2332,7 @@ export default function EditProject() {
               projectTotal={formData.number_of_plots ?? project.number_of_plots ?? 0}
               existingBlocks={blocks}
               initialBlockCounts={(() => {
-                const counts: Record<string, number> = 
+                const counts: Record<string, number> = {}
                 blocks.forEach(b => {
                   const edits = blockEdits[b.id]
                   counts[b.id] = edits?.number_of_plots ?? b.number_of_plots
