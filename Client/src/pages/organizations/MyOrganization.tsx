@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
-import { AI_AGENT_TYPE, getAgentType, type CrmUserProfile } from '../../types/user'
+import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
@@ -229,7 +229,7 @@ export default function MyOrganization() {
         .eq('role', 'manager')
 
       if (managerError) throw managerError
-      setManagers(managerData || [])
+      setManagers((managerData || []).map(mapToCrmUserProfile))
 
       // Fetch all agents for this organization
       const managerIds = (managerData || []).map(m => m.id)
@@ -242,7 +242,7 @@ export default function MyOrganization() {
 
         if (agentError) throw agentError
         // Don't set agents here - agents should only be set when viewing a specific manager
-        setAllOrganizationAgents(agentData || [])
+        setAllOrganizationAgents((agentData || []).map(mapToCrmUserProfile))
       } else {
         setAgents([])
         setAllOrganizationAgents([])
@@ -309,10 +309,11 @@ export default function MyOrganization() {
         .eq('role', 'agent')
 
       if (agentError) throw agentError
-      setAgents(agentData || [])
+      const mappedAgents = (agentData || []).map(mapToCrmUserProfile)
+      setAgents(mappedAgents)
 
       // Fetch lead counts for each agent
-      await fetchAgentLeadCounts(agentData || [])
+      await fetchAgentLeadCounts(mappedAgents)
     } catch (err) {
       console.error('Error fetching agents:', err)
       setError(err instanceof Error ? err.message : 'Failed to fetch agents')
@@ -805,7 +806,7 @@ export default function MyOrganization() {
       // If manager has agents, show reassignment modal
       if (hasAgents) {
         setManagerToDelete(manager)
-        setAgentsToReassign(agentsData)
+        setAgentsToReassign((agentsData || []).map(mapToCrmUserProfile))
         setShowReassignManagerModal(true)
         return
       }
@@ -1121,7 +1122,8 @@ export default function MyOrganization() {
         const filteredAgents = (agentsData || []).filter(
           agent => agent.id !== agentToDelete?.id
         )
-        setAvailableAgentsForReassign(filteredAgents)
+        const mappedAgents = filteredAgents.map(mapToCrmUserProfile)
+        setAvailableAgentsForReassign(mappedAgents)
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -1252,7 +1254,7 @@ export default function MyOrganization() {
     setShowEditManagerModal(true)
   }
 
-  const handleUpdateManager = async (managerData: { name: string; email: string; status: string }) => {
+  const handleUpdateManager = async (managerData: { name: string; email: string; status: 'active' | 'inactive' | 'suspended' }) => {
     if (!selectedManagerForEdit) return
 
     try {
@@ -1262,7 +1264,7 @@ export default function MyOrganization() {
           name: managerData.name,
           email: managerData.email,
           status: managerData.status
-        })
+        } as any)
         .eq('id', selectedManagerForEdit.id)
 
       if (error) throw error
@@ -1296,24 +1298,24 @@ export default function MyOrganization() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: 'active' | 'inactive' | 'suspended'; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | number | null; callerdesk_extension?: string | null }) => {
     if (!selectedAgentForEdit) return
 
     try {
       const updateData: Partial<{
         name: string
         email: string
-        status: string
+        status: 'active' | 'inactive' | 'suspended'
         phone?: string
         is_available_for_calls?: boolean
         preferences?: Record<string, unknown>
-        callerdesk_member_id?: string | null
+        callerdesk_member_id?: number | null
         callerdesk_extension?: string | null
       }> = {
         name: agentData.name,
         email: agentData.email,
         status: agentData.status,
-        callerdesk_member_id: agentData.callerdesk_member_id || null,
+        callerdesk_member_id: agentData.callerdesk_member_id ? Number(agentData.callerdesk_member_id) : null,
         callerdesk_extension: agentData.callerdesk_extension || null
       };
 
@@ -1334,7 +1336,7 @@ export default function MyOrganization() {
 
       const { error } = await supabase
         .from('users')
-        .update(updateData)
+        .update(updateData as any)
         .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error
@@ -1995,7 +1997,7 @@ function EditManagerModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string; phone?: string }) => void
+  onUpdate: (data: { name: string; email: string; status: 'active' | 'inactive' | 'suspended'; phone?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: manager.name,
@@ -2083,7 +2085,7 @@ function EditManagerModal({
       await onUpdate({
         name: formData.name,
         email: formData.email,
-        status: formData.status,
+        status: formData.status as 'active' | 'inactive' | 'suspended',
         phone: formData.phone
       })
     } finally {
@@ -2263,7 +2265,7 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
+  onUpdate: (data: { name: string; email: string; status: 'active' | 'inactive' | 'suspended'; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | number | null; callerdesk_extension?: string | null }) => void
 }) {
   const isAiAgent = agent.agent_type === 'ai' || agent.profile_type === 'ai_agent'
   const existingPrefs = (agent.preferences as Record<string, unknown> | null) || null
@@ -2397,7 +2399,7 @@ function EditAgentModal({
       const updatePayload = {
         name: formData.name,
         email: formData.email,
-        status: formData.status,
+        status: formData.status as 'active' | 'inactive' | 'suspended',
         phone: formData.phone,
         is_available_for_calls: formData.is_available_for_calls,
         preferences: {
