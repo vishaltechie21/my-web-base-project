@@ -1,4 +1,5 @@
 import type { CrmUserProfile } from '../types/user'
+import { normalizeRole } from '../types/user'
 import type { Database } from '../../supabase/types/database.types'
 import { API_BASE_URL } from '../api'
 
@@ -206,7 +207,24 @@ export class DashboardService {
       method: 'GET',
       headers: buildCrmDashboardHeaders(),
     })
-    return parseJsonResponse<CrmDashboardApiPayload>(response)
+    const data = await parseJsonResponse<CrmDashboardApiPayload>(response)
+    
+    // Normalize roles in the payload
+    if (data.teamMembers) {
+      data.teamMembers = data.teamMembers.map((m: any) => ({
+        ...m,
+        role: normalizeRole(m.role)
+      })) as any
+    }
+    
+    if (data.managerTeamMembers) {
+      data.managerTeamMembers = data.managerTeamMembers.map(m => ({
+        ...m,
+        role: normalizeRole(m.role)
+      }))
+    }
+    
+    return data
   }
 
   async getSystemAnalyticsWithDateRange(

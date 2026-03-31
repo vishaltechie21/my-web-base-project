@@ -306,25 +306,12 @@ export class ProjectAgentService {
       }
 
       // Map the data to handle Supabase's array return for foreign key relationships
-      return (data || []).map((item: {
-        id: string
-        agent_id: string
-        is_active: boolean
-        users: Array<{
-          id: string
-          name: string
-          email: string
-        }> | {
-          id: string
-          name: string
-          email: string
-        }
-      }) => ({
+      return (data || []).map((item: any) => ({
         id: item.id,
         agent_id: item.agent_id,
-        is_active: item.is_active,
+        is_active: !!item.is_active,
         users: Array.isArray(item.users) ? item.users[0] : item.users
-      })).filter((item: { users: unknown }) => item.users != null) as Array<{
+      })).filter((item: any) => item.users != null) as Array<{
         id: string
         agent_id: string
         is_active: boolean

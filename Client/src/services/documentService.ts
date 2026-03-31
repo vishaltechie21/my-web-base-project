@@ -25,6 +25,9 @@ export class DocumentService {
       metadata?: Record<string, unknown>
     }
   ): Promise<HRMSDocument> {
+    if (!userId || !documentType || !file) {
+      throw new Error('User ID, Document Type, and File are required')
+    }
     try {
       // 1. Upload file to Cloudinary via backend upload service
       const cloudinaryUrl = await UploadService.uploadFile(file, 'documents')

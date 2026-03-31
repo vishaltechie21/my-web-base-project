@@ -9,6 +9,7 @@ import type {
   HRMSDocument
 } from '../types/hrms'
 import type { CrmUserProfile } from '../types/user'
+import { normalizeRole } from '../types/user'
 import type { UpcomingBirthday } from '../components/hrms/UpcomingBirthdaysWidget'
 import type { EmployeePerformanceSummary } from '../components/hrms/EmployeePerformanceWidget'
 import type { AttendanceSummaryData } from '../components/hrms/AttendanceSummaryWidget'
@@ -238,7 +239,10 @@ export class HrmsDashboardService {
   /** Manager's active agent team (full profile rows). */
   static async getManagerTeamMembers(): Promise<CrmUserProfile[]> {
     const data = await this.request<{ team: CrmUserProfile[] }>('/manager-team')
-    return data.team
+    return (data.team || []).map(member => ({
+      ...member,
+      role: normalizeRole(member.role)
+    }))
   }
 
   /** Personal workspace stats for OtherDashboard (own attendance, leaves, documents). */

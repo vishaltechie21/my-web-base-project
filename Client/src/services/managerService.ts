@@ -118,7 +118,7 @@ export class ManagerService {
     const { data: leads, error: leadsError } = await supabase
       .from('leads')
       .select('*')
-      .eq('organization_id', managerData.organization_id)
+      .eq('organization_id', managerData.organization_id || '')
       .is('assigned_to', null)
       .order('created_at', { ascending: false })
       .limit(20)
@@ -320,7 +320,7 @@ export class ManagerService {
     const { error: updateError } = await supabase
       .from('users')
       .update({
-        status: isBlocked ? 'blocked' : 'active',
+        status: (isBlocked ? 'suspended' : 'active') as any,
         updated_at: new Date().toISOString()
       })
       .eq('id', agentId)
@@ -536,7 +536,7 @@ export class ManagerService {
     leadId?: string
     metadata?: Record<string, unknown>
   }): Promise<void> {
-    const { error } = await supabase
+    const { error } = await (supabase as any)
       .from('notification')
       .insert({
         user_id: notificationData.userId || '00000000-0000-0000-0000-000000000000', // Placeholder for admin notifications

@@ -23,7 +23,7 @@ export default function CreateProject() {
     number_of_plots: 0,
     logo_url: null
   })
-  const [errors, setErrors] = useState<Partial<Record<keyof CreateProjectData, string>>>()
+  const [errors, setErrors] = useState<Partial<Record<keyof CreateProjectData, string>>>({})
   const [blocks, setBlocks] = useState<CreateBlockData[]>([])
   const [blockForm, setBlockForm] = useState<CreateBlockData>({
     name: '',
@@ -32,7 +32,7 @@ export default function CreateProject() {
     grid_cols: 0,
     plot_number_series_start: ''
   })
-  const [blockFormErrors, setBlockFormErrors] = useState<Partial<Record<keyof CreateBlockData, string>>>()
+  const [blockFormErrors, setBlockFormErrors] = useState<Partial<Record<keyof CreateBlockData, string>>>({})
   const [blockSectionError, setBlockSectionError] = useState<string | null>(null)
   const [showBlockForm, setShowBlockForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -515,7 +515,7 @@ export default function CreateProject() {
       grid_cols: 0,
       plot_number_series_start: ''
     })
-    setBlockFormErrors(undefined)
+    setBlockFormErrors({})
   }
 
   const blockFormHasChanges =
@@ -565,7 +565,7 @@ export default function CreateProject() {
       })
       setBlocks([])
       resetBlockForm()
-      setErrors(undefined)
+      setErrors({})
       setBlockSectionError(null)
       setFormSubmitted(false)
       setHasFormChanges(false)

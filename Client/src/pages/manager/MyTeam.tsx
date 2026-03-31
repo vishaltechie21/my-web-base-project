@@ -11,7 +11,7 @@ export default function MyTeam() {
     const [agents, setAgents] = useState<CrmUserProfile[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
-    const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>()
+    const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
     const navigate = useNavigate()
 
     const handleViewLeads = (agent: CrmUserProfile) => {
@@ -49,7 +49,7 @@ export default function MyTeam() {
 
                         if (!leadsError && leadsData) {
                             // Count leads per agent
-                            const counts: Record<string, number> = 
+                            const counts: Record<string, number> = {}
                             leadsData.forEach(lead => {
                                 if (lead.assigned_to) {
                                     counts[lead.assigned_to] = (counts[lead.assigned_to] || 0) + 1
@@ -139,6 +139,9 @@ export default function MyTeam() {
                         ...agent.preferences,
                         is_available_for_callerdesk
                     };
+                    const parsedCallerdeskMemberId = callerdesk_member_id
+                        ? Number.parseInt(callerdesk_member_id, 10)
+                        : null
 
                     const { error } = await supabase
                         .from('users')
@@ -147,7 +150,7 @@ export default function MyTeam() {
                             email,
                             status,
                             is_available_for_calls,
-                            callerdesk_member_id: callerdesk_member_id || null,
+                            callerdesk_member_id: Number.isNaN(parsedCallerdeskMemberId as number) ? null : parsedCallerdeskMemberId,
                             preferences
                         })
                         .eq('id', agent.id)
@@ -161,7 +164,7 @@ export default function MyTeam() {
                         email,
                         status: status as "active" | "inactive" | "suspended",
                         is_available_for_calls,
-                        callerdesk_member_id: callerdesk_member_id || null,
+                        callerdesk_member_id: Number.isNaN(parsedCallerdeskMemberId as number) ? null : parsedCallerdeskMemberId,
                         preferences
                     } : a))
 

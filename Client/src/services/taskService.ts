@@ -76,7 +76,7 @@ export class TaskService {
       }
 
       // Insert into timeline_events table
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('timeline_events')
         .insert(timelineEventData)
         .select('id')
@@ -139,24 +139,25 @@ export class TaskService {
       // Filter by task status if specified
       if (status) {
         filteredTasks = filteredTasks.filter(task =>
-          task.metadata?.task_status === status
+          (task.metadata as any)?.task_status === status
         )
       }
 
       // Filter by task type if specified
       if (taskType) {
         filteredTasks = filteredTasks.filter(task =>
-          task.metadata?.task_type === taskType
+          (task.metadata as any)?.task_type === taskType
         )
       }
 
       // Transform to TaskWithDetails
       return filteredTasks.map(task => ({
         ...task,
-        task_metadata: task.metadata as TaskMetadata,
+        visible_to_roles: (task as any).visible_to_roles || [],
+        task_metadata: task.metadata as unknown as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
         creator_role: task.agent?.role || 'unknown',
-        lead_name: task.lead?.full_name,
+        lead_name: task.lead?.full_name || undefined,
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
         assigned_agent_role: task.lead?.assigned_user?.role ?? null
@@ -236,24 +237,25 @@ export class TaskService {
       // Filter by task status if specified
       if (status) {
         filteredTasks = filteredTasks.filter(task =>
-          task.metadata?.task_status === status
+          (task.metadata as any)?.task_status === status
         )
       }
 
       // Filter by task type if specified
       if (taskType) {
         filteredTasks = filteredTasks.filter(task =>
-          task.metadata?.task_type === taskType
+          (task.metadata as any)?.task_type === taskType
         )
       }
 
       // Transform to TaskWithDetails
       return filteredTasks.map(task => ({
         ...task,
-        task_metadata: task.metadata as TaskMetadata,
+        visible_to_roles: (task as any).visible_to_roles || [],
+        task_metadata: task.metadata as unknown as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
         creator_role: task.agent?.role || 'unknown',
-        lead_name: task.lead?.full_name,
+        lead_name: task.lead?.full_name || undefined,
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
         assigned_agent_role: task.lead?.assigned_user?.role ?? null
@@ -436,7 +438,7 @@ export class TaskService {
       }
 
       // Update the timeline event
-      const { error: updateError } = await supabase
+      const { error: updateError } = await (supabase as any)
         .from('timeline_events')
         .update(updateData)
         .eq('id', taskId)
@@ -492,11 +494,11 @@ export class TaskService {
           organization_id: completionOrganizationId
         }
 
-        const { data: completionEvent, error: completionError } = await supabase
+        const { data: completionEvent, error: completionError } = await (supabase as any)
           .from('timeline_events')
           .insert(completionEventData)
           .select('id')
-          .single<{ id: string }>()
+          .single()
 
         if (completionError) {
           console.error('Error recording task completion event:', completionError)
@@ -544,7 +546,8 @@ export class TaskService {
         // Skip completion events to avoid double counting
         if (task.event_subtype === 'task_completed') return
 
-        const status = task.metadata?.task_status
+        const metadata = task.metadata as Record<string, any> | null
+        const status = metadata?.task_status
         if (status === 'open') counts.open++
         else if (status === 'closed') counts.closed++
       })

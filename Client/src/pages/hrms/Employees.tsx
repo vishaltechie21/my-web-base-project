@@ -161,7 +161,7 @@ export default function Employees() {
           // For Organization and Administrator, they see all employees
           const data = await employeeService.getEmployeesByOrganization(effectiveOrgId, {
             // Show all employee-type roles in the HRMS Employees list
-            roles: ['manager', 'agent', 'hr', 'other']
+            roles: ['manager', 'agent', 'hr', 'other', 'sub_admin', 'user', 'employee']
           })
           setEmployees(data)
           loadedForProfileOrgRef.current = currentLoadKey

@@ -342,20 +342,37 @@ export class ProjectService {
     }
   }
 
-  static async releaseUnitFromHold(plotId: string, user: CrmUserProfile, requesterName?: string): Promise<Plot> {
-    const updateData: UpdatePlotData = {
-      status: 'available',
-      hold_by: null,
-      hold_valid_till: null,
-      updated_at: new Date().toISOString()
-    }
+  /**
+   * Upload project logo
+   */
+  static async uploadProjectLogo(projectId: string, file: File, user: CrmUserProfile): Promise<string> {
+    const uploadService = new UploadService()
+    const result = await uploadService.uploadProjectLogo(projectId, file, this.getOrganizationId(user) || '')
+    
+    // Update project with logo URL
+    await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
+      method: 'PATCH',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ logo_url: result.url })
+    })
 
-    try {
-      return await this.updatePlot(plotId, updateData, user)
-    } catch (error) {
-      console.error('Error releasing unit from hold:', error)
-      throw error
-    }
+    return result.url
+  }
+
+  /**
+   * Release a unit from hold status
+   */
+  static async releaseUnitFromHold(plotId: string, user: CrmUserProfile, _requesterName?: string): Promise<Plot> {
+    return this.updatePlot(
+      plotId,
+      {
+        status: 'available',
+        hold_by: null,
+        hold_valid_till: null,
+        updated_at: new Date().toISOString()
+      },
+      user
+    )
   }
 
   static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
