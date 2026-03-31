@@ -35,7 +35,7 @@ export async function connectivityCheck(): Promise<boolean> {
   }
 
   try {
-    const { error } = await supabase.from('_introspection').select('*').limit(1)
+    const { error } = await supabase.from('users').select('id').limit(1)
     if (error) return true
     return true
   } catch {

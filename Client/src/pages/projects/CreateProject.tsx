@@ -274,7 +274,7 @@ export default function CreateProject() {
         // Immediate validation for max length
         if (sanitizedValue.length >= MAX_PROJECT_NAME_LENGTH) {
           setErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the project name (${MAX_PROJECT_NAME_LENGTH} characters)` }))
-        } else if (errors.name) {
+        } else if (errors?.name) {
           // Clear error if below limit (other validations handle on blur)
           setErrors(prev => {
             const newErrors = { ...prev }
@@ -288,7 +288,7 @@ export default function CreateProject() {
         // Immediate validation for max length
         if (sanitizedValue.length >= MAX_DESCRIPTION_LENGTH) {
           setErrors(prev => ({ ...prev, description: `You have reached the maximum character limit for the description (${MAX_DESCRIPTION_LENGTH} characters)` }))
-        } else if (errors.description) {
+        } else if (errors?.description) {
           setErrors(prev => {
             const newErrors = { ...prev }
             delete newErrors.description
@@ -301,7 +301,7 @@ export default function CreateProject() {
         // Immediate validation for max length
         if (sanitizedValue.length >= MAX_ADDRESS_LENGTH) {
           setErrors(prev => ({ ...prev, address: `You have reached the maximum character limit for the address (${MAX_ADDRESS_LENGTH} characters)` }))
-        } else if (errors.address) {
+        } else if (errors?.address) {
           setErrors(prev => {
             const newErrors = { ...prev }
             delete newErrors.address
@@ -448,13 +448,9 @@ export default function CreateProject() {
           number_of_plots: formData.number_of_plots,
           blocks: hasBlocks ? blocks : undefined
         },
-        profile
+        profile,
+        logoFile || undefined
       )
-
-      // Upload logo if there's a file
-      if (logoFile && profile) {
-        await ProjectService.uploadProjectLogo(project.id, logoFile, profile)
-      }
 
       // Save agent assignments
       if (assignedAgentIds.length > 0) {
@@ -519,7 +515,7 @@ export default function CreateProject() {
       grid_cols: 0,
       plot_number_series_start: ''
     })
-    setBlockFormErrors()
+    setBlockFormErrors(undefined)
   }
 
   const blockFormHasChanges =
@@ -569,7 +565,7 @@ export default function CreateProject() {
       })
       setBlocks([])
       resetBlockForm()
-      setErrors()
+      setErrors(undefined)
       setBlockSectionError(null)
       setFormSubmitted(false)
       setHasFormChanges(false)
@@ -590,7 +586,7 @@ export default function CreateProject() {
       // Immediate validation for max length
       if (sanitizedValue.length >= MAX_BLOCK_NAME_LENGTH) {
         setBlockFormErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the section name (${MAX_BLOCK_NAME_LENGTH} characters)` }))
-      } else if (blockFormErrors.name) {
+      } else if (blockFormErrors?.name) {
         setBlockFormErrors(prev => {
           const newErrors = { ...prev }
           delete newErrors.name
@@ -603,7 +599,7 @@ export default function CreateProject() {
       // Immediate validation for max length
       if (sanitizedValue.length >= MAX_UNIT_SERIES_LENGTH) {
         setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
-      } else if (blockFormErrors.plot_number_series_start) {
+      } else if (blockFormErrors?.plot_number_series_start) {
         setBlockFormErrors(prev => {
           const newErrors = { ...prev }
           delete newErrors.plot_number_series_start
@@ -612,7 +608,7 @@ export default function CreateProject() {
       }
     } else {
       // For other fields (numbers), clear errors on change if they exist
-      if (blockFormErrors[field]) {
+      if (blockFormErrors?.[field]) {
         setBlockFormErrors(prev => ({ ...prev, [field]: undefined }))
       }
     }
@@ -886,17 +882,17 @@ export default function CreateProject() {
                     }}
                     maxLength={MAX_PROJECT_NAME_LENGTH}
                     placeholder="e.g., Green Valley Residency"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                    aria-invalid={!!errors.name}
-                    aria-describedby={errors.name ? 'name-error' : undefined}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors?.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                    aria-invalid={!!errors?.name}
+                    aria-describedby={errors?.name ? 'name-error' : undefined}
                     required
                   />
-                  {errors.name && (
+                  {errors?.name && (
                     <p id="name-error" className="text-xs text-error mt-1" role="alert">
                       {errors.name}
                     </p>
                   )}
-                  {!errors.name && (
+                  {!errors?.name && (
                     <p className="text-xs text-neutral-500 mt-1">
                       Must contain at least one letter. Max {MAX_PROJECT_NAME_LENGTH} characters.
                     </p>
@@ -927,16 +923,16 @@ export default function CreateProject() {
                     maxLength={MAX_DESCRIPTION_LENGTH}
                     placeholder="Enter project description (optional)"
                     rows={4}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.description ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                    aria-invalid={!!errors.description}
-                    aria-describedby={errors.description ? 'description-error' : undefined}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors?.description ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                    aria-invalid={!!errors?.description}
+                    aria-describedby={errors?.description ? 'description-error' : undefined}
                   />
-                  {errors.description && (
+                  {errors?.description && (
                     <p id="description-error" className="text-xs text-error mt-1" role="alert">
-                      {errors.description}
+                      {errors?.description}
                     </p>
                   )}
-                  {!errors.description && formData.description && (
+                  {!errors?.description && formData.description && (
                     <p className="text-xs text-neutral-500 mt-1">
                       {formData.description.length}/{MAX_DESCRIPTION_LENGTH} characters
                     </p>
@@ -967,17 +963,17 @@ export default function CreateProject() {
                     maxLength={MAX_ADDRESS_LENGTH}
                     placeholder="e.g., 123 Main Street, City, State, ZIP"
                     rows={3}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.address ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                    aria-invalid={!!errors.address}
-                    aria-describedby={errors.address ? 'address-error' : undefined}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors?.address ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                    aria-invalid={!!errors?.address}
+                    aria-describedby={errors?.address ? 'address-error' : undefined}
                     required
                   />
-                  {errors.address && (
+                  {errors?.address && (
                     <p id="address-error" className="text-xs text-error mt-1" role="alert">
-                      {errors.address}
+                      {errors?.address}
                     </p>
                   )}
-                  {!errors.address && formData.address.length < MAX_ADDRESS_LENGTH && (
+                  {!errors?.address && formData.address.length < MAX_ADDRESS_LENGTH && (
                     <p className="text-xs text-neutral-500 mt-1">
                       Enter a proper address with street name, city, state, and ZIP code
                     </p>
@@ -1042,12 +1038,12 @@ export default function CreateProject() {
                     }}
                     min={0}
                     placeholder="e.g., 20"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.number_of_plots ? 'border-error focus:ring-error/20' : ''}`}
-                    aria-invalid={!!errors.number_of_plots}
-                    aria-describedby={errors.number_of_plots ? 'number_of_plots-error' : undefined}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors?.number_of_plots ? 'border-error focus:ring-error/20' : ''}`}
+                    aria-invalid={!!errors?.number_of_plots}
+                    aria-describedby={errors?.number_of_plots ? 'number_of_plots-error' : undefined}
                     required
                   />
-                  {errors.number_of_plots && (
+                  {errors?.number_of_plots && (
                     <p id="number_of_plots-error" className="text-xs text-error mt-1" role="alert">
                       {errors.number_of_plots}
                     </p>
@@ -1122,18 +1118,18 @@ export default function CreateProject() {
                             }
                           }}
                           maxLength={MAX_BLOCK_NAME_LENGTH}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., Tower A"
                           disabled={!formData.number_of_plots}
-                          aria-invalid={!!blockFormErrors.name}
-                          aria-describedby={blockFormErrors.name ? 'block-name-error' : undefined}
+                          aria-invalid={!!blockFormErrors?.name}
+                          aria-describedby={blockFormErrors?.name ? 'block-name-error' : undefined}
                         />
-                        {blockFormErrors.name && (
+                        {blockFormErrors?.name && (
                           <p id="block-name-error" className="text-xs text-error mt-1" role="alert">
-                            {blockFormErrors.name}
+                            {blockFormErrors?.name}
                           </p>
                         )}
-                        {!blockFormErrors.name && (
+                        {!blockFormErrors?.name && (
                           <p className="text-xs text-neutral-500 mt-1">
                             Must contain at least one letter. Max {MAX_BLOCK_NAME_LENGTH} characters.
                           </p>
@@ -1171,7 +1167,7 @@ export default function CreateProject() {
                               }
                             }
                           }}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.number_of_plots ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.number_of_plots ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., 10"
                           disabled={!formData.number_of_plots}
                           onBlur={(e) => {
@@ -1189,7 +1185,7 @@ export default function CreateProject() {
                             }
                           }}
                         />
-                        {blockFormErrors.number_of_plots && <p className="text-xs text-error mt-1">{blockFormErrors.number_of_plots}</p>}
+                        {blockFormErrors?.number_of_plots && <p className="text-xs text-error mt-1">{blockFormErrors?.number_of_plots}</p>}
                       </div>
 
                       <div>
@@ -1211,7 +1207,7 @@ export default function CreateProject() {
                                       grid_rows: suggested.rows,
                                       grid_cols: suggested.cols
                                     }))
-                                    if (blockFormErrors.grid_rows) {
+                                    if (blockFormErrors?.grid_rows) {
                                       setBlockFormErrors(prev => ({ ...prev, grid_rows: undefined }))
                                     }
                                   }}
@@ -1229,11 +1225,11 @@ export default function CreateProject() {
                           value={blockForm.grid_rows || ''}
                           min={0}
                           onChange={(e) => handleBlockFieldChange('grid_rows', Number(e.target.value))}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.grid_rows ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.grid_rows ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., 4"
                           disabled={!formData.number_of_plots}
                         />
-                        {blockFormErrors.grid_rows && <p className="text-xs text-error mt-1">{blockFormErrors.grid_rows}</p>}
+                        {blockFormErrors?.grid_rows && <p className="text-xs text-error mt-1">{blockFormErrors?.grid_rows}</p>}
                         {blockForm.number_of_plots > 0 && blockForm.grid_rows && blockForm.grid_cols && (() => {
                           const capacity = blockForm.grid_rows * blockForm.grid_cols
                           const suggested = calculateGridDimensions(blockForm.number_of_plots)
@@ -1256,11 +1252,11 @@ export default function CreateProject() {
                           value={blockForm.grid_cols || ''}
                           min={0}
                           onChange={(e) => handleBlockFieldChange('grid_cols', Number(e.target.value))}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.grid_cols ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.grid_cols ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., 5"
                           disabled={!formData.number_of_plots}
                         />
-                        {blockFormErrors.grid_cols && <p className="text-xs text-error mt-1">{blockFormErrors.grid_cols}</p>}
+                        {blockFormErrors?.grid_cols && <p className="text-xs text-error mt-1">{blockFormErrors?.grid_cols}</p>}
                       </div>
 
                       <div className="md:col-span-2 flex flex-wrap gap-3">

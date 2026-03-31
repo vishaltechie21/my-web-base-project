@@ -342,6 +342,22 @@ export class ProjectService {
     }
   }
 
+  static async releaseUnitFromHold(plotId: string, user: CrmUserProfile, requesterName?: string): Promise<Plot> {
+    const updateData: UpdatePlotData = {
+      status: 'available',
+      hold_by: null,
+      hold_valid_till: null,
+      updated_at: new Date().toISOString()
+    }
+
+    try {
+      return await this.updatePlot(plotId, updateData, user)
+    } catch (error) {
+      console.error('Error releasing unit from hold:', error)
+      throw error
+    }
+  }
+
   static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/projects/plots/${plotId}`, {

@@ -410,7 +410,7 @@ export default function PlatformConfigModal({
     setLoading(true);
 
     try {
-      const configData: Record<string, unknown> = {
+      const configData = {
         platform_name: platformNameValue.trim(),
         platform_url: platformUrl.trim(),
         rule_id: selectedRuleId || null,
