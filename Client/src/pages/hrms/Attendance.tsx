@@ -192,8 +192,8 @@ export default function Attendance() {
       }
 
       try {
-        const attendanceService = new AttendanceService(profile)
-        const employeeService = new EmployeeService(profile)
+        const attendanceService = new AttendanceService(profile!)
+        const employeeService = new EmployeeService(profile!)
 
         // Get today's date
         const today = new Date()

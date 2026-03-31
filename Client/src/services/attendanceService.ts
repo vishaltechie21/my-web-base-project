@@ -40,6 +40,33 @@ export class AttendanceService {
   }
 
   /**
+   * Get attendance records for multiple users within date range
+   */
+  async getBulkAttendanceRecords(
+    userIds: string[],
+    startDate: Date,
+    endDate: Date
+  ): Promise<AttendanceRecord[]> {
+    try {
+      if (!userIds || userIds.length === 0) return []
+      
+      const startDateStr = startDate.toISOString().split('T')[0]
+      const endDateStr = endDate.toISOString().split('T')[0]
+
+      const response = await fetch(`${API_BASE_URL}/api/attendance/bulk?userIds=${userIds.join(',')}&startDate=${startDateStr}&endDate=${endDateStr}`, {
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) throw new Error('Failed to fetch bulk attendance records')
+      const result = await response.json()
+      return result.data || []
+    } catch (error) {
+      console.error('Error in getBulkAttendanceRecords:', error)
+      throw error
+    }
+  }
+
+  /**
    * Mark attendance (check-in)
    */
   async markAttendance(

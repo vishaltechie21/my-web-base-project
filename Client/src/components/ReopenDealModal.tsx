@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useProfile } from '../hooks/useProfile'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { fetchLeadByIdApi, updateLeadApi } from '../services/leadsServerApi'
@@ -38,6 +39,7 @@ export default function ReopenDealModal({
     latestReopenRequest,
     onLatestRequestChange
 }: ReopenDealModalProps) {
+  const { data: profile } = useProfile()
     const [reopenDescription, setReopenDescription] = useState('')
     const [reopenSelectedStage, setReopenSelectedStage] = useState<string>('Qualified')
     const [isReopening, setIsReopening] = useState(false)

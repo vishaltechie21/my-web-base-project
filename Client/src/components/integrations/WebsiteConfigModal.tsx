@@ -93,7 +93,12 @@ export default function WebsiteConfigModal({
           throw error;
         }
 
-        setRules(rulesData || []);
+        setRules((rulesData || []).map(rule => ({
+          ...rule,
+          description: rule.description || '',
+          is_default: !!rule.is_default,
+          is_active: !!rule.is_active
+        })));
       } catch (err) {
         console.error('Error loading rules:', err);
         setError(err instanceof Error ? err.message : 'Failed to load assignment rules');

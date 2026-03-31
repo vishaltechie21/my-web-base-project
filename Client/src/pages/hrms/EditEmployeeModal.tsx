@@ -46,7 +46,7 @@ export default function EditEmployeeModal({
     })
 
     const [saving, setSaving] = useState(false)
-    const [errors, setErrors] = useState<Record<string, string>>()
+    const [errors, setErrors] = useState<Record<string, string>>({})
     const [isDragActive, setIsDragActive] = useState(false)
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {

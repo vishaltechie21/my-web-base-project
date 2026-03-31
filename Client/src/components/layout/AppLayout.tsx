@@ -38,6 +38,12 @@ export default function AppLayout() {
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
   const hasHRMSFeature = hasFeature('hrms')
 
+  const normalizeRole = useCallback((role: string | null | undefined): Database['public']['Enums']['crm_role'] => {
+    if (role === 'subadmin') return 'sub_admin'
+    if (role === 'employee' || role === 'hr_manager') return 'user'
+    return (role as Database['public']['Enums']['crm_role']) || 'user'
+  }, [])
+
   // Determine if sidebar/navbar should be disabled
   const shouldDisableNavigation = isFormActive && (
     formType === 'edit' || (formType === 'create' && hasUserInteracted)
@@ -50,7 +56,7 @@ export default function AppLayout() {
         const parsed = JSON.parse(savedSession)
         setUserData({
           name: parsed.name,
-          role: parsed.role as Database['public']['Enums']['crm_role'],
+          role: normalizeRole(parsed.role),
           profileImage: parsed.profile_image ?? null
         })
       } catch (e) {
@@ -58,7 +64,7 @@ export default function AppLayout() {
         localStorage.removeItem('user_session')
       }
     }
-  }, [])
+  }, [normalizeRole])
 
   // Handle sidebar mouse enter/leave for hover functionality
   // Only expand/collapse on hover if autoSidebarMode is enabled
@@ -129,7 +135,7 @@ export default function AppLayout() {
           return { ...prev, profileImage: image }
         }
         if (profile) {
-          return { name: profile.name, role: profile.role, profileImage: image }
+          return { name: profile.name, role: normalizeRole(profile.role), profileImage: image }
         }
         return null
       })
@@ -142,17 +148,17 @@ export default function AppLayout() {
       window.removeEventListener('sessionUpdated', handleSessionUpdate as EventListener)
       window.removeEventListener('profile-image-preview', handleProfilePreview as EventListener)
     }
-  }, [updateUserFromSession, profile])
+  }, [updateUserFromSession, profile, normalizeRole])
 
   useEffect(() => {
     if (profile) {
       setUserData({
         name: profile.name,
-        role: profile.role,
+        role: normalizeRole(profile.role),
         profileImage: profile.profile_image ?? null
       })
     }
-  }, [profile])
+  }, [profile, normalizeRole])
 
   // Load selected organization from localStorage for administrators
   useEffect(() => {
@@ -278,7 +284,7 @@ export default function AppLayout() {
       profileImage: string | null
     }
     | null = profile
-      ? { name: profile.name, role: profile.role, profileImage: profile.profile_image ?? null }
+      ? { name: profile.name, role: normalizeRole(profile.role), profileImage: profile.profile_image ?? null }
       : userData
 
   const isHRMSModule = activeModule === 'hrms'

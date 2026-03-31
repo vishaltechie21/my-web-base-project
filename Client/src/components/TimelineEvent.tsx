@@ -25,7 +25,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [editNoteContent, setEditNoteContent] = useState('')
   const [isUpdatingNote, setIsUpdatingNote] = useState(false)
-  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>()
+  const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({})
   const defaultGuardMessage = 'Please save or cancel your changes before continuing.'
   const [editingGuard, setEditingGuard] = useState<{ disabled: boolean; message: string; source: string; timelineEventId: string | null }>({
     disabled: false,

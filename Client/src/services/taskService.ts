@@ -161,6 +161,8 @@ export class TaskService {
         creator_name: task.agent?.name || 'Unknown',
         creator_role: (task.agent?.role as any) || 'unknown',
         lead_name: task.lead?.full_name || undefined,
+        description: task.description ?? undefined,
+        event_date: task.event_date || task.created_at,
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
         assigned_agent_role: (task.lead?.assigned_user?.role as any) ?? null
@@ -262,6 +264,7 @@ export class TaskService {
         creator_role: (task.agent?.role as any) || 'unknown',
         lead_name: task.lead?.full_name || undefined,
         description: task.description ?? undefined,
+        event_date: task.event_date || task.created_at,
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
         assigned_agent_role: (task.lead?.assigned_user?.role as any) ?? null

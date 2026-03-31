@@ -128,7 +128,7 @@ export default function PlotDetailsModal({
   const [lengthSide2, setLengthSide2] = useState('')
 
   const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>('ft')
-  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [submitting, setSubmitting] = useState(false)
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
   const [showOtpModal, setShowOtpModal] = useState(false)
@@ -395,7 +395,7 @@ export default function PlotDetailsModal({
       setLength('')
       setDimensionUnit('ft')
     }
-    setErrors()
+    setErrors({})
   }, [plot, isOpen, defaultUserName])
 
   const updateField = (field: string, value: string) => {

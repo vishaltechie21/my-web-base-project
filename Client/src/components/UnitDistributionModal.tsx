@@ -27,7 +27,7 @@ export default function UnitDistributionModal({
     initialNewBlocks
 }: UnitDistributionModalProps) {
     // Local state for edits
-    const [blockCounts, setBlockCounts] = useState<Record<string, number>>()
+    const [blockCounts, setBlockCounts] = useState<Record<string, number>>({})
     const [newBlocks, setNewBlocks] = useState<CreateBlockData[]>([])
 
     // State for adding a new block within the modal

@@ -306,7 +306,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     const matched = members.find(m => m.agent_phone && normalizeForCallerDesk(m.agent_phone) === normalizedUserPhone);
                     if (matched) {
                         memberId = matched.agent_id;
-                        await supabase.from('users').update({ callerdesk_member_id: memberId }).eq('id', user.id);
+                        await supabase.from('users').update({ callerdesk_member_id: Number(memberId) || null }).eq('id', user.id);
                     } else {
                         throw new Error('CallerDesk member not found for your phone number');
                     }

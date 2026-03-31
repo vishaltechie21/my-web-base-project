@@ -27,6 +27,7 @@ export interface UnifiedCallLog {
   call_outcome: 'interested' | 'not_interested' | 'callback_requested' | 'wrong_number' | 'no_response' | 'other' | null;
   notes: string | null;
   created_at: string;
+  title?: string;
   leads?: {
     id: string;
     full_name: string;
@@ -204,8 +205,8 @@ export async function getCallLogs(
       .from('call_logs')
       .select(`
         *,
-        leads(id, full_name, phone, email),
-        users(id, name, phone)
+        leads!lead_id(id, full_name, phone, email),
+        users!agent_id(id, name, phone)
       `)
       .eq('organization_id', organization.id)
       .order('created_at', { ascending: false })

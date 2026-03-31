@@ -149,6 +149,11 @@ export default function MissedCalls() {
 
       // Build base query with filters
       const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        setCallLogs([]);
+        setTotalCallsCount(0);
+        return;
+      }
 
       let query = supabase
         .from('call_logs')
@@ -288,7 +293,10 @@ export default function MissedCalls() {
 
       if (error) throw error;
 
-      setCallLogs(data || []);
+      setCallLogs((data || []).map(call => ({
+        ...call,
+        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
+      })));
       setTotalCallsCount(count || 0);
     } catch (err) {
       console.error('Error loading missed calls:', err);

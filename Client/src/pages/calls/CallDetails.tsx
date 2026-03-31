@@ -226,7 +226,12 @@ export default function CallDetails() {
         }
       }
 
-      setCallDetails({ ...callData, users: mappedUser } as CallDetails);
+      setCallDetails({
+        ...callData,
+        users: mappedUser,
+        agent_number: callData.agent_number ?? null,
+        updated_at: callData.updated_at || callData.created_at || new Date().toISOString()
+      } as CallDetails);
       setDescription(callData.description || '');
     } catch (err) {
       console.error('Error loading call details:', err);
@@ -925,6 +930,7 @@ export default function CallDetails() {
               onClick={async () => {
                 try {
                   setIsSaving(true);
+                  if (!callId) return;
                   const { error: updateError } = await supabase
                     .from('call_logs')
                     .update({ description })

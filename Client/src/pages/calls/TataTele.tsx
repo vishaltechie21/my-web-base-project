@@ -189,10 +189,13 @@ export default function TataTelePage() {
 
     const loadAgents = useCallback(async () => {
         try {
+            const organizationId = user?.organization_id || user?.id;
+            if (!organizationId) return;
+
             const { data: callLogsData, error: callLogsError } = await supabase
                 .from('call_logs')
                 .select('agent_id')
-                .eq('organization_id', user?.organization_id || user?.id)
+                .eq('organization_id', organizationId)
                 .eq('calling_platform', 'tata_tele')
                 .not('agent_id', 'is', null);
 
@@ -234,6 +237,11 @@ export default function TataTelePage() {
             setError(null);
 
             const organizationId = user?.organization_id || user?.id;
+            if (!organizationId) {
+                setCallLogs([]);
+                setTotalCallsCount(0);
+                return;
+            }
 
             let query = supabase
                 .from('call_logs')
@@ -352,7 +360,10 @@ export default function TataTelePage() {
 
             if (error) throw error;
 
-            setCallLogs(data || []);
+            setCallLogs((data || []).map(call => ({
+                ...call,
+                call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
+            })));
             setTotalCallsCount(count || 0);
         } catch (err) {
             console.error('Error loading Tata Tele calls:', err);

@@ -87,7 +87,10 @@ export default function EmployeeTimelineView({
 
       const service = new EmployeeTimelineService(profile)
       const timelineEvents = await service.getEmployeeTimelineEvents(employeeId)
-      setEvents(timelineEvents)
+      setEvents(timelineEvents.map(event => ({
+        ...event,
+        updated_at: event.updated_at ?? event.created_at ?? null
+      })))
     } catch (err) {
       console.error('Error loading timeline events:', err)
       setError(err instanceof Error ? err.message : 'Failed to load timeline events')

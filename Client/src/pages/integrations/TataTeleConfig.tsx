@@ -50,7 +50,17 @@ export default function TataTeleConfig() {
       }
 
       if (data) {
-        setConfig(data);
+        setConfig({
+          id: data.id,
+          organization_id: data.organization_id,
+          smartflo_api_key: data.smartflo_api_key,
+          smartflo_api_secret: data.smartflo_api_secret,
+          smartflo_account_id: data.smartflo_account_id,
+          smartflo_phone_number: data.smartflo_phone_number,
+          is_active: !!data.is_active,
+          created_at: data.created_at || undefined,
+          updated_at: data.updated_at || undefined
+        });
         setFormData({
           smartflo_api_key: data.smartflo_api_key,
           smartflo_api_secret: data.smartflo_api_secret,

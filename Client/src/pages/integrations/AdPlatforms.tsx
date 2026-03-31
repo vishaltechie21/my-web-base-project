@@ -91,8 +91,15 @@ export default function AdPlatforms() {
       if (adError) throw adError;
 
       const combinedAccounts: AdAccount[] = (adAccountsData || []).map(acc => ({
-        ...acc,
+        id: acc.id,
+        user_id: acc.user_id,
+        platform: acc.platform,
+        account_id: acc.account_id,
+        account_name: acc.account_name,
         is_active: !!acc.is_active,
+        last_sync_at: acc.last_sync_at,
+        created_at: acc.created_at,
+        access_token: acc.access_token || undefined,
         source_table: 'ad_accounts' as const
       }));
 

@@ -94,7 +94,7 @@ export default function DealClosedLostModal({
             })
             // Pre-fill form with existing values
             setBudget(currentLead.deal_value ? String(currentLead.deal_value) : '')
-            setLossReason(currentLead.deal_loss_reason || '')
+            setLossReason((currentLead.deal_loss_reason as string) || '')
             setCustomReason('')
           } else {
             setInitialValues({

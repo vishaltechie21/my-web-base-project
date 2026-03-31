@@ -194,12 +194,15 @@ export default function CompletedCalls() {
 
   const loadAgents = useCallback(async () => {
     try {
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) return;
+
       // Get unique agent IDs from call_logs - ONLY agents who have completed/answered calls
       // This ensures filter shows only agents relevant to completed calls page
       const { data: callLogsData, error: callLogsError } = await supabase
         .from('call_logs')
         .select('agent_id')
-        .eq('organization_id', user?.organization_id || user?.id)
+        .eq('organization_id', organizationId)
         .in('call_status', ['completed', 'answered'])
         .not('agent_id', 'is', null);
 
@@ -245,6 +248,11 @@ export default function CompletedCalls() {
 
       // Build base query with filters - filter for completed/answered status
       const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        setCallLogs([]);
+        setTotalCallsCount(0);
+        return;
+      }
 
       let query = supabase
         .from('call_logs')
@@ -356,7 +364,10 @@ export default function CompletedCalls() {
 
       if (error) throw error;
 
-      setCallLogs(data || []);
+      setCallLogs((data || []).map(call => ({
+        ...call,
+        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
+      })));
       setTotalCallsCount(count || 0);
     } catch (err) {
       console.error('Error loading completed calls:', err);

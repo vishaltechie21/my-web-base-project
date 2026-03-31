@@ -421,7 +421,7 @@ export default function Tasks() {
       const attachments: { file_url: string; file_name: string; file_type: string }[] = []
       if (selectedFiles.length > 0) {
         setUploadStatus('Uploading attachments...')
-        const docService = new DocumentService(profile)
+        const docService = new DocumentService(profile!)
 
         for (const file of selectedFiles) {
           try {
@@ -451,7 +451,7 @@ export default function Tasks() {
         }
       }
 
-      const taskService = new HrmsTaskService(profile)
+      const taskService = new HrmsTaskService(profile!)
       await taskService.createTask({
         ...createForm,
         title: trimmedTitle,
@@ -527,7 +527,7 @@ export default function Tasks() {
     }
 
     try {
-      const taskService = new HrmsTaskService(profile)
+      const taskService = new HrmsTaskService(profile!)
       await taskService.updateTask(taskId, { status: newStatus, status_update_note: statusUpdateNote || undefined })
 
       // Reload tasks
@@ -567,7 +567,7 @@ export default function Tasks() {
     if (!result.isConfirmed) return
 
     try {
-      const taskService = new HrmsTaskService(profile)
+      const taskService = new HrmsTaskService(profile!)
       await taskService.deleteTask(taskId)
 
       await Swal.fire({

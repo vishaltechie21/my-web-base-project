@@ -77,7 +77,7 @@ export default function DealSourceStats({
         const categorizedStats = DealSourceStatsService.categorizeDealSources(response.stats)
 
         // Debug: Show categorization details in console
-        DealSourceStatsService.debugDealCategorization()
+        DealSourceStatsService.debugDealCategorization(response.stats)
 
         setStats(categorizedStats)
       } catch (err) {

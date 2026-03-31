@@ -131,7 +131,7 @@ export default function MissedCallNotifications() {
           call_id: call.smartflo_call_id,
           lead_name: leads?.full_name,
           agent_name: agent?.name,
-          tata_agent_name: call.tata_agent_name,
+          tata_agent_name: call.tata_agent_name || undefined,
           calling_platform: call.calling_platform
         };
       }) || []);

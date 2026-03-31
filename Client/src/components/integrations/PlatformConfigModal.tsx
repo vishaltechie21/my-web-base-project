@@ -410,7 +410,7 @@ export default function PlatformConfigModal({
     setLoading(true);
 
     try {
-      const configData: Record<string, unknown> = {
+      const configData = {
         platform_name: platformNameValue.trim(),
         platform_url: platformUrl.trim(),
         rule_id: selectedRuleId || null,
@@ -472,13 +472,22 @@ export default function PlatformConfigModal({
         // For new configs, encryption_key and profile_id are required
         // These should be provided separately or via a different flow
         // For now, we'll create with empty values and user can update later
+        const insertData = {
+          platform_name: configData.platform_name,
+          platform_url: configData.platform_url,
+          rule_id: configData.rule_id,
+          organization_id: configData.organization_id,
+          organization_token: configData.organization_token,
+          encryption_key: configData.encryption_key,
+          profile_id: configData.profile_id,
+          is_active: true,
+          created_at: new Date().toISOString(),
+          updated_at: configData.updated_at,
+        };
+
         const { error: insertError } = await supabase
           .from('housing_configs')
-          .insert({
-            ...configData,
-            is_active: true,
-            created_at: new Date().toISOString(),
-          });
+          .insert(insertData);
 
         if (insertError) throw insertError;
 

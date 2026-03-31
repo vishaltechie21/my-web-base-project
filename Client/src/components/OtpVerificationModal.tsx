@@ -24,7 +24,7 @@ export default function OtpVerificationModal({
     const [canResend, setCanResend] = useState(false)
 
     useEffect(() => {
-        let interval: NodeJS.Timeout
+        let interval: ReturnType<typeof setInterval> | undefined
         if (isOpen && timer > 0) {
             interval = setInterval(() => {
                 setTimer((prev) => prev - 1)
@@ -32,7 +32,9 @@ export default function OtpVerificationModal({
         } else if (timer === 0) {
             setCanResend(true)
         }
-        return () => clearInterval(interval)
+        return () => {
+            if (interval) clearInterval(interval)
+        }
     }, [isOpen, timer])
 
     const handleChange = (element: HTMLInputElement, index: number) => {

@@ -44,8 +44,12 @@ export default function WebhookIntegrations() {
 
       if (error) throw error;
       setMetaWebhookConfigs((data || []).map(row => ({
-        ...row,
-        organization_id: row.organization_id || organizationId
+        id: row.id,
+        organization_id: row.organization_id || organizationId,
+        app_id: row.app_id,
+        page_id: row.page_id,
+        page_token: row.page_token,
+        created_at: row.created_at || new Date().toISOString()
       })));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load webhook configurations');
