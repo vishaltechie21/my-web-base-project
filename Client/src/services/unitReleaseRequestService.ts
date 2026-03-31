@@ -179,22 +179,17 @@ class UnitReleaseRequestService {
   }
 
   async getRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
-    const { data, error } = await supabase
-      .from('unit_release_requests')
-      .select(requestSelect)
-      .eq('lead_id', leadId)
-      .order('requested_at', { ascending: false })
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/lead/${leadId}`, {
+      method: 'GET',
+      headers: getAuthHeaders()
+    })
 
-    if (error) {
-      throw new Error('Failed to load release requests for this lead')
+    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(await readError(res, body))
     }
 
-    return (data ?? []).map(request =>
-      this.mapRequest(
-        request as UnitReleaseRequestRow,
-        request as Partial<UnitReleaseRequestWithRelations>
-      )
-    )
+    return body.data
   }
 
   /**
@@ -206,37 +201,21 @@ class UnitReleaseRequestService {
       return new Map()
     }
 
-    const { data, error } = await supabase
-      .from('unit_release_requests')
-      .select('id, plot_id, plot:plots(plot_number), reason, requested_by_user:users!unit_release_requests_requested_by_fkey(name)')
-      .in('plot_id', plotIds)
-      .eq('status', 'requested')
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/check-pending`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plotIds })
+    })
 
-    if (error) {
-      console.error('Error checking pending release requests:', error)
+    const body = await res.json() as { success?: boolean; data?: Array<{ id: string; plot_id: string; plot_number: string; reason: string; requestedBy: string }>; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      console.error('Error checking pending release requests:', body.error)
       return new Map()
     }
 
     const pendingMap = new Map<string, { id: string; plot_number: string; reason: string; requestedBy: string }>()
-    if (data) {
-      for (const r of data) {
-        const request = r as unknown as {
-          id: string
-          plot_id: string
-          plot: { plot_number: string } | null
-          reason: string | null
-          requested_by_user: { name: string } | null
-        }
-        const plot = request.plot
-        const plotNumber = plot?.plot_number || request.plot_id
-        const requesterName = request.requested_by_user?.name || 'Unknown'
-        pendingMap.set(request.plot_id, {
-          id: request.id,
-          plot_number: plotNumber,
-          reason: request.reason || 'No reason provided',
-          requestedBy: requesterName
-        })
-      }
+    for (const item of body.data) {
+      pendingMap.set(item.plot_id, item)
     }
 
     return pendingMap
