@@ -196,9 +196,59 @@ export default function Leaves() {
               )
             }
 
-            const balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
+            let balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
             if (balanceResponse.success && balanceResponse.data) {
-              setLeaveBalances(balanceResponse.data)
+              if (balanceResponse.data.length === 0 && organizationId) {
+                // No balances exist, initialize them now
+                const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
+                  targetUserId,
+                  organizationId,
+                  currentYear
+                )
+
+                if (initResponse.success) {
+                  // Reload balances after initialization
+                  balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
+                  if (balanceResponse.success && balanceResponse.data) {
+                    setLeaveBalances(balanceResponse.data)
+                  } else {
+                    setLeaveBalances([])
+                  }
+                } else {
+                  // Initialization failed, but don't block
+                  setLeaveBalances([])
+                }
+              } else {
+                // Balances exist, check if we need to add balances for new leave types
+                const activeLeaveTypes = types.filter((lt) => lt.is_active)
+                const balanceTypeIds = new Set(balanceResponse.data.map((b) => b.leave_type_id))
+                const missingTypes = activeLeaveTypes.filter((lt) => !balanceTypeIds.has(lt.id))
+
+                // If there are new leave types without balances, initialize them via backend API
+                if (missingTypes.length > 0 && organizationId) {
+                  // Use the backend API to create balances for missing leave types
+                  // The backend service handles this securely (server-side supabase call)
+                  const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
+                    targetUserId,
+                    organizationId,
+                    currentYear
+                  )
+
+                  // Reload balances after adding missing ones
+                  if (initResponse.success) {
+                    balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
+                    if (balanceResponse.success && balanceResponse.data) {
+                      setLeaveBalances(balanceResponse.data)
+                    }
+                  } else {
+                    setLeaveBalances(balanceResponse.data)
+                  }
+                } else {
+                  setLeaveBalances(balanceResponse.data)
+                }
+              }
+
+
             } else {
               setLeaveBalances([])
             }
