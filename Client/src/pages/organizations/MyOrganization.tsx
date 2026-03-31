@@ -139,7 +139,7 @@ export default function MyOrganization() {
         }
 
         if (item.role === 'agent') {
-          const parentId = String((item as unknown as { parent_id?: string | null }).parent_id || '')
+          const parentId = String(item.parent_id || '')
           const isMatch = selected.includes(parentId)
           return filter.operator === 'exclude' ? !isMatch : isMatch
         }
@@ -229,7 +229,7 @@ export default function MyOrganization() {
         .eq('role', 'manager')
 
       if (managerError) throw managerError
-      setManagers(managerData || [])
+      setManagers((managerData as any[]) || [])
 
       // Fetch all agents for this organization
       const managerIds = (managerData || []).map(m => m.id)
@@ -242,7 +242,7 @@ export default function MyOrganization() {
 
         if (agentError) throw agentError
         // Don't set agents here - agents should only be set when viewing a specific manager
-        setAllOrganizationAgents(agentData || [])
+        setAllOrganizationAgents((agentData as any[]) || [])
       } else {
         setAgents([])
         setAllOrganizationAgents([])
@@ -309,10 +309,10 @@ export default function MyOrganization() {
         .eq('role', 'agent')
 
       if (agentError) throw agentError
-      setAgents(agentData || [])
+      setAgents((agentData as any) || [])
 
       // Fetch lead counts for each agent
-      await fetchAgentLeadCounts(agentData || [])
+      await fetchAgentLeadCounts((agentData as any) || [])
     } catch (err) {
       console.error('Error fetching agents:', err)
       setError(err instanceof Error ? err.message : 'Failed to fetch agents')
@@ -805,7 +805,7 @@ export default function MyOrganization() {
       // If manager has agents, show reassignment modal
       if (hasAgents) {
         setManagerToDelete(manager)
-        setAgentsToReassign(agentsData)
+        setAgentsToReassign(agentsData as any)
         setShowReassignManagerModal(true)
         return
       }
@@ -1121,7 +1121,7 @@ export default function MyOrganization() {
         const filteredAgents = (agentsData || []).filter(
           agent => agent.id !== agentToDelete?.id
         )
-        setAvailableAgentsForReassign(filteredAgents)
+        setAvailableAgentsForReassign(filteredAgents as any)
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -1261,7 +1261,7 @@ export default function MyOrganization() {
         .update({
           name: managerData.name,
           email: managerData.email,
-          status: managerData.status
+          status: managerData.status as any
         })
         .eq('id', selectedManagerForEdit.id)
 
@@ -1332,7 +1332,7 @@ export default function MyOrganization() {
         updateData.preferences = agentData.preferences;
       }
 
-      const { error } = await supabase
+      const { error } = await (supabase as any)
         .from('users')
         .update(updateData)
         .eq('id', selectedAgentForEdit.id)

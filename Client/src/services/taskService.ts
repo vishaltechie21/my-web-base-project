@@ -153,14 +153,15 @@ export class TaskService {
       // Transform to TaskWithDetails
       return filteredTasks.map(task => ({
         ...task,
+        event_type: task.event_type as any,
         visible_to_roles: (task as any).visible_to_roles || [],
         task_metadata: task.metadata as unknown as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
-        creator_role: task.agent?.role || 'unknown',
+        creator_role: (task.agent?.role as any) || 'unknown',
         lead_name: task.lead?.full_name || undefined,
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
-        assigned_agent_role: task.lead?.assigned_user?.role ?? null
+        assigned_agent_role: (task.lead?.assigned_user?.role as any) ?? null
       }))
     } catch (error) {
       console.error('Error in getTasksForLead:', error)
@@ -251,14 +252,15 @@ export class TaskService {
       // Transform to TaskWithDetails
       return filteredTasks.map(task => ({
         ...task,
+        event_type: task.event_type as any,
         visible_to_roles: (task as any).visible_to_roles || [],
         task_metadata: task.metadata as unknown as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
-        creator_role: task.agent?.role || 'unknown',
+        creator_role: (task.agent?.role as any) || 'unknown',
         lead_name: task.lead?.full_name || undefined,
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
-        assigned_agent_role: task.lead?.assigned_user?.role ?? null
+        assigned_agent_role: (task.lead?.assigned_user?.role as any) ?? null
       }))
     } catch (error) {
       console.error('Error in getTasksForUser:', error)

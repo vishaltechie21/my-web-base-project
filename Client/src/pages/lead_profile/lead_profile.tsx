@@ -883,8 +883,8 @@ export default function LeadProfile() {
         ]
 
         for (const key of keysToCheck) {
-            const currentValue = formData[key]
-            const originalValue = originalFormData[key]
+            const currentValue = formData?.[key]
+            const originalValue = originalFormData?.[key]
 
             // Handle null/undefined comparison
             if (currentValue !== originalValue) {
@@ -901,7 +901,7 @@ export default function LeadProfile() {
     const handleEditLead = () => {
         if (isEditing) {
             // Validate all fields before saving
-            const validationErrors = collectLeadValidationErrors(formData)
+            const validationErrors = collectLeadValidationErrors(formData || {})
             if (validationErrors.length > 0) {
                 void Swal.fire({
                     title: 'Invalid Input',
@@ -917,11 +917,11 @@ export default function LeadProfile() {
         } else {
             // Cancel any individual field edits when entering global edit mode
             setEditingFields(new Set())
-            setIndividualFieldValues()
+            setIndividualFieldValues({})
             // Save original form data for comparison
-            setOriginalFormData({ ...formData })
+            setOriginalFormData({ ...formData } as any)
             // Clear any existing errors
-            setFormErrors()
+            setFormErrors({})
             // Enter edit mode
             setIsEditing(true)
             // Ensure Timeline is disabled while editing
@@ -933,11 +933,11 @@ export default function LeadProfile() {
         // Reset all editing states first
         setIsEditing(false)
         setFormData(lead || {})
-        setOriginalFormData()
-        setFormErrors()
+        setOriginalFormData({} as any)
+        setFormErrors({})
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())
-        setIndividualFieldValues()
+        setIndividualFieldValues({})
 
         // Clear form context immediately - useEffect will also handle this
         setIsFormActive(false)
@@ -1867,7 +1867,7 @@ export default function LeadProfile() {
         }
 
         // Validate mobile
-        if (formData.mobile?.trim()) {
+        if (formData?.mobile?.trim()) {
             const mobileDigits = extractWhatsappDigits(formData.mobile)
             if (mobileDigits.length > 0 && mobileDigits.length !== 10) {
                 additionalErrors.push('Mobile number must be exactly 10 digits')
@@ -1875,14 +1875,14 @@ export default function LeadProfile() {
         }
 
         // Validate website/web_page URLs
-        if (formData.website?.trim()) {
+        if (formData?.website?.trim()) {
             const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
             if (!urlPattern.test(formData.website.trim()) && !formData.website.trim().startsWith('www.')) {
                 additionalErrors.push('Website must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
 
-        if (formData.web_page?.trim()) {
+        if (formData?.web_page?.trim()) {
             const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
             if (!urlPattern.test(formData.web_page.trim()) && !formData.web_page.trim().startsWith('www.')) {
                 additionalErrors.push('Web page must be a valid URL (e.g., example.com or https://example.com)')
@@ -1890,14 +1890,14 @@ export default function LeadProfile() {
         }
 
         // Validate Twitter handle
-        if (formData.twitter?.trim()) {
+        if (formData?.twitter?.trim()) {
             const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
             if (!twitterPattern.test(formData.twitter.trim())) {
                 additionalErrors.push('Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.')
             }
         }
 
-        const validationErrors = collectLeadValidationErrors(formData)
+        const validationErrors = collectLeadValidationErrors(formData || {})
         const allErrors = [...validationErrors, ...additionalErrors]
 
         if (allErrors.length > 0) {
@@ -1913,6 +1913,10 @@ export default function LeadProfile() {
 
         try {
             const oldData = { ...lead }
+
+            if (!formData) {
+                throw new Error('No form data available')
+            }
 
             // Normalize WhatsApp and mobile numbers to ensure consistent +91 prefix format
             const whatsappDigits = extractWhatsappDigits(formData.skype_id ?? '')
@@ -1963,7 +1967,7 @@ export default function LeadProfile() {
             setFormData(row)
             setOriginalFormData(row)
             // Clear form errors on successful save
-            setFormErrors()
+            setFormErrors({})
             setIsEditing(false)
             // Clear form context to enable navbar immediately
             setIsFormActive(false)
@@ -2137,7 +2141,7 @@ export default function LeadProfile() {
         // Global edit mode - show input field
         if (isEditing) {
             if (fieldName === 'skype_id' || fieldName === 'mobile') {
-                const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
+                const currentValue = (formData?.[fieldName] !== undefined ? formData?.[fieldName] : lead?.[fieldName]) as string | null | undefined
                 const digits = extractWhatsappDigits(currentValue)
 
                 return (
@@ -2152,11 +2156,11 @@ export default function LeadProfile() {
                                 value={digits}
                                 onChange={(e) => {
                                     const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
-                                    setFormData(prev => ({
+                                    setFormData(prev => prev ? ({
                                         ...prev,
                                         [fieldName]: buildWhatsappValue(nextDigits)
-                                    }))
-                                    if (formErrors[fieldName]) {
+                                    }) : prev)
+                                    if (formErrors?.[fieldName]) {
                                         setFormErrors(prev => {
                                             const newErrors = { ...prev }
                                             delete newErrors[fieldName]
@@ -2179,26 +2183,26 @@ export default function LeadProfile() {
                                 maxLength={10}
                                 placeholder="9876543210"
                                 title={digits}
-                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName]
+                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors?.[fieldName]
                                     ? 'border-error focus:ring-error focus:border-error'
                                     : 'border-neutral-300'
                                     }`}
-                                aria-invalid={!!formErrors[fieldName]}
-                                aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
+                                aria-invalid={!!formErrors?.[fieldName]}
+                                aria-describedby={formErrors?.[fieldName] ? `${fieldName}-error` : undefined}
                             />
                         </div>
-                        {formErrors[fieldName] && (
+                        {formErrors?.[fieldName] && (
                             <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">
                                 {formErrors[fieldName]}
                             </p>
                         )}
-                        {!formErrors[fieldName] && (
+                        {!formErrors?.[fieldName] && (
                             <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
                         )}
                     </div>
                 )
             }
-            const fieldError = formErrors[fieldName]
+            const fieldError = formErrors?.[fieldName]
             const hasError = !!fieldError
 
             return (
@@ -2206,12 +2210,12 @@ export default function LeadProfile() {
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
                         type={isPostalField ? 'text' : type}
-                        value={(formData[fieldName] as string) || ''}
+                        value={(formData?.[fieldName] as string) || ''}
                         onChange={(e) => {
                             let val = getSanitizedValue(e.target.value)
                             const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
                             val = val.slice(0, max)
-                            setFormData(prev => ({ ...prev, [fieldName]: val }))
+                            setFormData(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
                             const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
                                 email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
                             }
@@ -2233,10 +2237,10 @@ export default function LeadProfile() {
                             if (error) {
                                 setFormErrors(prev => ({ ...prev, [fieldName]: error }))
                             } else {
-                                setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
+                                setFormErrors(prev => { const ne = { ...prev }; if (ne) delete ne[fieldName]; return ne })
                             }
                         }}
-                        title={(formData[fieldName] as string) || ''}
+                        title={(formData?.[fieldName] as string) || ''}
                         className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${hasError
                             ? 'border-error focus:ring-error focus:border-error'
                             : 'border-neutral-300'
@@ -2261,7 +2265,7 @@ export default function LeadProfile() {
         // Individual edit mode - show input with save/cancel buttons in top right
         if (editingFields.has(fieldName)) {
             if (fieldName === 'skype_id' || fieldName === 'mobile') {
-                const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
+                const currentValue = individualFieldValues?.[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
                 const digits = extractWhatsappDigits(currentValue || '')
 
                 return (
@@ -2276,10 +2280,10 @@ export default function LeadProfile() {
                                 value={digits}
                                 onChange={(e) => {
                                     const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
-                                    setIndividualFieldValues(prev => ({
+                                    setIndividualFieldValues(prev => prev ? ({
                                         ...prev,
                                         [fieldName]: buildWhatsappValue(nextDigits)
-                                    }))
+                                    }) : prev)
                                 }}
                                 maxLength={10}
                                 placeholder="9876543210"
@@ -2315,12 +2319,12 @@ export default function LeadProfile() {
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
                         type={isPostalField ? 'text' : type}
-                        value={individualFieldValues[fieldName] || ''}
+                        value={individualFieldValues?.[fieldName] || ''}
                         onChange={(e) => {
                             let val = getSanitizedValue(e.target.value)
                             const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
                             val = val.slice(0, max)
-                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                            setIndividualFieldValues(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
                             const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
                                 email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
                             }
@@ -2337,19 +2341,19 @@ export default function LeadProfile() {
                                 })
                             }
                         }}
-                        title={individualFieldValues[fieldName] || ''}
-                        className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
+                        title={individualFieldValues?.[fieldName] || ''}
+                        className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors?.[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
                         autoFocus
                         data-field-input={fieldName}
                         maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
                         inputMode={isPostalField ? 'numeric' : undefined}
-                        aria-invalid={!!formErrors[fieldName]}
-                        aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
+                        aria-invalid={!!formErrors?.[fieldName]}
+                        aria-describedby={formErrors?.[fieldName] ? `${fieldName}-error` : undefined}
                     />
-                    {formErrors[fieldName] && (
+                    {formErrors?.[fieldName] && (
                         <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
                     )}
-                    {formErrors[fieldName] && (
+                    {formErrors?.[fieldName] && (
                         <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
                     )}
                     {isPostalField && (
@@ -2483,7 +2487,7 @@ export default function LeadProfile() {
         // If individually editing this field, show edit form instead of card
         if (editingFields.has(fieldName)) {
             // For date fields, convert to YYYY-MM-DD format for input
-            const inputValue: string = (individualFieldValues[fieldName] ?? '')
+            const inputValue: string = (individualFieldValues?.[fieldName] ?? '')
 
             return (
                 <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`} data-field-edit-container={fieldName}>
@@ -2501,7 +2505,7 @@ export default function LeadProfile() {
                             if (fieldName === 'twitter' && val.startsWith('@')) {
                                 val = val.substring(1)
                             }
-                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                            setIndividualFieldValues(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
                         }}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                         autoFocus
@@ -2728,17 +2732,17 @@ export default function LeadProfile() {
             )}
 
             
-            {activeTab === 'overview' ? (
+            {activeTab === 'overview' && formData && individualFieldValues ? (
                 <LeadProfileOverview
                     lead={lead}
                     profile={profile || null}
                     isEditing={isEditing}
                     hasSiteVisitData={hasSiteVisitData}
                     formData={formData}
-                    setFormData={setFormData}
+                    setFormData={setFormData as React.Dispatch<React.SetStateAction<Partial<LeadRow>>>}
                     editingFields={editingFields}
                     individualFieldValues={individualFieldValues}
-                    setIndividualFieldValues={setIndividualFieldValues}
+                    setIndividualFieldValues={setIndividualFieldValues as React.Dispatch<React.SetStateAction<Partial<Record<keyof LeadRow, string | null>>>>}
                     renderEditableField={renderEditableField}
                     renderEditableCard={renderEditableCard}
                     handleStartIndividualEdit={handleStartIndividualEdit}

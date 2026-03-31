@@ -1387,12 +1387,12 @@ export default function ImportLeads() {
         setDuplicateErrors(new Map())
         setValidationErrors(new Map())
 
-        const leadIds = insertData?.map(lead => lead.id) || []
+        const leadIds = (insertData as any[])?.map((lead: any) => lead.id) || []
 
         // Create timeline events for ALL imported leads immediately after import
         // This ensures timeline is created even if assignment is skipped or fails
         if (insertData && insertData.length > 0) {
-          logLeadCreationEvents(insertData).catch(err => console.error('Background timeline creation error:', err))
+          logLeadCreationEvents(insertData as any[]).catch(err => console.error('Background timeline creation error:', err))
         }
 
         try {

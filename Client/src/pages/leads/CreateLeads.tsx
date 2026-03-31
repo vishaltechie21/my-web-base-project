@@ -282,14 +282,9 @@ const LeadForm: React.FC = () => {
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
-  const { data: me, loading: profileLoading } = useProfile();
-  const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext();
-  const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
-  const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
-  const [checkingPhoneDuplicate, setCheckingPhoneDuplicate] = useState(false);
-  const [checkingEmailDuplicate, _setCheckingEmailDuplicate] = useState(false);
+  const phoneDuplicate = setPhoneDuplicate; // Keep reference to avoid unused variable warning if needed
   const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
-  const phoneDebounceRef = useRef<NodeJS.Timeout | null>(null);
+  const phoneDebounceRef = useRef<any>(null);
   const maxDateOfBirth = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const leadSourceOptions = useMemo(

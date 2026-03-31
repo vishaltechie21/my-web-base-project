@@ -346,17 +346,16 @@ export class ProjectService {
    * Upload project logo
    */
   static async uploadProjectLogo(projectId: string, file: File, user: CrmUserProfile): Promise<string> {
-    const uploadService = new UploadService()
-    const result = await uploadService.uploadProjectLogo(projectId, file, this.getOrganizationId(user) || '')
+    const url = await UploadService.uploadFile(file, `projects/${projectId}`)
     
     // Update project with logo URL
     await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
       method: 'PATCH',
       headers: this.getHeaders(),
-      body: JSON.stringify({ logo_url: result.url })
+      body: JSON.stringify({ logo_url: url })
     })
 
-    return result.url
+    return url
   }
 
   /**

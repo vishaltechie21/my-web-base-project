@@ -99,6 +99,8 @@ export class RuleManagementService {
       return {
         ...newRule,
         description: newRule.description || '',
+        is_default: !!newRule.is_default,
+        is_active: !!newRule.is_active,
         assignment_rule_agents: []
       };
     } catch (error) {

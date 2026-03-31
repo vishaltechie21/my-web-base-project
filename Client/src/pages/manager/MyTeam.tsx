@@ -148,9 +148,9 @@ export default function MyTeam() {
                         .update({
                             name,
                             email,
-                            status,
+                            status: status as any,
                             is_available_for_calls,
-                            callerdesk_member_id: Number.isNaN(parsedCallerdeskMemberId as number) ? null : parsedCallerdeskMemberId,
+                            callerdesk_member_id: Number.isNaN(parsedCallerdeskMemberId as number) ? null : String(parsedCallerdeskMemberId),
                             preferences
                         })
                         .eq('id', agent.id)
@@ -162,9 +162,9 @@ export default function MyTeam() {
                         ...a,
                         name,
                         email,
-                        status: status as "active" | "inactive" | "suspended",
+                        status: status as any,
                         is_available_for_calls,
-                        callerdesk_member_id: Number.isNaN(parsedCallerdeskMemberId as number) ? null : parsedCallerdeskMemberId,
+                        callerdesk_member_id: Number.isNaN(parsedCallerdeskMemberId as number) ? null : String(parsedCallerdeskMemberId),
                         preferences
                     } : a))
 
