@@ -85,6 +85,7 @@ import timelineWriteRoutes from './src/routes/timelineWrite.js';
 import quotationsRoutes from './src/routes/quotations.js';
 import crmSalesRoutes from './src/routes/crmSales.js';
 import dealInventoryReadRoutes from './src/routes/dealInventoryRead.js';
+import unitReleaseRequestRoutes from './src/routes/unitReleaseRequest.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -385,6 +386,7 @@ app.use('/api/timeline', timelineWriteRoutes);
 app.use('/api/quotations', quotationsRoutes);
 app.use('/api/crm-sales', crmSalesRoutes);
 app.use('/api/deal-inventory', dealInventoryReadRoutes);
+app.use('/api/unit-release-requests', unitReleaseRequestRoutes);
 app.use('/api/filter-options', filterOptionsRoutes);
 app.use('/api/organization-lead-statuses', organizationLeadStatusRoutes);
 app.use('/api/crm/dashboard', crmDashboardRoutes);

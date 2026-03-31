@@ -1,4 +1,5 @@
 import { supabase } from '../../supabase/lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { Database } from '../../supabase/types/database.types'
 import type { CrmUserProfile } from '../types/user'
 import type {
@@ -11,6 +12,10 @@ import { timelineService } from './timelineService'
 import { unitTimelineService } from './unitTimelineService'
 import { QuotationService } from './quotationService'
 import { ProjectService } from './projectService'
+
+async function readError(res: Response, body: { error?: string }): Promise<string> {
+  return body.error || res.statusText || 'Request failed'
+}
 
 type LeadRecord = Pick<
   Database['public']['Tables']['leads']['Row'],
@@ -143,48 +148,29 @@ class UnitReleaseRequestService {
   ): Promise<UnitReleaseRequestWithRelations> {
     const leadRecord = await this.ensureLeadHasPlot(payload.leadId, payload.plotId)
 
-    const { data: existingRequest, error: existingError } = await supabase
-      .from('unit_release_requests')
-      .select('id')
-      .eq('plot_id', payload.plotId)
-      .eq('status', 'requested')
-      .maybeSingle()
-
-    if (existingError) {
-      throw new Error('Unable to validate existing release requests')
-    }
-
-    if (existingRequest) {
-      throw new Error('A release request is already pending for this unit')
-    }
-
-    const now = new Date().toISOString()
-
-    const { data, error } = await supabase
-      .from('unit_release_requests')
-      .insert({
-        plot_id: payload.plotId,
-        lead_id: payload.leadId,
-        organization_id: leadRecord.organization_id ?? payload.organizationId,
-        requested_by: payload.requestedBy,
+   //crete release request via API route ensure release already pending check is consistent and centralized in service layer
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        plotId: payload.plotId,
+        leadId: payload.leadId,
         reason: payload.reason,
-        new_lead_id: payload.newLeadId ?? null,
-        hold_by_snapshot: payload.holdSnapshot?.holdBy ?? null,
-        hold_status_snapshot: payload.holdSnapshot?.status ?? null,
-        hold_valid_till_snapshot: payload.holdSnapshot?.holdValidTill ?? null,
-        requested_at: now,
-        updated_at: now
+        newLeadId: payload.newLeadId ?? null,
+        organizationId: leadRecord.organization_id ?? payload.organizationId,
+        requestedBy: payload.requestedBy,
+        holdSnapshot: payload.holdSnapshot
       })
-      .select(requestSelect)
-      .single()
+    })
 
-    if (error || !data) {
-      throw new Error(error?.message ?? 'Failed to create release request')
+    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(await readError(res, body))
     }
 
     const normalized = this.mapRequest(
-      data as UnitReleaseRequestRow,
-      data as Partial<UnitReleaseRequestWithRelations>
+      body.data as UnitReleaseRequestRow,
+      body.data as Partial<UnitReleaseRequestWithRelations>
     )
 
     await this.logRequestCreationEvent(normalized)
