@@ -56,7 +56,7 @@ export default function TataTeleConfig() {
           smartflo_api_secret: data.smartflo_api_secret,
           smartflo_account_id: data.smartflo_account_id,
           smartflo_phone_number: data.smartflo_phone_number,
-          is_active: data.is_active
+          is_active: !!data.is_active
         });
       }
     } catch (err) {
@@ -86,8 +86,14 @@ export default function TataTeleConfig() {
         return;
       }
 
+      const organizationId = user?.id || user?.organization_id;
+      if (!organizationId) {
+        setError('Organization ID is required');
+        return;
+      }
+
       const configData = {
-        organization_id: user?.id,
+        organization_id: organizationId,
         calling_platform: 'tata_tele',
         smartflo_api_key: formData.smartflo_api_key,
         smartflo_api_secret: formData.smartflo_api_secret,
@@ -97,7 +103,7 @@ export default function TataTeleConfig() {
         updated_at: new Date().toISOString()
       };
 
-      if (config) {
+      if (config && config.id) {
         // Update existing config (ensure we only update Tata Tele configs)
         const { error } = await supabase
           .from('organization_tata_tele_config')

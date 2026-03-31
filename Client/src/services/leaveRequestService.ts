@@ -99,6 +99,44 @@ export class LeaveRequestService {
     }
   }
 
+  // Backward-compatible alias used by leave approval pages
+  async getOrgLeaveRequests(
+    organizationId: string,
+    filters?: {
+      status?: LeaveRequestStatus
+      startDate?: string
+      endDate?: string
+    }
+  ): Promise<StandardResponse<LeaveRequest[]>> {
+    return this.getLeaveRequests({
+      organizationId,
+      status: filters?.status,
+      startDate: filters?.startDate,
+      endDate: filters?.endDate
+    })
+  }
+
+  // Backward-compatible alias used by employee leave balance pages
+  async getEmployeeLeaves(
+    userId: string,
+    filters?: {
+      status?: LeaveRequestStatus
+      startDate?: string
+      endDate?: string
+      year?: number
+    }
+  ): Promise<StandardResponse<LeaveRequest[]>> {
+    const startDate = filters?.year ? `${filters.year}-01-01` : filters?.startDate
+    const endDate = filters?.year ? `${filters.year}-12-31` : filters?.endDate
+
+    return this.getLeaveRequests({
+      userId,
+      status: filters?.status,
+      startDate,
+      endDate
+    })
+  }
+
   /**
    * Approve leave request
    */
@@ -133,6 +171,11 @@ export class LeaveRequestService {
     }
   }
 
+  // Backward-compatible alias used by leave approval pages
+  async approveLeave(requestId: string, _approvedByUserId?: string): Promise<StandardResponse<LeaveRequest>> {
+    return this.approveLeaveRequest(requestId)
+  }
+
   /**
    * Reject leave request
    */
@@ -165,5 +208,10 @@ export class LeaveRequestService {
         message: error instanceof Error ? error.message : 'Failed to reject leave request'
       }
     }
+  }
+
+  // Backward-compatible alias used by leave approval pages
+  async rejectLeave(requestId: string, _rejectedByUserId: string, reason: string): Promise<StandardResponse<LeaveRequest>> {
+    return this.rejectLeaveRequest(requestId, reason)
   }
 }

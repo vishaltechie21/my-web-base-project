@@ -241,4 +241,23 @@ export class HrmsTaskService {
       performance_impacted: tasks.filter(t => t.performance_impacted).length
     }
   }
+
+  /**
+   * Mark tasks as overdue if their deadline has passed
+   */
+  async markOverdueTasks(): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/hrms-tasks/mark-overdue`, {
+        method: 'POST',
+        headers: this.getHeaders()
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to mark overdue tasks')
+      }
+    } catch (error) {
+      console.error('Error marking tasks as overdue:', error)
+    }
+  }
 }

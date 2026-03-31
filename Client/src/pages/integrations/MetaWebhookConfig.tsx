@@ -72,14 +72,25 @@ export default function MetaWebhookConfig() {
   const loadConfigs = useCallback(async () => {
     try {
       setLoading(true);
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        setConfigs([]);
+        setLoading(false);
+        return;
+      }
       const { data, error } = await supabase
         .from('meta_webhook_config')
         .select('*')
-        .eq('organization_id', user?.organization_id || user?.id)
+        .eq('organization_id', organizationId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setConfigs(data || []);
+      setConfigs((data || []).map((row) => ({
+        ...row,
+        organization_id: row.organization_id || organizationId,
+        created_at: row.created_at || undefined,
+        updated_at: row.updated_at || undefined
+      })));
     } catch (err) {
       console.error('Error loading Meta webhook configs:', err);
       setError('Failed to load Meta webhook configurations');
@@ -127,13 +138,13 @@ export default function MetaWebhookConfig() {
       // Use rules from direct DB query - this includes all rules regardless of agents
       // RuleManagementService only returns rules with agents, so use the direct query
       // Filter to only include active rules for the dropdown
-      const allRules = (rulesCheckRes.data || rulesList || []).filter((r: { is_active?: boolean }) => r.is_active !== false);
+      const allRules = (rulesCheckRes.data || rulesList || []).filter((r) => r.is_active !== false);
 
       // Map assignment rules to forms using the assignment_rule column
       // Include all rules in the map (even inactive ones) so we can show existing assignments
       const allRulesForMap = rulesCheckRes.data || rulesList || [];
       const rulesMap = new Map(allRulesForMap.map((r: { id: string; rule_name?: string; name?: string }) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
-      const formsWithRules = (formsRes.data || []).map((f: { id: string; form_id: string; form_name: string; assignment_rule?: string }) => {
+      const formsWithRules = (formsRes.data || []).map((f: { id: string; form_id: string; form_name: string; assignment_rule: string | null }) => {
         const ruleId = f.assignment_rule || null;
         return {
           id: f.id,
@@ -408,6 +419,9 @@ export default function MetaWebhookConfig() {
       setSuccess(null);
 
       if (editingConfig) {
+        if (!editingConfig.id) {
+          throw new Error('Missing configuration id');
+        }
         // Update existing config
         const { error } = await supabase
           .from('meta_webhook_config')

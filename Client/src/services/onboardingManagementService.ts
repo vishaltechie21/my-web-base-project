@@ -87,12 +87,13 @@ export class OnboardingManagementService {
     status?: OnboardingStatus
     search?: string
     organization_id?: string
-  }): Promise<OnboardingListItem[]> {
+  }, organizationId?: string): Promise<OnboardingListItem[]> {
     try {
       const params = new URLSearchParams()
       if (filters?.status) params.append('status', filters.status)
       if (filters?.search) params.append('search', filters.search)
-      if (filters?.organization_id) params.append('organization_id', filters.organization_id)
+      const effectiveOrgId = filters?.organization_id || organizationId
+      if (effectiveOrgId) params.append('organization_id', effectiveOrgId)
 
       const response = await fetch(`${API_BASE_URL}/api/onboarding/list?${params.toString()}`, {
         headers: this.getAuthHeaders()
@@ -160,7 +161,7 @@ export class OnboardingManagementService {
   async completeChecklistItem(
     onboardingId: string,
     itemId: string,
-    remarks?: string
+    completed = true
   ): Promise<EmployeeOnboarding> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/onboarding/complete-checklist-item`, {
@@ -172,7 +173,7 @@ export class OnboardingManagementService {
         body: JSON.stringify({
           onboarding_id: onboardingId,
           item_id: itemId,
-          remarks
+          completed
         })
       })
 
@@ -261,6 +262,97 @@ export class OnboardingManagementService {
       return await response.json()
     } catch (error) {
       console.error('Error in resetPassword:', error)
+      throw error
+    }
+  }
+
+  // Backward-compatible helper used by CreateOnboarding page
+  async getNextEmployeeId(organizationId: string): Promise<string> {
+    try {
+      const list = await this.getOnboardingList({ organization_id: organizationId })
+      const ids = (list || [])
+        .map(item => item.employee_id || item.user?.employee_id || '')
+        .filter(Boolean)
+      const numericMax = ids.reduce((max, raw) => {
+        const match = String(raw).match(/(\d+)$/)
+        const value = match ? Number.parseInt(match[1], 10) : 0
+        return Number.isFinite(value) && value > max ? value : max
+      }, 0)
+      return `EMP${String(numericMax + 1).padStart(4, '0')}`
+    } catch (error) {
+      console.error('Error in getNextEmployeeId:', error)
+      return `EMP${Date.now().toString().slice(-6)}`
+    }
+  }
+
+  // Backward-compatible helper used by MyOnboardingStatus page
+  async getMyOnboardingStatus(): Promise<OnboardingListItem | null> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/my-status`, {
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch onboarding status')
+      }
+
+      const result = await response.json()
+      return (result.data || null) as OnboardingListItem | null
+    } catch (error) {
+      console.error('Error in getMyOnboardingStatus:', error)
+      throw error
+    }
+  }
+
+  // Backward-compatible helper used by OnboardingDashboard page
+  async hasDefaultChecklist(type: 'onboarding' | 'offboarding', organizationId?: string): Promise<boolean> {
+    if (!organizationId) {
+      return false
+    }
+
+    try {
+      const params = new URLSearchParams({
+        type,
+        organizationId
+      })
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/has-default-checklist?${params.toString()}`, {
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to check default checklist')
+      }
+
+      const result = await response.json()
+      return !!result.hasDefault
+    } catch (error) {
+      console.error('Error in hasDefaultChecklist:', error)
+      return false
+    }
+  }
+
+  // Backward-compatible helper used by OnboardingDetail page
+  async resetEmployeePassword(userId: string, password: string): Promise<{ success: boolean; message: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/reset-password`, {
+        method: 'POST',
+        headers: {
+          ...this.getAuthHeaders(),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ user_id: userId, password })
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to reset password')
+      }
+
+      return await response.json()
+    } catch (error) {
+      console.error('Error in resetEmployeePassword:', error)
       throw error
     }
   }

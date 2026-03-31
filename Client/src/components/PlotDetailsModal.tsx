@@ -128,7 +128,7 @@ export default function PlotDetailsModal({
   const [lengthSide2, setLengthSide2] = useState('')
 
   const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>('ft')
-  const [errors, setErrors] = useState<Partial<Record<string, string>>>()
+  const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
   const [showOtpModal, setShowOtpModal] = useState(false)

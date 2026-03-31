@@ -142,10 +142,15 @@ export default function CallerDeskConfig() {
   const loadConfig = async () => {
     try {
       setLoading(true);
+      const organizationId = user?.id;
+      if (!organizationId) {
+        setLoading(false);
+        return;
+      }
       const { data, error } = await supabase
         .from('organization_tata_tele_config')
         .select('*')
-        .eq('organization_id', user?.id)
+        .eq('organization_id', organizationId)
         .eq('calling_platform', 'callerdesk')
         .maybeSingle(); // Use maybeSingle() to handle both no rows and table doesn't exist
 
@@ -166,13 +171,13 @@ export default function CallerDeskConfig() {
           organization_id: data.organization_id,
           api_key: data.smartflo_api_key,
           api_secret: data.smartflo_api_secret,
-          integration_key: data.integration_key,
-          login_id: data.login_id,
+          integration_key: data.integration_key || '',
+          login_id: data.login_id || undefined,
           account_id: data.smartflo_account_id,
           phone_number: data.smartflo_phone_number,
-          is_active: data.is_active,
-          created_at: data.created_at,
-          updated_at: data.updated_at
+          is_active: !!data.is_active,
+          created_at: data.created_at || undefined,
+          updated_at: data.updated_at || undefined
         });
         setFormData({
           api_key: data.smartflo_api_key || '52ab3d40e2815e6bcc4f37eb276aba7c',
@@ -181,7 +186,7 @@ export default function CallerDeskConfig() {
           login_id: data.login_id || '0',
           account_id: data.smartflo_account_id || '',
           phone_number: data.smartflo_phone_number || '',
-          is_active: data.is_active
+          is_active: !!data.is_active
         });
       } else {
         // If no config exists, keep the pre-filled default values
@@ -207,9 +212,15 @@ export default function CallerDeskConfig() {
         return;
       }
 
+      const organizationId = user?.id;
+      if (!organizationId) {
+        setError('Organization ID is required to save CallerDesk configuration');
+        return;
+      }
+
       // Map CallerDesk fields to unified table fields
       const configData = {
-        organization_id: user?.id,
+        organization_id: organizationId,
         calling_platform: 'callerdesk',
         smartflo_api_key: formData.api_key, // Map api_key to smartflo_api_key
         smartflo_api_secret: formData.api_secret, // Map api_secret to smartflo_api_secret
@@ -222,6 +233,9 @@ export default function CallerDeskConfig() {
       };
 
       if (config) {
+        if (!config.id) {
+          throw new Error('Missing configuration id');
+        }
         // Update existing config (ensure we only update CallerDesk configs)
         const { error } = await supabase
           .from('organization_tata_tele_config')

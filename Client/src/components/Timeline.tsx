@@ -11,7 +11,7 @@ interface TimelineProps {
 export function Timeline({ leadId }: TimelineProps) {
   const { events, loading, error, createEvent } = useTimeline(leadId);
   const [showAddEvent, setShowAddEvent] = useState(false);
-  const [newEvent, setNewEvent] = useState<Partial<CreateTimelineEventData>>();
+  const [newEvent, setNewEvent] = useState<Partial<CreateTimelineEventData>>({});
 
   // Format dates in note content from YYYY-MM-DD to DD/MM/YYYY
   const formatDatesInNoteContent = (content: string): string => {
@@ -40,7 +40,7 @@ export function Timeline({ leadId }: TimelineProps) {
         priority: newEvent.priority || 'normal',
         is_private: newEvent.is_private || false
       });
-      setNewEvent();
+      setNewEvent({});
       setShowAddEvent(false);
     } catch (error) {
       console.error('Failed to create event:', error);

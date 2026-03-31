@@ -967,8 +967,8 @@ export default function LeadProfile() {
     const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof LeadRow): boolean => {
         if (!lead || !editingFields.has(fieldName)) return false
 
-        const currentValue = individualFieldValues[fieldName]?.trim() || ''
-        const originalValue = originalFieldValues[fieldName]?.trim() || ''
+        const currentValue = individualFieldValues?.[fieldName]?.trim() || ''
+        const originalValue = originalFieldValues?.[fieldName]?.trim() || ''
 
         // Compare values (handle null/undefined)
         return String(currentValue) !== String(originalValue)
@@ -1549,7 +1549,7 @@ export default function LeadProfile() {
 
     // Handle individual field save
     const handleIndividualFieldSave = useCallback(async (fieldName: keyof LeadRow) => {
-        if (!lead) return
+        if (!lead || !individualFieldValues) return
 
         let newValueRaw = individualFieldValues[fieldName]
         // Normalize mobile and WhatsApp numbers to ensure consistent +91 prefix format
@@ -1733,7 +1733,10 @@ export default function LeadProfile() {
                         ? lead.organization_id
                         : undefined
                 const data = await fetchAssignableUsersForLeads(forOrganizationId)
-                setAssignableUsers(data || [])
+                setAssignableUsers((data || []).map(user => ({
+                    ...user,
+                    phone: user.phone || undefined
+                })))
             } catch (error) {
                 console.error('Error fetching assignable users:', error)
                 setAssignableUsers([])
@@ -1819,7 +1822,7 @@ export default function LeadProfile() {
         if (!lead) return
 
         // Validate character count for description field (min 20 characters)
-        if (formData.description) {
+        if (formData?.description) {
             const charCount = countCharacters(formData.description)
             if (charCount < 20) {
                 await Swal.fire({
@@ -1837,14 +1840,14 @@ export default function LeadProfile() {
         const additionalErrors: string[] = []
 
         // Validate street address
-        if (formData.street?.trim()) {
+        if (formData?.street?.trim()) {
             if (!/[A-Za-z]/.test(formData.street.trim())) {
                 additionalErrors.push('Street address must include alphabetic characters')
             }
         }
 
         // Validate date of birth
-        if (formData.date_of_birth) {
+        if (formData?.date_of_birth) {
             const selectedDate = new Date(formData.date_of_birth)
             const today = new Date()
             today.setHours(23, 59, 59, 999)
@@ -1854,7 +1857,7 @@ export default function LeadProfile() {
         }
 
         // Validate phone
-        if (formData.phone?.trim()) {
+        if (formData?.phone?.trim()) {
             const phoneValue = formData.phone.trim()
             const phoneDigits = phoneValue.replace(/\D/g, '')
             if (phoneValue.startsWith('+91')) {

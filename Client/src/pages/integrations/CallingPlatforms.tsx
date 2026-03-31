@@ -24,22 +24,35 @@ export default function CallingPlatforms() {
   useEffect(() => {
     const loadConfigurations = async () => {
       try {
+        const organizationId = user?.id;
+        if (!organizationId) {
+          setLoading(false);
+          return;
+        }
+
         // Load Tata Tele Config
         const { data: tataData, error: tataError } = await supabase
           .from('organization_tata_tele_config')
           .select('*')
-          .eq('organization_id', user?.id)
+          .eq('organization_id', organizationId)
           .eq('calling_platform', 'tata_tele')
           .maybeSingle();
 
         if (tataError && tataError.code !== 'PGRST116') throw tataError;
-        setTataTeleConfig(tataData || null);
+        setTataTeleConfig(tataData ? {
+          id: tataData.id,
+          organization_id: tataData.organization_id,
+          smartflo_account_id: tataData.smartflo_account_id || '',
+          smartflo_phone_number: tataData.smartflo_phone_number || '',
+          is_active: !!tataData.is_active,
+          created_at: tataData.created_at || ''
+        } : null);
 
         // Load Caller Desk Config
         const { data: callerData, error: callerError } = await supabase
           .from('organization_tata_tele_config')
           .select('*')
-          .eq('organization_id', user?.id)
+          .eq('organization_id', organizationId)
           .eq('calling_platform', 'callerdesk')
           .maybeSingle();
 
@@ -49,7 +62,14 @@ export default function CallingPlatforms() {
                  console.error('Error loading CallerDesk config:', callerError);
              }
         }
-        setCallerDeskConfig(callerData || null);
+        setCallerDeskConfig(callerData ? {
+          id: callerData.id,
+          organization_id: callerData.organization_id,
+          smartflo_account_id: callerData.smartflo_account_id || '',
+          smartflo_phone_number: callerData.smartflo_phone_number || '',
+          is_active: !!callerData.is_active,
+          created_at: callerData.created_at || ''
+        } : null);
 
       } catch (err) {
         console.error('Error loading configurations:', err);

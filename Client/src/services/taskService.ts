@@ -5,7 +5,8 @@ import type {
   TaskStatus,
   TaskType,
   TaskMetadata,
-  CreateTimelineEventData
+  CreateTimelineEventData,
+  TimelineEventSubtype
 } from '../types/timeline'
 import type { Json } from '../../supabase/types/database.types'
 import type { CrmRole } from '../types/user'
@@ -154,6 +155,7 @@ export class TaskService {
       return filteredTasks.map(task => ({
         ...task,
         event_type: task.event_type as any,
+        event_subtype: task.event_subtype as TimelineEventSubtype | undefined,
         visible_to_roles: (task as any).visible_to_roles || [],
         task_metadata: task.metadata as unknown as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
@@ -253,11 +255,13 @@ export class TaskService {
       return filteredTasks.map(task => ({
         ...task,
         event_type: task.event_type as any,
+        event_subtype: task.event_subtype as TimelineEventSubtype | undefined,
         visible_to_roles: (task as any).visible_to_roles || [],
         task_metadata: task.metadata as unknown as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
         creator_role: (task.agent?.role as any) || 'unknown',
         lead_name: task.lead?.full_name || undefined,
+        description: task.description ?? undefined,
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
         assigned_agent_role: (task.lead?.assigned_user?.role as any) ?? null

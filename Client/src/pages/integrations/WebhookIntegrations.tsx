@@ -30,14 +30,23 @@ export default function WebhookIntegrations() {
   // Load webhook configurations
   const loadMetaWebhookConfigs = useCallback(async () => {
     try {
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        setMetaWebhookConfigs([]);
+        return;
+      }
+
       const { data, error } = await supabase
         .from('meta_webhook_config')
         .select('*')
-        .eq('organization_id', user?.id)
+        .eq('organization_id', organizationId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setMetaWebhookConfigs(data || []);
+      setMetaWebhookConfigs((data || []).map(row => ({
+        ...row,
+        organization_id: row.organization_id || organizationId
+      })));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load webhook configurations');
     } finally {

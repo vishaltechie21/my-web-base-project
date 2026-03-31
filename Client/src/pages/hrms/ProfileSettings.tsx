@@ -301,7 +301,7 @@ export default function HrmsProfileSettings() {
         throw new Error('Failed to fetch user data')
       }
 
-      const isCurrentPasswordValid = await verifyPassword(securityData.currentPassword, userData.password_hash)
+      const isCurrentPasswordValid = await verifyPassword(securityData.currentPassword, userData?.password_hash || '')
       
       if (!isCurrentPasswordValid) {
         await Swal.fire({

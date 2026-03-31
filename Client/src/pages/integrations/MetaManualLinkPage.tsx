@@ -65,7 +65,7 @@ export default function MetaManualLinkPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState<string | null>(null);
-    const [syncingMap, setSyncingMap] = useState<Record<string, boolean>>();
+    const [syncingMap, setSyncingMap] = useState<Record<string, boolean>>({});
 
     // Helper: Fetch Forms from Meta Graph API (Frontend) & Merge with DB status
     const fetchFormsFromMeta = useCallback(async (currentConfig: MetaConfig) => {

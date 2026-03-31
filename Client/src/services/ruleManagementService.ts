@@ -101,6 +101,7 @@ export class RuleManagementService {
         description: newRule.description || '',
         is_default: !!newRule.is_default,
         is_active: !!newRule.is_active,
+        assignment_method: newRule.assignment_method as AssignmentMethod,
         assignment_rule_agents: []
       };
     } catch (error) {

@@ -75,17 +75,24 @@ export default function AdPlatforms() {
   // Load ad accounts and housing configs
   const loadAdAccounts = useCallback(async () => {
     try {
+      const userId = user?.id;
+      if (!userId) {
+        setAdAccounts([]);
+        return;
+      }
+
       // 1. Fetch standard ad accounts
       const { data: adAccountsData, error: adError } = await supabase
         .from('ad_accounts')
         .select('*')
-        .eq('user_id', user?.id)
+        .eq('user_id', userId)
         .order('created_at', { ascending: false });
 
       if (adError) throw adError;
 
       const combinedAccounts: AdAccount[] = (adAccountsData || []).map(acc => ({
         ...acc,
+        is_active: !!acc.is_active,
         source_table: 'ad_accounts' as const
       }));
 
@@ -139,7 +146,10 @@ export default function AdPlatforms() {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setHousingConfigs(data || []);
+      setHousingConfigs((data || []).map((item) => ({
+        ...item,
+        is_active: !!item.is_active
+      })));
     } catch (err) {
       console.error('Failed to load housing configs:', err);
     }
