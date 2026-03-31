@@ -202,4 +202,117 @@ export class UnitReleaseRequestService {
       data as Partial<UnitReleaseRequestWithRelations>
     )
   }
+
+  static async getRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('lead_id', leadId)
+      .order('requested_at', { ascending: false })
+
+    if (error) {
+      throw new Error('Failed to load release requests for this lead')
+    }
+
+    return (data ?? []).map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
+
+  static async checkPendingReleaseRequests(plotIds: string[]): Promise<Array<{ id: string; plot_id: string; plot_number: string; reason: string; requestedBy: string }>> {
+    if (plotIds.length === 0) {
+      return []
+    }
+
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(`
+        id,
+        plot_id,
+        reason,
+        plot:plots(plot_number),
+        requested_by_user:users!unit_release_requests_requested_by_fkey(name)
+      `)
+      .in('plot_id', plotIds)
+      .eq('status', 'requested')
+
+    if (error) {
+      throw new Error('Failed to check pending release requests')
+    }
+
+    return (data ?? []).map(r => ({
+      id: r.id,
+      plot_id: r.plot_id,
+      plot_number: (r as any).plot?.plot_number || r.plot_id,
+      reason: r.reason || 'No reason provided',
+      requestedBy: (r as any).requested_by_user?.name || 'Unknown'
+    }))
+  }
+
+  private static isRequestFromManagersAgent(
+    request: Partial<UnitReleaseRequestWithRelations>,
+    managerId: string
+  ): boolean {
+    const requester = request.requested_by_user
+    if (!requester) {
+      return false
+    }
+    return requester.reporting_manager_id === managerId || requester.parent_id === managerId
+  }
+
+  static async getManagerPendingRequests(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('status', 'requested')
+      .order('requested_at', { ascending: true })
+
+    if (error) {
+      throw new Error('Failed to load pending release requests')
+    }
+
+    const filtered = (data ?? []).filter(request =>
+      this.isRequestFromManagersAgent(
+        request as Partial<UnitReleaseRequestWithRelations>,
+        managerId
+      )
+    )
+
+    return filtered.map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
+
+  static async getManagerRecentDecisions(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .neq('status', 'requested')
+      .order('decided_at', { ascending: false })
+      .limit(20)
+
+    if (error) {
+      throw new Error('Failed to load release request history')
+    }
+
+    const filtered = (data ?? []).filter(request =>
+      this.isRequestFromManagersAgent(
+        request as Partial<UnitReleaseRequestWithRelations>,
+        managerId
+      )
+    )
+
+    return filtered.map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
 }

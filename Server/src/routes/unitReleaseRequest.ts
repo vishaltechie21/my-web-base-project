@@ -6,5 +6,9 @@ const router = Router()
 router.use(extractUserFromHeaders)
 
 router.post('/', UnitReleaseRequestController.createReleaseRequest)
+router.get('/lead/:leadId', UnitReleaseRequestController.getRequestsByLead)
+router.post('/check-pending', UnitReleaseRequestController.checkPendingReleaseRequests)
+router.post('/manager/:managerId/pending', UnitReleaseRequestController.getManagerPendingRequests)
+router.post('/manager/:managerId/recent-decisions', UnitReleaseRequestController.getManagerRecentDecisions)
 
 export default router
