@@ -98,9 +98,11 @@ export class RuleManagementService {
 
       return {
         ...newRule,
+        is_default: newRule.is_default ?? false,
+        is_active: newRule.is_active ?? true,
         description: newRule.description || '',
         assignment_rule_agents: []
-      };
+      } as AssignmentRule;
     } catch (error) {
       console.error('Error in createCustomRule:', error);
       throw error;

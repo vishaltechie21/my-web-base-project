@@ -121,7 +121,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }, [filterStorageKey])
 
   const resetSelectedBlocks = useCallback(() => {
-    setSelectedBlocks([])
+    setSelectedBlocks(prev => prev.length === 0 ? prev : [])
     try {
       localStorage.removeItem(`${filterStorageKey}-inventory-blocks`)
     } catch (error) {
@@ -526,7 +526,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           if (!error && data) {
             // Extract unique subsources and sort them
             const uniqueSubsources = Array.from(
-              new Set(data.map(item => item.subsource).filter(Boolean))
+              new Set(data.map(item => item.subsource).filter((val): val is string => Boolean(val)))
             ).sort()
 
             // Always include "Site Visit" as an option
@@ -612,7 +612,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           if (!error && data) {
             // Extract unique form names and sort them
             const uniqueFormNames = Array.from(
-              new Set(data.map(item => item.form_name).filter(Boolean))
+              new Set(data.map(item => item.form_name).filter((val): val is string => Boolean(val)))
             ).sort()
             setFormNames(uniqueFormNames)
           } else {

@@ -152,7 +152,7 @@ export class TaskService {
 
       // Transform to TaskWithDetails
       return filteredTasks.map(task => ({
-        ...task,
+        ...(task as any),
         visible_to_roles: (task as any).visible_to_roles || [],
         task_metadata: task.metadata as unknown as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
@@ -161,7 +161,7 @@ export class TaskService {
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
         assigned_agent_role: task.lead?.assigned_user?.role ?? null
-      }))
+      } as TaskWithDetails))
     } catch (error) {
       console.error('Error in getTasksForLead:', error)
       throw error
@@ -250,7 +250,7 @@ export class TaskService {
 
       // Transform to TaskWithDetails
       return filteredTasks.map(task => ({
-        ...task,
+        ...(task as any),
         visible_to_roles: (task as any).visible_to_roles || [],
         task_metadata: task.metadata as unknown as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
@@ -259,7 +259,7 @@ export class TaskService {
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
         assigned_agent_role: task.lead?.assigned_user?.role ?? null
-      }))
+      } as TaskWithDetails))
     } catch (error) {
       console.error('Error in getTasksForUser:', error)
       throw error

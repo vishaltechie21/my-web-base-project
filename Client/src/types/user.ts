@@ -99,7 +99,7 @@ export interface CrmUserProfile {
   department?: string | null
   designation?: string | null
   preferences?: Record<string, unknown> | null
-  callerdesk_member_id?: string | null
+  callerdesk_member_id?: number | null
   callerdesk_extension?: string | null
   callerdesk_token?: string | null
   current_call_id?: string | null
@@ -116,4 +116,16 @@ export function getAgentType(user?: Pick<CrmUserProfile, 'agent_type' | 'profile
   if (user.agent_type === AI_AGENT_TYPE || user.profile_type === 'ai_agent') return AI_AGENT_TYPE
   if (user.agent_type === HUMAN_AGENT_TYPE || user.profile_type === 'human_agent') return HUMAN_AGENT_TYPE
   return null
+}
+
+export function mapToCrmUserProfile(data: any): CrmUserProfile {
+  if (!data) return null as any
+  return {
+    ...data,
+    role: normalizeRole(data.role),
+    agent_type: data.agent_type as 'human' | 'ai' | null,
+    permissions: data.permissions as OrganizationPermission[] | null,
+    features: data.features as CRMFeature[] | null,
+    status: data.status as 'active' | 'inactive' | 'suspended'
+  }
 }
