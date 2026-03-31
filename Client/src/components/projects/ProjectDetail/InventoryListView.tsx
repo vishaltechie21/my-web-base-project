@@ -56,11 +56,11 @@ const InventoryListView = memo(function InventoryListView({
       const config = configs[index % configs.length]
       acc[block.id] = { ...config, name: block.name }
       return acc
-    }, )
+    }, {})
   }, [normalizedBlocks])
 
   const blockCounts = useMemo(() => {
-    const counts: Record<string, number> = 
+    const counts: Record<string, number> = {}
     plots.forEach(plot => {
       const key = plot.block_id || 'no-block'
       counts[key] = (counts[key] ?? 0) + 1

@@ -1,33 +1,30 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type { Notice, CreateNoticeData } from '../types/hrms'
 
 export class NoticeService {
     constructor(private user: CrmUserProfile) { }
 
+    private getHeaders() {
+        return getAuthHeaders()
+    }
+
     /**
      * Get all active notices for an organization
      */
     async getActiveNotices(organizationId: string): Promise<Notice[]> {
         try {
-            const now = new Date().toISOString()
-            const { data, error } = await supabase
-                .from('notices')
-                .select(`
-          *,
-          author:users!author_id (id, name, email, role)
-        `)
-                .eq('organization_id', organizationId)
-                .eq('is_active', true)
-                .or(`expires_at.is.null,expires_at.gt.${now}`)
-                .order('created_at', { ascending: false })
+            const response = await fetch(`${API_BASE_URL}/api/notices/active/${organizationId}`, {
+                headers: this.getHeaders()
+            })
 
-            if (error) {
-                console.error('Error fetching notices:', error)
-                throw new Error(`Failed to fetch notices: ${error.message}`)
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || 'Failed to fetch active notices')
             }
 
-            return (data as Notice[]) || []
+            const result = await response.json()
+            return (result.data as Notice[]) || []
         } catch (error) {
             console.error('Error in getActiveNotices:', error)
             throw error
@@ -39,21 +36,17 @@ export class NoticeService {
      */
     async getAllNotices(organizationId: string): Promise<Notice[]> {
         try {
-            const { data, error } = await supabase
-                .from('notices')
-                .select(`
-          *,
-          author:users!author_id (id, name, email, role)
-        `)
-                .eq('organization_id', organizationId)
-                .order('created_at', { ascending: false })
+            const response = await fetch(`${API_BASE_URL}/api/notices/all/${organizationId}`, {
+                headers: this.getHeaders()
+            })
 
-            if (error) {
-                console.error('Error fetching all notices:', error)
-                throw new Error(`Failed to fetch notices: ${error.message}`)
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || 'Failed to fetch all notices')
             }
 
-            return (data as Notice[]) || []
+            const result = await response.json()
+            return (result.data as Notice[]) || []
         } catch (error) {
             console.error('Error in getAllNotices:', error)
             throw error
@@ -70,29 +63,23 @@ export class NoticeService {
                 throw new Error('You do not have permission to create notices')
             }
 
-            const { data: notice, error } = await supabase
-                .from('notices')
-                .insert({
+            const response = await fetch(`${API_BASE_URL}/api/notices`, {
+                method: 'POST',
+                headers: this.getHeaders(),
+                body: JSON.stringify({
                     organization_id: organizationId,
                     author_id: this.user.id,
-                    title: data.title,
-                    content: data.content,
-                    priority: data.priority || 'medium',
-                    expires_at: data.expires_at || null,
-                    is_active: data.is_active ?? true
+                    ...data
                 })
-                .select(`
-          *,
-          author:users!author_id (id, name, email, role)
-        `)
-                .single()
+            })
 
-            if (error) {
-                console.error('Error creating notice:', error)
-                throw new Error(`Failed to create notice: ${error.message}`)
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || 'Failed to create notice')
             }
 
-            return notice as Notice
+            const result = await response.json()
+            return result.data as Notice
         } catch (error) {
             console.error('Error in createNotice:', error)
             throw error
@@ -109,25 +96,19 @@ export class NoticeService {
                 throw new Error('You do not have permission to update notices')
             }
 
-            const { data: notice, error } = await supabase
-                .from('notices')
-                .update({
-                    ...data,
-                    updated_at: new Date().toISOString()
-                })
-                .eq('id', noticeId)
-                .select(`
-          *,
-          author:users!author_id (id, name, email, role)
-        `)
-                .single()
+            const response = await fetch(`${API_BASE_URL}/api/notices/${noticeId}`, {
+                method: 'PUT',
+                headers: this.getHeaders(),
+                body: JSON.stringify(data)
+            })
 
-            if (error) {
-                console.error('Error updating notice:', error)
-                throw new Error(`Failed to update notice: ${error.message}`)
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || 'Failed to update notice')
             }
 
-            return notice as Notice
+            const result = await response.json()
+            return result.data as Notice
         } catch (error) {
             console.error('Error in updateNotice:', error)
             throw error
@@ -144,14 +125,14 @@ export class NoticeService {
                 throw new Error('You do not have permission to delete notices')
             }
 
-            const { error } = await supabase
-                .from('notices')
-                .delete()
-                .eq('id', noticeId)
+            const response = await fetch(`${API_BASE_URL}/api/notices/${noticeId}`, {
+                method: 'DELETE',
+                headers: this.getHeaders()
+            })
 
-            if (error) {
-                console.error('Error deleting notice:', error)
-                throw new Error(`Failed to delete notice: ${error.message}`)
+            if (!response.ok) {
+                const error = await response.json()
+                throw new Error(error.error || 'Failed to delete notice')
             }
         } catch (error) {
             console.error('Error in deleteNotice:', error)

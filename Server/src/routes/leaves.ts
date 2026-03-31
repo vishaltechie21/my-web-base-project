@@ -23,4 +23,10 @@ router.post('/balances/override', LeaveController.overrideBalance);
 router.get('/balance', LeaveController.getLeaveBalance);
 router.get('/calendar', LeaveController.getLeaveCalendar);
 
+// Holiday routes
+router.get('/holidays', LeaveController.getHolidays);
+router.post('/holidays', LeaveController.createHoliday);
+router.put('/holidays/:id', LeaveController.updateHoliday);
+router.delete('/holidays/:id', LeaveController.deleteHoliday);
+
 export default router;

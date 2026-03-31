@@ -1,17 +1,24 @@
 import './src/config/env.js';
+ 
+ // Debug logging utility
+ const debugLog = (...args: any[]) => {
+   if (process.env.DEBUG === 'true' || process.env.NODE_ENV !== 'production') {
+     console.log(...args);
+   }
+ };
 
 // Temporary check for CallerDesk environment variables
-console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
-console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
+debugLog("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
+debugLog("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
+debugLog("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
+debugLog("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
+debugLog("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
 // AI Calling (CallerDesk SIP + OpenAI) – set in .env on server (dev or prod)
-console.log("  CALLERDESK_AI_API_KEY:", process.env.CALLERDESK_AI_API_KEY ? "Set ✅" : "Missing ❌");
-console.log("  CALLERDESK_AI_DESKPHONE:", process.env.CALLERDESK_AI_DESKPHONE ? "Set ✅" : "Missing ❌");
-console.log("  CALLERDESK_AI_AGENT_NUMBER:", process.env.CALLERDESK_AI_AGENT_NUMBER ? "Set ✅" : "Missing ❌");
-console.log("  SIP_USERNAME:", process.env.SIP_USERNAME ? "Set ✅" : "Missing ❌");
-console.log("  SIP_SERVER_HOST:", process.env.SIP_SERVER_HOST ? "Set ✅" : "Missing ❌");
+debugLog("  CALLERDESK_AI_API_KEY:", process.env.CALLERDESK_AI_API_KEY ? "Set ✅" : "Missing ❌");
+debugLog("  CALLERDESK_AI_DESKPHONE:", process.env.CALLERDESK_AI_DESKPHONE ? "Set ✅" : "Missing ❌");
+debugLog("  CALLERDESK_AI_AGENT_NUMBER:", process.env.CALLERDESK_AI_AGENT_NUMBER ? "Set ✅" : "Missing ❌");
+debugLog("  SIP_USERNAME:", process.env.SIP_USERNAME ? "Set ✅" : "Missing ❌");
+debugLog("  SIP_SERVER_HOST:", process.env.SIP_SERVER_HOST ? "Set ✅" : "Missing ❌");
 
 import express from 'express';
 import cors from 'cors';
@@ -78,6 +85,10 @@ import timelineWriteRoutes from './src/routes/timelineWrite.js';
 import quotationsRoutes from './src/routes/quotations.js';
 import crmSalesRoutes from './src/routes/crmSales.js';
 import dealInventoryReadRoutes from './src/routes/dealInventoryRead.js';
+import hrmsDocumentRoutes from './src/routes/hrmsDocument.js';
+import employeeTimelineRoutes from './src/routes/employeeTimeline.js';
+import noticeRoutes from './src/routes/notice.js';
+import hrmsTaskRoutes from './src/routes/hrmsTask.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -393,6 +404,9 @@ app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
+app.use('/', hrmsDocumentRoutes);
+app.use('/', employeeTimelineRoutes);
+app.use('/', noticeRoutes);
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token
@@ -754,10 +768,10 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log(`🚀 Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
   console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
-  console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
-  console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
-  console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
-  console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  debugLog(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  debugLog(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
+  debugLog(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
+  // console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   debugLog(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   debugLog(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
   debugLog(`CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);

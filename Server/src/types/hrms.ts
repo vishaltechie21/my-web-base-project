@@ -74,3 +74,98 @@ export interface LeaveCalendarDay {
   is_holiday?: boolean;
   holiday_name?: string;
 }
+
+export interface Holiday {
+  id: string;
+  organization_id: string;
+  name: string;
+  date: string;
+  description: string | null;
+  is_recurring: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  created_by_user?: { id: string; name: string; email: string };
+}
+
+export interface CreateHolidayData {
+  name: string;
+  date: string;
+  description?: string;
+  is_recurring?: boolean;
+}
+
+export type KPIStatus = 'on_track' | 'at_risk' | 'below_target';
+export type AppraisalStatus = 'draft' | 'pending_review' | 'completed' | 'cancelled';
+
+export interface KPITemplate {
+  id: string;
+  organization_id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  target_value: number;
+  unit: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmployeeKPI {
+  id: string;
+  user_id: string;
+  kpi_template_id: string;
+  period: string;
+  target_value: number;
+  actual_value: number | null;
+  status: KPIStatus;
+  notes: string | null;
+  evaluated_by: string | null;
+  evaluated_at: string | null;
+  created_at: string;
+  updated_at: string;
+  kpi_template?: KPITemplate;
+  evaluator?: { id: string; name: string };
+}
+
+export interface Appraisal {
+  id: string;
+  user_id: string;
+  appraisal_period: string;
+  start_date: string;
+  end_date: string;
+  status: AppraisalStatus;
+  overall_rating: number | null;
+  employee_comments: string | null;
+  manager_comments: string | null;
+  reviewer_id: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  user?: { id: string; name: string; email: string };
+  reviewer?: { id: string; name: string; email: string };
+  feedbacks?: AppraisalFeedback[];
+}
+
+export interface AppraisalFeedback {
+  id: string;
+  appraisal_id: string;
+  feedback_type: 'strength' | 'improvement_area' | 'goal';
+  title: string;
+  description: string;
+  added_by: string;
+  created_at: string;
+}
+
+export interface KPIAssignmentData {
+  kpi_template_id: string;
+  period: string;
+  target_value: number;
+}
+
+export interface AppraisalFormData {
+  appraisal_period: string;
+  start_date: string;
+  end_date: string;
+  reviewer_id: string;
+}

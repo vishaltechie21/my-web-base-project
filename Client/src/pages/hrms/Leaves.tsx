@@ -186,91 +186,21 @@ export default function Leaves() {
           if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other' || profile.role === 'hr') {
             const balanceService = new LeaveBalanceService(profile)
             const targetUserId = filteredTeamMemberId ?? profile.id
-            let balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
 
-            // If no balances found, auto-initialize them based on active leave types
+            // Initialize/Update balances (backend handles adding missing types)
+            if (organizationId) {
+              await balanceService.initializeLeaveBalanceForEmployee(
+                targetUserId,
+                organizationId,
+                currentYear
+              )
+            }
+
+            const balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
             if (balanceResponse.success && balanceResponse.data) {
-              if (balanceResponse.data.length === 0 && organizationId) {
-                // No balances exist, initialize them now
-                const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
-                  targetUserId,
-                  organizationId,
-                  currentYear
-                )
-
-                if (initResponse.success) {
-                  // Reload balances after initialization
-                  balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
-                  if (balanceResponse.success && balanceResponse.data) {
-                    setLeaveBalances(balanceResponse.data)
-                  } else {
-                    setLeaveBalances([])
-                  }
-                } else {
-                  // Initialization failed, but don't block
-                  setLeaveBalances([])
-                }
-              } else {
-                // Balances exist, check if we need to add balances for new leave types
-                const activeLeaveTypes = types.filter((lt) => lt.is_active)
-                const balanceTypeIds = new Set(balanceResponse.data.map((b) => b.leave_type_id))
-                const missingTypes = activeLeaveTypes.filter((lt) => !balanceTypeIds.has(lt.id))
-
-                // If there are new leave types without balances, initialize them
-                if (missingTypes.length > 0 && organizationId) {
-                  // Create balances for missing leave types
-                  for (const leaveType of missingTypes) {
-                    const { data: existing } = await supabase
-                      .from('leave_balances')
-                      .select('id')
-                      .eq('user_id', targetUserId)
-                      .eq('leave_type_id', leaveType.id)
-                      .eq('year', currentYear)
-                      .maybeSingle()
-
-                    if (!existing) {
-                      await supabase.from('leave_balances').insert({
-                        user_id: targetUserId,
-                        leave_type_id: leaveType.id,
-                        year: currentYear,
-                        allocated_days: leaveType.max_days_per_year || 0,
-                        used_days: 0,
-                        carried_forward_days: 0
-                      })
-                    }
-                  }
-
-                  // Reload balances after adding missing ones
-                  balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
-                  if (balanceResponse.success && balanceResponse.data) {
-                    setLeaveBalances(balanceResponse.data)
-                  }
-                } else {
-                  setLeaveBalances(balanceResponse.data)
-                }
-              }
+              setLeaveBalances(balanceResponse.data)
             } else {
-              // Calculation failed, try initialization
-              if (organizationId) {
-                const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
-                  targetUserId,
-                  organizationId,
-                  currentYear
-                )
-
-                if (initResponse.success) {
-                  balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
-                  if (balanceResponse.success && balanceResponse.data) {
-                    setLeaveBalances(balanceResponse.data)
-                  } else {
-                    setLeaveBalances([])
-                  }
-                } else {
-                  setLeaveBalances([])
-                }
-              } else {
-                setLeaveBalances([])
-              }
+              setLeaveBalances([])
             }
           } else {
             // Organizations don't have leave balances

@@ -274,4 +274,122 @@ export class OnboardingController {
        res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
+
+  /**
+   * Get onboarding checklists for organization
+   */
+  static async getChecklists(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+      const { data, error } = await supabase
+        .from('onboarding_checklists')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('is_default', { ascending: false })
+        .order('name', { ascending: true });
+
+      if (error) throw error;
+      res.json({ success: true, data: data || [] });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Create onboarding checklist
+   */
+  static async createChecklist(req: Request, res: Response): Promise<void> {
+    try {
+      const { organization_id, ...checklistData } = req.body;
+      
+      // If setting as default, unset other defaults
+      if (checklistData.is_default) {
+        await supabase
+          .from('onboarding_checklists')
+          .update({ is_default: false })
+          .eq('organization_id', organization_id)
+          .eq('is_default', true);
+      }
+
+      const { data, error } = await supabase
+        .from('onboarding_checklists')
+        .insert({ organization_id, ...checklistData })
+        .select()
+        .single();
+
+      if (error) throw error;
+      res.status(201).json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Update onboarding checklist
+   */
+  static async updateChecklist(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase
+        .from('onboarding_checklists')
+        .update(req.body)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Delete onboarding checklist
+   */
+  static async deleteChecklist(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { error } = await supabase
+        .from('onboarding_checklists')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+      res.json({ success: true, message: 'Checklist deleted successfully' });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Set onboarding checklist as default
+   */
+  static async setDefaultChecklist(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { organizationId } = req.body;
+
+      if (!organizationId) {
+        res.status(400).json({ success: false, error: 'organizationId is required' });
+        return;
+      }
+
+      await supabase
+        .from('onboarding_checklists')
+        .update({ is_default: false })
+        .eq('organization_id', organizationId)
+        .eq('is_default', true);
+
+      const { error } = await supabase
+        .from('onboarding_checklists')
+        .update({ is_default: true })
+        .eq('id', id);
+
+      if (error) throw error;
+      res.json({ success: true, message: 'Default checklist updated' });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
 }

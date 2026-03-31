@@ -271,4 +271,90 @@ export class LeaveController {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
+
+  /**
+   * Get holidays
+   * GET /api/leaves/holidays
+   */
+  static async getHolidays(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const organizationId = (req.query.organizationId as string) || userId!;
+      const startDate = req.query.startDate as string;
+      const endDate = req.query.endDate as string;
+      const data = await LeaveService.getHolidays(organizationId, startDate, endDate);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Create holiday
+   * POST /api/leaves/holidays
+   */
+  static async createHoliday(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getRequestContext(req);
+      if (!userId || (userRole !== 'administrator' && userRole !== 'organization')) {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const organizationId = req.body.organizationId || userId;
+      const data = await LeaveService.createHoliday(organizationId, userId, req.body);
+      res.status(201).json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Update holiday
+   * PUT /api/leaves/holidays/:id
+   */
+  static async updateHoliday(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole } = getRequestContext(req);
+      if (userRole !== 'administrator' && userRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, error: 'ID is required' });
+        return;
+      }
+      const data = await LeaveService.updateHoliday(id, req.body);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Delete holiday
+   * DELETE /api/leaves/holidays/:id
+   */
+  static async deleteHoliday(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole } = getRequestContext(req);
+      if (userRole !== 'administrator' && userRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, error: 'ID is required' });
+        return;
+      }
+      await LeaveService.deleteHoliday(id);
+      res.json({ success: true, message: 'Holiday deleted' });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
 }
