@@ -16,5 +16,12 @@ router.get('/list', OffboardingController.list)
 router.get('/my', OffboardingController.getMyOffboarding)
 router.get('/:id', OffboardingController.getById)
 
+// Checklist routes
+router.get('/checklists/:organizationId', OffboardingController.getChecklists);
+router.post('/checklists', OffboardingController.createChecklist);
+router.put('/checklists/:id', OffboardingController.updateChecklist);
+router.delete('/checklists/:id', OffboardingController.deleteChecklist);
+router.patch('/checklists/:id/default', OffboardingController.setDefaultChecklist);
+
 export default router
 

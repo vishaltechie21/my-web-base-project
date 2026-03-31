@@ -120,15 +120,15 @@ export default function CreateManager() {
   ])
   const [formError, setFormError] = useState<string | null>(null)
   const [managerImageError, setManagerImageError] = useState<string | null>(null)
-  const [agentImageErrors, setAgentImageErrors] = useState<Record<string, string | null>>()
+  const [agentImageErrors, setAgentImageErrors] = useState<Record<string, string | null>>({})
   const [managerNameError, setManagerNameError] = useState<string | null>(null)
-  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>()
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
   const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
   const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
   const [managerPhoneError, setManagerPhoneError] = useState<string | null>(null)
-  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>()
-  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>()
-  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<number, string | null>>()
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
+  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<number, string | null>>({})
   const [submitting, setSubmitting] = useState(false)
   const [loadingExisting, setLoadingExisting] = useState<boolean>(isEditMode)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -324,15 +324,15 @@ export default function CreateManager() {
       setAgents([{ name: '', email: '', password: '', profileImage: null, status: 'active' }])
       setFormError(null)
       setManagerImageError(null)
-      setAgentImageErrors()
+      setAgentImageErrors({})
       setManagerNameError(null)
-      setAgentNameErrors()
+      setAgentNameErrors({})
       setManagerPasswordError(null)
       setManagerEmailError(null)
       setManagerPhoneError(null)
-      setAgentPasswordErrors()
-      setAgentEmailErrors()
-      setAgentPhoneErrors()
+      setAgentPasswordErrors({})
+      setAgentEmailErrors({})
+      setAgentPhoneErrors({})
       const targetPath = typeof to === 'string' ? to : '/my-organization'
       navigate(targetPath, options)
       return false
@@ -620,6 +620,10 @@ export default function CreateManager() {
           }
 
           updates.push(async () => {
+            if (!agent.id) {
+              return
+            }
+
             let agentImageUrl = agent.profileImage
             if (agent._pendingFile) {
               agentImageUrl = await UploadService.uploadFile(agent._pendingFile, 'profile_images')

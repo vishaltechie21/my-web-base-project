@@ -36,9 +36,9 @@ export default function Organizations() {
   const { data: me, loading } = useProfile()
   const { attemptNavigation } = useNavigationGuard()
   const [organizations, setOrganizations] = useState<CrmUserProfile[]>([])
-  const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>()
-  const [userCountBySub, setUserCountBySub] = useState<Record<string, number>>()
-  const [leadsCountByOrg, setLeadsCountByOrg] = useState<Record<string, number>>()
+  const [subsByOrg, setSubsByOrg] = useState<Record<string, CrmUserProfile[]>>({})
+  const [userCountBySub, setUserCountBySub] = useState<Record<string, number>>({})
+  const [leadsCountByOrg, setLeadsCountByOrg] = useState<Record<string, number>>({})
   const [fetching, setFetching] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showCreateManagerModal, setShowCreateManagerModal] = useState(false)
@@ -124,7 +124,7 @@ export default function Organizations() {
         }
         setUserCountBySub(counts)
       } else {
-        setUserCountBySub()
+        setUserCountBySub({})
       }
 
       // Fetch leads count for each organization
@@ -154,7 +154,7 @@ export default function Organizations() {
 
         setLeadsCountByOrg(leadsCounts)
       } else {
-        setLeadsCountByOrg()
+        setLeadsCountByOrg({})
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load organizations')
@@ -979,11 +979,11 @@ function CreateManagerModal({
   const [formError, setFormError] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const [managerNameError, setManagerNameError] = useState<string | null>(null)
-  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>()
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
   const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
   const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
-  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>()
-  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>()
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

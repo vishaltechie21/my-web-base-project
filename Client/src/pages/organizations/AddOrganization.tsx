@@ -98,10 +98,10 @@ export default function AddOrganization() {
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
   const [showHrmsPermissions, setShowHrmsPermissions] = useState(false)
-  const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>()
-  const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>()
-  const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>()
-  const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>()
+  const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>({})
+  const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
+  const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
+  const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>({})
   const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
   const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
 
@@ -1925,7 +1925,7 @@ function PlannedUsersEditor({
   onImageError?: (message: string) => void
   onImageSuccess?: () => void
 }) {
-  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<string, string | null>>()
+  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<string, string | null>>({})
 
   // Validation function for agent phone input (same as manager)
   const validateAgentPhoneInput = (raw: string): string | null => {

@@ -181,5 +181,107 @@ export class PayrollController {
       });
     }
   }
+
+  /**
+   * Get payroll configuration
+   */
+  static async getPayrollConfig(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+      const { data, error } = await supabase
+        .from('payroll_config')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        throw error;
+      }
+
+      res.json({ success: true, data: data || null });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Configure payroll
+   */
+  static async configurePayroll(req: Request, res: Response): Promise<void> {
+    try {
+      const { organization_id, ...config } = req.body;
+      
+      const { data: existing } = await supabase
+        .from('payroll_config')
+        .select('id')
+        .eq('organization_id', organization_id)
+        .single();
+
+      let result;
+      if (existing) {
+        const { data, error } = await supabase
+          .from('payroll_config')
+          .update({
+            ...config,
+            updated_at: new Date().toISOString()
+          })
+          .eq('id', existing.id)
+          .select()
+          .single();
+        if (error) throw error;
+        result = data;
+      } else {
+        const { data, error } = await supabase
+          .from('payroll_config')
+          .insert({
+            organization_id,
+            ...config,
+            updated_at: new Date().toISOString()
+          })
+          .select()
+          .single();
+        if (error) throw error;
+        result = data;
+      }
+
+      res.json({ success: true, data: result });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get payroll sync logs
+   */
+  static async getPayrollSyncLogs(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+      const { sync_type, limit } = req.query;
+
+      let query = supabase
+        .from('payroll_sync_logs')
+        .select('*')
+        .eq('organization_id', organizationId);
+
+      if (sync_type) {
+        query = query.eq('sync_type', sync_type);
+      }
+
+      query = query.order('sync_started_at', { ascending: false });
+
+      if (limit) {
+        query = query.limit(parseInt(limit as string, 10));
+      } else {
+        query = query.limit(50);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      res.json({ success: true, data: data || [] });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
 }
 

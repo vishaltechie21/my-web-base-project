@@ -39,5 +39,12 @@ router.post('/reject', OnboardingController.rejectOnboarding);
 router.post('/complete-checklist-item', OnboardingController.completeChecklistItem);
 router.post('/reset-password', OnboardingController.resetPassword);
 
+// Checklist routes
+router.get('/checklists/:organizationId', OnboardingController.getChecklists);
+router.post('/checklists', OnboardingController.createChecklist);
+router.put('/checklists/:id', OnboardingController.updateChecklist);
+router.delete('/checklists/:id', OnboardingController.deleteChecklist);
+router.patch('/checklists/:id/default', OnboardingController.setDefaultChecklist);
+
 export default router;
 

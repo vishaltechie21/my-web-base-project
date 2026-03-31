@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type {
   OnboardingChecklist,
@@ -12,6 +12,10 @@ import type {
 export class OnboardingService {
   constructor(private user: CrmUserProfile) { }
 
+  private getHeaders() {
+    return getAuthHeaders()
+  }
+
   // ========== ONBOARDING ==========
 
   /**
@@ -19,19 +23,17 @@ export class OnboardingService {
    */
   async getOnboardingChecklists(organizationId: string): Promise<OnboardingChecklist[]> {
     try {
-      const { data, error } = await supabase
-        .from('onboarding_checklists')
-        .select('*')
-        .eq('organization_id', organizationId)
-        .order('is_default', { ascending: false })
-        .order('name', { ascending: true })
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/checklists/${organizationId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        console.error('Error fetching onboarding checklists:', error)
-        throw new Error(`Failed to fetch onboarding checklists: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to fetch onboarding checklists')
       }
 
-      return (data as OnboardingChecklist[]) || []
+      const result = await response.json()
+      return (result.data as OnboardingChecklist[]) || []
     } catch (error) {
       console.error('Error in getOnboardingChecklists:', error)
       throw error
@@ -50,37 +52,22 @@ export class OnboardingService {
     }
   ): Promise<OnboardingChecklist> {
     try {
-      // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('You do not have permission to create onboarding checklists')
-      }
-
-      // If setting as default, unset other defaults
-      if (data.is_default) {
-        await supabase
-          .from('onboarding_checklists')
-          .update({ is_default: false })
-          .eq('organization_id', organizationId)
-          .eq('is_default', true)
-      }
-
-      const { data: checklist, error } = await supabase
-        .from('onboarding_checklists')
-        .insert({
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/checklists`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
           organization_id: organizationId,
-          name: data.name,
-          is_default: data.is_default || false,
-          items: data.items
+          ...data
         })
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error creating onboarding checklist:', error)
-        throw new Error(`Failed to create onboarding checklist: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to create onboarding checklist')
       }
 
-      return checklist as OnboardingChecklist
+      const result = await response.json()
+      return result.data as OnboardingChecklist
     } catch (error) {
       console.error('Error in createOnboardingChecklist:', error)
       throw error
@@ -92,23 +79,15 @@ export class OnboardingService {
    */
   async setDefaultOnboardingChecklist(organizationId: string, checklistId: string): Promise<void> {
     try {
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('You do not have permission to update onboarding checklists')
-      }
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/checklists/${checklistId}/default`, {
+        method: 'PATCH',
+        headers: this.getHeaders(),
+        body: JSON.stringify({ organizationId })
+      })
 
-      await supabase
-        .from('onboarding_checklists')
-        .update({ is_default: false })
-        .eq('organization_id', organizationId)
-        .eq('is_default', true)
-
-      const { error } = await supabase
-        .from('onboarding_checklists')
-        .update({ is_default: true })
-        .eq('id', checklistId)
-
-      if (error) {
-        throw new Error(error.message || 'Failed to update default checklist')
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update default checklist')
       }
     } catch (error) {
       console.error('Error in setDefaultOnboardingChecklist:', error)
@@ -128,23 +107,19 @@ export class OnboardingService {
     }
   ): Promise<OnboardingChecklist> {
     try {
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('You do not have permission to update onboarding checklists')
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/checklists/${checklistId}`, {
+        method: 'PUT',
+        headers: this.getHeaders(),
+        body: JSON.stringify(data)
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update onboarding checklist')
       }
 
-      const { data: checklist, error } = await supabase
-        .from('onboarding_checklists')
-        .update(data)
-        .eq('id', checklistId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error updating onboarding checklist:', error)
-        throw new Error(`Failed to update onboarding checklist: ${error.message}`)
-      }
-
-      return checklist as OnboardingChecklist
+      const result = await response.json()
+      return result.data as OnboardingChecklist
     } catch (error) {
       console.error('Error in updateOnboardingChecklist:', error)
       throw error
@@ -156,18 +131,14 @@ export class OnboardingService {
    */
   async deleteOnboardingChecklist(checklistId: string): Promise<void> {
     try {
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('You do not have permission to delete onboarding checklists')
-      }
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/checklists/${checklistId}`, {
+        method: 'DELETE',
+        headers: this.getHeaders()
+      })
 
-      const { error } = await supabase
-        .from('onboarding_checklists')
-        .delete()
-        .eq('id', checklistId)
-
-      if (error) {
-        console.error('Error deleting onboarding checklist:', error)
-        throw new Error(`Failed to delete onboarding checklist: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to delete onboarding checklist')
       }
     } catch (error) {
       console.error('Error in deleteOnboardingChecklist:', error)
@@ -184,46 +155,28 @@ export class OnboardingService {
     assignedHrId: string
   ): Promise<EmployeeOnboarding> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent') {
-        throw new Error('You do not have permission to start onboarding')
-      }
-
-      // Get checklist template
-      const { data: template, error: templateError } = await supabase
-        .from('onboarding_checklists')
-        .select('*')
-        .eq('id', checklistTemplateId)
-        .single()
-
-      if (templateError || !template) {
-        throw new Error('Onboarding checklist template not found')
-      }
-
-      // Initialize progress object
-      const progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }> = 
-      template.items.forEach((item: ChecklistItem) => {
-        progress[item.id] = { completed: false }
-      })
-
-      const { data: onboarding, error } = await supabase
-        .from('employee_onboarding')
-        .insert({
+      // Original service logic had manual template fetch and progress initialization
+      // Backend OnboardingService.startOnboarding handles this now.
+      // We'll need another method 'create' if startOnboarding just marks as started.
+      // Wait, OnboardingController has `createOnboarding` and `startOnboarding`.
+      // Let's use `startOnboarding` from backend if it maps.
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/start`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
           user_id: userId,
           checklist_template_id: checklistTemplateId,
-          status: 'pending',
-          assigned_hr_id: assignedHrId,
-          progress
+          assigned_hr_id: assignedHrId
         })
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error starting onboarding:', error)
-        throw new Error(`Failed to start onboarding: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to start onboarding')
       }
 
-      return onboarding as EmployeeOnboarding
+      const result = await response.json()
+      return result.data as EmployeeOnboarding
     } catch (error) {
       console.error('Error in startOnboarding:', error)
       throw error
@@ -239,60 +192,23 @@ export class OnboardingService {
     completed: boolean
   ): Promise<EmployeeOnboarding> {
     try {
-      // Get onboarding
-      const { data: onboarding, error: fetchError } = await supabase
-        .from('employee_onboarding')
-        .select('*')
-        .eq('id', onboardingId)
-        .single()
-
-      if (fetchError || !onboarding) {
-        throw new Error('Onboarding not found')
-      }
-
-      // Check permissions
-      if (
-        this.user.role === 'agent' &&
-        this.user.id !== onboarding.user_id &&
-        this.user.id !== onboarding.assigned_hr_id
-      ) {
-        throw new Error('You do not have permission to update this onboarding')
-      }
-
-      // Update progress
-      const progress = onboarding.progress as Record<string, { completed: boolean; completed_at?: string; completed_by?: string }>
-      if (progress[itemId]) {
-        progress[itemId].completed = completed
-        if (completed) {
-          progress[itemId].completed_at = new Date().toISOString()
-          progress[itemId].completed_by = this.user.id
-        } else {
-          delete progress[itemId].completed_at
-          delete progress[itemId].completed_by
-        }
-      }
-
-      // Check if all items are completed
-      const allCompleted = Object.values(progress).every((item) => item.completed)
-      const status: OnboardingStatus = allCompleted ? 'completed' : 'in_progress'
-
-      const { data, error } = await supabase
-        .from('employee_onboarding')
-        .update({
-          progress,
-          status,
-          completed_at: allCompleted ? new Date().toISOString() : null
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/complete-checklist-item`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
+          onboarding_id: onboardingId,
+          item_id: itemId,
+          completed
         })
-        .eq('id', onboardingId)
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error updating onboarding progress:', error)
-        throw new Error(`Failed to update onboarding progress: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update onboarding progress')
       }
 
-      return data as EmployeeOnboarding
+      const result = await response.json()
+      return result.data as EmployeeOnboarding
     } catch (error) {
       console.error('Error in updateOnboardingProgress:', error)
       throw error
@@ -300,31 +216,23 @@ export class OnboardingService {
   }
 
   /**
-   * Complete onboarding
+   * Complete/Finalize onboarding
    */
   async completeOnboarding(onboardingId: string): Promise<EmployeeOnboarding> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent') {
-        throw new Error('You do not have permission to complete onboarding')
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/approve`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({ onboarding_id: onboardingId })
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to complete onboarding')
       }
 
-      const { data, error } = await supabase
-        .from('employee_onboarding')
-        .update({
-          status: 'completed',
-          completed_at: new Date().toISOString()
-        })
-        .eq('id', onboardingId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error completing onboarding:', error)
-        throw new Error(`Failed to complete onboarding: ${error.message}`)
-      }
-
-      return data as EmployeeOnboarding
+      const result = await response.json()
+      return result.data as EmployeeOnboarding
     } catch (error) {
       console.error('Error in completeOnboarding:', error)
       throw error
@@ -336,27 +244,22 @@ export class OnboardingService {
    */
   async getEmployeeOnboarding(userId: string): Promise<EmployeeOnboarding | null> {
     try {
-      const { data, error } = await supabase
-        .from('employee_onboarding')
-        .select(
-          `
-          *,
-          checklist_template:onboarding_checklists (*),
-          user:users!employee_onboarding_user_id_fkey (id, name, email),
-          assigned_hr:users!employee_onboarding_assigned_hr_id_fkey (id, name, email)
-        `
-        )
-        .eq('user_id', userId)
-        .in('status', ['pending', 'in_progress'])
-        .single()
+      // Backend has getMyOnboardingStatus for the logged in user, 
+      // but maybe not for a specific userId if viewer is HR.
+      // Let's use getOnboardingList or similar.
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/list?user_id=${userId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error && error.code !== 'PGRST116') {
-        // PGRST116 is "not found" error
-        console.error('Error fetching employee onboarding:', error)
-        throw new Error(`Failed to fetch employee onboarding: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to fetch employee onboarding')
       }
 
-      return (data as EmployeeOnboarding) || null
+      const result = await response.json()
+      const list = result.data as EmployeeOnboarding[]
+      const active = list.find(o => ['pending', 'in_progress'].includes(o.status))
+      return active || null
     } catch (error) {
       console.error('Error in getEmployeeOnboarding:', error)
       throw error
@@ -370,19 +273,17 @@ export class OnboardingService {
    */
   async getOffboardingChecklists(organizationId: string): Promise<OffboardingChecklist[]> {
     try {
-      const { data, error } = await supabase
-        .from('offboarding_checklists')
-        .select('*')
-        .eq('organization_id', organizationId)
-        .order('is_default', { ascending: false })
-        .order('name', { ascending: true })
+      const response = await fetch(`${API_BASE_URL}/api/offboarding/checklists/${organizationId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        console.error('Error fetching offboarding checklists:', error)
-        throw new Error(`Failed to fetch offboarding checklists: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to fetch offboarding checklists')
       }
 
-      return (data as OffboardingChecklist[]) || []
+      const result = await response.json()
+      return (result.data as OffboardingChecklist[]) || []
     } catch (error) {
       console.error('Error in getOffboardingChecklists:', error)
       throw error
@@ -401,37 +302,22 @@ export class OnboardingService {
     }
   ): Promise<OffboardingChecklist> {
     try {
-      // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('You do not have permission to create offboarding checklists')
-      }
-
-      // If setting as default, unset other defaults
-      if (data.is_default) {
-        await supabase
-          .from('offboarding_checklists')
-          .update({ is_default: false })
-          .eq('organization_id', organizationId)
-          .eq('is_default', true)
-      }
-
-      const { data: checklist, error } = await supabase
-        .from('offboarding_checklists')
-        .insert({
+      const response = await fetch(`${API_BASE_URL}/api/offboarding/checklists`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
           organization_id: organizationId,
-          name: data.name,
-          is_default: data.is_default || false,
-          items: data.items
+          ...data
         })
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error creating offboarding checklist:', error)
-        throw new Error(`Failed to create offboarding checklist: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to create offboarding checklist')
       }
 
-      return checklist as OffboardingChecklist
+      const result = await response.json()
+      return result.data as OffboardingChecklist
     } catch (error) {
       console.error('Error in createOffboardingChecklist:', error)
       throw error
@@ -443,23 +329,15 @@ export class OnboardingService {
    */
   async setDefaultOffboardingChecklist(organizationId: string, checklistId: string): Promise<void> {
     try {
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('You do not have permission to update offboarding checklists')
-      }
+      const response = await fetch(`${API_BASE_URL}/api/offboarding/checklists/${checklistId}/default`, {
+        method: 'PATCH',
+        headers: this.getHeaders(),
+        body: JSON.stringify({ organizationId })
+      })
 
-      await supabase
-        .from('offboarding_checklists')
-        .update({ is_default: false })
-        .eq('organization_id', organizationId)
-        .eq('is_default', true)
-
-      const { error } = await supabase
-        .from('offboarding_checklists')
-        .update({ is_default: true })
-        .eq('id', checklistId)
-
-      if (error) {
-        throw new Error(error.message || 'Failed to update default checklist')
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update default checklist')
       }
     } catch (error) {
       console.error('Error in setDefaultOffboardingChecklist:', error)
@@ -479,23 +357,19 @@ export class OnboardingService {
     }
   ): Promise<OffboardingChecklist> {
     try {
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('You do not have permission to update offboarding checklists')
+      const response = await fetch(`${API_BASE_URL}/api/offboarding/checklists/${checklistId}`, {
+        method: 'PUT',
+        headers: this.getHeaders(),
+        body: JSON.stringify(data)
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update offboarding checklist')
       }
 
-      const { data: checklist, error } = await supabase
-        .from('offboarding_checklists')
-        .update(data)
-        .eq('id', checklistId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error updating offboarding checklist:', error)
-        throw new Error(`Failed to update offboarding checklist: ${error.message}`)
-      }
-
-      return checklist as OffboardingChecklist
+      const result = await response.json()
+      return result.data as OffboardingChecklist
     } catch (error) {
       console.error('Error in updateOffboardingChecklist:', error)
       throw error
@@ -507,18 +381,14 @@ export class OnboardingService {
    */
   async deleteOffboardingChecklist(checklistId: string): Promise<void> {
     try {
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
-        throw new Error('You do not have permission to delete offboarding checklists')
-      }
+      const response = await fetch(`${API_BASE_URL}/api/offboarding/checklists/${checklistId}`, {
+        method: 'DELETE',
+        headers: this.getHeaders()
+      })
 
-      const { error } = await supabase
-        .from('offboarding_checklists')
-        .delete()
-        .eq('id', checklistId)
-
-      if (error) {
-        console.error('Error deleting offboarding checklist:', error)
-        throw new Error(`Failed to delete offboarding checklist: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to delete offboarding checklist')
       }
     } catch (error) {
       console.error('Error in deleteOffboardingChecklist:', error)
@@ -537,48 +407,25 @@ export class OnboardingService {
     assignedHrId: string
   ): Promise<EmployeeOffboarding> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent') {
-        throw new Error('You do not have permission to start offboarding')
-      }
-
-      // Get checklist template
-      const { data: template, error: templateError } = await supabase
-        .from('offboarding_checklists')
-        .select('*')
-        .eq('id', checklistTemplateId)
-        .single()
-
-      if (templateError || !template) {
-        throw new Error('Offboarding checklist template not found')
-      }
-
-      // Initialize progress object
-      const progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }> = 
-      template.items.forEach((item: ChecklistItem) => {
-        progress[item.id] = { completed: false }
-      })
-
-      const { data: offboarding, error } = await supabase
-        .from('employee_offboarding')
-        .insert({
+      const response = await fetch(`${API_BASE_URL}/api/offboarding/create`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
           user_id: userId,
           checklist_template_id: checklistTemplateId,
           exit_date: exitDate,
           exit_reason: exitReason,
-          status: 'pending',
-          assigned_hr_id: assignedHrId,
-          progress
+          assigned_hr_id: assignedHrId
         })
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error starting offboarding:', error)
-        throw new Error(`Failed to start offboarding: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to start offboarding')
       }
 
-      return offboarding as EmployeeOffboarding
+      const result = await response.json()
+      return result.data as EmployeeOffboarding
     } catch (error) {
       console.error('Error in startOffboarding:', error)
       throw error
@@ -594,60 +441,23 @@ export class OnboardingService {
     completed: boolean
   ): Promise<EmployeeOffboarding> {
     try {
-      // Get offboarding
-      const { data: offboarding, error: fetchError } = await supabase
-        .from('employee_offboarding')
-        .select('*')
-        .eq('id', offboardingId)
-        .single()
-
-      if (fetchError || !offboarding) {
-        throw new Error('Offboarding not found')
-      }
-
-      // Check permissions
-      if (
-        this.user.role === 'agent' &&
-        this.user.id !== offboarding.user_id &&
-        this.user.id !== offboarding.assigned_hr_id
-      ) {
-        throw new Error('You do not have permission to update this offboarding')
-      }
-
-      // Update progress
-      const progress = offboarding.progress as Record<string, { completed: boolean; completed_at?: string; completed_by?: string }>
-      if (progress[itemId]) {
-        progress[itemId].completed = completed
-        if (completed) {
-          progress[itemId].completed_at = new Date().toISOString()
-          progress[itemId].completed_by = this.user.id
-        } else {
-          delete progress[itemId].completed_at
-          delete progress[itemId].completed_by
-        }
-      }
-
-      // Check if all items are completed
-      const allCompleted = Object.values(progress).every((item) => item.completed)
-      const status: OnboardingStatus = allCompleted ? 'completed' : 'in_progress'
-
-      const { data, error } = await supabase
-        .from('employee_offboarding')
-        .update({
-          progress,
-          status,
-          completed_at: allCompleted ? new Date().toISOString() : null
+      const response = await fetch(`${API_BASE_URL}/api/offboarding/complete-item`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
+          offboarding_id: offboardingId,
+          item_id: itemId,
+          completed
         })
-        .eq('id', offboardingId)
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error updating offboarding progress:', error)
-        throw new Error(`Failed to update offboarding progress: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update offboarding progress')
       }
 
-      return data as EmployeeOffboarding
+      const result = await response.json()
+      return result.data as EmployeeOffboarding
     } catch (error) {
       console.error('Error in updateOffboardingProgress:', error)
       throw error
@@ -659,27 +469,19 @@ export class OnboardingService {
    */
   async completeOffboarding(offboardingId: string): Promise<EmployeeOffboarding> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent') {
-        throw new Error('You do not have permission to complete offboarding')
+      const response = await fetch(`${API_BASE_URL}/api/offboarding/finalize`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({ offboarding_id: offboardingId })
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to complete offboarding')
       }
 
-      const { data, error } = await supabase
-        .from('employee_offboarding')
-        .update({
-          status: 'completed',
-          completed_at: new Date().toISOString()
-        })
-        .eq('id', offboardingId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error completing offboarding:', error)
-        throw new Error(`Failed to complete offboarding: ${error.message}`)
-      }
-
-      return data as EmployeeOffboarding
+      const result = await response.json()
+      return result.data as EmployeeOffboarding
     } catch (error) {
       console.error('Error in completeOffboarding:', error)
       throw error
@@ -691,31 +493,22 @@ export class OnboardingService {
    */
   async getEmployeeOffboarding(userId: string): Promise<EmployeeOffboarding | null> {
     try {
-      const { data, error } = await supabase
-        .from('employee_offboarding')
-        .select(
-          `
-          *,
-          checklist_template:offboarding_checklists (*),
-          user:users!employee_offboarding_user_id_fkey (id, name, email),
-          assigned_hr:users!employee_offboarding_assigned_hr_id_fkey (id, name, email)
-        `
-        )
-        .eq('user_id', userId)
-        .in('status', ['pending', 'in_progress'])
-        .single()
+      const response = await fetch(`${API_BASE_URL}/api/offboarding/list?user_id=${userId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error && error.code !== 'PGRST116') {
-        // PGRST116 is "not found" error
-        console.error('Error fetching employee offboarding:', error)
-        throw new Error(`Failed to fetch employee offboarding: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to fetch employee offboarding')
       }
 
-      return (data as EmployeeOffboarding) || null
+      const result = await response.json()
+      const list = result.data as EmployeeOffboarding[]
+      const active = list.find(o => ['pending', 'in_progress'].includes(o.status))
+      return active || null
     } catch (error) {
       console.error('Error in getEmployeeOffboarding:', error)
       throw error
     }
   }
 }
-

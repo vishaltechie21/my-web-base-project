@@ -4,7 +4,9 @@ import type {
   LeaveRequest, 
   LeaveBalance, 
   LeaveRequestStatus,
-  LeaveCalendarDay
+  LeaveCalendarDay,
+  Holiday,
+  CreateHolidayData
 } from '../types/hrms.js';
 
 export class LeaveService {
@@ -311,6 +313,15 @@ export class LeaveService {
     const userIds = users?.map(u => u.id) || [];
     if (userIds.length === 0) return [];
 
+    // Get holidays
+    const { data: holidays } = await supabase
+      .from('holidays')
+      .select('name, date')
+      .eq('organization_id', organizationId)
+      .lte('date', endDate)
+      .gte('date', startDate);
+
+    // Get leaves
     const { data: requests, error } = await supabase
       .from('leave_requests')
       .select('*, leave_type:leave_types (*), user:users (id, name)')
@@ -330,9 +341,13 @@ export class LeaveService {
         return dateStr >= r.start_date && dateStr <= r.end_date;
       });
 
+      const holiday = (holidays || []).find(h => h.date === dateStr);
+
       calendar.push({
         date: dateStr,
-        leave_requests: dayRequests as LeaveRequest[]
+        leave_requests: dayRequests as LeaveRequest[],
+        is_holiday: !!holiday,
+        holiday_name: holiday?.name
       });
     }
 
@@ -425,5 +440,77 @@ export class LeaveService {
        if (error) throw error;
        return balance as LeaveBalance;
      }
+  }
+
+  /**
+   * Get holidays
+   */
+  static async getHolidays(organizationId: string, startDate?: string, endDate?: string): Promise<Holiday[]> {
+    let query = supabase
+      .from('holidays')
+      .select(`
+        *,
+        created_by_user:users!holidays_created_by_fkey(id, name, email)
+      `)
+      .eq('organization_id', organizationId)
+      .order('date', { ascending: true });
+
+    if (startDate) query = query.gte('date', startDate);
+    if (endDate) query = query.lte('date', endDate);
+
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data as Holiday[]) || [];
+  }
+
+  /**
+   * Create holiday
+   */
+  static async createHoliday(organizationId: string, createdBy: string, data: CreateHolidayData): Promise<Holiday> {
+    const { data: holiday, error } = await supabase
+      .from('holidays')
+      .insert({
+        organization_id: organizationId,
+        created_by: createdBy,
+        ...data,
+        updated_at: new Date().toISOString()
+      })
+      .select(`
+        *,
+        created_by_user:users!holidays_created_by_fkey(id, name, email)
+      `)
+      .single();
+
+    if (error) throw error;
+    return holiday as Holiday;
+  }
+
+  /**
+   * Update holiday
+   */
+  static async updateHoliday(holidayId: string, data: Partial<CreateHolidayData>): Promise<Holiday> {
+    const { data: holiday, error } = await supabase
+      .from('holidays')
+      .update({
+        ...data,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', holidayId)
+      .select(`
+        *,
+        created_by_user:users!holidays_created_by_fkey(id, name, email)
+      `)
+      .single();
+
+    if (error) throw error;
+    return holiday as Holiday;
+  }
+
+  /**
+   * Delete holiday
+   */
+  static async deleteHoliday(holidayId: string): Promise<void> {
+    const { error } = await supabase.from('holidays').delete().eq('id', holidayId);
+    if (error) throw error;
   }
 }

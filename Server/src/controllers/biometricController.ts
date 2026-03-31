@@ -252,5 +252,102 @@ export class BiometricController {
       });
     }
   }
+
+  /**
+   * Register biometric device
+   */
+  static async registerDevice(req: Request, res: Response): Promise<void> {
+    try {
+      const { organization_id, ...deviceData } = req.body;
+      const { data, error } = await supabase
+        .from('biometric_devices')
+        .insert({ organization_id, ...deviceData })
+        .select()
+        .single();
+
+      if (error) throw error;
+      res.status(201).json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get biometric devices
+   */
+  static async getDevices(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+      const { data, error } = await supabase
+        .from('biometric_devices')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      res.json({ success: true, data: data || [] });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Update biometric device
+   */
+  static async updateDevice(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase
+        .from('biometric_devices')
+        .update(req.body)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Delete biometric device
+   */
+  static async deleteDevice(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { error } = await supabase
+        .from('biometric_devices')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+      res.json({ success: true, message: 'Device deleted successfully' });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get biometric sync logs
+   */
+  static async getSyncLogs(req: Request, res: Response): Promise<void> {
+    try {
+      const { deviceId } = req.params;
+      const { limit } = req.query;
+      const { data, error } = await supabase
+        .from('biometric_sync_logs')
+        .select('*')
+        .eq('device_id', deviceId)
+        .order('sync_started_at', { ascending: false })
+        .limit(limit ? parseInt(limit as string, 10) : 50);
+
+      if (error) throw error;
+      res.json({ success: true, data: data || [] });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
 }
 

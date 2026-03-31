@@ -186,9 +186,17 @@ export default function Leaves() {
           if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other' || profile.role === 'hr') {
             const balanceService = new LeaveBalanceService(profile)
             const targetUserId = filteredTeamMemberId ?? profile.id
-            let balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
 
-            // If no balances found, auto-initialize them based on active leave types
+            // Initialize/Update balances (backend handles adding missing types)
+            if (organizationId) {
+              await balanceService.initializeLeaveBalanceForEmployee(
+                targetUserId,
+                organizationId,
+                currentYear
+              )
+            }
+
+            let balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
             if (balanceResponse.success && balanceResponse.data) {
               if (balanceResponse.data.length === 0 && organizationId) {
                 // No balances exist, initialize them now
@@ -239,28 +247,10 @@ export default function Leaves() {
                   setLeaveBalances(balanceResponse.data)
                 }
               }
-            } else {
-              // Calculation failed, try initialization
-              if (organizationId) {
-                const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
-                  targetUserId,
-                  organizationId,
-                  currentYear
-                )
 
-                if (initResponse.success) {
-                  balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
-                  if (balanceResponse.success && balanceResponse.data) {
-                    setLeaveBalances(balanceResponse.data)
-                  } else {
-                    setLeaveBalances([])
-                  }
-                } else {
-                  setLeaveBalances([])
-                }
-              } else {
-                setLeaveBalances([])
-              }
+
+            } else {
+              setLeaveBalances([])
             }
           } else {
             // Organizations don't have leave balances

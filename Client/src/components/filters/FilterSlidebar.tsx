@@ -185,7 +185,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   useEffect(() => {
     if (normalizedEntityType !== 'inventory') {
       resetSelectedBlocks()
-      setBlockScopeMode('specific')
+      setBlockScopeMode(prev => (prev === 'specific' ? prev : 'specific'))
       return
     }
 
@@ -205,31 +205,34 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     try {
       const savedScope = localStorage.getItem(blockScopeStorageKey)
       if (savedScope === 'all' || savedScope === 'specific') {
-        setBlockScopeMode(savedScope)
+        setBlockScopeMode(prev => (prev === savedScope ? prev : savedScope))
       } else {
         const nextScope = inventoryScope === 'list' ? 'all' : 'specific'
-        setBlockScopeMode(nextScope)
+        setBlockScopeMode(prev => (prev === nextScope ? prev : nextScope))
         localStorage.setItem(blockScopeStorageKey, nextScope)
       }
     } catch (error) {
       console.error('Failed to load block scope:', error)
       const fallbackScope = inventoryScope === 'list' ? 'all' : 'specific'
-      setBlockScopeMode(fallbackScope)
+      setBlockScopeMode(prev => (prev === fallbackScope ? prev : fallbackScope))
     }
-  }, [filterStorageKey, normalizedEntityType, inventoryScope, blockScopeStorageKey, resetSelectedBlocks])
+  }, [filterStorageKey, normalizedEntityType, blockScopeStorageKey, resetSelectedBlocks])
 
   useEffect(() => {
     if (normalizedEntityType !== 'inventory') {
       return
     }
     const nextScope = inventoryScope === 'list' ? 'all' : 'specific'
+    if (blockScopeMode === nextScope) {
+      return
+    }
     setBlockScopeMode(nextScope)
     try {
       localStorage.setItem(blockScopeStorageKey, nextScope)
     } catch (error) {
       console.error('Failed to persist block scope:', error)
     }
-  }, [inventoryScope, normalizedEntityType, blockScopeStorageKey])
+  }, [inventoryScope, normalizedEntityType, blockScopeStorageKey, blockScopeMode])
 
   // Fetch organization lead statuses
   useEffect(() => {
@@ -2081,16 +2084,15 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }
 
   const handleBlockScopeChange = (scope: 'all' | 'specific') => {
-    setBlockScopeMode(scope)
+    setBlockScopeMode(prev => (prev === scope ? prev : scope))
     try {
       localStorage.setItem(blockScopeStorageKey, scope)
     } catch (error) {
       console.error('Failed to persist block scope:', error)
     }
-    if (scope === 'all') {
-      onInventoryScopeChange?.('list')
-    } else {
-      onInventoryScopeChange?.('grid')
+    const nextInventoryScope = scope === 'all' ? 'list' : 'grid'
+    if (inventoryScope !== nextInventoryScope) {
+      onInventoryScopeChange?.(nextInventoryScope)
     }
   }
 
@@ -2277,9 +2279,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     setMultiSelectSearchTerms({})
     setSearchTerm('')
     resetSelectedBlocks()
-    setBlockScopeMode('specific')
+    setBlockScopeMode(prev => (prev === 'specific' ? prev : 'specific'))
     if (normalizedEntityType === 'inventory') {
-      onInventoryScopeChange?.('grid')
+      if (inventoryScope !== 'grid') {
+        onInventoryScopeChange?.('grid')
+      }
       try {
         localStorage.removeItem(blockScopeStorageKey)
       } catch (error) {
