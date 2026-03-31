@@ -162,11 +162,12 @@ export class TaskService {
         creator_role: (task.agent?.role as any) || 'unknown',
         lead_name: task.lead?.full_name || undefined,
         description: task.description ?? undefined,
-        event_date: task.event_date || task.created_at,
+        created_at: task.created_at || new Date().toISOString(),
+        event_date: task.event_date || task.created_at || new Date().toISOString(),
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
         assigned_agent_role: (task.lead?.assigned_user?.role as any) ?? null
-      }))
+      }) as unknown as TaskWithDetails)
     } catch (error) {
       console.error('Error in getTasksForLead:', error)
       throw error
@@ -264,11 +265,12 @@ export class TaskService {
         creator_role: (task.agent?.role as any) || 'unknown',
         lead_name: task.lead?.full_name || undefined,
         description: task.description ?? undefined,
-        event_date: task.event_date || task.created_at,
+        created_at: task.created_at || new Date().toISOString(),
+        event_date: task.event_date || task.created_at || new Date().toISOString(),
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
         assigned_agent_role: (task.lead?.assigned_user?.role as any) ?? null
-      }))
+      }) as unknown as TaskWithDetails)
     } catch (error) {
       console.error('Error in getTasksForUser:', error)
       throw error
