@@ -17,7 +17,7 @@ export class NotificationService {
         throw new Error('title and body are required for notification');
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('notification')
         .insert({
           user_id: request.user_id,

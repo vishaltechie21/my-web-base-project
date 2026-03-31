@@ -79,7 +79,7 @@ class InventoryDashboardService {
 
     private getHeaders(): Record<string, string> {
         if (!this.user) return { 'Content-Type': 'application/json' }
-        const organizationId = this.getOrganizationId() || ''
+        const organizationId = this.user.organization_id || ''
         return {
             'x-user-id': this.user.id,
             'x-user-role': this.user.role,

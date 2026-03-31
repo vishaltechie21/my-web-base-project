@@ -40,6 +40,9 @@ export class HrmsTaskService {
    * Create a new HRMS task
    */
   async createTask(data: CreateHrmsTaskData): Promise<HrmsTask> {
+    if (!data.title || !data.assigned_to || !data.due_date) {
+      throw new Error('Title, Assignee, and Due Date are required')
+    }
     try {
       const organizationId = this.user.role === 'administrator' ? null : this.user.organization_id || this.user.id
 

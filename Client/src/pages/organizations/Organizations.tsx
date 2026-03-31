@@ -505,7 +505,7 @@ export default function Organizations() {
         .update({
           name: updatedData.name,
           email: updatedData.email,
-          status: updatedData.status,
+          status: updatedData.status as any,
           updated_at: new Date().toISOString()
         })
         .eq('id', editingOrganization.id)

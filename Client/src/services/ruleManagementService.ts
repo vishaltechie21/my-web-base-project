@@ -96,7 +96,11 @@ export class RuleManagementService {
         }
       }
 
-      return newRule;
+      return {
+        ...newRule,
+        description: newRule.description || '',
+        assignment_rule_agents: []
+      };
     } catch (error) {
       console.error('Error in createCustomRule:', error);
       throw error;
@@ -549,7 +553,7 @@ export class RuleManagementService {
         return false;
       }
 
-      return agentIds.includes(data.agent_id);
+      return agentIds.includes((data as any).agent_id);
     } catch (error) {
       console.error('Error in canManagerSeeLead:', error);
       return false;
