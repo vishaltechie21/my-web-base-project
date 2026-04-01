@@ -7,7 +7,7 @@ import type {
   TaskMetadata,
   CreateTimelineEventData
 } from '../types/timeline'
-import type { Json } from '../../supabase/types/database.types'
+import type { Database, Json } from '../../supabase/types/database.types'
 import type { CrmRole } from '../types/user'
 
 type TaskMetadataPayload = (TaskMetadata & Record<string, unknown>) | null
@@ -82,7 +82,7 @@ export class TaskService {
       // Insert into timeline_events table
       const { data, error } = await supabase
         .from('timeline_events')
-        .insert(timelineEventData as any)
+        .insert(timelineEventData as unknown as Database['public']['Tables']['timeline_events']['Insert'])
         .select('id')
         .single()
 
@@ -474,7 +474,7 @@ export class TaskService {
       // Update the timeline event
       const { error: updateError } = await supabase
         .from('timeline_events')
-        .update(updateData as any)
+        .update(updateData as unknown as Database['public']['Tables']['timeline_events']['Update'])
         .eq('id', taskId)
 
       if (updateError) {
@@ -530,7 +530,7 @@ export class TaskService {
 
         const { data: completionEvent, error: completionError } = await supabase
           .from('timeline_events')
-          .insert(completionEventData as any)
+          .insert(completionEventData as unknown as Database['public']['Tables']['timeline_events']['Insert'])
           .select('id')
           .single()
 

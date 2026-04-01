@@ -59,6 +59,32 @@ type CallLogStatsRow = {
   users?: { name?: string } | null;
 };
 
+interface CallLogQueryResult {
+  id: string;
+  organization_id: string;
+  lead_id: string | null;
+  agent_id: string | null;
+  smartflo_call_id: string;
+  call_type: string;
+  caller_number: string | null;
+  called_number: string | null;
+  call_status: string;
+  call_duration: number | null;
+  call_start_time: string | null;
+  call_end_time: string | null;
+  call_outcome: string | null;
+  calling_platform: string | null;
+  created_at: string;
+  recording_url: string | null;
+  notes: string | null;
+  tata_agent_id: string | null;
+  tata_agent_name: string | null;
+  tata_agent_number: string | null;
+  users: { id: string; name: string; phone: string } | null;
+  leads: { id: string; full_name: string; phone: string; email: string } | null;
+  [key: string]: unknown;
+}
+
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -491,17 +517,23 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         throw error;
       }
 
-      setCallLogs(((data || []) as unknown[]).map(call => ({
+      setCallLogs(((data || []) as unknown as CallLogQueryResult[]).map(call => ({
         ...call,
         caller_number: call.caller_number || '',
         smartflo_call_id: call.smartflo_call_id || '',
         call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound',
         call_status: (call.call_status || 'initiated') as TataTeleCallLog['call_status'],
         call_duration: call.call_duration || 0,
+        call_start_time: call.call_start_time || null,
+        call_end_time: call.call_end_time || null,
         call_outcome: call.call_outcome as TataTeleCallLog['call_outcome'],
         calling_platform: call.calling_platform as TataTeleCallLog['calling_platform'],
+        tata_agent_id: call.tata_agent_id || null,
+        tata_agent_name: call.tata_agent_name || null,
+        tata_agent_number: call.tata_agent_number || null,
         users: call.users || undefined,
         leads: call.leads || undefined,
+        notes: call.notes || null,
       })));
       setTotalCallsCount(count || 0);
 
