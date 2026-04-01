@@ -491,11 +491,17 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         throw error;
       }
 
-      setCallLogs((data || []).map(call => ({
+      setCallLogs(((data || []) as any[]).map(call => ({
         ...call,
         caller_number: call.caller_number || '',
         smartflo_call_id: call.smartflo_call_id || '',
-        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
+        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound',
+        call_status: (call.call_status || 'initiated') as TataTeleCallLog['call_status'],
+        call_duration: call.call_duration || 0,
+        call_outcome: call.call_outcome as TataTeleCallLog['call_outcome'],
+        calling_platform: call.calling_platform as TataTeleCallLog['calling_platform'],
+        users: call.users || undefined,
+        leads: call.leads || undefined,
       })));
       setTotalCallsCount(count || 0);
 
@@ -512,8 +518,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       } else {
         // Map database format to TataTeleAgent format
         const mappedAgents: TataTeleAgent[] = (agentsData || []).map(agent => ({
-          agent_id: agent.id,
-          agent_name: agent.name,
+          agent_id: agent.id as string,
+          agent_name: agent.name || 'Unknown Agent',
           agent_phone: agent.phone,
           is_available: !!agent.is_available_for_calls,
           last_seen: agent.last_seen,

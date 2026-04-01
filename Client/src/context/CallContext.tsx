@@ -298,7 +298,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                 };
 
                 // ... inside initiateCall ...
-                let memberId = user.callerdesk_member_id;
+                let memberId: string | number | null | undefined = user.callerdesk_member_id;
                 // Auto-match if missing memberId
                 if (!memberId) {
                     const members = await callerdeskAPI.getMembers(cdConfig.smartflo_api_key);

@@ -38,14 +38,15 @@ interface CallLog {
   notes: string | null;
   tata_agent_name: string | null;
   recording_url?: string | null;
-  created_at: string;
+  created_at: string | null;
   users?: {
     name: string;
-    phone?: string;
+    phone?: string | null;
   } | null;
   leads?: {
-    phone: string;
+    phone: string | null;
   } | null;
+  [key: string]: any;
 }
 
 interface CallFilters {
