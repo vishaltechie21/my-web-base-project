@@ -37,7 +37,7 @@ export interface CreateEmployeeTimelineEventData {
   title: string
   description?: string
   notes?: string
-  metadata?: any
+  metadata?: Record<string, unknown>
   outcome?: string
   priority?: 'low' | 'normal' | 'high' | 'urgent'
   is_private?: boolean
@@ -54,7 +54,7 @@ export interface EmployeeTimelineEvent {
   title: string
   description: string | null
   notes: string | null
-  metadata: any
+  metadata: Record<string, unknown>
   outcome: string | null
   priority: 'low' | 'normal' | 'high' | 'urgent'
   is_private: boolean

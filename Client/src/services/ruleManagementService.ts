@@ -556,8 +556,7 @@ export class RuleManagementService {
         return false;
       }
 
-      const lead = data as { assigned_to: string | null };
-      return !!lead.assigned_to && agentIds.includes(lead.assigned_to);
+      return agentIds.includes((data as { agent_id: string }).agent_id);
     } catch (error) {
       console.error('Error in canManagerSeeLead:', error);
       return false;

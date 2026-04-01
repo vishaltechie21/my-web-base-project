@@ -211,10 +211,10 @@ export class DashboardService {
     
     // Normalize roles in the payload
     if (data.teamMembers) {
-      data.teamMembers = data.teamMembers.map((m: any) => ({
+      data.teamMembers = data.teamMembers.map((m: Record<string, unknown>) => ({
         ...m,
-        role: normalizeRole(m.role)
-      })) as any
+        role: normalizeRole(m.role as string)
+      })) as CrmUserProfile[]
     }
     
     if (data.managerTeamMembers) {

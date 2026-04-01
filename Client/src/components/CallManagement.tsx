@@ -491,7 +491,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         throw error;
       }
 
-      setCallLogs(((data || []) as any[]).map(call => ({
+      setCallLogs(((data || []) as unknown[]).map(call => ({
         ...call,
         caller_number: call.caller_number || '',
         smartflo_call_id: call.smartflo_call_id || '',

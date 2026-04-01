@@ -138,21 +138,13 @@ export default function MyTeam() {
                     const parsedCallerdeskMemberId = callerdesk_member_id
                         ? Number.parseInt(callerdesk_member_id, 10)
                         : null
-                    const finalCallerdeskMemberId = (parsedCallerdeskMemberId !== null && !Number.isNaN(parsedCallerdeskMemberId))
-                        ? parsedCallerdeskMemberId
-                        : null
-
-                    const preferences = {
-                        ...(agent.preferences as any || {}),
-                        is_available_for_callerdesk
-                    };
-
+                    const dbCallerdeskMemberId = Number.isNaN(parsedCallerdeskMemberId as number) ? null : parsedCallerdeskMemberId
                     const { error } = await supabase
                         .from('users')
                         .update({
                             name,
                             email,
-                            status: status as any,
+                            status: status as string,
                             is_available_for_calls,
                             callerdesk_member_id: finalCallerdeskMemberId,
                             preferences
@@ -166,9 +158,9 @@ export default function MyTeam() {
                         ...a,
                         name,
                         email,
-                        status: status as any,
+                        status: status as 'active' | 'inactive' | 'suspended',
                         is_available_for_calls,
-                        callerdesk_member_id: finalCallerdeskMemberId,
+                        callerdesk_member_id: dbCallerdeskMemberId,
                         preferences
                     } : a))
 

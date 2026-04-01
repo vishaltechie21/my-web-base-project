@@ -320,7 +320,7 @@ export class ManagerService {
     const { error: updateError } = await supabase
       .from('users')
       .update({
-        status: (isBlocked ? 'suspended' : 'active') as Database['public']['Enums']['crm_user_status'],
+        status: isBlocked ? 'suspended' : 'active',
         updated_at: new Date().toISOString()
       })
       .eq('id', agentId)
