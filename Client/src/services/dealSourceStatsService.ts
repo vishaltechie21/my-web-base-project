@@ -84,6 +84,6 @@ export class DealSourceStatsService {
     return result;
   }
 
-  static debugDealCategorization(stats: any[]): void {
+  static debugDealCategorization(_stats: unknown[]): void {
   }
 }

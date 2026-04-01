@@ -835,7 +835,11 @@ export default function OrganizationDetails() {
         const filteredAgents = (agentsData || []).filter(
           agent => agent.id !== agentToDelete?.id
         )
+<<<<<<< HEAD
+        setAvailableAgentsForReassign(filteredAgents as any)
+=======
         setAvailableAgentsForReassign((filteredAgents || []).map(mapToCrmUserProfile))
+>>>>>>> 1dd82752d914873123f7efcba46d36dac2ed3957
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -975,8 +979,8 @@ export default function OrganizationDetails() {
         .update({
           name: managerData.name,
           email: managerData.email,
-          status: managerData.status
-        } as any)
+          status: managerData.status as any
+        })
         .eq('id', selectedManagerForEdit.id)
 
       if (error) throw error
@@ -1039,7 +1043,7 @@ export default function OrganizationDetails() {
 
       const { error } = await (supabase as any)
         .from('users')
-        .update(updateData as any)
+        .update(updateData)
         .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error
