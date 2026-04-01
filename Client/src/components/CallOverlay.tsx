@@ -8,7 +8,7 @@ export default function CallOverlay() {
 
     // Timer logic
     useEffect(() => {
-        let interval: NodeJS.Timeout;
+        let interval: ReturnType<typeof setInterval> | undefined;
         if ((callStatus === 'answered' || callStatus === 'dialing' || callStatus === 'ringing') && currentCall?.startTime) {
             // Calculate elapsed time from start
             interval = setInterval(() => {
@@ -18,7 +18,9 @@ export default function CallOverlay() {
         } else {
             setDuration(0);
         }
-        return () => clearInterval(interval);
+        return () => {
+            if (interval) clearInterval(interval);
+        };
     }, [callStatus, currentCall]);
 
     if ((!currentCall && callStatus === 'idle')) {

@@ -229,8 +229,8 @@ export default function CallDetails() {
       setCallDetails({
         ...callData,
         users: mappedUser,
-        agent_number: callData.agent_number ?? null,
-        updated_at: callData.updated_at || callData.created_at || new Date().toISOString()
+        agent_number: null,
+        updated_at: callData.created_at || new Date().toISOString()
       } as CallDetails);
       setDescription(callData.description || '');
     } catch (err) {

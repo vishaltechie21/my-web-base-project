@@ -366,6 +366,8 @@ export default function CompletedCalls() {
 
       setCallLogs((data || []).map(call => ({
         ...call,
+        caller_number: call.caller_number || '',
+        smartflo_call_id: call.smartflo_call_id || '',
         call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
       })));
       setTotalCallsCount(count || 0);

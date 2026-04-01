@@ -132,7 +132,7 @@ export default function MissedCallNotifications() {
           lead_name: leads?.full_name,
           agent_name: agent?.name,
           tata_agent_name: call.tata_agent_name || undefined,
-          calling_platform: call.calling_platform
+          calling_platform: call.calling_platform || undefined
         };
       }) || []);
     } catch (err) {

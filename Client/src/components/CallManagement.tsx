@@ -248,6 +248,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   const loadCallDataFromDatabase = useCallback(async () => {
     try {
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        setCallLogs([]);
+        setAvailableAgents([]);
+        setTotalCallsCount(0);
+        return;
+      }
 
       // Build query with filters
       let query = supabase
@@ -257,7 +264,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           leads!left(id, full_name, phone, email),
           users!call_logs_agent_id_fkey(id, name, phone)
         `, { count: 'exact' })
-        .eq('organization_id', user?.organization_id || user?.id);
+        .eq('organization_id', organizationId);
 
       // Apply role-based filtering
       if (user?.role === 'agent') {
@@ -484,14 +491,19 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         throw error;
       }
 
-      setCallLogs(data || []);
+      setCallLogs((data || []).map(call => ({
+        ...call,
+        caller_number: call.caller_number || '',
+        smartflo_call_id: call.smartflo_call_id || '',
+        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
+      })));
       setTotalCallsCount(count || 0);
 
       // Load available agents
       const { data: agentsData, error: agentsError } = await supabase
         .from('users')
         .select('id, name, phone, is_available_for_calls, last_seen')
-        .eq('organization_id', user?.organization_id || user?.id)
+        .eq('organization_id', organizationId)
         .eq('role', 'agent')
         .eq('is_available_for_calls', true);
 
@@ -503,7 +515,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           agent_id: agent.id,
           agent_name: agent.name,
           agent_phone: agent.phone,
-          is_available: agent.is_available_for_calls,
+          is_available: !!agent.is_available_for_calls,
           last_seen: agent.last_seen,
           current_call_id: null
         }));
@@ -541,10 +553,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Helper to build a stats query with all the role/field filters (no date filter)
       const buildStatsQuery = (selectFields: string, head: boolean = false) => {
+        const organizationId = user?.organization_id || user?.id;
+        if (!organizationId) {
+          return supabase
+            .from('call_logs')
+            .select(selectFields, { count: 'exact', head })
+            .eq('id', 'no-organization-id');
+        }
+
         let query = supabase
           .from('call_logs')
           .select(selectFields, { count: 'exact', head })
-          .eq('organization_id', user?.organization_id || user?.id);
+          .eq('organization_id', organizationId);
 
         // Apply role-based filtering (same as loadCallDataFromDatabase)
         if (user?.role === 'agent') {
@@ -757,10 +777,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       });
 
       // Get available agents count separately
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        return;
+      }
+
       const { data: agentsData, error: agentsError } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_id', user?.organization_id || user?.id)
+        .eq('organization_id', organizationId)
         .eq('role', 'agent')
         .eq('is_available_for_calls', true);
 

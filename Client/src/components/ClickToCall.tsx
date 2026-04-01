@@ -62,7 +62,10 @@ export default function ClickToCall({
       return null;
     }
 
-    const resolvedAgentType = getAgentType(data);
+    const resolvedAgentType = getAgentType(data ? {
+      profile_type: data.profile_type,
+      agent_type: data.agent_type === 'human' || data.agent_type === 'ai' ? data.agent_type : null
+    } : null);
     const rawProvider = String((data?.preferences as Record<string, unknown> | null)?.ai_calling_provider || '').trim().toLowerCase();
     const resolvedProvider: 'vobiz' | 'callerdesk' | null =
       rawProvider === 'vobiz' || rawProvider === 'callerdesk' ? rawProvider : null;
