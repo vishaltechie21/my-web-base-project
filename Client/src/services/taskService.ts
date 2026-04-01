@@ -175,7 +175,7 @@ export class TaskService {
           assigned_agent_id: lead?.assigned_user?.id ?? lead?.assigned_to ?? null,
           assigned_agent_name: lead?.assigned_user?.name ?? null,
           assigned_agent_role: lead?.assigned_user?.role ?? null
-        } as TaskWithDetails
+        } as unknown as TaskWithDetails
       })
     } catch (error) {
       console.error('Error in getTasksForLead:', error)
@@ -277,7 +277,7 @@ export class TaskService {
 
         return {
           ...task,
-          visible_to_roles: task.visible_to_roles || [],
+          visible_to_roles: task.visible_to_roles as string[],
           task_metadata: metadata,
           creator_name: agent?.name || 'Unknown',
           creator_role: agent?.role || 'unknown',
@@ -288,7 +288,7 @@ export class TaskService {
           assigned_agent_id: lead?.assigned_user?.id ?? lead?.assigned_to ?? null,
           assigned_agent_name: lead?.assigned_user?.name ?? null,
           assigned_agent_role: lead?.assigned_user?.role ?? null
-        } as TaskWithDetails
+        } as unknown as TaskWithDetails
       })
     } catch (error) {
       console.error('Error in getTasksForUser:', error)

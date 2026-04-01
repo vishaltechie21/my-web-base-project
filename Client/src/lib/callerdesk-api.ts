@@ -28,7 +28,7 @@ export interface CallerDeskAgent {
   agent_name: string;
   agent_phone: string | null;
   is_available: boolean;
-  last_seen: string;
+  last_seen: string | null;
   current_call_id: string | null;
 }
 
