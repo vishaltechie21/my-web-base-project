@@ -7,11 +7,15 @@ import { API_BASE_URL } from '../../api';
 
 interface MetaWebhookConfig {
   id: string;
-  organization_id: string;
+  organization_id: string | null;
   app_id: string;
   page_id: string;
   page_token: string;
-  created_at: string;
+  created_at: string | null;
+  app_secret?: string;
+  last_refreshed_at?: string | null;
+  updated_at?: string | null;
+  whatsapp_waba_id?: string | null;
 }
 
 export default function WebhookIntegrations() {
@@ -29,6 +33,8 @@ export default function WebhookIntegrations() {
 
   // Load webhook configurations
   const loadMetaWebhookConfigs = useCallback(async () => {
+    if (!user?.id) return;
+
     try {
       const organizationId = user?.organization_id || user?.id;
       if (!organizationId) {
@@ -568,7 +574,7 @@ Please check the backend server logs for more details.`;
                   <div>
                     <label className="block text-sm font-medium text-neutral-700 mb-1">Created</label>
                     <p className="text-sm text-neutral-900 bg-neutral-50 px-3 py-2 rounded border">
-                      {new Date(config.created_at).toLocaleDateString()}
+                      {config.created_at ? new Date(config.created_at).toLocaleDateString() : 'N/A'}
                     </p>
                   </div>
                 </div>

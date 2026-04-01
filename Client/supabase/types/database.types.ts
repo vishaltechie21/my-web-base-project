@@ -3437,9 +3437,9 @@ export type Database = {
           emergency_contact_relation: string | null
           employee_id: string | null
           employment_status:
-            | Database["public"]["Enums"]["employment_status"]
+            | "active" | "on_leave" | "terminated" | "resigned"
             | null
-          employment_type: Database["public"]["Enums"]["employment_type"] | null
+          employment_type: ("full_time" | "part_time" | "contract" | "intern") | null
           fcm_token: string | null
           features: string[] | null
           hr_manager_id: string | null
@@ -3452,7 +3452,7 @@ export type Database = {
           lead_statuses: string[] | null
           name: string
           onboarding_status:
-            | Database["public"]["Enums"]["onboarding_status"]
+            | "pending" | "in_progress" | "completed" | "rejected"
             | null
           organization_id: string | null
           organization_token: string | null
@@ -3467,11 +3467,11 @@ export type Database = {
           profile_type: string | null
           reporting_manager_id: string | null
           resume_path: string | null
-          role: Database["public"]["Enums"]["crm_role"]
+          role: "administrator" | "super_admin" | "sub_admin" | "user" | "organization" | "manager" | "agent" | "hr" | "other" | "channel_partner" | "independent_agent"
           salary: number | null
           source: string | null
           state: string | null
-          status: Database["public"]["Enums"]["crm_user_status"]
+          status: "active" | "inactive" | "suspended"
           tata_extension: string | null
           token_active: boolean | null
           updated_at: string
@@ -3501,10 +3501,10 @@ export type Database = {
           emergency_contact_relation?: string | null
           employee_id?: string | null
           employment_status?:
-            | Database["public"]["Enums"]["employment_status"]
+            | "active" | "on_leave" | "terminated" | "resigned"
             | null
           employment_type?:
-            | Database["public"]["Enums"]["employment_type"]
+            | "full_time" | "part_time" | "contract" | "intern"
             | null
           fcm_token?: string | null
           features?: string[] | null
@@ -3518,7 +3518,7 @@ export type Database = {
           lead_statuses?: string[] | null
           name: string
           onboarding_status?:
-            | Database["public"]["Enums"]["onboarding_status"]
+            | "pending" | "in_progress" | "completed" | "rejected"
             | null
           organization_id?: string | null
           organization_token?: string | null
@@ -3533,11 +3533,11 @@ export type Database = {
           profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
-          role?: Database["public"]["Enums"]["crm_role"]
+          role?: "administrator" | "super_admin" | "sub_admin" | "user" | "organization" | "manager" | "agent" | "hr" | "other" | "channel_partner" | "independent_agent"
           salary?: number | null
           source?: string | null
           state?: string | null
-          status?: Database["public"]["Enums"]["crm_user_status"]
+          status?: "active" | "inactive" | "suspended"
           tata_extension?: string | null
           token_active?: boolean | null
           updated_at?: string
@@ -3567,10 +3567,10 @@ export type Database = {
           emergency_contact_relation?: string | null
           employee_id?: string | null
           employment_status?:
-            | Database["public"]["Enums"]["employment_status"]
+            | "active" | "on_leave" | "terminated" | "resigned"
             | null
           employment_type?:
-            | Database["public"]["Enums"]["employment_type"]
+            | "full_time" | "part_time" | "contract" | "intern"
             | null
           fcm_token?: string | null
           features?: string[] | null
@@ -3584,7 +3584,7 @@ export type Database = {
           lead_statuses?: string[] | null
           name?: string
           onboarding_status?:
-            | Database["public"]["Enums"]["onboarding_status"]
+            | "pending" | "in_progress" | "completed" | "rejected"
             | null
           organization_id?: string | null
           organization_token?: string | null
@@ -3599,11 +3599,11 @@ export type Database = {
           profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
-          role?: Database["public"]["Enums"]["crm_role"]
+          role?: "administrator" | "super_admin" | "sub_admin" | "user" | "organization" | "manager" | "agent" | "hr" | "other" | "channel_partner" | "independent_agent"
           salary?: number | null
           source?: string | null
           state?: string | null
-          status?: Database["public"]["Enums"]["crm_user_status"]
+          status?: "active" | "inactive" | "suspended"
           tata_extension?: string | null
           token_active?: boolean | null
           updated_at?: string

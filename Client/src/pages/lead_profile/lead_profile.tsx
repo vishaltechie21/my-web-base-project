@@ -29,7 +29,7 @@ import LeadOwnerCard from './LeadOwnerCard'
 import LeadProfileDealStages from './LeadProfileDealStages'
 import LeadProfileToolbar from './LeadProfileToolbar'
 import LeadProfileOverview from './LeadProfileOverview'
-import LeadProfileModals from './LeadProfileModals'
+import LeadProfileModals, { type AssignableUser } from './LeadProfileModals'
 import { createTaskHandlers } from './leadProfileTaskHandlers'
 import { extractWhatsappDigits, sanitizeWhatsappInputDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
 import { countCharacters } from './leadProfileFormatting'
@@ -223,14 +223,14 @@ export default function LeadProfile() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [isEditing, setIsEditing] = useState(false)
-    const [formData, setFormData] = useState<Partial<LeadRow>>()
-    const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>()
-    const [formErrors, setFormErrors] = useState<Partial<Record<keyof LeadRow, string>>>()
+    const [formData, setFormData] = useState<Partial<LeadRow>>({})
+    const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>({})
+    const [formErrors, setFormErrors] = useState<Partial<Record<keyof LeadRow, string>>>({})
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     // State for individually editing fields
     const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
-    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>()
-    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>()
+    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>({})
+    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
     const activeEditingFieldRef = useRef<keyof LeadRow | null>(null)
     const [showCallModal, setShowCallModal] = useState(false)
     const [isTimelineNoteEditing, setIsTimelineNoteEditing] = useState(false)
@@ -496,9 +496,9 @@ export default function LeadProfile() {
     // Lead Owner Details collapse state
     const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)
 
-    const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, phone?: string }[]>([])
+    const [assignableUsers, setAssignableUsers] = useState<AssignableUser[]>([])
     const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false)
-    const [selectedNewAgent, setSelectedNewAgent] = useState<{ id: string, name: string, email: string, role: string, phone?: string } | null>(null)
+    const [selectedNewAgent, setSelectedNewAgent] = useState<AssignableUser | null>(null)
 
     // Status change modal state
     const [showStatusChangeModal, setShowStatusChangeModal] = useState(false)
@@ -870,7 +870,7 @@ export default function LeadProfile() {
 
     // Check if there are unsaved changes
     const hasUnsavedChanges = useCallback(() => {
-        if (!isEditing || !lead) return false
+        if (!isEditing || !lead || !formData || !originalFormData) return false
 
         // Compare formData with originalFormData
         const keysToCheck: (keyof LeadRow)[] = [
@@ -933,7 +933,7 @@ export default function LeadProfile() {
         // Reset all editing states first
         setIsEditing(false)
         setFormData(lead || {})
-        setOriginalFormData({} as any)
+        setOriginalFormData({})
         setFormErrors({})
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())
@@ -1819,11 +1819,12 @@ export default function LeadProfile() {
     }
 
     const handleSaveLead = async () => {
-        if (!lead) return
+        if (!lead || !formData) return
 
         // Validate character count for description field (min 20 characters)
-        if (formData?.description) {
-            const charCount = countCharacters(formData.description)
+        const description = formData?.description?.trim()
+        if (description) {
+            const charCount = countCharacters(description)
             if (charCount < 20) {
                 await Swal.fire({
                     title: 'Character Limit Too Short',
@@ -1840,8 +1841,9 @@ export default function LeadProfile() {
         const additionalErrors: string[] = []
 
         // Validate street address
-        if (formData?.street?.trim()) {
-            if (!/[A-Za-z]/.test(formData.street.trim())) {
+        const street = formData?.street?.trim()
+        if (street) {
+            if (!/[A-Za-z]/.test(street)) {
                 additionalErrors.push('Street address must include alphabetic characters')
             }
         }
@@ -1857,10 +1859,10 @@ export default function LeadProfile() {
         }
 
         // Validate phone
-        if (formData?.phone?.trim()) {
-            const phoneValue = formData.phone.trim()
-            const phoneDigits = phoneValue.replace(/\D/g, '')
-            if (phoneValue.startsWith('+91')) {
+        const phone = formData?.phone?.trim()
+        if (phone) {
+            const phoneDigits = phone.replace(/\D/g, '')
+            if (phone.startsWith('+91')) {
                 if (phoneDigits.length !== 12) {
                     additionalErrors.push('Phone number must be exactly 10 digits after +91 (e.g., +919876543210)')
                 }
@@ -1870,32 +1872,36 @@ export default function LeadProfile() {
         }
 
         // Validate mobile
-        if (formData?.mobile?.trim()) {
-            const mobileDigits = extractWhatsappDigits(formData.mobile)
+        const mobile = formData?.mobile?.trim()
+        if (mobile) {
+            const mobileDigits = extractWhatsappDigits(mobile)
             if (mobileDigits.length > 0 && mobileDigits.length !== 10) {
                 additionalErrors.push('Mobile number must be exactly 10 digits')
             }
         }
 
         // Validate website/web_page URLs
-        if (formData?.website?.trim()) {
+        const website = formData?.website?.trim()
+        if (website) {
             const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
-            if (!urlPattern.test(formData.website.trim()) && !formData.website.trim().startsWith('www.')) {
+            if (!urlPattern.test(website) && !website.startsWith('www.')) {
                 additionalErrors.push('Website must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
 
-        if (formData?.web_page?.trim()) {
+        const webPage = formData?.web_page?.trim()
+        if (webPage) {
             const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
-            if (!urlPattern.test(formData.web_page.trim()) && !formData.web_page.trim().startsWith('www.')) {
+            if (!urlPattern.test(webPage) && !webPage.startsWith('www.')) {
                 additionalErrors.push('Web page must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
 
         // Validate Twitter handle
-        if (formData?.twitter?.trim()) {
+        const twitter = formData?.twitter?.trim()
+        if (twitter) {
             const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
-            if (!twitterPattern.test(formData.twitter.trim())) {
+            if (!twitterPattern.test(twitter)) {
                 additionalErrors.push('Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.')
             }
         }

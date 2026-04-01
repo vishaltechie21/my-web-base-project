@@ -319,7 +319,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     agentId: user.id,
                     apiKey: cdConfig.smartflo_api_key,
                     accountPhoneNumber: cdConfig.smartflo_phone_number,
-                    memberId,
+                    memberId: memberId ? String(memberId) : undefined,
                     customerNumber: normalizeForCallerDesk(phoneNumber)
                 });
             }
