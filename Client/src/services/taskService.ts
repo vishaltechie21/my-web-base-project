@@ -153,7 +153,6 @@ export class TaskService {
 
       // Transform to TaskWithDetails
       return filteredTasks.map(task => ({
-        ...task,
         event_type: task.event_type as any,
         event_subtype: task.event_subtype as TimelineEventSubtype | undefined,
         visible_to_roles: (task as any).visible_to_roles || [],
@@ -166,8 +165,8 @@ export class TaskService {
         event_date: task.event_date || task.created_at || new Date().toISOString(),
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
-        assigned_agent_role: (task.lead?.assigned_user?.role as any) ?? null
-      }) as unknown as TaskWithDetails)
+        assigned_agent_role: task.lead?.assigned_user?.role ?? null
+      } as TaskWithDetails))
     } catch (error) {
       console.error('Error in getTasksForLead:', error)
       throw error
@@ -256,9 +255,7 @@ export class TaskService {
 
       // Transform to TaskWithDetails
       return filteredTasks.map(task => ({
-        ...task,
-        event_type: task.event_type as any,
-        event_subtype: task.event_subtype as TimelineEventSubtype | undefined,
+        ...(task as any),
         visible_to_roles: (task as any).visible_to_roles || [],
         task_metadata: task.metadata as unknown as TaskMetadata,
         creator_name: task.agent?.name || 'Unknown',
@@ -269,8 +266,8 @@ export class TaskService {
         event_date: task.event_date || task.created_at || new Date().toISOString(),
         assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
         assigned_agent_name: task.lead?.assigned_user?.name ?? null,
-        assigned_agent_role: (task.lead?.assigned_user?.role as any) ?? null
-      }) as unknown as TaskWithDetails)
+        assigned_agent_role: task.lead?.assigned_user?.role ?? null
+      } as TaskWithDetails))
     } catch (error) {
       console.error('Error in getTasksForUser:', error)
       throw error

@@ -1,18 +1,16 @@
 import './src/config/env.js';
- 
- // Debug logging utility
- const debugLog = (...args: any[]) => {
-   if (process.env.DEBUG === 'true' || process.env.NODE_ENV !== 'production') {
-     console.log(...args);
-   }
- };
-
-
 import express from 'express';
 import cors from 'cors';
 import http from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
+
+// Debug logger - use instead of console.log for consistent output
+const debugLog = (...args: unknown[]): void => {
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('[DEBUG]', ...args);
+  }
+};
 import { KeepAliveService } from './src/services/keepAliveService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import googleAdsManagementRoutes from './src/routes/googleAdsManagement.js';
@@ -73,10 +71,12 @@ import timelineWriteRoutes from './src/routes/timelineWrite.js';
 import quotationsRoutes from './src/routes/quotations.js';
 import crmSalesRoutes from './src/routes/crmSales.js';
 import dealInventoryReadRoutes from './src/routes/dealInventoryRead.js';
+import unitReleaseRequestRoutes from './src/routes/unitReleaseRequest.js';
 import hrmsDocumentRoutes from './src/routes/hrmsDocument.js';
 import employeeTimelineRoutes from './src/routes/employeeTimeline.js';
 import noticeRoutes from './src/routes/notice.js';
 import hrmsTaskRoutes from './src/routes/hrmsTask.js';
+
 
 const app = express();
 const server = http.createServer(app);
@@ -377,6 +377,7 @@ app.use('/api/timeline', timelineWriteRoutes);
 app.use('/api/quotations', quotationsRoutes);
 app.use('/api/crm-sales', crmSalesRoutes);
 app.use('/api/deal-inventory', dealInventoryReadRoutes);
+app.use('/api/unit-release-requests', unitReleaseRequestRoutes);
 app.use('/api/filter-options', filterOptionsRoutes);
 app.use('/api/organization-lead-statuses', organizationLeadStatusRoutes);
 app.use('/api/crm/dashboard', crmDashboardRoutes);

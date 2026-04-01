@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import {Request,Response} from 'express';
 import { LeaveService } from '../services/leaveService.js';
 
 type AuthenticatedRequest = Request & {

@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
-import { normalizeRole } from '../types/user'
+import { mapToCrmUserProfile } from '../types/user'
 
 export function useProfile() {
   const [data, setData] = useState<CrmUserProfile | null>(null)
@@ -44,11 +44,7 @@ export function useProfile() {
         throw qErr
       }
 
-      const rawProfile = rows?.[0] ? (rows[0] as any) : null
-      const profile: CrmUserProfile | null = rawProfile ? {
-        ...(rawProfile as unknown as CrmUserProfile),
-        role: normalizeRole(rawProfile.role)
-      } : null;
+      const profile: CrmUserProfile | null = rows?.[0] ? mapToCrmUserProfile(rows[0]) : null;
 
       // If user doesn't have organization_token but has organization_id, fetch it from organization
       if (profile && !profile.organization_token && profile.organization_id) {

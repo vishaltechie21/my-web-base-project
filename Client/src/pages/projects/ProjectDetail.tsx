@@ -1024,7 +1024,7 @@ export default function ProjectDetail() {
         )}
 
         <div className="flex-1">
-          
+
           <div className="mb-8">
             <div className="flex items-center justify-between">
               <div className="flex items-center">
@@ -1146,7 +1146,7 @@ export default function ProjectDetail() {
             </div>
           </div>
 
-          
+
           {project && project.plots && project.plots.length > 0 && (
             <div className="mb-6">
               <PlotDistributionIndicator
@@ -1158,7 +1158,7 @@ export default function ProjectDetail() {
             </div>
           )}
 
-          
+
           {hasBlocks && inventoryViewMode === 'grid' && (
             <BlockTabs
               blocks={project.blocks || []}
@@ -1170,7 +1170,7 @@ export default function ProjectDetail() {
             />
           )}
 
-          
+
           {activeInventoryFiltersCount > 0 && (
             <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1219,7 +1219,7 @@ export default function ProjectDetail() {
             </div>
           )}
 
-          
+
           <InventoryStatistics
             statusSummary={statusSummary}
             onCardClick={handleInventoryStatusCardClick}
@@ -1327,7 +1327,7 @@ export default function ProjectDetail() {
         </div>
       </div>
 
-      
+
       {showPlotModal && selectedPlot && project && (
         <PlotDetailsModal
           isOpen={showPlotModal}
@@ -1361,9 +1361,9 @@ export default function ProjectDetail() {
         />
       )}
 
-      
 
-      
+
+
       {showDistributionModal && project && (
         <UnitDistributionModal
           isOpen={showDistributionModal}

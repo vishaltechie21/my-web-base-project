@@ -68,6 +68,26 @@ export interface LeaveBalance {
   leave_type?: LeaveType;
 }
 
+export interface Holiday {
+  id: string;
+  organization_id: string;
+  name: string;
+  date: string;
+  description: string | null;
+  is_recurring: boolean;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  created_by_user?: { id: string; name: string; email: string };
+}
+
+export interface CreateHolidayData {
+  name: string;
+  date: string;
+  description?: string;
+  is_recurring?: boolean;
+}
+
 export interface LeaveCalendarDay {
   date: string;
   leave_requests: LeaveRequest[];
