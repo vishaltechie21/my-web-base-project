@@ -11,7 +11,7 @@ export interface CreateEmployeeTimelineEventData {
   title: string
   description?: string
   notes?: string
-  metadata?: Json
+  metadata?: Record<string, Json>
   outcome?: string
   priority?: 'low' | 'normal' | 'high' | 'urgent'
   is_private?: boolean

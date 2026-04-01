@@ -123,13 +123,13 @@ export function getAgentType(user?: Pick<CrmUserProfile, 'agent_type' | 'profile
 
 export function mapToCrmUserProfile(data: unknown): CrmUserProfile | null {
   if (!data || typeof data !== 'object') return null
-  const d = data as Record<string, unknown>
+  const d = data as UserRow
   return {
     ...d,
-    role: normalizeRole(d.role as string),
+    role: normalizeRole(d.role),
     agent_type: d.agent_type as 'human' | 'ai' | null,
-    permissions: d.permissions as OrganizationPermission[] | null,
-    features: d.features as CRMFeature[] | null,
-    status: d.status as 'active' | 'inactive' | 'suspended'
-  }
+    permissions: d.permissions as unknown as OrganizationPermission[] | null,
+    features: d.features as unknown as CRMFeature[] | null,
+    status: (d.status as 'active' | 'inactive' | 'suspended') || 'active'
+  } as CrmUserProfile
 }

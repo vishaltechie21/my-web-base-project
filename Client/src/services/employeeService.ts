@@ -7,6 +7,12 @@ import type {
   EmploymentStatus
 } from '../types/hrms'
 
+interface RawUser {
+  id: string
+  role: string | null
+  [key: string]: unknown
+}
+
 export class EmployeeService {
   constructor(private user: CrmUserProfile) { }
 
@@ -26,7 +32,7 @@ export class EmployeeService {
       if (!response.ok) return null
 
       const result = await response.json()
-      const userData = result.data as unknown
+      const userData = result.data as RawUser
       if (!userData) return null
       
       return {
@@ -122,7 +128,7 @@ export class EmployeeService {
       }
 
       const result = await response.json()
-      const rawData = (result.data as unknown[]) || []
+      const rawData = (result.data as RawUser[]) || []
       
       return rawData.map(userData => ({
         ...(userData as unknown as CrmUserProfile),
@@ -153,24 +159,24 @@ export class EmployeeService {
       }
 
       const result = await response.json()
-      const data = result.data as unknown as {
-        employee: Record<string, unknown>;
-        reportingManager: Record<string, unknown>;
-        hrManager: Record<string, unknown>;
+      const data = result.data as {
+        employee: RawUser;
+        reportingManager: RawUser;
+        hrManager: RawUser;
       }
 
       return {
         employee: data.employee ? {
           ...(data.employee as unknown as CrmUserProfile),
-          role: normalizeRole(data.employee.role as string)
+          role: normalizeRole(data.employee.role)
         } : null,
         reportingManager: data.reportingManager ? {
           ...(data.reportingManager as unknown as CrmUserProfile),
-          role: normalizeRole(data.reportingManager.role as string)
+          role: normalizeRole(data.reportingManager.role)
         } : null,
         hrManager: data.hrManager ? {
           ...(data.hrManager as unknown as CrmUserProfile),
-          role: normalizeRole(data.hrManager.role as string)
+          role: normalizeRole(data.hrManager.role)
         } : null
       } as { employee: CrmUserProfile | null; reportingManager: CrmUserProfile | null; hrManager: CrmUserProfile | null }
     } catch (error) {

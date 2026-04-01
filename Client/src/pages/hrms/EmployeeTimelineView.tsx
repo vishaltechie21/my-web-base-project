@@ -5,7 +5,7 @@ import EmployeeTimelineEvent from './EmployeeTimelineEvent'
 import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
 import { supabase } from '../../../supabase/lib/supabase'
 import { EmployeeService } from '../../services/employeeService'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database, Json } from '../../../supabase/types/database.types'
 
 type EmployeeTimelineEventRow = Database['public']['Tables']['employee_timeline_events']['Row']
 
@@ -89,8 +89,9 @@ export default function EmployeeTimelineView({
       const timelineEvents = await service.getEmployeeTimelineEvents(employeeId)
       setEvents(timelineEvents.map(event => ({
         ...event,
+        metadata: event.metadata as Json,
         updated_at: event.created_at ?? null
-      })))
+      }) as unknown as EmployeeTimelineEventRow))
     } catch (err) {
       console.error('Error loading timeline events:', err)
       setError(err instanceof Error ? err.message : 'Failed to load timeline events')

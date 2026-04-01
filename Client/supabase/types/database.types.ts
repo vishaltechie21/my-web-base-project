@@ -3603,7 +3603,7 @@ export type Database = {
           salary?: number | null
           source?: string | null
           state?: string | null
-          status?: "active" | "inactive" | "suspended"
+          status?: "active" | "inactive" | "suspended" | null
           tata_extension?: string | null
           token_active?: boolean | null
           updated_at?: string

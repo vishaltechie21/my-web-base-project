@@ -496,7 +496,7 @@ export default function Organizations() {
     setShowEditModal(true)
   }
 
-  const handleUpdateOrganization = async (updatedData: { name: string; email: string; status: string }) => {
+  const handleUpdateOrganization = async (updatedData: { name: string; email: string; status: CrmUserProfile['status'] }) => {
     if (!editingOrganization) return
 
     try {
@@ -505,7 +505,7 @@ export default function Organizations() {
         .update({
           name: updatedData.name,
           email: updatedData.email,
-          status: updatedData.status as string,
+          status: updatedData.status,
           updated_at: new Date().toISOString()
         })
         .eq('id', editingOrganization.id)
@@ -520,7 +520,7 @@ export default function Organizations() {
               ...sa,
               name: updatedData.name,
               email: updatedData.email,
-              status: updatedData.status as 'active' | 'suspended'
+              status: updatedData.status as 'active' | 'inactive' | 'suspended'
             }
             : sa
         )
@@ -2177,7 +2177,7 @@ function EditOrganizationModal({
 }: {
   organization: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string }) => void
+  onUpdate: (data: { name: string; email: string; status: CrmUserProfile['status'] }) => void
 }) {
   const [formData, setFormData] = useState({
     name: organization.name,
@@ -2199,7 +2199,7 @@ function EditOrganizationModal({
   }
 
   const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
+    setFormData(prev => ({ ...prev, [field]: value as CrmUserProfile['status'] }))
   }
 
   return (

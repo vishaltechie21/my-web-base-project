@@ -1338,7 +1338,7 @@ export default function ImportLeads() {
         token = parsed.currentSession?.access_token || '';
       }
 
-      let insertData;
+      let insertData: Database['public']['Tables']['leads']['Row'][] | undefined;
       let error = null;
 
       try {
@@ -1387,12 +1387,12 @@ export default function ImportLeads() {
         setDuplicateErrors(new Map())
         setValidationErrors(new Map())
 
-        const leadIds = (insertData as unknown[])?.map((lead: Record<string, unknown>) => lead.id) || []
+        const leadIds = insertData?.map((lead) => lead.id) || []
 
         // Create timeline events for ALL imported leads immediately after import
         // This ensures timeline is created even if assignment is skipped or fails
         if (insertData && insertData.length > 0) {
-          logLeadCreationEvents(insertData as unknown[]).catch(err => console.error('Background timeline creation error:', err))
+          logLeadCreationEvents(insertData).catch(err => console.error('Background timeline creation error:', err))
         }
 
         try {
