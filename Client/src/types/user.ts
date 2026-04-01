@@ -34,7 +34,6 @@ export function normalizeRole(role: string | null | undefined): CrmRole {
     case 'channel_partner':
       return 'channel_partner'
     case 'independent_agent':
-    case 'independent_agent':
       return 'independent_agent'
     default:
       return 'other'

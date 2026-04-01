@@ -289,7 +289,7 @@ const LeadForm: React.FC = () => {
   const [checkingPhoneDuplicate, setCheckingPhoneDuplicate] = useState(false);
   const checkingEmailDuplicate = false;
   const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
-  const phoneDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const phoneDebounceRef = useRef<any>(null);
   const maxDateOfBirth = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const leadSourceOptions = useMemo(

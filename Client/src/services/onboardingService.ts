@@ -6,7 +6,6 @@ import type {
   OffboardingChecklist,
   EmployeeOffboarding,
   ChecklistItem,
-  OnboardingStatus
 } from '../types/hrms'
 
 export class OnboardingService {
