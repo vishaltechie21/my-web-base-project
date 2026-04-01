@@ -475,12 +475,13 @@ export class AssignmentService {
         .select(`
           agent_id,
           assignment_order,
-          users!assignment_rule_agents_agent_id_fkey(id, name, role, status, address, city, state)
+          users:users!assignment_rule_agents_agent_id_fkey!inner(id, name, role, status, address, city, state)
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)
-        .in('users.role', ASSIGNEE_ROLES)
-        .eq('users.status', 'active');
+        .eq('users.status', 'active')
+        .neq('users.status', 'suspended')
+        .in('users.role', ASSIGNEE_ROLES);
  
        if (error) {
          console.error('❌ Error getting rule agents:', error);
@@ -502,16 +503,22 @@ export class AssignmentService {
       }
 
       const agents = (data as unknown as RuleAgentWithUser[])
-        ?.filter(item => item.users !== null)
+        ?.filter(item => {
+          const isActive = item.users !== null && item.users.status === 'active';
+          if (!isActive && item.users) {
+            console.log(`ℹ️ Skipping non-active agent ${item.users.name} (${item.users.status}) for rule ${ruleId}`);
+          }
+          return isActive;
+        })
         .map(item => {
-          const userItem = item.users;
+          const userItem = item.users!;
           return {
             agent_id: item.agent_id,
-            name: userItem?.name || 'Unknown Agent',
+            name: userItem.name || 'Unknown Agent',
             assignment_order: item.assignment_order,
-            address: userItem?.address ?? null,
-            city: userItem?.city ?? null,
-            state: userItem?.state ?? null
+            address: userItem.address ?? null,
+            city: userItem.city ?? null,
+            state: userItem.state ?? null
           };
         }) || [];
 
@@ -541,20 +548,23 @@ export class AssignmentService {
         .select('id, name, role, status, address, city, state')
         .eq('organization_id', organizationId)
         .in('role', ASSIGNEE_ROLES)
-        .eq('status', 'active');
+        .eq('status', 'active')
+        .neq('status', 'suspended');
 
       if (error) {
         console.error('❌ Error getting organization agents:', error);
         return [];
       }
 
-      const agents = data?.map(agent => ({
-        agent_id: agent.id,
-        name: agent.name,
-        address: (agent.address as string | null) ?? null,
-        city: (agent.city as string | null) ?? null,
-        state: (agent.state as string | null) ?? null
-      })) || [];
+      const agents = (data || [])
+        ?.filter(agent => agent.status === 'active')
+        .map(agent => ({
+          agent_id: agent.id,
+          name: agent.name,
+          address: (agent.address as string | null) ?? null,
+          city: (agent.city as string | null) ?? null,
+          state: (agent.state as string | null) ?? null
+        })) || [];
 
       console.log('✅ getOrganizationAgents result:', {
         organizationId,
