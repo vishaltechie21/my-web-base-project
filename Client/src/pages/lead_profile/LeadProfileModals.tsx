@@ -679,10 +679,11 @@ type LeadProfileModalsProps = {
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
-type AssignableUser = {
+export type AssignableUser = {
     id: string
     name: string
     email: string
     role: string
-    phone?: string
+    organization_id: string | null
+    phone?: string | null | undefined
 }

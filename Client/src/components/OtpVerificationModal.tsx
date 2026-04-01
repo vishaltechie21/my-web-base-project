@@ -24,7 +24,7 @@ export default function OtpVerificationModal({
     const [canResend, setCanResend] = useState(false)
 
     useEffect(() => {
-        let interval: NodeJS.Timeout
+        let interval: ReturnType<typeof setInterval>
         if (isOpen && timer > 0) {
             interval = setInterval(() => {
                 setTimer((prev) => prev - 1)

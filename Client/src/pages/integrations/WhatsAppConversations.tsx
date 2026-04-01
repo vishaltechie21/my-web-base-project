@@ -192,9 +192,12 @@ export default function WhatsAppConversations() {
             .eq('phone_number', selectedLead.phoneNumber)
             .single();
 
-          if (!error && data?.metadata?.messages && Array.isArray(data.metadata.messages)) {
-            messages = data.metadata.messages;
-            usedMetadata = true;
+          if (!error && data?.metadata) {
+            const metadata = data.metadata as { messages?: MessageMetadata[] };
+            if (metadata.messages && Array.isArray(metadata.messages)) {
+              messages = metadata.messages;
+              usedMetadata = true;
+            }
           }
         } catch {
           // Ignore error

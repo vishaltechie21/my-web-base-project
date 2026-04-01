@@ -71,6 +71,7 @@ async function checkDuplicateLeadsBulk(
 }
 
 type LeadsInsert = Database['public']['Tables']['leads']['Insert']
+type LeadsRow = Database['public']['Tables']['leads']['Row']
 
 type ExcelRow = Record<string, unknown>
 
@@ -461,7 +462,7 @@ export default function ImportLeads() {
   const [, setImportedLeadIds] = useState<string[]>([])
   const [customFormats, setCustomFormats] = useState<SampleFileData[]>([])
 
-  const logLeadCreationEvents = async (leads: Array<Database['public']['Tables']['leads']['Row']>) => {
+  const logLeadCreationEvents = async (leads: LeadsRow[]) => {
     if (!profile || leads.length === 0) {
       return
     }
@@ -648,7 +649,7 @@ export default function ImportLeads() {
   const showSuccessPopup = async (
     importedCount: number,
     leadIds: string[],
-    insertedLeads: Array<Database['public']['Tables']['leads']['Row']>,
+    insertedLeads: LeadsRow[],
     skippedCount: number = 0,
     skippedMessage: string = ''
   ) => {
@@ -1338,7 +1339,7 @@ export default function ImportLeads() {
         token = parsed.currentSession?.access_token || '';
       }
 
-      let insertData;
+      let insertData: LeadsRow[] | undefined;
       let error = null;
 
       try {
@@ -1387,7 +1388,7 @@ export default function ImportLeads() {
         setDuplicateErrors(new Map())
         setValidationErrors(new Map())
 
-        const leadIds = insertData?.map(lead => lead.id) || []
+        const leadIds = insertData?.map((lead: LeadsRow) => lead.id) || []
 
         // Create timeline events for ALL imported leads immediately after import
         // This ensures timeline is created even if assignment is skipped or fails

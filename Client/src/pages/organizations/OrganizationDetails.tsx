@@ -976,7 +976,7 @@ export default function OrganizationDetails() {
           name: managerData.name,
           email: managerData.email,
           status: managerData.status
-        })
+        } as any)
         .eq('id', selectedManagerForEdit.id)
 
       if (error) throw error
@@ -1039,7 +1039,7 @@ export default function OrganizationDetails() {
 
       const { error } = await supabase
         .from('users')
-        .update(updateData)
+        .update(updateData as any)
         .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error

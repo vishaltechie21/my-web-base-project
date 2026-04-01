@@ -305,7 +305,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     const normalizedUserPhone = normalizeForCallerDesk(user.phone);
                     const matched = members.find(m => m.agent_phone && normalizeForCallerDesk(m.agent_phone) === normalizedUserPhone);
                     if (matched) {
-                        memberId = matched.agent_id;
+                        memberId = parseInt(matched.agent_id, 10);
                         await supabase.from('users').update({ callerdesk_member_id: memberId }).eq('id', user.id);
                     } else {
                         throw new Error('CallerDesk member not found for your phone number');
@@ -319,7 +319,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     agentId: user.id,
                     apiKey: cdConfig.smartflo_api_key,
                     accountPhoneNumber: cdConfig.smartflo_phone_number,
-                    memberId,
+                    memberId: memberId ? String(memberId) : undefined,
                     customerNumber: normalizeForCallerDesk(phoneNumber)
                 });
             }

@@ -96,6 +96,7 @@ export default function MyTeam() {
             <select id="agentStatus" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary">
               <option value="active" ${agent.status === 'active' ? 'selected' : ''}>Active</option>
               <option value="inactive" ${agent.status === 'inactive' ? 'selected' : ''}>Inactive</option>
+              <option value="suspended" ${agent.status === 'suspended' ? 'selected' : ''}>Suspended</option>
             </select>
           </div>
           <div class="mb-4">
@@ -124,7 +125,7 @@ export default function MyTeam() {
             preConfirm: async () => {
                 const name = (document.getElementById('agentName') as HTMLInputElement)?.value
                 const email = (document.getElementById('agentEmail') as HTMLInputElement)?.value
-                const status = (document.getElementById('agentStatus') as HTMLSelectElement)?.value
+                const status = (document.getElementById('agentStatus') as HTMLSelectElement)?.value as "active" | "inactive" | "suspended"
                 const callerdesk_member_id = (document.getElementById('agentCallerDeskId') as HTMLInputElement)?.value
                 const is_available_for_calls = (document.getElementById('agentTata') as HTMLInputElement)?.checked
                 const is_available_for_callerdesk = (document.getElementById('agentCallerDesk') as HTMLInputElement)?.checked
@@ -162,7 +163,7 @@ export default function MyTeam() {
                         ...a,
                         name,
                         email,
-                        status: status as "active" | "inactive" | "suspended",
+                        status,
                         is_available_for_calls,
                         callerdesk_member_id: Number.isNaN(parsedCallerdeskMemberId as number) ? null : parsedCallerdeskMemberId,
                         preferences
