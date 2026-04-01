@@ -135,10 +135,6 @@ export default function MyTeam() {
                 }
 
                 try {
-                    const preferences = {
-                        ...agent.preferences,
-                        is_available_for_callerdesk
-                    };
                     const parsedCallerdeskMemberId = callerdesk_member_id
                         ? Number.parseInt(callerdesk_member_id, 10)
                         : null
@@ -150,7 +146,7 @@ export default function MyTeam() {
                             email,
                             status: status as string,
                             is_available_for_calls,
-                            callerdesk_member_id: dbCallerdeskMemberId,
+                            callerdesk_member_id: finalCallerdeskMemberId,
                             preferences
                         })
                         .eq('id', agent.id)

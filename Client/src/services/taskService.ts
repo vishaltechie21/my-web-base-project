@@ -18,6 +18,10 @@ interface ClosingUserRecord {
   organization_id: string | null
 }
 
+interface TimelineEventWithRoles {
+  visible_to_roles?: string[]
+}
+
 interface TimelineTaskRow {
   metadata: TaskMetadataPayload
   description: string | null
@@ -164,7 +168,7 @@ export class TaskService {
 
         return {
           ...task,
-          visible_to_roles: (task as any).visible_to_roles || [],
+          visible_to_roles: (task as TimelineEventWithRoles).visible_to_roles || [],
           task_metadata: metadata,
           creator_name: agent?.name || 'Unknown',
           creator_role: agent?.role || 'unknown',
@@ -277,7 +281,7 @@ export class TaskService {
 
         return {
           ...task,
-          visible_to_roles: (task as any).visible_to_roles as string[],
+          visible_to_roles: (task as TimelineEventWithRoles).visible_to_roles || [],
           task_metadata: metadata,
           creator_name: agent?.name || 'Unknown',
           creator_role: agent?.role || 'unknown',
@@ -455,11 +459,11 @@ export class TaskService {
 
       // Prepare update data
       const updateData: Partial<{
-        metadata: TaskMetadata
+        metadata: Json
         updated_at: string
         description?: string
       }> = {
-        metadata: updatedMetadata,
+        metadata: updatedMetadata as unknown as Json,
         updated_at: new Date().toISOString()
       }
 
@@ -597,7 +601,7 @@ export class TaskService {
       const { error } = await supabase
         .from('timeline_events')
         .update({
-          metadata: { deleted: true, deleted_at: new Date().toISOString() },
+          metadata: { deleted: true, deleted_at: new Date().toISOString() } as unknown as Json,
           updated_at: new Date().toISOString()
         })
         .eq('id', taskId)

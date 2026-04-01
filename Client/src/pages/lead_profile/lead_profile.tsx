@@ -29,7 +29,7 @@ import LeadOwnerCard from './LeadOwnerCard'
 import LeadProfileDealStages from './LeadProfileDealStages'
 import LeadProfileToolbar from './LeadProfileToolbar'
 import LeadProfileOverview from './LeadProfileOverview'
-import LeadProfileModals from './LeadProfileModals'
+import LeadProfileModals, { type AssignableUser } from './LeadProfileModals'
 import { createTaskHandlers } from './leadProfileTaskHandlers'
 import { extractWhatsappDigits, sanitizeWhatsappInputDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
 import { countCharacters } from './leadProfileFormatting'
@@ -496,9 +496,9 @@ export default function LeadProfile() {
     // Lead Owner Details collapse state
     const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)
 
-    const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, phone?: string }[]>([])
+    const [assignableUsers, setAssignableUsers] = useState<AssignableUser[]>([])
     const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false)
-    const [selectedNewAgent, setSelectedNewAgent] = useState<{ id: string, name: string, email: string, role: string, phone?: string } | null>(null)
+    const [selectedNewAgent, setSelectedNewAgent] = useState<AssignableUser | null>(null)
 
     // Status change modal state
     const [showStatusChangeModal, setShowStatusChangeModal] = useState(false)

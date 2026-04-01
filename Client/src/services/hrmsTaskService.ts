@@ -90,7 +90,12 @@ export class HrmsTaskService {
       // Get existing task for state comparison
       const oldTask = await this.getTaskById(taskId)
 
-      const updateData: Record<string, unknown> = { ...data }
+      const updateData: UpdateHrmsTaskData & {
+        last_updated_at?: string;
+        last_updated_by?: string;
+        completed_at?: string;
+        completed_by?: string;
+      } = { ...data }
 
       if (this.user.role === 'agent' || this.user.role === 'manager' || this.user.role === 'other') {
         updateData.last_updated_at = new Date().toISOString()

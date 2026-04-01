@@ -2,6 +2,40 @@ import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { ProjectAgent } from '../types/project'
 
+interface ProjectAgentWithUserRow {
+  id: string
+  agent_id: string
+  is_active: boolean | null
+  users: {
+    id: string
+    name: string
+    email: string
+  } | {
+    id: string
+    name: string
+    email: string
+  }[] | null
+}
+
+interface ProjectAgentDetail {
+  id: string
+  agent_id: string
+  is_active: boolean
+  users: {
+    id: string
+    name: string
+    email: string
+  } | null
+}
+
+interface ProjectAgentWithUserDetails extends ProjectAgentDetail {
+  users: {
+    id: string
+    name: string
+    email: string
+  }
+}
+
 export class ProjectAgentService {
   /**
    * Get all agents assigned to a project
@@ -306,21 +340,12 @@ export class ProjectAgentService {
       }
 
       // Map the data to handle Supabase's array return for foreign key relationships
-      return (data || []).map((item: Record<string, unknown>) => ({
+      return (data || []).map((item: ProjectAgentWithUserRow): ProjectAgentDetail => ({
         id: item.id,
         agent_id: item.agent_id,
         is_active: !!item.is_active,
         users: Array.isArray(item.users) ? item.users[0] : item.users
-      })).filter((item: Record<string, unknown>) => item.users != null) as Array<{
-        id: string
-        agent_id: string
-        is_active: boolean
-        users: {
-          id: string
-          name: string
-          email: string
-        }
-      }>
+      })).filter((item: ProjectAgentDetail): item is ProjectAgentWithUserDetails => item.users != null) as ProjectAgentWithUserDetails[]
     } catch (error) {
       console.error('Error in getProjectAgentsWithDetails:', error)
       throw error

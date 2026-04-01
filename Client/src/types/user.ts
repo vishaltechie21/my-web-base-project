@@ -1,3 +1,7 @@
+import type { Database } from '../../supabase/types/database.types'
+
+type UserRow = Database['public']['Tables']['users']['Row']
+
 export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent' | 'channel_partner' | 'independent_agent' | 'other' | 'user' | 'super_admin' | 'sub_admin' | 'subadmin' | 'employee' | 'hr_manager'
 
 /**
@@ -90,8 +94,8 @@ export interface CrmUserProfile {
   organization_token_inherited?: string | null
   status: 'active' | 'inactive' | 'suspended'
   phone?: string | null
-  is_available_for_calls?: boolean
-  is_approved?: boolean
+  is_available_for_calls?: boolean | null
+  is_approved?: boolean | null
   reporting_manager_id?: string | null
   hr_manager_id?: string | null
   profile_type?: string | null
