@@ -56,7 +56,7 @@ export default function WebhookIntegrations() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, user?.organization_id]);
 
   // Load forms and rules for assignment
   const loadFormsAndRules = useCallback(async () => {

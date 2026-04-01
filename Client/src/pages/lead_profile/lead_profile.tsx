@@ -919,7 +919,7 @@ export default function LeadProfile() {
             setEditingFields(new Set())
             setIndividualFieldValues({})
             // Save original form data for comparison
-            setOriginalFormData({ ...formData } as any)
+            setOriginalFormData({ ...formData } as Record<string, unknown>)
             // Clear any existing errors
             setFormErrors({})
             // Enter edit mode
@@ -933,7 +933,7 @@ export default function LeadProfile() {
         // Reset all editing states first
         setIsEditing(false)
         setFormData(lead || {})
-        setOriginalFormData({} as any)
+        setOriginalFormData({} as Record<string, unknown>)
         setFormErrors({})
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())

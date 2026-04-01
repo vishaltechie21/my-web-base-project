@@ -26,7 +26,7 @@ export class EmployeeService {
       if (!response.ok) return null
 
       const result = await response.json()
-      const userData = result.data as any
+      const userData = result.data as unknown
       if (!userData) return null
       
       return {
@@ -122,7 +122,7 @@ export class EmployeeService {
       }
 
       const result = await response.json()
-      const rawData = (result.data as any[]) || []
+      const rawData = (result.data as unknown[]) || []
       
       return rawData.map(userData => ({
         ...(userData as unknown as CrmUserProfile),
@@ -153,22 +153,26 @@ export class EmployeeService {
       }
 
       const result = await response.json()
-      const data = result.data as any
-      
+      const data = result.data as unknown as {
+        employee: Record<string, unknown>;
+        reportingManager: Record<string, unknown>;
+        hrManager: Record<string, unknown>;
+      }
+
       return {
-        employee: data.employee ? { 
-          ...(data.employee as unknown as CrmUserProfile), 
-          role: normalizeRole(data.employee.role) 
+        employee: data.employee ? {
+          ...(data.employee as unknown as CrmUserProfile),
+          role: normalizeRole(data.employee.role as string)
         } : null,
-        reportingManager: data.reportingManager ? { 
-          ...(data.reportingManager as unknown as CrmUserProfile), 
-          role: normalizeRole(data.reportingManager.role) 
+        reportingManager: data.reportingManager ? {
+          ...(data.reportingManager as unknown as CrmUserProfile),
+          role: normalizeRole(data.reportingManager.role as string)
         } : null,
-        hrManager: data.hrManager ? { 
-          ...(data.hrManager as unknown as CrmUserProfile), 
-          role: normalizeRole(data.hrManager.role) 
+        hrManager: data.hrManager ? {
+          ...(data.hrManager as unknown as CrmUserProfile),
+          role: normalizeRole(data.hrManager.role as string)
         } : null
-      } as any
+      } as { employee: CrmUserProfile | null; reportingManager: CrmUserProfile | null; hrManager: CrmUserProfile | null }
     } catch (error) {
       console.error('Error in getEmployeeHierarchy:', error)
       throw error

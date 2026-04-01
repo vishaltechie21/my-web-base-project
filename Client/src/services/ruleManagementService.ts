@@ -556,7 +556,7 @@ export class RuleManagementService {
         return false;
       }
 
-      return agentIds.includes((data as any).agent_id);
+      return agentIds.includes((data as { agent_id: string }).agent_id);
     } catch (error) {
       console.error('Error in canManagerSeeLead:', error);
       return false;

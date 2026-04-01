@@ -320,7 +320,7 @@ export class ManagerService {
     const { error: updateError } = await supabase
       .from('users')
       .update({
-        status: (isBlocked ? 'suspended' : 'active') as any,
+        status: isBlocked ? 'suspended' : 'active',
         updated_at: new Date().toISOString()
       })
       .eq('id', agentId)
@@ -536,6 +536,7 @@ export class ManagerService {
     leadId?: string
     metadata?: Record<string, unknown>
   }): Promise<void> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (supabase as any)
       .from('notification')
       .insert({

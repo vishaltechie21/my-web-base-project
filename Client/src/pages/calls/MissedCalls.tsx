@@ -41,7 +41,7 @@ interface CallLog {
   leads?: {
     phone: string | null;
   } | null;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 interface CallFilters {

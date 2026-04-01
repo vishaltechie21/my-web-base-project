@@ -17,6 +17,7 @@ export class NotificationService {
         throw new Error('title and body are required for notification');
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any)
         .from('notification')
         .insert({

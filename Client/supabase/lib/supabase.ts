@@ -35,6 +35,7 @@ export async function connectivityCheck(): Promise<boolean> {
   }
 
   try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (supabase as any).from('_introspection').select('*').limit(1)
     if (error) return true
     return true

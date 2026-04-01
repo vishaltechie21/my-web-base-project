@@ -41,7 +41,7 @@ interface CallLog {
     users?: {
         name: string;
     } | null;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 interface CallFilters {

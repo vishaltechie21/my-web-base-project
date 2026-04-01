@@ -150,7 +150,7 @@ export default function MyTeam() {
                         .update({
                             name,
                             email,
-                            status: status as any,
+                            status: status as string,
                             is_available_for_calls,
                             callerdesk_member_id: dbCallerdeskMemberId,
                             preferences
@@ -164,7 +164,7 @@ export default function MyTeam() {
                         ...a,
                         name,
                         email,
-                        status: status as any,
+                        status: status as 'active' | 'inactive' | 'suspended',
                         is_available_for_calls,
                         callerdesk_member_id: stateCallerdeskMemberId,
                         preferences

@@ -1122,7 +1122,7 @@ export default function MyOrganization() {
         const filteredAgents = (agentsData || []).filter(
           agent => agent.id !== agentToDelete?.id
         )
-        setAvailableAgentsForReassign(filteredAgents as any)
+        setAvailableAgentsForReassign(filteredAgents as unknown[])
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -1262,7 +1262,7 @@ export default function MyOrganization() {
         .update({
           name: managerData.name,
           email: managerData.email,
-          status: managerData.status as any
+          status: managerData.status as string
         })
         .eq('id', selectedManagerForEdit.id)
 
@@ -1333,8 +1333,10 @@ export default function MyOrganization() {
         updateData.preferences = agentData.preferences;
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase as any)
         .from('users')
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .update(updateData as any)
         .eq('id', selectedAgentForEdit.id)
 

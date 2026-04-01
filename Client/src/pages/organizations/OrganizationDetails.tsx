@@ -94,6 +94,7 @@ export default function OrganizationDetails() {
       setOrganization(mapToCrmUserProfile(orgData))
 
       // Fetch managers
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: managerData, error: managerError } = await (supabase as any)
         .from('users')
         .select('*')
@@ -105,6 +106,7 @@ export default function OrganizationDetails() {
 
       // Fetch all agents for this organization using organization_id instead of parent_id
       // This ensures we get ALL agents in the organization, regardless of manager assignment
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: agentData, error: agentError } = await (supabase as any)
         .from('users')
         .select('*')
@@ -975,7 +977,7 @@ export default function OrganizationDetails() {
         .update({
           name: managerData.name,
           email: managerData.email,
-          status: managerData.status as any
+          status: managerData.status as string
         })
         .eq('id', selectedManagerForEdit.id)
 
@@ -1014,7 +1016,7 @@ export default function OrganizationDetails() {
     if (!selectedAgentForEdit) return
 
     try {
-      const updateData: any = {
+      const updateData: Record<string, unknown> = {
         name: agentData.name,
         email: agentData.email,
         status: agentData.status,
@@ -1037,6 +1039,7 @@ export default function OrganizationDetails() {
         updateData.preferences = agentData.preferences;
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase as any)
         .from('users')
         .update(updateData)
@@ -1569,7 +1572,7 @@ function EditManagerModal({
     }
   }
 
-  const handleInputChange = (field: keyof typeof formData, value: any) => {
+  const handleInputChange = (field: keyof typeof formData, value: unknown) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     if (field === 'name') {
       const error = validateNameInput(value)
@@ -1758,7 +1761,7 @@ function EditAgentModal({
     }
   }
 
-  const handleInputChange = (field: keyof typeof formData, value: any) => {
+  const handleInputChange = (field: keyof typeof formData, value: unknown) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     if (field === 'name') {
       const error = validateNameInput(value)

@@ -216,7 +216,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const fallbackScope = inventoryScope === 'list' ? 'all' : 'specific'
       setBlockScopeMode(prev => (prev === fallbackScope ? prev : fallbackScope))
     }
-  }, [filterStorageKey, normalizedEntityType, blockScopeStorageKey, resetSelectedBlocks])
+  }, [filterStorageKey, normalizedEntityType, blockScopeStorageKey, resetSelectedBlocks, inventoryScope])
 
   useEffect(() => {
     if (normalizedEntityType !== 'inventory') {
