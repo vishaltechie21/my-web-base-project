@@ -523,7 +523,7 @@ export class RuleManagementService {
       const { data, error } = await supabase
         .from('leads')
         .select('*')
-        .in('agent_id', agentIds);
+        .in('assigned_to', agentIds);
 
       if (error) {
         console.error('Error getting leads for manager:', error);
@@ -548,7 +548,7 @@ export class RuleManagementService {
 
       const { data, error } = await supabase
         .from('leads')
-        .select('agent_id')
+        .select('assigned_to')
         .eq('id', leadId)
         .single();
 
@@ -556,7 +556,7 @@ export class RuleManagementService {
         return false;
       }
 
-      return agentIds.includes((data as { agent_id: string }).agent_id);
+      return agentIds.includes((data as any).assigned_to);
     } catch (error) {
       console.error('Error in canManagerSeeLead:', error);
       return false;
@@ -582,7 +582,7 @@ export class RuleManagementService {
       const { data: leads, error } = await supabase
         .from('leads')
         .select('status, project_interested')
-        .in('agent_id', agentIds);
+        .in('assigned_to', agentIds);
 
       if (error) {
         console.error('Error getting manager agent performance:', error);

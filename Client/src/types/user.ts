@@ -127,5 +127,5 @@ export function mapToCrmUserProfile(data: unknown): CrmUserProfile | null {
     permissions: d.permissions as OrganizationPermission[] | null,
     features: d.features as CRMFeature[] | null,
     status: d.status as 'active' | 'inactive' | 'suspended'
-  }
+  } as unknown as CrmUserProfile
 }

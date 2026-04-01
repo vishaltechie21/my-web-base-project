@@ -78,7 +78,7 @@ export class TaskService {
       // Insert into timeline_events table
       const { data, error } = await supabase
         .from('timeline_events')
-        .insert(timelineEventData)
+        .insert(timelineEventData as any)
         .select('id')
         .single()
 
@@ -164,7 +164,7 @@ export class TaskService {
 
         return {
           ...task,
-          visible_to_roles: task.visible_to_roles || [],
+          visible_to_roles: (task as any).visible_to_roles || [],
           task_metadata: metadata,
           creator_name: agent?.name || 'Unknown',
           creator_role: agent?.role || 'unknown',
@@ -277,7 +277,7 @@ export class TaskService {
 
         return {
           ...task,
-          visible_to_roles: task.visible_to_roles as string[],
+          visible_to_roles: (task as any).visible_to_roles as string[],
           task_metadata: metadata,
           creator_name: agent?.name || 'Unknown',
           creator_role: agent?.role || 'unknown',
@@ -470,7 +470,7 @@ export class TaskService {
       // Update the timeline event
       const { error: updateError } = await supabase
         .from('timeline_events')
-        .update(updateData)
+        .update(updateData as any)
         .eq('id', taskId)
 
       if (updateError) {
@@ -526,7 +526,7 @@ export class TaskService {
 
         const { data: completionEvent, error: completionError } = await supabase
           .from('timeline_events')
-          .insert(completionEventData)
+          .insert(completionEventData as any)
           .select('id')
           .single()
 

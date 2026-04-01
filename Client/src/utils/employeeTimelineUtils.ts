@@ -33,7 +33,7 @@ export async function createEmployeeTimelineEvent(
     }
 
     const service = new EmployeeTimelineService(user)
-    await service.createTimelineEvent(data)
+    await service.createTimelineEvent(data as any)
 
     // Dispatch custom event to notify timeline components to refresh
     window.dispatchEvent(

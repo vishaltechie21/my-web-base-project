@@ -232,7 +232,7 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      const rawData = (result.data as unknown[]) || []
+      const rawData = (result.data as any[]) || []
       return rawData.map(kpi => ({
         ...kpi,
         user: kpi.user ? { ...kpi.user, role: normalizeRole(kpi.user.role) } : kpi.user
@@ -263,11 +263,11 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      const appraisalData = result.data as Record<string, unknown>
+      const appraisalData = result.data as any
       return {
         ...appraisalData,
-        user: appraisalData.user ? { ...(appraisalData.user as Record<string, unknown>), role: normalizeRole(appraisalData.user.role as string) } : appraisalData.user,
-        reviewer: appraisalData.reviewer ? { ...(appraisalData.reviewer as Record<string, unknown>), role: normalizeRole(appraisalData.reviewer.role as string) } : appraisalData.reviewer
+        user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
+        reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
       } as Appraisal
     } catch (error) {
       console.error('Error in createAppraisal:', error)
@@ -295,11 +295,11 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      const appraisalData = result.data as Record<string, unknown>
+      const appraisalData = result.data as any
       return {
         ...appraisalData,
-        user: appraisalData.user ? { ...(appraisalData.user as Record<string, unknown>), role: normalizeRole(appraisalData.user.role as string) } : appraisalData.user,
-        reviewer: appraisalData.reviewer ? { ...(appraisalData.reviewer as Record<string, unknown>), role: normalizeRole(appraisalData.reviewer.role as string) } : appraisalData.reviewer
+        user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
+        reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
       } as Appraisal
     } catch (error) {
       console.error('Error in updateAppraisal:', error)
@@ -365,11 +365,11 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      const rawData = (result.data as unknown[]) || []
-      return rawData.map((appraisal: Record<string, unknown>) => ({
+      const rawData = (result.data as any[]) || []
+      return rawData.map((appraisal: any) => ({
         ...appraisal,
-        user: appraisal.user ? { ...(appraisal.user as Record<string, unknown>), role: normalizeRole(appraisal.user.role as string) } : appraisal.user,
-        reviewer: appraisal.reviewer ? { ...(appraisal.reviewer as Record<string, unknown>), role: normalizeRole(appraisal.reviewer.role as string) } : appraisal.reviewer
+        user: appraisal.user ? { ...appraisal.user, role: normalizeRole(appraisal.user.role) } : appraisal.user,
+        reviewer: appraisal.reviewer ? { ...appraisal.reviewer, role: normalizeRole(appraisal.reviewer.role) } : appraisal.reviewer
       })) as Appraisal[]
     } catch (error) {
       console.error('Error in getAppraisals:', error)
