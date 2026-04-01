@@ -1,4 +1,5 @@
 import { supabase } from '../../supabase/lib/supabase';
+import type { Database } from '../../supabase/types/database.types';
 import type { Notification, CreateNotificationRequest } from '../types/notification';
 import { API_BASE_URL } from '../../src/api';
 
@@ -17,20 +18,20 @@ export class NotificationService {
         throw new Error('title and body are required for notification');
       }
 
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('notification')
         .insert({
           user_id: request.user_id,
           title: request.title,
           body: request.body,
-          type: request.type,
-          priority: request.priority || 'normal',
-          channels: request.channels || ['in_app', 'push', 'email'],
+          type: request.type as Database['public']['Enums']['crm_notification_type'],
+          priority: (request.priority || 'normal') as Database['public']['Enums']['crm_notification_priority'],
+          channels: (request.channels || ['in_app', 'push', 'email']) as string[],
           send_at: request.send_at || null,
           lead_id: request.lead_id || null,
           organization_id: request.organization_id || null,
           action_type: request.action_type || null,
-          metadata: request.metadata || {}
+          metadata: (request.metadata || {}) as Database['public']['Tables']['notification']['Insert']['metadata']
         })
         .select()
         .single();

@@ -13,6 +13,22 @@ import type {
 
 export type PeriodType = 'daily' | 'weekly' | 'monthly';
 
+interface RawUser {
+  id: string
+  name: string
+  email: string
+  role: string
+}
+
+interface RawEmployeeKPI extends EmployeeKPI {
+  user?: RawUser
+}
+
+interface RawAppraisal extends Omit<Appraisal, 'user' | 'reviewer'> {
+  user?: RawUser
+  reviewer?: RawUser
+}
+
 export interface EmployeeKpi {
   user_id: string;
   period_type: PeriodType;
@@ -232,7 +248,7 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      const rawData = (result.data as any[]) || []
+      const rawData = (result.data as RawEmployeeKPI[]) || []
       return rawData.map(kpi => ({
         ...kpi,
         user: kpi.user ? { ...kpi.user, role: normalizeRole(kpi.user.role) } : kpi.user
@@ -263,7 +279,7 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      const appraisalData = result.data as any
+      const appraisalData = result.data as RawAppraisal
       return {
         ...appraisalData,
         user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
@@ -295,7 +311,7 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      const appraisalData = result.data as any
+      const appraisalData = result.data as RawAppraisal
       return {
         ...appraisalData,
         user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
@@ -365,7 +381,7 @@ export class PerformanceService {
       }
 
       const result = await response.json()
-      const rawData = (result.data as any[]) || []
+      const rawData = (result.data as RawAppraisal[]) || []
       return rawData.map(appraisal => ({
         ...appraisal,
         user: appraisal.user ? { ...appraisal.user, role: normalizeRole(appraisal.user.role) } : appraisal.user,

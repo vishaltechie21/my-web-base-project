@@ -135,15 +135,17 @@ export default function MyTeam() {
                 }
 
                 try {
-                    const preferences = {
-                        ...agent.preferences,
-                        is_available_for_callerdesk
-                    };
                     const parsedCallerdeskMemberId = callerdesk_member_id
                         ? Number.parseInt(callerdesk_member_id, 10)
                         : null
-                    const dbCallerdeskMemberId = Number.isNaN(parsedCallerdeskMemberId as number) ? null : parsedCallerdeskMemberId
-                    const stateCallerdeskMemberId = dbCallerdeskMemberId === null ? null : String(dbCallerdeskMemberId)
+                    const finalCallerdeskMemberId = (parsedCallerdeskMemberId !== null && !Number.isNaN(parsedCallerdeskMemberId))
+                        ? parsedCallerdeskMemberId
+                        : null
+
+                    const preferences = {
+                        ...(agent.preferences as any || {}),
+                        is_available_for_callerdesk
+                    };
 
                     const { error } = await supabase
                         .from('users')
@@ -152,7 +154,7 @@ export default function MyTeam() {
                             email,
                             status: status as any,
                             is_available_for_calls,
-                            callerdesk_member_id: dbCallerdeskMemberId,
+                            callerdesk_member_id: finalCallerdeskMemberId,
                             preferences
                         })
                         .eq('id', agent.id)
@@ -166,7 +168,7 @@ export default function MyTeam() {
                         email,
                         status: status as any,
                         is_available_for_calls,
-                        callerdesk_member_id: stateCallerdeskMemberId,
+                        callerdesk_member_id: finalCallerdeskMemberId,
                         preferences
                     } : a))
 

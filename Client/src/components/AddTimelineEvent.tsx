@@ -29,7 +29,7 @@ export default function AddTimelineEvent({
   const [formData, setFormData] = useState<CreateTimelineEventData>({
     lead_id: leadId,
     event_type: eventType,
-    event_subtype: eventSubtype,
+    event_subtype: eventSubtype || (eventType === 'call' ? 'outbound_call' : (eventType === 'task' ? 'task_created' : (eventType === 'status_change' ? 'status_updated' : 'outbound_call' as TimelineEventSubtype))),
     title: "",
     description: "",
     outcome: undefined,
