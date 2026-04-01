@@ -1122,12 +1122,7 @@ export default function MyOrganization() {
         const filteredAgents = (agentsData || []).filter(
           agent => agent.id !== agentToDelete?.id
         )
-<<<<<<< HEAD
         setAvailableAgentsForReassign(filteredAgents as any)
-=======
-        const mappedAgents = filteredAgents.map(mapToCrmUserProfile)
-        setAvailableAgentsForReassign(mappedAgents)
->>>>>>> 1dd82752d914873123f7efcba46d36dac2ed3957
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -1267,13 +1262,8 @@ export default function MyOrganization() {
         .update({
           name: managerData.name,
           email: managerData.email,
-<<<<<<< HEAD
           status: managerData.status as any
         })
-=======
-          status: managerData.status
-        } as any)
->>>>>>> 1dd82752d914873123f7efcba46d36dac2ed3957
         .eq('id', selectedManagerForEdit.id)
 
       if (error) throw error

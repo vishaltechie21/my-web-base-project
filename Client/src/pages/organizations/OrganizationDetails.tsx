@@ -835,11 +835,7 @@ export default function OrganizationDetails() {
         const filteredAgents = (agentsData || []).filter(
           agent => agent.id !== agentToDelete?.id
         )
-<<<<<<< HEAD
-        setAvailableAgentsForReassign(filteredAgents as any)
-=======
         setAvailableAgentsForReassign((filteredAgents || []).map(mapToCrmUserProfile))
->>>>>>> 1dd82752d914873123f7efcba46d36dac2ed3957
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
