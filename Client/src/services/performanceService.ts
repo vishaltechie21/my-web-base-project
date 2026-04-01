@@ -284,7 +284,7 @@ export class PerformanceService {
         ...appraisalData,
         user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
         reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
-      } as unknown as Appraisal
+      } as Appraisal
     } catch (error) {
       console.error('Error in createAppraisal:', error)
       throw error
@@ -316,7 +316,7 @@ export class PerformanceService {
         ...appraisalData,
         user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
         reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
-      } as unknown as Appraisal
+      } as Appraisal
     } catch (error) {
       console.error('Error in updateAppraisal:', error)
       throw error
@@ -386,7 +386,7 @@ export class PerformanceService {
         ...appraisal,
         user: appraisal.user ? { ...appraisal.user, role: normalizeRole(appraisal.user.role) } : appraisal.user,
         reviewer: appraisal.reviewer ? { ...appraisal.reviewer, role: normalizeRole(appraisal.reviewer.role) } : appraisal.reviewer
-      })) as unknown as Appraisal[]
+      })) as Appraisal[]
     } catch (error) {
       console.error('Error in getAppraisals:', error)
       throw error

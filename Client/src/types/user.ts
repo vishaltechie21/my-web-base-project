@@ -128,8 +128,8 @@ export function mapToCrmUserProfile(data: unknown): CrmUserProfile | null {
     ...d,
     role: normalizeRole(d.role),
     agent_type: d.agent_type as 'human' | 'ai' | null,
-    permissions: d.permissions as unknown as OrganizationPermission[] | null,
-    features: d.features as unknown as CRMFeature[] | null,
-    status: (d.status as 'active' | 'inactive' | 'suspended') || 'active'
-  } as CrmUserProfile
+    permissions: d.permissions as OrganizationPermission[] | null,
+    features: d.features as CRMFeature[] | null,
+    status: d.status as 'active' | 'inactive' | 'suspended'
+  } as unknown as CrmUserProfile
 }
