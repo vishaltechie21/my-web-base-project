@@ -37,13 +37,30 @@ export class LeadsController {
         return res.status(400).json({ success: false, error: 'Lead ID is required' });
       }
 
-      const lead = await LeadsService.getLeadById(
+      const result = await LeadsService.getLeadById(
         id,
         userRole || '',
         userId || '',
         req.organizationId ?? null
       );
-      return res.status(200).json({ success: true, lead });
+
+      // Fetch assigned user profile if assigned_to is present
+      let assignedUser = null;
+      if (result && (result as any).assigned_to) {
+        try {
+          const { data: userData } = await supabase
+            .from('users')
+            .select('*')
+            .eq('id', (result as any).assigned_to)
+            .single();
+          assignedUser = userData;
+        } catch (fetchUserError) {
+          console.error('Error fetching assigned user profile:', fetchUserError);
+          // Don't fail the whole request if user fetch fails
+        }
+      }
+
+      return res.status(200).json({ success: true, lead: result, assignedUser });
     } catch (error: unknown) {
       console.error('Error in getLeadById:', error);
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -484,6 +501,28 @@ export class LeadsController {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(message.includes('Unauthorized') ? 403 : 500).json({ success: false, error: message });
+    }
+  }
+
+  static async releaseLeadHold(req: CustomRequest, res: Response) {
+    try {
+      const { id } = req.params;
+      const { updatePayload } = req.body;
+
+      if (!id || !updatePayload) {
+        return res.status(400).json({ success: false, error: 'Lead ID and update payload are required' });
+      }
+
+      const { error } = await supabase.from('leads').update(updatePayload).eq('id', id);
+
+      if (error) {
+        throw error;
+      }
+
+      return res.status(200).json({ success: true, message: 'Lead hold released successfully' });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, error: message });
     }
   }
 }

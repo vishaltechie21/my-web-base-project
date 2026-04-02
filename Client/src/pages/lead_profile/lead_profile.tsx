@@ -537,6 +537,8 @@ export default function LeadProfile() {
             const leadRecord = leadRow as LeadRow
 
             setLead(leadRecord)
+            setFormData({ ...leadRecord })
+            setIndividualFieldValues({ ...leadRecord } as unknown as Partial<Record<keyof LeadRow, string | null>>)
             setError(null)
 
             if (assignedFromApi) {
@@ -2735,34 +2737,42 @@ export default function LeadProfile() {
             )}
 
             
-            {activeTab === 'overview' && formData && individualFieldValues ? (
-                <LeadProfileOverview
-                    lead={lead}
-                    profile={profile || null}
-                    isEditing={isEditing}
-                    hasSiteVisitData={hasSiteVisitData}
-                    formData={formData}
-                    setFormData={setFormData as React.Dispatch<React.SetStateAction<Partial<LeadRow>>>}
-                    editingFields={editingFields}
-                    individualFieldValues={individualFieldValues}
-                    setIndividualFieldValues={setIndividualFieldValues as React.Dispatch<React.SetStateAction<Partial<Record<keyof LeadRow, string | null>>>>}
-                    renderEditableField={renderEditableField}
-                    renderEditableCard={renderEditableCard}
-                    handleStartIndividualEdit={handleStartIndividualEdit}
-                    handleIndividualFieldSave={handleIndividualFieldSave}
-                    handleCancelIndividualEdit={handleCancelIndividualEdit}
-                    handleEditLead={handleEditLead}
-                    handleCancelEdit={handleCancelEdit}
-                    hasInventoryFeature={hasInventoryFeature}
-                    leadUnits={leadUnits}
-                    unitReleaseRequests={releaseRequests}
-                    unitHoldLoading={unitHoldLoading}
-                    onRequestUnitRelease={handleOpenReleaseModal}
-                    setPendingStatusChange={setPendingStatusChange}
-                    setShowStatusChangeModal={setShowStatusChangeModal}
-                />
+            {activeTab === 'overview' ? (
+                formData && individualFieldValues ? (
+                    <LeadProfileOverview
+                        key={lead.id}
+                        lead={lead}
+                        profile={profile || null}
+                        isEditing={isEditing}
+                        hasSiteVisitData={hasSiteVisitData}
+                        formData={formData}
+                        setFormData={setFormData as React.Dispatch<React.SetStateAction<Partial<LeadRow>>>}
+                        editingFields={editingFields}
+                        individualFieldValues={individualFieldValues}
+                        setIndividualFieldValues={setIndividualFieldValues as React.Dispatch<React.SetStateAction<Partial<Record<keyof LeadRow, string | null>>>>}
+                        renderEditableField={renderEditableField}
+                        renderEditableCard={renderEditableCard}
+                        handleStartIndividualEdit={handleStartIndividualEdit}
+                        handleIndividualFieldSave={handleIndividualFieldSave}
+                        handleCancelIndividualEdit={handleCancelIndividualEdit}
+                        handleEditLead={handleEditLead}
+                        handleCancelEdit={handleCancelEdit}
+                        hasInventoryFeature={hasInventoryFeature}
+                        leadUnits={leadUnits}
+                        unitReleaseRequests={releaseRequests}
+                        unitHoldLoading={unitHoldLoading}
+                        onRequestUnitRelease={handleOpenReleaseModal}
+                        setPendingStatusChange={setPendingStatusChange}
+                        setShowStatusChangeModal={setShowStatusChangeModal}
+                    />
+                ) : (
+                    <div className="p-12 text-center bg-white rounded-lg shadow-sm border">
+                        <i className="fas fa-spinner fa-spin text-primary text-xl mr-2"></i>
+                        Initializing lead overview...
+                    </div>
+                )
             ) : (
-                                <TimelineView leadId={lead.id} />
+                <TimelineView leadId={lead.id} />
             )}
 
             <LeadProfileModals

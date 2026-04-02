@@ -108,6 +108,23 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const handlePlayAudio = (e: React.MouseEvent, callId: string, url: string) => {
     e.stopPropagation();
 
+    if (!url) {
+      Swal.fire({
+        title: 'Error',
+        text: 'No recording URL available.',
+        icon: 'error',
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 3000
+      });
+      return;
+    }
+
+    // Normalize URL
+    const normalizedUrl = url.startsWith('//') ? `https:${url}` : url;
+    const finalUrl = normalizedUrl.trim();
+
     if (playingAudioId === callId) {
       if (audioRef.current) {
         audioRef.current.pause();
@@ -119,31 +136,40 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         audioRef.current.pause();
       }
 
-      const audio = new Audio(url);
+      const audio = new Audio(finalUrl);
+      
       audio.onended = () => {
         setPlayingAudioId(null);
         audioRef.current = null;
       };
 
       audio.onerror = () => {
-        console.error('Error playing audio');
+        console.error('Playback failed for URL:', finalUrl);
         setPlayingAudioId(null);
         audioRef.current = null;
+        
         Swal.fire({
           title: 'Playback Error',
-          text: 'Could not play the recording. The format might not be supported.',
+          text: 'Could not play the recording. The browser could not load the source.',
           icon: 'error',
-          toast: true,
-          position: 'top-end',
-          showConfirmButton: false,
-          timer: 3000
+          showCancelButton: true,
+          confirmButtonText: 'Open in new tab',
+          cancelButtonText: 'Close',
+          confirmButtonColor: 'var(--color-primary)',
+        }).then((result) => {
+          if (result.isConfirmed) {
+            window.open(finalUrl, '_blank');
+          }
         });
       };
 
       audio.play().catch(err => {
         console.error('Error playing audio:', err);
-        setPlayingAudioId(null);
-        audioRef.current = null;
+        // Only show error for major browser blocks
+        if (err.name !== 'PauseIterationError' && err.name !== 'AbortError') {
+          setPlayingAudioId(null);
+          audioRef.current = null;
+        }
       });
 
       audioRef.current = audio;

@@ -159,7 +159,7 @@ export default function MyTeam() {
                     if (error) throw error
 
                     // Update local state
-                    setAgents(prev => prev.map(a => a.id === agent.id ? {
+                    setAgents(prev => prev.map(a => a.id === agent.id ? ({
                         ...a,
                         name,
                         email,
@@ -167,7 +167,7 @@ export default function MyTeam() {
                         is_available_for_calls,
                         callerdesk_member_id: finalCallerdeskMemberId,
                         preferences
-                    } : a))
+                    } as CrmUserProfile) : a))
 
                     Swal.fire({
                         title: 'Success!',

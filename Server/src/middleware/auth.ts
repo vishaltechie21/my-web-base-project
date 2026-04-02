@@ -7,6 +7,11 @@ export interface CustomRequest extends Request {
   userId?: string | undefined;
   userRole?: string | undefined;
   organizationId?: string | undefined;
+  user?: { 
+    id: string; 
+    role: string; 
+    organizationId?: string | undefined 
+  } | undefined;
 }
 
 /**
@@ -29,6 +34,7 @@ export function authenticateJWT(req: CustomRequest, res: Response, next: NextFun
       req.userId = userId
       req.userRole = userRole
       req.organizationId = organizationId
+      req.user = { id: userId, role: userRole, organizationId }
       return next()
     } else {
       res.status(401).json({ success: false, error: 'Unauthorized' })
@@ -54,6 +60,11 @@ export function authenticateJWT(req: CustomRequest, res: Response, next: NextFun
     req.userId = decoded.userId
     req.userRole = decoded.role || decoded.userRole
     req.organizationId = decoded.organizationId
+    req.user = { 
+        id: decoded.userId, 
+        role: decoded.role || decoded.userRole, 
+        organizationId: decoded.organizationId 
+    }
 
     next()
   } catch (err) {
@@ -77,3 +88,4 @@ export function authorizeRole(roles: string[]) {
 
 /** Alias used by API routes; same behavior as JWT/header auth extraction. */
 export const extractUserFromHeaders = authenticateJWT
+export const protect = authenticateJWT

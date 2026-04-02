@@ -88,7 +88,7 @@ export class TaskPerformanceService {
 
   static async getOrganizationPerformance(period: PeriodType = 'monthly'): Promise<OrganizationKpi[]> {
     const data = await getRequest<OrganizationKpi[]>('/org', period);
-    return (data || []).map(kpi => ({
+    return (data || []).map((kpi: OrganizationKpi) => ({
       ...kpi,
       user_role: kpi.user_role ? normalizeRole(kpi.user_role) : kpi.user_role
     }));
@@ -96,7 +96,7 @@ export class TaskPerformanceService {
 
   static async getHrPerformance(period: PeriodType = 'monthly'): Promise<OrganizationKpi[]> {
     const data = await getRequest<OrganizationKpi[]>('/hr', period);
-    return (data || []).map(kpi => ({
+    return (data || []).map((kpi: OrganizationKpi) => ({
       ...kpi,
       user_role: kpi.user_role ? normalizeRole(kpi.user_role) : kpi.user_role
     }));
@@ -249,7 +249,7 @@ export class PerformanceService {
 
       const result = await response.json()
       const rawData = (result.data as RawEmployeeKPI[]) || []
-      return rawData.map(kpi => ({
+      return rawData.map((kpi: RawEmployeeKPI) => ({
         ...kpi,
         user: kpi.user ? { ...kpi.user, role: normalizeRole(kpi.user.role) } : kpi.user
       })) as EmployeeKPI[]
@@ -281,7 +281,7 @@ export class PerformanceService {
       const result = await response.json()
       const appraisalData = result.data as RawAppraisal
       return {
-        ...appraisalData,
+        ...(appraisalData as unknown as Record<string, unknown>),
         user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
         reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
       } as Appraisal
@@ -313,7 +313,7 @@ export class PerformanceService {
       const result = await response.json()
       const appraisalData = result.data as RawAppraisal
       return {
-        ...appraisalData,
+        ...(appraisalData as unknown as Record<string, unknown>),
         user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
         reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
       } as Appraisal
@@ -382,7 +382,7 @@ export class PerformanceService {
 
       const result = await response.json()
       const rawData = (result.data as RawAppraisal[]) || []
-      return rawData.map(appraisal => ({
+      return rawData.map((appraisal: RawAppraisal) => ({
         ...appraisal,
         user: appraisal.user ? { ...appraisal.user, role: normalizeRole(appraisal.user.role) } : appraisal.user,
         reviewer: appraisal.reviewer ? { ...appraisal.reviewer, role: normalizeRole(appraisal.reviewer.role) } : appraisal.reviewer

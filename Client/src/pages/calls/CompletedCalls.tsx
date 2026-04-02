@@ -20,6 +20,7 @@ import {
 } from '../../utils/zohoFilters';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
+import { API_BASE_URL, getAuthHeaders } from '../../api';
 
 interface CallLog {
   id: string;
@@ -387,22 +388,29 @@ export default function CompletedCalls() {
       const organizationId = user?.organization_id || user?.id;
       if (!organizationId) return;
 
-      const baseQuery = supabase
-        .from('call_logs')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', organizationId)
-        .in('call_status', ['completed', 'answered']);
+      const fetchStats = async (platform?: 'tata_tele' | 'callerdesk') => {
+        let url = `${API_BASE_URL}/api/call-logs/stats?organizationId=${organizationId}&callStatus=completed,answered`;
+        if (platform) {
+          url += `&callingPlatform=${platform}`;
+        }
+        const response = await fetch(url, {
+          headers: getAuthHeaders()
+        });
+        if (!response.ok) throw new Error(`Failed to fetch stats for ${platform || 'all'}`);
+        const data = await response.json();
+        return data.count || 0;
+      };
 
-      const [allRes, tataRes, cdRes] = await Promise.all([
-        baseQuery,
-        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).in('call_status', ['completed', 'answered']).eq('calling_platform', 'tata_tele'),
-        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).in('call_status', ['completed', 'answered']).eq('calling_platform', 'callerdesk')
+      const [allCount, tataCount, cdCount] = await Promise.all([
+        fetchStats(),
+        fetchStats('tata_tele'),
+        fetchStats('callerdesk')
       ]);
 
       setPlatformStats({
-        all: allRes.count || 0,
-        tata_tele: tataRes.count || 0,
-        callerdesk: cdRes.count || 0
+        all: allCount,
+        tata_tele: tataCount,
+        callerdesk: cdCount
       });
     } catch (err) {
       console.error('Error loading platform stats:', err);

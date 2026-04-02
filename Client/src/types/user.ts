@@ -102,7 +102,7 @@ export interface CrmUserProfile {
   department?: string | null
   designation?: string | null
   preferences?: Record<string, unknown> | null
-  callerdesk_member_id?: number | null
+  callerdesk_member_id?: number | string | null
   callerdesk_extension?: string | null
   callerdesk_token?: string | null
   current_call_id?: string | null
