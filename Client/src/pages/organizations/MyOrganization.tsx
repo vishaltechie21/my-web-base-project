@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
@@ -755,7 +755,7 @@ export default function MyOrganization() {
               parentName: selectedManagerForAgent.name
             })
           } catch (notificationError) {
-            console.error('âŒ Notification failed but agent creation succeeded:', notificationError)
+            console.error('❌ Notification failed but agent creation succeeded:', notificationError)
           }
         }
 
@@ -1942,7 +1942,7 @@ export default function MyOrganization() {
               manager={
                 managers.find(m => m.id === selectedAgentForTransfer.parent_id) || null
               }
-              agents={[selectedAgentForTransfer]} // ðŸ‘ˆ single agent as array
+              agents={[selectedAgentForTransfer]} // 👈 single agent as array
               allManagers={managers}
               onTransferAgents={handleTransferAgents}
             />

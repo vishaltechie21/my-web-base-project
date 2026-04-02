@@ -1,4 +1,4 @@
-﻿import { supabase } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import type { Database, Json } from '../../supabase/types/database.types';
 
 export type UnitTimelineEvent = Database['public']['Tables']['unit_timeline_events']['Row'];

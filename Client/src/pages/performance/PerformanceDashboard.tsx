@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 
 import { useProfile } from '../../hooks/useProfile'
 import { TaskService } from '../../services/taskService'

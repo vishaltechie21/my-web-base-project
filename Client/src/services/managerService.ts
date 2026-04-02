@@ -1,4 +1,4 @@
-﻿import { supabase } from '../lib/supabase'
+import { supabase } from '../lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { Database } from '../../supabase/types/database.types'
 import { UserService } from './userService'

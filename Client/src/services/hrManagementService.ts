@@ -1,4 +1,4 @@
-﻿import { API_BASE_URL } from '../api'
+import { API_BASE_URL } from '../api'
 import { supabase } from '../lib/supabase'
 import type { CrmRole, OrganizationPermission } from '../types/user'
 import { hashPassword } from '../utils/hash'

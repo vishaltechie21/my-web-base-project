@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { Project, Plot } from '../../types/project'
@@ -213,11 +213,11 @@ export default function ManageInventory() {
                                                 {plot.plot_size || 'N/A'} <span className="text-[10px] text-neutral-400">SQFT</span>
                                             </td>
                                             <td className="px-6 py-4 text-neutral-800 font-black">
-                                                â‚¹{plot.price ? Number(plot.price).toLocaleString() : 'N/A'}
+                                                ₹{plot.price ? Number(plot.price).toLocaleString() : 'N/A'}
                                             </td>
                                             {statusFilter === 'hold' && (
                                                 <td className="px-6 py-4 text-neutral-500 text-sm font-medium italic">
-                                                    {plot.updated_at ? new Date(plot.updated_at).toLocaleDateString() : 'â€”'}
+                                                    {plot.updated_at ? new Date(plot.updated_at).toLocaleDateString() : '—'}
                                                 </td>
                                             )}
                                         </tr>

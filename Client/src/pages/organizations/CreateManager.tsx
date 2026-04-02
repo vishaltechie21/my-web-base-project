@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
@@ -1328,7 +1328,7 @@ export default function CreateManager() {
             {submitting ? (
               <span className="flex items-center gap-2">
                 <i className="fas fa-spinner fa-spin"></i>
-                {isEditMode ? 'Savingâ€¦' : 'Creatingâ€¦'}
+                {isEditMode ? 'Saving…' : 'Creating…'}
               </span>
             ) : (
               submitLabel

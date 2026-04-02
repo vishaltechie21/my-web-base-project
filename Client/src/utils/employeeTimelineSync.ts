@@ -1,4 +1,4 @@
-﻿import { createEmployeeTimelineEvent, type EmployeeTimelineEventType } from './employeeTimelineUtils'
+import { createEmployeeTimelineEvent, type EmployeeTimelineEventType } from './employeeTimelineUtils'
 import type { CrmUserProfile } from '../types/user'
 import type { AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../types/hrms'
 import { formatDate } from './dateFormat'

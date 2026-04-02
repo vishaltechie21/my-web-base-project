@@ -9,7 +9,10 @@
     "dev": "tsx watch --clear-screen=false server.ts",
     "dev:old": "nodemon webhook.js",
     "test": "node test-webhook.js",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "gen:types:dev": "npx supabase gen types typescript --project-id pwrmxcpdxmijtcbjlpqb --schema public > supabase/types/database.types.ts",
+    "gen:types:prod": "npx supabase gen types typescript --project-id rbsdqlnlcxjdiogxdqeb --schema public > supabase/types/database.types.ts",
+    "gen:db:types": "npm run gen:types:dev"
   },
   "type": "module",
   "engines": {

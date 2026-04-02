@@ -1,4 +1,4 @@
-﻿import { supabase } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import type { Database } from '../../supabase/types/database.types';
 import type { Notification, CreateNotificationRequest } from '../types/notification';
 import { API_BASE_URL } from '../../src/api';
@@ -37,7 +37,7 @@ export class NotificationService {
         .single();
 
       if (error) {
-        console.error('âŒ NotificationService: Database error:', {
+        console.error('❌ NotificationService: Database error:', {
           message: error.message,
           details: error.details,
           hint: error.hint,
@@ -54,13 +54,13 @@ export class NotificationService {
       try {
         await this.triggerPushNotification(data as Notification);
       } catch (pushError) {
-        console.error('âš ï¸ NotificationService: Push notification failed (but notification was saved):', pushError);
+        console.error('⚠️ NotificationService: Push notification failed (but notification was saved):', pushError);
         // Don't throw - notification is saved even if push fails
       }
 
       return data as Notification;
     } catch (error) {
-      console.error('âŒ NotificationService: Error in createNotification:', error);
+      console.error('❌ NotificationService: Error in createNotification:', error);
       throw error;
     }
   }

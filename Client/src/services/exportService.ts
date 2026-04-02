@@ -1,4 +1,4 @@
-﻿import * as XLSX from 'xlsx'
+import * as XLSX from 'xlsx'
 import { supabase } from '../lib/supabase'
 import type { Database } from '../../supabase/types/database.types'
 

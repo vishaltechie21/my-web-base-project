@@ -21,6 +21,7 @@
     "create:admin:prod": "NODE_ENV=production node scripts/create-administrator.mjs",
     "gen:types:dev": "npm run gen:types:dev --workspace=Client",
     "gen:types:prod": "npm run gen:types:prod --workspace=Client",
+    "gen:db:types": "npm run gen:types:dev --workspace=Client",
     "db:push:dev": "npm run db:push:dev --workspace=Client",
     "db:push:prod": "npm run db:push:prod --workspace=Client"
   },
