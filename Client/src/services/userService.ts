@@ -1,5 +1,4 @@
 import { API_BASE_URL } from '../api';
-import { normalizeRole } from '../types/user';
 
 interface CreateOrganizationRequest {
   name: string;

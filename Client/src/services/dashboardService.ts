@@ -1,10 +1,11 @@
-import type { CrmUserProfile } from '../types/user'
+import { mapToCrmUserProfile, type CrmUserProfile } from '../types/user'
 import { normalizeRole } from '../types/user'
 import type { Database } from '../../supabase/types/database.types'
 import { API_BASE_URL } from '../api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
+
 
 export interface DashboardMetrics {
   leads: {
@@ -95,7 +96,7 @@ export interface DashboardData {
   pipelineStages: PipelineStage[]
   recentTasks: DashboardTask[]
   recentLeads: LeadRow[]
-  teamMembers?: UserRow[]
+  teamMembers?: CrmUserProfile[]
   systemAnalytics?: SystemAnalyticsData[]
   systemActivity?: SystemActivity[]
   leadActivities?: LeadActivity[]
@@ -195,6 +196,12 @@ export class DashboardService {
       headers: buildCrmDashboardHeaders(),
     })
     const data = await parseJsonResponse<CrmDashboardApiPayload>(response)
+    
+    // Normalize team members in the payload
+    if (data.teamMembers) {
+      data.teamMembers = (data.teamMembers as unknown as UserRow[]).map(m => mapToCrmUserProfile(m)).filter((u): u is CrmUserProfile => u !== null)
+    }
+    
     return stripSupplements(data)
   }
 
@@ -209,12 +216,9 @@ export class DashboardService {
     })
     const data = await parseJsonResponse<CrmDashboardApiPayload>(response)
     
-    // Normalize roles in the payload
+    // Normalize team members in the payload
     if (data.teamMembers) {
-      data.teamMembers = data.teamMembers.map((m: any) => ({
-        ...m,
-        role: normalizeRole(m.role)
-      })) as any
+      data.teamMembers = (data.teamMembers as unknown as UserRow[]).map(m => mapToCrmUserProfile(m)).filter((u): u is CrmUserProfile => u !== null)
     }
     
     if (data.managerTeamMembers) {

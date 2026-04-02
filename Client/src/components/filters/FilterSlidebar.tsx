@@ -216,7 +216,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const fallbackScope = inventoryScope === 'list' ? 'all' : 'specific'
       setBlockScopeMode(prev => (prev === fallbackScope ? prev : fallbackScope))
     }
-  }, [filterStorageKey, normalizedEntityType, blockScopeStorageKey, resetSelectedBlocks])
+  }, [filterStorageKey, normalizedEntityType, blockScopeStorageKey, resetSelectedBlocks, inventoryScope])
 
   useEffect(() => {
     if (normalizedEntityType !== 'inventory') {
@@ -526,7 +526,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           if (!error && data) {
             // Extract unique subsources and sort them
             const uniqueSubsources = Array.from(
-              new Set(data.map(item => item.subsource).filter((val): val is string => Boolean(val)))
+              new Set(data.map(item => item.subsource).filter((value): value is string => typeof value === 'string' && value.trim().length > 0))
             ).sort()
 
             // Always include "Site Visit" as an option
@@ -612,7 +612,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           if (!error && data) {
             // Extract unique form names and sort them
             const uniqueFormNames = Array.from(
-              new Set(data.map(item => item.form_name).filter((val): val is string => Boolean(val)))
+              new Set(data.map(item => item.form_name).filter((value): value is string => typeof value === 'string' && value.trim().length > 0))
             ).sort()
             setFormNames(uniqueFormNames)
           } else {

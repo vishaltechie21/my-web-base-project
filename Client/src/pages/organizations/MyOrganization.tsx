@@ -229,8 +229,9 @@ export default function MyOrganization() {
         .eq('role', 'manager')
 
       if (managerError) throw managerError
-
-      setManagers((managerData || []).map(mapToCrmUserProfile))
+      setManagers((managerData || [])
+        .map(mapToCrmUserProfile)
+        .filter((m): m is CrmUserProfile => m !== null))
 
       // Fetch all agents for this organization
       const managerIds = (managerData || []).map(m => m.id)
@@ -243,7 +244,9 @@ export default function MyOrganization() {
 
         if (agentError) throw agentError
         // Don't set agents here - agents should only be set when viewing a specific manager
-        setAllOrganizationAgents((agentData || []).map(mapToCrmUserProfile))
+        setAllOrganizationAgents((agentData || [])
+          .map(mapToCrmUserProfile)
+          .filter((a): a is CrmUserProfile => a !== null))
       } else {
         setAgents([])
         setAllOrganizationAgents([])
@@ -310,7 +313,9 @@ export default function MyOrganization() {
         .eq('role', 'agent')
 
       if (agentError) throw agentError
-      const mappedAgents = (agentData || []).map(mapToCrmUserProfile)
+      const mappedAgents = (agentData || [])
+        .map(mapToCrmUserProfile)
+        .filter((a): a is CrmUserProfile => a !== null)
       setAgents(mappedAgents)
 
       // Fetch lead counts for each agent
@@ -807,7 +812,7 @@ export default function MyOrganization() {
       // If manager has agents, show reassignment modal
       if (hasAgents) {
         setManagerToDelete(manager)
-        setAgentsToReassign((agentsData || []).map(mapToCrmUserProfile))
+        setAgentsToReassign((agentsData || []).map(mapToCrmUserProfile).filter((a): a is CrmUserProfile => a !== null))
         setShowReassignManagerModal(true)
         return
       }
@@ -1119,12 +1124,10 @@ export default function MyOrganization() {
           .eq('status', 'active')
 
         if (error) throw error
-        // Filter out the agent being deleted to prevent reassigning leads to the same agent
-        const filteredAgents = (agentsData || []).filter(
-          agent => agent.id !== agentToDelete?.id
-        )
-        const mappedAgents = filteredAgents.map(mapToCrmUserProfile)
-        setAvailableAgentsForReassign(mappedAgents)
+        const filteredAgents = (agentsData || [])
+          .map(mapToCrmUserProfile)
+          .filter((agent): agent is CrmUserProfile => agent !== null && agent.id !== agentToDelete?.id)
+        setAvailableAgentsForReassign(filteredAgents)
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -1265,7 +1268,7 @@ export default function MyOrganization() {
           name: managerData.name,
           email: managerData.email,
           status: managerData.status
-        } as any)
+        })
         .eq('id', selectedManagerForEdit.id)
 
       if (error) throw error
@@ -1335,8 +1338,10 @@ export default function MyOrganization() {
         updateData.preferences = agentData.preferences;
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase as any)
         .from('users')
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         .update(updateData as any)
         .eq('id', selectedAgentForEdit.id)
 

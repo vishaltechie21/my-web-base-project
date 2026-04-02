@@ -878,7 +878,7 @@ export default function EditProject() {
                   {
                     number_of_plots: blockData.number_of_plots,
                     grid_cols: blockData.grid_cols
-                  } as any,
+                  },
                   id!,
                   profile
                 )

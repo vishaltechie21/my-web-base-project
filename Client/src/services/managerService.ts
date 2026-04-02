@@ -320,7 +320,7 @@ export class ManagerService {
     const { error: updateError } = await supabase
       .from('users')
       .update({
-        status: (isBlocked ? 'suspended' : 'active') as any,
+        status: isBlocked ? 'suspended' : 'active',
         updated_at: new Date().toISOString()
       })
       .eq('id', agentId)
@@ -536,18 +536,18 @@ export class ManagerService {
     leadId?: string
     metadata?: Record<string, unknown>
   }): Promise<void> {
-    const { error } = await (supabase as any)
+    const { error } = await supabase
       .from('notification')
       .insert({
         user_id: notificationData.userId || '00000000-0000-0000-0000-000000000000', // Placeholder for admin notifications
         title: notificationData.title,
         body: notificationData.body,
-        type: notificationData.type,
-        priority: notificationData.priority,
+        type: notificationData.type as Database['public']['Enums']['crm_notification_type'],
+        priority: notificationData.priority as Database['public']['Enums']['crm_notification_priority'],
         channels: ['in_app', 'push', 'email'], // Ensure email notifications are sent
         lead_id: notificationData.leadId,
-        metadata: notificationData.metadata || {},
-        organization_id: this.user?.id
+        metadata: (notificationData.metadata || {}) as Database['public']['Tables']['notification']['Insert']['metadata'],
+        organization_id: this.user?.id || null
       })
 
     if (error) {

@@ -37,10 +37,11 @@ interface CallLog {
     notes: string | null;
     tata_agent_name: string | null;
     recording_url?: string | null;
-    created_at: string;
+    created_at: string | null;
     users?: {
         name: string;
     } | null;
+    [key: string]: unknown;
 }
 
 interface CallFilters {

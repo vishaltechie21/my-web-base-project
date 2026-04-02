@@ -14,7 +14,6 @@ import MissedCallNotifications from '../../components/MissedCallNotifications'
 import { formatDate } from '../../utils/dateFormat'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
-type UserRow = Database['public']['Tables']['users']['Row']
 
 interface TeamMemberWithPerformance {
   id: string;
@@ -1095,7 +1094,7 @@ function getMetricsCards({
   metrics: DashboardMetrics;
   navigate: (path: string) => void;
   managerTeamMembers?: TeamMemberWithPerformance[];
-  teamMembers?: UserRow[];
+  teamMembers?: CrmUserProfile[];
   activeCard?: string | null;
   setActiveCard?: (card: string | null) => void;
   agentCount?: number;
@@ -1289,7 +1288,7 @@ function getMetricsCards({
 
 function getRoleSpecificSections(
   userRole: string | null | undefined,
-  teamMembers: UserRow[] | undefined,
+  teamMembers: CrmUserProfile[] | undefined,
   recentLeads: LeadRow[] | undefined,
   recentTasks?: DashboardTask[] | undefined,
   pipelineStages?: PipelineStage[] | undefined,

@@ -94,6 +94,7 @@ export default function OrganizationDetails() {
       setOrganization(mapToCrmUserProfile(orgData))
 
       // Fetch managers
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: managerData, error: managerError } = await (supabase as any)
         .from('users')
         .select('*')
@@ -101,10 +102,11 @@ export default function OrganizationDetails() {
         .eq('role', 'manager')
 
       if (managerError) throw managerError
-      setManagers((managerData || []).map(mapToCrmUserProfile))
+      setManagers((managerData || []).map(mapToCrmUserProfile).filter((m: CrmUserProfile | null): m is CrmUserProfile => m !== null))
 
       // Fetch all agents for this organization using organization_id instead of parent_id
       // This ensures we get ALL agents in the organization, regardless of manager assignment
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: agentData, error: agentError } = await (supabase as any)
         .from('users')
         .select('*')
@@ -112,7 +114,7 @@ export default function OrganizationDetails() {
         .eq('role', 'agent')
 
       if (agentError) throw agentError
-      setAllOrganizationAgents((agentData || []).map(mapToCrmUserProfile))
+      setAllOrganizationAgents((agentData || []).map(mapToCrmUserProfile).filter((a: CrmUserProfile | null): a is CrmUserProfile => a !== null))
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -145,7 +147,7 @@ export default function OrganizationDetails() {
         .eq('role', 'agent')
 
       if (agentError) throw agentError
-      const mappedAgents = (agentData || []).map(mapToCrmUserProfile)
+      const mappedAgents = (agentData || []).map(mapToCrmUserProfile).filter((a: CrmUserProfile | null): a is CrmUserProfile => a !== null)
       setAgents(mappedAgents)
 
       // Fetch lead counts for each agent
@@ -527,7 +529,7 @@ export default function OrganizationDetails() {
       // If manager has agents, show reassignment modal
       if (hasAgents) {
         setManagerToDelete(manager)
-        setAgentsToReassign((agentsData || []).map(mapToCrmUserProfile))
+        setAgentsToReassign((agentsData || []).map(mapToCrmUserProfile).filter((a: CrmUserProfile | null): a is CrmUserProfile => a !== null))
         setShowReassignManagerModal(true)
         return
       }
@@ -835,7 +837,11 @@ export default function OrganizationDetails() {
         const filteredAgents = (agentsData || []).filter(
           agent => agent.id !== agentToDelete?.id
         )
-        setAvailableAgentsForReassign((filteredAgents || []).map(mapToCrmUserProfile))
+        setAvailableAgentsForReassign(
+          (filteredAgents || [])
+            .map(mapToCrmUserProfile)
+            .filter((a): a is CrmUserProfile => a !== null)
+        )
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -976,7 +982,7 @@ export default function OrganizationDetails() {
           name: managerData.name,
           email: managerData.email,
           status: managerData.status
-        } as any)
+        })
         .eq('id', selectedManagerForEdit.id)
 
       if (error) throw error
@@ -1014,7 +1020,7 @@ export default function OrganizationDetails() {
     if (!selectedAgentForEdit) return
 
     try {
-      const updateData: any = {
+      const updateData: Record<string, unknown> = {
         name: agentData.name,
         email: agentData.email,
         status: agentData.status,
@@ -1037,9 +1043,10 @@ export default function OrganizationDetails() {
         updateData.preferences = agentData.preferences;
       }
 
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await (supabase as any)
         .from('users')
-        .update(updateData as any)
+        .update(updateData)
         .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error
@@ -1569,14 +1576,14 @@ function EditManagerModal({
     }
   }
 
-  const handleInputChange = (field: keyof typeof formData, value: any) => {
+  const handleInputChange = (field: keyof typeof formData, value: unknown) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     if (field === 'name') {
-      const error = validateNameInput(value)
+      const error = validateNameInput(value as string)
       setManagerNameError(error)
     }
     if (field === 'email') {
-      const error = validateInputLength(value, 'email')
+      const error = validateInputLength(value as string, 'email')
       setManagerEmailError(error)
     }
   }
@@ -1758,14 +1765,14 @@ function EditAgentModal({
     }
   }
 
-  const handleInputChange = (field: keyof typeof formData, value: any) => {
+  const handleInputChange = (field: keyof typeof formData, value: unknown) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     if (field === 'name') {
-      const error = validateNameInput(value)
+      const error = validateNameInput(value as string)
       setAgentNameError(error)
     }
     if (field === 'email') {
-      const error = validateInputLength(value, 'email')
+      const error = validateInputLength(value as string, 'email')
       setAgentEmailError(error)
     }
   }

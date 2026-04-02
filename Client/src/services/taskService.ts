@@ -5,10 +5,9 @@ import type {
   TaskStatus,
   TaskType,
   TaskMetadata,
-  CreateTimelineEventData,
-  TimelineEventSubtype
+  CreateTimelineEventData
 } from '../types/timeline'
-import type { Json } from '../../supabase/types/database.types'
+import type { Database, Json } from '../../supabase/types/database.types'
 import type { CrmRole } from '../types/user'
 
 type TaskMetadataPayload = (TaskMetadata & Record<string, unknown>) | null
@@ -17,6 +16,10 @@ interface ClosingUserRecord {
   role: CrmRole
   name: string | null
   organization_id: string | null
+}
+
+interface TimelineEventWithRoles {
+  visible_to_roles?: string[]
 }
 
 interface TimelineTaskRow {
@@ -77,9 +80,9 @@ export class TaskService {
       }
 
       // Insert into timeline_events table
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from('timeline_events')
-        .insert(timelineEventData)
+        .insert(timelineEventData as unknown as Database['public']['Tables']['timeline_events']['Insert'])
         .select('id')
         .single()
 
@@ -139,34 +142,45 @@ export class TaskService {
 
       // Filter by task status if specified
       if (status) {
-        filteredTasks = filteredTasks.filter(task =>
-          (task.metadata as any)?.task_status === status
-        )
+        filteredTasks = filteredTasks.filter(task => {
+          const metadata = task.metadata as unknown as TaskMetadata | null
+          return metadata?.task_status === status
+        })
       }
 
       // Filter by task type if specified
       if (taskType) {
-        filteredTasks = filteredTasks.filter(task =>
-          (task.metadata as any)?.task_type === taskType
-        )
+        filteredTasks = filteredTasks.filter(task => {
+          const metadata = task.metadata as unknown as TaskMetadata | null
+          return metadata?.task_type === taskType
+        })
       }
 
       // Transform to TaskWithDetails
-      return filteredTasks.map(task => ({
-        event_type: task.event_type as any,
-        event_subtype: task.event_subtype as TimelineEventSubtype | undefined,
-        visible_to_roles: (task as any).visible_to_roles || [],
-        task_metadata: task.metadata as unknown as TaskMetadata,
-        creator_name: task.agent?.name || 'Unknown',
-        creator_role: (task.agent?.role as any) || 'unknown',
-        lead_name: task.lead?.full_name || undefined,
-        description: task.description ?? undefined,
-        created_at: task.created_at || new Date().toISOString(),
-        event_date: task.event_date || task.created_at || new Date().toISOString(),
-        assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
-        assigned_agent_name: task.lead?.assigned_user?.name ?? null,
-        assigned_agent_role: task.lead?.assigned_user?.role ?? null
-      } as TaskWithDetails))
+      return filteredTasks.map(task => {
+        const metadata = task.metadata as unknown as TaskMetadata
+        const agent = task.agent as unknown as { id: string; name: string; role: string } | null
+        const lead = task.lead as unknown as {
+          full_name: string | null
+          assigned_to: string | null
+          assigned_user: { id: string; name: string; role: CrmRole } | null
+        } | null
+
+        return {
+          ...task,
+          visible_to_roles: (task as TimelineEventWithRoles).visible_to_roles || [],
+          task_metadata: metadata,
+          creator_name: agent?.name || 'Unknown',
+          creator_role: agent?.role || 'unknown',
+          lead_name: lead?.full_name || undefined,
+          description: task.description ?? undefined,
+          created_at: task.created_at || new Date().toISOString(),
+          event_date: task.event_date || task.created_at || new Date().toISOString(),
+          assigned_agent_id: lead?.assigned_user?.id ?? lead?.assigned_to ?? null,
+          assigned_agent_name: lead?.assigned_user?.name ?? null,
+          assigned_agent_role: lead?.assigned_user?.role ?? null
+        } as unknown as TaskWithDetails
+      })
     } catch (error) {
       console.error('Error in getTasksForLead:', error)
       throw error
@@ -241,33 +255,45 @@ export class TaskService {
 
       // Filter by task status if specified
       if (status) {
-        filteredTasks = filteredTasks.filter(task =>
-          (task.metadata as any)?.task_status === status
-        )
+        filteredTasks = filteredTasks.filter(task => {
+          const metadata = task.metadata as unknown as TaskMetadata | null
+          return metadata?.task_status === status
+        })
       }
 
       // Filter by task type if specified
       if (taskType) {
-        filteredTasks = filteredTasks.filter(task =>
-          (task.metadata as any)?.task_type === taskType
-        )
+        filteredTasks = filteredTasks.filter(task => {
+          const metadata = task.metadata as unknown as TaskMetadata | null
+          return metadata?.task_type === taskType
+        })
       }
 
       // Transform to TaskWithDetails
-      return filteredTasks.map(task => ({
-        ...(task as any),
-        visible_to_roles: (task as any).visible_to_roles || [],
-        task_metadata: task.metadata as unknown as TaskMetadata,
-        creator_name: task.agent?.name || 'Unknown',
-        creator_role: (task.agent?.role as any) || 'unknown',
-        lead_name: task.lead?.full_name || undefined,
-        description: task.description ?? undefined,
-        created_at: task.created_at || new Date().toISOString(),
-        event_date: task.event_date || task.created_at || new Date().toISOString(),
-        assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
-        assigned_agent_name: task.lead?.assigned_user?.name ?? null,
-        assigned_agent_role: task.lead?.assigned_user?.role ?? null
-      } as TaskWithDetails))
+      return filteredTasks.map(task => {
+        const metadata = task.metadata as unknown as TaskMetadata
+        const agent = task.agent as unknown as { id: string; name: string; role: string } | null
+        const lead = task.lead as unknown as {
+          full_name: string | null
+          assigned_to: string | null
+          assigned_user: { id: string; name: string; role: CrmRole } | null
+        } | null
+
+        return {
+          ...task,
+          visible_to_roles: (task as TimelineEventWithRoles).visible_to_roles || [],
+          task_metadata: metadata,
+          creator_name: agent?.name || 'Unknown',
+          creator_role: agent?.role || 'unknown',
+          lead_name: lead?.full_name || undefined,
+          description: task.description ?? undefined,
+          created_at: task.created_at || new Date().toISOString(),
+          event_date: task.event_date || task.created_at || new Date().toISOString(),
+          assigned_agent_id: lead?.assigned_user?.id ?? lead?.assigned_to ?? null,
+          assigned_agent_name: lead?.assigned_user?.name ?? null,
+          assigned_agent_role: lead?.assigned_user?.role ?? null
+        } as unknown as TaskWithDetails
+      })
     } catch (error) {
       console.error('Error in getTasksForUser:', error)
       throw error
@@ -433,11 +459,11 @@ export class TaskService {
 
       // Prepare update data
       const updateData: Partial<{
-        metadata: TaskMetadata
+        metadata: Json
         updated_at: string
         description?: string
       }> = {
-        metadata: updatedMetadata,
+        metadata: updatedMetadata as unknown as Json,
         updated_at: new Date().toISOString()
       }
 
@@ -446,9 +472,9 @@ export class TaskService {
       }
 
       // Update the timeline event
-      const { error: updateError } = await (supabase as any)
+      const { error: updateError } = await supabase
         .from('timeline_events')
-        .update(updateData)
+        .update(updateData as unknown as Database['public']['Tables']['timeline_events']['Update'])
         .eq('id', taskId)
 
       if (updateError) {
@@ -495,16 +521,16 @@ export class TaskService {
           event_subtype: 'task_completed',
           title: `Task Closed: ${existingMetadata.task_subject}`,
           description: completionDescription,
-          metadata: completionMetadata as Json,
+          metadata: completionMetadata as unknown as Json,
           priority: updatedMetadata.task_priority,
           is_private: false,
           agent_id: completionAgentId,
           organization_id: completionOrganizationId
         }
 
-        const { data: completionEvent, error: completionError } = await (supabase as any)
+        const { data: completionEvent, error: completionError } = await supabase
           .from('timeline_events')
-          .insert(completionEventData)
+          .insert(completionEventData as unknown as Database['public']['Tables']['timeline_events']['Insert'])
           .select('id')
           .single()
 
@@ -554,7 +580,7 @@ export class TaskService {
         // Skip completion events to avoid double counting
         if (task.event_subtype === 'task_completed') return
 
-        const metadata = task.metadata as Record<string, any> | null
+        const metadata = task.metadata as unknown as TaskMetadata | null
         const status = metadata?.task_status
         if (status === 'open') counts.open++
         else if (status === 'closed') counts.closed++
@@ -575,7 +601,7 @@ export class TaskService {
       const { error } = await supabase
         .from('timeline_events')
         .update({
-          metadata: { deleted: true, deleted_at: new Date().toISOString() },
+          metadata: { deleted: true, deleted_at: new Date().toISOString() } as unknown as Json,
           updated_at: new Date().toISOString()
         })
         .eq('id', taskId)

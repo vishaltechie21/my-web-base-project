@@ -33,14 +33,15 @@ interface CallLog {
   call_outcome: string | null;
   notes: string | null;
   tata_agent_name: string | null;
-  created_at: string;
+  created_at: string | null;
   users?: {
     name: string;
-    phone?: string;
+    phone?: string | null;
   } | null;
   leads?: {
-    phone: string;
+    phone: string | null;
   } | null;
+  [key: string]: unknown;
 }
 
 interface CallFilters {
@@ -431,7 +432,7 @@ export default function MissedCalls() {
         'End Time': call.call_end_time ? new Date(call.call_end_time).toLocaleString() : '',
         'Outcome': call.call_outcome || '',
         'Agent': call.tata_agent_name || '',
-        'Created': new Date(call.created_at).toLocaleDateString()
+        'Created': call.created_at ? new Date(call.created_at).toLocaleDateString() : ''
       }));
 
       if (format === 'csv') {

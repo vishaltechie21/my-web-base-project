@@ -13,8 +13,9 @@ function buildAuthHeaders(): HeadersInit {
       const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string }
       if (parsed.user_id) headers['X-User-Id'] = parsed.user_id
       if (parsed.role) headers['X-User-Role'] = parsed.role
-    } catch {
-          }
+    } catch (error) {
+      console.error('Error parsing session from localStorage:', error)
+    }
   }
   return headers
 }
