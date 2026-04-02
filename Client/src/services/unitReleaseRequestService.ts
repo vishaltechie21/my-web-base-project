@@ -22,50 +22,6 @@ type LeadRecord = Pick<
   'id' | 'plot_id' | 'primary_plot_id' | 'plot_ids' | 'full_name' | 'organization_id'
 >
 
-const requestSelect = `
-  *,
-  plot:plots (
-    id,
-    plot_number,
-    status,
-    project_id,
-    block_id,
-    hold_by,
-    hold_valid_till,
-    projects (
-      id,
-      name
-    ),
-    blocks (
-      id,
-      name
-    )
-  ),
-  lead:leads!unit_release_requests_lead_id_fkey (
-    id,
-    full_name,
-    deal_stage,
-    assigned_to
-  ),
-  new_lead:leads!unit_release_requests_new_lead_id_fkey (
-    id,
-    full_name
-  ),
-  requested_by_user:users!unit_release_requests_requested_by_fkey (
-    id,
-    name,
-    email,
-    reporting_manager_id,
-    parent_id,
-    role
-  ),
-  decided_by_user:users!unit_release_requests_decided_by_fkey (
-    id,
-    name,
-    email
-  )
-`
-
 class UnitReleaseRequestService {
   private async ensureLeadHasPlot(leadId: string, plotId: string): Promise<LeadRecord> {
     const { data, error } = await supabase
