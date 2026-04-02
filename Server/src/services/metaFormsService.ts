@@ -102,7 +102,7 @@ export class MetaFormsService {
         logger.error({ pageId, error: errorMsg }, 'Failed to subscribe Page to App');
         return { success: false, message: errorMsg };
       }
-    } catch (error) {
+    } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       logger.error({ pageId, error: errorMessage }, 'Exception during Page subscription');
       return { success: false, message: errorMessage };
@@ -143,7 +143,7 @@ export class MetaFormsService {
           hasNextPage: !!nextCursor
         }, 'Fetched Meta forms page');
 
-      } catch (error) {
+      } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
         logger.error({ pageId, platform, page: pageNumber, error: errorMessage }, 'Failed to fetch forms');
         throw error;
@@ -189,8 +189,8 @@ export class MetaFormsService {
     try {
       const response = await this.fetchWithRetry(`${url}?${params.toString()}`);
       return await response.json();
-    } catch (error) {
-      logger.error({ formId, error }, 'Failed to fetch leads for form');
+    } catch (error: unknown) {
+      logger.error({ formId, error: error instanceof Error ? error.message : String(error) }, 'Failed to fetch leads for form');
       throw error;
     }
   }

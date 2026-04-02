@@ -165,10 +165,11 @@ export class SoapBiometricService {
                 processingReport
             };
 
-        } catch (error) {
+        } catch (error: unknown) {
             console.error(`Error processing device ${deviceId}:`, error);
-            await this.logSyncResult(deviceId, 'failed', 0, error instanceof Error ? error.message : 'Unknown error');
-            return { success: false, message: error instanceof Error ? error.message : 'Unknown error', records: 0, logs: [] };
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            await this.logSyncResult(deviceId, 'failed', 0, errorMessage);
+            return { success: false, message: errorMessage, records: 0, logs: [] };
         }
     }
 
@@ -217,9 +218,10 @@ export class SoapBiometricService {
                 .update({ last_sync_at: toDate.toISOString() })
                 .eq('id', device.id);
 
-        } catch (error) {
+        } catch (error: unknown) {
             console.error(`Error processing device ${device.device_name}:`, error);
-            await this.logSyncResult(device.id, 'failed', 0, error instanceof Error ? error.message : 'Unknown error');
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            await this.logSyncResult(device.id, 'failed', 0, errorMessage);
         }
     }
 
