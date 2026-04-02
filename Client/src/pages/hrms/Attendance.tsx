@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+﻿import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
@@ -352,7 +352,7 @@ export default function Attendance() {
           }
         } else if (profile.role === 'hr') {
           // For HR, load only employees assigned to this HR (hr_manager_id)
-          const { data: hrEmployees, error } = await import('../../../supabase/lib/supabase').then(({ supabase }) =>
+          const { data: hrEmployees, error } = await import('../../lib/supabase').then(({ supabase }) =>
             supabase
               .from('users')
               .select('*')
@@ -846,7 +846,7 @@ export default function Attendance() {
         }
 
         if (needsUpdate) {
-          const { supabase } = await import('../../../supabase/lib/supabase')
+          const { supabase } = await import('../../lib/supabase')
           const { error } = await supabase
             .from('attendance')
             .update(updates)
@@ -1729,3 +1729,4 @@ function StatCard({
     </div>
   )
 }
+

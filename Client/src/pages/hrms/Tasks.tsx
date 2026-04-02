@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+﻿import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
 import { DocumentService } from '../../services/documentService'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
@@ -1427,4 +1427,5 @@ export default function Tasks() {
     </div>
   )
 }
+
 

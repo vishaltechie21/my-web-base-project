@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+﻿import { useState, useEffect, useCallback, useMemo } from 'react'
 
 import { useProfile } from '../../hooks/useProfile'
 import { TaskService } from '../../services/taskService'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import type { TaskWithDetails, TaskStatus } from '../../types/timeline'
 import type { CrmUserProfile } from '../../types/user'
 import { formatRoleLabel } from '../../utils/permissions'
@@ -456,3 +456,4 @@ function StatCard({ title, value, icon, color = 'text-primary', onClick, isActiv
     </div>
   )
 }
+

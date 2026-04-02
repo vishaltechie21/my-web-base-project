@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import Swal from 'sweetalert2'
 import { createLeadUpdateTimelineEvent } from '../utils/timelineUtils'

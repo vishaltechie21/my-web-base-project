@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react'
+﻿import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
 import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
@@ -290,7 +290,7 @@ export default function OrganizationDetails() {
             parentName: organization.name
           })
         } catch (notificationError) {
-          console.error('❌ Notification failed but manager creation succeeded:', notificationError)
+          console.error('âŒ Notification failed but manager creation succeeded:', notificationError)
           // Don't throw - manager creation was successful
         }
       }
@@ -3058,3 +3058,4 @@ function ReassignAgentLeadsModal({
     </div>
   )
 }
+

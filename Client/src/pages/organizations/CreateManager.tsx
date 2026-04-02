@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+﻿import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
@@ -6,7 +6,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { UserService } from '../../services/userService'
 import { UploadService } from '../../services/uploadService'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import PasswordInput from '../../components/PasswordInput'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
@@ -1328,7 +1328,7 @@ export default function CreateManager() {
             {submitting ? (
               <span className="flex items-center gap-2">
                 <i className="fas fa-spinner fa-spin"></i>
-                {isEditMode ? 'Saving…' : 'Creating…'}
+                {isEditMode ? 'Savingâ€¦' : 'Creatingâ€¦'}
               </span>
             ) : (
               submitLabel

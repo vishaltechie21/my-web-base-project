@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { supabase } from '../../../supabase/lib/supabase';
+﻿import React, { useState, useEffect } from 'react';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import Swal from 'sweetalert2';
 import { API_BASE_URL } from '../../api';
@@ -283,3 +283,4 @@ Example Integration:
     </div>
   );
 }
+

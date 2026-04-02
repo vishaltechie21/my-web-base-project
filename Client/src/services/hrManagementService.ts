@@ -1,5 +1,5 @@
-import { API_BASE_URL } from '../api'
-import { supabase } from '../../supabase/lib/supabase'
+﻿import { API_BASE_URL } from '../api'
+import { supabase } from '../lib/supabase'
 import type { CrmRole, OrganizationPermission } from '../types/user'
 import { hashPassword } from '../utils/hash'
 
@@ -451,4 +451,5 @@ export class HrManagementService {
     return body?.data ?? []
   }
 }
+
 

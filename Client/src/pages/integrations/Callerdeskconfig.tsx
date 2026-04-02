@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '../../api';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { callerdeskAPI } from '../../lib/callerdesk-api';
 
@@ -244,7 +244,7 @@ export default function CallerDeskConfig() {
           .eq('calling_platform', 'callerdesk');
 
         if (error) {
-          console.error('❌ Error updating CallerDesk config:', error);
+          console.error('âŒ Error updating CallerDesk config:', error);
           throw error;
         }
       } else {
@@ -254,7 +254,7 @@ export default function CallerDeskConfig() {
           .insert(configData);
 
         if (error) {
-          console.error('❌ Error inserting CallerDesk config:', error);
+          console.error('âŒ Error inserting CallerDesk config:', error);
           console.error('   Config data:', configData);
           throw error;
         }
@@ -816,4 +816,5 @@ export default function CallerDeskConfig() {
     </div>
   );
 }
+
 

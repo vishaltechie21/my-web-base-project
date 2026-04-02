@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+﻿import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
@@ -872,3 +872,4 @@ export default function ManageDocuments() {
         </div >
     )
 }
+

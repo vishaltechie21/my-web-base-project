@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+﻿import { useState, useEffect, useRef, useCallback } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import EmployeeTimelineService from '../../services/employeeTimelineService'
 import EmployeeTimelineEvent from './EmployeeTimelineEvent'
 import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { EmployeeService } from '../../services/employeeService'
 import type { Database, Json } from '../../../supabase/types/database.types'
 
@@ -225,3 +225,4 @@ export default function EmployeeTimelineView({
     </div>
   )
 }
+

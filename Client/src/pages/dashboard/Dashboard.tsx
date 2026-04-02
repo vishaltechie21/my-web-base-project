@@ -1,4 +1,4 @@
-import { useDashboardData } from '../../hooks/useDashboardData'
+﻿import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
@@ -12,7 +12,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -1812,7 +1812,7 @@ function QuickActionsPanel() {
     {
       title: 'Manage Organizations',
       description: 'View all organizations',
-      icon: '📋',
+      icon: 'ðŸ“‹',
       onClick: () => navigate(getRoleBasedRoute('/organizations', profile?.role)),
       color: 'bg-success-light hover:bg-success border-success'
     }
@@ -1838,3 +1838,4 @@ function QuickActionsPanel() {
     </div>
   )
 }
+

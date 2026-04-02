@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import { supabase } from '../../../supabase/lib/supabase';
+﻿import { useState, useEffect, useRef } from 'react';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { metaSocket } from '../../lib/socket';
 import { timelineService } from '../../services/timelineService';
@@ -312,7 +312,7 @@ export default function WhatsAppConversations() {
               Maxpine CRM
             </h1>
             <div className={`px-3 py-1 rounded-full text-[10px] font-bold tracking-wider ${socketConnected ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
-              {socketConnected ? '• CONNECTED' : '• RECONNECTING'}
+              {socketConnected ? 'â€¢ CONNECTED' : 'â€¢ RECONNECTING'}
             </div>
           </div>
 
@@ -513,3 +513,4 @@ export default function WhatsAppConversations() {
     </div>
   );
 }
+

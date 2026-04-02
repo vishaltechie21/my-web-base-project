@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+﻿import { useEffect, useState } from 'react'
+import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 import { useNavigate } from 'react-router-dom'
@@ -361,3 +361,4 @@ export default function MyTeam() {
         </div>
     )
 }
+

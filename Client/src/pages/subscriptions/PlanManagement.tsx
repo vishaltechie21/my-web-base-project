@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+﻿import { useState, useEffect } from 'react'
+import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
 
 interface Plan {
@@ -180,7 +180,7 @@ export default function PlanManagement() {
             </div>
             <div>
               <p className="text-sm font-medium text-neutral-600">Monthly Revenue</p>
-              <p className="text-2xl font-bold text-neutral-900">₹{stats.monthlyRevenue.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-neutral-900">â‚¹{stats.monthlyRevenue.toLocaleString()}</p>
             </div>
           </div>
         </div>
@@ -210,7 +210,7 @@ export default function PlanManagement() {
             <thead>
               <tr className="bg-neutral-50 border-b border-neutral-200">
                 <th className="px-6 py-4 text-xs font-bold text-neutral-500 uppercase tracking-wider">Plan Name</th>
-                <th className="px-6 py-4 text-xs font-bold text-neutral-500 uppercase tracking-wider">Price (₹)</th>
+                <th className="px-6 py-4 text-xs font-bold text-neutral-500 uppercase tracking-wider">Price (â‚¹)</th>
                 <th className="px-6 py-4 text-xs font-bold text-neutral-500 uppercase tracking-wider">Listing Limit</th>
                 <th className="px-6 py-4 text-xs font-bold text-neutral-500 uppercase tracking-wider">Duration</th>
                 <th className="px-6 py-4 text-xs font-bold text-neutral-500 uppercase tracking-wider">Status</th>
@@ -238,7 +238,7 @@ export default function PlanManagement() {
                       <div className="font-bold text-neutral-800">{plan.plan_name}</div>
                     </td>
                     <td className="px-6 py-4">
-                      <div className="text-neutral-900 font-semibold">₹{plan.price}</div>
+                      <div className="text-neutral-900 font-semibold">â‚¹{plan.price}</div>
                     </td>
                     <td className="px-6 py-4 text-neutral-600 font-medium">
                       {plan.max_active_listings === 999999 ? 'Unlimited' : plan.max_active_listings} Listings
@@ -304,7 +304,7 @@ export default function PlanManagement() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Price (₹)</label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">Price (â‚¹)</label>
                   <input
                     type="number"
                     required
@@ -368,3 +368,4 @@ export default function PlanManagement() {
     </div>
   )
 }
+

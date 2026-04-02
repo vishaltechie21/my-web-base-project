@@ -1,11 +1,11 @@
-import React, { useEffect, useState, useRef } from 'react';
+﻿import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
 import type { Feedback, FeedbackStatus, FeedbackAttachment } from '../../types/feedback';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 
 export default function FeedbackDetail() {
   const { id } = useParams<{ id: string }>();
@@ -264,7 +264,7 @@ export default function FeedbackDetail() {
                     </div>
                     <div className="text-[10px] text-gray-400 mt-1 flex gap-2">
                       <span>{senderName}</span>
-                      <span>•</span>
+                      <span>â€¢</span>
                       <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                   </div>
@@ -321,3 +321,4 @@ export default function FeedbackDetail() {
     </div>
   );
 }
+

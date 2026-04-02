@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+﻿import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
@@ -6,7 +6,7 @@ import { EmployeeService } from '../../services/employeeService'
 import { LeavePolicyService } from '../../services/leavePolicyService'
 import { LeaveBalanceService } from '../../services/leaveBalanceService'
 import { HolidayService } from '../../services/holidayService'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import type { LeaveRequest, LeaveType, LeaveBalance, LeaveRequestStatus, Holiday, CreateHolidayData } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
@@ -943,7 +943,7 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                 <div>
                   <h3 className="font-semibold text-neutral-900">{request.leave_type?.name || 'Leave'}</h3>
                   <p className="text-sm text-neutral-600">
-                    {request.user?.name} • {format(parseISO(request.start_date), 'dd/MM/yyyy')} - {format(parseISO(request.end_date), 'dd/MM/yyyy')}
+                    {request.user?.name} â€¢ {format(parseISO(request.start_date), 'dd/MM/yyyy')} - {format(parseISO(request.end_date), 'dd/MM/yyyy')}
                   </p>
                   <p className="text-neutral-700 mt-2 break-words">{request.reason}</p>
                 </div>
@@ -2820,4 +2820,5 @@ function LeaveTypesTab({
     </div>
   )
 }
+
 

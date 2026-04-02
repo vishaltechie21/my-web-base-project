@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { API_BASE_URL } from '../../api';
 
@@ -96,7 +96,7 @@ export default function WebhookIntegrations() {
       ]);
 
       if (formsRes.error) {
-        console.error('❌ Error loading forms:', formsRes.error);
+        console.error('âŒ Error loading forms:', formsRes.error);
         throw formsRes.error;
       }
       
@@ -139,7 +139,7 @@ export default function WebhookIntegrations() {
       }));
       setRules(mappedRules);
     } catch (err) {
-      console.error('❌ Error loading forms and rules:', err);
+      console.error('âŒ Error loading forms and rules:', err);
     } finally {
       setLoadingForms(false);
     }
@@ -153,9 +153,9 @@ export default function WebhookIntegrations() {
       const formExists = forms.find(f => f.id === formId);
       
       if (!formExists) {
-        console.error('❌ Form not found in current state:', formId);
-        console.error('❌ Available forms:', forms.map(f => ({ id: f.id, form_name: f.form_name, form_id: f.form_id })));
-        console.error('❌ Current user:', { id: user?.id, role: user?.role, organization_id: user?.organization_id });
+        console.error('âŒ Form not found in current state:', formId);
+        console.error('âŒ Available forms:', forms.map(f => ({ id: f.id, form_name: f.form_name, form_id: f.form_id })));
+        console.error('âŒ Current user:', { id: user?.id, role: user?.role, organization_id: user?.organization_id });
         
         // Try to reload forms in case they were updated
         await loadFormsAndRules();
@@ -191,7 +191,7 @@ export default function WebhookIntegrations() {
       const isValidUUID = uuidRegex.test(formId);
       
       if (!isValidUUID) {
-        console.error('❌ Invalid UUID format:', formId);
+        console.error('âŒ Invalid UUID format:', formId);
         throw new Error(`Invalid form ID format. Expected UUID, got: ${formId}`);
       }
       
@@ -216,7 +216,7 @@ export default function WebhookIntegrations() {
         } catch {
           errorData = { error: errorText || `HTTP ${res.status}: ${res.statusText}` };
         }
-        console.error('❌ API Error Response:', {
+        console.error('âŒ API Error Response:', {
           status: res.status,
           statusText: res.statusText,
           errorData,
@@ -252,8 +252,8 @@ Please check the backend server logs for more details.`;
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();
     } catch (err) {
-      console.error('❌ Failed to update assignment rule:', err);
-      console.error('❌ Error details:', {
+      console.error('âŒ Failed to update assignment rule:', err);
+      console.error('âŒ Error details:', {
         message: err instanceof Error ? err.message : String(err),
         formId,
         ruleId
@@ -300,7 +300,7 @@ Please check the backend server logs for more details.`;
         } catch {
           errorData = { error: errorText || 'Failed to sync forms' };
         }
-        console.error('❌ Sync failed:', errorData);
+        console.error('âŒ Sync failed:', errorData);
         throw new Error(errorData.error || errorData.message || 'Failed to sync forms');
       }
 
@@ -311,7 +311,7 @@ Please check the backend server logs for more details.`;
         await loadFormsAndRules();
       }, 500);
     } catch (err) {
-      console.error('❌ Failed to sync forms:', err);
+      console.error('âŒ Failed to sync forms:', err);
     } finally {
       setSyncingForms(false);
     }
@@ -783,3 +783,4 @@ Please check the backend server logs for more details.`;
     </div>
   );
 }
+
