@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig(({ mode }) => {
   // Load environment variables based on mode
-  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  const env = loadEnv(mode, '.', 'VITE_')
 
   return {
     plugins: [

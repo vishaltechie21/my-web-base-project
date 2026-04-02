@@ -122,7 +122,12 @@ export default function CreateOnboarding() {
           .from('departments')
           .select('id, name, is_active')
           .order('name')
-        setDepartments(deptsData || [])
+        const normalizedDepartments: Department[] = (deptsData || []).map((dept) => ({
+          id: String(dept.id),
+          name: String(dept.name ?? ''),
+          is_active: dept.is_active ?? false
+        }))
+        setDepartments(normalizedDepartments)
         } else {
           setManagers([])
         }

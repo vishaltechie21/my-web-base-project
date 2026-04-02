@@ -21,6 +21,7 @@ import { API_BASE_URL } from '../api'
 import { UI_TERMINOLOGY } from '../constants/terminology'
 import OtpVerificationModal from './OtpVerificationModal'
 import { notifyDealWon } from '../utils/notifications'
+import { supabase } from '../lib/supabase'
 
 
 const bringSwalToFront = () => {

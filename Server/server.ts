@@ -1,5 +1,5 @@
 import './src/config/env.js';
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import http from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
@@ -144,7 +144,7 @@ app.use((req, _res, next) => {
 // JSON body parser - MUST be before routes
 app.use(express.json({
   limit: '10mb',
-  verify: (req, _res, buf) => {
+  verify: (req: Request, _res: Response, buf: Buffer) => {
     (req as { rawBody?: Buffer }).rawBody = buf;
   }
 }));

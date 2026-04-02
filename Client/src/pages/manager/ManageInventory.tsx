@@ -60,7 +60,11 @@ export default function ManageInventory() {
                     .order('name')
 
                 if (projectsError) throw projectsError
-                setProjects(projectData || [])
+                const normalizedProjects: Project[] = (projectData || []).map((project) => ({
+                    ...project,
+                    is_hidden: project.is_hidden ?? undefined
+                }))
+                setProjects(normalizedProjects)
             } catch (err) {
                 console.error('Error loading manager projects:', err)
                 setError(err instanceof Error ? err.message : 'Failed to load projects')

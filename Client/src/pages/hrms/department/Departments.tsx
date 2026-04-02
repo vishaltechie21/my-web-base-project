@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
-import type { CrmUserProfile, CrmRole } from "../../../types/user";
+import type { CrmUserProfile } from "../../../types/user";
 
 export interface Department {
   id: string;
@@ -17,6 +17,7 @@ export interface Department {
 }
 
 type DepartmentType = "calling" | "non_calling";
+type UserRoleFilter = "administrator" | "organization" | "manager" | "hr" | "agent" | "other";
 
 export default function Departments() {
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -641,8 +642,7 @@ function AddMemberModal({
         .eq("status", "active");
 
       if (roleFilter) {
-
-        query = query.eq("role", roleFilter as CrmRole);
+        query = query.eq("role", roleFilter as UserRoleFilter);
       }
       if (profileTypeFilter) {
         query = query.eq("profile_type", profileTypeFilter);

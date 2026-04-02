@@ -23,6 +23,7 @@
     "@supabase/supabase-js": "^2.38.0",
     "@types/multer": "^2.0.0",
     "@types/xml2js": "^0.4.14",
+    "array-flatten": "^1.1.1",
     "axios": "^1.13.6",
     "cloudinary": "^1.41.3",
     "cors": "^2.8.5",

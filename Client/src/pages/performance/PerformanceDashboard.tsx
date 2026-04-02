@@ -4,7 +4,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { TaskService } from '../../services/taskService'
 import { supabase } from '../../lib/supabase'
 import type { TaskWithDetails, TaskStatus } from '../../types/timeline'
-import type { CrmUserProfile } from '../../types/user'
+import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import { formatRoleLabel } from '../../utils/permissions'
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -63,7 +63,10 @@ export default function PerformanceDashboard() {
         }
         
         const { data: members } = await query
-        setTeamMembers(members || [])
+        const normalizedMembers = (members || [])
+          .map((member) => mapToCrmUserProfile(member))
+          .filter((member): member is CrmUserProfile => member !== null)
+        setTeamMembers(normalizedMembers)
       }
     } catch (error) {
       console.error('Error loading performance data:', error)

@@ -442,7 +442,7 @@ useEffect(() => {
   )
 
   useEffect(() => {
-    const timers: NodeJS.Timeout[] = []
+    const timers: Array<ReturnType<typeof setTimeout>> = []
     
     managersWithEmails.forEach(manager => {
       const email = manager.email.trim().toLowerCase()
@@ -492,7 +492,7 @@ useEffect(() => {
   )
 
   useEffect(() => {
-    const timers: NodeJS.Timeout[] = []
+    const timers: Array<ReturnType<typeof setTimeout>> = []
     
     agentsWithEmails.forEach(agent => {
       const email = agent.email.trim().toLowerCase()

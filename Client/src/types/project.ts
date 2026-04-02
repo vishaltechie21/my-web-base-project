@@ -104,7 +104,7 @@ export interface UpdateProjectData {
   description?: string
   address?: string
   number_of_plots?: number
-  is_hidden?: boolean
+  is_hidden?: boolean | null
   logo_url?: string | null
 }
 
