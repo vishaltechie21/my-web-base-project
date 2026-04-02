@@ -75,8 +75,9 @@ export class SubscriptionService {
       return response.data;
     } catch (error: unknown) {
       if (axios.isAxiosError(error)) {
-        console.error('Cashfree Create Order Error:', error.response?.data || error.message);
-        throw new Error(`Cashfree Error: ${error.response?.data?.message || 'Failed to create order'}`);
+        const axiosError = error as any;
+        console.error('Cashfree Create Order Error:', axiosError.response?.data || axiosError.message);
+        throw new Error(`Cashfree Error: ${axiosError.response?.data?.message || 'Failed to create order'}`);
       }
       throw error;
     }
@@ -103,7 +104,8 @@ export class SubscriptionService {
       };
     } catch (error: unknown) {
       if (axios.isAxiosError(error)) {
-        console.error('Cashfree Verify Order Error:', error.response?.data || error.message);
+        const axiosError = error as any;
+        console.error('Cashfree Verify Order Error:', axiosError.response?.data || axiosError.message);
       }
       throw new Error('Failed to verify payment with Cashfree');
     }
