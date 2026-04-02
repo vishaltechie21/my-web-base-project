@@ -1,5 +1,7 @@
 import { supabase } from '../config/database.js'
 import type { Database } from '../../supabase/types/database.types'
+import { ProjectsService } from './projectsService.js'
+import { CrmQuotationService } from './crmQuotationService.js'
 
 type UnitReleaseRequestRow = Database['public']['Tables']['unit_release_requests']['Row']
 
@@ -315,4 +317,303 @@ export class UnitReleaseRequestService {
       )
     )
   }
+
+  static async getAgentReleaseRequests(agentId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('requested_by', agentId)
+      .order('requested_at', { ascending: false })
+
+    if (error) {
+      throw new Error('Failed to load your release requests')
+    }
+
+    return (data ?? []).map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
+
+  static async getPendingRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const { data, error } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('lead_id', leadId)
+      .eq('status', 'requested')
+
+    if (error) {
+      throw new Error('Failed to fetch pending release requests')
+    }
+
+    return (data ?? []).map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
+
+  static async cancelPendingRequestsForLead(
+    leadId: string,
+    reason: string,
+    cancelledBy: string
+  ): Promise<UnitReleaseRequestWithRelations[]> {
+    // Cancel all pending requests for this lead
+    const now = new Date().toISOString()
+
+    const { data, error} = await supabase
+      .from('unit_release_requests')
+      .update({
+        status: 'cancelled',
+        decided_by: cancelledBy,
+        decided_at: now,
+        decision_notes: reason,
+        updated_at: now
+      })
+      .eq('lead_id', leadId)
+      .eq('status', 'requested')
+      .select('id')
+
+    if (error) {
+      throw new Error('Failed to cancel pending release requests')
+    }
+
+     return (data ?? []).map(request =>
+      this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+    )
+  }
+
+  static parseReleaseReason(reasonString: string) {
+    const extensionRegex = /^\[EXTENSION\|Date:(.*?)\|Amount:(.*?)\]\s*(.*)$/
+    const match = reasonString.match(extensionRegex)
+    if (match) {
+      return {
+        type: 'extension' as const,
+        date: match[1],
+        amount: match[2],
+        reason: match[3]
+      }
+    }
+    return {
+      type: 'release' as const,
+      reason: reasonString
+    }
+  }
+
+  static async decideReleaseRequest(
+    requestId: string,
+    action: 'approve' | 'reject',
+    profile: { id: string; name: string; role: string; organizationId?: string },
+    decisionNotes?: string,
+    targetLeadId?: string
+  ): Promise<UnitReleaseRequestWithRelations> {
+    // 1. Fetch the pending request
+    const { data: pendingRequest, error: fetchError } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('id', requestId)
+      .single()
+
+    if (fetchError || !pendingRequest) {
+      throw new Error('Release request not found')
+    }
+
+    if (pendingRequest.status !== 'requested') {
+        throw new Error('This release request was already processed')
+    }
+
+    // Validate manager can only process their agents' requests
+    const requester = pendingRequest.requested_by_user as any
+    if (
+      requester?.reporting_manager_id &&
+      requester.reporting_manager_id !== profile.id &&
+      requester?.parent_id !== profile.id
+    ) {
+      throw new Error('You can only process requests raised by your agents')
+    }
+
+    const requestRow = pendingRequest as UnitReleaseRequestRow
+    const now = new Date().toISOString()
+    const nextStatus = action === 'approve' ? 'approved' : 'rejected'
+
+    // 2. Update the request status
+    const { data: updatedRequest, error: updateError } = await supabase
+      .from('unit_release_requests')
+      .update({
+        status: nextStatus,
+        decided_by: profile.id,
+        decided_at: now,
+        decision_notes: decisionNotes ?? null,
+        new_lead_id: targetLeadId ?? requestRow.new_lead_id ?? null,
+        updated_at: now
+      })
+      .eq('id', requestId)
+      .eq('status', 'requested')
+      .select(requestSelect)
+      .single()
+
+    if (updateError || !updatedRequest) {
+      throw new Error('Failed to update release request')
+    }
+
+    const requesterName = (pendingRequest as any).requested_by_user?.name
+
+    // 3. Perform side effects
+    if (action === 'approve') {
+      const parsedReason = this.parseReleaseReason(requestRow.reason)
+      if (parsedReason.type === 'extension') {
+        // Extend the hold: update plot status and hold_valid_till
+        const { error: plotError } = await supabase
+          .from('plots')
+          .update({
+            hold_valid_till: new Date(parsedReason.date!).toISOString(),
+            status: 'strong_hold',
+            updated_at: now
+          })
+          .eq('id', requestRow.plot_id)
+
+        if (plotError) {
+          console.error('Error extending unit hold:', plotError)
+        }
+      } else {
+        // Release unit for lead
+        await this.releaseUnitForLeadOnServer(requestRow.plot_id, requestRow.lead_id, profile, requesterName)
+      }
+    } else if (action === 'reject') {
+      // If rejecting an extension, automatically release the unit
+      const parsedReason = this.parseReleaseReason(requestRow.reason)
+      if (parsedReason.type === 'extension') {
+        await this.releaseUnitForLeadOnServer(requestRow.plot_id, requestRow.lead_id, profile, requesterName)
+      }
+    }
+
+    return this.mapRequest(
+      updatedRequest as UnitReleaseRequestRow,
+      updatedRequest as Partial<UnitReleaseRequestWithRelations>
+    )
+  }
+
+  /**
+   * Server-side unit release — handles plot, lead plot_ids, deal stage, and quotation updates.
+   * Mirrors the client-side releaseUnitForLead logic.
+   */
+  private static async releaseUnitForLeadOnServer(
+    plotId: string,
+    leadId: string,
+    profile: { id: string; role: string; organizationId?: string },
+    requesterName?: string
+  ): Promise<void> {
+    // Release the unit from hold
+    await ProjectsService.releaseUnitFromHold(plotId, profile.id, requesterName)
+
+    const { data: lead, error: leadError } = await supabase
+      .from('leads')
+      .select('plot_id, primary_plot_id, plot_ids, deal_stage, full_name, organization_id')
+      .eq('id', leadId)
+      .single()
+
+    if (leadError || !lead) return
+
+    const existingIds = Array.isArray(lead.plot_ids) ? [...lead.plot_ids] : []
+    const nextIds = existingIds.filter(id => id !== plotId)
+
+    const finalPlotId = lead.plot_id === plotId ? (nextIds[0] ?? null) : lead.plot_id
+    const finalPrimaryPlotId = lead.primary_plot_id === plotId ? (nextIds[0] ?? null) : lead.primary_plot_id
+
+    const allUnitsReleased =
+      nextIds.length === 0 && !finalPlotId && !finalPrimaryPlotId
+
+    const isNegotiationStage = lead.deal_stage === 'Negotiation'
+    const isQuotationStage = lead.deal_stage === 'Quotation'
+
+    // Determine if deal stage should revert
+    let newStage: string | undefined
+    if (allUnitsReleased && (isNegotiationStage || isQuotationStage)) {
+      newStage = 'Site Visit'
+    }
+
+    // Update quotation if in Quotation stage
+    let updatedDealValue: number | null | undefined
+    if (isQuotationStage) {
+      try {
+        const quotations = await CrmQuotationService.getLeadQuotations(leadId, profile.id, profile.role, profile.organizationId)
+        const latestQuotation = quotations.length > 0 ? quotations[0] : null
+        if (latestQuotation) {
+          const updatedQuotation = await CrmQuotationService.removeQuotationItem(
+            latestQuotation.id as string,
+            plotId,
+            profile.id,
+            profile.role,
+            profile.organizationId
+          )
+          const items = (updatedQuotation.items as Record<string, unknown>[]) || []
+          updatedDealValue = items.length > 0 ? (updatedQuotation.total_amount as number ?? null) : null
+        }
+      } catch (quotationError) {
+        console.error('Error updating quotation when unit released:', quotationError)
+      }
+    }
+
+    const updatePayload: any = { plot_ids: nextIds.length > 0 ? nextIds : undefined }
+
+    if (lead.plot_id === plotId) updatePayload.plot_id = nextIds[0] ?? null
+    if (lead.primary_plot_id === plotId) updatePayload.primary_plot_id = nextIds[0] ?? null
+
+    if (newStage) {
+      updatePayload.deal_stage = newStage
+      if (isQuotationStage) updatePayload.deal_value = null
+    } else if (updatedDealValue !== undefined) {
+      updatePayload.deal_value = updatedDealValue
+    }
+
+    if (Object.keys(updatePayload).length > 0) {
+      await supabase.from('leads').update(updatePayload).eq('id', leadId)
+    }
+  }
+
+  static async getUnitWithProjectInfo(plotId: string): Promise<{
+    project_id: string | null
+    project_name: string | null
+    plot_number: string | null
+    status: string | null
+    hold_by: string | null
+    hold_valid_till: string | null
+  }> {
+    const { data, error } = await supabase
+      .from('plots')
+      .select(`
+        plot_number,
+        status,
+        hold_by,
+        hold_valid_till,
+        project_id,
+        projects (
+          name
+        )
+      `)
+      .eq('id', plotId)
+      .single()
+
+    if (error || !data) {
+      throw new Error('Failed to fetch unit information')
+    }
+
+    return {
+      project_id: data.project_id,
+      project_name: (data as any).projects?.name ?? null,
+      plot_number: data.plot_number,
+      status: data.status,
+      hold_by: data.hold_by,
+      hold_valid_till: data.hold_valid_till
+    }
+  }
+
+  
+
 }

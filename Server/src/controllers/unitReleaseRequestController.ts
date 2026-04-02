@@ -84,4 +84,107 @@ export class UnitReleaseRequestController {
       return res.status(500).json({ success: false, error: message })
     }
   }
+
+  static async getAgentReleaseRequests(req: CustomRequest, res: Response) {
+    try {
+      const { agentId } = req.params
+
+      if (!agentId) {
+        return res.status(400).json({ success: false, error: 'Agent ID is required' })
+      }
+
+      const result = await UnitReleaseRequestService.getAgentReleaseRequests(agentId)
+      return res.status(200).json({ success: true, data: result })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      return res.status(500).json({ success: false, error: message })
+    }
+  }
+
+  static async getPendingRequestsByLead(req: CustomRequest, res: Response) {
+    try {
+      const { leadId } = req.params
+
+      if (!leadId) {
+        return res.status(400).json({ success: false, error: 'Lead ID is required' })
+      }
+
+      const result = await UnitReleaseRequestService.getPendingRequestsByLead(leadId)
+      return res.status(200).json({ success: true, data: result })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      return res.status(500).json({ success: false, error: message })
+    }
+  }
+
+  static async cancelPendingRequestsForLead(req: CustomRequest, res: Response) {
+    try {
+      const { leadId } = req.params
+      const { reason } = req.body
+      const cancelledBy = req.body.cancelledBy || req.userId || ''
+
+      if (!leadId) {
+        return res.status(400).json({ success: false, error: 'Lead ID is required' })
+      }
+
+      if (!reason) {
+        return res.status(400).json({ success: false, error: 'Cancellation reason is required' })
+      }
+
+      const result = await UnitReleaseRequestService.cancelPendingRequestsForLead(leadId, reason, cancelledBy)
+      return res.status(200).json({ success: true, data: result })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      return res.status(400).json({ success: false, error: message })
+    }
+  }
+
+  static async decideReleaseRequest(req: CustomRequest, res: Response) {
+    try {
+      const { requestId, action, decisionNotes, targetLeadId } = req.body
+
+      if (!requestId || !action) {
+        return res.status(400).json({ success: false, error: 'Request ID and action are required' })
+      }
+
+      if (action !== 'approve' && action !== 'reject') {
+        return res.status(400).json({ success: false, error: 'Action must be "approve" or "reject"' })
+      }
+
+      const profile = {
+        id: req.userId || '',
+        name: (req as any).user?.name || '',
+        role: (req as any).user?.role || '',
+        organizationId: req.organizationId || undefined
+      }
+
+      const result = await UnitReleaseRequestService.decideReleaseRequest(
+        requestId,
+        action,
+        decisionNotes,
+        targetLeadId
+      )
+
+      return res.status(200).json({ success: true, data: result })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      return res.status(400).json({ success: false, error: message })
+    }
+  }
+
+  static async getUnitWithProjectInfo(req: CustomRequest, res: Response) {
+    try {
+      const { plotId } = req.params
+
+      if (!plotId) {
+        return res.status(400).json({ success: false, error: 'Plot ID is required' })
+      }
+
+      const result = await UnitReleaseRequestService.getUnitWithProjectInfo(plotId)
+      return res.status(200).json({ success: true, data: result })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      return res.status(500).json({ success: false, error: message })
+    }
+  }
 }

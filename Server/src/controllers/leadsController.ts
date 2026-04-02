@@ -21,7 +21,7 @@ export class LeadsController {
 
       const result = await LeadsService.getLeads(organizationId, userRole || '', userId || '', req.query as unknown as LeadQueryParams);
       return res.status(200).json({ success: true, ...result });
-    } catch (error: unknown) {
+    } catch (error: unknown) {  
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(500).json({ success: false, error: message });
     }
