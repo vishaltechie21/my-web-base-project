@@ -29,6 +29,7 @@ router.get('/assignment/has-rules', LeadsController.hasAssignmentRules);
 
 router.post('/:id/convert-to-sale', LeadsController.convertToSale);
 router.get('/:id/plots', LeadsController.getLeadPlots);
+router.put('/:id/release-hold', LeadsController.releaseLeadHold);
 
 // Standard CRUD
 router.get('/', LeadsController.getLeads);

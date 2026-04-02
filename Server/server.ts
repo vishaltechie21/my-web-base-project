@@ -39,7 +39,7 @@ import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
 import path from 'path';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
-import userRoutes from './src/routes/users.js';
+import allUserRoutes from './src/routes/users.js';
 import sessionContextRoutes from './src/routes/sessionContext.js';
 import payrollRoutes from './src/routes/payroll.js';
 import biometricRoutes from './src/routes/biometric.js';
@@ -76,7 +76,9 @@ import hrmsDocumentRoutes from './src/routes/hrmsDocument.js';
 import employeeTimelineRoutes from './src/routes/employeeTimeline.js';
 import noticeRoutes from './src/routes/notice.js';
 import hrmsTaskRoutes from './src/routes/hrmsTask.js';
-
+import singularUserRoutes from './src/routes/user.js';
+import plotRoutes from './src/routes/plots.js';
+import callLogRoutes from './src/routes/callLogs.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -358,7 +360,8 @@ app.use('/api/meta-forms', metaFormsRoutes);
 app.use('/api/integrations/meta', metaOAuthRoutes); // Meta OAuth callback route
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
-app.use('/api/users', userRoutes);
+app.use('/api/users', allUserRoutes);
+app.use('/api/users', singularUserRoutes);
 app.use('/api/session-context', sessionContextRoutes);
 app.use('/api/hr', hrRoutes);
 app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
@@ -397,6 +400,7 @@ app.use('/', hrmsDocumentRoutes);
 app.use('/', employeeTimelineRoutes);
 app.use('/', noticeRoutes);
 app.use('/', hrmsTaskRoutes);
+app.use('/api/call-logs', callLogRoutes);
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token

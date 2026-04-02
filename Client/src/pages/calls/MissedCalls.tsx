@@ -16,6 +16,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { API_BASE_URL, getAuthHeaders } from '../../api';
 
 interface CallLog {
   id: string;
@@ -322,16 +323,29 @@ export default function MissedCalls() {
         .eq('organization_id', organizationId)
         .eq('call_status', 'missed');
 
-      const [allRes, tataRes, cdRes] = await Promise.all([
-        baseQuery,
-        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('call_status', 'missed').eq('calling_platform', 'tata_tele'),
-        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('call_status', 'missed').eq('calling_platform', 'callerdesk')
+      const fetchStats = async (platform?: 'tata_tele' | 'callerdesk') => {
+        let url = `${API_BASE_URL}/api/call-logs/stats?organizationId=${organizationId}&callStatus=missed`;
+        if (platform) {
+          url += `&callingPlatform=${platform}`;
+        }
+        const response = await fetch(url, {
+          headers: getAuthHeaders()
+        });
+        if (!response.ok) throw new Error(`Failed to fetch stats for ${platform || 'all'}`);
+        const data = await response.json();
+        return data.count || 0;
+      };
+
+      const [allCount, tataCount, cdCount] = await Promise.all([
+        fetchStats(),
+        fetchStats('tata_tele'),
+        fetchStats('callerdesk')
       ]);
 
       setPlatformStats({
-        all: allRes.count || 0,
-        tata_tele: tataRes.count || 0,
-        callerdesk: cdRes.count || 0
+        all: allCount,
+        tata_tele: tataCount,
+        callerdesk: cdCount
       });
     } catch (err) {
       console.error('Error loading platform stats:', err);

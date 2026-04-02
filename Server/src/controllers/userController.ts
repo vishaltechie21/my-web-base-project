@@ -813,6 +813,31 @@ export class UserController {
     }
   }
 
+  static async updateCallerdeskMemberId(req: Request, res: Response): Promise<void> {
+    const { memberId } = req.body;
+    const userId = (req as any).user.id;
+  
+    if (!userId || !memberId) {
+      res.status(400).json({ error: 'User ID and Member ID are required' });
+      return;
+    }
+  
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ callerdesk_member_id: Number(memberId) })
+        .eq('id', userId);
+  
+      if (error) {
+        throw error;
+      }
+  
+      res.status(200).json({ message: 'CallerDesk Member ID updated successfully' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+
   static async listAgents(req: Request, res: Response): Promise<void> {
     try {
       const creatorId = (req as { userId?: string }).userId || null;

@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL, getAuthHeaders } from '../api';
 
 export interface LeadSourceStats {
   source: string;
@@ -25,17 +25,8 @@ export class LeadSourceStatsService {
       if (organizationId) url.searchParams.append('organizationId', organizationId);
       if (agentId) url.searchParams.append('agentId', agentId);
 
-      const authData = localStorage.getItem('supabase.auth.token');
-      let token = '';
-      if (authData) {
-        const parsed = JSON.parse(authData);
-        token = parsed.currentSession?.access_token || '';
-      }
-
       const response = await fetch(url.toString(), {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+        headers: getAuthHeaders()
       });
 
       if (!response.ok) {

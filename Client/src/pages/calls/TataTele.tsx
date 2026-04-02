@@ -19,6 +19,7 @@ import {
 } from '../../utils/zohoFilters';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
+import { API_BASE_URL, getAuthHeaders } from '../../api';
 
 interface CallLog {
     id: string;
@@ -383,16 +384,25 @@ export default function TataTelePage() {
             const organizationId = user?.organization_id || user?.id;
             if (!organizationId) return;
 
-            const [allRes, completedRes, missedRes] = await Promise.all([
-                supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('calling_platform', 'tata_tele'),
-                supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('calling_platform', 'tata_tele').in('call_status', ['completed', 'answered']),
-                supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('calling_platform', 'tata_tele').eq('call_status', 'missed')
+            const fetchStats = async (status: string) => {
+              const response = await fetch(`${API_BASE_URL}/api/call-logs/stats?organizationId=${organizationId}&callingPlatform=tata_tele&callStatus=${status}`, {
+                headers: getAuthHeaders()
+              });
+              if (!response.ok) throw new Error(`Failed to fetch ${status} stats`);
+              const data = await response.json();
+              return data.count || 0;
+            };
+
+            const [allCount, completedCount, missedCount] = await Promise.all([
+              fetchStats('completed,answered,missed'),
+              fetchStats('completed,answered'),
+              fetchStats('missed')
             ]);
 
             setStatusStats({
-                all: allRes.count || 0,
-                completed: completedRes.count || 0,
-                missed: missedRes.count || 0
+                all: allCount,
+                completed: completedCount,
+                missed: missedCount
             });
         } catch (err) {
             console.error('Error loading status stats:', err);

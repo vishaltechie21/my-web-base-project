@@ -146,7 +146,7 @@ export default function LeadUnitHoldCard({
     return null
   }
 
-  const canRequestRelease = profile?.role === 'agent' && lead.assigned_to === profile?.id
+  const canRequestRelease = (profile?.role === 'agent' && lead.assigned_to === profile?.id) || profile?.role === 'organization' || profile?.role === 'administrator';
 
   const checkIsHolder = (unit: LeadUnitSummary, userName: string | undefined, currentLeadId: string | undefined): boolean => {
     const holdBy = unit.holdBy

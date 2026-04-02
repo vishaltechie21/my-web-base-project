@@ -10,6 +10,7 @@ import type { AICallInitiateResponse } from '../lib/ai-calling-api';
 import type { InitiateCallResponse as CallerDeskInitiateResponse } from '../lib/callerdesk-api';
 import Swal from 'sweetalert2';
 import { CallContext, type CallStatus, type ActiveCall } from './CallContextDef';
+import { API_BASE_URL, getAuthHeaders } from '../api';
 
 export function CallProvider({ children }: { children: ReactNode }) {
     const { data: user } = useProfile();
@@ -306,7 +307,18 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     const matched = members.find(m => m.agent_phone && normalizeForCallerDesk(m.agent_phone) === normalizedUserPhone);
                     if (matched) {
                         memberId = matched.agent_id;
-                        await supabase.from('users').update({ callerdesk_member_id: Number(memberId) || null }).eq('id', user.id);
+                                try {
+          const response = await fetch(`${API_BASE_URL}/api/users/callerdesk-member-id`, {
+            method: 'PUT',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ memberId: matched.agent_id })
+          });
+          if (!response.ok) {
+            console.error('Failed to update CallerDesk Member ID on the server');
+          }
+        } catch (apiError) {
+          console.error('API error updating CallerDesk Member ID:', apiError);
+        }
                     } else {
                         throw new Error('CallerDesk member not found for your phone number');
                     }

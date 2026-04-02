@@ -526,7 +526,16 @@ class UnitReleaseRequestService {
     }
 
     if (Object.keys(updatePayload).length > 0) {
-      await supabase.from('leads').update(updatePayload).eq('id', leadId)
+      const response = await fetch(`${API_BASE_URL}/api/leads/${leadId}/release-hold`, {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ updatePayload })
+      });
+
+      if (!response.ok) {
+        const errorResult = await response.json();
+        throw new Error(errorResult.error || 'Failed to release lead hold');
+      }
 
       // Create timeline event for automatic stage reversion
       if (allUnitsReleased && newStage) {
