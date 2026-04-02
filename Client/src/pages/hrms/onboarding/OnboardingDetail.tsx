@@ -440,7 +440,7 @@ export default function OnboardingDetail() {
           </div>
           {onboarding.user?.role === 'other' && onboarding.user?.profile_type && (
             <div>
-              <p className="text-sm text-neutral-600">Profile Type</p>
+              <p className="text-sm text-neutral-600">Designation</p>
               <p className="font-medium text-neutral-900">{onboarding.user.profile_type}</p>
             </div>
           )}

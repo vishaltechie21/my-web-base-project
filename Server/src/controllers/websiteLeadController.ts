@@ -510,6 +510,19 @@ export class WebsiteLeadController {
       if (data && data.organization_id) {
         try {
           const leadName = data.full_name || `${data.first_name || ''} ${data.last_name || ''}`.trim() || 'Unknown Lead';
+
+          // Notify organization about the new lead
+          await notifyNewLeadToOrganization({
+            leadId: data.id,
+            leadName: leadName,
+            leadSource: data.lead_source || 'Website',
+            organizationId: data.organization_id,
+            organizationName: 'Your Organization', // We don't have the name here easily, but the ID is what matters for the room
+            leadEmail: data.email,
+            leadPhone: data.phone,
+            leadCompany: data.company
+          });
+
           const timelineEventData = {
             lead_id: data.id,
             event_type: 'assignment' as const,

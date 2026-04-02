@@ -58,6 +58,8 @@ export interface UnitDetail {
     project_name: string
     block_name: string | null
     last_action_date?: string
+    sold_date?: string | null
+    registry_date?: string | null
 }
 
 interface RecentAction {
@@ -395,6 +397,8 @@ export class InventoryDashboardBackendService {
             project_id: string
             status: string
             updated_at: string
+            sold_date: string | null
+            registry_date: string | null
             projects: { id: string; name: string; organization_id: string } | { id: string; name: string; organization_id: string }[]
             blocks: { name: string } | { name: string }[] | null
         }
@@ -413,6 +417,8 @@ export class InventoryDashboardBackendService {
                     project_id,
                     status,
                     updated_at,
+                    sold_date,
+                    registry_date,
                     projects!inner (id, name, organization_id),
                     blocks (name)
                 `)
@@ -452,7 +458,9 @@ export class InventoryDashboardBackendService {
             project_id: (Array.isArray(plot.projects) ? plot.projects[0]?.id : plot.projects?.id) || '',
             project_name: (Array.isArray(plot.projects) ? plot.projects[0]?.name : plot.projects?.name) || '',
             block_name: (Array.isArray(plot.blocks) ? plot.blocks[0]?.name : plot.blocks?.name) || null,
-            last_action_date: this._tempEventDates?.get(plot.id) || plot.updated_at
+            last_action_date: this._tempEventDates?.get(plot.id) || plot.updated_at,
+            sold_date: plot.sold_date,
+            registry_date: plot.registry_date
         }))
     }
 

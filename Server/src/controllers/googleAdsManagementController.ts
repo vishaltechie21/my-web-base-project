@@ -2,6 +2,10 @@ import { Request, Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
 import { supabase } from '../config/database.js';
 import { GoogleAdsAPI } from '../services/googleAdsService.js';
+import { LeadTransformer } from '../utils/leadUtils.js';
+import { notifyNewLeadToOrganization } from '../services/notificationService.js';
+import { GoogleAdsLead } from '../types/googleAds.js';
+
 
 type Json =
   | string
@@ -393,7 +397,12 @@ export class GoogleAdsManagementController {
         const conversions = await GoogleAdsAPI.getConversionActionsWithMetrics(accessToken, customerId);
         await GoogleAdsManagementController.saveConversions(adAccountId, conversions);
 
-        const totalRecords = campaigns.length + adGroups.length + keywords.length + ads.length + conversions.length;
+        // Sync leads
+        console.log('🔄 Backend: Syncing leads for account:', adAccountId);
+        const leads = await GoogleAdsAPI.getLeads(accessToken, customerId);
+        const leadsSynced = await GoogleAdsManagementController.saveLeads(adAccount.user_id, leads);
+
+        const totalRecords = campaigns.length + adGroups.length + keywords.length + ads.length + conversions.length + leadsSynced;
 
         // Update sync history
         if (syncRecord) {
@@ -900,5 +909,74 @@ export class GoogleAdsManagementController {
           onConflict: 'ad_account_id,conversion_action_id'
         });
     }
+  }
+
+  // Save leads to database
+  static async saveLeads(userId: string, leads: GoogleAdsLead[]): Promise<number> {
+    if (!leads || leads.length === 0) return 0;
+
+    let syncedCount = 0;
+
+    // Get organization ID for the user
+    const { data: userData } = await supabase
+      .from('users')
+      .select('organization_id, id, role')
+      .eq('id', userId)
+      .single();
+
+    const organizationId = userData?.role === 'organization' ? userData.id : userData?.organization_id;
+
+    if (!organizationId) {
+      console.error('❌ Backend: Could not find organization ID for user:', userId);
+      return 0;
+    }
+
+    for (const leadData of leads) {
+      try {
+        // Transform Google Ads lead to CRM lead
+        const transformedLead = LeadTransformer.transformGoogleAdsLead(leadData);
+        transformedLead.organization_id = organizationId;
+
+        // Check if lead already exists based on ad_lead_id
+        if (transformedLead.ad_lead_id) {
+          const { data: existingLead } = await supabase
+            .from('leads')
+            .select('id')
+            .eq('ad_lead_id', transformedLead.ad_lead_id)
+            .eq('organization_id', organizationId)
+            .maybeSingle();
+
+          if (!existingLead) {
+            // Insert new lead
+            const { data: newLead, error: insertError } = await supabase
+              .from('leads')
+              .insert(transformedLead)
+              .select()
+              .single();
+
+            if (insertError) {
+              console.error('❌ Backend: Error inserting lead:', insertError);
+              continue;
+            }
+
+            syncedCount++;
+
+            // Notify organization stakeholders
+            await notifyNewLeadToOrganization({
+              leadId: newLead.id,
+              leadName: newLead.full_name || `${newLead.first_name} ${newLead.last_name}`,
+              leadSource: newLead.lead_source || 'Google Ads',
+              organizationId: organizationId,
+              leadEmail: newLead.email,
+              leadPhone: newLead.phone
+            });
+          }
+        }
+      } catch (error) {
+        console.error('❌ Backend: Error processing lead during sync:', error);
+      }
+    }
+
+    return syncedCount;
   }
 }

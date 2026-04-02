@@ -134,17 +134,31 @@ export class UserController {
         return;
       }
 
-      // Check if email already exists
+      // Check if email already exists in users or clients
       const { data: existingUser } = await supabase
         .from('users')
-        .select('id, email')
+        .select('id')
         .eq('email', email)
-        .single();
+        .maybeSingle();
 
       if (existingUser) {
         res.status(409).json({
           success: false,
-          error: 'Email already exists'
+          error: 'Email already exists in users'
+        });
+        return;
+      }
+
+      const { data: existingClient } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingClient) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in clients'
         });
         return;
       }
@@ -375,17 +389,31 @@ export class UserController {
         return;
       }
 
-      // Check if email already exists
+      // Check if email already exists in users or clients
       const { data: existingUser } = await supabase
         .from('users')
-        .select('id, email')
+        .select('id')
         .eq('email', email)
-        .single();
+        .maybeSingle();
 
       if (existingUser) {
         res.status(409).json({
           success: false,
-          error: 'Email already exists'
+          error: 'Email already exists in users'
+        });
+        return;
+      }
+
+      const { data: existingClient } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingClient) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in clients'
         });
         return;
       }
@@ -417,7 +445,20 @@ export class UserController {
       if (existingAgents && existingAgents.length > 0) {
         res.status(409).json({
           success: false,
-          error: 'One or more agent email addresses already exist'
+          error: 'One or more agent email addresses already exist in users'
+        });
+        return;
+      }
+
+      const { data: existingClientAgents } = await supabase
+        .from('clients')
+        .select('email')
+        .in('email', agentEmails);
+
+      if (existingClientAgents && existingClientAgents.length > 0) {
+        res.status(409).json({
+          success: false,
+          error: 'One or more agent email addresses already exist in clients'
         });
         return;
       }
@@ -720,7 +761,7 @@ export class UserController {
         return;
       }
 
-      // Check if email already exists
+      // Check if email already exists in users or clients
       const { data: existingUser } = await supabase
         .from('users')
         .select('id, email')
@@ -730,7 +771,21 @@ export class UserController {
       if (existingUser) {
         res.status(409).json({
           success: false,
-          error: 'Email already exists'
+          error: 'Email already exists in users'
+        });
+        return;
+      }
+
+      const { data: existingClient } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingClient) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in clients'
         });
         return;
       }
@@ -1164,6 +1219,57 @@ export class UserController {
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Check if email is available (not in users or clients)
+   */
+  static async checkEmailAvailability(req: Request, res: Response): Promise<void> {
+    try {
+      const { email } = req.query;
+
+      if (!email || typeof email !== 'string') {
+        res.status(400).json({ success: false, error: 'Email is required' });
+        return;
+      }
+
+      // Check users
+      const { data: userData } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+
+      if (userData) {
+        res.status(200).json({ 
+          success: true, 
+          available: false, 
+          reason: 'Email already exists in users' 
+        });
+        return;
+      }
+
+      // Check clients
+      const { data: clientData } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+
+      if (clientData) {
+        res.status(200).json({ 
+          success: true, 
+          available: false, 
+          reason: 'Email already exists in clients' 
+        });
+        return;
+      }
+
+      res.status(200).json({ success: true, available: true });
+    } catch (error) {
+      console.error('Error checking email availability:', error);
+      res.status(500).json({ success: false, error: 'Internal server error' });
     }
   }
 }

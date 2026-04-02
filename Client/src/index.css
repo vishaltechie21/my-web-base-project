@@ -588,7 +588,8 @@
     background-color: var(--color-background);
   }
 
-  .bg-theme-secondary {
+  .bg-theme-secondary,
+  .bg-background-secondary {
     background-color: var(--color-background-secondary);
   }
 

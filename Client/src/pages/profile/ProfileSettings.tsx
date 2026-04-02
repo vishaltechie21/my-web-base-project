@@ -18,7 +18,7 @@ export default function ProfileSettings() {
   const [profileImage, setProfileImage] = useState<string | null>(null)
   const [profileImageError, setProfileImageError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
-  const [emailError, setEmailError] = useState<string | null>(null)
+  const [emailError] = useState<string | null>(null)
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null)
   const [initialProfileData, setInitialProfileData] = useState<{
@@ -281,7 +281,6 @@ export default function ProfileSettings() {
         .from('users')
         .update({
           name: formData.name,
-          email: formData.email,
           phone: formData.phone || null,
           profile_image: finalImageUrl,
           updated_at: new Date().toISOString()
@@ -297,7 +296,7 @@ export default function ProfileSettings() {
       if (savedSession) {
         const parsed = JSON.parse(savedSession)
         parsed.name = formData.name
-        parsed.email = formData.email
+        parsed.email = profile.email
         parsed.phone = formData.phone
         parsed.profile_image = profileImage
         localStorage.setItem('user_session', JSON.stringify(parsed))
@@ -836,21 +835,13 @@ export default function ProfileSettings() {
                           type="email"
                           id="email"
                           value={formData.email}
-                          onChange={(e) => {
-                            const value = e.target.value
-                            setFormData({ ...formData, email: value })
-                            const error = validateInputLength(value, 'email')
-                            setEmailError(error)
-                          }}
                           maxLength={MAX_EMAIL_LENGTH}
                           className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
                             emailError
                               ? 'border-error focus:ring-error'
                               : 'border-neutral-300'
-                          } ${
-                            isAdministrator ? 'bg-white text-neutral-900' : 'bg-neutral-50 text-neutral-500'
-                          }`}
-                          disabled={!isAdministrator}
+                          } bg-neutral-50 text-neutral-500`}
+                          disabled
                         />
                         {emailError && (
                           <p className="mt-1 text-xs text-error" role="alert">
@@ -858,9 +849,7 @@ export default function ProfileSettings() {
                           </p>
                         )}
                         <p className="text-xs text-neutral-500 mt-1">
-                          {isAdministrator
-                            ? 'Updating this email changes the username you use to sign in.'
-                            : 'Contact your Administrator to request an email change.'}
+                          Email editing is disabled from profile settings.
                         </p>
                       </div>
 

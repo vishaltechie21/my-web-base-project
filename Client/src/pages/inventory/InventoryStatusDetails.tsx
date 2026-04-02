@@ -112,6 +112,15 @@ export default function InventoryStatusDetails() {
                                     <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Project</th>
                                     <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Block</th>
                                     <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Status</th>
+                                    {status !== 'availableUnits' && (
+                                        <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">
+                                            {status === 'bookedUnits' ? 'Booked Date' : 
+                                             status === 'soldUnits' ? 'Registry Date' : 
+                                             status === 'strongHoldUnits' ? 'Strong Hold Date' : 
+                                             status === 'holdUnits' ? 'Hold Date' :
+                                             'Status Date'}
+                                        </th>
+                                    )}
                                     <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Last Action</th>
                                 </tr>
                             </thead>
@@ -135,6 +144,14 @@ export default function InventoryStatusDetails() {
                                                 {formatStatus(unit.status).toUpperCase()}
                                             </span>
                                         </td>
+                                        {status !== 'availableUnits' && (
+                                            <td className="px-6 py-4 text-neutral-600 text-sm">
+                                                {unit.status === 'sold' ? (unit.sold_date ? new Date(unit.sold_date).toLocaleDateString() : 'N/A') :
+                                                 unit.status === 'registry' ? (unit.registry_date ? new Date(unit.registry_date).toLocaleDateString() : 'N/A') :
+                                                 unit.status === 'hold' || unit.status === 'strong_hold' ? (unit.last_action_date ? new Date(unit.last_action_date).toLocaleDateString() : 'N/A') :
+                                                 'N/A'}
+                                            </td>
+                                        )}
                                         <td className="px-6 py-4 text-neutral-500 text-sm">
                                             {unit.last_action_date ? new Date(unit.last_action_date).toLocaleDateString() : 'N/A'}
                                         </td>
@@ -142,7 +159,7 @@ export default function InventoryStatusDetails() {
                                 ))}
                                 {units.length === 0 && (
                                     <tr>
-                                        <td colSpan={5} className="px-6 py-12 text-center text-neutral-500 italic">
+                                        <td colSpan={status === 'availableUnits' ? 5 : 6} className="px-6 py-12 text-center text-neutral-500 italic">
                                             No units found for this status.
                                         </td>
                                     </tr>

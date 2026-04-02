@@ -139,6 +139,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [inventoryOpen, setInventoryOpen] = useState(false)
   const [orgOpen, setOrgOpen] = useState(false)
   const [independentOpen, setIndependentOpen] = useState(false)
+  const [subscriptionsOpen, setSubscriptionsOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
   // Auto-expand sections based on current route
   useEffect(() => {
     const pathname = location.pathname
@@ -173,6 +175,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         setInventoryOpen(false)
         setOrgOpen(false)
         setIndependentOpen(false)
+        setSubscriptionsOpen(false)
+        setToolsOpen(false)
       }
     }
 
@@ -264,7 +268,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   }
 
   // Define SectionKey type
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent';
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent' | 'subscriptions' | 'tools';
 
   // Function to toggle dropdowns for collapsed sidebar (moved inside component)
   const handleDropdownToggle = (section: SectionKey) => {
@@ -291,6 +295,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setInventoryOpen(section === 'inventory' ? !inventoryOpen : false);
     setOrgOpen(section === 'org' ? !orgOpen : false);
     setIndependentOpen(section === 'independent' ? !independentOpen : false);
+    setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false);
+    setToolsOpen(section === 'tools' ? !toolsOpen : false);
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -322,6 +328,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setInventoryOpen(section === 'inventory' ? !inventoryOpen : false)
     setOrgOpen(section === 'org' ? !orgOpen : false)
     setIndependentOpen(section === 'independent' ? !independentOpen : false)
+    setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false)
+    setToolsOpen(section === 'tools' ? !toolsOpen : false)
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -354,6 +362,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       setInventoryOpen(false);
       setOrgOpen(false);
       setIndependentOpen(false);
+      setSubscriptionsOpen(false);
+      setToolsOpen(false);
     }
   };
 
@@ -541,6 +551,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} {...guardProps} />
               <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
 
@@ -549,6 +560,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               <div className="p-3 space-y-2">
                 <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={() => { setTasksOpen(false); handleOpenActivities(); }} collapsed={false} {...guardProps} />
                 <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={() => { setTasksOpen(false); handleOpenClosedActivities(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={() => { setTasksOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
               </div>
             </div>
           )}
@@ -763,9 +775,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 )}
                 {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                   <NavItem
-                    to={getRoleBasedRoute('/projects', profile?.role)}
+                    to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                     icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                    label="Projects"
+                    label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
                     onClick={onNavigate}
                     collapsed={collapsed}
                     {...guardProps}
@@ -807,9 +819,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   )}
                   {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                     <NavItem
-                      to={getRoleBasedRoute('/projects', profile?.role)}
+                      to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                       icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                      label="Projects"
+                      label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
                       onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
                       collapsed={false}
                       {...guardProps}
@@ -932,8 +944,77 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         )
       }
 
-      
-      
+      {/* Subscription Management Section */}
+      {/* {profile?.role === 'organization' && (
+        <div className="relative" onMouseEnter={() => handleMouseEnter('subscriptions')} onMouseLeave={handleMouseLeave}>
+          <SectionHeader
+            title="Subscriptions"
+            icon={<i className="fas fa-credit-card"></i>}
+            isOpen={subscriptionsOpen}
+            onClick={() => handleDropdownToggle('subscriptions')}
+            collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
+          />
+          {!collapsed && subscriptionsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul" aria-hidden></i>} label="Plan Management" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder" aria-hidden></i>} label="Sellers & Subs" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+            </div>
+          )}
+
+          {collapsed && subscriptionsOpen && (
+            <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+              <div className="p-3 space-y-2">
+                <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul" aria-hidden></i>} label="Plan Management" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder" aria-hidden></i>} label="Sellers & Subs" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+              </div>
+            </div>
+          )}
+        </div>
+      )} */}
+
+      {/* System Tools Section */}
+      {/* {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+        <div className="relative" onMouseEnter={() => handleMouseEnter('tools')} onMouseLeave={handleMouseLeave}>
+          <SectionHeader
+            title="System Tools"
+            icon={<i className="fas fa-tools"></i>}
+            isOpen={toolsOpen}
+            onClick={() => handleDropdownToggle('tools')}
+            collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
+          />
+          {!collapsed && toolsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/tools/notification" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+            </div>
+          )}
+
+          {collapsed && toolsOpen && (
+            <div className="absolute left-full top-0 ml-3 w-48 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+              <div className="p-3 space-y-2">
+                <NavItem to="/tools/notification" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+              </div>
+            </div>
+          )}
+        </div>
+      )} */}
+
+      {/* ERP Analytics - Always at the bottom */}
+      {/* {hasFeature('analytics') && (profile?.role === 'administrator' || profile?.role === 'organization') && (
+        <div className={`mt-auto pt-4 border-t border-neutral-200 ${collapsed ? 'flex flex-col items-center' : ''}`}>
+          <NavItem 
+            to={getRoleBasedRoute('/organization-analytics', profile?.role)} 
+            icon={<i className="fas fa-chart-line" aria-hidden></i>} 
+            label="ERP Analytics" 
+            onClick={onNavigate} 
+            collapsed={collapsed} 
+            {...guardProps} 
+          />
+        </div>
+      )} */}
     </div >
   );
 }

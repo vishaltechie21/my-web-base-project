@@ -28,6 +28,12 @@ type ManagerOption = {
   email: string
 }
 
+interface Department {
+  id: string;
+  name: string;
+  is_active: boolean;
+}
+
 export default function CreateOnboarding() {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
@@ -36,6 +42,7 @@ export default function CreateOnboarding() {
   const [error, setError] = useState<string | null>(null)
   const [hrManagers, setHrManagers] = useState<HrUser[]>([])
   const [managers, setManagers] = useState<ManagerOption[]>([])
+  const [departments, setDepartments] = useState<Department[]>([])
   const addressLimitMessage = `Address cannot exceed ${MAX_ADDRESS_LENGTH} characters`
 
   // Today in YYYY-MM-DD format for date validation and min attribute
@@ -109,6 +116,13 @@ export default function CreateOnboarding() {
             email: String(manager.email ?? '')
           }))
           setManagers(managerOptions)
+
+        // Load Departments
+        const { data: deptsData } = await supabase
+          .from('departments')
+          .select('id, name, is_active')
+          .order('name')
+        setDepartments(deptsData || [])
         } else {
           setManagers([])
         }
@@ -224,14 +238,9 @@ export default function CreateOnboarding() {
         throw new Error('Please fill all required fields')
       }
 
-      // Validate Date of Joining is not in the past
-      const joiningDate = new Date(formData.date_of_joining)
+      // Date of Joining validation removed to allow past dates
       const today = new Date(todayIsoDate)
-      joiningDate.setHours(0, 0, 0, 0)
       today.setHours(0, 0, 0, 0)
-      if (joiningDate < today) {
-        throw new Error('Date of Joining cannot be in the past')
-      }
 
       // Validate Date of Birth if provided (must be in the past)
       if (formData.date_of_birth) {
@@ -276,7 +285,7 @@ export default function CreateOnboarding() {
       }
 
       if (formData.role === 'other' && !formData.profile_type?.trim()) {
-        throw new Error('Profile Type is required when role is "Other"')
+        throw new Error('Designation is required when role is "Other"')
       }
 
       const service = new OnboardingManagementService(profile)
@@ -471,18 +480,17 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Department <span className="text-error">*</span>
             </label>
-            <input
-              type="text"
+            <select
               value={formData.department}
-              onChange={(e) => {
-                // Allow alphanumeric, spaces, hyphens, and underscores
-                const value = e.target.value.replace(/[^A-Za-z0-9\s\-_]/g, '')
-                setFormData({ ...formData, department: value })
-              }}
+              onChange={(e) => setFormData({ ...formData, department: e.target.value })}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
-            />
-            <p className="text-xs text-neutral-500 mt-1">Letters, numbers, spaces, hyphens, and underscores only</p>
+            >
+              <option value="">Select Department</option>
+              {departments.map(dept => (
+                <option key={dept.name} value={dept.name}>{dept.name}</option>
+              ))}
+            </select>
           </div>
 
           <div>
@@ -546,7 +554,7 @@ export default function CreateOnboarding() {
           {formData.role === 'other' && (
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
-                Profile Type <span className="text-error">*</span>
+                Designation <span className="text-error">*</span>
               </label>
               <input
                 type="text"
@@ -558,7 +566,7 @@ export default function CreateOnboarding() {
                   setError(null)
                 }}
                 className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                placeholder="Enter Profile Type"
+                placeholder="Enter Designation"
                 required
               />
               <p className="text-xs text-neutral-500 mt-1">
@@ -598,7 +606,6 @@ export default function CreateOnboarding() {
             <input
               type="date"
               value={formData.date_of_joining}
-              min={todayIsoDate}
               onChange={(e) => setFormData({ ...formData, date_of_joining: e.target.value })}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required

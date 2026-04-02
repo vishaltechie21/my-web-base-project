@@ -11,6 +11,8 @@ import type { Props as LegendContentProps } from 'recharts/types/component/Defau
 import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
+import TaskWidget from '../../components/TaskWidget'
+import { supabase } from '../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -384,6 +386,9 @@ export default function Dashboard() {
 
       
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
+      
+      {/* Due Tasks Widget */}
+      <TaskWidget user={profile} />
     </div>
   )
 }

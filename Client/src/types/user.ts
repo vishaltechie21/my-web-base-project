@@ -63,6 +63,7 @@ export type OrganizationPermission =
   | 'configure_payroll'
   | 'configure_biometric'
   | 'manage_hr_tasks'
+  | 'manage_departments' 
 
 export type CRMFeature =
   | 'leads'              // Lead Management Module
@@ -109,6 +110,7 @@ export interface CrmUserProfile {
   created_at: string
   updated_at: string
   employee_id?: string | null
+  salary?: number | null
 }
 
 export const AI_AGENT_TYPE = 'ai'

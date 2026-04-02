@@ -41,6 +41,7 @@ router.get('/', async (req: Request, res: Response) => {
         const { data, error } = await supabase
             .from('properties')
             .select('*')
+            .or('status.is.null,status.eq.available,status.eq.active')
             .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -62,6 +63,7 @@ router.get('/featured', async (req: Request, res: Response) => {
         const { data, error } = await supabase
             .from('properties')
             .select('*')
+            .or('status.is.null,status.eq.available,status.eq.active')
             .or('featured_expiry.is.null,featured_expiry.gt.now()')
             .order('is_featured', { ascending: false })
             .order('featured_priority', { ascending: false });
@@ -85,7 +87,7 @@ router.get('/recommended', async (req: Request, res: Response) => {
         const { data, error } = await supabase
             .from('properties')
             .select('*')
-            .eq('status', 'available')
+            .or('status.is.null,status.eq.available,status.eq.active')
             .order('created_at', { ascending: false })
             .limit(10);
 
@@ -172,6 +174,31 @@ router.patch('/:id/boost', async (req: Request, res: Response) => {
     } catch (error: unknown) {
         const err = error as Error;
         console.error('Error updating property boost:', err);
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+
+
+/**
+ * @route   DELETE /api/properties/:id
+ * @desc    Delete a property
+ * @access  Private
+ */
+router.delete('/:id', async (req: Request, res: Response) => {
+    const { id: propertyId } = req.params;
+
+    try {
+        const { error } = await supabase
+            .from('properties')
+            .delete()
+            .eq('id', propertyId);
+
+        if (error) throw error;
+        res.json({ success: true, message: 'Property deleted successfully' });
+    } catch (error: unknown) {
+        const err = error as Error;
+        console.error('Error deleting property:', err);
         res.status(500).json({ success: false, error: err.message });
     }
 });

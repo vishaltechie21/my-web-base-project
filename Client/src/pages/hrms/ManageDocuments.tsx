@@ -442,8 +442,8 @@ export default function ManageDocuments() {
     }
 
     return (
-        <div className="flex min-h-screen overflow-hidden">
-            
+        <div className="flex min-h-full">
+            {/* Filter Sidebar */}
             {showFilters && (
                 <div
                     className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -464,8 +464,10 @@ export default function ManageDocuments() {
                 </div>
             )}
 
-            
-            <div className="flex-1 overflow-y-auto">
+
+
+            {/* Main Content */}
+            <div className="flex-1">
                 <div className="mx-auto w-full max-w-7xl p-6">
                     
                     <div className="mb-8">

@@ -21,6 +21,7 @@ interface HrStats {
   presentToday: number;
   onLeave: number;
   pendingLeaveRequests: number;
+  upcomingAppraisals: number;
   activeOnboarding: number;
   activeOffboarding: number;
   birthdaysThisMonth: number;
@@ -421,6 +422,7 @@ export class HrmsDashboardService {
       presentToday,
       onLeave,
       pendingLeaveRequests,
+      upcomingAppraisals,
       activeOnboarding,
       activeOffboarding,
       birthdaysThisMonth,
@@ -428,6 +430,7 @@ export class HrmsDashboardService {
       this.countPresentToday(employeeIds),
       this.countEmployeesOnLeave(employeeIds),
       this.countPendingLeaveRequests(employeeIds),
+      this.countUpcomingAppraisals(employeeIds),
       this.countActiveOnboarding(employeeIds),
       this.countActiveOffboarding(employeeIds),
       this.countBirthdaysThisMonth(employeeIds),
@@ -438,6 +441,7 @@ export class HrmsDashboardService {
       presentToday,
       onLeave,
       pendingLeaveRequests,
+      upcomingAppraisals,
       activeOnboarding,
       activeOffboarding,
       birthdaysThisMonth,

@@ -3,6 +3,8 @@ import type { Database } from '../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { fetchAssignableUsersForLeads, updateLeadApi } from '../services/leadsServerApi'
 import { timelineService } from '../services/timelineService'
+import { notifyDealConversion } from '../utils/notifications'
+
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -161,6 +163,15 @@ export default function DealConversionModal({
         priority: 'normal',
         is_private: false
       })
+
+      // Send notifications to stakeholders
+      await notifyDealConversion({
+        leadId: lead.id,
+        leadName: leadDisplayName,
+        organizationId: lead.organization_id || '',
+        agentId: dealOwner
+      })
+
 
       // Close modal first, then show success message
       onClose()

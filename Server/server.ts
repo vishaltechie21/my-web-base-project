@@ -48,6 +48,7 @@ import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
 import performanceRoutes from './src/routes/performance.js';
 import onboardingRoutes from './src/routes/onboarding.js';
 import offboardingRoutes from './src/routes/offboarding.js';
+import appraisalRoutes from './src/routes/appraisal.js';
 import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
 import { TataTeleService } from './src/services/tataTeleService.js';
 import { aiLeadAssignmentWatcher } from './src/services/aiLeadAssignmentWatcher.js';
@@ -79,6 +80,12 @@ import hrmsTaskRoutes from './src/routes/hrmsTask.js';
 import singularUserRoutes from './src/routes/user.js';
 import plotRoutes from './src/routes/plots.js';
 import callLogRoutes from './src/routes/callLogs.js';
+import paymentRoutes from './src/routes/payments.js';
+import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
+import { NotificationSocketService } from './src/services/notificationSocketService.js';
+
+
+
 
 const app = express();
 const server = http.createServer(app);
@@ -106,6 +113,22 @@ const io = new SocketIOServer(server, {
   pingInterval: 25000,       // 25 seconds
   transports: ['websocket', 'polling'], // Fallback to polling if websocket fails
   allowEIO3: true           // Backward compatibility
+});
+
+// Configure Socket.IO rooms for targeted notifications
+io.on('connection', (socket: Socket) => {
+  const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+  
+  if (userId && typeof userId === 'string') {
+    socket.join(`user:${userId}`);
+    console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
+  }
+
+  socket.on('disconnect', () => {
+    if (userId) {
+      socket.leave(`user:${userId}`);
+    }
+  });
 });
 
 // Middleware
@@ -369,6 +392,7 @@ app.use('/api/performance', performanceRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/admin/analytics', adminAnalyticsRoutes);
+app.use('/api/appraisal', appraisalRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
@@ -389,6 +413,7 @@ app.use('/api/projects', projectsRoutes);
 app.use('/api/leaves', leavesRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
@@ -770,6 +795,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize TataTeleService with Socket.IO for real-time call events
   TataTeleService.setSocketIO(io);
   CallerDeskService.setSocketIO(io);
+  NotificationSocketService.setSocketIO(io);
 
   // Initialize SIP service for AI calling
   if (sipService.isConfigured()) {
@@ -818,6 +844,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   import('./src/services/soapBiometricService.js').then(({ SoapBiometricService }) => {
     SoapBiometricService.startScheduler();
   }).catch(err => console.error('Failed to start Biometric Service:', err));
+
+  // Initialize Subscription SaaS Jobs
+  initializeSubscriptionJobs();
 });
 
 // Initialize Facebook Services
