@@ -178,6 +178,20 @@ class UnitReleaseRequestService {
     return normalized
   }
 
+  async getRequestById(requestId: string): Promise<UnitReleaseRequestWithRelations> {
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/${requestId}`, {
+      method: 'GET',
+      headers: getAuthHeaders()
+    })
+
+    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(body.error || 'Failed to fetch release request')
+    }
+
+    return body.data
+  }
+
   async getRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/lead/${leadId}`, {
       method: 'GET',
@@ -186,7 +200,7 @@ class UnitReleaseRequestService {
 
     const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
     if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
+      throw new Error(body.error || 'Failed to fetch release requests')
     }
 
     return body.data
@@ -221,162 +235,146 @@ class UnitReleaseRequestService {
     return pendingMap
   }
 
-  private isRequestFromManagersAgent(
-    request: Partial<UnitReleaseRequestWithRelations>,
-    managerId: string
-  ): boolean {
-    const requester = request.requested_by_user
-    if (!requester) {
-      return false
-    }
-    return requester.reporting_manager_id === managerId || requester.parent_id === managerId
-  }
-
   async getManagerPendingRequests(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
-    const { data, error } = await supabase
-      .from('unit_release_requests')
-      .select(requestSelect)
-      .eq('status', 'requested')
-      .order('requested_at', { ascending: true })
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/manager/${managerId}/pending`, {
+      method: 'GET',
+      headers: getAuthHeaders()
+    })
 
-    if (error) {
-      throw new Error('Failed to load pending release requests')
+    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(await readError(res, body))
     }
 
-    const filtered = (data ?? []).filter(request =>
-      this.isRequestFromManagersAgent(
-        request as Partial<UnitReleaseRequestWithRelations>,
-        managerId
-      )
-    )
-
-    return filtered.map(request =>
-      this.mapRequest(
-        request as UnitReleaseRequestRow,
-        request as Partial<UnitReleaseRequestWithRelations>
-      )
-    )
+    return body.data
   }
 
   async getManagerRecentDecisions(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
-    const { data, error } = await supabase
-      .from('unit_release_requests')
-      .select(requestSelect)
-      .neq('status', 'requested')
-      .order('decided_at', { ascending: false })
-      .limit(20)
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/manager/${managerId}/recent-decisions`, {
+      method: 'GET',
+      headers: getAuthHeaders()
+    })
 
-    if (error) {
-      throw new Error('Failed to load release request history')
+    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(await readError(res, body))
     }
 
-    const filtered = (data ?? []).filter(request =>
-      this.isRequestFromManagersAgent(
-        request as Partial<UnitReleaseRequestWithRelations>,
-        managerId
-      )
-    )
-
-    return filtered.map(request =>
-      this.mapRequest(
-        request as UnitReleaseRequestRow,
-        request as Partial<UnitReleaseRequestWithRelations>
-      )
-    )
+    return body.data
   }
 
   async getAgentReleaseRequests(
     agentId: string
   ): Promise<UnitReleaseRequestWithRelations[]> {
-    const { data, error } = await supabase
-      .from('unit_release_requests')
-      .select(requestSelect)
-      .eq('requested_by', agentId)
-      .order('requested_at', { ascending: false })
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/agent/${agentId}`, {
+      method: 'GET',
+      headers: getAuthHeaders()
+    })
 
-    if (error) {
-      throw new Error('Failed to load your release requests')
+    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(await readError(res, body))
     }
 
-    return (data ?? []).map(request =>
-      this.mapRequest(
-        request as UnitReleaseRequestRow,
-        request as Partial<UnitReleaseRequestWithRelations>
-      )
-    )
+    return body.data
+  }
+
+  /**
+   * Fetch all pending release requests for a lead
+   * Calls the API route: GET /api/unit-release-requests/lead/:leadId/pending
+   */
+  async getPendingRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/lead/${leadId}/pending`, {
+      method: 'GET',
+      headers: getAuthHeaders()
+    })
+
+    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(await readError(res, body))
+    }
+
+    return body.data
+  }
+
+  /**
+   * Fetch unit data with project information
+   * Calls: GET /api/unit-release-requests/unit/:plotId
+   */
+  async getUnitWithProjectInfo(plotId: string): Promise<{
+    project_id: string | null
+    project_name: string | null
+    plot_number: string | null
+    status: string | null
+    hold_by: string | null
+    hold_valid_till: string | null
+  }> {
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/unit-project/${plotId}`, {
+      method: 'GET',
+      headers: getAuthHeaders()
+    })
+
+    const body = await res.json() as { success?: boolean; data?: {
+      project_id: string | null
+      project_name: string | null
+      plot_number: string | null
+      status: string | null
+      hold_by: string | null
+      hold_valid_till: string | null
+    }; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(await readError(res, body))
+    }
+
+    return body.data
   }
 
   /**
    * Cancel all pending release requests for a lead (e.g., when deal is closed)
+   * Calls: POST /api/unit-release-requests/lead/:leadId/cancel-pending
    */
   async cancelPendingRequestsForLead(
     leadId: string,
     reason: string,
     cancelledBy: CrmUserProfile
   ): Promise<void> {
-    // Fetch all pending requests for this lead
-    const { data: pendingRequests, error: fetchError } = await supabase
-      .from('unit_release_requests')
-      .select(requestSelect)
-      .eq('lead_id', leadId)
-      .eq('status', 'requested')
-
-    if (fetchError) {
-      throw new Error('Failed to fetch pending release requests')
-    }
+    // Fetch all pending requests via API route
+    const pendingRequests = await this.getPendingRequestsByLead(leadId)
 
     if (!pendingRequests || pendingRequests.length === 0) {
       return // No pending requests to cancel
     }
 
-    const now = new Date().toISOString()
+    // Call the API route to cancel pending requests on the server
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/lead/${leadId}/cancel-pending`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason, cancelledBy: cancelledBy.id })
+    })
 
-    // Cancel all pending requests
-    const { error: updateError } = await supabase
-      .from('unit_release_requests')
-      .update({
-        status: 'cancelled',
-        decided_by: cancelledBy.id,
-        decided_at: now,
-        decision_notes: reason,
-        updated_at: now
-      })
-      .eq('lead_id', leadId)
-      .eq('status', 'requested')
-
-    if (updateError) {
-      throw new Error('Failed to cancel pending release requests')
+    const body = await res.json() as { success?: boolean; data?:UnitReleaseRequestWithRelations[]; error?: string }
+    if (!res.ok || !body.success) {
+      throw new Error(await readError(res, body))
     }
 
     // Release units and create timeline events for each cancelled request
-    for (const request of pendingRequests) {
+    for (const request of pendingRequests) { 
       const mappedRequest = this.mapRequest(
-        request as UnitReleaseRequestRow,
+        request as UnitReleaseRequestRow,   
         request as Partial<UnitReleaseRequestWithRelations>
       )
 
       const unitName = mappedRequest.plot?.plot_number ?? mappedRequest.plot_id
 
-      // Fetch unit data and project information
+      // Fetch unit data and project information via API
       let projectId: string | null = null
       let projectName: string | null = null
       if (mappedRequest.plot_id) {
-        const { data: unitData } = await supabase
-          .from('plots')
-          .select('project_id, status, hold_by, hold_valid_till')
-          .eq('id', mappedRequest.plot_id)
-          .single()
+        try {
+          const unitData = await this.getUnitWithProjectInfo(mappedRequest.plot_id)
 
-        if (unitData) {
-          if (unitData.project_id) {
-            projectId = unitData.project_id
-            const { data: projectData } = await supabase
-              .from('projects')
-              .select('name')
-              .eq('id', projectId)
-              .single()
-            projectName = projectData?.name || null
-          }
+          projectId = unitData.project_id
+          projectName = unitData.project_name
 
           // Release the unit if it's still on hold (safety net in case DealClosedLostModal release failed)
           if (unitData.status === 'hold' || unitData.status === 'strong_hold') {
@@ -392,6 +390,9 @@ class UnitReleaseRequestService {
               // Continue with timeline event creation even if release fails
             }
           }
+        } catch (unitError) {
+          console.error(`Error fetching unit data for ${mappedRequest.plot_id}:`, unitError)
+          // Continue with timeline event creation even if unit data fetch fails
         }
       }
 
@@ -447,72 +448,28 @@ class UnitReleaseRequestService {
     payload: DecideUnitReleaseRequestPayload,
     profile: CrmUserProfile
   ): Promise<UnitReleaseRequestWithRelations> {
-    const { data: pendingRequest, error: fetchError } = await supabase
-      .from('unit_release_requests')
-      .select(requestSelect)
-      .eq('id', payload.requestId)
-      .single()
-
-    if (fetchError || !pendingRequest) {
-      throw new Error('Release request not found')
-    }
-
-    if (pendingRequest.status !== 'requested') {
-      throw new Error('This release request was already processed')
-    }
-
-    if (
-      pendingRequest.requested_by_user?.reporting_manager_id &&
-      pendingRequest.requested_by_user.reporting_manager_id !== profile.id
-    ) {
-      throw new Error('You can only process requests raised by your agents')
-    }
-
-    const requestRow = pendingRequest as UnitReleaseRequestRow
-    const now = new Date().toISOString()
-    const nextStatus = payload.action === 'approve' ? 'approved' : 'rejected'
-
-    const { data: updatedRequest, error: updateError } = await supabase
-      .from('unit_release_requests')
-      .update({
-        status: nextStatus,
-        decided_by: profile.id,
-        decided_at: now,
-        decision_notes: payload.decisionNotes ?? null,
-        new_lead_id: payload.targetLeadId ?? requestRow.new_lead_id ?? null,
-        updated_at: now
+    const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/decide`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        requestId: payload.requestId,
+        action: payload.action,
+        decisionNotes: payload.decisionNotes ?? null,
+        targetLeadId: payload.targetLeadId ?? null
       })
-      .eq('id', payload.requestId)
-      .eq('status', 'requested')
-      .select(requestSelect)
-      .single()
+    })
 
-    if (updateError || !updatedRequest) {
-      throw new Error('Failed to update release request')
-    }
-
-    const requesterName = (pendingRequest as unknown as UnitReleaseRequestWithRelations).requested_by_user?.name
-
-    if (payload.action === 'approve') {
-      const parsedReason = this.parseReleaseReason(requestRow.reason)
-      if (parsedReason.type === 'extension') {
-        await this.extendUnitHold(requestRow.plot_id, parsedReason.date, profile)
-      } else {
-        await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile, requesterName)
-      }
-    } else if (payload.action === 'reject') {
-      // If rejecting an extension, automatically release the unit
-      const parsedReason = this.parseReleaseReason(requestRow.reason)
-      if (parsedReason.type === 'extension') {
-        await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile, requesterName)
-      }
+    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations; error?: string }
+    if (!res.ok || !body.success || !body.data) {
+      throw new Error(await readError(res, body))
     }
 
     const normalized = this.mapRequest(
-      updatedRequest as UnitReleaseRequestRow,
-      updatedRequest as Partial<UnitReleaseRequestWithRelations>
+      body.data as UnitReleaseRequestRow,
+      body.data as Partial<UnitReleaseRequestWithRelations>
     )
 
+    // Log decision event locally (timeline events are handled server-side via triggers/hooks, but we also create them here)
     await this.logDecisionEvent(normalized, payload.action, profile)
 
     return normalized
