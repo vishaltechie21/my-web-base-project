@@ -428,16 +428,6 @@ export class UnitReleaseRequestService {
         throw new Error('This release request was already processed')
     }
 
-    // Validate manager can only process their agents' requests
-    const requester = pendingRequest.requested_by_user as any
-    if (
-      requester?.reporting_manager_id &&
-      requester.reporting_manager_id !== profile.id &&
-      requester?.parent_id !== profile.id
-    ) {
-      throw new Error('You can only process requests raised by your agents')
-    }
-
     const requestRow = pendingRequest as UnitReleaseRequestRow
     const now = new Date().toISOString()
     const nextStatus = action === 'approve' ? 'approved' : 'rejected'
