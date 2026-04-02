@@ -1,8 +1,5 @@
 import { supabase } from '../config/database.js';
-import { endOfDay, format } from 'date-fns';
-import { startOfDay } from 'date-fns/startOfDay';
-import { subDays } from 'date-fns/subDays';
-import { parseISO } from 'date-fns/parseISO';
+import { endOfDay, format, startOfDay, subDays, parseISO } from 'date-fns';
 
 /** Loaded from DB — organization users use id as org scope (matches client). */
 export interface InventoryDashboardActor {

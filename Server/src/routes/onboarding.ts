@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { OnboardingController } from '../controllers/onboardingController.js';
 import { authenticateJWT, authorizeRole } from '../middleware/auth.js';
 import multer from 'multer';
+import type { RequestHandler } from 'express';
 
 const router = Router();
 
@@ -25,8 +26,10 @@ const upload = multer({
   }
 });
 
+const resumeUpload = upload.single('resume') as unknown as RequestHandler;
+
 // Onboarding routes
-router.post('/create', upload.single('resume'), OnboardingController.createOnboarding);
+router.post('/create', resumeUpload, OnboardingController.createOnboarding);
 router.get('/list', OnboardingController.getOnboardingList);
 // Static GET paths must be registered before /:id
 router.get('/dashboard-stats', OnboardingController.getDashboardStats);

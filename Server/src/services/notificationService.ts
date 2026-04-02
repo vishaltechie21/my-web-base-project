@@ -259,19 +259,7 @@ export async function notifyAgentOfAssignment(params: {
       }
     });
 
-    const { data, error } = await supabase
-      .from('notification')
-      .insert(notificationRequest)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Failed to create agent assignment notification:', error);
-      return;
-    }
-
-    // Trigger the webhook so the notification processor sends email/push
-    await triggerNotificationWebhook(data);
+    await Promise.all(promises);
 
   } catch (error) {
     console.error('❌ Failed to notify stakeholders of assignment:', error);

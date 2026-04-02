@@ -1,6 +1,5 @@
 import { supabase } from '../config/database.js';
-import { formatDistanceToNow } from 'date-fns';
-import { parseISO } from 'date-fns/parseISO';
+import { formatDistanceToNow, parseISO } from 'date-fns';
 
 /** User context loaded from DB by the controller (do not trust headers alone). */
 export interface DashboardActor {
