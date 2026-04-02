@@ -281,7 +281,7 @@ export class PerformanceService {
       const result = await response.json()
       const appraisalData = result.data as RawAppraisal
       return {
-        ...(appraisalData as any),
+        ...(appraisalData as unknown as Record<string, unknown>),
         user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
         reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
       } as Appraisal
@@ -313,7 +313,7 @@ export class PerformanceService {
       const result = await response.json()
       const appraisalData = result.data as RawAppraisal
       return {
-        ...(appraisalData as any),
+        ...(appraisalData as unknown as Record<string, unknown>),
         user: appraisalData.user ? { ...appraisalData.user, role: normalizeRole(appraisalData.user.role) } : appraisalData.user,
         reviewer: appraisalData.reviewer ? { ...appraisalData.reviewer, role: normalizeRole(appraisalData.reviewer.role) } : appraisalData.reviewer
       } as Appraisal

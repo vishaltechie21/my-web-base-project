@@ -317,12 +317,6 @@ export default function MissedCalls() {
       const organizationId = user?.organization_id || user?.id;
       if (!organizationId) return;
 
-      const baseQuery = supabase
-        .from('call_logs')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', organizationId)
-        .eq('call_status', 'missed');
-
       const fetchStats = async (platform?: 'tata_tele' | 'callerdesk') => {
         let url = `${API_BASE_URL}/api/call-logs/stats?organizationId=${organizationId}&callStatus=missed`;
         if (platform) {
