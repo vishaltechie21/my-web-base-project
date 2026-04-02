@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { API_BASE_URL } from '../../api';
 import { supabase } from '../../lib/supabase';
@@ -132,11 +132,11 @@ export default function GoogleAdsCallback() {
           setStatus('success');
         } else {
           const error = await backendResponse.json();
-          console.error('âŒ Backend error:', error);
+          console.error('❌ Backend error:', error);
           throw new Error(`Backend error: ${error.error}`);
         }
       } catch (backendError) {
-        console.error('âŒ Failed to call backend:', backendError);
+        console.error('❌ Failed to call backend:', backendError);
         throw new Error(`Failed to fetch account details: ${backendError instanceof Error ? backendError.message : 'Unknown error'}`);
       }
       
@@ -219,7 +219,7 @@ export default function GoogleAdsCallback() {
         throw new Error(`Backend error: ${error.error}`);
       }
     } catch (err) {
-      console.error('âŒ Failed to connect selected account:', err);
+      console.error('❌ Failed to connect selected account:', err);
       setError(err instanceof Error ? err.message : 'Failed to connect selected account');
       setStatus('error');
     }
@@ -283,7 +283,7 @@ export default function GoogleAdsCallback() {
                       </p>
                       {account.currencyCode && (
                         <p className="text-sm text-neutral-500">
-                          Currency: {account.currencyCode} â€¢ Timezone: {account.timeZone}
+                          Currency: {account.currencyCode} • Timezone: {account.timeZone}
                         </p>
                       )}
                     </div>

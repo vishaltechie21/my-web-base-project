@@ -1,6 +1,6 @@
-import * as XLSX from 'xlsx'
+﻿import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import { ProjectService } from '../services/projectService'
 import { calculateGridDimensions } from './gridCalculations'
 import { formatDatePreserveInput } from './dateFormat'
@@ -254,7 +254,7 @@ export const validateImportData = async (
     // Use detected block header if found, otherwise search by aliases
     const rowBlockNameRaw = detectedBlockHeader ? row[detectedBlockHeader] : getRowValue(row, BLOCK_ALIASES)
     const rowBlockName = String(rowBlockNameRaw || '').trim()
-    const blockKey = (!rowBlockName || rowBlockName === '—' || rowBlockName === 'Other')
+    const blockKey = (!rowBlockName || rowBlockName === 'â€”' || rowBlockName === 'Other')
       ? null
       : rowBlockName.toLowerCase()
 
@@ -315,8 +315,8 @@ export const validateImportData = async (
     // Price (mandatory)
     const priceValue = getRowValue(row, PRICE_ALIASES)
     let price: number | null = null
-    if (priceValue !== undefined && priceValue !== null && priceValue !== '' && priceValue !== '—') {
-      const priceStr = String(priceValue).trim().replace(/[₹,]/g, '')
+    if (priceValue !== undefined && priceValue !== null && priceValue !== '' && priceValue !== 'â€”') {
+      const priceStr = String(priceValue).trim().replace(/[â‚¹,]/g, '')
       const parsedPrice = parseFloat(priceStr)
       if (isNaN(parsedPrice) || parsedPrice <= 0) {
         const msg = `Row ${rowNum}: Invalid Price. Must be a positive number.`
@@ -336,7 +336,7 @@ export const validateImportData = async (
     // Sold/Registry status validation
     if (status === 'sold' || status === 'registry') {
       const soldBy = String(row['Sold By'] || '').trim()
-      if (!soldBy || soldBy === '—' || soldBy === '') {
+      if (!soldBy || soldBy === 'â€”' || soldBy === '') {
         const msg = `Row ${rowNum}: ${status === 'registry' ? 'Registry' : 'Sold'} units must have "Sold By". Unit "${unitNumber}" is missing Sold By.`
         errors.push(msg)
         invalidRows.push({ ...row, ErrorReason: msg })
@@ -355,7 +355,7 @@ export const validateImportData = async (
     if (status === 'hold' || status === 'strong_hold') {
       const holdBy = String(row['Hold By'] || '').trim()
       const holdTill = String(row['Hold Till'] || '').trim()
-      if (!holdBy || holdBy === '—' || holdBy === '') {
+      if (!holdBy || holdBy === 'â€”' || holdBy === '') {
         const msg = `Row ${rowNum}: Hold/Strong Hold units must have "Hold By". Unit "${unitNumber}" is missing Hold By.`
         errors.push(msg)
         invalidRows.push({ ...row, ErrorReason: msg })
@@ -368,7 +368,7 @@ export const validateImportData = async (
         invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
-      if (!holdTill || holdTill === '—' || holdTill === '') {
+      if (!holdTill || holdTill === 'â€”' || holdTill === '') {
         const msg = `Row ${rowNum}: Hold/Strong Hold units must have "Hold Till" (expiry date). Unit "${unitNumber}" is missing Hold Till.`
         errors.push(msg)
         invalidRows.push({ ...row, ErrorReason: msg })
@@ -461,7 +461,7 @@ export const validateImportData = async (
 
     // Block
     const blockName = rowBlockName // Re-use resolved rowBlockName
-    if (!blockName || blockName === '—' || blockName === 'Other') {
+    if (!blockName || blockName === 'â€”' || blockName === 'Other') {
       // Unit without block
       validRows.push({
         plot_number: unitNumber,
@@ -480,8 +480,8 @@ export const validateImportData = async (
         sold_by: (status === 'sold' || status === 'registry') ? String(row['Sold By'] || '').trim() || null : null,
         hold_by: (status === 'hold' || status === 'strong_hold') ? String(row['Hold By'] || '').trim() || null : null,
         hold_valid_till: (status === 'hold' || status === 'strong_hold') ? String(row['Hold Till'] || '').trim() || null : null,
-        grid_row: row['Grid Row'] && row['Grid Row'] !== '—' ? parseInt(String(row['Grid Row']), 10) : null,
-        grid_col: row['Grid Column'] && row['Grid Column'] !== '—' ? parseInt(String(row['Grid Column']), 10) : null
+        grid_row: row['Grid Row'] && row['Grid Row'] !== 'â€”' ? parseInt(String(row['Grid Row']), 10) : null,
+        grid_col: row['Grid Column'] && row['Grid Column'] !== 'â€”' ? parseInt(String(row['Grid Column']), 10) : null
       })
       continue
     }
@@ -519,8 +519,8 @@ export const validateImportData = async (
       sold_by: (status === 'sold' || status === 'registry') ? String(row['Sold By'] || '').trim() || null : null,
       hold_by: (status === 'hold' || status === 'strong_hold') ? String(row['Hold By'] || '').trim() || null : null,
       hold_valid_till: (status === 'hold' || status === 'strong_hold') ? String(row['Hold Till'] || '').trim() || null : null,
-      grid_row: row['Grid Row'] && row['Grid Row'] !== '—' ? parseInt(String(row['Grid Row']), 10) : null,
-      grid_col: row['Grid Column'] && row['Grid Column'] !== '—' ? parseInt(String(row['Grid Column']), 10) : null
+      grid_row: row['Grid Row'] && row['Grid Row'] !== 'â€”' ? parseInt(String(row['Grid Row']), 10) : null,
+      grid_col: row['Grid Column'] && row['Grid Column'] !== 'â€”' ? parseInt(String(row['Grid Column']), 10) : null
     })
   }
 
@@ -1095,8 +1095,8 @@ export const exportFilteredResults = async (
 
       // Format price with currency symbol
       const priceFormatted = plot.price
-        ? `₹${Number(plot.price).toLocaleString('en-IN')}`
-        : '—'
+        ? `â‚¹${Number(plot.price).toLocaleString('en-IN')}`
+        : 'â€”'
 
       // Get hold information from quotation hold map
       const holdInfo = quotationHoldInfoMap[plot.id]
@@ -1104,26 +1104,26 @@ export const exportFilteredResults = async (
       const holdDate = holdInfo?.holdDate
 
       return {
-        'Unit Number': plot.plot_number || '—',
+        'Unit Number': plot.plot_number || 'â€”',
         'Block': blockName,
         'Status': statusLabel,
-        'Unit Location': plot.unit_location || '—',
-        'Unit Description': plot.unit_description || '—',
-        'Plot Size': plot.plot_size || '—',
-        'Width': plot.width ?? '—',
-        'Length': plot.length ?? '—',
-        'Dimension Unit': plot.dimension_unit ? plot.dimension_unit.toUpperCase() : '—',
+        'Unit Location': plot.unit_location || 'â€”',
+        'Unit Description': plot.unit_description || 'â€”',
+        'Plot Size': plot.plot_size || 'â€”',
+        'Width': plot.width ?? 'â€”',
+        'Length': plot.length ?? 'â€”',
+        'Dimension Unit': plot.dimension_unit ? plot.dimension_unit.toUpperCase() : 'â€”',
         'Price': priceFormatted,
-        'Price (Numeric)': plot.price ?? '—',
-        'Sold To': plot.sold_to || '—',
-        'Sold By': plot.sold_by || '—',
-        'Hold By': plot.hold_by || '—',
-        'Hold Till': holdTill ? formatDatePreserveInput(holdTill) : '—',
-        'Hold Date': holdDate ? formatDatePreserveInput(holdDate) : '—',
-        'Grid Row': plot.grid_row ?? '—',
-        'Grid Column': plot.grid_col ?? '—',
-        'Created At': plot.created_at ? formatDatePreserveInput(plot.created_at) : '—',
-        'Updated At': plot.updated_at ? formatDatePreserveInput(plot.updated_at) : '—'
+        'Price (Numeric)': plot.price ?? 'â€”',
+        'Sold To': plot.sold_to || 'â€”',
+        'Sold By': plot.sold_by || 'â€”',
+        'Hold By': plot.hold_by || 'â€”',
+        'Hold Till': holdTill ? formatDatePreserveInput(holdTill) : 'â€”',
+        'Hold Date': holdDate ? formatDatePreserveInput(holdDate) : 'â€”',
+        'Grid Row': plot.grid_row ?? 'â€”',
+        'Grid Column': plot.grid_col ?? 'â€”',
+        'Created At': plot.created_at ? formatDatePreserveInput(plot.created_at) : 'â€”',
+        'Updated At': plot.updated_at ? formatDatePreserveInput(plot.updated_at) : 'â€”'
       }
     })
 

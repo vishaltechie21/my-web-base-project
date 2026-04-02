@@ -1,4 +1,4 @@
-﻿import { useDashboardData } from '../../hooks/useDashboardData'
+import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
@@ -1812,7 +1812,7 @@ function QuickActionsPanel() {
     {
       title: 'Manage Organizations',
       description: 'View all organizations',
-      icon: 'ðŸ“‹',
+      icon: '📋',
       onClick: () => navigate(getRoleBasedRoute('/organizations', profile?.role)),
       color: 'bg-success-light hover:bg-success border-success'
     }

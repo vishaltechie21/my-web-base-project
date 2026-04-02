@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import EmployeeTimelineService from '../../services/employeeTimelineService'
 import EmployeeTimelineEvent from './EmployeeTimelineEvent'

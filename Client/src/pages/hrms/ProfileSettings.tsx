@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { supabase } from '../../lib/supabase'
 import { hashPassword, verifyPassword } from '../../utils/hash'
@@ -535,7 +535,7 @@ export default function HrmsProfileSettings() {
                             </label>
                           )}
                         </div>
-                        <p className="text-xs text-neutral-500 text-center">JPG or PNG â€¢ 250KB max</p>
+                        <p className="text-xs text-neutral-500 text-center">JPG or PNG • 250KB max</p>
                       </div>
                       {profileImageError && (
                         <p className="mt-3 text-xs font-semibold text-error">{profileImageError}</p>

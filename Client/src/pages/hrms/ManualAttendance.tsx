@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { AttendanceService } from '../../services/attendanceService'
 import type { AttendanceStatus } from '../../types/hrms'

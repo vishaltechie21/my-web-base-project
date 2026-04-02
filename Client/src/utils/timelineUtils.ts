@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+﻿import { supabase } from '../lib/supabase'
 import { timelineService, type TimelineEventWithNotes } from '../services/timelineService'
 import type { Json } from '../../supabase/types/database.types'
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline'
@@ -397,3 +397,4 @@ export async function createLeadUpdateTimelineEvent(
     console.error('Error creating lead update timeline event:', error)
   }
 }
+

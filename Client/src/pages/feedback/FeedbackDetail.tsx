@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
@@ -264,7 +264,7 @@ export default function FeedbackDetail() {
                     </div>
                     <div className="text-[10px] text-gray-400 mt-1 flex gap-2">
                       <span>{senderName}</span>
-                      <span>â€¢</span>
+                      <span>•</span>
                       <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                   </div>

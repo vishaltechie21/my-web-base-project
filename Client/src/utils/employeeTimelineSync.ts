@@ -1,8 +1,8 @@
-import { createEmployeeTimelineEvent, type EmployeeTimelineEventType } from './employeeTimelineUtils'
+﻿import { createEmployeeTimelineEvent, type EmployeeTimelineEventType } from './employeeTimelineUtils'
 import type { CrmUserProfile } from '../types/user'
 import type { AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../types/hrms'
 import { formatDate } from './dateFormat'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 
 interface SyncTimelineData {
   employee: CrmUserProfile
@@ -199,4 +199,5 @@ export async function syncEmployeeTimelineToDatabase(
     // Don't throw - sync failures shouldn't break the UI
   }
 }
+
 

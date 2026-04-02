@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
@@ -131,7 +131,7 @@ export default function MetaWebhookConfig() {
       ]);
 
       if (formsRes.error) {
-        console.error('âŒ Error loading forms:', formsRes.error);
+        console.error('❌ Error loading forms:', formsRes.error);
         throw formsRes.error;
       }
 
@@ -163,7 +163,7 @@ export default function MetaWebhookConfig() {
       }));
       setRules(mappedRules);
     } catch (err) {
-      console.error('âŒ Error loading forms and rules:', err);
+      console.error('❌ Error loading forms and rules:', err);
     } finally {
       setLoadingForms(false);
     }
@@ -204,7 +204,7 @@ export default function MetaWebhookConfig() {
         } catch {
           errorData = { error: errorText || `HTTP ${res.status}: ${res.statusText}` };
         }
-        console.error('âŒ API Error:', errorData);
+        console.error('❌ API Error:', errorData);
         // Revert on error
         await loadFormsAndRules();
         throw new Error(errorData.error || errorData.message || `Failed to update rule: ${res.status} ${res.statusText}`);
@@ -261,7 +261,7 @@ export default function MetaWebhookConfig() {
         } catch {
           errorData = { error: errorText || 'Failed to sync forms' };
         }
-        console.error('âŒ Sync failed:', errorData);
+        console.error('❌ Sync failed:', errorData);
         throw new Error(errorData.error || errorData.message || 'Failed to sync forms');
       }
 
@@ -278,7 +278,7 @@ export default function MetaWebhookConfig() {
         await loadFormsAndRules();
       }, 500);
     } catch (err) {
-      console.error('âŒ Sync error:', err);
+      console.error('❌ Sync error:', err);
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       setError(`Failed to sync forms: ${errorMessage}`);
     } finally {
@@ -315,7 +315,7 @@ export default function MetaWebhookConfig() {
           });
         }
 
-        setSuccess(`âœ… Successfully synced leads! Processed ${successfulForms} forms and found ${totalLeads} leads.`);
+        setSuccess(`✅ Successfully synced leads! Processed ${successfulForms} forms and found ${totalLeads} leads.`);
       } else {
         setError(data.message || 'Failed to fetch leads');
       }
@@ -344,7 +344,7 @@ export default function MetaWebhookConfig() {
       }
 
       const data = await res.json();
-      setSuccess(`âœ… Successfully synced leads for "${formName}"! Found ${data.newLeads} new leads.`);
+      setSuccess(`✅ Successfully synced leads for "${formName}"! Found ${data.newLeads} new leads.`);
     } catch (err) {
       console.error('Error syncing leads for form:', err);
       setError(`Failed to sync leads for form: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -379,7 +379,7 @@ export default function MetaWebhookConfig() {
         throw new Error(data.error || 'Failed to subscribe page');
       }
 
-      setSuccess('âœ… Successfully connected Page to Meta App! Your leads will now arrive in real-time.');
+      setSuccess('✅ Successfully connected Page to Meta App! Your leads will now arrive in real-time.');
     } catch (err) {
       console.error('Error subscribing page:', err);
       setError(`Page connection failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -483,7 +483,7 @@ export default function MetaWebhookConfig() {
       const response = await fetch(`https://graph.facebook.com/v18.0/${formData.page_id}?access_token=${formData.page_token}`);
 
       if (response.ok) {
-        setSuccess('âœ… Connection successful! Meta Ads configuration is working.');
+        setSuccess('✅ Connection successful! Meta Ads configuration is working.');
       } else {
         const errorData = await response.json();
         throw new Error(`Connection failed: ${errorData.error?.message || 'Unknown error'}`);
@@ -570,7 +570,7 @@ export default function MetaWebhookConfig() {
             <div>
               <label className="block text-sm font-semibold text-neutral-600 mb-2">App Secret</label>
               <div className="bg-neutral-50 border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 font-mono">
-                {configs[0].app_secret ? 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢' : <span className="text-neutral-400 italic">Not configured</span>}
+                {configs[0].app_secret ? '••••••••••••••••' : <span className="text-neutral-400 italic">Not configured</span>}
               </div>
             </div>
             {configs[0].assignment_rule && (
@@ -700,7 +700,7 @@ export default function MetaWebhookConfig() {
 
                 if (res.ok) {
                   await res.json();
-                  setSuccess('âœ… Webhook Test Sent! A test lead "Test User" has been created.');
+                  setSuccess('✅ Webhook Test Sent! A test lead "Test User" has been created.');
                 } else {
                   const text = await res.text();
                   let errMsg = text;
