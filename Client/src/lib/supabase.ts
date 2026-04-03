@@ -4,8 +4,8 @@ import type { Database } from '../../supabase/types/database.types';
 import { getRuntimePublicConfig } from '../config/runtimeConfig';
 
 const runtimeConfig = getRuntimePublicConfig();
-const supabaseUrl = runtimeConfig?.supabaseUrl || (import.meta.env.VITE_SUPABASE_URL as string | undefined) || '';
-const supabaseAnonKey = runtimeConfig?.supabaseAnonKey || (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
+const supabaseUrl = runtimeConfig?.supabaseUrl || '';
+const supabaseAnonKey = runtimeConfig?.supabaseAnonKey || '';
 const resolvedSupabaseUrl = supabaseUrl || 'https://placeholder.supabase.co';
 const resolvedSupabaseAnonKey = supabaseAnonKey || 'placeholder-anon-key';
 
