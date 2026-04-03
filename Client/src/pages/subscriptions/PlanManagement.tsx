@@ -3,7 +3,6 @@ import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
 import type { Database } from '../../../supabase/types/database.types'
 
-type SubscriptionPlanRow = Database['public']['Tables']['subscription_plans']['Row']
 type SubscriptionPlanInsert = Database['public']['Tables']['subscription_plans']['Insert']
 type SubscriptionPlanUpdate = Database['public']['Tables']['subscription_plans']['Update']
 
