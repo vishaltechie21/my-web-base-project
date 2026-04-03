@@ -163,7 +163,8 @@ router.post('/verify', async (req: Request, res: Response) => {
         email_verified: tokenInfo.email_verified || true,
         auth_provider: 'google',
         status: 'active',
-        is_approved: true,
+        // Set is_approved based on role - false for channel_partner and independent_agent
+        is_approved: (userRole === 'channel_partner' || userRole === 'independent_agent') ? false : true,
         role: userRole,
         password_hash: Math.random().toString(36).slice(-15),
         created_at: new Date().toISOString(),
@@ -175,6 +176,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         google_id: userData.google_id,
         email_verified: userData.email_verified,
         role: userData.role,
+        is_approved: userData.is_approved,
       });
 
       const { data: newUser, error: createError } = await supabase
@@ -213,10 +215,16 @@ router.post('/verify', async (req: Request, res: Response) => {
     // Step 4: Return success
     console.log('✅ [Google Auth API] Step 4: Returning success response');
     console.log('🎉 [Google Auth API] AUTHENTICATION COMPLETE');
+    console.log('📊 [Google Auth API] User approval status:', user.is_approved);
+
+    // Check if user needs approval
+    const needsApproval = (user.role === 'channel_partner' || user.role === 'independent_agent') && !user.is_approved;
 
     return res.status(200).json({
       success: true,
-      message: 'Authentication successful',
+      message: needsApproval
+        ? 'Account created successfully. Please wait for admin approval before logging in.'
+        : 'Authentication successful',
       user: {
         id: user.id,
         email: user.email,
@@ -235,6 +243,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         updated_at: user.updated_at,
       },
       verified: true,
+      needsApproval: needsApproval,
     });
   } catch (error) {
     console.error('❌ [Google Auth API] AUTHENTICATION FAILED:', error);
