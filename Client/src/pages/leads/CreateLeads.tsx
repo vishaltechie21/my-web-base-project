@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, type NavigateOptions, type To } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
-import { API_BASE_URL } from '../../api';
+import { API_BASE_URL, getAuthHeaders } from '../../api';
 import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
@@ -172,11 +172,16 @@ async function checkDuplicateLead(
   // This helps find matches even if one has +91 and the other doesn't
   // phoneDigits extraction logic kept for reference, currently using normalizedPhone directly
 
-  const authData = localStorage.getItem('supabase.auth.token');
-  let token = '';
-  if (authData) {
-    const parsed = JSON.parse(authData);
-    token = parsed.currentSession?.access_token || '';
+  const headers = getAuthHeaders();
+
+  // Verify we have a valid auth token before making the request
+  if (!headers['Authorization']) {
+    console.error('No auth token found in session - user may need to re-login');
+    return {
+      isDuplicate: false,
+      duplicateType: 'none',
+      duplicateLead: null
+    }
   }
 
   // Use a custom backend API call or an RPC if available
@@ -184,7 +189,7 @@ async function checkDuplicateLead(
   // The correct endpoint to check duplicates
   try {
     const response = await fetch(`${API_BASE_URL}/api/leads?phone=${encodeURIComponent(normalizedPhone)}&organization_id=${organizationId}`, {
-      headers: { 'Authorization': `Bearer ${token}` }
+      headers
     });
     
     // We expect the backend to return { data: leadsData } matching the phone 
@@ -949,11 +954,19 @@ const LeadForm: React.FC = () => {
         assigned_to: me?.role === 'agent' ? me.id : null,
       };
 
-      const authData = localStorage.getItem('supabase.auth.token');
-      let token = '';
-      if (authData) {
-        const parsed = JSON.parse(authData);
-        token = parsed.currentSession?.access_token || '';
+      const headers = getAuthHeaders();
+
+      // Verify we have a valid auth token before making the request
+      if (!headers['Authorization']) {
+        setIsSubmitting(false);
+        setErrors({ company: 'Your session has expired. Please log in again.' });
+        await Swal.fire({
+          title: 'Session Expired',
+          text: 'Your authentication token is missing. Please log in again.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        });
+        return;
       }
 
       // Convert payload to expected backend structure
@@ -964,10 +977,7 @@ const LeadForm: React.FC = () => {
 
       const createResponse = await fetch(`${API_BASE_URL}/api/leads`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
+        headers,
         body: JSON.stringify(backendPayload)
       });
 

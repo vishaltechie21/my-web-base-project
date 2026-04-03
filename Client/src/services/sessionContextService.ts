@@ -10,7 +10,12 @@ function buildAuthHeaders(): HeadersInit {
   }
   if (savedSession) {
     try {
-      const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string }
+      const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string; token?: string }
+      // Primary auth: JWT Bearer token
+      if (parsed.token) {
+        headers['Authorization'] = `Bearer ${parsed.token}`
+      }
+      // Legacy headers as fallback for backward compatibility
       if (parsed.user_id) headers['X-User-Id'] = parsed.user_id
       if (parsed.role) headers['X-User-Role'] = parsed.role
     } catch (error) {

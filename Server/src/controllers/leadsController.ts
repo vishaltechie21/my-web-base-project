@@ -77,7 +77,10 @@ export class LeadsController {
       const lead = await LeadsService.createLead(userId || '', userRole || '', req.body);
       return res.status(201).json({ success: true, lead });
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      console.error('createLead controller error:', error);
+      const message = error instanceof Error 
+        ? error.message 
+        : (error as { message?: string })?.message || 'Failed to create lead';
       return res.status(400).json({ success: false, error: message });
     }
   }
@@ -101,7 +104,10 @@ export class LeadsController {
       });
       return res.status(200).json({ success: true, lead });
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
+      console.error('updateLead controller error:', error);
+      const message = error instanceof Error 
+        ? error.message 
+        : (error as { message?: string })?.message || 'Failed to update lead';
       return res.status(400).json({ success: false, error: message });
     }
   }
