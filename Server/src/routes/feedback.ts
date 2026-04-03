@@ -13,5 +13,6 @@ router.get('/', FeedbackController.getFeedbackList);
 router.get('/:id', FeedbackController.getFeedbackDetails);
 router.post('/message', FeedbackController.sendMessage);
 router.patch('/:id/status', FeedbackController.updateStatus);
+router.delete('/:id', FeedbackController.deleteFeedback);
 
 export default router;

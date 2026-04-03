@@ -27,7 +27,8 @@ export class LeaveController {
         return;
       }
       const organizationId = req.query.organizationId as string || userId;
-      const data = await LeaveService.getLeaveTypes(organizationId);
+      const includeInactive = req.query.includeInactive === 'true';
+      const data = await LeaveService.getLeaveTypes(organizationId, includeInactive);
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
@@ -45,10 +46,12 @@ export class LeaveController {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
-      const organizationId = req.body.organizationId || userId;
-      const data = await LeaveService.createLeaveType(organizationId, req.body);
+      const { organizationId: reqOrgId, ...leaveTypeData } = req.body;
+      const organizationId = reqOrgId || userId;
+      const data = await LeaveService.createLeaveType(organizationId, leaveTypeData);
       res.status(201).json({ success: true, data });
     } catch (error) {
+      console.error("DEBUG Leave error:", error);
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
@@ -304,8 +307,9 @@ export class LeaveController {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
-      const organizationId = req.body.organizationId || userId;
-      const data = await LeaveService.createHoliday(organizationId, userId, req.body);
+      const { organizationId: reqOrgId, ...holidayData } = req.body;
+      const organizationId = reqOrgId || userId;
+      const data = await LeaveService.createHoliday(organizationId, userId, holidayData);
       res.status(201).json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });

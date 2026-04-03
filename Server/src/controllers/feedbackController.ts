@@ -177,4 +177,27 @@ export class FeedbackController {
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
+
+  static async deleteFeedback(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+
+      if (!id) {
+        res.status(400).json({ error: 'ID is required' });
+        return;
+      }
+
+      const role = (req as AuthRequest).userRole;
+      if (!role || !['administrator', 'organization'].includes(role)) {
+        res.status(403).json({ error: 'Permission denied. Only administrators or organizations can delete feedback.' });
+        return;
+      }
+
+      await FeedbackService.deleteFeedback(id);
+      res.status(200).json({ message: 'Feedback deleted successfully' });
+    } catch (error: unknown) {
+      console.error('Delete Feedback Error:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
 }

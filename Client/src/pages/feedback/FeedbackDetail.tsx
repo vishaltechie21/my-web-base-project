@@ -143,6 +143,13 @@ export default function FeedbackDetail() {
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage(e as unknown as React.FormEvent);
+    }
+  };
+
   const canManageStatus = ['administrator', 'hr', 'manager', 'organization'].includes(user?.role || '');
 
   if (loading) return (
@@ -250,51 +257,94 @@ export default function FeedbackDetail() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
-            {feedback.messages?.map((msg) => {
+            {feedback.messages?.map((msg, idx) => {
               const isMe = msg.sender_id === user?.id;
+              // Check for adjacent messages by same sender
+              const showAvatar = idx === 0 || feedback.messages[idx - 1].sender_id !== msg.sender_id;
               const senderName = isMe ? 'You' : (msg.sender?.full_name || 'User');
+              
               return (
-                <div key={msg.id} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${isMe ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-600'}`}>
+                <div key={msg.id || idx} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : 'flex-row'} ${!showAvatar ? 'mt-[-1rem]' : ''}`}>
+                  <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold transition-all duration-200 ${isMe ? 'bg-blue-600/10 text-blue-600' : 'bg-gray-200 text-gray-600'} ${!showAvatar ? 'opacity-0 scale-0' : 'opacity-100 scale-100'}`}>
                     {senderName.charAt(0).toUpperCase()}
                   </div>
                   <div className={`flex flex-col max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
-                    <div className={`rounded-2xl px-5 py-3 shadow-sm ${isMe ? 'bg-blue-600 text-white rounded-br-none' : 'bg-gray-100 text-gray-800 rounded-bl-none border border-gray-200'}`}>
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
+                    <div className={`group relative rounded-2xl px-5 py-3 shadow-sm transition-all duration-200 hover:shadow-md ${
+                      isMe 
+                        ? 'bg-primary text-white rounded-tr-none' 
+                        : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'
+                    }`}>
+                      <p className="whitespace-pre-wrap text-[14px] leading-relaxed select-text">{msg.content}</p>
+                      
+                      {/* Timestamp tooltip on hover */}
+                      <div className={`absolute bottom-full mb-1 px-2 py-1 bg-gray-900/80 text-white text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none ${isMe ? 'right-0' : 'left-0'}`}>
+                        {new Date(msg.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                      </div>
                     </div>
-                    <div className="text-[10px] text-gray-400 mt-1 flex gap-2">
-                      <span>{senderName}</span>
-                      <span>•</span>
-                      <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                    </div>
+                    {showAvatar && (
+                      <div className="text-[10px] text-gray-400 mt-1 flex gap-2 mx-1">
+                        <span className="font-medium text-gray-500">{senderName}</span>
+                        <span>•</span>
+                        <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               );
             })}
+            {feedback.messages?.length === 0 && (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400 space-y-2 py-10">
+                <i className="far fa-comments text-4xl mb-2 opacity-20"></i>
+                <p className="text-sm font-medium">No messages yet</p>
+                <p className="text-xs">Start the conversation below</p>
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
 
-          <div className="p-4 bg-white border-t border-gray-100">
+          <div className="p-4 bg-gray-50/50 border-t border-gray-100">
             {feedback.status !== 'closed' ? (
-              <form onSubmit={handleSendMessage} className="flex gap-2 items-end max-w-4xl mx-auto">
-                <textarea
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  placeholder="Type a message..."
-                  className="flex-1 bg-gray-100 rounded-2xl border-none focus:ring-2 focus:ring-primary p-3 resize-none text-sm"
-                  rows={2}
-                  disabled={sending}
-                />
-                <button
-                  type="submit"
-                  disabled={sending || !newMessage.trim()}
-                  className="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center shadow-lg disabled:opacity-50"
-                >
-                  {sending ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-paper-plane"></i>}
-                </button>
-              </form>
+              <div className="max-w-4xl mx-auto">
+                <div className="relative group bg-white border border-gray-200 rounded-2xl shadow-sm focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all duration-200 px-1 py-1">
+                  <form onSubmit={handleSendMessage} className="flex items-center gap-1">
+                    <textarea
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      placeholder="Type a message... (Shift + Enter for new line)"
+                      className="flex-1 bg-transparent border-none focus:ring-0 p-3 resize-none text-[15px] max-h-40 min-h-[48px] placeholder:text-gray-400"
+                      rows={1}
+                      disabled={sending}
+                      style={{ height: newMessage.split('\n').length > 1 ? 'auto' : '48px' }}
+                    />
+                    <div className="pr-1">
+                      <button
+                        type="submit"
+                        disabled={sending || !newMessage.trim()}
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-200 ${
+                          newMessage.trim() 
+                            ? 'bg-primary text-white shadow-lg shadow-primary/20 hover:scale-105 active:scale-95' 
+                            : 'text-gray-300'
+                        }`}
+                      >
+                        {sending ? (
+                          <i className="fas fa-spinner fa-spin text-sm"></i>
+                        ) : (
+                          <i className="fas fa-paper-plane text-sm"></i>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+                <p className="text-[11px] text-gray-400 mt-2 ml-1 text-center sm:text-left">
+                  <i className="far fa-keyboard mr-1 opacity-60"></i> Press <kbd className="font-sans px-1.5 py-0.5 rounded border bg-white shadow-sm font-bold text-gray-600">Enter</kbd> to send, <kbd className="font-sans px-1.5 py-0.5 rounded border bg-white shadow-sm font-bold text-gray-600">Shift + Enter</kbd> for a new line
+                </p>
+              </div>
             ) : (
-              <div className="text-center py-2 text-gray-500 text-sm">This conversation is closed.</div>
+              <div className="text-center py-4 bg-gray-100/50 rounded-xl border border-dashed border-gray-300">
+                <i className="fas fa-lock text-gray-400 mr-2"></i>
+                <span className="text-sm font-medium text-gray-500">This conversation is closed and read-only.</span>
+              </div>
             )}
           </div>
         </div>
@@ -314,6 +364,49 @@ export default function FeedbackDetail() {
             </div>
             <div className="pt-6 border-t font-mono text-[10px] text-gray-400">
               ID: {feedback.id}
+            </div>
+          </div>
+        </div>
+        <div className="hidden md:flex flex-col w-84 bg-white m-4 ml-0 rounded-xl border border-gray-200 shadow-sm overflow-y-auto">
+          <div className="p-5 border-b bg-gray-50/30">
+            <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+              <i className="fas fa-info-circle text-primary"></i>
+              Feedback Details
+            </h3>
+          </div>
+          
+          <div className="p-5 space-y-6">
+            <div>
+              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-2">Sender</label>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                  {feedback.sender?.full_name?.charAt(0) || feedback.sender_id?.charAt(0) || 'U'}
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">{feedback.sender?.full_name || 'System User'}</p>
+                  <p className="text-xs text-gray-500 capitalize">{feedback.sender?.role?.replace('_', ' ') || 'User'}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-gray-100">
+              <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-2">Recipient</label>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center">
+                  <i className="fas fa-user-tag text-sm"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    {feedback.recipient_type === 'individual' ? feedback.recipient?.full_name : <span className="capitalize">{feedback.recipient_type}</span>}
+                  </p>
+                  <p className="text-xs text-gray-500">Service Department</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-4 border-t border-gray-100 italic text-gray-400 text-[11px] leading-relaxed">
+              <p>ID: {feedback.id}</p>
+              <p className="mt-1">Last activity: {new Date(feedback.updated_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
             </div>
           </div>
         </div>
