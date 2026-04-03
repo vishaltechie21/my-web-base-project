@@ -40,7 +40,7 @@ export class EmployeeTimelineController {
       // Determine organization_id for the employee
       const { data: employee, error: empError } = await supabase
         .from('users')
-        .select('organization_id')
+        .select('organization_id, role, id')
         .eq('id', employee_id)
         .single();
 
@@ -48,12 +48,18 @@ export class EmployeeTimelineController {
         throw new Error('Employee not found');
       }
 
+      // If the employee is an organization, use their own ID
+      const resolvedOrgId = employee.organization_id || 
+                            (employee.role === 'organization' ? employee.id : null) || 
+                            req.body.organization_id || 
+                            created_by;
+
       const { data, error } = await supabase
         .from('employee_timeline_events')
         .insert({
           employee_id,
           ...eventData,
-          organization_id: employee.organization_id || req.body.organization_id,
+          organization_id: resolvedOrgId,
           created_by: created_by,
           event_date: eventData.event_date || new Date().toISOString()
         })
@@ -62,8 +68,10 @@ export class EmployeeTimelineController {
 
       if (error) throw error;
       res.status(201).json({ success: true, id: data.id });
-    } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    } catch (error: any) {
+      console.error('[createTimelineEvent] Error:', error);
+      const errorMessage = error?.message || error?.details || 'Internal server error';
+      res.status(500).json({ success: false, error: errorMessage });
     }
   }
 }
