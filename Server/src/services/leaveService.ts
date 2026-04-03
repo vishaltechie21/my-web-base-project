@@ -13,13 +13,18 @@ export class LeaveService {
   /**
    * Get leave types for organization
    */
-  static async getLeaveTypes(organizationId: string): Promise<LeaveType[]> {
-    const { data, error } = await supabase
+  static async getLeaveTypes(organizationId: string, includeInactive = false): Promise<LeaveType[]> {
+    let query = supabase
       .from('leave_types')
       .select('*')
       .eq('organization_id', organizationId)
-      .eq('is_active', true)
       .order('name', { ascending: true });
+
+    if (!includeInactive) {
+      query = query.eq('is_active', true);
+    }
+
+    const { data, error } = await query;
 
     if (error) throw error;
     return (data as LeaveType[]) || [];

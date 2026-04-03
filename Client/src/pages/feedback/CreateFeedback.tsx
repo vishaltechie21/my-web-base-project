@@ -247,6 +247,7 @@ export default function CreateFeedback() {
                       >
                         <option value="hr">Human Resources (HR)</option>
                         <option value="manager">My Manager</option>
+                        <option value="organization">Organization</option>
                       </select>
                       <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-gray-400">
                         <i className="fas fa-chevron-down text-xs"></i>

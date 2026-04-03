@@ -192,4 +192,16 @@ export class FeedbackService {
 
     if (error) throw new Error(`Failed to update status: ${error.message}`);
   }
+
+  /**
+   * Delete Feedback
+   */
+  static async deleteFeedback(feedbackId: string): Promise<void> {
+    const { error } = await supabase
+      .from('feedback')
+      .delete()
+      .eq('id', feedbackId);
+
+    if (error) throw new Error(`Failed to delete feedback: ${error.message}`);
+  }
 }

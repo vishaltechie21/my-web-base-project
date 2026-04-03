@@ -11,6 +11,7 @@ export default function FeedbackList() {
   const { organizationId } = useHRMSOrganization();
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
@@ -41,6 +42,24 @@ export default function FeedbackList() {
   useEffect(() => {
     loadFeedbacks();
   }, [loadFeedbacks]);
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (!window.confirm('Are you sure you want to delete this feedback?')) return;
+    if (!user) return;
+
+    try {
+      setDeletingId(id);
+      const service = new FeedbackService(user, organizationId);
+      await service.deleteFeedback(id);
+      setFeedbacks(prev => prev.filter(item => item.id !== id));
+    } catch (err) {
+      console.error('Delete error:', err);
+      alert(err instanceof Error ? err.message : 'Failed to delete feedback');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const getPriorityBadge = (priority: FeedbackPriority) => {
     switch (priority) {
@@ -231,15 +250,31 @@ export default function FeedbackList() {
                         {new Date(item.updated_at).toLocaleDateString()}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/feedback/${item.id}`);
-                          }}
-                          className="text-gray-400 hover:text-primary transition-colors"
-                        >
-                          <i className="fas fa-chevron-right text-lg"></i>
-                        </button>
+                        <div className="flex items-center justify-end gap-3">
+                          {user && (user.role === 'administrator' || user.role === 'organization') && (
+                            <button
+                              disabled={deletingId === item.id}
+                              onClick={(e) => handleDelete(e, item.id)}
+                              className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                              title="Delete Feedback"
+                            >
+                              {deletingId === item.id ? (
+                                <i className="fas fa-spinner fa-spin"></i>
+                              ) : (
+                                <i className="far fa-trash-alt"></i>
+                              )}
+                            </button>
+                          )}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/feedback/${item.id}`);
+                            }}
+                            className="text-gray-400 hover:text-primary transition-colors p-1"
+                          >
+                            <i className="fas fa-chevron-right text-lg"></i>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
