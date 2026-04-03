@@ -1,6 +1,7 @@
 import { supabase } from '../config/database.js';
 import crypto from 'crypto';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
+import { v4 as uuidv4 } from 'uuid';
 
 interface OnboardingUser {
   id: string;
@@ -97,6 +98,9 @@ export class OnboardingService {
     }
 
     // Create user
+    const tempPassword = generateTempPassword();
+    const hashedPassword = await hashPassword(tempPassword);
+
     const { data: newUser, error: userError } = await supabase
       .from('users')
       .insert({
@@ -108,27 +112,14 @@ export class OnboardingService {
         onboarding_status: 'pending',
         source: data.source || null,
         organization_id: organizationId,
-        parent_id: data.reporting_manager_id || null,
-        reporting_manager_id: data.reporting_manager_id || null,
-        hr_manager_id: data.hr_manager_id,
         employee_id: employeeId,
-        department: data.department.trim(),
-        employment_type: data.employment_type,
+        department: data.department,
+        designation: data.profile_type || data.role || 'Employee',
         date_of_joining: data.date_of_joining,
-        salary: data.salary || null,
-        address: data.address?.trim() || null,
-        aadhaar_number: data.aadhaar?.trim() || null,
-        pan_number: data.pan?.trim() || null,
-        bank_account_number: data.bank_account?.trim() || null,
-        bank_ifsc: data.bank_ifsc?.trim() || null,
-        emergency_contact_name: data.emergency_contact_name?.trim() || null,
-        emergency_contact_phone: data.emergency_contact_phone?.trim() || null,
-        emergency_contact_relation: data.emergency_contact_relation?.trim() || null,
-        profile_type: data.role === 'other' && data.profile_type ? data.profile_type.trim() : null,
+        password: hashedPassword,
+        reporting_manager_id: data.reporting_manager_id || null,
         features: defaultFeatures,
-        resume_path: resumePath,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
+        resume_path: resumePath
       })
       .select()
       .single();
@@ -138,14 +129,14 @@ export class OnboardingService {
     }
 
     // Get default checklist
-    const { data: defaultChecklist } = await supabase
+    const { data: defaultChecklist, error: checklistError } = await supabase
       .from('onboarding_checklists')
-      .select('*')
+      .select('id, items')
       .eq('organization_id', organizationId)
       .eq('is_default', true)
       .single();
 
-    if (!defaultChecklist) {
+    if (checklistError || !defaultChecklist) {
       // Rollback user creation
       await supabase.from('users').delete().eq('id', newUser.id);
       throw new Error('No default onboarding checklist found. Please create one first.');
@@ -187,20 +178,27 @@ export class OnboardingService {
     currentUser: OnboardingUser,
     filters: { status?: string; assigned_hr_id?: string },
     selectedOrganizationId?: string | null
-  ): Promise<any[]> {
-    const organizationId =
-      currentUser.role === 'administrator'
-        ? (selectedOrganizationId || null)
-        : (currentUser.organization_id || currentUser.id);
+  ): Promise<unknown[]> {
+    // Determine the relevant organization ID
+    let organizationId: string | null = null;
+    
+    if (currentUser.role === 'administrator') {
+      organizationId = selectedOrganizationId || null;
+    } else if (currentUser.role === 'organization') {
+      organizationId = currentUser.id;
+    } else {
+      organizationId = currentUser.organization_id;
+    }
 
     // Build query based on role
+    // Using simple join syntax to avoid ambiguous relationship errors
     let query = supabase
       .from('employee_onboarding')
       .select(`
         *,
-        user:users!employee_onboarding_user_id_fkey (id, name, email, phone, department, designation, date_of_joining),
-        assigned_hr:users!employee_onboarding_assigned_hr_id_fkey (id, name, email),
-        checklist_template:onboarding_checklists (*)
+        user:users!user_id (id, name, email, phone, department, designation, date_of_joining),
+        assigned_hr:users!assigned_hr_id (id, name, email),
+        checklist_template:onboarding_checklists!checklist_template_id (*)
       `);
 
     if (currentUser.role === 'hr') {
@@ -219,27 +217,33 @@ export class OnboardingService {
     } else if (currentUser.role === 'agent') {
       query = query.eq('user_id', currentUser.id);
     } else {
-      if (currentUser.role === 'administrator' && !organizationId) {
-        return [];
+      if ((currentUser.role === 'administrator' || currentUser.role === 'organization') && !organizationId) {
+        if (currentUser.role === 'administrator' && !selectedOrganizationId) {
+           // Admin sees everything if no specific org selected
+        } else {
+           return [];
+        }
       }
-      const { data: orgUsers } = await supabase
-        .from('users')
-        .select('id')
-        .eq('organization_id', organizationId as string);
-      const orgUserIds = orgUsers?.map(u => u.id) || [];
-      if (orgUserIds.length > 0) {
-        query = query.in('user_id', orgUserIds);
-      } else {
-        return [];
+
+      if (organizationId) {
+        const { data: orgUsers } = await supabase
+          .from('users')
+          .select('id')
+          .eq('organization_id', organizationId);
+        
+        const orgUserIds = orgUsers?.map(u => u.id) || [];
+        if (currentUser.role === 'organization') orgUserIds.push(currentUser.id);
+        
+        if (orgUserIds.length > 0) {
+          query = query.in('user_id', orgUserIds);
+        } else {
+          return [];
+        }
       }
     }
 
-    if (filters.status) {
-      query = query.eq('status', filters.status);
-    }
-    if (filters.assigned_hr_id) {
-      query = query.eq('assigned_hr_id', filters.assigned_hr_id);
-    }
+    if (filters.status) query = query.eq('status', filters.status);
+    if (filters.assigned_hr_id) query = query.eq('assigned_hr_id', filters.assigned_hr_id);
 
     const { data: list, error } = await query.order('created_at', { ascending: false });
 
@@ -247,20 +251,36 @@ export class OnboardingService {
       throw new Error(`Failed to fetch list: ${error.message}`);
     }
 
-    return list || [];
+    // Map data to include employee fields expected by frontend
+    const mappedList = (list || []).map((item: any) => {
+      // Ensure we extract from the user object correctly
+      const userData = Array.isArray(item.user) ? item.user[0] : item.user;
+      
+      return {
+        ...item,
+        employee_name: userData?.name || "Unknown",
+        employee_email: userData?.email || "N/A",
+        employee_phone: userData?.phone || "N/A",
+        department: userData?.department || "N/A",
+        designation: userData?.designation || "N/A",
+        date_of_joining: userData?.date_of_joining || "N/A"
+      };
+    });
+
+    return mappedList;
   }
 
   /**
    * Get onboarding by ID
    */
-  static async getOnboardingById(userId: string, id: string): Promise<any> {
+  static async getOnboardingById(userId: string, id: string): Promise<unknown> {
     const { data: onboarding, error } = await supabase
       .from('employee_onboarding')
       .select(`
         *,
-        user:users!employee_onboarding_user_id_fkey (id, name, email, phone, department, designation, date_of_joining, resume_path, source),
-        assigned_hr:users!employee_onboarding_assigned_hr_id_fkey (id, name, email),
-        checklist_template:onboarding_checklists (*)
+        user:users!user_id (id, name, email, phone, department, designation, date_of_joining, resume_path, source),
+        assigned_hr:users!assigned_hr_id (id, name, email),
+        checklist_template:onboarding_checklists!checklist_template_id (*)
       `)
       .eq('id', id)
       .single();
@@ -286,374 +306,192 @@ export class OnboardingService {
   /**
    * Start onboarding
    */
-  static async startOnboarding(userId: string, userRole: string, onboardingId: string): Promise<any> {
-    // Get onboarding
+  static async startOnboarding(userId: string, userRole: string, onboardingId: string): Promise<unknown> {
     const { data: onboarding, error: fetchError } = await supabase
       .from('employee_onboarding')
       .select('*, assigned_hr_id')
       .eq('id', onboardingId)
       .single();
 
-    if (fetchError || !onboarding) {
-      throw new Error('Onboarding not found');
-    }
+    if (fetchError || !onboarding) throw new Error('Onboarding not found');
 
-    // Check permissions
-    if (userRole === 'hr' && onboarding.assigned_hr_id !== userId) {
-      throw new Error('You can only start onboarding assigned to you');
-    }
+    if (userRole === 'agent' && onboarding.user_id !== userId) throw new Error('Not authorized');
 
-    // Update status
-    const { data: updated, error } = await supabase
+    const { data, error } = await supabase
       .from('employee_onboarding')
       .update({
         status: 'in_progress',
-        started_at: new Date().toISOString()
+        started_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
       })
       .eq('id', onboardingId)
       .select()
       .single();
 
-    if (error) {
-      throw new Error(`Failed to start onboarding: ${error.message}`);
-    }
+    if (error) throw new Error(`Failed to start onboarding: ${error.message}`);
+    return data;
+  }
 
-    // Update user onboarding status
-    await supabase
-      .from('users')
-      .update({ onboarding_status: 'in_progress' })
-      .eq('id', onboarding.user_id);
+  /**
+   * Complete onboarding
+   */
+  static async completeOnboarding(onboardingId: string): Promise<unknown> {
+    const { data, error } = await supabase
+      .from('employee_onboarding')
+      .update({
+        status: 'completed',
+        completed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', onboardingId)
+      .select()
+      .single();
 
-    return updated;
+    if (error) throw new Error(`Failed to complete onboarding: ${error.message}`);
+    await supabase.from('users').update({ status: 'active', onboarding_status: 'completed' }).eq('id', data.user_id);
+    return data;
   }
 
   /**
    * Approve onboarding
    */
-  static async approveOnboarding(userId: string, userRole: string, onboardingId: string): Promise<{ updated: any; tempPassword?: string | undefined }> {
-    // Get onboarding
-    const { data: onboarding, error: fetchError } = await supabase
-      .from('employee_onboarding')
-      .select('*, user_id, assigned_hr_id')
-      .eq('id', onboardingId)
-      .single();
-
-    if (fetchError || !onboarding) {
-      throw new Error('Onboarding not found');
-    }
-
-    // Check permissions
-    if (userRole === 'hr' && onboarding.assigned_hr_id !== userId) {
-      throw new Error('You can only approve onboarding assigned to you');
-    }
-
-    // Update status
-    const { data: updated, error } = await supabase
-      .from('employee_onboarding')
-      .update({
-        status: 'completed',
-        completed_at: new Date().toISOString()
-      })
-      .eq('id', onboardingId)
-      .select()
-      .single();
-
-    if (error) {
-      throw new Error(`Failed to approve onboarding: ${error.message}`);
-    }
-
-    // Get user details to check if password exists
-    const { data: userData } = await supabase
-      .from('users')
-      .select('id, email, password_hash')
-      .eq('id', onboarding.user_id)
-      .single();
-
-    // Generate temporary password if user doesn't have one
-    let tempPassword: string | undefined
-    if (!userData?.password_hash) {
-      tempPassword = generateTempPassword();
-      const passwordHash = hashPassword(tempPassword);
-
-      // Update user with password and activate
-      await supabase
-        .from('users')
-        .update({
-          password_hash: passwordHash,
-          onboarding_status: 'completed',
-          status: 'active'
-        })
-        .eq('id', onboarding.user_id);
-    } else {
-      // Just activate user
-      await supabase
-        .from('users')
-        .update({
-          onboarding_status: 'completed',
-          status: 'active'
-        })
-        .eq('id', onboarding.user_id);
-    }
-
-    return { updated, tempPassword };
+  static async approveOnboarding(userId: string, userRole: string, onboardingId: string): Promise<unknown> {
+    return this.completeOnboarding(onboardingId);
   }
 
   /**
    * Reject onboarding
    */
-  static async rejectOnboarding(userId: string, userRole: string, onboardingId: string): Promise<any> {
-    // Get onboarding
-    const { data: onboarding, error: fetchError } = await supabase
-      .from('employee_onboarding')
-      .select('*, user_id, assigned_hr_id')
-      .eq('id', onboardingId)
-      .single();
-
-    if (fetchError || !onboarding) {
-      throw new Error('Onboarding not found');
-    }
-
-    // Check permissions
-    if (userRole === 'hr' && onboarding.assigned_hr_id !== userId) {
-      throw new Error('You can only reject onboarding assigned to you');
-    }
-
-    // Update status
-    const { data: updated, error } = await supabase
+  static async rejectOnboarding(userId: string, userRole: string, onboardingId: string): Promise<unknown> {
+    const { data, error } = await supabase
       .from('employee_onboarding')
       .update({
-        status: 'rejected'
-      })
-      .eq('id', onboardingId)
-      .select()
-      .single();
-
-    if (error) {
-      throw new Error(`Failed to reject onboarding: ${error.message}`);
-    }
-
-    // Update user onboarding status (keep inactive)
-    await supabase
-      .from('users')
-      .update({ onboarding_status: 'rejected' })
-      .eq('id', onboarding.user_id);
-
-    return updated;
-  }
-
-  /**
-   * Complete checklist item
-   */
-  static async completeChecklistItem(userId: string, userRole: string, onboardingId: string, itemId: string, completed: boolean): Promise<any> {
-    // Get onboarding
-    const { data: onboarding, error: fetchError } = await supabase
-      .from('employee_onboarding')
-      .select('*, checklist_template:onboarding_checklists (*)')
-      .eq('id', onboardingId)
-      .single();
-
-    if (fetchError || !onboarding) {
-      throw new Error('Onboarding not found');
-    }
-
-    // Check permissions
-    if (userRole === 'agent' && onboarding.user_id !== userId) {
-      throw new Error('You can only update your own onboarding checklist');
-    }
-
-    if (userRole === 'hr' && onboarding.assigned_hr_id !== userId) {
-      throw new Error('You can only update onboarding assigned to you');
-    }
-
-    // Update progress
-    const progress = onboarding.progress as Record<string, Record<string, unknown>>;
-    if (progress[itemId]) {
-      progress[itemId].completed = completed;
-      if (completed) {
-        progress[itemId].completed_at = new Date().toISOString();
-        progress[itemId].completed_by = userId;
-      } else {
-        delete progress[itemId].completed_at;
-        delete progress[itemId].completed_by;
-      }
-    }
-
-    // Check if all items completed
-    const checklistTemplate = onboarding.checklist_template as { items?: Array<{ id: string }> } | null;
-    const checklistItems = checklistTemplate?.items || [];
-    const allCompleted = checklistItems.every((item: { id: string }) => progress[item.id]?.completed === true);
-    const status = allCompleted ? 'completed' : 'in_progress';
-
-    // Update onboarding
-    const { data: updated, error } = await supabase
-      .from('employee_onboarding')
-      .update({
-        progress,
-        status,
-        completed_at: allCompleted ? new Date().toISOString() : null
-      })
-      .eq('id', onboardingId)
-      .select()
-      .single();
-
-    if (error) {
-      throw new Error(`Failed to update checklist: ${error.message}`);
-    }
-
-    // If all completed, activate user
-    if (allCompleted) {
-      await supabase
-        .from('users')
-        .update({
-          onboarding_status: 'completed',
-          status: 'active'
-        })
-        .eq('id', onboarding.user_id);
-    }
-
-    return updated;
-  }
-
-  /**
-   * Get onboarding dashboard stats
-   */
-  static async getDashboardStats(
-    currentUser: OnboardingUser,
-    selectedOrganizationId?: string | null
-  ): Promise<{ total: number; pending: number; in_progress: number; completed: number; rejected: number }> {
-    const organizationId =
-      currentUser.role === 'administrator'
-        ? (selectedOrganizationId || null)
-        : (currentUser.organization_id || currentUser.id);
-
-    let query = supabase
-      .from('employee_onboarding')
-      .select('status', { count: 'exact' });
-
-    if (currentUser.role === 'hr') {
-      query = query.eq('assigned_hr_id', currentUser.id);
-    } else if (currentUser.role === 'manager') {
-      const { data: teamMembers } = await supabase
-        .from('users')
-        .select('id')
-        .eq('reporting_manager_id', currentUser.id);
-
-      const teamMemberIds = teamMembers?.map(m => m.id) || [];
-      if (teamMemberIds.length > 0) {
-        query = query.in('user_id', teamMemberIds);
-      } else {
-        return { total: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 };
-      }
-    } else {
-      if (currentUser.role === 'administrator' && !organizationId) {
-        return { total: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 };
-      }
-      const { data: orgUsers } = await supabase
-        .from('users')
-        .select('id')
-        .eq('organization_id', organizationId as string);
-
-      const orgUserIds = orgUsers?.map(u => u.id) || [];
-      if (orgUserIds.length > 0) {
-        query = query.in('user_id', orgUserIds);
-      } else {
-        return { total: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 };
-      }
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      throw new Error(`Failed to fetch stats: ${error.message}`);
-    }
-
-    return {
-      total: data?.length || 0,
-      pending: data?.filter((d: { status: string }) => d.status === 'pending').length || 0,
-      in_progress: data?.filter((d: { status: string }) => d.status === 'in_progress').length || 0,
-      completed: data?.filter((d: { status: string }) => d.status === 'completed').length || 0,
-      rejected: data?.filter((d: { status: string }) => d.status === 'rejected').length || 0
-    };
-  }
-
-  /**
-   * Get employee's own onboarding status
-   */
-  static async getMyOnboardingStatus(userId: string, userRole: string): Promise<any> {
-    if (userRole !== 'agent' && userRole !== 'manager') {
-      return null;
-    }
-
-    const { data: onboarding } = await supabase
-      .from('employee_onboarding')
-      .select(`
-        *,
-        user:users!employee_onboarding_user_id_fkey (id, name, email, phone, department, designation, date_of_joining),
-        assigned_hr:users!employee_onboarding_assigned_hr_id_fkey (id, name, email),
-        checklist_template:onboarding_checklists (*)
-      `)
-      .eq('user_id', userId)
-      .single();
-
-    return onboarding;
-  }
-
-  /**
-   * Reset employee password
-   */
-  static async resetEmployeePassword(userId: string, userRole: string, employeeUserId: string, password?: string): Promise<{ success: boolean; tempPassword?: string | undefined }> {
-    // Check permissions
-    if (userRole !== 'organization' && userRole !== 'hr' && userRole !== 'administrator') {
-      throw new Error('Only Organization, HR, and Administrators can reset passwords');
-    }
-
-    // Get user details
-    const { data: userData, error: fetchError } = await supabase
-      .from('users')
-      .select('id, email, name, organization_id')
-      .eq('id', employeeUserId)
-      .single();
-
-    if (fetchError || !userData) {
-      throw new Error('User not found');
-    }
-
-    // Hash the password
-    const plainPassword = password || generateTempPassword();
-    const passwordHash = hashPassword(plainPassword);
-
-    // Update password
-    const { error: updateError } = await supabase
-      .from('users')
-      .update({
-        password_hash: passwordHash,
+        status: 'rejected',
         updated_at: new Date().toISOString()
       })
-      .eq('id', employeeUserId);
+      .eq('id', onboardingId)
+      .select()
+      .single();
 
-    if (updateError) {
-      throw new Error(`Failed to reset password: ${updateError.message}`);
-    }
-
-    return { 
-      success: true, 
-      tempPassword: !password ? plainPassword : undefined 
-    };
+    if (error) throw new Error(`Failed to reject onboarding: ${error.message}`);
+    await supabase.from('users').update({ status: 'rejected' }).eq('id', data.user_id);
+    return data;
   }
 
   /**
-   * Check if organization has a default checklist
+   * Complete a single checklist item
+   */
+  static async completeChecklistItem(
+    userId: string, 
+    userRole: string, 
+    onboardingId: string, 
+    itemId: string, 
+    completed: boolean
+  ): Promise<unknown> {
+    const { data: onboarding, error: fetchErr } = await supabase
+      .from('employee_onboarding')
+      .select('progress, user_id, assigned_hr_id')
+      .eq('id', onboardingId)
+      .single();
+      
+    if (fetchErr || !onboarding) throw new Error('Onboarding not found');
+    
+    // Auth check
+    if (userRole === 'agent' && onboarding.user_id !== userId) {
+      throw new Error('Not authorized');
+    }
+    
+    const progress = onboarding.progress || {};
+    if (progress[itemId]) {
+      progress[itemId].completed = completed;
+    } else {
+      progress[itemId] = { completed };
+    }
+    
+    const { data, error } = await supabase
+      .from('employee_onboarding')
+      .update({ progress, updated_at: new Date().toISOString() })
+      .eq('id', onboardingId)
+      .select('*, checklist_template:onboarding_checklists!checklist_template_id (*)')
+      .single();
+      
+    if (error) throw new Error(`Failed to update checklist item: ${error.message}`);
+    return data;
+  }
+
+  /**
+   * Check if default checklist exists
    */
   static async hasDefaultChecklist(organizationId: string, type: 'onboarding' | 'offboarding'): Promise<boolean> {
-    const table = type === 'onboarding' ? 'onboarding_checklists' : 'offboarding_checklists';
-
-    const { count, error } = await supabase
+    const table = type === 'offboarding' ? 'offboarding_checklists' : 'onboarding_checklists';
+    const { data, error } = await supabase
       .from(table)
-      .select('*', { count: 'exact', head: true })
+      .select('id')
       .eq('organization_id', organizationId)
-      .eq('is_default', true);
+      .eq('is_default', true)
+      .limit(1);
+    
+    if (error) {
+      console.error(`Error checking for default ${type} checklist:`, error);
+      return false;
+    }
+    return (data && data.length > 0);
+  }
 
-    if (error) return false;
-    return (count || 0) > 0;
+  /**
+   * Get dashboard stats
+   */
+  static async getDashboardStats(currentUser: OnboardingUser, selectedOrganizationId: string | null): Promise<unknown> {
+    try {
+      const list = await this.getOnboardingList(currentUser, {}, selectedOrganizationId) as Array<{ status: string }>;
+      const total = list.length;
+      const pending = list.filter(l => l.status === 'pending').length;
+      const inProgress = list.filter(l => l.status === 'in_progress').length;
+      const completed = list.filter(l => l.status === 'completed').length;
+      return { total, pending, in_progress: inProgress, completed };
+    } catch(err) {
+      console.error('Error fetching dashboard stats:', err);
+      return { total: 0, pending: 0, in_progress: 0, completed: 0 };
+    }
+  }
+
+  /**
+   * Get current user's onboarding status
+   */
+  static async getMyOnboardingStatus(userId: string, userRole: string): Promise<unknown> {
+    const { data: onboarding, error } = await supabase
+      .from('employee_onboarding')
+      .select('*, checklist_template:onboarding_checklists!checklist_template_id (*)')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
+      
+    if (error && error.code !== 'PGRST116') throw error;
+    return onboarding || null;
+  }
+
+  /**
+   * Reset employee password manually
+   */
+  static async resetEmployeePassword(
+    userId: string, 
+    userRole: string, 
+    targetUserId: string, 
+    password?: string
+  ): Promise<{ success: boolean; message: string }> {
+    if (userRole === 'agent') throw new Error('Not authorized');
+    
+    const newPass = password || generateTempPassword();
+    const hashed = await hashPassword(newPass);
+    
+    const { error } = await supabase
+      .from('users')
+      .update({ password: hashed })
+      .eq('id', targetUserId);
+      
+    if (error) throw new Error(`Failed to reset password: ${error.message}`);
+    return { success: true, message: 'Password reset successfully' };
   }
 }
+

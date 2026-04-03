@@ -132,6 +132,78 @@ export async function notifyBulkLeadImport(importData: BulkImportNotificationDat
 }
 
 /**
+ * Send notification for a new message in feedback thread
+ */
+export async function notifyNewFeedbackMessage(params: {
+  feedbackId: string;
+  feedbackTitle: string;
+  messageContent: string;
+  senderId: string;
+  senderName: string;
+  organizationId: string;
+  recipientId: string | null;
+  recipientType: string;
+  originalSenderId: string;
+}): Promise<void> {
+  try {
+    const { feedbackId, feedbackTitle, messageContent, senderId, senderName, organizationId, recipientId, recipientType, originalSenderId } = params;
+
+    // Determine recipients
+    let recipients: string[] = [];
+
+    if (senderId === originalSenderId) {
+      // User sent a message -> Notify Organization and its Managers
+      recipients = await NotificationRecipientService.getOrgAndManagers(organizationId);
+      
+      // Also notify specific recipient if it's an individual
+      if (recipientType === 'individual' && recipientId && !recipients.includes(recipientId)) {
+        recipients.push(recipientId);
+      }
+    } else {
+      // Admin/Manager sent a message -> Notify original sender
+      recipients = [originalSenderId];
+    }
+
+    const promises = recipients.map(async (userId) => {
+      if (userId === senderId) return; // Don't notify the sender
+
+      const notificationRequest = {
+        user_id: userId,
+        title: `New Message: ${feedbackTitle}`,
+        body: `${senderName}: ${messageContent.length > 100 ? messageContent.substring(0, 97) + '...' : messageContent}`,
+        type: 'feedback_message',
+        priority: 'high',
+        channels: ['in_app', 'push', 'email'],
+        organization_id: organizationId,
+        action_type: 'feedback_message',
+        metadata: {
+          feedback_id: feedbackId,
+          feedback_title: feedbackTitle,
+          message_content: messageContent,
+          sender_name: senderName,
+          sender_id: senderId,
+          timestamp: new Date().toISOString()
+        }
+      };
+
+      const { data, error } = await supabase
+        .from('notification')
+        .insert(notificationRequest)
+        .select()
+        .single();
+
+      if (!error && data) {
+        await triggerNotificationWebhook(data);
+      }
+    });
+
+    await Promise.all(promises);
+  } catch (error) {
+    console.error('❌ Failed to send feedback message notifications:', error);
+  }
+}
+
+/**
  * Send notification to organization for ad platform lead sync
  */
 export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncNotificationData): Promise<void> {
