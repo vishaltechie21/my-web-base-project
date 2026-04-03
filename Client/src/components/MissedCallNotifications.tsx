@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react'
-
 export default function MissedCallNotifications() {
   return (
     <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col min-w-0">

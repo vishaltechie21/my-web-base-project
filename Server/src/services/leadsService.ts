@@ -37,7 +37,7 @@ export class LeadsService {
    * Fetch all leads based on role
    */
   static async getLeads(organizationId: string, userRole: string, userId: string, queryParams: LeadQueryParams) {
-    let query = supabase.from('leads').select('*, projects(name), users!leads_assigned_to_fkey(name, email)');
+    let query = supabase.from('leads').select('*, users!leads_assigned_to_fkey(name, email)');
 
     // Role-based filtering
     if (userRole === 'organization') {
@@ -259,8 +259,10 @@ export class LeadsService {
   }
 
   static async createLead(userId: string, userRole: string, params: CreateLeadParams) {
-    if (!params.name || !params.phone || !params.project_id) {
-      throw new Error('Name, phone, and project_id are required fields');
+    // The frontend sends 'name' but the leads table uses 'full_name'
+    const name = params.name || params.full_name as string | undefined;
+    if (!name || !params.phone) {
+      throw new Error('Name and phone are required fields');
     }
 
     // Determine assigned_to logic based on role if not explicitly provided
@@ -269,15 +271,30 @@ export class LeadsService {
       assigned_to = userId;
     }
 
-    const { data, error } = await supabase.from('leads').insert({
-      ...params,
-      assigned_to,
-      created_by: userId,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString()
-    }).select().single();
+    // Build a clean insert payload with only valid leads table columns.
+    // Strip fields that don't exist in the leads table (e.g. 'name', 'budget', 'source')
+    // to prevent Supabase from rejecting the insert.
+    const {
+      name: _name,        // not a leads column — mapped to full_name below
+      budget: _budget,    // not a leads column
+      source: _source,    // not a leads column — mapped to lead_source below
+      ...cleanParams
+    } = params as Record<string, unknown>;
 
-    if (error) throw error;
+    const insertPayload = {
+      ...cleanParams,
+      full_name: (cleanParams.full_name as string) || name,
+      lead_source: (cleanParams.lead_source as string) || (_source as string) || null,
+      assigned_to,
+      created_at: new Date().toISOString(),
+    };
+
+    const { data, error } = await supabase.from('leads').insert(insertPayload).select().single();
+
+    if (error) {
+      console.error('Supabase createLead error:', error);
+      throw new Error(error.message || 'Failed to create lead');
+    }
     
     // Add timeline event
     await supabase.from('timeline_events').insert({
@@ -286,7 +303,7 @@ export class LeadsService {
       agent_id: userId,
       event_type: 'lead',
       event_subtype: 'lead_created',
-      metadata: { source: params.source || 'Manual' },
+      metadata: { source: params.source || (params as Record<string, unknown>).lead_source || 'Manual' },
       is_system: true
     });
 
@@ -314,12 +331,27 @@ export class LeadsService {
       );
     }
 
+    // Clean update data to remove fields that don't exist in the leads table
+    const {
+      name,
+      budget,
+      source,
+      project_id,
+      ...cleanUpdateData
+    } = updateData as Record<string, unknown>;
+
+    if (name) cleanUpdateData.full_name = name;
+    if (source) cleanUpdateData.lead_source = source;
+
     const { data, error } = await supabase.from('leads')
-      .update({ ...updateData, updated_at: new Date().toISOString() })
+      .update(cleanUpdateData)
       .eq('id', id)
       .select().single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('Supabase updateLead error:', error);
+      throw new Error(error.message || 'Failed to update lead');
+    }
     return data;
   }
 

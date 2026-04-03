@@ -42,10 +42,10 @@ export function authenticateJWT(req: CustomRequest, res: Response, next: NextFun
     }
   }
 
-  const token = authHeader.split(' ')[1]
+  const token = (authHeader.split(' ')[1] || '').trim()
 
   if (!token) {
-    res.status(401).json({ success: false, error: 'Unauthorized: malformed token' })
+    res.status(401).json({ success: false, error: 'Unauthorized: missing or malformed token. Please log in again.' })
     return
   }
 
