@@ -1,6 +1,8 @@
 import cron from 'node-cron';
 import { supabase } from '../config/database.js';
 import { GoogleAdsAPI } from '../services/googleAdsService.js';
+import { LeadTransformer } from '../utils/leadUtils.js';
+import { notifyNewLeadToOrganization } from '../services/notificationService.js';
 
 interface AdAccount {
   id: string;
@@ -233,6 +235,80 @@ async function syncAdsForAccount(account: AdAccount, accessToken: string): Promi
   }
 }
 
+async function syncLeadsForAccount(account: AdAccount, accessToken: string): Promise<number> {
+  console.log(`📊 Syncing leads for account ${account.account_id}...`);
+
+  try {
+    const leads = await GoogleAdsAPI.getLeads(accessToken, account.account_id as string);
+    if (!leads || leads.length === 0) return 0;
+
+    // Get organization ID for the user who owns the ad account
+    const { data: userData } = await supabase
+      .from('users')
+      .select('organization_id, id, role')
+      .eq('id', account.user_id)
+      .single();
+
+    const organizationId = userData?.role === 'organization' ? userData.id : userData?.organization_id;
+
+    if (!organizationId) {
+      console.error(`❌ Could not find organization ID for user ${account.user_id}`);
+      return 0;
+    }
+
+    let syncedCount = 0;
+
+    for (const leadData of leads) {
+      try {
+        const transformedLead = LeadTransformer.transformGoogleAdsLead(leadData);
+        transformedLead.organization_id = organizationId;
+
+        if (transformedLead.ad_lead_id) {
+          const { data: existingLead } = await supabase
+            .from('leads')
+            .select('id')
+            .eq('ad_lead_id', transformedLead.ad_lead_id)
+            .eq('organization_id', organizationId)
+            .maybeSingle();
+
+          if (!existingLead) {
+            const { data: newLead, error: insertError } = await supabase
+              .from('leads')
+              .insert(transformedLead)
+              .select()
+              .single();
+
+            if (insertError) {
+              console.error('❌ Error inserting lead:', insertError);
+              continue;
+            }
+
+            syncedCount++;
+
+            // Notify organization stakeholders
+            await notifyNewLeadToOrganization({
+              leadId: newLead.id,
+              leadName: newLead.full_name || `${newLead.first_name} ${newLead.last_name}`,
+              leadSource: newLead.lead_source || 'Google Ads',
+              organizationId: organizationId,
+              leadEmail: newLead.email,
+              leadPhone: newLead.phone
+            });
+          }
+        }
+      } catch (err) {
+        console.error('❌ Error processing lead during auto-sync:', err);
+      }
+    }
+
+    console.log(`✅ Synced ${syncedCount} new leads for account ${account.account_id}`);
+    return syncedCount;
+  } catch (error) {
+    console.error(`❌ Failed to sync leads for account ${account.account_id}:`, error);
+    throw error;
+  }
+}
+
 // Hourly sync job - runs every hour
 export function initializeGoogleAdsSyncJob() {
 
@@ -284,6 +360,10 @@ export function initializeGoogleAdsSyncJob() {
 
           // Sync ads
           await syncAdsForAccount(account, accessToken);
+
+          // Sync leads
+          const leadsSyncedCount = await syncLeadsForAccount(account, accessToken);
+          console.log(`✅ Job: Finished syncing ${leadsSyncedCount} leads for account ${account.account_id}`);
 
           // Update last_sync_at
           await supabase

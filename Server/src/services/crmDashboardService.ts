@@ -1,6 +1,5 @@
 import { supabase } from '../config/database.js';
-import { formatDistanceToNow } from 'date-fns';
-import { parseISO } from 'date-fns/parseISO';
+import { formatDistanceToNow, parseISO } from 'date-fns';
 
 /** User context loaded from DB by the controller (do not trust headers alone). */
 export interface DashboardActor {
@@ -627,10 +626,11 @@ export class CrmDashboardService {
 
     // Calculate tasks (count unique tasks for agents under this manager)
     // Only count open tasks (task_status === 'open')
+    // Get tasks CREATED by team or ASSIGNED to team
     const { data: taskEvents } = await supabase
       .from('timeline_events')
       .select('id, created_at, lead_id, metadata, event_subtype')
-      .in('agent_id', agentIds)
+      .or(`agent_id.in.(${agentIds.join(',')}),metadata->>assigned_to.in.(${agentIds.join(',')})`)
       .eq('event_type', 'task')
       .in('event_subtype', ['task_created', 'task_updated'])
 
@@ -761,10 +761,11 @@ export class CrmDashboardService {
 
     // Calculate tasks (count unique tasks for this agent)
     // Only count open tasks (task_status === 'open')
+    // Get tasks CREATED by or ASSIGNED to this agent
     const { data: taskEvents } = await supabase
       .from('timeline_events')
       .select('id, created_at, lead_id, metadata, event_subtype')
-      .eq('agent_id', this.user?.id)
+      .or(`agent_id.eq.${this.user?.id},metadata->>assigned_to.eq.${this.user?.id}`)
       .eq('event_type', 'task')
       .in('event_subtype', ['task_created', 'task_updated'])
 

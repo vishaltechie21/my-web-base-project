@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import { aiCallingAPI } from '../lib/ai-calling-api';
@@ -373,3 +373,4 @@ export function CallProvider({ children }: { children: ReactNode }) {
         </CallContext.Provider>
     );
 }
+

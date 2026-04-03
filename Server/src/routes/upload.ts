@@ -1,11 +1,13 @@
 import express from 'express';
 import { upload } from '../middleware/upload.js';
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 
 // POST /api/upload
 router.post('/', (req, res) => {
-    upload.single('file')(req, res, (err: unknown) => {
+    const singleUpload = upload.single('file') as unknown as (req: Request, res: Response, next: (err?: unknown) => void) => void;
+    singleUpload(req, res, (err: unknown) => {
         if (err) {
             const error = err as Error;
             console.error('❌ [Multer] File processing error:', error.message);

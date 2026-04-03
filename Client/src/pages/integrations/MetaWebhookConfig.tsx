@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
@@ -1046,3 +1046,4 @@ export default function MetaWebhookConfig() {
     </div>
   );
 }
+

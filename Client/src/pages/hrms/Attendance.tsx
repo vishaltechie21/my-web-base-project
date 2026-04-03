@@ -352,7 +352,7 @@ export default function Attendance() {
           }
         } else if (profile.role === 'hr') {
           // For HR, load only employees assigned to this HR (hr_manager_id)
-          const { data: hrEmployees, error } = await import('../../../supabase/lib/supabase').then(({ supabase }) =>
+          const { data: hrEmployees, error } = await import('../../lib/supabase').then(({ supabase }) =>
             supabase
               .from('users')
               .select('*')
@@ -670,9 +670,13 @@ export default function Attendance() {
     try {
       const attendanceService = new AttendanceService(profile)
       const now = new Date()
+      const hours = now.getHours()
+      const minutes = now.getMinutes()
+      const isEarly = hours < 9 || (hours === 9 && minutes < 40)
+      const autoRemarks = isEarly ? 'Early came' : 'Late came'
 
       const newRecord = await attendanceService.markAttendance(profile.id, now, 'manual', {
-        remarks: 'Manual check-in'
+        remarks: autoRemarks
       })
 
       // Update state immediately without blocking
@@ -842,7 +846,7 @@ export default function Attendance() {
         }
 
         if (needsUpdate) {
-          const { supabase } = await import('../../../supabase/lib/supabase')
+          const { supabase } = await import('../../lib/supabase')
           const { error } = await supabase
             .from('attendance')
             .update(updates)
@@ -851,13 +855,21 @@ export default function Attendance() {
           if (error) throw error
         }
       } else {
-        // Create new attendance record
+        // Determine early/late remarks if none provided
+        let remarks = manualForm.remarks
+        if (!remarks) {
+          const hours = checkInDateTime.getHours()
+          const minutes = checkInDateTime.getMinutes()
+          const isEarly = hours < 9 || (hours === 9 && minutes < 40)
+          remarks = isEarly ? 'Early came' : 'Late came'
+        }
+
         const createdRecord = await attendanceService.markAttendance(
           manualForm.employee_id,
           checkInDateTime,
           'manual',
           {
-            remarks: manualForm.remarks || undefined
+            remarks: remarks || undefined
           }
         )
 
@@ -983,8 +995,8 @@ export default function Attendance() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-neutral-50">
-      
+    <div className="flex min-h-full bg-neutral-50">
+      {/* Filter Sidebar */}
       {showFilters && (
         <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -1005,8 +1017,8 @@ export default function Attendance() {
         </div>
       )}
 
-      
-      <div className="flex-1 overflow-y-auto">
+      {/* Main Content */}
+      <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
           
           <div className="mb-8">
@@ -1294,6 +1306,7 @@ export default function Attendance() {
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Work Hours</th>
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
+                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
                       </tr>
                     </thead>
@@ -1365,6 +1378,14 @@ export default function Attendance() {
                                 {record.status.replace('_', ' ')}
                               </span>
                             </td>
+                             <td className="py-4 px-5 whitespace-nowrap">
+                              <span className={`text-xs font-medium px-2 py-1 rounded-full ${record.remarks?.includes('Early') ? 'bg-success/10 text-success' :
+                                record.remarks?.includes('Late') ? 'bg-error/10 text-error' :
+                                  'text-neutral-600'
+                                }`}>
+                                {record.remarks || '-'}
+                              </span>
+                            </td>
                             <td className="py-4 px-5 whitespace-nowrap">
                               <div className="flex items-center">
                                 <i className={`fas ${record.attendance_source === 'biometric' ? 'fa-fingerprint' :
@@ -1431,6 +1452,7 @@ export default function Attendance() {
                       <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
                       <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Work Hours</th>
                       <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
+                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
                       <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
 
                     </tr>
@@ -1538,6 +1560,14 @@ export default function Attendance() {
                                 No attendance
                               </span>
                             )}
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            <span className={`text-xs font-medium px-2 py-1 rounded-full ${todayRecord?.remarks?.includes('Early') ? 'bg-success/10 text-success' :
+                              todayRecord?.remarks?.includes('Late') ? 'bg-error/10 text-error' :
+                                'text-neutral-600'
+                              }`}>
+                              {todayRecord?.remarks || '-'}
+                            </span>
                           </td>
                           <td className="py-4 px-5 whitespace-nowrap">
                             {todayRecord ? (
@@ -1699,3 +1729,4 @@ function StatCard({
     </div>
   )
 }
+

@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import { ProjectService } from '../services/projectService'
 import { calculateGridDimensions } from './gridCalculations'
 import { formatDatePreserveInput } from './dateFormat'

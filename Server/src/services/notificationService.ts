@@ -9,6 +9,9 @@ export interface NewLeadNotificationData {
   leadEmail?: string;
   leadPhone?: string;
   leadCompany?: string;
+  leadCity?: string;
+  leadLocality?: string;
+  project?: string;
   createdByUserId?: string;
   createdByUserName?: string;
 }
@@ -26,51 +29,64 @@ export interface AdPlatformSyncNotificationData {
   leadCount: number;
 }
 
+import { NotificationRecipientService } from './notificationRecipientService.js';
+
 /**
- * Send notification to organization when they receive a new lead
+ * Send notification to organization, managers, and admins when they receive a new lead
  */
 export async function notifyNewLeadToOrganization(leadData: NewLeadNotificationData): Promise<void> {
   try {
-    const notificationRequest = {
-      user_id: leadData.organizationId,
-      title: 'New Lead Received',
-      body: `You have received a new lead: ${leadData.leadName} from ${leadData.leadSource}`,
-      type: 'lead_created',
-      priority: 'normal',
-      channels: ['in_app', 'push', 'email'],
-      lead_id: leadData.leadId,
-      organization_id: leadData.organizationId,
-      action_type: 'lead_created',
-      metadata: {
-        lead_name: leadData.leadName,
-        lead_source: leadData.leadSource,
-        lead_email: leadData.leadEmail,
-        lead_phone: leadData.leadPhone,
-        lead_company: leadData.leadCompany,
-        organization_name: leadData.organizationName,
-        created_by: leadData.createdByUserName,
-        created_by_id: leadData.createdByUserId,
-        creation_timestamp: new Date().toISOString()
+    const recipients = await NotificationRecipientService.getNewLeadRecipients(leadData.organizationId);
+    
+    const promises = recipients.map(async (userId) => {
+      const isOrg = userId === leadData.organizationId;
+      const locationInfo = leadData.leadCity ? ` in ${leadData.leadCity}` : '';
+      const sourceInfo = leadData.leadSource ? ` via ${leadData.leadSource}` : '';
+      
+      const notificationRequest = {
+        user_id: userId,
+        title: 'New Lead Received',
+        body: isOrg 
+          ? `New lead: ${leadData.leadName}${locationInfo}${sourceInfo}`
+          : `A new lead has arrived: ${leadData.leadName}${locationInfo}${sourceInfo}`,
+        type: 'lead_created',
+        priority: 'high',
+        channels: ['in_app', 'push', 'email'],
+        lead_id: leadData.leadId,
+        organization_id: leadData.organizationId,
+        action_type: 'lead_created',
+        metadata: {
+          lead_name: leadData.leadName,
+          lead_source: leadData.leadSource,
+          lead_email: leadData.leadEmail,
+          lead_phone: leadData.leadPhone,
+          lead_company: leadData.leadCompany,
+          lead_city: leadData.leadCity,
+          lead_locality: leadData.leadLocality,
+          project: leadData.project,
+          organization_name: leadData.organizationName,
+          created_by: leadData.createdByUserName,
+          created_by_id: leadData.createdByUserId,
+          creation_timestamp: new Date().toISOString()
+        }
+      };
+
+      const { data, error } = await supabase
+        .from('notification')
+        .insert(notificationRequest)
+        .select()
+        .single();
+
+      if (!error && data) {
+        // Trigger push notification via webhook
+        await triggerNotificationWebhook(data);
       }
-    };
+    });
 
-    const { data, error } = await supabase
-      .from('notification')
-      .insert(notificationRequest)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Failed to create notification:', error);
-      return;
-    }
-
-    // Trigger push notification via webhook
-    await triggerNotificationWebhook(data);
-
+    await Promise.all(promises);
+    console.log(`✅ New lead notifications sent to ${recipients.length} stakeholders for org ${leadData.organizationId}`);
   } catch (error) {
-    console.error('❌ Failed to send new lead notification:', error);
-    // Don't throw error to avoid breaking the lead creation flow
+    console.error('❌ Failed to send new lead notifications:', error);
   }
 }
 
@@ -184,10 +200,7 @@ async function triggerNotificationWebhook(notification: Record<string, unknown>)
 }
 
 /**
- * Notify a single agent that a lead was assigned to them.
- * This creates a notification row targeted at the agent and triggers the
- * same webhook used for organization notifications so all channels
- * (in_app, push, email) are processed by the notification webhook.
+ * Notify agent and relevant stakeholders (Manager, Org, Admins) of a lead assignment.
  */
 export async function notifyAgentOfAssignment(params: {
   agentId: string;
@@ -200,41 +213,55 @@ export async function notifyAgentOfAssignment(params: {
   leadCompany?: string;
 }) {
   try {
-    const notificationRequest = {
-      user_id: params.agentId,
-      title: 'New Lead Assigned',
-      body: `A new lead "${params.leadName}" has been assigned to you.`,
-      type: 'lead_assigned',
-      priority: 'high',
-      channels: ['in_app', 'push', 'email'],
-      lead_id: params.leadId,
-      organization_id: params.organizationId,
-      action_type: 'lead_assigned',
-      metadata: {
-        lead_name: params.leadName,
-        lead_email: params.leadEmail,
-        lead_phone: params.leadPhone,
-        lead_company: params.leadCompany,
-        organization_name: params.organizationName,
-        assigned_timestamp: new Date().toISOString()
+    const recipients = await NotificationRecipientService.getLeadAssignmentRecipients(params.agentId, params.organizationId);
+    
+    // Add administrators as well to lead assignment events
+    const admins = await NotificationRecipientService.getAdmins();
+    const allRecipients = new Set([...recipients, ...admins]);
+
+    const promises = Array.from(allRecipients).map(async (userId) => {
+      const isAgent = userId === params.agentId;
+      const isOrg = userId === params.organizationId;
+      
+      const notificationRequest = {
+        user_id: userId,
+        title: isAgent ? 'New Lead Assigned' : 'Lead Assignment Update',
+        body: isAgent 
+          ? `A new lead "${params.leadName}" has been assigned to you.`
+          : isOrg
+            ? `Lead "${params.leadName}" has been assigned to an agent in your organization.`
+            : `Lead "${params.leadName}" has been assigned to an agent.`,
+        type: 'lead_assigned',
+        priority: isAgent ? 'high' : 'normal',
+        channels: ['in_app', 'push', 'email'],
+        lead_id: params.leadId,
+        organization_id: params.organizationId,
+        action_type: 'lead_assigned',
+        metadata: {
+          lead_name: params.leadName,
+          lead_email: params.leadEmail,
+          lead_phone: params.leadPhone,
+          lead_company: params.leadCompany,
+          organization_name: params.organizationName,
+          assigned_timestamp: new Date().toISOString()
+        }
+      };
+
+      const { data, error } = await supabase
+        .from('notification')
+        .insert(notificationRequest)
+        .select()
+        .single();
+
+      if (!error && data) {
+        // Trigger push notification via webhook
+        await triggerNotificationWebhook(data);
       }
-    };
+    });
 
-    const { data, error } = await supabase
-      .from('notification')
-      .insert(notificationRequest)
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Failed to create agent assignment notification:', error);
-      return;
-    }
-
-    // Trigger the webhook so the notification processor sends email/push
-    await triggerNotificationWebhook(data);
+    await Promise.all(promises);
 
   } catch (error) {
-    console.error('❌ Failed to notify agent of assignment:', error);
+    console.error('❌ Failed to notify stakeholders of assignment:', error);
   }
 }

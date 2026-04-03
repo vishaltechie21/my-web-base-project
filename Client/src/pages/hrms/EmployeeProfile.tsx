@@ -6,7 +6,7 @@ import { AttendanceService } from '../../services/attendanceService'
 import { LeaveService } from '../../services/leaveService'
 import { PerformanceService } from '../../services/performanceService'
 import { DocumentService } from '../../services/documentService'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { clearOrganizationFeaturesCache } from '../../utils/features'
 import Swal from 'sweetalert2'
@@ -175,7 +175,7 @@ export default function EmployeeProfile() {
       <EmployeeProfileHeader
         employee={employee}
         onBack={() => navigate('/hrms/employees')}
-        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr') ? () => setShowEditModal(true) : undefined}
+        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr' || profile?.id === employee.id) ? () => setShowEditModal(true) : undefined}
       />
 
       
@@ -333,6 +333,7 @@ export default function EmployeeProfile() {
         <EditEmployeeModal
           employee={employee}
           employeeData={employeeData}
+          profile={profile}
           onClose={() => setShowEditModal(false)}
           onUpdate={handleUpdateEmployeeProfile}
         />

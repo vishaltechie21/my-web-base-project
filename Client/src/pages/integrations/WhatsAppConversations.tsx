@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { metaSocket } from '../../lib/socket';
 import { timelineService } from '../../services/timelineService';
@@ -513,3 +513,4 @@ export default function WhatsAppConversations() {
     </div>
   );
 }
+

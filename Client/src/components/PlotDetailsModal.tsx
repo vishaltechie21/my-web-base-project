@@ -20,6 +20,9 @@ import {
 import OtpVerificationModal from './OtpVerificationModal'
 import { API_BASE_URL } from '../api'
 import { UI_TERMINOLOGY } from '../constants/terminology'
+import { notifyUnitEvent } from '../utils/notifications'
+import { supabase } from '../lib/supabase'
+
 
 interface PlotDetailsModalProps {
   isOpen: boolean
@@ -816,7 +819,26 @@ export default function PlotDetailsModal({
         }
 
         await ProjectService.updatePlot(plot.id, updateData, profile)
+        
+        // Notify stakeholders for Hold or Registry
+        if (formData.status === 'hold' || formData.status === 'registry') {
+          const { data: project } = await supabase
+            .from('projects')
+            .select('name')
+            .eq('id', projectId)
+            .single()
+
+          await notifyUnitEvent({
+            projectId,
+            projectName: project?.name || 'Unknown Project',
+            unitNumber: formData.plot_number.trim(),
+            organizationId: profile.organization_id || profile.id,
+            status: formData.status as 'hold' | 'registry'
+          })
+        }
+
         void Swal.fire({
+
           title: 'Success!',
           text: 'Unit details updated successfully.',
           icon: 'success',
@@ -845,7 +867,26 @@ export default function PlotDetailsModal({
         }
 
         await ProjectService.createPlot(projectId, createData, profile)
+
+        // Notify stakeholders for Hold or Registry
+        if (formData.status === 'hold' || formData.status === 'registry') {
+          const { data: project } = await supabase
+            .from('projects')
+            .select('name')
+            .eq('id', projectId)
+            .single()
+
+          await notifyUnitEvent({
+            projectId,
+            projectName: project?.name || 'Unknown Project',
+            unitNumber: formData.plot_number.trim(),
+            organizationId: profile.organization_id || profile.id,
+            status: formData.status as 'hold' | 'registry'
+          })
+        }
+
         void Swal.fire({
+
           title: 'Success!',
           text: 'Unit created successfully.',
           icon: 'success',

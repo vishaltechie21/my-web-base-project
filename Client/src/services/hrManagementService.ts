@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../api'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import type { CrmRole, OrganizationPermission } from '../types/user'
 import { hashPassword } from '../utils/hash'
 
@@ -406,7 +406,7 @@ export class HrManagementService {
       .from('users')
       .select(this.USER_FIELDS)
       .eq('hr_manager_id', targetHrId)
-      .in('role', ['manager', 'agent'])
+      .in('role', ['manager', 'agent', 'other'])
       .order('name', { ascending: true })
 
     if (role === 'organization' && organizationId) {
@@ -451,4 +451,5 @@ export class HrManagementService {
     return body?.data ?? []
   }
 }
+
 

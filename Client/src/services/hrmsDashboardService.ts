@@ -43,6 +43,7 @@ export interface HrDashboardStats {
   presentToday: number
   onLeave: number
   pendingLeaveRequests: number
+  upcomingAppraisals: number
   activeOnboarding: number
   activeOffboarding: number
   birthdaysThisMonth: number

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
 import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
@@ -18,6 +18,7 @@ import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 
 type Lead = Database['public']['Tables']['leads']['Row']
+import TaskWidget from '../../components/TaskWidget'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -1756,6 +1757,12 @@ export default function MyOrganization() {
                                   </p>
                                 ) : null;
                               })()}
+                              {agent.department && (
+                                <p className="text-xs text-neutral-400 truncate" title={`Department: ${agent.department}`}>
+                                  <i className="fas fa-building mr-1"></i>
+                                  {agent.department}
+                                </p>
+                              )}
                             </div>
                           </div>
                           <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
@@ -1991,6 +1998,7 @@ export default function MyOrganization() {
           
         </div>
       </div>
+      <TaskWidget user={profile ?? null} />
     </div>
   )
 }
@@ -4337,3 +4345,4 @@ function ReassignAgentLeadsModal({
     </div>
   )
 }
+

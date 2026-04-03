@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
 import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
@@ -3058,3 +3058,4 @@ function ReassignAgentLeadsModal({
     </div>
   )
 }
+

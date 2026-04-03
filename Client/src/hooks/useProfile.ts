@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import { mapToCrmUserProfile } from '../types/user'
 

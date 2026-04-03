@@ -165,10 +165,11 @@ export class SoapBiometricService {
                 processingReport
             };
 
-        } catch (error) {
+        } catch (error: unknown) {
             console.error(`Error processing device ${deviceId}:`, error);
-            await this.logSyncResult(deviceId, 'failed', 0, error instanceof Error ? error.message : 'Unknown error');
-            return { success: false, message: error instanceof Error ? error.message : 'Unknown error', records: 0, logs: [] };
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            await this.logSyncResult(deviceId, 'failed', 0, errorMessage);
+            return { success: false, message: errorMessage, records: 0, logs: [] };
         }
     }
 
@@ -217,9 +218,10 @@ export class SoapBiometricService {
                 .update({ last_sync_at: toDate.toISOString() })
                 .eq('id', device.id);
 
-        } catch (error) {
+        } catch (error: unknown) {
             console.error(`Error processing device ${device.device_name}:`, error);
-            await this.logSyncResult(device.id, 'failed', 0, error instanceof Error ? error.message : 'Unknown error');
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            await this.logSyncResult(device.id, 'failed', 0, errorMessage);
         }
     }
 
@@ -486,7 +488,12 @@ export class SoapBiometricService {
             // Additional safety check for TypeScript
             if (!checkIn) continue;
 
-            const checkOut = punches.length > 1 ? punches[punches.length - 1] : null;
+            // count only first checking, then count after the 4 hours
+            // Logic: Ignore any punch within 4 hours of the first check-in to avoid double entries.
+            // Any punch AFTER 4 hours is considered a potential check-out.
+            const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+            const validCheckOuts = punches.filter(p => p.getTime() >= (checkIn.getTime() + FOUR_HOURS_MS));
+            const checkOut = validCheckOuts.length > 0 ? validCheckOuts[validCheckOuts.length - 1] : null;
 
             // Calculate hours if checkout exists
             let workHours = 0;
@@ -494,6 +501,12 @@ export class SoapBiometricService {
                 const diffMs = checkOut.getTime() - checkIn.getTime();
                 workHours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
             }
+
+            // Determine if Early or Late (Threshold 9:40 AM)
+            const checkInHours = checkIn.getHours();
+            const checkInMinutes = checkIn.getMinutes();
+            const isEarly = checkInHours < 9 || (checkInHours === 9 && checkInMinutes < 40);
+            const attendanceRemarks = isEarly ? 'Early came' : 'Late came';
 
             // Determine status
             let status = 'absent';
@@ -582,7 +595,8 @@ export class SoapBiometricService {
                 check_in_time: checkIn.toISOString(),
                 attendance_source: 'biometric',
                 status: status,
-                total_work_hours: workHours
+                total_work_hours: workHours,
+                remarks: attendanceRemarks
             };
 
             if (checkOut) {

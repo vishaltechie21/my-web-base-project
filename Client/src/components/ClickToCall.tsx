@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import { useCall } from '../hooks/useCall';
 import Swal from 'sweetalert2';
 import { AI_AGENT_TYPE, getAgentType } from '../types/user';

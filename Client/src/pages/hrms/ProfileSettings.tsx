@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { hashPassword, verifyPassword } from '../../utils/hash'
 import Swal from 'sweetalert2'
 import Avatar from '../../components/Avatar'
@@ -782,4 +782,5 @@ export default function HrmsProfileSettings() {
     </div>
   )
 }
+
 

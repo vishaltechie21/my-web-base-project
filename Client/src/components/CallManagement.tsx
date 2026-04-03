@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { useAuth } from './layout/auth-context';
 
@@ -21,6 +21,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
+import TaskWidget from './TaskWidget';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -2041,6 +2042,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               }}
             />
           )}
+      <TaskWidget user={user ?? null} />
         </div>
       </div>
       

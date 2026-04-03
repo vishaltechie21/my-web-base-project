@@ -48,6 +48,8 @@ export interface UnitDetail {
   project_id: string
   project_name: string
   block_name: string | null
+  sold_date?: string | null
+  registry_date?: string | null
   last_action_date?: string
 }
 

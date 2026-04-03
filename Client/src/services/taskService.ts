@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import type {
   CreateTaskData,
   TaskWithDetails,
@@ -221,7 +221,7 @@ export class TaskService {
           }
           break
         case 'manager': {
-          // Get tasks created by agents under this manager
+          // Get tasks created by or assigned to agents under this manager
           const { data: teamMembers } = await supabase
             .from('users')
             .select('id')
@@ -229,15 +229,15 @@ export class TaskService {
             .eq('role', 'agent')
 
           const agentIds = teamMembers?.map(agent => agent.id) || []
-
-          // Include manager's own ID so they can see their own tasks
           const allTargetIds = [...agentIds, userId]
 
-          query = query.in('agent_id', allTargetIds)
+          // Query for tasks CREATED by team or ASSIGNED to team
+          query = query.or(`agent_id.in.(${allTargetIds.join(',')}),metadata->>assigned_to.in.(${allTargetIds.join(',')})`)
           break
         }
         case 'agent':
-          query = query.eq('agent_id', userId)
+          // Query for tasks CREATED by or ASSIGNED to this agent
+          query = query.or(`agent_id.eq.${userId},metadata->>assigned_to.eq.${userId}`)
           break
         default:
           return []
@@ -251,49 +251,47 @@ export class TaskService {
       }
 
       // Filter and transform the data
-      let filteredTasks = data || []
+      let taskList = data || []
 
-      // Filter by task status if specified
+      // Filter by task status if specified in the query results
       if (status) {
-        filteredTasks = filteredTasks.filter(task => {
-          const metadata = task.metadata as unknown as TaskMetadata | null
-          return metadata?.task_status === status
-        })
+        taskList = taskList.filter(task =>
+          (task.metadata as unknown as TaskMetadata)?.task_status === status
+        )
       }
 
       // Filter by task type if specified
       if (taskType) {
-        filteredTasks = filteredTasks.filter(task => {
-          const metadata = task.metadata as unknown as TaskMetadata | null
-          return metadata?.task_type === taskType
-        })
+        taskList = taskList.filter(task =>
+          (task.metadata as unknown as TaskMetadata)?.task_type === taskType
+        )
       }
 
-      // Transform to TaskWithDetails
-      return filteredTasks.map(task => {
+      // Deduplicate tasks by lead_id + task subject to ensure we count unique tasks
+      // and only show the most recent event for each task
+      const uniqueTasksMap = new Map<string, TaskWithDetails>()
+      taskList.forEach(task => {
         const metadata = task.metadata as unknown as TaskMetadata
-        const agent = task.agent as unknown as { id: string; name: string; role: string } | null
-        const lead = task.lead as unknown as {
-          full_name: string | null
-          assigned_to: string | null
-          assigned_user: { id: string; name: string; role: CrmRole } | null
-        } | null
-
-        return {
-          ...task,
-          visible_to_roles: (task as TimelineEventWithRoles).visible_to_roles || [],
-          task_metadata: metadata,
-          creator_name: agent?.name || 'Unknown',
-          creator_role: agent?.role || 'unknown',
-          lead_name: lead?.full_name || undefined,
-          description: task.description ?? undefined,
-          created_at: task.created_at || new Date().toISOString(),
-          event_date: task.event_date || task.created_at || new Date().toISOString(),
-          assigned_agent_id: lead?.assigned_user?.id ?? lead?.assigned_to ?? null,
-          assigned_agent_name: lead?.assigned_user?.name ?? null,
-          assigned_agent_role: lead?.assigned_user?.role ?? null
-        } as unknown as TaskWithDetails
+        // Use subject + lead_id as unique key, fall back to event ID if no subject
+        const taskId = `${task.lead_id}-${metadata?.task_subject || task.id}`
+        
+        // Since query is ordered by created_at DESC, first one we see is the most recent
+        if (!uniqueTasksMap.has(taskId)) {
+          uniqueTasksMap.set(taskId, {
+            ...task,
+            visible_to_roles: (task as TimelineEventWithRoles).visible_to_roles || [],
+            task_metadata: metadata,
+            creator_name: task.agent?.name || 'Unknown',
+            creator_role: task.agent?.role || 'unknown',
+            lead_name: task.lead?.full_name,
+            assigned_agent_id: task.lead?.assigned_user?.id ?? task.lead?.assigned_to ?? null,
+            assigned_agent_name: task.lead?.assigned_user?.name ?? null,
+            assigned_agent_role: task.lead?.assigned_user?.role ?? null
+          } as unknown as TaskWithDetails)
+        }
       })
+
+      return Array.from(uniqueTasksMap.values())
     } catch (error) {
       console.error('Error in getTasksForUser:', error)
       throw error

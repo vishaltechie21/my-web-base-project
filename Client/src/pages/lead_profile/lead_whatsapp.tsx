@@ -5,7 +5,7 @@ import { API_BASE_URL } from '../../api'
 import { createWhatsAppTimelineEvent } from '../../utils/timelineUtils';
 import { whatsappService } from '../../services/whatsappService';
 import { timelineService } from '../../services/timelineService';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { metaSocket } from '../../lib/socket';
 import type { WhatsAppTemplate } from '../../services/whatsappService';
 
@@ -651,3 +651,4 @@ export default function LeadWhatsapp() {
         </div>
     )
 }
+

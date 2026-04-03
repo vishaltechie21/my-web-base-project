@@ -5,7 +5,8 @@ export const findPlotId = async (req: Request, res: Response): Promise<void> => 
   const { projectId, plotNumber, blockId } = req.query;
 
   if (!projectId || !plotNumber) {
-    return res.status(400).json({ error: 'Project ID and Plot Number are required' });
+    res.status(400).json({ error: 'Project ID and Plot Number are required' });
+    return;
   }
 
   try {

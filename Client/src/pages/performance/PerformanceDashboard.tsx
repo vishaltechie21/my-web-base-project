@@ -1,0 +1,462 @@
+import { useState, useEffect, useCallback, useMemo } from 'react'
+
+import { useProfile } from '../../hooks/useProfile'
+import { TaskService } from '../../services/taskService'
+import { supabase } from '../../lib/supabase'
+import type { TaskWithDetails, TaskStatus } from '../../types/timeline'
+import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
+import { formatRoleLabel } from '../../utils/permissions'
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
+  PieChart, Pie, Cell, LineChart, Line
+} from 'recharts'
+import TaskWidget from '../../components/TaskWidget'
+import CreateTaskModal from '../../components/CreateTaskModal'
+import Swal from 'sweetalert2'
+
+// Define colors matching the theme
+const COLORS = {
+  primary: 'var(--color-primary)',
+  success: 'var(--color-success)',
+  warning: 'var(--color-warning)',
+  error: 'var(--color-error)',
+  info: 'var(--color-info)',
+  neutral: 'var(--color-neutral-400)',
+  priorityHigh: 'var(--color-error)',
+  priorityNormal: 'var(--color-warning)',
+  priorityLow: 'var(--color-info)',
+}
+
+
+
+
+
+export default function PerformanceDashboard() {
+  const { data: profile } = useProfile()
+  const [loading, setLoading] = useState(true)
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([])
+  const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
+  const [selectedStatus, setSelectedStatus] = useState<TaskStatus | 'all'>('all')
+  const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
+
+  const loadData = useCallback(async () => {
+    if (!profile) return
+    setLoading(true)
+    try {
+      // 1. Fetch relevant tasks
+      const allTasks = await TaskService.getTasksForUser(
+        profile.id,
+        profile.role,
+        profile.organization_id || profile.id
+      )
+      setTasks(allTasks)
+
+      // 2. Fetch team members if Org or Manager
+      if (profile.role === 'organization' || profile.role === 'manager') {
+        let query = supabase.from('users').select('*')
+        
+        if (profile.role === 'organization') {
+          query = query.eq('organization_id', profile.id)
+        } else {
+          query = query.eq('parent_id', profile.id)
+        }
+        
+        const { data: members } = await query
+        const normalizedMembers = (members || [])
+          .map((member) => mapToCrmUserProfile(member))
+          .filter((member): member is CrmUserProfile => member !== null)
+        setTeamMembers(normalizedMembers)
+      }
+    } catch (error) {
+      console.error('Error loading performance data:', error)
+    } finally {
+      setLoading(false)
+    }
+  }, [profile])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  // Aggregate stats
+  const stats = useMemo(() => {
+    const filteredTasks = tasks.filter(t => {
+      const userMatch = selectedUserId ? t.agent_id === selectedUserId : true
+      const statusMatch = selectedStatus === 'all' ? true : t.task_metadata.task_status === selectedStatus
+      return userMatch && statusMatch
+    })
+
+    const total = filteredTasks.length
+    const open = filteredTasks.filter(t => t.task_metadata.task_status === 'open').length
+    const closed = filteredTasks.filter(t => t.task_metadata.task_status === 'closed').length
+    const completionRate = total > 0 ? (closed / total) * 100 : 0
+
+    const types: Record<string, number> = { call: 0, meeting: 0, email: 0 }
+    const priorities: Record<string, number> = { high: 0, normal: 0, low: 0, urgent: 0 }
+    
+    // Trend data (last 7 days)
+    const trendMap: Record<string, { created: number; completed: number }> = {}
+    const now = new Date()
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now)
+      d.setDate(d.getDate() - i)
+      const dateStr = d.toISOString().split('T')[0]
+      trendMap[dateStr] = { created: 0, completed: 0 }
+    }
+
+    filteredTasks.forEach(task => {
+      const m = task.task_metadata
+      if (m.task_type) types[m.task_type] = (types[m.task_type] || 0) + 1
+      if (m.task_priority) priorities[m.task_priority] = (priorities[m.task_priority] || 0) + 1
+      
+      const createdDate = task.created_at.split('T')[0]
+      if (trendMap[createdDate]) trendMap[createdDate].created++
+      
+      if (m.task_status === 'closed' && m.completed_at) {
+        const completedDate = m.completed_at.split('T')[0]
+        if (trendMap[completedDate]) trendMap[completedDate].completed++
+      }
+    })
+
+    return {
+      total,
+      open,
+      closed,
+      completionRate,
+      breakdownByType: Object.entries(types).map(([name, value]) => ({ name: name.charAt(0).toUpperCase() + name.slice(1), value })),
+      breakdownByPriority: Object.entries(priorities).map(([name, value]) => ({ name: name.charAt(0).toUpperCase() + name.slice(1), value })),
+      trend: Object.entries(trendMap).map(([date, counts]) => ({ date, ...counts }))
+    }
+  }, [tasks, selectedUserId, selectedStatus])
+
+  // Aggregate stats per user for leaderboard
+  const memberPerformance = useMemo(() => {
+    return teamMembers
+      .filter(m => m.role !== 'administrator' && m.role !== 'organization')
+      .map(member => {
+      const userTasks = tasks.filter(t => t.agent_id === member.id || t.task_metadata.assigned_to === member.id)
+      const total = userTasks.length
+      const closed = userTasks.filter(t => t.task_metadata.task_status === 'closed').length
+      const completionRate = total > 0 ? (closed / total) * 100 : 0
+      
+      return {
+        id: member.id,
+        name: member.name || 'Unknown',
+        role: member.role,
+        total,
+        closed,
+        completionRate
+      }
+    })
+      .filter(member => member.total > 0)
+      .sort((a, b) => b.completionRate - a.completionRate)
+  }, [teamMembers, tasks])
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-7xl animate-pulse p-6">
+        <div className="h-20 bg-neutral-200 rounded-xl mb-8"></div>
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          {[1, 2, 3, 4].map(i => <div key={i} className="h-32 bg-neutral-200 rounded-xl"></div>)}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="h-80 bg-neutral-200 rounded-xl"></div>
+          <div className="h-80 bg-neutral-200 rounded-xl"></div>
+        </div>
+      </div>
+    )
+  }
+
+  const selectedUserName = selectedUserId ? teamMembers.find(m => m.id === selectedUserId)?.name : 'All Team'
+
+  return (
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-chart-bar text-white text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Task Performance</h1>
+              <p className="text-neutral-600 text-lg">
+                Performance metrics for <span className="font-semibold text-primary">{selectedUserName}</span>
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            {(selectedUserId || selectedStatus !== 'all') && (
+              <button 
+                onClick={() => {
+                  setSelectedUserId(null)
+                  setSelectedStatus('all')
+                }}
+                className="px-6 py-2 bg-neutral-100 text-neutral-600 rounded-xl hover:bg-neutral-200 transition-all flex items-center gap-2"
+              >
+                <i className="fas fa-undo"></i>
+                Reset Filters
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+        <StatCard 
+          title="Total Tasks" 
+          value={stats.total.toLocaleString()} 
+          icon="fas fa-tasks" 
+          onClick={() => setSelectedStatus('all')}
+          isActive={selectedStatus === 'all'}
+        />
+        <StatCard 
+          title="Completed" 
+          value={stats.closed.toLocaleString()} 
+          icon="fas fa-check-circle" 
+          color="text-success" 
+          onClick={() => setSelectedStatus('closed')}
+          isActive={selectedStatus === 'closed'}
+        />
+        <StatCard 
+          title="Open Tasks" 
+          value={stats.open.toLocaleString()} 
+          icon="fas fa-clock" 
+          color="text-warning" 
+          onClick={() => setSelectedStatus('open')}
+          isActive={selectedStatus === 'open'}
+        />
+        <StatCard 
+          title="Completion Rate" 
+          value={`${stats.completionRate.toFixed(1)}%`} 
+          icon="fas fa-percentage" 
+          color="text-info" 
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        {/* Trend Chart */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <h2 className="text-lg font-semibold text-neutral-900 mb-6 flex items-center">
+            <i className="fas fa-chart-line mr-2 text-neutral-600"></i>
+            Weekly Performance Trend
+          </h2>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={stats.trend}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="date" />
+                <YAxis />
+                <Tooltip />
+                <Legend />
+                <Line type="monotone" dataKey="created" stroke={COLORS.primary} strokeWidth={3} name="Tasks Created" />
+                <Line type="monotone" dataKey="completed" stroke={COLORS.success} strokeWidth={3} name="Tasks Completed" />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Type Breakdown */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <h2 className="text-lg font-semibold text-neutral-900 mb-6 flex items-center">
+            <i className="fas fa-chart-pie mr-2 text-neutral-600"></i>
+            Breakdown by Type
+          </h2>
+          <div className="h-[300px] flex items-center">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={stats.breakdownByType}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={60}
+                  outerRadius={100}
+                  paddingAngle={5}
+                  dataKey="value"
+                >
+                  <Cell fill={COLORS.primary} />
+                  <Cell fill={COLORS.warning} />
+                  <Cell fill={COLORS.info} />
+                </Pie>
+                <Tooltip />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+        {/* Priority Breakdown */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <h2 className="text-lg font-semibold text-neutral-900 mb-6 flex items-center">
+            <i className="fas fa-flag mr-2 text-neutral-600"></i>
+            Breakdown by Priority
+          </h2>
+          <div className="h-[250px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.breakdownByPriority}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" />
+                <YAxis />
+                <Tooltip />
+                <Bar dataKey="value" radius={[4, 4, 0, 0]}>
+                  {stats.breakdownByPriority.map((entry, index) => (
+                    <Cell 
+                      key={`cell-${index}`} 
+                      fill={
+                        entry.name.toLowerCase() === 'high' ? COLORS.error : 
+                        entry.name.toLowerCase() === 'urgent' ? COLORS.error : 
+                        entry.name.toLowerCase() === 'normal' ? COLORS.warning : 
+                        COLORS.info
+                      } 
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Leaderboard / Team List (Only for Org/Manager) */}
+        {(profile?.role === 'organization' || profile?.role === 'manager') && (
+          <div className="lg:col-span-2 bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                <i className="fas fa-trophy mr-2 text-neutral-600"></i>
+                {profile.role === 'organization' ? 'Manager & Agent Rankings' : 'Team Performance'}
+              </h2>
+            </div>
+            <div className="overflow-x-auto overflow-y-auto max-h-[500px] pr-2 custom-scrollbar">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="text-neutral-500 text-sm border-b overflow-hidden border-neutral-100">
+                    <th className="pb-4 font-medium">Name</th>
+                    <th className="pb-4 font-medium">Role</th>
+                    <th className="pb-4 font-medium">Total Tasks</th>
+                    <th className="pb-4 font-medium">Completed</th>
+                    <th className="pb-4 font-medium">Rate</th>
+                    <th className="pb-4 font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {memberPerformance.map((member) => (
+                    <tr key={member.id} className={`group hover:bg-neutral-50 transition-colors ${selectedUserId === member.id ? 'bg-primary/5' : ''}`}>
+                      <td className="py-4">
+                        <div className="font-medium text-neutral-900">{member.name}</div>
+                      </td>
+                      <td className="py-4">
+                        <span className="px-3 py-1 bg-neutral-100 rounded-full text-xs font-semibold text-neutral-600 whitespace-nowrap">
+                          {formatRoleLabel(member.role)}
+                        </span>
+                      </td>
+                      <td className="py-4 text-neutral-600">{member.total}</td>
+                      <td className="py-4 text-neutral-600">{member.closed}</td>
+                      <td className="py-4">
+                        <div className="flex items-center">
+                          <div className="w-24 bg-neutral-100 rounded-full h-2 mr-2 overflow-hidden">
+                            <div 
+                              className="bg-primary h-full transition-all duration-500" 
+                              style={{ width: `${member.completionRate}%` }}
+                            ></div>
+                          </div>
+                          <span className="text-sm font-medium">{member.completionRate.toFixed(0)}%</span>
+                        </div>
+                      </td>
+                      <td className="py-4">
+                        <button 
+                          onClick={() => {
+                            setSelectedUserId(member.id);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className={`font-semibold text-sm transition-colors ${selectedUserId === member.id ? 'text-primary' : 'text-neutral-400 group-hover:text-primary'}`}
+                        >
+                          {selectedUserId === member.id ? 'Viewing Report' : 'View Report'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {memberPerformance.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-neutral-500">
+                        No team members found.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+        
+        {/* Personal Agent Message if no team */}
+        {profile?.role === 'agent' && (
+          <div className="lg:col-span-2 bg-background-secondary p-6 rounded-lg shadow-lg border flex items-center justify-center">
+            <div className="text-center p-8">
+              <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                <i className="fas fa-award text-2xl text-primary"></i>
+              </div>
+              <h3 className="text-xl font-bold text-neutral-900 mb-2">Great job, {profile.name}!</h3>
+              <p className="text-neutral-600">
+                You've completed {stats.closed} tasks this period. Keep up the momentum to hit your targets!
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <TaskWidget user={profile} />
+
+      {/* Create Task Modal */}
+      {showCreateTaskModal && (
+        <CreateTaskModal 
+          isOpen={showCreateTaskModal}
+          onClose={() => setShowCreateTaskModal(false)}
+          onTaskCreated={() => {
+            setShowCreateTaskModal(false)
+            loadData()
+            Swal.fire({
+              title: 'Success!',
+              text: 'Task has been created successfully.',
+              icon: 'success',
+              toast: true,
+              position: 'top-end',
+              showConfirmButton: false,
+              timer: 3000
+            })
+          }}
+          leadId="" // Optional, can be empty for general tasks if supported
+        />
+      )}
+    </div>
+  )
+}
+
+function StatCard({ title, value, icon, color = 'text-primary', onClick, isActive }: {
+  title: string
+  value: string
+  icon: string
+  color?: string
+  onClick?: () => void
+  isActive?: boolean
+}) {
+  return (
+    <div 
+      onClick={onClick}
+      className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 cursor-pointer ${isActive ? 'ring-2 ring-primary border-primary bg-primary/5' : 'hover:shadow-xl hover:border-primary/20'}`}
+    >
+      <div className="flex items-center">
+        <div className={`w-12 h-12 rounded-xl flex items-center justify-center mr-4 transition-colors ${isActive ? 'bg-primary text-white' : 'bg-primary/10 text-primary'}`}>
+          <i className={`${icon} text-xl ${isActive ? 'text-white' : 'text-primary'}`}></i>
+        </div>
+        <div>
+          <p className="text-sm font-medium text-neutral-600">{title}</p>
+          <p className={`text-2xl font-bold transition-colors ${isActive ? 'text-primary' : color || 'text-neutral-900'}`}>{value}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+

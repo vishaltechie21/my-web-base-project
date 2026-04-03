@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from './auth-context'
 import { useProfile } from '../../hooks/useProfile'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import Loader from '../Loader'
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {

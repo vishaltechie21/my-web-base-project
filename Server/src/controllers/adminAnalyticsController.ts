@@ -44,6 +44,31 @@ export class AdminAnalyticsController {
     }
   }
 
+  static async getPropertyById(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    if (!id) {
+      res.status(400).json({ success: false, error: 'Property ID is required' });
+      return;
+    }
+    console.log(`📊 Fetching property ${id}...`);
+    try {
+      const data = await AdminAnalyticsService.getPropertyById(id);
+      if (!data) {
+        res.status(404).json({ success: false, error: 'Property not found' });
+        return;
+      }
+      console.log('✅ Property fetched successfully');
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.getPropertyById:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch property details',
+        details: error
+      });
+    }
+  }
+
   static async getPopularAmenities(req: Request, res: Response): Promise<void> {
     try {
       const data = await AdminAnalyticsService.getPopularAmenities();
@@ -54,6 +79,64 @@ export class AdminAnalyticsController {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to fetch popular amenities',
         details: error
+      });
+    }
+  }
+
+  static async deactivateProperty(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    if (!id) {
+      res.status(400).json({ success: false, error: 'Property ID is required' });
+      return;
+    }
+    console.log(`📊 Deactivating property ${id}...`);
+    try {
+      await AdminAnalyticsService.deactivateProperty(id);
+      console.log('✅ Property deactivated successfully');
+      res.json({ success: true, message: 'Property deactivated successfully' });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.deactivateProperty:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to deactivate property'
+      });
+    }
+  }
+
+  static async deleteProperty(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    if (!id) {
+      res.status(400).json({ success: false, error: 'Property ID is required' });
+      return;
+    }
+    console.log(`📊 Deleting property ${id}...`);
+    try {
+      await AdminAnalyticsService.deleteProperty(id);
+      console.log('✅ Property deleted successfully');
+      res.json({ success: true, message: 'Property deleted successfully' });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.deleteProperty:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to delete property'
+      });
+    }
+  }
+
+  static async getMetricDetails(req: Request, res: Response): Promise<void> {
+    const { type } = req.params;
+    if (!type) {
+      res.status(400).json({ success: false, error: 'Metric type is required' });
+      return;
+    }
+    try {
+      const data = await AdminAnalyticsService.getMetricDetails(type);
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.getMetricDetails:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch metric details'
       });
     }
   }

@@ -205,7 +205,7 @@ export default function LeavePolicy() {
   }
 
   return (
-    <RoleGuard allowedRoles={['organization', 'administrator']}>
+    <RoleGuard allowedRoles={['organization', 'administrator', 'hr']}>
       <div className="mx-auto w-full max-w-7xl p-6">
         
         <div className="mb-8 flex items-center justify-between">

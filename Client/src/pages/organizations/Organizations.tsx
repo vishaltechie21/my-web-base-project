@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
@@ -2296,3 +2296,4 @@ function EditOrganizationModal({
     </div>
   )
 }
+

@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import type {
   Feedback,
   CreateFeedbackDTO,
@@ -151,3 +151,4 @@ export class FeedbackService {
     }
   }
 }
+

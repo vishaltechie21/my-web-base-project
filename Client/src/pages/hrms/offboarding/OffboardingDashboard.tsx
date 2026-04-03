@@ -157,8 +157,8 @@ export default function OffboardingDashboard() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      
+    <div className="flex min-h-full">
+      {/* Filter Sidebar */}
       {showFilters && (
         <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -179,8 +179,8 @@ export default function OffboardingDashboard() {
         </div>
       )}
 
-      
-      <div className="flex-1 overflow-hidden">
+      {/* Main Content */}
+      <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
           
           <div className="mb-8 flex items-center justify-between flex-wrap gap-4">

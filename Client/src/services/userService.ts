@@ -1,3 +1,4 @@
+
 import { API_BASE_URL } from '../api';
 
 interface CreateOrganizationRequest {
@@ -177,55 +178,26 @@ export class UserService {
   }
 
   /**
-   * List users with optional filters
+   * Check if email is available (not in users or clients)
    */
-  static async listUsers(filters?: { role?: string; organization_id?: string; reporting_manager_id?: string; status?: string }): Promise<UserCreationResponse> {
-    const url = new URL(`${API_BASE_URL}/api/users`);
-    if (filters) {
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value) url.searchParams.append(key, value);
-      });
-    }
-
+  static async checkEmailAvailability(email: string): Promise<{ available: boolean; reason?: string }> {
     try {
-      const response = await fetch(url.toString(), {
+      const response = await fetch(`${API_BASE_URL}/api/users/check-email?email=${encodeURIComponent(email)}`, {
+        method: 'GET',
         headers: this.getAuthHeaders(),
       });
 
-      const result: UserCreationResponse = await response.json();
+      const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || `Failed to list users: ${response.statusText}`);
+        throw new Error(result.error || `Failed to check email availability: ${response.statusText}`);
       }
 
       return result;
     } catch (error) {
-      console.error('Error listing users:', error);
+      console.error('Error checking email availability:', error);
       throw error;
     }
   }
-
-  /**
-   * Create a user via general API
-   */
-  static async createUser(data: unknown): Promise<UserCreationResponse> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/users`, {
-        method: 'POST',
-        headers: this.getAuthHeaders(),
-        body: JSON.stringify(data),
-      });
-
-      const result: UserCreationResponse = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || `Failed to create user: ${response.statusText}`);
-      }
-
-      return result;
-    } catch (error) {
-       console.error('Error creating user:', error);
-       throw error;
-    }
-  }
 }
+

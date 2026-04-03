@@ -5,11 +5,20 @@ const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || API_BASE_URL;
 
 class SocketService {
   private socket: Socket | null = null;
+  private currentUserId: string | null = null;
 
-  connect(): Socket | null {
-    if (this.socket?.connected) {
+  connect(userId?: string): Socket | null {
+    // If we're already connected with THIS userId, don't reconnect
+    if (this.socket?.connected && this.currentUserId === (userId || null)) {
       return this.socket;
     }
+
+    // If we're changing user identities, disconnect the old one
+    if (this.socket && this.currentUserId !== (userId || null)) {
+      this.disconnect();
+    }
+
+    this.currentUserId = userId || null;
 
     try {
       this.socket = io(SOCKET_URL, {
@@ -19,7 +28,9 @@ class SocketService {
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,
         timeout: 20000,
+        auth: { userId }
       });
+
 
       this.socket.on('connect', () => {
         // connection established

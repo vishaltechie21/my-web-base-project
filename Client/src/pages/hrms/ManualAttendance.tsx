@@ -4,7 +4,7 @@ import { AttendanceService } from '../../services/attendanceService'
 import type { AttendanceStatus } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 
 interface ManualFormState {
   employee_id: string
@@ -404,4 +404,5 @@ export default function ManualAttendance() {
     </div>
   )
 }
+
 

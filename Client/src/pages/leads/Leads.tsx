@@ -29,6 +29,7 @@ import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../ut
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
@@ -1774,11 +1775,11 @@ export default function Leads() {
       
       <FieldSelectionModal
         isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        onExport={handlePerformExport}
+        onClose={() => setShowExportModal(false)}        onExport={handlePerformExport}
         availableFields={LEAD_EXPORT_FIELDS}
         title="Export Leads"
       />
+      <TaskWidget user={profile ?? null} />
 
       
       <div className="flex-1 min-w-0">
@@ -2527,11 +2528,8 @@ export default function Leads() {
                                 </span>
                               </td>
                               <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px] max-w-[300px]">
-                                <div 
-                                  className="whitespace-normal break-words cursor-help"
-                                  title={row.description ?? ''}
-                                >
-                                  {row.description ? truncateText(row.description, 50) : '-'}
+                                <div className="w-full truncate" title={row.description ?? '-'}>
+                                  {row.description ? truncateText(row.description, 140) : '-'}
                                 </div>
                               </td>
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">

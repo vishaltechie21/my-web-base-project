@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import type { Database, Json } from '../../supabase/types/database.types';
 import { API_BASE_URL, getAuthHeaders } from '../api';
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline';

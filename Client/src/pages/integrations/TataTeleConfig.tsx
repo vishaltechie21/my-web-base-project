@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../api';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import PasswordInput from '../../components/PasswordInput';
 
@@ -395,3 +395,4 @@ export default function TataTeleConfig() {
     </div>
   );
 }
+
