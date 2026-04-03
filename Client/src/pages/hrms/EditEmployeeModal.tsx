@@ -171,9 +171,10 @@ export default function EditEmployeeModal({
 
         setSaving(true)
         try {
-            // Sanitize payload to handle empty dates
+            // Sanitize payload to handle empty dates and strip files before sending
+            const { documents, ...restData } = formData
             const payload = {
-                ...formData,
+                ...restData,
                 email: employee.email,
                 profile_type: formData.designation,
                 date_of_birth: formData.date_of_birth || null,

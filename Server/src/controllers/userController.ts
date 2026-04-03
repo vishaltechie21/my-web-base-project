@@ -1007,20 +1007,45 @@ export class UserController {
        const typed = req as any;
        const callerId = typed.userId;
        const callerRole = typed.userRole;
+
+       const allowedRoles = new Set([
+         'administrator',
+         'super_admin',
+         'sub_admin',
+         'user',
+         'organization',
+         'manager',
+         'agent',
+         'hr',
+         'other',
+         'channel_partner',
+         'independent_agent'
+       ]);
+
+       const normalizeRequestedRole = (value: unknown): string | null => {
+         const roleValue = String(value || '').trim().toLowerCase();
+         if (!roleValue) return null;
+
+         if (roleValue === 'subadmin') return 'sub_admin';
+         if (roleValue === 'employee' || roleValue === 'hr_manager') return 'user';
+
+         return allowedRoles.has(roleValue) ? roleValue : null;
+       };
        
        if (!callerId) {
          res.status(401).json({ success: false, error: 'Unauthorized' });
          return;
        }
 
-       const { role, organization_id, reporting_manager_id, status } = req.query;
+      const { role, organization_id, organizationId, reporting_manager_id, status } = req.query;
 
        let query = supabase.from('users').select('*');
 
        if (callerRole === 'administrator') {
          // Admins see all users or filtered by org
-         if (organization_id) {
-           query = query.eq('organization_id', organization_id);
+         const targetOrgId = organization_id || organizationId;
+         if (targetOrgId) {
+           query = query.eq('organization_id', targetOrgId);
          }
        } else if (callerRole === 'organization') {
          query = query.eq('organization_id', callerId);
@@ -1036,7 +1061,23 @@ export class UserController {
          query = query.eq('id', callerId);
        }
 
-       if (role) query = query.eq('role', role);
+       if (role) {
+         if (Array.isArray(role)) {
+           const roleList = Array.from(new Set(
+             role
+               .map((r) => normalizeRequestedRole(r))
+               .filter((r): r is string => Boolean(r))
+           ));
+           if (roleList.length > 0) {
+             query = query.in('role', roleList);
+           }
+         } else {
+           const normalizedRole = normalizeRequestedRole(role);
+           if (normalizedRole) {
+             query = query.eq('role', normalizedRole);
+           }
+         }
+       }
        if (status) query = query.eq('status', status);
        if (reporting_manager_id) query = query.eq('reporting_manager_id', reporting_manager_id);
 
@@ -1100,10 +1141,14 @@ export class UserController {
   static async updateEmployeeProfile(req: Request, res: Response): Promise<void> {
     try {
       const { id } = req.params;
+      
+      // Safely strip non-database fields from frontend payloads (e.g. document collections)
+      const { documents, ...updateData } = req.body;
+      
       const { data, error } = await supabase
         .from('users')
         .update({
-            ...req.body,
+            ...updateData,
             updated_at: new Date().toISOString()
         })
         .eq('id', id)

@@ -6,7 +6,7 @@
   "scripts": {
     "build": "tsc",
     "start": "NODE_ENV=production node dist/server.js",
-    "dev": "tsx watch --clear-screen=false server.ts",
+    "dev": "nodemon -w src -w server.ts -e ts --exec \"tsx server.ts\"",
     "dev:old": "nodemon webhook.js",
     "test": "node test-webhook.js",
     "type-check": "tsc --noEmit",

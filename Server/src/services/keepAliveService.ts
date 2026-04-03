@@ -49,8 +49,6 @@ export class KeepAliveService {
     } catch (error: unknown) {
       if ((error as { code?: string }).code === 'ECONNREFUSED' || (error as { code?: string }).code === 'ETIMEDOUT') {
       } else if ((error as { response?: { status?: number } }).response?.status === 502) {
-      } else {
-        console.error('❌ Keep-alive ping error:', (error as { message?: string }).message);
       }
     }
   }

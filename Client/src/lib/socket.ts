@@ -40,8 +40,8 @@ class SocketService {
         // socket disconnected
       });
 
-      this.socket.on('connect_error', (error: Error) => {
-        console.error('❌ Socket.IO connection error:', error);
+      this.socket.on('connect_error', () => {
+        // Suppress connection error logs
       });
 
       return this.socket;
