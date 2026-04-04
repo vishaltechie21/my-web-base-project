@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { CrmUserProfile } from '../../types/user';
 import type { Appraisal } from '../../types/hrms';
+import { StatCard } from '../../components/StatCard';
 
 export default function AppraisalDashboard() {
   const navigate = useNavigate();
@@ -62,12 +63,12 @@ export default function AppraisalDashboard() {
   const departments = ['All', ...Array.from(new Set(employees.map(e => e.department || 'Other')))];
 
   const filteredEmployees = employees.filter(emp => {
-    const matchesSearch = emp.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                         emp.email.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      emp.email.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesDept = selectedDept === 'All' || emp.department === selectedDept;
-    const matchesStatus = statusFilter === 'all' || 
-                         (statusFilter === 'pending' && !appraisals[emp.id]) ||
-                         (statusFilter === 'completed' && appraisals[emp.id]?.status === 'completed');
+    const matchesStatus = statusFilter === 'all' ||
+      (statusFilter === 'pending' && !appraisals[emp.id]) ||
+      (statusFilter === 'completed' && appraisals[emp.id]?.status === 'completed');
     return matchesSearch && matchesDept && matchesStatus;
   });
 
@@ -86,42 +87,32 @@ export default function AppraisalDashboard() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div 
+        <StatCard
+          title="Total Employees"
+          value={employees.length}
+          icon="fas fa-users"
+          isActive={statusFilter === 'all'}
           onClick={() => setStatusFilter('all')}
-          className={`p-6 rounded-lg shadow-lg border transition-all cursor-pointer hover:scale-[1.02] ${
-            statusFilter === 'all' ? 'bg-primary/5 border-primary ring-1 ring-primary' : 'bg-background-secondary border-neutral-200'
-          }`}
-        >
-          <h3 className="text-neutral-500 font-medium mb-1">Total Employees</h3>
-          <div className="text-3xl font-bold text-neutral-800">{employees.length}</div>
-          {statusFilter === 'all' && <div className="text-[10px] text-primary font-bold uppercase mt-2">Active Filter</div>}
-        </div>
-        
-        <div 
-          onClick={() => setStatusFilter('pending')}
-          className={`p-6 rounded-lg shadow-lg border transition-all cursor-pointer hover:scale-[1.02] ${
-            statusFilter === 'pending' ? 'bg-warning/5 border-warning ring-1 ring-warning' : 'bg-background-secondary border-neutral-200'
-          }`}
-        >
-          <h3 className="text-neutral-500 font-medium mb-1">Pending Appraisals</h3>
-          <div className="text-3xl font-bold text-warning-600">
-            {employees.length - Object.keys(appraisals).length}
-          </div>
-          {statusFilter === 'pending' && <div className="text-[10px] text-warning-600 font-bold uppercase mt-2">Active Filter</div>}
-        </div>
+          subtext={statusFilter === 'all' ? 'Active Filter' : undefined}
+        />
 
-        <div 
+        <StatCard
+          title="Pending Appraisals"
+          value={employees.length - Object.keys(appraisals).length}
+          icon="fas fa-clock"
+          isActive={statusFilter === 'pending'}
+          onClick={() => setStatusFilter('pending')}
+          subtext={statusFilter === 'pending' ? 'Active Filter' : undefined}
+        />
+
+        <StatCard
+          title="Completed (This Quarter)"
+          value={Object.values(appraisals).filter(a => a.status === 'completed').length}
+          icon="fas fa-check-circle"
+          isActive={statusFilter === 'completed'}
           onClick={() => setStatusFilter('completed')}
-          className={`p-6 rounded-lg shadow-lg border transition-all cursor-pointer hover:scale-[1.02] ${
-            statusFilter === 'completed' ? 'bg-success/5 border-success ring-1 ring-success' : 'bg-background-secondary border-neutral-200'
-          }`}
-        >
-          <h3 className="text-neutral-500 font-medium mb-1">Completed (This Quarter)</h3>
-          <div className="text-3xl font-bold text-success-600">
-            {Object.values(appraisals).filter(a => a.status === 'completed').length}
-          </div>
-          {statusFilter === 'completed' && <div className="text-[10px] text-success-600 font-bold uppercase mt-2">Active Filter</div>}
-        </div>
+          subtext={statusFilter === 'completed' ? 'Active Filter' : undefined}
+        />
       </div>
 
       {/* Filter Toolbar */}
@@ -141,11 +132,10 @@ export default function AppraisalDashboard() {
             <button
               key={dept}
               onClick={() => setSelectedDept(dept)}
-              className={`px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${
-                selectedDept === dept 
-                  ? 'bg-primary text-white shadow-md' 
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${selectedDept === dept
+                  ? 'bg-primary text-white shadow-md'
                   : 'bg-white text-neutral-600 border border-neutral-200 hover:bg-neutral-50'
-              }`}
+                }`}
             >
               {dept}
             </button>
@@ -189,8 +179,8 @@ export default function AppraisalDashboard() {
                 filteredEmployees.map((emp) => {
                   const lastApp = appraisals[emp.id];
                   return (
-                    <tr 
-                      key={emp.id} 
+                    <tr
+                      key={emp.id}
                       className="hover:bg-neutral-50 transition-colors cursor-pointer"
                       onClick={() => navigate(`/hrms/appraisal/${emp.id}`)}
                     >

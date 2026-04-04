@@ -12,6 +12,7 @@ import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { StatCard } from '../../components/StatCard'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -1378,7 +1379,7 @@ export default function Attendance() {
                                 {record.status.replace('_', ' ')}
                               </span>
                             </td>
-                             <td className="py-4 px-5 whitespace-nowrap">
+                            <td className="py-4 px-5 whitespace-nowrap">
                               <span className={`text-xs font-medium px-2 py-1 rounded-full ${record.remarks?.includes('Early') ? 'bg-success/10 text-success' :
                                 record.remarks?.includes('Late') ? 'bg-error/10 text-error' :
                                   'text-neutral-600'
@@ -1683,49 +1684,4 @@ export default function Attendance() {
   )
 }
 
-function StatCard({
-  title,
-  value,
-  icon,
-  color = 'primary',
-  onClick,
-  isActive = false
-}: {
-  title: string
-  value: number
-  icon: string
-  color?: 'primary' | 'success' | 'error'
-  onClick?: () => void
-  isActive?: boolean
-}) {
-  const colorClasses = {
-    primary: 'bg-primary',
-    success: 'bg-success',
-    error: 'bg-error'
-  }
 
-  const borderColorClasses = {
-    primary: 'border-primary',
-    success: 'border-success',
-    error: 'border-error'
-  }
-
-  return (
-    <div
-      onClick={onClick}
-      className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 transition-all duration-200 ${onClick ? 'cursor-pointer hover:shadow-xl' : ''
-        } ${isActive
-          ? `${borderColorClasses[color]} scale-105`
-          : 'border-transparent hover:border-neutral-300'
-        }`}
-    >
-      <div className="flex items-center justify-between mb-4">
-        <div className={`${colorClasses[color]} w-12 h-12 rounded-lg flex items-center justify-center`}>
-          <i className={`${icon} text-white text-xl`}></i>
-        </div>
-        <div className="text-3xl font-bold text-neutral-800">{value}</div>
-      </div>
-      <h3 className="text-lg font-semibold text-neutral-900">{title}</h3>
-    </div>
-  )
-}

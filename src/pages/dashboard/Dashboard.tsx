@@ -15,6 +15,7 @@ import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
 import { supabase } from '../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
+import { StatCard } from '../../components/StatCard'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -474,54 +475,14 @@ export default function Dashboard() {
 
       {/* Role-specific sections */}
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
-      
+
       {/* Due Tasks Widget */}
       <TaskWidget user={profile} />
     </div>
   )
 }
 
-function StatCard({ title, value, icon, onClick, isActive }: {
-  title: string
-  value: string
-  icon: string
-  onClick?: () => void
-  isActive?: boolean
-}) {
 
-  // Check if icon is an image path (starts with / or contains .svg/.png/.jpg)
-  const isImageIcon = icon.startsWith('/') || icon.includes('.svg') || icon.includes('.png') || icon.includes('.jpg')
-
-  return (
-    <div
-      className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 ${isActive
-        ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-        : onClick
-          ? 'cursor-pointer hover:shadow-xl hover:border-primary-200'
-          : ''
-        }`}
-      onClick={onClick}
-    >
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          {isImageIcon ? (
-            <img
-              src={icon.startsWith('/') ? icon : `/${icon}`}
-              alt={title}
-              className="w-6 h-6 object-contain"
-            />
-          ) : (
-            <i className={`${icon} text-xl text-primary`}></i>
-          )}
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p className="text-2xl font-bold text-neutral-900">{value}</p>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 const renderPipelineLegend = ({ payload }: LegendContentProps) => {
   if (!payload || payload.length === 0) {

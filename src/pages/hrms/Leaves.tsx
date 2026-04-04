@@ -12,6 +12,7 @@ import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
 import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
 import Loader from '../../components/Loader'
+import StatCard from '../../components/StatCard'
 import { validateInputLength } from '../../utils/inputSanitizers'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isWithinInterval } from 'date-fns'
 
@@ -525,7 +526,7 @@ export default function Leaves() {
                 ? 'Viewing team member leaves'
                 : isHrSelfMode
                   ? 'Check your leave balance and apply leave'
-                : 'Manage leave requests and balances'}
+                  : 'Manage leave requests and balances'}
             </p>
             {filteredTeamMemberId && (
               <button
@@ -601,71 +602,36 @@ export default function Leaves() {
         <>
           {/* Main Summary Stats */}
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Pending Leave Requests */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('requests')}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Pending Requests</p>
-                  <p className="text-3xl font-bold text-warning">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-clock text-warning text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
-              </p>
-            </div>
-
-            {/* Total Available Leave Days */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('balance')}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Available Days</p>
-                  <p className="text-3xl font-bold text-success">{totalAvailableDays}</p>
-                </div>
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-check text-success text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">Total across all leave types</p>
-            </div>
-
-            {/* Approved Leaves */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Approved</p>
-                  <p className="text-3xl font-bold text-success">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-check-circle text-success text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
-              </p>
-            </div>
-
-            {/* Used Leave Days */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Used Days</p>
-                  <p className="text-3xl font-bold text-info">
-                    {totalUsedDays}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-times text-info text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">Total days used this year</p>
-            </div>
+            <StatCard
+              title="Pending Requests"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length.toString()}
+              subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
+              icon="fas fa-clock"
+              color="warning"
+              onClick={() => setActiveTab('requests')}
+            />
+            <StatCard
+              title="Available Days"
+              value={totalAvailableDays.toString()}
+              subtext="Total across all leave types"
+              icon="fas fa-calendar-check"
+              color="success"
+              onClick={() => setActiveTab('balance')}
+            />
+            <StatCard
+              title="Approved"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length.toString()}
+              subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
+              icon="fas fa-check-circle"
+              color="success"
+            />
+            <StatCard
+              title="Used Days"
+              value={totalUsedDays.toString()}
+              subtext="Total days used this year"
+              icon="fas fa-calendar-times"
+              color="info"
+            />
           </div>
 
           {/* Leave Balance by Type Cards */}
@@ -682,37 +648,41 @@ export default function Leaves() {
                   return (
                     <div
                       key={balance.id}
-                      className="bg-background-secondary p-4 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow"
+                      className="relative overflow-hidden bg-primary/5 p-5 rounded-xl border border-neutral-200 shadow-sm cursor-pointer hover:bg-primary/10 hover:shadow-md transition-all duration-200"
                       onClick={() => setActiveTab('balance')}
                     >
-                      <div className="flex items-start justify-between mb-2">
-                        <h3 className="font-semibold text-neutral-900 w-xs truncate">
-                          {balance.leave_type?.name || 'Leave'}
-                        </h3>
-                        <span className="text-2xl font-bold text-primary">
-                          {metrics.available}
-                        </span>
-                      </div>
-                      <div className="text-xs text-neutral-600 mb-2">
-                        <div className="flex justify-between">
-                          <span>Available:</span>
-                          <span className="font-medium text-success">{metrics.available} days</span>
+                      <div className="absolute left-0 top-0 bottom-0 w-[4px] bg-primary"></div>
+                      <div className="absolute -top-6 -right-6 w-24 h-24 rounded-full pointer-events-none bg-primary/10"></div>
+                      <div className="relative z-10">
+                        <div className="flex items-start justify-between mb-3">
+                          <h3 className="font-bold text-[11px] text-primary uppercase tracking-[0.1em] truncate w-xs">
+                            {balance.leave_type?.name || 'Leave'}
+                          </h3>
+                          <span className="text-3xl font-bold text-neutral-800 leading-none">
+                            {metrics.available}
+                          </span>
                         </div>
-                      </div>
-                      <div className="w-full bg-neutral-200 rounded-full h-1.5">
-                        <div
-                          className={`h-1.5 rounded-full transition-all ${metrics.utilizationPercent >= 90
-                            ? 'bg-error'
-                            : metrics.utilizationPercent >= 70
-                              ? 'bg-warning'
-                              : 'bg-success'
-                            }`}
-                          style={{ width: `${Math.min(metrics.utilizationPercent, 100)}%` }}
-                        ></div>
-                      </div>
-                      <div className="flex justify-between text-xs text-neutral-500 mt-1">
-                        <span>Used: {metrics.used}/{metrics.allocated}</span>
-                        <span>{metrics.utilizationPercent.toFixed(0)}%</span>
+                        <div className="text-xs text-neutral-600 mb-2">
+                          <div className="flex justify-between">
+                            <span>Available:</span>
+                            <span className="font-medium text-success">{metrics.available} days</span>
+                          </div>
+                        </div>
+                        <div className="w-full bg-neutral-200 rounded-full h-1.5">
+                          <div
+                            className={`h-1.5 rounded-full transition-all ${metrics.utilizationPercent >= 90
+                              ? 'bg-error'
+                              : metrics.utilizationPercent >= 70
+                                ? 'bg-warning'
+                                : 'bg-success'
+                              }`}
+                            style={{ width: `${Math.min(metrics.utilizationPercent, 100)}%` }}
+                          ></div>
+                        </div>
+                        <div className="flex justify-between text-xs text-neutral-500 mt-1">
+                          <span>Used: {metrics.used}/{metrics.allocated}</span>
+                          <span>{metrics.utilizationPercent.toFixed(0)}%</span>
+                        </div>
                       </div>
                     </div>
                   )

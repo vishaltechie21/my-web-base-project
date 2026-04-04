@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
+import { StatCard } from '../../../components/StatCard';
 import type { CrmUserProfile, CrmRole } from "../../../types/user";
 
 export interface Department {
@@ -27,7 +28,6 @@ export default function Departments() {
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [showViewMembersModal, setShowViewMembersModal] = useState(false);
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
-
   // =========================
   // FETCH DATA
   // =========================
@@ -415,36 +415,7 @@ export default function Departments() {
   );
 }
 
-//stat card modal
-function StatCard({
-  title,
-  value,
-  icon,
-  isDate = false,
-}: {
-  title: string;
-  value: string;
-  icon: string;
-  isDate?: boolean;
-}) {
-  return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <i className={`${icon} text-xl text-primary`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p
-            className={`${isDate ? "text-sm font-medium text-neutral-700" : "text-2xl font-bold text-neutral-900"}`}
-          >
-            {value}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
+
 
 //add department modal
 

@@ -6,13 +6,14 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { TaskWithDetails, TaskStatus } from '../../types/timeline'
 import type { CrmUserProfile } from '../../types/user'
 import { formatRoleLabel } from '../../utils/permissions'
-import { 
+import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line
 } from 'recharts'
 import TaskWidget from '../../components/TaskWidget'
 import CreateTaskModal from '../../components/CreateTaskModal'
 import Swal from 'sweetalert2'
+import { StatCard } from '../../components/StatCard'
 
 // Define colors matching the theme
 const COLORS = {
@@ -55,13 +56,13 @@ export default function PerformanceDashboard() {
       // 2. Fetch team members if Org or Manager
       if (profile.role === 'organization' || profile.role === 'manager') {
         let query = supabase.from('users').select('*')
-        
+
         if (profile.role === 'organization') {
           query = query.eq('organization_id', profile.id)
         } else {
           query = query.eq('parent_id', profile.id)
         }
-        
+
         const { data: members } = await query
         setTeamMembers(members || [])
       }
@@ -91,7 +92,7 @@ export default function PerformanceDashboard() {
 
     const types: Record<string, number> = { call: 0, meeting: 0, email: 0 }
     const priorities: Record<string, number> = { high: 0, normal: 0, low: 0, urgent: 0 }
-    
+
     // Trend data (last 7 days)
     const trendMap: Record<string, { created: number; completed: number }> = {}
     const now = new Date()
@@ -106,10 +107,10 @@ export default function PerformanceDashboard() {
       const m = task.task_metadata
       if (m.task_type) types[m.task_type] = (types[m.task_type] || 0) + 1
       if (m.task_priority) priorities[m.task_priority] = (priorities[m.task_priority] || 0) + 1
-      
+
       const createdDate = task.created_at.split('T')[0]
       if (trendMap[createdDate]) trendMap[createdDate].created++
-      
+
       if (m.task_status === 'closed' && m.completed_at) {
         const completedDate = m.completed_at.split('T')[0]
         if (trendMap[completedDate]) trendMap[completedDate].completed++
@@ -132,20 +133,20 @@ export default function PerformanceDashboard() {
     return teamMembers
       .filter(m => m.role !== 'administrator' && m.role !== 'organization')
       .map(member => {
-      const userTasks = tasks.filter(t => t.agent_id === member.id || t.task_metadata.assigned_to === member.id)
-      const total = userTasks.length
-      const closed = userTasks.filter(t => t.task_metadata.task_status === 'closed').length
-      const completionRate = total > 0 ? (closed / total) * 100 : 0
-      
-      return {
-        id: member.id,
-        name: member.name || 'Unknown',
-        role: member.role,
-        total,
-        closed,
-        completionRate
-      }
-    })
+        const userTasks = tasks.filter(t => t.agent_id === member.id || t.task_metadata.assigned_to === member.id)
+        const total = userTasks.length
+        const closed = userTasks.filter(t => t.task_metadata.task_status === 'closed').length
+        const completionRate = total > 0 ? (closed / total) * 100 : 0
+
+        return {
+          id: member.id,
+          name: member.name || 'Unknown',
+          role: member.role,
+          total,
+          closed,
+          completionRate
+        }
+      })
       .filter(member => member.total > 0)
       .sort((a, b) => b.completionRate - a.completionRate)
   }, [teamMembers, tasks])
@@ -185,7 +186,7 @@ export default function PerformanceDashboard() {
           </div>
           <div className="flex items-center gap-3">
             {(selectedUserId || selectedStatus !== 'all') && (
-              <button 
+              <button
                 onClick={() => {
                   setSelectedUserId(null)
                   setSelectedStatus('all')
@@ -202,34 +203,34 @@ export default function PerformanceDashboard() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        <StatCard 
-          title="Total Tasks" 
-          value={stats.total.toLocaleString()} 
-          icon="fas fa-tasks" 
+        <StatCard
+          title="Total Tasks"
+          value={stats.total.toLocaleString()}
+          icon="fas fa-tasks"
           onClick={() => setSelectedStatus('all')}
           isActive={selectedStatus === 'all'}
         />
-        <StatCard 
-          title="Completed" 
-          value={stats.closed.toLocaleString()} 
-          icon="fas fa-check-circle" 
-          color="text-success" 
+        <StatCard
+          title="Completed"
+          value={stats.closed.toLocaleString()}
+          icon="fas fa-check-circle"
+          color="text-success"
           onClick={() => setSelectedStatus('closed')}
           isActive={selectedStatus === 'closed'}
         />
-        <StatCard 
-          title="Open Tasks" 
-          value={stats.open.toLocaleString()} 
-          icon="fas fa-clock" 
-          color="text-warning" 
+        <StatCard
+          title="Open Tasks"
+          value={stats.open.toLocaleString()}
+          icon="fas fa-clock"
+          color="text-warning"
           onClick={() => setSelectedStatus('open')}
           isActive={selectedStatus === 'open'}
         />
-        <StatCard 
-          title="Completion Rate" 
-          value={`${stats.completionRate.toFixed(1)}%`} 
-          icon="fas fa-percentage" 
-          color="text-info" 
+        <StatCard
+          title="Completion Rate"
+          value={`${stats.completionRate.toFixed(1)}%`}
+          icon="fas fa-percentage"
+          color="text-info"
         />
       </div>
 
@@ -301,14 +302,14 @@ export default function PerformanceDashboard() {
                 <Tooltip />
                 <Bar dataKey="value" radius={[4, 4, 0, 0]}>
                   {stats.breakdownByPriority.map((entry, index) => (
-                    <Cell 
-                      key={`cell-${index}`} 
+                    <Cell
+                      key={`cell-${index}`}
                       fill={
-                        entry.name.toLowerCase() === 'high' ? COLORS.error : 
-                        entry.name.toLowerCase() === 'urgent' ? COLORS.error : 
-                        entry.name.toLowerCase() === 'normal' ? COLORS.warning : 
-                        COLORS.info
-                      } 
+                        entry.name.toLowerCase() === 'high' ? COLORS.error :
+                          entry.name.toLowerCase() === 'urgent' ? COLORS.error :
+                            entry.name.toLowerCase() === 'normal' ? COLORS.warning :
+                              COLORS.info
+                      }
                     />
                   ))}
                 </Bar>
@@ -354,8 +355,8 @@ export default function PerformanceDashboard() {
                       <td className="py-4">
                         <div className="flex items-center">
                           <div className="w-24 bg-neutral-100 rounded-full h-2 mr-2 overflow-hidden">
-                            <div 
-                              className="bg-primary h-full transition-all duration-500" 
+                            <div
+                              className="bg-primary h-full transition-all duration-500"
                               style={{ width: `${member.completionRate}%` }}
                             ></div>
                           </div>
@@ -363,7 +364,7 @@ export default function PerformanceDashboard() {
                         </div>
                       </td>
                       <td className="py-4">
-                        <button 
+                        <button
                           onClick={() => {
                             setSelectedUserId(member.id);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -387,7 +388,7 @@ export default function PerformanceDashboard() {
             </div>
           </div>
         )}
-        
+
         {/* Personal Agent Message if no team */}
         {profile?.role === 'agent' && (
           <div className="lg:col-span-2 bg-background-secondary p-6 rounded-lg shadow-lg border flex items-center justify-center">
@@ -408,7 +409,7 @@ export default function PerformanceDashboard() {
 
       {/* Create Task Modal */}
       {showCreateTaskModal && (
-        <CreateTaskModal 
+        <CreateTaskModal
           isOpen={showCreateTaskModal}
           onClose={() => setShowCreateTaskModal(false)}
           onTaskCreated={() => {
@@ -431,28 +432,4 @@ export default function PerformanceDashboard() {
   )
 }
 
-function StatCard({ title, value, icon, color = 'text-primary', onClick, isActive }: {
-  title: string
-  value: string
-  icon: string
-  color?: string
-  onClick?: () => void
-  isActive?: boolean
-}) {
-  return (
-    <div 
-      onClick={onClick}
-      className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 cursor-pointer ${isActive ? 'ring-2 ring-primary border-primary bg-primary/5' : 'hover:shadow-xl hover:border-primary/20'}`}
-    >
-      <div className="flex items-center">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center mr-4 transition-colors ${isActive ? 'bg-primary text-white' : 'bg-primary/10 text-primary'}`}>
-          <i className={`${icon} text-xl ${isActive ? 'text-white' : 'text-primary'}`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p className={`text-2xl font-bold transition-colors ${isActive ? 'text-primary' : color || 'text-neutral-900'}`}>{value}</p>
-        </div>
-      </div>
-    </div>
-  )
-}
+

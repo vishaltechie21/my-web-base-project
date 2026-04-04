@@ -9,6 +9,7 @@ import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
+import StatCard from '../../components/StatCard';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
 import {
@@ -765,8 +766,8 @@ export default function TataTelePage() {
                                         setShowZohoFilters(!showZohoFilters);
                                     }}
                                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                                            ? 'bg-primary text-white border-2 border-primary shadow-md'
-                                            : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
+                                        ? 'bg-primary text-white border-2 border-primary shadow-md'
+                                        : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
                                         } relative`}
                                 >
                                     <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
@@ -864,8 +865,8 @@ export default function TataTelePage() {
                                         onMouseDown={(e) => e.stopPropagation()}
                                         onMouseUp={(e) => e.stopPropagation()}
                                         onClick={(e) => {
-                                          e.stopPropagation();
-                                          setShowZohoFilters(true);
+                                            e.stopPropagation();
+                                            setShowZohoFilters(true);
                                         }}
                                         className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
                                     >
@@ -933,21 +934,12 @@ export default function TataTelePage() {
 
                     {/* Stats Card */}
                     <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
-                        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                            <div className="flex items-center">
-                                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                                    <i className="fas fa-building text-xl text-primary"></i>
-                                </div>
-                                <div>
-                                    <p className="text-sm font-medium text-neutral-600">
-                                        {activeStatusTab === 'all' ? 'Total' : activeStatusTab === 'completed' ? 'Completed' : 'Missed'} Tata Tele Calls (All Time)
-                                    </p>
-                                    <p className="text-2xl font-bold text-neutral-900">
-                                        {activeStatusTab === 'all' ? statusStats.all : activeStatusTab === 'completed' ? statusStats.completed : statusStats.missed}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
+                        <StatCard
+                            title={`${activeStatusTab === 'all' ? 'Total' : activeStatusTab === 'completed' ? 'Completed' : 'Missed'} Tata Tele Calls (All Time)`}
+                            value={activeStatusTab === 'all' ? statusStats.all : activeStatusTab === 'completed' ? statusStats.completed : statusStats.missed}
+                            icon="fas fa-building"
+                            color="primary"
+                        />
                     </div>
 
                     <div className="grid grid-cols-1 gap-8">

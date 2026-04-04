@@ -10,6 +10,7 @@ import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
+import StatCard from '../../components/StatCard';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
 
@@ -806,8 +807,8 @@ export default function CompletedCalls() {
                     setShowZohoFilters(!showZohoFilters);
                   }}
                   className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                      ? 'bg-primary text-white border-2 border-primary shadow-md'
-                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
+                    ? 'bg-primary text-white border-2 border-primary shadow-md'
+                    : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
                     } relative`}
                 >
                   <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
@@ -974,22 +975,12 @@ export default function CompletedCalls() {
 
           {/* Stats Card */}
           <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-check-circle text-xl text-success"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">
-                    {/* {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time) */}
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Completed Calls (All Time)
-                  </p>
-                  <p className="text-2xl font-bold text-neutral-900">
-                    {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
-                  </p>
-                </div>
-              </div>
-            </div>
+            <StatCard
+              title={`${activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Completed Calls (All Time)`}
+              value={activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
+              icon="fas fa-check-circle"
+              color="success"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-8">

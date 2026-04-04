@@ -7,7 +7,7 @@ import Loader from '../../components/Loader'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
-
+import { StatCard } from '../../components/StatCard'
 interface ChannelPartnerUser {
   id: string
   name: string | null
@@ -31,21 +31,7 @@ interface AgentUser {
   [key: string]: unknown
 }
 
-function StatCard({ title, value, icon }: { title: string; value: string; icon: string }) {
-  return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <i className={`${icon} text-xl text-primary`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p className="text-2xl font-bold text-neutral-900">{value}</p>
-        </div>
-      </div>
-    </div>
-  )
-}
+
 
 export default function ManageChannelPartners() {
   const { data: profile } = useProfile()
@@ -267,8 +253,8 @@ export default function ManageChannelPartners() {
     return partners.filter((partner) => {
       const matchesSearch = normalizedSearch
         ? [partner.name, partner.email, partner.phone]
-            .filter(Boolean)
-            .some((value) => String(value).toLowerCase().includes(normalizedSearch))
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(normalizedSearch))
         : true
       return matchesSearch && checkFilterMatch(partner, zohoFilters)
     })
@@ -417,11 +403,10 @@ export default function ManageChannelPartners() {
                             </div>
                           </div>
                           <span
-                            className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${
-                              partner.is_approved
+                            className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${partner.is_approved
                                 ? 'bg-success-light text-success'
                                 : 'bg-warning-light text-warning'
-                            }`}
+                              }`}
                           >
                             {partner.is_approved ? 'Approved' : 'Pending'}
                           </span>
@@ -467,11 +452,10 @@ export default function ManageChannelPartners() {
                               type="button"
                               onClick={() => void handleApprove(partner.id)}
                               disabled={updatingId === partner.id}
-                              className={`flex-1 px-3 py-2 text-xs font-medium rounded-md text-white shadow-sm transition-colors ${
-                                updatingId === partner.id
+                              className={`flex-1 px-3 py-2 text-xs font-medium rounded-md text-white shadow-sm transition-colors ${updatingId === partner.id
                                   ? 'bg-primary/60 cursor-not-allowed'
                                   : 'bg-primary hover:bg-primary-dark'
-                              }`}
+                                }`}
                             >
                               {updatingId === partner.id ? 'Approving...' : 'Approve'}
                             </button>
@@ -515,11 +499,10 @@ export default function ManageChannelPartners() {
                                         </div>
                                       </div>
                                       <span
-                                        className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${
-                                          agent.status === 'active'
+                                        className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
                                             ? 'bg-success-light text-success'
                                             : 'bg-error-light text-error'
-                                        }`}
+                                          }`}
                                       >
                                         {agent.status || 'inactive'}
                                       </span>
