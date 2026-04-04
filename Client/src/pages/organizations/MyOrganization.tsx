@@ -2333,10 +2333,6 @@ function EditAgentModal({
     }
   }
 
-  const handleCheckboxChange = (checked: boolean) => {
-    setFormData(prev => ({ ...prev, is_available_for_calls: checked }))
-  }
-
   const hasChanges =
     formData.name.trim() !== (agent.name || '').trim() ||
     formData.email.trim() !== (agent.email || '').trim() ||
@@ -2591,20 +2587,7 @@ function EditAgentModal({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                CallerDesk Member ID
-              </label>
-              <input
-                type="text"
-                value={formData.callerdesk_member_id}
-                onChange={(e) => handleInputChange("callerdesk_member_id", e.target.value)}
-                placeholder="e.g. 12345"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-              <p className="text-[10px] text-neutral-500 mt-0.5">Numeric ID from CallerDesk</p>
-            </div>
+          <div>
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 CallerDesk Extension
@@ -2618,25 +2601,6 @@ function EditAgentModal({
               />
               <p className="text-[10px] text-neutral-500 mt-0.5">Short extension (optional)</p>
             </div>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            <input
-              type="checkbox"
-              id="edit_is_available_for_calls"
-              checked={formData.is_available_for_calls}
-              onChange={(e) => handleCheckboxChange(e.target.checked)}
-              className="h-4 w-4 bg-white border-neutral-300 rounded text-primary focus:ring-primary"
-            />
-            <label htmlFor="edit_is_available_for_calls" className="text-sm text-neutral-700 select-none cursor-pointer">
-              <span className="text-sm font-medium text-neutral-600">
-                <i className="fas fa-phone-alt text-primary mr-2"></i>
-                Available for Tata Tele Services
-              </span>
-            </label>
-            <p className="text-xs text-neutral-500 mt-1">
-              Enable this agent to receive calls via Tata Tele Services
-            </p>
           </div>
 
           <div>
