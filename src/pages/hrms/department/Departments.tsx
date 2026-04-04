@@ -201,23 +201,19 @@ export default function Departments() {
         <div className="mx-auto w-full max-w-7xl">
           {/* ================= HEADER ================= */}
           <div className="mb-8">
-            <div className="flex items-center mb-4">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-sitemap text-white text-xl"></i>
-              </div>
-
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                  <i className="fas fa-sitemap text-white text-xl"></i>
+                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">
                   Department Management
                 </h1>
-                <p className="text-neutral-600 text-lg">
-                  Manage departments, members & capacity
-                </p>
               </div>
 
-              {/* SEARCH */}
-              <div className="flex items-center justify-end w-full ml-10 gap-4">
-                <h2 className="text-lg font-semibold text-neutral-800">
+              {/* SEARCH & ACTIONS */}
+              <div className="flex items-center gap-4">
+                <h2 className="text-lg font-semibold text-neutral-800 hidden md:block">
                   Departments ({departments.length})
                 </h2>
 
@@ -234,13 +230,16 @@ export default function Departments() {
 
                 <button
                   onClick={() => setShowAddModal(true)}
-                  className="px-4 py-2 bg-success text-white rounded-md hover:bg-success-dark"
+                  className="px-4 py-2 bg-success text-white rounded-md hover:bg-success-dark transition-colors"
                 >
                   <i className="fas fa-plus mr-2"></i>
                   Add Department
                 </button>
               </div>
             </div>
+            <p className="text-neutral-600 text-lg">
+              Manage departments, members & capacity
+            </p>
           </div>
 
           {/* ================= STATS ================= */}

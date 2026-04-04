@@ -77,14 +77,14 @@ export default function FeedbackList() {
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
       {/* Page Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg text-white">
-            <i className="fas fa-comments text-xl"></i>
-          </div>
-          <div>
+        <div>
+          <div className="flex items-center mb-2">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg text-white">
+              <i className="fas fa-comments text-xl"></i>
+            </div>
             <h1 className="text-4xl font-bold text-neutral-800">Feedback & Support</h1>
-            <p className="text-neutral-600 text-lg">Manage your feedback, complaints, and suggestions</p>
           </div>
+          <p className="text-neutral-600 text-lg">Manage your feedback, complaints, and suggestions</p>
         </div>
         <button
           onClick={() => navigate('/feedback/create')}

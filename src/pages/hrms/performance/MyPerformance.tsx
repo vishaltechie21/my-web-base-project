@@ -364,26 +364,26 @@ export default function MyPerformance() {
   if (isOrganizationOrHr) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="mb-8 flex items-center justify-between">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-chart-line text-white text-xl" />
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-chart-line text-white text-xl" />
+              </div>
+              <h1 className="text-4xl font-bold text-neutral-800">My Employees Performance</h1>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Employees Performance</h1>
-              <p className="text-neutral-600 text-lg">Employee performance pipeline based on HRMS task completion</p>
-            </div>
-          </div>
 
-          <select
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as PeriodType)}
-            className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
-          >
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-          </select>
+            <select
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as PeriodType)}
+              className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
+            >
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          <p className="text-neutral-600 text-lg">Employee performance pipeline based on HRMS task completion</p>
         </div>
 
         {loading || orgLoading ? (
@@ -592,26 +592,26 @@ export default function MyPerformance() {
   // Show personal performance view for other roles
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-chart-line text-white text-xl" />
+      <div className="mb-8">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-chart-line text-white text-xl" />
+            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">My Task Performance</h1>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Task Performance</h1>
-            <p className="text-neutral-600 text-lg">KPI score based on HRMS task completion</p>
-          </div>
-        </div>
 
-        <select
-          value={period}
-          onChange={(e) => setPeriod(e.target.value as PeriodType)}
-          className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
-        >
-          <option value="daily">Daily</option>
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-        </select>
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as PeriodType)}
+            className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
+          >
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </div>
+        <p className="text-neutral-600 text-lg">KPI score based on HRMS task completion</p>
       </div>
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">

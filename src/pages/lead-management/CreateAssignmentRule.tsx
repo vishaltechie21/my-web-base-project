@@ -691,7 +691,7 @@ export default function CreateAssignmentRule() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
       <div className="mb-8">
-        <div className="flex items-center mb-4">
+        <div className="flex items-center mb-2">
           {/* button for the back navigation */}
           <button
             onClick={() => void attemptNavigation('/lead-management')}
@@ -702,14 +702,14 @@ export default function CreateAssignmentRule() {
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-sitemap text-white text-xl"></i>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-              {rule ? 'Edit Assignment Rule' : 'Create Assignment Rule'}
-            </h1>
-            <p className="text-neutral-600 text-lg">
-              {rule ? 'Modify rule details and agent assignments' : 'Set up automatic lead distribution for your team'}
-            </p>
-          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">
+            {rule ? 'Edit Assignment Rule' : 'Create Assignment Rule'}
+          </h1>
+        </div>
+        <div className="ml-14 pl-2">
+          <p className="text-neutral-600 text-lg">
+            {rule ? 'Modify rule details and agent assignments' : 'Set up automatic lead distribution for your team'}
+          </p>
         </div>
       </div>
 

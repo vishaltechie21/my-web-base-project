@@ -706,19 +706,19 @@ export default function Tasks() {
       )}
 
       {/* Main Content */}
-       <div className="flex-1">
+      <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
           {/* Header */}
           <div className="mb-6">
             <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-tasks text-white text-xl"></i>
+              <div>
+                <div className="flex items-center mb-2">
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                    <i className="fas fa-tasks text-white text-xl"></i>
+                  </div>
+                  <h1 className="text-4xl font-bold text-neutral-800">Tasks Management</h1>
                 </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tasks Management</h1>
-                  <p className="text-neutral-600 text-lg">Manage employee tasks and track performance</p>
-                </div>
+                <p className="text-neutral-600 text-lg">Manage employee tasks and track performance</p>
               </div>
 
               {/* Action buttons */}
@@ -1250,16 +1250,16 @@ export default function Tasks() {
             >
               <i className="fas fa-times text-lg"></i>
             </button>
-            <div className="flex items-start gap-3 mb-4 pr-8">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg">
-                <i className="fas fa-tasks text-white text-xl"></i>
-              </div>
-              <div className="flex-1 min-w-0">
-                <h2 className="text-2xl font-bold text-neutral-900 break-words">
+            <div className="mb-4 pr-8">
+              <div className="flex items-center mb-2">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                  <i className="fas fa-tasks text-white text-xl"></i>
+                </div>
+                <h2 className="text-2xl font-bold text-neutral-900 break-words flex-1 min-w-0">
                   {selectedTask.title}
                 </h2>
-                <p className="text-neutral-600 text-sm mt-1">Task details overview</p>
               </div>
+              <p className="text-neutral-600 text-sm">Task details overview</p>
             </div>
             <div className="space-y-4">
               <div>

@@ -259,14 +259,14 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
     <div className="mx-auto w-full max-w-7xl p-6 space-y-8 animate-fade-in-up">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center">
-          <div className={`w-14 h-14 ${config.theme === 'indigo' ? 'bg-indigo-600' : config.theme === 'amber' ? 'bg-amber-600' : config.theme === 'emerald' ? 'bg-emerald-600' : 'bg-primary'} rounded-2xl flex items-center justify-center mr-5 shadow-lg shadow-primary/20`}>
-            <i className={`${config.primaryIcon} text-white text-2xl`}></i>
-          </div>
-          <div>
+        <div className="flex flex-col">
+          <div className="flex items-center mb-2">
+            <div className={`w-14 h-14 ${config.theme === 'indigo' ? 'bg-indigo-600' : config.theme === 'amber' ? 'bg-amber-600' : config.theme === 'emerald' ? 'bg-emerald-600' : 'bg-primary'} rounded-2xl flex items-center justify-center mr-5 shadow-lg shadow-primary/20`}>
+              <i className={`${config.primaryIcon} text-white text-2xl`}></i>
+            </div>
             <h1 className="text-3xl font-bold text-neutral-800 tracking-tight">{config.title}</h1>
-            <p className="text-neutral-500 mt-1">Hello, {displayName}. {config.subtitle}</p>
           </div>
+          <p className="text-neutral-500 mt-1">Hello, {displayName}. {config.subtitle}</p>
         </div>
         <div className="hidden md:block text-right">
           <p className="text-sm font-semibold text-neutral-800">

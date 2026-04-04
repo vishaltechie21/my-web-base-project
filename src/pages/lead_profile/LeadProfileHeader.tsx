@@ -237,12 +237,12 @@ export default function LeadProfileHeader({
                         <i className="fas fa-arrow-left text-xl"></i>
                     </button>
 
-                    <div className="flex items-start">
-                        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
-                            <i className={`fas ${lead.is_deal ? 'fa-handshake' : 'fa-user-circle'} text-white text-xl`}></i>
-                        </div>
-                        <div>
-                            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                    <div>
+                        <div className="flex items-center mb-2">
+                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                                <i className={`fas ${lead.is_deal ? 'fa-handshake' : 'fa-user-circle'} text-white text-xl`}></i>
+                            </div>
+                            <h1 className="text-4xl font-bold text-neutral-800">
                                 {shouldShowNameTooltip ? (
                                     <Tooltip content={displayName} maxLength={15}>
                                         <span className="cursor-help">{truncatedName}</span>
@@ -251,10 +251,10 @@ export default function LeadProfileHeader({
                                     <span>{displayName}</span>
                                 )}
                             </h1>
-                            <p className="text-neutral-600 text-lg">
-                                {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
-                            </p>
                         </div>
+                        <p className="text-neutral-600 text-lg">
+                            {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
+                        </p>
                     </div>
                 </div>
 

@@ -473,14 +473,14 @@ export default function ManageDocuments() {
                     {/* Header */}
                     <div className="mb-8">
                         <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center">
-                                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                                    <i className="fas fa-folder-open text-white text-xl"></i>
+                            <div>
+                                <div className="flex items-center mb-2">
+                                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                                        <i className="fas fa-folder-open text-white text-xl"></i>
+                                    </div>
+                                    <h1 className="text-4xl font-bold text-neutral-800">Manage Documents</h1>
                                 </div>
-                                <div>
-                                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manage Documents</h1>
-                                    <p className="text-neutral-600 text-lg">Manage and organize employee documents</p>
-                                </div>
+                                <p className="text-neutral-600 text-lg">Manage and organize employee documents</p>
                             </div>
 
                             {/* Action buttons */}

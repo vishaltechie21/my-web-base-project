@@ -374,25 +374,27 @@ export default function Employees() {
           <div className="w-full flex flex-col p-6">
             {/* Header */}
             <div className="mb-6 flex-shrink-0">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                    <i className="fas fa-users text-white text-xl"></i>
-                  </div>
-                  <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Employees</h1>
-                    <p className="text-neutral-600 text-lg">
-                      {profile?.role === 'hr'
-                        ? 'View employees assigned to you'
-                        : profile?.role === 'manager'
-                          ? 'View your team members'
-                          : 'Manage your organization\'s employees'}
-                    </p>
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <div className="flex items-center mb-2">
+                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                      <i className="fas fa-users text-white text-xl"></i>
+                    </div>
+                    <h1 className="text-4xl font-bold text-neutral-800">Employees</h1>
                   </div>
                 </div>
 
-                {/* Action buttons */}
                 <div className="flex items-center gap-3">
+                  {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+                    <button
+                      onClick={() => navigate('/hrms/employees/new')}
+                      className="bg-primary text-white px-6 py-2.5 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg mr-2"
+                    >
+                      <i className="fas fa-plus"></i>
+                      <span>Add Employee</span>
+                    </button>
+                  )}
+
                   {/* Search Bar */}
                   <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
@@ -428,6 +430,13 @@ export default function Employees() {
                   </button>
                 </div>
               </div>
+              <p className="text-neutral-600 text-lg">
+                {profile?.role === 'hr'
+                  ? 'View employees assigned to you'
+                  : profile?.role === 'manager'
+                    ? 'View your team members'
+                    : 'Manage your organization\'s employees'}
+              </p>
             </div>
 
             {/* Active Filters Indicator */}

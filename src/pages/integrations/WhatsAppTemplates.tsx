@@ -282,19 +282,15 @@ export default function WhatsAppTemplates() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Page Title */}
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fab fa-whatsapp text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">WhatsApp Templates</h1>
-              <p className="text-neutral-600 text-lg">
-                View all your approved templates from Meta.
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fab fa-whatsapp text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">WhatsApp Templates</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          View all your approved templates from Meta.
+        </p>
       </div>
 
       {/* Action Buttons */}

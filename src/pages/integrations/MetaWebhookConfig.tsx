@@ -531,21 +531,17 @@ export default function MetaWebhookConfig() {
     <div className="mx-auto w-full max-w-4xl">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-2">
           <div className="flex items-center">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fab fa-meta text-white text-xl"></i>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Meta Assignment Rules</h1>
-              <p className="text-neutral-600 text-lg">
-                Configure automated lead assignment rules for your Meta Ads forms
-              </p>
-            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">Meta Assignment Rules</h1>
           </div>
-
-
         </div>
+        <p className="text-neutral-600 text-lg">
+          Configure automated lead assignment rules for your Meta Ads forms
+        </p>
       </div>
 
       {/* Webhook Configuration Details */}

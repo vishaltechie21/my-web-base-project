@@ -92,19 +92,15 @@ export default function CallingPlatforms() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-phone text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Calling Platforms</h1>
-              <p className="text-neutral-600 text-lg">
-                Integrate and manage your calling platforms for seamless communication
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-phone text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Calling Platforms</h1>
         </div>
+        <p className="text-neutral-600 text-lg mb-6">
+          Integrate and manage your calling platforms for seamless communication
+        </p>
 
         {error && (
           <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">

@@ -134,14 +134,14 @@ export default function AssignHr() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <div className="mb-8 flex items-center">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-random text-white text-xl"></i>
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-random text-white text-xl"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Assign HR Managers</h1>
         </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Assign HR Managers</h1>
-          <p className="text-neutral-600 text-lg">Link managers and agents to the right HR executive</p>
-        </div>
+        <p className="text-neutral-600 text-lg">Link managers and agents to the right HR executive</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">

@@ -65,26 +65,26 @@ export default function GoogleAdsDashboard() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <img src="/google-ads-logo.png" alt="Google Ads" className="w-8 h-8" />
+      <div className="flex flex-col mb-8">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center">
+            <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <img src="/google-ads-logo.png" alt="Google Ads" className="w-8 h-8" />
+            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">Google Ads Dashboard</h1>
           </div>
+          {/* Sync Indicator */}
           <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Google Ads Dashboard</h1>
-            <p className="text-neutral-600 text-lg">
-              {account.descriptiveName} ({account.customerId})
-            </p>
+            <GoogleAdsSyncIndicator
+              lastSyncedAt={lastSynced}
+              onSync={handleSync}
+              syncing={syncing}
+            />
           </div>
         </div>
-        {/* Sync Indicator */}
-        <div>
-          <GoogleAdsSyncIndicator
-            lastSyncedAt={lastSynced}
-            onSync={handleSync}
-            syncing={syncing}
-          />
-        </div>
+        <p className="text-neutral-600 text-lg">
+          {account.descriptiveName} ({account.customerId})
+        </p>
       </div>
 
       {/* Metric Cards */}

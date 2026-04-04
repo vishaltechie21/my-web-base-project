@@ -483,14 +483,13 @@ export default function Documents() {
         <div className="mx-auto w-full max-w-7xl p-6">
           {/* Header */}
           <div className="mb-8">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-file text-white text-xl"></i>
-                </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Document Management</h1>
-                  <p className="text-neutral-600 text-lg">Manage employee documents</p>
+            <div className="flex items-center justify-between mb-2">
+              <div>
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg shrink-0">
+                    <i className="fas fa-file text-white text-xl"></i>
+                  </div>
+                  <h1 className="text-4xl font-bold text-neutral-800">Document Management</h1>
                 </div>
               </div>
 
@@ -542,6 +541,7 @@ export default function Documents() {
                 )}
               </div>
             </div>
+            <p className="text-neutral-600 text-lg">Manage employee documents</p>
           </div>
 
           {/* Active Filters Indicator */}

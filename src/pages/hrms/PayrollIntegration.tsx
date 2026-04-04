@@ -178,14 +178,14 @@ export default function PayrollIntegration() {
     <div className="mx-auto w-full max-w-7xl p-6">
       {/* Header */}
       <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-dollar-sign text-white text-xl"></i>
+        <div>
+          <div className="flex items-center mb-2">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-dollar-sign text-white text-xl"></i>
+            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">Payroll Integration</h1>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Payroll Integration</h1>
-            <p className="text-neutral-600 text-lg">Configure and manage payroll system integration</p>
-          </div>
+          <p className="text-neutral-600 text-lg">Configure and manage payroll system integration</p>
         </div>
         <button
           onClick={() => {
@@ -279,11 +279,10 @@ export default function PayrollIntegration() {
                   <tr key={log.id} className="border-b border-neutral-200 hover:bg-neutral-50">
                     <td className="py-3 px-4">{log.sync_type}</td>
                     <td className="py-3 px-4">
-                      <span className={`px-2 py-1 rounded text-sm ${
-                        log.status === 'success' ? 'bg-success/10 text-success' :
+                      <span className={`px-2 py-1 rounded text-sm ${log.status === 'success' ? 'bg-success/10 text-success' :
                         log.status === 'failed' ? 'bg-error/10 text-error' :
-                        'bg-warning/10 text-warning'
-                      }`}>
+                          'bg-warning/10 text-warning'
+                        }`}>
                         {log.status}
                       </span>
                     </td>
@@ -302,11 +301,11 @@ export default function PayrollIntegration() {
 
       {/* Config Form Modal */}
       {showConfigForm && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
           onClick={handleClose}
         >
-          <div 
+          <div
             className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >

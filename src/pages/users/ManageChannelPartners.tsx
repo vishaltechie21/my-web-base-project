@@ -304,14 +304,14 @@ export default function ManageChannelPartners() {
         <div className="mx-auto w-full max-w-7xl">
           <div className="mb-8">
             <div className="flex items-center gap-4 flex-wrap">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-handshake text-white text-xl"></i>
+              <div>
+                <div className="flex items-center mb-2">
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                    <i className="fas fa-handshake text-white text-xl"></i>
+                  </div>
+                  <h1 className="text-4xl font-bold text-neutral-800">Manage Channel Partners</h1>
                 </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manage Channel Partners</h1>
-                  <p className="text-neutral-600 text-lg">approve registered channel partners</p>
-                </div>
+                <p className="text-neutral-600 text-lg">approve registered channel partners</p>
               </div>
               <div className="flex items-center gap-3 ml-auto">
                 <div className="relative">
@@ -404,8 +404,8 @@ export default function ManageChannelPartners() {
                           </div>
                           <span
                             className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${partner.is_approved
-                                ? 'bg-success-light text-success'
-                                : 'bg-warning-light text-warning'
+                              ? 'bg-success-light text-success'
+                              : 'bg-warning-light text-warning'
                               }`}
                           >
                             {partner.is_approved ? 'Approved' : 'Pending'}
@@ -453,8 +453,8 @@ export default function ManageChannelPartners() {
                               onClick={() => void handleApprove(partner.id)}
                               disabled={updatingId === partner.id}
                               className={`flex-1 px-3 py-2 text-xs font-medium rounded-md text-white shadow-sm transition-colors ${updatingId === partner.id
-                                  ? 'bg-primary/60 cursor-not-allowed'
-                                  : 'bg-primary hover:bg-primary-dark'
+                                ? 'bg-primary/60 cursor-not-allowed'
+                                : 'bg-primary hover:bg-primary-dark'
                                 }`}
                             >
                               {updatingId === partner.id ? 'Approving...' : 'Approve'}
@@ -500,8 +500,8 @@ export default function ManageChannelPartners() {
                                       </div>
                                       <span
                                         className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
-                                            ? 'bg-success-light text-success'
-                                            : 'bg-error-light text-error'
+                                          ? 'bg-success-light text-success'
+                                          : 'bg-error-light text-error'
                                           }`}
                                       >
                                         {agent.status || 'inactive'}

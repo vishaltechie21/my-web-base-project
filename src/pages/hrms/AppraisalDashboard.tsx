@@ -75,14 +75,14 @@ export default function AppraisalDashboard() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8">
       {/* Header Section */}
-      <div className="flex items-center mb-8">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-award text-white text-2xl"></i>
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-award text-white text-2xl"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Appraisal Center</h1>
         </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Appraisal Center</h1>
-          <p className="text-neutral-600 text-lg">Manage employee performance evaluations and salary increments.</p>
-        </div>
+        <p className="text-neutral-600 text-lg">Manage employee performance evaluations and salary increments.</p>
       </div>
 
       {/* Stats Cards */}
@@ -133,8 +133,8 @@ export default function AppraisalDashboard() {
               key={dept}
               onClick={() => setSelectedDept(dept)}
               className={`px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap ${selectedDept === dept
-                  ? 'bg-primary text-white shadow-md'
-                  : 'bg-white text-neutral-600 border border-neutral-200 hover:bg-neutral-50'
+                ? 'bg-primary text-white shadow-md'
+                : 'bg-white text-neutral-600 border border-neutral-200 hover:bg-neutral-50'
                 }`}
             >
               {dept}

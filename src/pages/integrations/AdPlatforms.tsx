@@ -535,19 +535,15 @@ export default function AdPlatforms() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-bullhorn text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Ad Platforms</h1>
-              <p className="text-neutral-600 text-lg">
-                Connect your advertising platforms to automatically import leads into your CRM
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-bullhorn text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Ad Platforms</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          Connect your advertising platforms to automatically import leads into your CRM
+        </p>
 
         {error && (
           <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">

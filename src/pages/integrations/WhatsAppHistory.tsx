@@ -41,17 +41,15 @@ export default function WhatsAppHistory() {
         <div className="mx-auto w-full max-w-7xl">
             {/* Page Title */}
             <div className="mb-8">
-                <div className="flex items-center mb-6">
+                <div className="flex items-center mb-2">
                     <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                         <i className="fab fa-whatsapp text-white text-xl"></i>
                     </div>
-                    <div>
-                        <h1 className="text-4xl font-bold text-neutral-800 mb-2">WhatsApp Data Management</h1>
-                        <p className="text-neutral-600 text-lg">
-                            Track WhatsApp communication status, chat initialization, and approved templates.
-                        </p>
-                    </div>
+                    <h1 className="text-4xl font-bold text-neutral-800">WhatsApp Data Management</h1>
                 </div>
+                <p className="text-neutral-600 text-lg">
+                    Manage your WhatsApp lead data and history.
+                </p>
             </div>
 
             {/* Summary Info */}

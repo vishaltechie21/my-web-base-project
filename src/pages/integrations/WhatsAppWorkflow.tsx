@@ -183,10 +183,15 @@ export default function WhatsAppWorkflow() {
   return (
     <div className="p-8 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+      <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-neutral-800">WhatsApp Workflows</h1>
-          <p className="text-neutral-500 mt-1">Automate your WhatsApp conversations and lead management.</p>
+          <div className="flex items-center mb-2">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fab fa-whatsapp text-white text-xl"></i>
+            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">WhatsApp Workflows</h1>
+          </div>
+          <p className="text-neutral-600 text-lg">Automate your WhatsApp conversations and lead management.</p>
         </div>
         <button
           onClick={() => setIsModalOpen(true)}

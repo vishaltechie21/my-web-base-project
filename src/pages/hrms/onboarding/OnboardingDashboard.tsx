@@ -222,57 +222,55 @@ export default function OnboardingDashboard() {
       <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
           {/* Header */}
-          <div className="mb-8 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-user-plus text-white text-xl"></i>
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-3 mb-2">
-                  <h1 className="text-4xl font-bold text-neutral-800">Boarding Dashboard</h1>
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className="fas fa-user-plus text-white text-xl"></i>
                 </div>
-                <p className="text-neutral-600 text-lg">
-                  {boardingType === 'onboarding' ? 'Manage employee onboarding process' : 'Manage employee offboarding process'}
-                </p>
+                <h1 className="text-4xl font-bold text-neutral-800">Boarding Dashboard</h1>
+              </div>
+              <div className="flex items-center gap-3">
+                {/* Filter Toggle Button */}
+                <button
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (activeFilterCount > 0) {
+                      setShowFilters(true)
+                    } else {
+                      setShowFilters(!showFilters)
+                    }
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                >
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                  {activeFilterCount > 0 && (
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+                {(['administrator', 'organization', 'hr'].includes(profile?.role || '')) && (
+                  <button
+                    onClick={() => navigate(`/hrms/${boardingType}/create`)}
+                    disabled={!canCreate}
+                    title={!canCreate ? `Please create a default ${boardingType} checklist first` : ''}
+                    className={`px-6 py-3 rounded-lg transition-colors flex items-center ${canCreate
+                      ? 'bg-primary text-white hover:bg-primary-dark'
+                      : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                      }`}
+                  >
+                    <i className="fas fa-plus mr-2"></i>
+                    Create New {boardingType === 'onboarding' ? 'Onboarding' : 'Offboarding'}
+                  </button>
+                )}
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              {/* Filter Toggle Button */}
-              <button
-                data-filter-toggle="true"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (activeFilterCount > 0) {
-                    setShowFilters(true)
-                  } else {
-                    setShowFilters(!showFilters)
-                  }
-                }}
-                className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-              >
-                <i className="fas fa-filter mr-2 text-primary"></i>
-                {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                {activeFilterCount > 0 && (
-                  <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-              {(['administrator', 'organization', 'hr'].includes(profile?.role || '')) && (
-                <button
-                  onClick={() => navigate(`/hrms/${boardingType}/create`)}
-                  disabled={!canCreate}
-                  title={!canCreate ? `Please create a default ${boardingType} checklist first` : ''}
-                  className={`px-6 py-3 rounded-lg transition-colors flex items-center ${canCreate
-                    ? 'bg-primary text-white hover:bg-primary-dark'
-                    : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                    }`}
-                >
-                  <i className="fas fa-plus mr-2"></i>
-                  Create New {boardingType === 'onboarding' ? 'Onboarding' : 'Offboarding'}
-                </button>
-              )}
-            </div>
+            <p className="text-neutral-600 text-lg">
+              {boardingType === 'onboarding' ? 'Manage employee onboarding process' : 'Manage employee offboarding process'}
+            </p>
           </div>
 
           {/* Active Filters Indicator */}

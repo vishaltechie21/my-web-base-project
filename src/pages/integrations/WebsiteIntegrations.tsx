@@ -73,19 +73,15 @@ export default function WebsiteIntegrations() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-globe text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Website Integrations</h1>
-              <p className="text-neutral-600 text-lg">
-                Capture leads directly from your website forms and landing pages
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-globe text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Website Integrations</h1>
         </div>
+        <p className="text-neutral-600 text-lg mb-6">
+          Capture leads directly from your website forms and landing pages
+        </p>
 
         {error && (
           <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">

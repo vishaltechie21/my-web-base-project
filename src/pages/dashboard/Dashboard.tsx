@@ -335,24 +335,22 @@ export default function Dashboard() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
       <div className="mb-8">
-        <div className="flex items-center mb-4">
+        <div className="flex items-center mb-2">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-chart-line text-white text-xl"></i>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Dashboard</h1>
-            <p className="text-neutral-600 text-lg">
-              Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
-              {metrics && (
-                <span className="ml-4 text-neutral-500">
-                  | Total  Leads: <span className="font-semibold text-neutral-700">{(metrics.leads.total + metrics.deals.total).toLocaleString()}</span>
-                  {' '}| Leads Converted in Deal: <span className="font-semibold text-neutral-700">{metrics.deals.total.toLocaleString()}</span>
-                  {' '}| Remaining Lead: <span className="font-semibold text-neutral-700">{metrics.leads.total.toLocaleString()}</span>
-                </span>
-              )}
-            </p>
-          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Dashboard</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
+          {metrics && (
+            <span className="ml-4 text-neutral-500">
+              | Total  Leads: <span className="font-semibold text-neutral-700">{(metrics.leads.total + metrics.deals.total).toLocaleString()}</span>
+              {' '}| Leads Converted in Deal: <span className="font-semibold text-neutral-700">{metrics.deals.total.toLocaleString()}</span>
+              {' '}| Remaining Lead: <span className="font-semibold text-neutral-700">{metrics.leads.total.toLocaleString()}</span>
+            </span>
+          )}
+        </p>
       </div>
 
       {/* Metrics Cards */}

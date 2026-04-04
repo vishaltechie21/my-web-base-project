@@ -186,14 +186,14 @@ export default function CreateHr() {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-user-plus text-white text-xl"></i>
+        <div>
+          <div className="flex items-center mb-2">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-user-plus text-white text-xl"></i>
+            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">Create HR Executive</h1>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Create HR Executive</h1>
-            <p className="text-neutral-600 text-lg">Issue a secure login for your HR team</p>
-          </div>
+          <p className="text-neutral-600 text-lg">Issue a secure login for your HR team</p>
         </div>
         <div className="bg-background-secondary border rounded-xl p-4 shadow flex items-center gap-3 max-w-md">
           <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary">
@@ -322,11 +322,10 @@ export default function CreateHr() {
                 return (
                   <label
                     key={permission}
-                    className={`flex items-start space-x-3 p-3 rounded-lg border transition-all duration-200 cursor-pointer ${
-                      isSelected
-                        ? 'border-primary/30 bg-primary/5 hover:bg-primary/10'
-                        : 'border-neutral-200 hover:border-primary/20 hover:bg-neutral-50'
-                    }`}
+                    className={`flex items-start space-x-3 p-3 rounded-lg border transition-all duration-200 cursor-pointer ${isSelected
+                      ? 'border-primary/30 bg-primary/5 hover:bg-primary/10'
+                      : 'border-neutral-200 hover:border-primary/20 hover:bg-neutral-50'
+                      }`}
                   >
                     <input
                       type="checkbox"

@@ -36,14 +36,14 @@ export default function ProfileSettings() {
     email: '',
     phone: ''
   })
-  
+
   // Security form state
   const [securityData, setSecurityData] = useState({
     currentPassword: '',
     newPassword: '',
     confirmPassword: ''
   })
-  
+
   // Preferences form state
   const [preferences, setPreferences] = useState({
     notifications: true,
@@ -191,9 +191,9 @@ export default function ProfileSettings() {
   useEffect(() => {
     const detail = hasUnsavedChanges
       ? {
-          disabled: true,
-          message: 'You have unsaved profile changes. Please save or discard them before leaving this page.'
-        }
+        disabled: true,
+        message: 'You have unsaved profile changes. Please save or discard them before leaving this page.'
+      }
       : { disabled: false }
 
     window.dispatchEvent(
@@ -266,7 +266,7 @@ export default function ProfileSettings() {
     setSaving(true)
     try {
       let finalImageUrl = profileImage
-      
+
       // If we have a pending file upload, upload it to Cloudinary now
       if (pendingFileRef.current) {
         finalImageUrl = await UploadService.uploadFile(pendingFileRef.current, 'profile_images')
@@ -406,7 +406,7 @@ export default function ProfileSettings() {
 
       // Verify the current password
       const isCurrentPasswordValid = await verifyPassword(securityData.currentPassword, userData.password_hash)
-      
+
       if (!isCurrentPasswordValid) {
         await Swal.fire({
           icon: 'error',
@@ -602,7 +602,7 @@ export default function ProfileSettings() {
     } catch (error) {
       console.error('Download error:', error)
       const errorMessage = error instanceof Error ? error.message : 'Failed to download data'
-      
+
       if (errorMessage.includes('No data available')) {
         await Swal.fire({
           icon: 'info',
@@ -662,17 +662,15 @@ export default function ProfileSettings() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center mb-4">
+        <div className="flex items-center mb-2">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-user-cog text-white text-xl"></i>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Profile Settings</h1>
-            <p className="text-neutral-600 text-lg">
-              Manage your account settings and preferences
-            </p>
-          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Profile Settings</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          Manage your account settings and preferences
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -703,11 +701,10 @@ export default function ProfileSettings() {
                   onClick={() => {
                     void handleTabChange('profile')
                   }}
-                  className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${
-                    activeTab === 'profile'
+                  className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${activeTab === 'profile'
                       ? 'bg-primary text-white'
                       : 'text-neutral-700 hover:bg-neutral-100'
-                  }`}
+                    }`}
                 >
                   <i className="fas fa-user mr-3"></i>
                   Profile Information
@@ -717,11 +714,10 @@ export default function ProfileSettings() {
                     onClick={() => {
                       void handleTabChange('security')
                     }}
-                    className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${
-                      activeTab === 'security'
+                    className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${activeTab === 'security'
                         ? 'bg-primary text-white'
                         : 'text-neutral-700 hover:bg-neutral-100'
-                    }`}
+                      }`}
                   >
                     <i className="fas fa-shield-alt mr-3"></i>
                     Security & Password
@@ -731,11 +727,10 @@ export default function ProfileSettings() {
                   onClick={() => {
                     void handleTabChange('preferences')
                   }}
-                  className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${
-                    activeTab === 'preferences'
+                  className={`w-full flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors duration-200 ${activeTab === 'preferences'
                       ? 'bg-primary text-white'
                       : 'text-neutral-700 hover:bg-neutral-100'
-                  }`}
+                    }`}
                 >
                   <i className="fas fa-cog mr-3"></i>
                   Preferences
@@ -814,11 +809,10 @@ export default function ProfileSettings() {
                             setNameError(error)
                           }}
                           maxLength={MAX_NAME_LENGTH}
-                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
-                            nameError
+                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${nameError
                               ? 'border-error focus:ring-error'
                               : 'border-neutral-300'
-                          } bg-neutral-50 text-neutral-500`}
+                            } bg-neutral-50 text-neutral-500`}
                           disabled
                         />
                         {nameError && (
@@ -837,11 +831,10 @@ export default function ProfileSettings() {
                           id="email"
                           value={formData.email}
                           maxLength={MAX_EMAIL_LENGTH}
-                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
-                            emailError
+                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${emailError
                               ? 'border-error focus:ring-error'
                               : 'border-neutral-300'
-                          } bg-neutral-50 text-neutral-500`}
+                            } bg-neutral-50 text-neutral-500`}
                           disabled
                         />
                         {emailError && (
@@ -854,43 +847,41 @@ export default function ProfileSettings() {
                         </p>
                       </div>
 
-                        <div>
-                          <label htmlFor="phone" className="block text-sm font-medium text-neutral-700 mb-2">
-                            Phone Number
-                          </label>
-                          <input
-                            type="tel"
-                            id="phone"
-                            value={formData.phone}
-                            onChange={(e) => {
-                              const digitsOnly = normalizePhone(e.target.value)
-                              setFormData({ ...formData, phone: digitsOnly })
-                              const error = validateInputLength(digitsOnly, 'phone', MAX_PHONE_LENGTH)
-                              setPhoneError(error)
-                            }}
-                            maxLength={MAX_PHONE_LENGTH}
-                            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
-                              phoneError
-                                ? 'border-error focus:ring-error'
-                                : 'border-neutral-300'
-                            } ${
-                              isAdministrator ? 'bg-white text-neutral-900' : 'bg-neutral-50 text-neutral-500'
+                      <div>
+                        <label htmlFor="phone" className="block text-sm font-medium text-neutral-700 mb-2">
+                          Phone Number
+                        </label>
+                        <input
+                          type="tel"
+                          id="phone"
+                          value={formData.phone}
+                          onChange={(e) => {
+                            const digitsOnly = normalizePhone(e.target.value)
+                            setFormData({ ...formData, phone: digitsOnly })
+                            const error = validateInputLength(digitsOnly, 'phone', MAX_PHONE_LENGTH)
+                            setPhoneError(error)
+                          }}
+                          maxLength={MAX_PHONE_LENGTH}
+                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${phoneError
+                              ? 'border-error focus:ring-error'
+                              : 'border-neutral-300'
+                            } ${isAdministrator ? 'bg-white text-neutral-900' : 'bg-neutral-50 text-neutral-500'
                             }`}
-                            disabled={!isAdministrator}
-                            inputMode="tel"
-                            pattern="\\d*"
-                          />
-                          {phoneError && (
-                            <p className="mt-1 text-xs text-error" role="alert">
-                              {phoneError}
-                            </p>
-                          )}
-                          <p className="text-xs text-neutral-500 mt-1">
-                            {isAdministrator
-                              ? 'Digits only, max 10 characters.'
-                              : 'Contact your Administrator to update your phone number.'}
+                          disabled={!isAdministrator}
+                          inputMode="tel"
+                          pattern="\\d*"
+                        />
+                        {phoneError && (
+                          <p className="mt-1 text-xs text-error" role="alert">
+                            {phoneError}
                           </p>
-                        </div>
+                        )}
+                        <p className="text-xs text-neutral-500 mt-1">
+                          {isAdministrator
+                            ? 'Digits only, max 10 characters.'
+                            : 'Contact your Administrator to update your phone number.'}
+                        </p>
+                      </div>
 
                     </div>
                   </div>
@@ -900,11 +891,10 @@ export default function ProfileSettings() {
                       <button
                         type="submit"
                         disabled={!hasUnsavedChanges || saving}
-                        className={`flex items-center justify-center gap-2 rounded-lg px-6 py-2 font-semibold transition-colors duration-200 ${
-                          !hasUnsavedChanges || saving
+                        className={`flex items-center justify-center gap-2 rounded-lg px-6 py-2 font-semibold transition-colors duration-200 ${!hasUnsavedChanges || saving
                             ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
                             : 'bg-primary text-white hover:bg-primary-dark'
-                        }`}
+                          }`}
                       >
                         {saving ? (
                           <>
@@ -942,7 +932,7 @@ export default function ProfileSettings() {
                 <div className="mb-6">
                   <h2 className="text-xl font-semibold text-neutral-900 mb-2">Security & Password</h2>
                   <p className="text-neutral-600">
-                    {profile?.role === 'administrator' 
+                    {profile?.role === 'administrator'
                       ? 'Change your password to keep your account secure.'
                       : 'Password changes are restricted. Contact your administrator for password updates.'
                     }
@@ -960,11 +950,10 @@ export default function ProfileSettings() {
                       onChange={(e) => setSecurityData({ ...securityData, currentPassword: e.target.value })}
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
-                      className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
-                        profile?.role === 'administrator' 
-                          ? 'bg-white text-neutral-900' 
+                      className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${profile?.role === 'administrator'
+                          ? 'bg-white text-neutral-900'
                           : 'bg-neutral-50 text-neutral-500'
-                      }`}
+                        }`}
                       disabled={profile?.role !== 'administrator'}
                     />
                   </div>
@@ -979,11 +968,10 @@ export default function ProfileSettings() {
                       onChange={(e) => setSecurityData({ ...securityData, newPassword: e.target.value })}
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
-                      className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
-                        profile?.role === 'administrator' 
-                          ? 'bg-white text-neutral-900' 
+                      className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${profile?.role === 'administrator'
+                          ? 'bg-white text-neutral-900'
                           : 'bg-neutral-50 text-neutral-500'
-                      }`}
+                        }`}
                       disabled={profile?.role !== 'administrator'}
                     />
                     <p className="text-xs text-neutral-500 mt-1">
@@ -1006,15 +994,13 @@ export default function ProfileSettings() {
                       }}
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
-                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
-                        confirmPasswordError
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${confirmPasswordError
                           ? 'border-error focus:ring-error'
                           : 'border-neutral-300'
-                      } ${
-                        profile?.role === 'administrator' 
-                          ? 'bg-white text-neutral-900' 
+                        } ${profile?.role === 'administrator'
+                          ? 'bg-white text-neutral-900'
                           : 'bg-neutral-50 text-neutral-500'
-                      }`}
+                        }`}
                       disabled={profile?.role !== 'administrator'}
                     />
                     {confirmPasswordError && (
@@ -1028,11 +1014,10 @@ export default function ProfileSettings() {
                     <button
                       type="submit"
                       disabled={profile?.role !== 'administrator' || saving}
-                      className={`px-6 py-2 rounded-lg transition-colors duration-200 ${
-                        profile?.role === 'administrator' && !saving
+                      className={`px-6 py-2 rounded-lg transition-colors duration-200 ${profile?.role === 'administrator' && !saving
                           ? 'bg-primary text-white hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2'
                           : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                      }`}
+                        }`}
                     >
                       {saving ? (
                         <span className="flex items-center">
@@ -1070,11 +1055,10 @@ export default function ProfileSettings() {
                         </div>
                       </div>
                       <div className="flex items-center space-x-3">
-                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${
-                          preferences.notifications 
-                            ? 'bg-success-light text-success' 
+                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${preferences.notifications
+                            ? 'bg-success-light text-success'
                             : 'bg-neutral-100 text-neutral-500'
-                        }`}>
+                          }`}>
                           {preferences.notifications ? 'ON' : 'OFF'}
                         </span>
                         <label className="relative inline-flex items-center cursor-pointer">
@@ -1084,32 +1068,29 @@ export default function ProfileSettings() {
                             onChange={(e) => setPreferences({ ...preferences, notifications: e.target.checked })}
                             className="sr-only peer"
                           />
-                          <div className={`w-12 h-6 rounded-full transition-all duration-300 ease-in-out peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary/30 ${
-                            preferences.notifications 
-                              ? 'bg-success shadow-lg shadow-success/25' 
+                          <div className={`w-12 h-6 rounded-full transition-all duration-300 ease-in-out peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary/30 ${preferences.notifications
+                              ? 'bg-success shadow-lg shadow-success/25'
                               : 'bg-neutral-300'
-                          }`}>
-                            <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ease-in-out ${
-                              preferences.notifications ? 'translate-x-6' : 'translate-x-0'
-                            }`}></div>
+                            }`}>
+                            <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ease-in-out ${preferences.notifications ? 'translate-x-6' : 'translate-x-0'
+                              }`}></div>
                           </div>
                         </label>
                       </div>
                     </div>
 
-                   
-                   
+
+
                   </div>
 
                   <div className="flex justify-end pt-6 border-t border-neutral-200">
                     <button
                       type="submit"
                       disabled={saving}
-                      className={`px-6 py-2 rounded-lg font-medium transition-all duration-200 flex items-center space-x-2 ${
-                        saving
+                      className={`px-6 py-2 rounded-lg font-medium transition-all duration-200 flex items-center space-x-2 ${saving
                           ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
                           : 'bg-primary text-white hover:bg-primary-dark focus:outline-none focus:ring-4 focus:ring-primary/20'
-                      }`}
+                        }`}
                     >
                       {saving ? (
                         <>
@@ -1156,7 +1137,7 @@ export default function ProfileSettings() {
                 <i className="fas fa-times"></i>
               </button>
             </div>
-            
+
             <p className="text-sm text-neutral-600 mb-6">
               Select the data you want to download. The data will be exported as an Excel file.
             </p>

@@ -2266,34 +2266,34 @@ export default function Leads() {
             {/* Header */}
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center">
-                  {viewMode === 'agent' && (
-                    <button
-                      onClick={() => navigate(-1)}
-                      className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-                    >
-                      <i className="fas fa-arrow-left text-xl"></i>
-                    </button>
-                  )}
-                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                    <i className="fas fa-users text-white text-xl"></i>
-                  </div>
-                  <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                <div className="flex flex-col">
+                  <div className="flex items-center">
+                    {viewMode === 'agent' && (
+                      <button
+                        onClick={() => navigate(-1)}
+                        className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                      >
+                        <i className="fas fa-arrow-left text-xl"></i>
+                      </button>
+                    )}
+                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                      <i className="fas fa-users text-white text-xl"></i>
+                    </div>
+                    <h1 className="text-4xl font-bold text-neutral-800">
                       {viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
                         profile?.role === 'organization' ? 'Leads Management' :
                           profile?.role === 'manager' ? 'Agent Leads Overview' :
                             profile?.role === 'agent' ? 'My Assigned Leads' :
                               'Leads Management'}
                     </h1>
-                    <p className="text-neutral-600 text-lg">
-                      {viewMode === 'agent' ? `Viewing all leads assigned to  ${selectedAgent?.name}` :
-                        profile?.role === 'organization' ? "View and manage all your organization's leads" :
-                          profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
-                            profile?.role === 'agent' ? 'View and work on your assigned leads' :
-                              'View and manage all leads'}
-                    </p>
                   </div>
+                  <p className="text-neutral-600 text-lg mt-2">
+                    {viewMode === 'agent' ? `Viewing all leads assigned to  ${selectedAgent?.name}` :
+                      profile?.role === 'organization' ? "View and manage all your organization's leads" :
+                        profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
+                          profile?.role === 'agent' ? 'View and work on your assigned leads' :
+                            'View and manage all leads'}
+                  </p>
                 </div>
 
                 {/* Action buttons */}
