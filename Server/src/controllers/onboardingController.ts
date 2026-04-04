@@ -142,7 +142,7 @@ export class OnboardingController {
       }
       const { onboarding_id } = req.body;
       const result = await OnboardingService.approveOnboarding(userId, userRole, onboarding_id);
-      res.json({ success: true, ...result });
+      res.json({ success: true, ...(result as any) });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }

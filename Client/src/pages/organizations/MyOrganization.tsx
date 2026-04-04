@@ -1339,11 +1339,9 @@ export default function MyOrganization() {
         updateData.preferences = agentData.preferences;
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { error } = await supabase
         .from('users')
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .update(updateData)
+        .update(updateData as Record<string, unknown>)
         .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error

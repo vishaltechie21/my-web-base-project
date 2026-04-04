@@ -80,6 +80,7 @@ export type CRMFeature =
   | 'live_messages'      // Live Messages Module
 
 export interface CrmUserProfile {
+  full_name: string
   id: string
   name: string
   email: string

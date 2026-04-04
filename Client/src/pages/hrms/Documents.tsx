@@ -97,7 +97,7 @@ export default function Documents() {
             .order('name')
 
           if (!teamError && teamData) {
-            loadedEmployees = teamData as CrmUserProfile[]
+            loadedEmployees = teamData as unknown as CrmUserProfile[]
           }
           // Include manager themselves in the employees list for document viewing
           loadedEmployees = [profile, ...loadedEmployees]

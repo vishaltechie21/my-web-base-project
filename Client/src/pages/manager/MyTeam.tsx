@@ -37,7 +37,7 @@ export default function MyTeam() {
                 if (agentError) throw agentError
 
                 if (isMounted) {
-                    setAgents(agentData as CrmUserProfile[] ?? [])
+                    setAgents(agentData as unknown as CrmUserProfile[] ?? [])
                     setError(null)
 
                     // Fetch lead counts for each agent (exclude deals)
@@ -168,7 +168,7 @@ export default function MyTeam() {
                         is_available_for_calls,
                         callerdesk_member_id: finalCallerdeskMemberId,
                         preferences
-                    } as CrmUserProfile) : a))
+                    } as unknown as CrmUserProfile) : a))
 
                     Swal.fire({
                         title: 'Success!',

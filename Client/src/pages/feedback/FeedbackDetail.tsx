@@ -91,7 +91,7 @@ export default function FeedbackDetail() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [id, user, organizationId, loadFeedback]);
+  }, [id, user, organizationId, loadFeedback, lastMessageCount]);
 
   useEffect(() => {
     scrollToBottom();
@@ -156,7 +156,6 @@ export default function FeedbackDetail() {
             sender: {
               id: user.id,
               full_name: user.full_name || user.name || 'You',
-              email: user.email || '',
               role: user.role
             }
           }]

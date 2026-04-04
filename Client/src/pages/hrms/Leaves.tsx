@@ -132,7 +132,7 @@ export default function Leaves() {
             .order('name')
 
           if (teamData) {
-            setEmployees([profile, ...(teamData as CrmUserProfile[])])
+            setEmployees([profile, ...(teamData as unknown as CrmUserProfile[])])
           } else {
             setEmployees([profile])
           }
@@ -145,7 +145,7 @@ export default function Leaves() {
             .order('name')
 
           if (hrTeam) {
-            setEmployees([profile, ...(hrTeam as CrmUserProfile[])])
+            setEmployees([profile, ...(hrTeam as unknown as CrmUserProfile[])])
           } else {
             setEmployees([profile])
           }

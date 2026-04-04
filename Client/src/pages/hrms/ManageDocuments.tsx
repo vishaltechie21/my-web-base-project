@@ -142,7 +142,7 @@ export default function ManageDocuments() {
                         .in('role', ['manager', 'agent'])
 
                     if (!error && hrEmployees) {
-                        loadedEmployees = hrEmployees as CrmUserProfile[]
+                        loadedEmployees = hrEmployees as unknown as CrmUserProfile[]
                     }
                 }
                 setEmployees(loadedEmployees)

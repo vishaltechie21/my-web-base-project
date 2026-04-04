@@ -223,7 +223,7 @@ export class ManagerService {
         return {
           ...agent,
           performance
-        } as ManagerTeamMember
+        } as unknown as ManagerTeamMember
       })
     )
 

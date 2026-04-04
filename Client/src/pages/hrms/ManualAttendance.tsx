@@ -56,7 +56,7 @@ export default function ManualAttendance() {
           throw queryError
         }
 
-        const list = (data || []) as CrmUserProfile[]
+        const list = (data || []) as unknown as CrmUserProfile[]
         if (profile && !list.find(e => e.id === profile.id)) {
           list.unshift(profile)
         }

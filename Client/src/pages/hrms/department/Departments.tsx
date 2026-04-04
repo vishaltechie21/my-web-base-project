@@ -651,7 +651,7 @@ function AddMemberModal({
       const { data, error } = await query.order("name");
 
       if (error) throw error;
-      setUsers((data as CrmUserProfile[]) || []);
+      setUsers((data as unknown as CrmUserProfile[]) || []);
 
       // If we don't have available profile types yet, fetch all for filter
       if (availableProfileTypes.length === 0) {
@@ -1036,7 +1036,7 @@ function ViewMembersModal({
           .order("name");
 
         if (error) throw error;
-        setMembers((data as CrmUserProfile[]) || []);
+        setMembers((data as unknown as CrmUserProfile[]) || []);
       } catch (err) {
         console.error("Error fetching members:", err);
       } finally {

@@ -365,7 +365,7 @@ export default function Attendance() {
             setEmployees([])
             setTotalEmployees(0)
           } else {
-            const rawEmps = (hrEmployees || []) as CrmUserProfile[]
+            const rawEmps = (hrEmployees || []) as unknown as CrmUserProfile[]
             const emps = rawEmps.filter(e => !e.status || e.status === 'active')
             setEmployees(emps)
             setTotalEmployees(emps.length)
