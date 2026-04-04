@@ -264,6 +264,10 @@ export default function EmployeeDocuments() {
     if (document.file_data) {
       return `data:${document.mime_type};base64,${document.file_data}`
     }
+    // Return Cloudinary URL if exists
+    if (document.file_path && document.file_path.startsWith('http')) {
+      return document.file_path
+    }
     return null
   }
 

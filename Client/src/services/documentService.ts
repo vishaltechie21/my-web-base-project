@@ -154,12 +154,17 @@ export class DocumentService {
 
       if (!document) throw new Error('Document not found')
 
+      // Return base64 data URL if file_data exists
+      if (document.file_data) {
+        return `data:${document.mime_type || 'application/octet-stream'};base64,${document.file_data}`
+      }
+
       // Return Cloudinary URL if exists
       if (document.file_path && document.file_path.startsWith('http')) {
         return document.file_path
       }
 
-      throw new Error('Document has no file path')
+      throw new Error('Document has no file path or file data')
     } catch (error) {
       console.error('Error in getDocumentDataUrl:', error)
       throw error
