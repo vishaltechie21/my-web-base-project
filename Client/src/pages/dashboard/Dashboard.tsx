@@ -1197,6 +1197,7 @@ function getMetricsCards({
             value={metrics.activities.total.toLocaleString()}
             icon="fas fa-tasks"
             onClick={() => {
+              sessionStorage.removeItem('activitiesLeadId')
               setActiveCard?.('tasks')
               navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
