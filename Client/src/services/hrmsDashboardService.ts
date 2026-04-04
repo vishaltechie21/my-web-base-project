@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type {
   AttendanceRecord,
   AttendanceSummary,
@@ -87,9 +87,10 @@ const BASE_URL = `${API_BASE_URL}/api/hrms/dashboard`
 
 export class HrmsDashboardService {
   private static buildHeaders(organizationId?: string | null): HeadersInit {
+    const authHeaders = getAuthHeaders();
     const savedSession = localStorage.getItem('user_session')
     const headers: HeadersInit = {
-      'Content-Type': 'application/json'
+      ...authHeaders
     }
 
     if (savedSession) {
@@ -100,9 +101,6 @@ export class HrmsDashboardService {
       } catch (error) {
         console.error('Failed to parse user session', error)
       }
-    } else {
-      headers['X-User-Id'] = ''
-      headers['X-User-Role'] = ''
     }
 
     // Add organization ID header if provided (for administrators viewing specific organization)

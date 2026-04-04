@@ -1,7 +1,7 @@
 import { mapToCrmUserProfile, type CrmUserProfile } from '../types/user'
 import { normalizeRole } from '../types/user'
 import type { Database } from '../../supabase/types/database.types'
-import { API_BASE_URL } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -133,24 +133,24 @@ type ApiResponse<T> = ApiSuccess<T> | ApiFail
 const BASE_URL = `${API_BASE_URL}/api/crm/dashboard`
 
 function buildCrmDashboardHeaders(): HeadersInit {
-  const headers: HeadersInit = {
-    'Content-Type': 'application/json',
-  }
-  const savedSession = localStorage.getItem('user_session')
+  const authHeaders = getAuthHeaders();
+  const savedSession = localStorage.getItem('user_session');
+  
   if (savedSession) {
     try {
-      const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string }
-      headers['X-User-Id'] = parsed.user_id ?? ''
-      headers['X-User-Role'] = parsed.role ?? ''
+      const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string };
+      // Keep legacy headers for backward compatibility if backend still needs them, 
+      // but the Authorization header from getAuthHeaders() is now primary.
+      return {
+        ...authHeaders,
+        'X-User-Id': parsed.user_id ?? '',
+        'X-User-Role': parsed.role ?? ''
+      };
     } catch {
-      headers['X-User-Id'] = ''
-      headers['X-User-Role'] = ''
+      return authHeaders;
     }
-  } else {
-    headers['X-User-Id'] = ''
-    headers['X-User-Role'] = ''
   }
-  return headers
+  return authHeaders;
 }
 
 async function parseJsonResponse<T>(response: Response): Promise<T> {

@@ -3,6 +3,14 @@ import { API_BASE_URL } from '../api'
 export type RuntimePublicConfig = {
   supabaseUrl?: string | null
   supabaseAnonKey?: string | null
+  firebase?: {
+    apiKey?: string | null
+    authDomain?: string | null
+    projectId?: string | null
+    storageBucket?: string | null
+    messagingSenderId?: string | null
+    appId?: string | null
+  }
 }
 
 declare global {
@@ -34,7 +42,8 @@ export async function loadRuntimePublicConfig(): Promise<void> {
     if (body.success && body.data) {
       window.__MAXPINE_PUBLIC_CONFIG__ = {
         supabaseUrl: body.data.supabaseUrl,
-        supabaseAnonKey: body.data.supabaseAnonKey
+        supabaseAnonKey: body.data.supabaseAnonKey,
+        firebase: body.data.firebase
       }
     }
   } catch {

@@ -1,5 +1,4 @@
-
-import { API_BASE_URL } from '../api';
+import { API_BASE_URL, getAuthHeaders } from '../api';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -84,6 +83,7 @@ export class UserService {
    * Get auth headers with user session
    */
   private static getAuthHeaders(): HeadersInit {
+    const authHeaders = getAuthHeaders();
     const savedSession = localStorage.getItem('user_session');
     let userId = '';
     let userRole = '';
@@ -94,12 +94,12 @@ export class UserService {
         userId = session.user_id || '';
         userRole = session.role || '';
       } catch (e) {
-        console.error('Error parsing session:', e);
+        console.error('Error parsing session:', e)
       }
     }
 
     return {
-      'Content-Type': 'application/json',
+      ...authHeaders,
       'X-User-Id': userId,
       'X-User-Role': userRole,
     };
