@@ -33,6 +33,11 @@ export interface DashboardMetrics {
     trend: number
     trendDirection: 'up' | 'down' | 'neutral'
   }
+  projects?: {
+    total: number
+    trend: number
+    trendDirection: 'up' | 'down' | 'neutral'
+  }
 }
 
 export interface PipelineStage {
