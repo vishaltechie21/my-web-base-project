@@ -16,6 +16,7 @@ export default function FeedbackDetail() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lastMessageCount, setLastMessageCount] = useState(0);
 
   // Chat state
   const [newMessage, setNewMessage] = useState('');
@@ -30,6 +31,7 @@ export default function FeedbackDetail() {
       const service = new FeedbackService(user, organizationId);
       const data = await service.getFeedbackDetails(id);
       setFeedback(data);
+      setLastMessageCount(data.messages?.length || 0);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to load feedback';
       setError(errorMessage);
@@ -59,11 +61,32 @@ export default function FeedbackDetail() {
           if (user) {
             const service = new FeedbackService(user, organizationId);
             const updatedData = await service.getFeedbackDetails(id);
+            
+            // Check if there are new messages that were not sent by current user
+            if (updatedData.messages && updatedData.messages.length > lastMessageCount) {
+              const latestMessage = updatedData.messages[updatedData.messages.length - 1];
+              if (latestMessage.sender_id !== user.id) {
+                // Show browser notification
+                if (Notification.permission === 'granted') {
+                  new Notification(`New message for: ${updatedData.title}`, {
+                    body: `${latestMessage.sender?.full_name || 'System'}: ${latestMessage.content}`,
+                    icon: '/favicon.ico'
+                  });
+                }
+              }
+            }
+            
             setFeedback(updatedData);
+            setLastMessageCount(updatedData.messages?.length || 0);
           }
         }
       )
       .subscribe();
+
+    // Request notification permission on mount
+    if (Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
 
     return () => {
       supabase.removeChannel(channel);
@@ -113,14 +136,32 @@ export default function FeedbackDetail() {
     setSending(true);
     try {
       const service = new FeedbackService(user, organizationId);
-      await service.sendMessage({
+      const newMessageData = await service.sendMessage({
         feedback_id: id,
         content: newMessage,
         is_internal: false
       });
 
       setNewMessage('');
-      // The real-time subscription will trigger a re-fetch
+      
+      // Update lastMessageCount to current count + 1 to prevent self-notification
+      setLastMessageCount((prev) => prev + 1);
+
+      // Manually update the state with the new message to make it visible immediately
+      if (feedback) {
+        setFeedback({
+          ...feedback,
+          messages: [...(feedback.messages || []), {
+            ...newMessageData,
+            sender: {
+              id: user.id,
+              full_name: user.full_name || user.name || 'You',
+              email: user.email || '',
+              role: user.role
+            }
+          }]
+        });
+      }
     } catch (err) {
       console.error('Error sending message:', err);
       alert('Failed to send message');
@@ -152,7 +193,7 @@ export default function FeedbackDetail() {
 
   const canManageStatus = ['administrator', 'hr', 'manager', 'organization'].includes(user?.role || '');
 
-  if (loading) return (
+  if (loading && !feedback) return (
     <div className="flex justify-center items-center h-screen bg-gray-50">
       <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
     </div>
@@ -220,14 +261,16 @@ export default function FeedbackDetail() {
                 <option value="closed">Closed</option>
               </select>
             ) : (
-              <span className="text-sm font-medium text-gray-900 capitalize px-1">{feedback.status.replace('_', ' ')}</span>
+              <span className="text-sm font-medium text-gray-900 capitalize px-1">{feedback.status.replace("_", " ")}</span>
             )}
           </div>
         </div>
       </div>
 
-      <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
+      <div className="flex-1 overflow-hidden flex">
+        {/* Chat Section */}
         <div className="flex-1 flex flex-col min-w-0 bg-white shadow-xl m-4 rounded-xl border border-gray-200 overflow-hidden">
+          {/* Feedback Description Area */}
           <div className="p-6 border-b bg-gray-50/50">
             <div className="flex items-start gap-3">
               <i className="fas fa-quote-left text-gray-300 text-xl mt-1"></i>
@@ -245,7 +288,7 @@ export default function FeedbackDetail() {
                           onClick={() => handleDownload(file)}
                           className="flex items-center px-3 py-2 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-primary hover:shadow-md transition-all text-left"
                         >
-                          <i className={`fas ${file.file_type.includes('image') ? 'fa-image' : file.file_type.includes('pdf') ? 'fa-file-pdf' : 'fa-file-alt'} mr-2 text-gray-400`}></i>
+                          <i className={`fas ${file.file_type.includes("image") ? "fa-image" : file.file_type.includes("pdf") ? "fa-file-pdf" : "fa-file-alt"} mr-2 text-gray-400`}></i>
                           <span className="text-sm font-medium text-gray-700 truncate max-w-[150px]">{file.file_name}</span>
                         </button>
                       ))}
@@ -256,36 +299,35 @@ export default function FeedbackDetail() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {/* Messages Area */}
+          <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/30">
             {feedback.messages?.map((msg, idx) => {
               const isMe = msg.sender_id === user?.id;
-              // Check for adjacent messages by same sender
               const showAvatar = idx === 0 || feedback.messages[idx - 1].sender_id !== msg.sender_id;
-              const senderName = isMe ? 'You' : (msg.sender?.full_name || 'User');
+              const senderName = isMe ? "You" : (msg.sender?.full_name || "User");
               
               return (
-                <div key={msg.id || idx} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : 'flex-row'} ${!showAvatar ? 'mt-[-1rem]' : ''}`}>
-                  <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold transition-all duration-200 ${isMe ? 'bg-blue-600/10 text-blue-600' : 'bg-gray-200 text-gray-600'} ${!showAvatar ? 'opacity-0 scale-0' : 'opacity-100 scale-100'}`}>
+                <div key={msg.id || idx} className={`flex gap-3 ${isMe ? "flex-row-reverse" : "flex-row"} ${!showAvatar ? "mt-[-1.25rem]" : ""}`}>
+                  <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold transition-all duration-200 ${isMe ? "bg-primary/10 text-primary" : "bg-gray-200 text-gray-600"} ${!showAvatar ? "opacity-0 scale-0" : "opacity-100 scale-100"}`}>
                     {senderName.charAt(0).toUpperCase()}
                   </div>
-                  <div className={`flex flex-col max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
+                  <div className={`flex flex-col max-w-[80%] ${isMe ? "items-end" : "items-start"}`}>
                     <div className={`group relative rounded-2xl px-5 py-3 shadow-sm transition-all duration-200 hover:shadow-md ${
                       isMe 
-                        ? 'bg-primary text-white rounded-tr-none' 
-                        : 'bg-white text-gray-800 rounded-tl-none border border-gray-100'
+                        ? "bg-primary text-white rounded-tr-none" 
+                        : "bg-white text-gray-800 rounded-tl-none border border-gray-100"
                     }`}>
-                      <p className="whitespace-pre-wrap text-[14px] leading-relaxed select-text">{msg.content}</p>
+                      <p className="whitespace-pre-wrap text-[15px] leading-relaxed select-text">{msg.content}</p>
                       
-                      {/* Timestamp tooltip on hover */}
-                      <div className={`absolute bottom-full mb-1 px-2 py-1 bg-gray-900/80 text-white text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none ${isMe ? 'right-0' : 'left-0'}`}>
-                        {new Date(msg.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
+                      <div className={`absolute bottom-full mb-1 px-2 py-1 bg-gray-900/80 text-white text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none ${isMe ? "right-0" : "left-0"}`}>
+                        {new Date(msg.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
                       </div>
                     </div>
                     {showAvatar && (
-                      <div className="text-[10px] text-gray-400 mt-1 flex gap-2 mx-1">
-                        <span className="font-medium text-gray-500">{senderName}</span>
-                        <span>•</span>
-                        <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <div className={`text-[10px] text-gray-400 mt-1 flex gap-2 mx-1 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
+                        <span className="font-semibold text-gray-500 opacity-80">{senderName}</span>
+                        <span className="opacity-40">�</span>
+                        <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                       </div>
                     )}
                   </div>
@@ -302,10 +344,11 @@ export default function FeedbackDetail() {
             <div ref={messagesEndRef} />
           </div>
 
-          <div className="p-4 bg-gray-50/50 border-t border-gray-100">
-            {feedback.status !== 'closed' ? (
+          {/* Input Area */}
+          <div className="p-4 bg-white border-t border-gray-100">
+            {feedback.status !== "closed" ? (
               <div className="max-w-4xl mx-auto">
-                <div className="relative group bg-white border border-gray-200 rounded-2xl shadow-sm focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition-all duration-200 px-1 py-1">
+                <div className="relative group bg-gray-50 border border-gray-200 rounded-2xl shadow-sm focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary focus-within:bg-white transition-all duration-200 px-1 py-1">
                   <form onSubmit={handleSendMessage} className="flex items-center gap-1">
                     <textarea
                       value={newMessage}
@@ -315,7 +358,7 @@ export default function FeedbackDetail() {
                       className="flex-1 bg-transparent border-none focus:ring-0 p-3 resize-none text-[15px] max-h-40 min-h-[48px] placeholder:text-gray-400"
                       rows={1}
                       disabled={sending}
-                      style={{ height: newMessage.split('\n').length > 1 ? 'auto' : '48px' }}
+                      style={{ height: newMessage.split("\n").length > 1 ? "auto" : "48px" }}
                     />
                     <div className="pr-1">
                       <button
@@ -323,8 +366,8 @@ export default function FeedbackDetail() {
                         disabled={sending || !newMessage.trim()}
                         className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all duration-200 ${
                           newMessage.trim() 
-                            ? 'bg-primary text-white shadow-lg shadow-primary/20 hover:scale-105 active:scale-95' 
-                            : 'text-gray-300'
+                            ? "bg-primary text-white shadow-lg shadow-primary/20 hover:scale-105 active:scale-95" 
+                            : "text-gray-300"
                         }`}
                       >
                         {sending ? (
@@ -336,9 +379,14 @@ export default function FeedbackDetail() {
                     </div>
                   </form>
                 </div>
-                <p className="text-[11px] text-gray-400 mt-2 ml-1 text-center sm:text-left">
-                  <i className="far fa-keyboard mr-1 opacity-60"></i> Press <kbd className="font-sans px-1.5 py-0.5 rounded border bg-white shadow-sm font-bold text-gray-600">Enter</kbd> to send, <kbd className="font-sans px-1.5 py-0.5 rounded border bg-white shadow-sm font-bold text-gray-600">Shift + Enter</kbd> for a new line
-                </p>
+                <div className="flex justify-between items-center mt-2 px-1">
+                  <p className="text-[11px] text-gray-400">
+                    <i className="far fa-keyboard mr-1 opacity-60"></i> Press <kbd className="font-sans px-1.5 py-0.5 rounded border bg-white shadow-sm font-bold text-gray-600">Enter</kbd> to send
+                  </p>
+                  <p className="text-[11px] text-gray-400">
+                    <kbd className="font-sans px-1.5 py-0.5 rounded border bg-white shadow-sm font-bold text-gray-600">Shift + Enter</kbd> for new line
+                  </p>
+                </div>
               </div>
             ) : (
               <div className="text-center py-4 bg-gray-100/50 rounded-xl border border-dashed border-gray-300">
@@ -349,25 +397,8 @@ export default function FeedbackDetail() {
           </div>
         </div>
 
-        <div className="w-80 bg-white border-l border-gray-200 hidden md:flex flex-col">
-          <div className="p-6 border-b">
-            <h3 className="font-bold text-gray-800">Feedback Details</h3>
-          </div>
-          <div className="p-6 space-y-6">
-            <div>
-              <label className="text-xs font-bold text-gray-400 uppercase mb-2 block">Sender</label>
-              <p className="text-sm font-medium">{feedback.is_anonymous ? 'Anonymous' : feedback.sender?.full_name || 'Unknown'}</p>
-            </div>
-            <div>
-              <label className="text-xs font-bold text-gray-400 uppercase mb-2 block">Recipient</label>
-              <p className="text-sm font-medium capitalize">{feedback.recipient_type}</p>
-            </div>
-            <div className="pt-6 border-t font-mono text-[10px] text-gray-400">
-              ID: {feedback.id}
-            </div>
-          </div>
-        </div>
-        <div className="hidden md:flex flex-col w-84 bg-white m-4 ml-0 rounded-xl border border-gray-200 shadow-sm overflow-y-auto">
+        {/* Sidebar Details Area */}
+        <div className="hidden lg:flex flex-col w-96 bg-white m-4 ml-0 rounded-xl border border-gray-200 shadow-sm overflow-hidden">
           <div className="p-5 border-b bg-gray-50/30">
             <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
               <i className="fas fa-info-circle text-primary"></i>
@@ -375,16 +406,16 @@ export default function FeedbackDetail() {
             </h3>
           </div>
           
-          <div className="p-5 space-y-6">
+          <div className="p-5 flex-1 overflow-y-auto space-y-6">
             <div>
               <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-2">Sender</label>
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
-                  {feedback.sender?.full_name?.charAt(0) || feedback.sender_id?.charAt(0) || 'U'}
+                <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold border border-blue-100">
+                  {feedback.sender?.full_name?.charAt(0) || feedback.sender_id?.charAt(0) || "U"}
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-gray-900">{feedback.sender?.full_name || 'System User'}</p>
-                  <p className="text-xs text-gray-500 capitalize">{feedback.sender?.role?.replace('_', ' ') || 'User'}</p>
+                  <p className="text-sm font-semibold text-gray-900">{feedback.sender?.full_name || "System User"}</p>
+                  <p className="text-xs text-gray-500 capitalize">{feedback.sender?.role?.replace("_", " ") || "User"}</p>
                 </div>
               </div>
             </div>
@@ -392,21 +423,31 @@ export default function FeedbackDetail() {
             <div className="pt-4 border-t border-gray-100">
               <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-2">Recipient</label>
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-full bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100">
                   <i className="fas fa-user-tag text-sm"></i>
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-gray-900">
-                    {feedback.recipient_type === 'individual' ? feedback.recipient?.full_name : <span className="capitalize">{feedback.recipient_type}</span>}
+                    {feedback.recipient_type === "individual" ? feedback.recipient?.full_name : <span className="capitalize">{feedback.recipient_type}</span>}
                   </p>
                   <p className="text-xs text-gray-500">Service Department</p>
                 </div>
               </div>
             </div>
 
-            <div className="pt-4 border-t border-gray-100 italic text-gray-400 text-[11px] leading-relaxed">
-              <p>ID: {feedback.id}</p>
-              <p className="mt-1">Last activity: {new Date(feedback.updated_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>
+            <div className="pt-4 border-t border-gray-100 flex flex-col gap-2">
+               <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-gray-400">Feedback ID</span>
+                  <span className="font-mono text-gray-600 bg-gray-50 px-1.5 py-0.5 rounded border">{feedback.id.substring(0, 8)}...</span>
+               </div>
+               <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-gray-400">Created On</span>
+                  <span className="text-gray-600 font-medium">{new Date(feedback.created_at).toLocaleDateString()}</span>
+               </div>
+               <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-gray-400">Last Active</span>
+                  <span className="text-gray-600 font-medium">{new Date(feedback.updated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+               </div>
             </div>
           </div>
         </div>
@@ -414,4 +455,3 @@ export default function FeedbackDetail() {
     </div>
   );
 }
-

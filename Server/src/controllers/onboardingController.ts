@@ -48,7 +48,7 @@ export class OnboardingController {
         return;
       }
 
-      const result = await OnboardingService.createOnboarding(currentUser as any, req.body);
+      const result = await OnboardingService.createOnboarding(currentUser as unknown as { id: string; name: string; email: string; role: string; organization_id: string | null }, req.body);
       res.status(201).json({ success: true, data: result });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
@@ -83,7 +83,9 @@ export class OnboardingController {
         assigned_hr_id: req.query.assigned_hr_id as string
       };
 
-      const data = await OnboardingService.getOnboardingList(currentUser, filters);
+      const selectedOrgId = selectedOrganizationFromRequest(req);
+
+      const data = await OnboardingService.getOnboardingList(currentUser as unknown as { id: string; name: string; email: string; role: string; organization_id: string | null }, filters, selectedOrgId);
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });

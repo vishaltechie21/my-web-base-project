@@ -4,7 +4,7 @@ export class AttendanceService {
   /**
    * Get attendance records for a user within date range
    */
-  static async getAttendanceRecords(userId: string, startDate: string, endDate: string): Promise<any[]> {
+  static async getAttendanceRecords(userId: string, startDate: string, endDate: string): Promise<unknown[]> {
     const { data, error } = await supabase
       .from('attendance')
       .select('*')
@@ -20,7 +20,7 @@ export class AttendanceService {
   /**
    * Mark attendance (check-in)
    */
-  static async markAttendance(userId: string, data: any): Promise<any> {
+  static async markAttendance(userId: string, data: { checkInTime: string; source?: string; location?: string; biometric_device_id?: string; remarks?: string }): Promise<unknown> {
     const { checkInTime, source = 'manual', location, biometric_device_id, remarks } = data;
     const date = checkInTime.split('T')[0];
 
@@ -59,7 +59,7 @@ export class AttendanceService {
   /**
    * Mark check-out
    */
-  static async markCheckOut(userId: string, attendanceId: string, checkOutTime: string, options?: any): Promise<any> {
+  static async markCheckOut(userId: string, attendanceId: string, checkOutTime: string, options?: { break_duration_minutes?: number; remarks?: string }): Promise<unknown> {
     const { data: attendance, error: fetchError } = await supabase
       .from('attendance')
       .select('*')
@@ -101,7 +101,7 @@ export class AttendanceService {
   /**
    * Get attendance summary for a month
    */
-  static async getAttendanceSummary(userId: string, month: number, year: number): Promise<any> {
+  static async getAttendanceSummary(userId: string, month: number, year: number): Promise<unknown> {
     const startDate = new Date(year, month - 1, 1).toISOString().split('T')[0];
     const endDate = new Date(year, month, 0).toISOString().split('T')[0];
 
@@ -114,14 +114,14 @@ export class AttendanceService {
 
     if (error) throw error;
 
-    const records = data || [];
+    const records = (data || []) as Array<{ status: string; total_work_hours: number | null }>;
     const summary = {
       total_days: records.length,
-      present_days: records.filter((r: any) => r.status === 'present').length,
-      absent_days: records.filter((r: any) => r.status === 'absent').length,
-      half_days: records.filter((r: any) => r.status === 'half_day').length,
-      on_leave_days: records.filter((r: any) => r.status === 'on_leave').length,
-      total_work_hours: records.reduce((sum: number, r: any) => sum + (r.total_work_hours || 0), 0),
+      present_days: records.filter(r => r.status === 'present').length,
+      absent_days: records.filter(r => r.status === 'absent').length,
+      half_days: records.filter(r => r.status === 'half_day').length,
+      on_leave_days: records.filter(r => r.status === 'on_leave').length,
+      total_work_hours: records.reduce((sum, r) => sum + (r.total_work_hours || 0), 0),
       average_work_hours: 0
     };
 
@@ -135,7 +135,7 @@ export class AttendanceService {
   /**
    * Update attendance status
    */
-  static async updateAttendanceStatus(attendanceId: string, status: string, remarks?: string): Promise<any> {
+  static async updateAttendanceStatus(attendanceId: string, status: string, remarks?: string): Promise<unknown> {
     const { data, error } = await supabase
       .from('attendance')
       .update({

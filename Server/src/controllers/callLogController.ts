@@ -23,7 +23,7 @@ export const getCallLogStats = async (req: Request, res: Response): Promise<void
     }
 
     return res.status(200).json({ count });
-  } catch (error: any) {
-    return res.status(500).json({ error: error.message });
+  } catch (error: unknown) {
+    return res.status(500).json({ error: error instanceof Error ? error.message : 'Internal server error' });
   }
 };

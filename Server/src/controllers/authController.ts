@@ -93,7 +93,7 @@ export class AuthController {
   /**
    * Get current session info
    */
-  static async getSession(req: any, res: Response): Promise<void> {
+  static async getSession(req: Request & { userId?: string }, res: Response): Promise<void> {
     try {
       const userId = req.userId
 

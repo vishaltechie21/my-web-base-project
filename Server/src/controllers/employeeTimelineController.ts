@@ -68,9 +68,9 @@ export class EmployeeTimelineController {
 
       if (error) throw error;
       res.status(201).json({ success: true, id: data.id });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('[createTimelineEvent] Error:', error);
-      const errorMessage = error?.message || error?.details || 'Internal server error';
+      const errorMessage = error instanceof Error ? error.message : 'Internal server error';
       res.status(500).json({ success: false, error: errorMessage });
     }
   }
