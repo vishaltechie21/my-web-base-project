@@ -1,4 +1,3 @@
-import { supabase } from '../lib/supabase';
 import { getAuthHeaders } from '../api';
 import type {
   Feedback,

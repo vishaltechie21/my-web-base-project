@@ -8,6 +8,10 @@ import type {
   EmploymentStatus
 } from '../types/hrms'
 
+import type { Database } from '../../supabase/types/database.types'
+
+type UserRole = Database['public']['Tables']['users']['Row']['role']
+
 interface RawUser {
   id: string
   role: string | null
@@ -138,7 +142,7 @@ export class EmployeeService {
 
       const normalizedRoles = normalizeRolesForDb(filters?.roles)
       if (normalizedRoles.length > 0) {
-        query = query.in('role', normalizedRoles as any)
+        query = query.in('role', normalizedRoles as UserRole[])
       }
 
       if (filters?.search) {
