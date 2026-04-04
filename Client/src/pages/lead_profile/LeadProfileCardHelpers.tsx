@@ -1,6 +1,7 @@
 import React from 'react'
 import Tooltip from '../../components/Tooltip'
 import type { Database } from '../../../supabase/types/database.types'
+import { PretextContent } from '../../components/PretextContent'
 import {
     buildWhatsappValue,
     extractWhatsappDigits,
@@ -96,9 +97,13 @@ export const createRenderEditableCard = ({
                             className="w-full min-w-0 block"
                             maxLength={25}
                         >
-                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
-                                {value ?? '-'}
-                            </p>
+                            <div className="text-lg font-semibold text-neutral-900 select-none overflow-hidden w-full h-[28px]">
+                                <PretextContent 
+                                    text={value ?? '-'} 
+                                    font='18px "Inter", ui-sans-serif, system-ui, sans-serif'
+                                    lineHeight={28}
+                                />
+                            </div>
                         </Tooltip>
                     </div>
                 </div>
@@ -221,9 +226,13 @@ export const createRenderEditableCard = ({
                         className="w-full min-w-0 block"
                         maxLength={25}
                     >
-                        <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
-                            {displayValue}
-                        </p>
+                        <div className="text-lg font-semibold text-neutral-900 select-none overflow-hidden w-full h-[28px]">
+                            <PretextContent 
+                                text={displayValue} 
+                                font='18px "Inter", ui-sans-serif, system-ui, sans-serif'
+                                lineHeight={28}
+                            />
+                        </div>
                     </Tooltip>
                 </div>
                 {!isEditing && (

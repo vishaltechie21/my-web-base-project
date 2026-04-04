@@ -1,6 +1,7 @@
 import React from 'react'
 import Swal from 'sweetalert2'
 import Tooltip from '../../components/Tooltip'
+import { PretextContent } from '../../components/PretextContent'
 import { timelineService } from '../../services/timelineService'
 import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
@@ -242,13 +243,23 @@ export default function LeadProfileHeader({
                             <i className={`fas ${lead.is_deal ? 'fa-handshake' : 'fa-user-circle'} text-white text-xl`}></i>
                         </div>
                         <div>
-                            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                            <h1 className="text-4xl font-bold text-neutral-800 mb-2 h-[48px] overflow-hidden">
                                 {shouldShowNameTooltip ? (
                                     <Tooltip content={displayName} maxLength={15}>
-                                        <span className="cursor-help">{truncatedName}</span>
+                                        <div className="cursor-help inline-block">
+                                            <PretextContent 
+                                                text={displayName} 
+                                                font='bold 36px "Inter", ui-sans-serif, system-ui, sans-serif'
+                                                lineHeight={48}
+                                            />
+                                        </div>
                                     </Tooltip>
                                 ) : (
-                                    <span>{displayName}</span>
+                                    <PretextContent 
+                                        text={displayName} 
+                                        font='bold 36px "Inter", ui-sans-serif, system-ui, sans-serif'
+                                        lineHeight={48}
+                                    />
                                 )}
                             </h1>
                             <p className="text-neutral-600 text-lg">

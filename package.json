@@ -29,6 +29,7 @@
     "concurrently": "^9.2.1"
   },
   "dependencies": {
+    "@chenglou/pretext": "^0.0.4",
     "date-fns": "3.1.0"
   }
 }

@@ -13,8 +13,10 @@ import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
 import LeadUnitHoldCard from './LeadUnitHoldCard'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
+import { PretextContent } from '../../components/PretextContent'
 
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
+
 const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
 
 /**
@@ -323,9 +325,9 @@ export default function LeadProfileOverview({
                                 />
                             </div>
                         ) : (
-                            <p className="text-lg font-semibold text-neutral-900 whitespace-pre-line">
-                                {lead.message}
-                            </p>
+                            <div className="text-lg font-semibold text-neutral-900 break-words overflow-hidden">
+                                <PretextContent text={lead.message} />
+                            </div>
                         )}
                     </div>
                 )}
@@ -500,9 +502,13 @@ export default function LeadProfileOverview({
                                     </div>
                                 ) : (
                                     <div className="relative overflow-hidden w-full">
-                                        <p className="text-lg font-semibold text-neutral-900 whitespace-pre-wrap break-all max-w-full">
-                                            {lead.description || '-'}
-                                        </p>
+                                        <div className="text-lg font-semibold text-neutral-900 break-words max-w-full">
+                                            {lead.description ? (
+                                                <PretextContent text={lead.description} />
+                                            ) : (
+                                                <span className="text-neutral-400 italic">No description available.</span>
+                                            )}
+                                        </div>
                                     </div>
                                 )}
                             </div>
