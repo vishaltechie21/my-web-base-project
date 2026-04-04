@@ -172,7 +172,7 @@ export default function EditEmployeeModal({
         setSaving(true)
         try {
             // Sanitize payload to handle empty dates and strip files before sending
-            const { documents, ...restData } = formData
+            const { ...restData } = formData
             const payload = {
                 ...restData,
                 email: employee.email,
