@@ -508,10 +508,7 @@ export default function Dashboard() {
       
 
 
-      
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
-
-     {/* Role-specific sections */}
+            {/* Role-specific sections */}
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId)}
       
       {/* Due Tasks Widget */}
@@ -1283,16 +1280,6 @@ function getMetricsCards({
             icon="fas fa-handshake"
             accent="purple"
             subtitle="+5.4% conversion"
-            onClick={() => {
-              setActiveCard?.('deals')
-              navigateTo('/deals')
-            }}
-            isActive={activeCard === 'deals'}
-          />
-          <StatCard
-            title="Open Tasks"
-            value={metrics.activities.total.toLocaleString()}
-            icon="fas fa-tasks"
             accent="warning"
             subtitle="Action needed"
             onClick={() => {
@@ -1301,20 +1288,6 @@ function getMetricsCards({
               navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
             isActive={activeCard === 'tasks'}
-          />
-          <StatCard
-            title="Projects"
-            value={(metrics.projects?.total || 0).toLocaleString()}
-            icon="fas fa-folder"
-            onClick={() => {
-              setActiveCard?.('projects')
-              navigateTo('/projects')
-            }}
-            isActive={activeCard === 'projects'}
-          />
-        </>
-      )
-
     case 'manager':
       return (
         <>
@@ -1350,30 +1323,7 @@ function getMetricsCards({
               navigate('/organization/team')
             }}
             isActive={activeCard === 'agents'}
-          />
-          <StatCard
-            title="Open Tasks"
-            value={metrics.activities.total.toLocaleString()}
-            icon="fas fa-tasks"
-            onClick={() => {
-              setActiveCard?.('tasks')
-              navigate(getRoleBasedRoute('/activities', profile?.role))
-            }}
-            isActive={activeCard === 'tasks'}
-          />
-          <StatCard
             title="Total Projects"
-            value={(metrics.projects?.total || 0).toLocaleString()}
-            icon="fas fa-folder"
-            onClick={() => {
-              setActiveCard?.('projects')
-              navigateTo('/projects')
-            }}
-            isActive={activeCard === 'projects'}
-          />
-        </>
-      )
-
     case 'agent':
     default:
       return (
@@ -1399,18 +1349,6 @@ function getMetricsCards({
               navigateTo('/leads?status=Contacted')
             }}
             isActive={activeCard === 'contacted-leads'}
-          />
-          <StatCard
-            title="Open Tasks"
-            value={metrics.activities.total.toLocaleString()}
-            icon="fas fa-tasks"
-            onClick={() => {
-              setActiveCard?.('tasks')
-              navigate(getRoleBasedRoute('/activities', profile?.role))
-            }}
-            isActive={activeCard === 'tasks'}
-          />
-          <StatCard
             title="All Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="TotalDeal.png"
@@ -1422,17 +1360,6 @@ function getMetricsCards({
             isActive={activeCard === 'deals'}
           />
           <StatCard
-            title="Total Projects"
-            value={(metrics.projects?.total || 0).toLocaleString()}
-            icon="fas fa-folder"
-            onClick={() => {
-              setActiveCard?.('projects')
-              navigateTo('/projects')
-            }}
-            isActive={activeCard === 'projects'}
-          />
-        </>
-      )
   }
 }
 
@@ -1639,111 +1566,6 @@ function getRoleSpecificSections(
         <>
           {/* Inventory Distribution */}
           <div className="mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
-              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
-                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
-                  Inventory Distribution
-                </h2>
-                
-                {/* Project Selector Dropdown */}
-                <div className="relative min-w-[200px]">
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
-                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
-                  >
-                    <option value="">All Projects</option>
-                    {projects?.map(project => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
-                    <i className="fas fa-chevron-down text-xs"></i>
-                  </div>
-                </div>
-              </div>
-              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6">
-                {inventoryLoading ? (
-                  <div className="w-full flex items-center justify-center h-64">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-                  </div>
-                ) : inventoryData ? (
-                  <>
-                    <div className="w-full max-w-[700px] h-[450px] relative">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={[
-                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
-                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
-                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
-                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
-                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
-                            ]}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={110}
-                            outerRadius={160}
-                            paddingAngle={5}
-                            dataKey="value"
-                            animationBegin={0}
-                            animationDuration={1500}
-                            animationEasing="ease-out"
-                          >
-                            {[
-                              '#fbbf24', // Available
-                              '#f97316', // Booked
-                              '#ec4899', // Hold
-                              '#ef4444', // Strong Hold
-                              '#06b6d4'  // Registered
-                            ].map((color, index) => (
-                              <Cell key={`cell-${index}`} fill={color} />
-                            ))}
-                          </Pie>
-                          <Tooltip 
-                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
-                        <span className="text-5xl font-black text-neutral-900">
-                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
-                      <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
-                        <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
-                        <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
-                        <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
-                        <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
-                        <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
-                        <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
-                )}
-              </div>
-            </div>
-          </div>
 
           {/* Manager-specific sections grid */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
@@ -1753,21 +1575,6 @@ function getRoleSpecificSections(
                   <DashboardPanel
                     title="Pipeline Overview"
                     description="Team-level pipeline movement and stage pressure for the selected period."
-                    icon={<BarChart className="w-5 h-5" />}
-                    action={
-                      <PipelineAnalyticsControls
-                        dateRange={pipelineDateRange}
-                        onDateRangeChange={setPipelineDateRange}
-                        loading={pipelineLoading}
-                      />
-                    }
-                    className="min-w-0"
-                  >
-                    <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
-                  </DashboardPanel>
-              </div>
-            )}
-
             
             <div className="h-full min-w-0">
                 <div className="rounded-[28px] border border-neutral-200/80 bg-white/90 p-1 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
@@ -1791,87 +1598,6 @@ function getRoleSpecificSections(
 
     case 'agent':
     default:
-      return (
-        <>
-          {/* Inventory Distribution */}
-          <div className="mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
-              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
-                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
-                  Inventory Distribution
-                </h2>
-                
-                {/* Project Selector Dropdown */}
-                <div className="relative min-w-[200px]">
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
-                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
-                  >
-                    <option value="">All Projects</option>
-                    {projects?.map(project => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
-                    <i className="fas fa-chevron-down text-xs"></i>
-                  </div>
-                </div>
-              </div>
-              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6">
-                {inventoryLoading ? (
-                  <div className="w-full flex items-center justify-center h-64">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-                  </div>
-                ) : inventoryData ? (
-                  <>
-                    <div className="w-full max-w-[700px] h-[450px] relative">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={[
-                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
-                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
-                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
-                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
-                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
-                            ]}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={110}
-                            outerRadius={160}
-                            paddingAngle={5}
-                            dataKey="value"
-                            animationBegin={0}
-                            animationDuration={1500}
-                            animationEasing="ease-out"
-                          >
-                            {[
-                              '#fbbf24', // Available
-                              '#f97316', // Booked
-                              '#ec4899', // Hold
-                              '#ef4444', // Strong Hold
-                              '#06b6d4'  // Registered
-                            ].map((color, index) => (
-                              <Cell key={`cell-${index}`} fill={color} />
-                            ))}
-                          </Pie>
-                          <Tooltip 
-                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
-                        <span className="text-5xl font-black text-neutral-900">
-                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
                       <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
                         <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Total Available</p>
                         <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
@@ -1927,16 +1653,6 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
           <div className="text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
             <p className="text-neutral-600 font-medium">Loading analytics data...</p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  // Use real data if available, otherwise show empty state
-  if (!data || data.length === 0) {
-    return (
-      <div className="h-full flex flex-col">
         <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[350px] flex items-center justify-center">
           <div className="text-center">
             <svg className="w-12 h-12 text-neutral-300 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1977,16 +1693,6 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
                 angle={-45}
                 textAnchor="end"
                 height={80}
-              />
-              <YAxis
-                stroke="var(--color-gray-500)"
-                style={{ fontSize: '0.75rem' }}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'var(--color-white)',
-                  border: '1px solid var(--color-gray-200)',
-                  borderRadius: '0.5rem',
                   boxShadow: '0 0.25rem 0.375rem -0.0625rem var(--color-gray-900) / 0.1',
                 }}
                 labelStyle={{ fontWeight: 600, marginBottom: '0.5rem' }}
@@ -2180,34 +1886,6 @@ function SystemAnalyticsControls({
   const isEndMonthDisabled = (monthValue: number) =>
     dateRange.endYear === dateRange.startYear && monthValue < dateRange.startMonth
 
-  const ensureEndNotBeforeStart = (range: { startYear: number; startMonth: number; endYear: number; endMonth: number }) => {
-    const start = new Date(range.startYear, range.startMonth, 1).getTime()
-    const end = new Date(range.endYear, range.endMonth, 1).getTime()
-
-    if (end < start) {
-      return { ...range, endYear: range.startYear, endMonth: range.startMonth }
-    }
-
-    return range
-  }
-
-  const handleStartYearChange = (year: number) => {
-    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startYear: year }))
-  }
-
-  const handleStartMonthChange = (month: number) => {
-    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, startMonth: month }))
-  }
-
-  const handleEndYearChange = (year: number) => {
-    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endYear: year }))
-  }
-
-  const handleEndMonthChange = (month: number) => {
-    onDateRangeChange(ensureEndNotBeforeStart({ ...dateRange, endMonth: month }))
-  }
-
-  return (
     <div className="flex w-full max-w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm">
       <span className="font-medium text-neutral-600">From:</span>
       <select

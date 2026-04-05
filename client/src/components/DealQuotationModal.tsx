@@ -784,17 +784,6 @@ export default function DealQuotationModal({
         await Swal.fire({
           title: 'Unit Price Validation Error!',
           html: errorMessages.join('<br>'),
-          icon: 'warning',
-          didOpen: () => {
-            const container = document.querySelector('.swal2-container') as HTMLElement
-            if (container) {
-              container.style.zIndex = '10000'
-            }
-          }
-        })
-        return
-      }
-
       const missingPrices: string[] = []
       const invalidPrices: string[] = []
 
@@ -822,33 +811,12 @@ export default function DealQuotationModal({
         await Swal.fire({
           title: 'Unit Prices Required!',
           html: errorMsg.replace(/\n/g, '<br>'),
-          icon: 'warning',
-          didOpen: () => {
-            const container = document.querySelector('.swal2-container') as HTMLElement
-            if (container) {
-              container.style.zIndex = '10000'
-            }
-          }
-        })
-        return
-      }
     }
 
     if (!quotationAmount || isNaN(Number(quotationAmount)) || Number(quotationAmount) <= 0) {
       await Swal.fire({
         title: 'Invalid Amount!',
         text: 'Please enter a valid quotation amount greater than 0.',
-        icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
-      })
-      return
-    }
-
     // Quotation date is always set to today automatically, so no validation needed
     // Ensure it's set if somehow it's not
     if (!quotationDate) {
@@ -867,16 +835,6 @@ export default function DealQuotationModal({
         await Swal.fire({
           title: 'Invalid Expiry Date!',
           text: 'Expiry date must be on or after the quotation date.',
-          icon: 'warning',
-          didOpen: () => {
-            const container = document.querySelector('.swal2-container') as HTMLElement
-            if (container) {
-              container.style.zIndex = '10000'
-            }
-          }
-        })
-        return
-      }
     }
 
     setIsSaving(true)
@@ -1113,16 +1071,6 @@ export default function DealQuotationModal({
             await Swal.fire({
               title: 'Unit Validation Failed!',
               html: errorMessage.replace(/\n/g, '<br>'),
-              icon: 'error',
-              didOpen: () => {
-                const container = document.querySelector('.swal2-container') as HTMLElement
-                if (container) {
-                  container.style.zIndex = '10000'
-                }
-              }
-            })
-            setIsSaving(false)
-            return
           } else {
             // Some units failed - ask user if they want to continue with valid ones
             const result = await Swal.fire({
@@ -1562,24 +1510,6 @@ export default function DealQuotationModal({
           for (const event of timelineEvents) {
             event.metadata.selected_unit_ids = selectedUnitIdsArray
             event.metadata.primary_unit_id = primaryUnitId
-            // Get unit details from projectDetails
-            const unitsOnHoldData: Array<{
-              id: string
-              plot_number: string
-              status: string
-              hold_by: string
-              hold_valid_till?: string | null
-            }> = []
-            for (const unitId of selectedUnitIdsArray) {
-              const unit = projectDetails?.plots.find(p => p.id === unitId)
-              if (unit) {
-                unitsOnHoldData.push({
-                  id: unit.id,
-                  plot_number: unit.plot_number,
-                  status: 'hold',
-                  hold_by: userName,
-                  hold_valid_till: formattedExpiryDate || null
-                })
 
                 // Update hold_valid_till using ProjectService to ensure timeline events are created
                 if (profile) {
@@ -1630,20 +1560,6 @@ export default function DealQuotationModal({
           try {
             // Format dates to DD/MM/YYYY for note content
             const formatDateForNote = (dateStr: string): string => {
-              if (!dateStr) return dateStr
-              // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
-              if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
-                const [year, month, day] = dateStr.split('-')
-                return `${day}/${month}/${year}`
-              }
-              // Otherwise, try to format using formatDate utility
-              try {
-                return formatDate(new Date(dateStr))
-              } catch {
-                return dateStr
-              }
-            }
-
             let noteContent = `Quotation Details:\n`
             noteContent += `• Project: ${selectedProject.name}\n`
             noteContent += `• Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}\n`

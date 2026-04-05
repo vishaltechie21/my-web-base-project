@@ -312,16 +312,6 @@ export default function AdPlatforms() {
             accessToken: accountData.access_token,
             accountId: account.account_id,
             userId: user?.id
-          }),
-        });
-
-        if (!response.ok) {
-          const error = await response.json();
-          throw new Error(error.error || 'Failed to sync account');
-        }
-
-        result = await response.json();
-
         // Update last sync time manually for leads sync
         await supabase
           .from('ad_accounts')
@@ -364,16 +354,6 @@ export default function AdPlatforms() {
     const result = await Swal.fire({
       title: 'Delete Configuration?',
       text: `Are you sure you want to delete the ${config.platform_name} configuration? This action cannot be undone.`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#6b7280',
-      confirmButtonText: 'Yes, delete it',
-      cancelButtonText: 'Cancel',
-    });
-
-    if (result.isConfirmed) {
-      try {
         const { error } = await supabase
           .from('housing_configs')
           .delete()
@@ -567,19 +547,6 @@ export default function AdPlatforms() {
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">Meta Ads</h3>
                 <p className="text-neutral-600 text-sm">
                   Import leads from Facebook & Instagram ads
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3 mb-6">
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Lead form submissions</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Campaign performance data</span>
-              </div>
               <div className="flex items-center">
                 <i className="fas fa-check-circle text-success mr-2"></i>
                 <span className="text-sm text-neutral-700">Audience insights & targeting</span>
@@ -644,26 +611,6 @@ export default function AdPlatforms() {
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">99acres</h3>
                 <p className="text-neutral-600 text-sm">
                   Import leads from 99acres platform
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3 mb-6">
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Property inquiry leads</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Property listing data</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Customer contact information</span>
-              </div>
-            </div>
-
-            <button
               onClick={() => setShow99acresModal(true)}
               className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center"
             >
@@ -682,26 +629,6 @@ export default function AdPlatforms() {
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">NoBroker</h3>
                 <p className="text-neutral-600 text-sm">
                   Import leads from NoBroker platform
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3 mb-6">
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Property inquiry leads</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Property listing data</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Customer contact information</span>
-              </div>
-            </div>
-
-            <button
               disabled
               className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
             >
@@ -720,26 +647,6 @@ export default function AdPlatforms() {
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">MagicBricks</h3>
                 <p className="text-neutral-600 text-sm">
                   Import leads from MagicBricks platform
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3 mb-6">
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Property inquiry leads</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Property listing data</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Customer contact information</span>
-              </div>
-            </div>
-
-            <button
               disabled
               className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
             >
@@ -774,18 +681,6 @@ export default function AdPlatforms() {
             </div>
 
             <button
-              disabled
-              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
-            >
-              <i className="fas fa-clock mr-2"></i>
-              Coming Soon
-            </button>
-          </div>
-
-          
-          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
-            <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
                 <i className="fab fa-x-twitter text-neutral-500 text-2xl"></i>
               </div>
               <div className="flex-1">
@@ -808,17 +703,6 @@ export default function AdPlatforms() {
               <div className="flex items-center">
                 <i className="fas fa-clock text-neutral-400 mr-2"></i>
                 <span className="text-sm text-neutral-500">Real-time engagement metrics</span>
-              </div>
-            </div>
-
-            <button
-              disabled
-              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
-            >
-              <i className="fas fa-clock mr-2"></i>
-              Coming Soon
-            </button>
-          </div>
         </div>
       </div>
 
@@ -1106,18 +990,6 @@ export default function AdPlatforms() {
           }}
           organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
           platformName="99acres"
-          platform={editingHousingConfig ? {
-            id: editingHousingConfig.id,
-            platform_name: editingHousingConfig.platform_name,
-            platform_url: editingHousingConfig.platform_url,
-            rule_id: editingHousingConfig.rule_id,
-            encryption_key: editingHousingConfig.encryption_key,
-            profile_id: editingHousingConfig.profile_id,
-          } : null}
-        />
-      )}
-
-      
       {showNoBrokerModal && (
         <PlatformConfigModal
           isOpen={showNoBrokerModal}
@@ -1131,18 +1003,6 @@ export default function AdPlatforms() {
           }}
           organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
           platformName="NoBroker"
-          platform={editingHousingConfig ? {
-            id: editingHousingConfig.id,
-            platform_name: editingHousingConfig.platform_name,
-            platform_url: editingHousingConfig.platform_url,
-            rule_id: editingHousingConfig.rule_id,
-            encryption_key: editingHousingConfig.encryption_key,
-            profile_id: editingHousingConfig.profile_id,
-          } : null}
-        />
-      )}
-
-      
       {showMagicBricksModal && (
         <PlatformConfigModal
           isOpen={showMagicBricksModal}
@@ -1156,17 +1016,6 @@ export default function AdPlatforms() {
           }}
           organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
           platformName="MagicBricks"
-          platform={editingHousingConfig ? {
-            id: editingHousingConfig.id,
-            platform_name: editingHousingConfig.platform_name,
-            platform_url: editingHousingConfig.platform_url,
-            rule_id: editingHousingConfig.rule_id,
-            encryption_key: editingHousingConfig.encryption_key,
-            profile_id: editingHousingConfig.profile_id,
-          } : null}
-        />
-      )}
-
     </div>
   );
 }

@@ -714,40 +714,6 @@ function AppraisalModal({
           <div className="flex min-w-0 items-start justify-between gap-3">
             <h2 className="min-w-0 flex-1 text-2xl font-bold text-neutral-900 break-words">
               {isEditMode ? 'Edit Appraisal' : 'Create Appraisal'}
-            </h2>
-            <button
-              onClick={onClose}
-              className="text-neutral-500 hover:text-neutral-900"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          {!isEditMode && (
-            <div>
-              <label className="block text-sm font-medium text-neutral-700 mb-2">
-                Employee <span className="text-error">*</span>
-              </label>
-              <select
-                value={formData.userId}
-                onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
-                className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                required
-              >
-                <option value="">Select Employee</option>
-                {employees.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.name} ({emp.email})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
               Appraisal Period <span className="text-error">*</span>
             </label>
             <input
@@ -875,21 +841,6 @@ function AppraisalModal({
                   />
                 </div>
               )}
-            </>
-          )}
-
-          <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-2 border border-neutral-300 rounded-lg text-neutral-700 hover:bg-neutral-50 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
-            >
               {isEditMode ? 'Update' : 'Create'} Appraisal
             </button>
           </div>

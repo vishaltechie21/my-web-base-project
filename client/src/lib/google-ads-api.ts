@@ -109,16 +109,6 @@ class GoogleAdsAPI {
    */
   async refreshAccessToken(refreshToken: string): Promise<{
     access_token: string;
-    expires_in: number;
-  }> {
-    const response = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: new URLSearchParams({
-        client_id: this.clientId,
-        client_secret: this.clientSecret,
         refresh_token: refreshToken,
         grant_type: 'refresh_token',
       }),
@@ -231,22 +221,6 @@ class GoogleAdsAPI {
       FROM campaign
       WHERE campaign.status != 'REMOVED'
       ORDER BY campaign.name
-    `;
-
-    const response = await fetch(
-      `https://googleads.googleapis.com/${this.apiVersion}/customers/${customerId}/googleAds:search`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'developer-token': import.meta.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN || '',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ query }),
-      }
-    );
-
-    if (!response.ok) {
       throw new Error('Failed to fetch campaigns');
     }
 
@@ -474,17 +448,6 @@ class GoogleAdsAPI {
 
       // Get campaign data for lead creation
       const campaignDataResponse = await fetch(`https://googleads.googleapis.com/${this.apiVersion}/customers/${customerId}/googleAds:search`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-          'developer-token': import.meta.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN || ''
-        },
-        body: JSON.stringify({
-          query: campaignQuery
-        })
-      });
-
       let leads: GoogleAdsLead[] = [];
 
       if (campaignDataResponse.ok) {

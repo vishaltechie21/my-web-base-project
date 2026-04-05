@@ -119,33 +119,7 @@ export async function verifyPassword(
       return false;
     }
 
-    const saltBytes = hexToBytes(salt);
-
-    // Import password as key material
-    const keyMaterial = await crypto.subtle.importKey(
-      'raw',
-      new TextEncoder().encode(plain),
-      { name: 'PBKDF2' },
-      false,
-      ['deriveBits']
-    );
-
     // Derive key using same parameters
-    const hashBuffer = await crypto.subtle.deriveBits(
-      {
-        name: 'PBKDF2',
-        salt: saltBytes as BufferSource,
-        iterations: PBKDF2_ITERATIONS,
-        hash: 'SHA-256',
-      },
-      keyMaterial,
-      KEY_LENGTH * 8 // bits
-    );
-
-    // Convert to hex string
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const hash = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-
     // Constant-time comparison to prevent timing attacks
     return constantTimeEquals(hash, expectedHash);
   } catch (error) {

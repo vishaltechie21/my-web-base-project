@@ -276,16 +276,6 @@ export default function LeadProfileOverview({
                                                         <ClickToCall
                                                             leadId={lead.id}
                                                             phoneNumber={lead.mobile}
-                                                            leadName={lead.full_name || lead.first_name || 'Lead'}
-                                                            assignedAgentId={lead.assigned_to}
-                                                            currentStatus={lead.status}
-                                                            onStatusChangeInitiated={setPendingStatusChange && setShowStatusChangeModal ? (oldStatus: string, newStatus: string) => {
-                                                                setPendingStatusChange({ oldStatus, newStatus });
-                                                                setTimeout(() => {
-                                                                    setShowStatusChangeModal(true);
-                                                                }, 100);
-                                                            } : undefined}
-                                                        />
                                                     )}
                                                     <button
                                                         onClick={() => handleStartIndividualEdit('mobile')}

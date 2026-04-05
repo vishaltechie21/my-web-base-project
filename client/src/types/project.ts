@@ -136,20 +136,6 @@ export interface UpdatePlotData {
   unit_location?: string
   unit_description?: string
   status?: PlotStatus
-  block_id?: string
-  sold_to?: string | null
-  sold_by?: string | null
-  hold_by?: string | string[] | null
-  hold_valid_till?: string | null
-  plot_size?: string
-  width?: number
-  length?: number
-  dimension_unit?: string
-  price?: number
-  registry_date?: string | null
-  sold_date?: string | null
-  registry_name?: string | null
-  expected_registry_date?: string | null
   updated_at?: string
   exclude_lead_id?: string
 }

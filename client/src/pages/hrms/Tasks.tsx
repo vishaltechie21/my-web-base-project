@@ -176,16 +176,6 @@ export default function Tasks() {
             const loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
             const mappedEmployees: TaskAssignableUser[] = loadedEmployees
               .filter(emp => ['agent', 'manager', 'other'].includes(emp.role))
-              .map((emp) => ({
-                id: emp.id,
-                name: emp.name,
-                email: emp.email,
-                role: emp.role,
-                hr_manager_id: emp.hr_manager_id,
-                organization_id: emp.organization_id
-              }))
-            setEmployees(mappedEmployees)
-          }
         }
 
         // Load tasks
@@ -1200,17 +1190,6 @@ export default function Tasks() {
               <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
                 <button
                   onClick={() => {
-                    setShowCreateModal(false)
-                    setSelectedFiles([])
-                    setUploadStatus('')
-                    setCreateForm({
-                      title: '',
-                      description: '',
-                      assigned_to: '',
-                      priority: 'normal',
-                      due_date: '',
-                      update_reminder_hours: 24
-                    })
                   }}
                   className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
                 >

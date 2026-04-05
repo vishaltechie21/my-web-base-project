@@ -131,20 +131,6 @@ export default function LeaveApprovals() {
         if (response.success) {
           await Swal.fire({
             title: 'Rejected',
-            text: response.message,
-            icon: 'success',
-            confirmButtonText: 'OK'
-          })
-          void loadLeaveRequests()
-        } else {
-          await Swal.fire({
-            title: 'Error',
-            text: response.message,
-            icon: 'error',
-            confirmButtonText: 'OK'
-          })
-        }
-      } catch (error) {
         console.error('Error rejecting leave:', error)
         await Swal.fire({
           title: 'Error',

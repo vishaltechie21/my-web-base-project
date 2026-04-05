@@ -207,52 +207,16 @@ class UnitReleaseRequestService {
 
   async getManagerRecentDecisions(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/manager/${managerId}/recent-decisions`, {
-      method: 'GET',
-      headers: getAuthHeaders()
-    })
-
-    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
-    if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
-    }
-
-    return body.data
-  }
-
   async getAgentReleaseRequests(
     agentId: string
   ): Promise<UnitReleaseRequestWithRelations[]> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/agent/${agentId}`, {
-      method: 'GET',
-      headers: getAuthHeaders()
-    })
-
-    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
-    if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
-    }
-
-    return body.data
-  }
-
   /**
    * Fetch all pending release requests for a lead
    * Calls the API route: GET /api/unit-release-requests/lead/:leadId/pending
    */
   async getPendingRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/lead/${leadId}/pending`, {
-      method: 'GET',
-      headers: getAuthHeaders()
-    })
-
-    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
-    if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
-    }
-
-    return body.data
-  }
-
   /**
    * Fetch unit data with project information
    * Calls: GET /api/unit-release-requests/unit/:plotId
@@ -412,19 +376,6 @@ class UnitReleaseRequestService {
         action: payload.action,
         decisionNotes: payload.decisionNotes ?? null,
         targetLeadId: payload.targetLeadId ?? null
-      })
-    })
-
-    const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations; error?: string }
-    if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
-    }
-
-    const normalized = this.mapRequest(
-      body.data as UnitReleaseRequestRow,
-      body.data as Partial<UnitReleaseRequestWithRelations>
-    )
-
     // Log decision event locally (timeline events are handled server-side via triggers/hooks, but we also create them here)
     await this.logDecisionEvent(normalized, payload.action, profile)
 
@@ -664,28 +615,6 @@ class UnitReleaseRequestService {
     const unitName = request.plot?.plot_number ?? request.plot_id
     const leadName = request.lead?.full_name ?? request.lead_id
 
-    // Fetch project information for the unit
-    let projectId: string | null = null
-    let projectName: string | null = null
-    if (request.plot_id) {
-      const { data: unitData } = await supabase
-        .from('plots')
-        .select('project_id')
-        .eq('id', request.plot_id)
-        .single()
-
-      if (unitData?.project_id) {
-        projectId = unitData.project_id
-        const { data: projectData } = await supabase
-          .from('projects')
-          .select('name')
-          .eq('id', projectId)
-          .single()
-        projectName = projectData?.name || null
-      }
-    }
-
-    const projectInfo = projectName ? ` (${projectName})` : ''
     const parsedReason = this.parseReleaseReason(request.reason)
     const isExtension = parsedReason.type === 'extension'
 

@@ -381,23 +381,6 @@ export default function GoogleAdsReports() {
                       </th>
                       <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
                         Campaigns
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                        Impressions
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                        Clicks
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                        CTR
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                        Cost
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                        Conversions
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
                         Cost/Conv
                       </th>
                     </tr>

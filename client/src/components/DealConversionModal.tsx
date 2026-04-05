@@ -111,33 +111,11 @@ export default function DealConversionModal({
         title: 'Error!',
         text: 'Please enable "Create a new Deal for this Contact" to continue.',
         icon: 'error',
-        didOpen: () => {
-          // Ensure SweetAlert appears above the modal
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10001'
-          }
-        }
-      })
-      return
-    }
-
     if (!dealOwner) {
       await Swal.fire({
         title: 'Owner Required!',
         text: 'Please select an owner for the new records.',
         icon: 'warning',
-        didOpen: () => {
-          // Ensure SweetAlert appears above the modal
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10001'
-          }
-        }
-      })
-      return
-    }
-
     setIsConverting(true)
     try {
       const updateData: Partial<Database['public']['Tables']['leads']['Update']> = {
@@ -207,17 +185,6 @@ export default function DealConversionModal({
         icon: 'error',
         didOpen: () => {
           // Ensure SweetAlert appears above the modal
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10001'
-          }
-          // Also set backdrop z-index higher
-          const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement
-          if (backdrop) {
-            backdrop.style.zIndex = '10000'
-          }
-        }
-      })
     } finally {
       setIsConverting(false)
     }

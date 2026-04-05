@@ -959,31 +959,6 @@ export default function CreateAssignmentRule() {
                   ) : (
                     <div className="space-y-3">
                       {independentAgents.map((agent) => (
-                        <label key={agent.id} className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={selectedIndividualAgents.includes(agent.id)}
-                            onChange={() => handleIndividualAgentToggle(agent.id)}
-                            className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-neutral-900 truncate">
-                              <i className="fas fa-user mr-2 text-info"></i>
-                              {agent.name}
-                              {lockedAgentIds.has(agent.id) && (
-                                <span className="ml-2 text-xs text-primary" title="This agent was saved and is permanently locked">
-                                  <i className="fas fa-lock"></i>
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
-                          </div>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <p className="mt-2 text-xs text-neutral-500">
                   Select independent agents for assignment
                 </p>
               </div>
@@ -1000,31 +975,6 @@ export default function CreateAssignmentRule() {
                   ) : (
                     <div className="space-y-3">
                       {channelPartnerAgents.map((agent) => (
-                        <label key={agent.id} className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={selectedIndividualAgents.includes(agent.id)}
-                            onChange={() => handleIndividualAgentToggle(agent.id)}
-                            className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-neutral-900 truncate">
-                              <i className="fas fa-user mr-2 text-info"></i>
-                              {agent.name}
-                              {lockedAgentIds.has(agent.id) && (
-                                <span className="ml-2 text-xs text-primary" title="This agent was saved and is permanently locked">
-                                  <i className="fas fa-lock"></i>
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
-                          </div>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <p className="mt-2 text-xs text-neutral-500">
                   Select channel partners for assignment
                 </p>
               </div>

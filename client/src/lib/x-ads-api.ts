@@ -169,16 +169,6 @@ class XAdsAPI {
   async getCampaigns(accessToken: string, accountId: string): Promise<XAdsCampaign[]> {
     const response = await fetch(
       `https://ads-api.twitter.com/11/accounts/${accountId}/campaigns`,
-      {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-
-    if (!response.ok) {
-      const errorData = await response.json();
       throw new Error(`Failed to fetch campaigns: ${errorData.detail || 'Unknown error'}`);
     }
 
@@ -269,16 +259,6 @@ class XAdsAPI {
   async getLeadGenerationCards(accessToken: string, accountId: string): Promise<XAdsLeadGenerationCard[]> {
     const response = await fetch(
       `https://ads-api.twitter.com/11/accounts/${accountId}/cards/lead_gen`,
-      {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-
-    if (!response.ok) {
-      const errorData = await response.json();
       throw new Error(`Failed to fetch lead generation cards: ${errorData.detail || 'Unknown error'}`);
     }
 
@@ -292,16 +272,6 @@ class XAdsAPI {
   async getUserProfile(accessToken: string): Promise<XAdsUserProfile> {
     const response = await fetch(
       'https://api.twitter.com/2/users/me',
-      {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-
-    if (!response.ok) {
-      const errorData = await response.json();
       throw new Error(`Failed to fetch user profile: ${errorData.detail || 'Unknown error'}`);
     }
 

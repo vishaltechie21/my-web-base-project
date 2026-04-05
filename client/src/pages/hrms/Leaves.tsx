@@ -874,16 +874,6 @@ export default function Leaves() {
                         requestForm.end_date < new Date().toISOString().split('T')[0]))
                   }
                   className={`px-4 py-2 rounded-lg text-white ${!requestForm.leave_type_id ||
-                    !requestForm.start_date ||
-                    !requestForm.end_date ||
-                    (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' &&
-                      (!requestForm.reason.trim() ||
-                        requestForm.start_date > new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date > new Date().toISOString().split('T')[0])) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' &&
-                      (requestForm.start_date < new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date < new Date().toISOString().split('T')[0]))
                     ? 'bg-neutral-400 cursor-not-allowed'
                     : 'bg-primary hover:bg-primary/90 cursor-pointer'
                     }`}
@@ -1834,27 +1824,7 @@ function HolidayDetailsModal({
   onEdit?: () => void
   onDelete?: () => void
 }) {
-  return (
-    <div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-2xl font-bold text-neutral-900">Holiday Details</h2>
-          <button
-            onClick={onClose}
-            className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
-          >
-            <i className="fas fa-times text-xl"></i>
-          </button>
-        </div>
-
-        <div className="space-y-4">
-          <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">Holiday Name</label>
             <p className="text-neutral-900 font-medium">{holiday.name}</p>
           </div>
@@ -1912,16 +1882,6 @@ function HolidayDetailsModal({
                   className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
                 >
                   Edit
-                </button>
-              )}
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 // Holiday Form Modal Component
 function HolidayFormModal({
   holiday,
@@ -2335,32 +2295,6 @@ function LeaveTypesTab({
   // Handle close with unsaved changes check
   const handleClose = async () => {
     if (!hasUnsavedChanges) {
-      const resetData = {
-        name: '',
-        max_days_per_year: '' as number | '',
-        carry_forward_allowed: false,
-        requires_approval: true
-      }
-      setShowCreateForm(false)
-      setEditingType(null)
-      setFormData(resetData)
-      setMaxDaysError(null)
-      setNameError(null)
-      return
-    }
-
-    const result = await Swal.fire({
-      title: 'Unsaved Changes',
-      text: 'You have unsaved changes. What would you like to do?',
-      icon: 'warning',
-      showDenyButton: true,
-      denyButtonText: 'Discard',
-      confirmButtonText: 'Save Changes',
-      confirmButtonColor: '#3085d6',
-      denyButtonColor: '#6c757d'
-    })
-
-    if (result.isConfirmed) {
       // Save changes by submitting the form
       const formElement = document.querySelector('form') as HTMLFormElement | null
       if (formElement) {
@@ -2369,17 +2303,6 @@ function LeaveTypesTab({
       // Note: The form submission will handle closing the modal on success
     } else if (result.isDenied) {
       // Discard changes
-      const resetData = {
-        name: '',
-        max_days_per_year: '' as number | '',
-        carry_forward_allowed: false,
-        requires_approval: true
-      }
-      setShowCreateForm(false)
-      setEditingType(null)
-      setFormData(resetData)
-      setMaxDaysError(null)
-      setNameError(null)
     }
   }
 
@@ -2421,16 +2344,6 @@ function LeaveTypesTab({
             icon: 'success',
             confirmButtonText: 'OK'
           })
-          onReload()
-        } else {
-          await Swal.fire({
-            title: 'Error',
-            text: response.message,
-            icon: 'error',
-            confirmButtonText: 'OK'
-          })
-        }
-      } catch (error) {
         console.error('Error deactivating leave type:', error)
         await Swal.fire({
           title: 'Error',
@@ -2453,19 +2366,6 @@ function LeaveTypesTab({
         await Swal.fire({
           title: 'Activated',
           text: 'Leave type activated successfully',
-          icon: 'success',
-          confirmButtonText: 'OK'
-        })
-        onReload()
-      } else {
-        await Swal.fire({
-          title: 'Error',
-          text: response.message,
-          icon: 'error',
-          confirmButtonText: 'OK'
-        })
-      }
-    } catch (error) {
       console.error('Error activating leave type:', error)
       await Swal.fire({
         title: 'Error',
@@ -2595,29 +2495,7 @@ function LeaveTypesTab({
 
       
       {showCreateForm && isOrgAdmin && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-          onClick={handleClose}
-        >
-          <div
-            className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-2xl font-bold text-neutral-900">
                 {editingType ? 'Edit Leave Type' : 'Create Leave Type'}
-              </h2>
-              <button
-                onClick={handleClose}
-                className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
-              >
-                <i className="fas fa-times text-xl"></i>
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Leave Type Name <span className="text-error">*</span>
                 </label>
                 <input

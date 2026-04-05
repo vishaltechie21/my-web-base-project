@@ -135,17 +135,6 @@ export default function LeadProfileHeader({
         try {
             const events = await timelineService.getLeadTimelineEvents(lead.id)
             const pendingRequest = events.find(
-                (event) =>
-                    event.lead_id === lead.id &&
-                    event.title === 'Deal Reopen Request' &&
-                    event.metadata &&
-                    typeof event.metadata === 'object' &&
-                    'request_type' in event.metadata &&
-                    event.metadata.request_type === 'reopen_deal' &&
-                    'status' in event.metadata &&
-                    event.metadata.status === 'pending'
-            )
-
             if (pendingRequest && pendingRequest.metadata && typeof pendingRequest.metadata === 'object') {
                 const metadata = pendingRequest.metadata as Record<string, unknown>
                 onLatestReopenRequestChange({

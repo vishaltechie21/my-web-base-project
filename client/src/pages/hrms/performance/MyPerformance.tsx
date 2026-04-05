@@ -164,38 +164,6 @@ export default function MyPerformance() {
             if (t.status === 'completed' || t.status === 'cancelled') return false
             return new Date(t.due_date) < now
           }).length
-          // Score Calculation:
-          // - On-time completion: 1.0 points
-          // - Late completion <= 3 hours: 0.7 points (Good category)
-          // - Late completion > 3 hours and <= 12 hours: 0.5 points (Needs Improvement category)
-          // - Late completion > 12 hours: 0.3 points (Poor category)
-          let weightedPoints = 0
-          userTasks.forEach(t => {
-            if (t.status === 'completed') {
-              if (t.completed_at && t.due_date) {
-                const completedAt = new Date(t.completed_at).getTime()
-                const dueDate = new Date(t.due_date).getTime()
-
-                if (completedAt <= dueDate) {
-                  weightedPoints += 1.0
-                } else {
-                  const diffInHours = (completedAt - dueDate) / (1000 * 60 * 60)
-                  if (diffInHours <= 3) {
-                    weightedPoints += 0.7
-                  } else if (diffInHours <= 12) {
-                    weightedPoints += 0.5
-                  } else {
-                    weightedPoints += 0.3
-                  }
-                }
-              } else {
-                weightedPoints += 1.0
-              }
-            }
-          })
-
-          const score = total > 0 ? (weightedPoints / total) * 100 : 0
-
           if (isMounted) {
             setData({
               user_id: profile.id,
@@ -599,18 +567,6 @@ export default function MyPerformance() {
               <i className="fas fa-chart-line text-white text-xl" />
             </div>
             <h1 className="text-4xl font-bold text-neutral-800">My Task Performance</h1>
-          </div>
-
-          <select
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as PeriodType)}
-            className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
-          >
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-          </select>
-        </div>
         <p className="text-neutral-600 text-lg">KPI score based on HRMS task completion</p>
       </div>
 

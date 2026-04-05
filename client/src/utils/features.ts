@@ -120,22 +120,6 @@ export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeatur
 // Check if user has access to a specific feature (synchronous version)
 // Note: For managers/agents, this only works if features are pre-loaded
 export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature, orgFeatures?: CRMFeature[]): boolean {
-  if (!user) return false
-
-  // Administrator checks features from their profile if set, otherwise gets all features (except blocked ones)
-  if (user.role === 'administrator') {
-    // If administrator has specific features set in DB, use those
-    if (user.features && user.features.length > 0) {
-      return user.features.includes(feature)
-    }
-    // Legacy behavior: if no features set, give all features except blocked ones
-    return !ADMIN_BLOCKED_FEATURES.includes(feature)
-  }
-
-  if (user.role === 'hr') {
-    return feature === 'hrms'
-  }
-
   // Organizations check their own features
   if (user.role === 'organization') {
     return user.features?.includes(feature) ?? false

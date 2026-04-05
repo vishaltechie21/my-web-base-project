@@ -1161,28 +1161,6 @@ export default function LeadProfile() {
                         // Discard changes using ref (avoids dependency on handleCancelEdit in this effect)
                         if (handleCancelEditRef.current) {
                             handleCancelEditRef.current()
-                        }
-                        // Small delay to ensure state is updated, then trigger the button action
-                        setTimeout(() => {
-                            // Set bypass flag to allow the click through
-                            bypassInterceptorRef.current = true
-                            if (buttonType === 'BUTTON') {
-                                // Use native click() which will trigger React's onClick handler
-                                (buttonElement as HTMLButtonElement).click()
-                            } else if (buttonType === 'SELECT') {
-                                // For select elements, trigger change event
-                                const selectElement = buttonElement as HTMLSelectElement
-                                const changeEvent = new Event('change', {
-                                    bubbles: true,
-                                    cancelable: true
-                                })
-                                selectElement.dispatchEvent(changeEvent)
-                            }
-                            // Reset bypass flag after a short delay
-                            setTimeout(() => {
-                                bypassInterceptorRef.current = false
-                            }, 50)
-                        }, 100)
                     }
                     // If cancelled, do nothing - stay in edit mode, don't trigger button action
                 } catch (error) {
@@ -1214,34 +1192,6 @@ export default function LeadProfile() {
             if (currentPath === href) return
 
             // Prevent default navigation
-            e.preventDefault()
-            e.stopPropagation()
-            e.stopImmediatePropagation()
-
-            // Show confirmation dialog
-            try {
-                const result = await Swal.fire({
-                    title: 'Unsaved Changes',
-                    text: 'You have unsaved changes. Do you want to save or discard them before leaving?',
-                    icon: 'warning',
-                    showCancelButton: true,
-                    showDenyButton: true,
-                    confirmButtonText: 'Save Changes',
-                    denyButtonText: 'Discard Changes',
-                    cancelButtonText: 'Cancel',
-                    confirmButtonColor: '#6366f1',
-                    denyButtonColor: '#ef4444',
-                    allowOutsideClick: false,
-                    allowEscapeKey: false,
-                    didOpen: () => {
-                        const container = document.querySelector('.swal2-container') as HTMLElement
-                        if (container) {
-                            container.style.zIndex = '10000'
-                        }
-                    }
-                })
-
-                if (result.isConfirmed) {
                     // Save changes using ref
                     if (handleSaveLeadRef.current) {
                         await handleSaveLeadRef.current()
@@ -1320,98 +1270,13 @@ export default function LeadProfile() {
                 return
             }
 
-            // Check if click is on SweetAlert dialog
-            if (target.closest('.swal2-container')) {
-                return
-            }
-
-            // Check if click is on top action buttons (WhatsApp, Email, Convert to Deal, Contacted, etc.)
-            const topActionButton = target.closest('button[data-top-action-button], select[data-top-action-button]')
-            if (topActionButton) {
-                // Store the button element for later execution
-                const buttonElement = topActionButton as HTMLElement
-                const buttonType = buttonElement.tagName
-
-                // Prevent the default action
-                e.preventDefault()
-                e.stopPropagation()
-                e.stopImmediatePropagation()
-
-                // Show confirmation dialog
-                try {
-                    const result = await Swal.fire({
-                        title: 'Unsaved Changes',
                         text: `You have unsaved changes in this field. Do you want to save or discard them?`,
-                        icon: 'warning',
-                        showCancelButton: true,
-                        showDenyButton: true,
-                        confirmButtonText: 'Save Changes',
-                        denyButtonText: 'Discard Changes',
-                        cancelButtonText: 'Cancel',
-                        confirmButtonColor: '#6366f1',
-                        denyButtonColor: '#ef4444',
-                        allowOutsideClick: false,
-                        allowEscapeKey: false,
-                        didOpen: () => {
-                            const container = document.querySelector('.swal2-container') as HTMLElement
-                            if (container) {
-                                container.style.zIndex = '10000'
-                            }
-                        }
-                    })
-
-                    if (result.isConfirmed) {
                         // Save the field using ref
                         if (handleIndividualFieldSaveRef.current) {
                             await handleIndividualFieldSaveRef.current(fieldWithChanges)
-                        }
-                        // Small delay to ensure state is updated, then trigger the button action
-                        setTimeout(() => {
-                            // Set bypass flag to allow the click through
-                            bypassInterceptorRef.current = true
-                            if (buttonType === 'BUTTON') {
-                                // Use native click() which will trigger React's onClick handler
-                                (buttonElement as HTMLButtonElement).click()
-                            } else if (buttonType === 'SELECT') {
-                                // For select elements, trigger change event
-                                const selectElement = buttonElement as HTMLSelectElement
-                                const changeEvent = new Event('change', {
-                                    bubbles: true,
-                                    cancelable: true
-                                })
-                                selectElement.dispatchEvent(changeEvent)
-                            }
-                            // Reset bypass flag after a short delay
-                            setTimeout(() => {
-                                bypassInterceptorRef.current = false
-                            }, 50)
-                        }, 100)
-                    } else if (result.isDenied) {
                         // Discard changes using ref
                         if (handleCancelIndividualEditRef.current) {
                             handleCancelIndividualEditRef.current(fieldWithChanges)
-                        }
-                        // Small delay to ensure state is updated, then trigger the button action
-                        setTimeout(() => {
-                            // Set bypass flag to allow the click through
-                            bypassInterceptorRef.current = true
-                            if (buttonType === 'BUTTON') {
-                                // Use native click() which will trigger React's onClick handler
-                                (buttonElement as HTMLButtonElement).click()
-                            } else if (buttonType === 'SELECT') {
-                                // For select elements, trigger change event
-                                const selectElement = buttonElement as HTMLSelectElement
-                                const changeEvent = new Event('change', {
-                                    bubbles: true,
-                                    cancelable: true
-                                })
-                                selectElement.dispatchEvent(changeEvent)
-                            }
-                            // Reset bypass flag after a short delay
-                            setTimeout(() => {
-                                bypassInterceptorRef.current = false
-                            }, 50)
-                        }, 100)
                     }
                     // If cancelled, do nothing - stay in edit mode, don't trigger button action
                 } catch (error) {
@@ -1429,30 +1294,6 @@ export default function LeadProfile() {
             try {
                 const result = await Swal.fire({
                     title: 'Unsaved Changes',
-                    text: `You have unsaved changes in this field. Do you want to save or discard them?`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    showDenyButton: true,
-                    confirmButtonText: 'Save Changes',
-                    denyButtonText: 'Discard Changes',
-                    cancelButtonText: 'Cancel',
-                    confirmButtonColor: '#6366f1',
-                    denyButtonColor: '#ef4444',
-                    allowOutsideClick: false,
-                    allowEscapeKey: false,
-                    didOpen: () => {
-                        const container = document.querySelector('.swal2-container') as HTMLElement
-                        if (container) {
-                            container.style.zIndex = '10000'
-                        }
-                    }
-                })
-
-                if (result.isConfirmed) {
-                    // Save the field using ref
-                    if (handleIndividualFieldSaveRef.current) {
-                        await handleIndividualFieldSaveRef.current(fieldWithChanges)
-                    }
                 } else if (result.isDenied) {
                     // Discard changes using ref
                     if (handleCancelIndividualEditRef.current) {
@@ -1826,18 +1667,6 @@ export default function LeadProfile() {
         // Validate character count for description field (min 20 characters)
         if (formData?.description) {
             const charCount = countCharacters(formData.description)
-            if (charCount < 20) {
-                await Swal.fire({
-                    title: 'Character Limit Too Short',
-                    text: `Description must contain at least 20 characters. Current character count: ${charCount}`,
-                    icon: 'warning',
-                    confirmButtonText: 'OK',
-                    confirmButtonColor: '#6366f1'
-                })
-                return
-            }
-        }
-
         // Additional validation for fields not in VALIDATED_FIELD_ORDER
         const additionalErrors: string[] = []
 
@@ -2275,16 +2104,6 @@ export default function LeadProfile() {
 
                 return (
                     <div className="relative" data-field-edit-container={fieldName}>
-                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                        <div className="flex rounded-lg shadow-sm">
-                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                                +91
-                            </span>
-                            <input
-                                type="tel"
-                                value={digits}
-                                onChange={(e) => {
-                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
                                     setIndividualFieldValues(prev => prev ? ({
                                         ...prev,
                                         [fieldName]: buildWhatsappValue(nextDigits)
@@ -2364,27 +2183,6 @@ export default function LeadProfile() {
                     {isPostalField && (
                         <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
                     )}
-                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
-                        <button
-                            onClick={() => handleIndividualFieldSave(fieldName)}
-                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                            title="Save"
-                            data-field-save={fieldName}
-                        >
-                            <i className="fas fa-check text-sm"></i>
-                        </button>
-                        <button
-                            onClick={() => handleCancelIndividualEdit(fieldName)}
-                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                            title="Cancel"
-                            data-field-cancel={fieldName}
-                        >
-                            <i className="fas fa-times text-sm"></i>
-                        </button>
-                    </div>
-                </div>
-            )
-        }
 
         // View mode - show value with edit icon
         return (
@@ -2515,27 +2313,6 @@ export default function LeadProfile() {
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                         autoFocus
                     />
-                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
-                        <button
-                            onClick={() => handleIndividualFieldSave(fieldName)}
-                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                            title="Save"
-                            data-field-save={fieldName}
-                        >
-                            <i className="fas fa-check text-sm"></i>
-                        </button>
-                        <button
-                            onClick={() => handleCancelIndividualEdit(fieldName)}
-                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                            title="Cancel"
-                            data-field-cancel={fieldName}
-                        >
-                            <i className="fas fa-times text-sm"></i>
-                        </button>
-                    </div>
-                </div>
-            )
-        }
 
         // Normal card view with edit icon on hover
         return (

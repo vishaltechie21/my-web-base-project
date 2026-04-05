@@ -205,16 +205,6 @@ export default function AgentDashboard() {
               <div
                 key={request.id}
                 className="py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between cursor-pointer hover:bg-neutral-50 transition-colors rounded-lg px-2"
-                onClick={() => navigate('/hrms/leaves')}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    navigate('/hrms/leaves')
-                  }
-                }}
-              >
                 <div>
                   <p className="font-semibold text-neutral-900">{request.leave_type?.name || 'Leave'}</p>
                   <p className="text-sm text-neutral-500">

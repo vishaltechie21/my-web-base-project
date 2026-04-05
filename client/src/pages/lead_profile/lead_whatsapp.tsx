@@ -267,35 +267,7 @@ export default function LeadWhatsapp() {
                             id: Date.now().toString(),
                             sender: 'agent',
                             message: sessionMessage,
-                            timestamp: new Date().toLocaleString([], {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit'
-                            }),
-                            type: 'text'
-                        };
-                        setChatHistory(prev => [...prev, newMessage]);
-                    }
-
                     setSessionMessage('') // Clear the input
-                } else {
-                    alert(`Failed to send message: ${response.data.error}`)
-                }
-            } catch (error) {
-                console.error('Error sending message:', error)
-                if (axios.isAxiosError(error) && error.response) {
-                    alert(`Failed to send message: ${error.response.data?.error || error.response.statusText}`)
-                } else {
-                    const errorMessage = error instanceof Error ? error.message : 'Failed to send message'
-                    alert(`Failed to send message: ${errorMessage}`)
-                }
-            } finally {
-                setLoading(false)
-            }
-        }
-    }
-
     const handleKeyPress = (e: React.KeyboardEvent) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault()
@@ -308,24 +280,6 @@ export default function LeadWhatsapp() {
         setFetchingHistory(true);
         try {
             const events = await timelineService.getLeadTimelineEvents(leadId);
-            const whatsappMessages: Message[] = events
-                .filter(event => {
-                    const metadata = event.metadata as TimelineMetadata;
-                    return metadata?.platform === 'whatsapp' ||
-                        event.title?.toLowerCase().includes('whatsapp');
-                })
-                .map(event => ({
-                    id: event.id,
-                    sender: (event.event_subtype === 'email_received' || event.event_subtype === 'whatsapp_received' || event.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
-                    message: ((event.metadata as TimelineMetadata)?.message_content) || event.description || '',
-                    timestamp: new Date(event.event_date || Date.now()).toLocaleString([], {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                    }),
-                    type: 'text'
-                }))
                 .reverse();
             setChatHistory(whatsappMessages);
         } catch (error) {
@@ -533,18 +487,6 @@ export default function LeadWhatsapp() {
                         </div>
 
                         
-                        <div className="mb-6">
-                            <label className="block text-sm font-medium text-neutral-600 mb-2">Send To</label>
-                            <div className="flex items-center p-3 bg-neutral-50 rounded-lg">
-                                <i className="fab fa-whatsapp text-success mr-3"></i>
-                                <span className="text-neutral-900 font-medium">
-                                    {phoneNumber ? decodeURIComponent(phoneNumber) : 'No phone number'}
-                                </span>
-                            </div>
-                        </div>
-
-                        
-                        <div className="mb-6">
                             <div className="flex items-center justify-between">
                                 <label className="block text-sm font-medium text-neutral-600 mb-2">Chat History</label>
                                 <button

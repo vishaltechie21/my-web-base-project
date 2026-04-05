@@ -633,37 +633,6 @@ const LeadForm: React.FC = () => {
       return;
     }
 
-    // Early return if user context is missing
-    if (!me?.id) {
-      return;
-    }
-
-    // For administrators, organization_id can be null
-    // For other roles, organization_id is required
-    if (me.role !== 'administrator' && !me.organization_id) {
-      return;
-    }
-
-    const organizationId = me.role === 'organization' ? me.id : me.organization_id;
-    if (!organizationId) {
-      return;
-    }
-
-    setCheckingPhoneDuplicate(true);
-    try {
-      const phoneResult = await checkDuplicateLead(
-        phoneValue,
-        null,
-        organizationId
-      );
-
-      if (phoneResult.isDuplicate && phoneResult.duplicateLead) {
-        setPhoneDuplicate(phoneResult.duplicateLead);
-      } else {
-        setPhoneDuplicate(null);
-      }
-    } catch (error) {
-      console.error('Error checking phone duplicate:', error);
       // Don't set error state on blur check failure
     } finally {
       setCheckingPhoneDuplicate(false);

@@ -236,21 +236,6 @@ export class ManagerService {
   async getAgentPerformance(agentId: string): Promise<AgentPerformanceMetrics> {
     if (!this.user || this.user.role !== 'manager') {
       throw new Error('Unauthorized: Manager role required')
-    }
-
-    // Verify the agent is under this manager
-    const { data: agent, error: agentError } = await supabase
-      .from('users')
-      .select('id')
-      .eq('id', agentId)
-      .eq('parent_id', this.user.id)
-      .eq('role', 'agent')
-      .single()
-
-    if (agentError || !agent) {
-      throw new Error('Agent not found or not under your management')
-    }
-
     // Get leads assigned to this agent
     const { data: leads, error: leadsError } = await supabase
       .from('leads')
@@ -352,23 +337,6 @@ export class ManagerService {
    * Update agent details
    */
   async updateAgentDetails(agentId: string, updates: { name?: string; email?: string }): Promise<boolean> {
-    if (!this.user || this.user.role !== 'manager') {
-      throw new Error('Unauthorized: Manager role required')
-    }
-
-    // Verify the agent is under this manager
-    const { data: agent, error: agentError } = await supabase
-      .from('users')
-      .select('id')
-      .eq('id', agentId)
-      .eq('parent_id', this.user.id)
-      .eq('role', 'agent')
-      .single()
-
-    if (agentError || !agent) {
-      throw new Error('Agent not found or not under your management')
-    }
-
     // Update agent details
     const { error: updateError } = await supabase
       .from('users')

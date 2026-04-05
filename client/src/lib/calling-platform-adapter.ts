@@ -187,16 +187,6 @@ export async function getCallLogs(
   organizationToken: string,
   limit: number = 50
 ): Promise<UnifiedCallLog[]> {
-  try {
-    // Get organization ID from token
-    const { data: organization, error: orgError } = await supabase
-      .from('users')
-      .select('id')
-      .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
-      .eq('role', 'organization')
-      .single();
-
-    if (orgError || !organization) {
       return [];
     }
 
@@ -253,16 +243,6 @@ export async function getCallLogs(
 export async function getAvailableAgents(
   organizationToken: string
 ): Promise<UnifiedAgent[]> {
-  try {
-    // Get organization ID from token
-    const { data: organization, error: orgError } = await supabase
-      .from('users')
-      .select('id')
-      .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
-      .eq('role', 'organization')
-      .single();
-
-    if (orgError || !organization) {
       return [];
     }
 

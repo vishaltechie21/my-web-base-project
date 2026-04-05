@@ -108,16 +108,6 @@ export const createRenderEditableField = ({
 
                 return (
                     <div className="relative" data-field-edit-container={fieldName}>
-                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                        <div className="flex rounded-lg shadow-sm">
-                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                                +91
-                            </span>
-                            <input
-                                type="tel"
-                                value={digits}
-                                onChange={(e) => {
-                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
                                     setIndividualFieldValues(prev => ({
                                         ...prev,
                                         [fieldName]: buildWhatsappValue(nextDigits)
@@ -163,27 +153,6 @@ export const createRenderEditableField = ({
                         autoFocus
                         data-field-input={fieldName}
                     />
-                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
-                        <button
-                            onClick={() => handleIndividualFieldSave(fieldName)}
-                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                            title="Save"
-                            data-field-save={fieldName}
-                        >
-                            <i className="fas fa-check text-sm"></i>
-                        </button>
-                        <button
-                            onClick={() => handleCancelIndividualEdit(fieldName)}
-                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                            title="Cancel"
-                            data-field-cancel={fieldName}
-                        >
-                            <i className="fas fa-times text-sm"></i>
-                        </button>
-                    </div>
-                </div>
-            )
-        }
 
         return (
             <div>

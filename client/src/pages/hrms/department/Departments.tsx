@@ -165,17 +165,6 @@ export default function Departments() {
       setShowAddModal(false);
 
       // refresh list
-      fetchDepartments();
-    } catch (err: unknown) {
-      console.error(err);
-      Swal.fire({
-        title: "Error",
-        text: (err as Error).message || "An unknown error occurred",
-        icon: "error",
-      });
-    }
-  };
-
   //       ====
   // DELETE
   //       ====
@@ -410,17 +399,6 @@ export default function Departments() {
               department={selectedDept}
               onClose={() => setShowEditModal(false)}
               onUpdate={handleUpdateDepartment}
-            />
-          )}
-
-          {showEditModal && selectedDept && (
-            <EditDepartmentModal
-              department={selectedDept}
-              onClose={() => setShowEditModal(false)}
-              onUpdate={handleUpdateDepartment}
-            />
-          )}
-
           {showViewMembersModal && selectedDept && (
             <ViewMembersModal
               department={selectedDept}
@@ -949,56 +927,7 @@ function EditDepartmentModal({
         </div>
 
         <div className="space-y-4">
-          {/* Name */}
-          <div>
-            <label className="text-sm font-medium">Department Name</label>
-            <input
-              type="text"
-              value={formData.name}
-              onChange={(e) =>
-                setFormData({ ...formData, name: e.target.value })
-              }
-              className="w-full px-3 py-2 border rounded-md"
-              required
-            />
-          </div>
-
-          {/* Description */}
-          <div>
-            <label className="text-sm font-medium">Description</label>
-            <textarea
-              value={formData.description}
-              onChange={(e) =>
-                setFormData({ ...formData, description: e.target.value })
-              }
-              className="w-full px-3 py-2 border rounded-md"
               rows={3}
-            />
-          </div>
-
-          {/* Type */}
-          <div>
-            <label className="text-sm font-medium">Department Type</label>
-            <select
-              value={formData.department_type}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  department_type: e.target.value as DepartmentType,
-                })
-              }
-              className="w-full px-3 py-2 border rounded-md"
-            >
-              <option value="calling">Calling</option>
-              <option value="non_calling">Non Calling</option>
-            </select>
-          </div>
-
-          {/* Capacity */}
-          <div>
-            <label className="text-sm font-medium">Capacity</label>
-            <input
-              type="number"
               value={formData.capacity}
               onChange={(e) =>
                 setFormData({ ...formData, capacity: parseInt(e.target.value) })
@@ -1078,16 +1007,6 @@ function ViewMembersModal({
             <h2 className="text-xl font-bold">{department.name} Members</h2>
             <p className="text-xs opacity-90">
               Total active members in this department
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="hover:bg-white/20 p-2 rounded-full transition-colors"
-          >
-            <i className="fas fa-times"></i>
-          </button>
-        </div>
-
         {/* List */}
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (

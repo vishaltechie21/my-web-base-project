@@ -213,27 +213,6 @@ export default function CreateOnboarding() {
     onDeny: async () => {
       // Reset form and navigate
       setFormData({
-        employee_id: '',
-        name: '',
-        email: '',
-        phone: '',
-        department: '',
-        employment_type: 'full_time',
-        salary: undefined,
-        hr_manager_id: '',
-        reporting_manager_id: '',
-        date_of_joining: '',
-        date_of_birth: '',
-        address: '',
-        aadhaar: '',
-        pan: '',
-        bank_account: '',
-        bank_ifsc: '',
-        emergency_contact_name: '',
-        emergency_contact_phone: '',
-        emergency_contact_relation: '',
-        source: 'portal',
-        role: 'agent',
         profile_type: undefined
       })
       setError(null)

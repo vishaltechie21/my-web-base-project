@@ -199,16 +199,6 @@ export class TaskService {
   ): Promise<TaskWithDetails[]> {
     try {
       let query = supabase
-        .from('timeline_events')
-        .select(`
-          *,
-          agent:users!timeline_events_agent_id_fkey(id, name, role),
-          lead:leads(
-            full_name,
-            assigned_to,
-            assigned_user:users!leads_assigned_to_fkey(id, name, role)
-          )
-        `)
         .eq('event_type', 'task')
         .in('event_subtype', ['task_created', 'task_updated']) // Only get original tasks, not completion events
         .order('created_at', { ascending: false })

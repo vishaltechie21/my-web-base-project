@@ -635,21 +635,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
         // Apply role-based filtering (same as loadCallDataFromDatabase)
         if (user?.role === 'agent') {
-          const variants = buildPhoneVariants(user.phone);
-
-          if (variants.length > 0) {
-            const orParts: string[] = [];
-            variants.forEach((v) => {
-              orParts.push(`caller_number.ilike.%${v}%`);
-              orParts.push(`called_number.ilike.%${v}%`);
-            });
-            orParts.push(`agent_id.eq.${user.id}`);
-            query = query.or(orParts.join(','));
-          } else {
-            // If no phone, only show calls where agent_id matches
-            query = query.eq('agent_id', user.id);
-          }
-        } else if (user?.role === 'manager') {
           const orParts: string[] = [];
 
           // Match by agent_id for any team agent
@@ -690,89 +675,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         }
 
         // Apply Zoho filters (but NOT date range filter - we want all-time stats)
-        if (zohoFilters && zohoFilters.fieldFilters) {
-          zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
-            if (!filter.active) return;
-
-            // Call type filter (multiselect) - handle both include and exclude
-            if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
-              if (filter.operator === 'exclude') {
-                // Get all call types except the excluded ones
-                const allCallTypes = ['inbound', 'outbound']
-                const excludedTypes = filter.value
-                const includedTypes = allCallTypes.filter(t => !excludedTypes.includes(t))
-                if (includedTypes.length > 0) {
-                  query = query.in('call_type', includedTypes)
-                } else {
-                  // If all types are excluded, return no results
-                  query = query.eq('id', 'no-matching-calls-exclude-all')
-                }
-              } else {
-                query = query.in('call_type', filter.value)
-              }
-            }
-
-            // Caller number filter (text) - handle both include and exclude
-            else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
-              if (filter.operator === 'exclude') {
-                query = query.not('caller_number', 'ilike', `%${filter.value}%`);
-              } else {
-                query = query.ilike('caller_number', `%${filter.value}%`);
-              }
-            }
-
-            // Called number filter (text) - handle both include and exclude
-            else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
-              if (filter.operator === 'exclude') {
-                query = query.not('called_number', 'ilike', `%${filter.value}%`);
-              } else {
-                query = query.ilike('called_number', `%${filter.value}%`);
-              }
-            }
-
-            // Has Recording filter
-            else if (filter.id === 'has_recording' && typeof filter.value === 'string' && filter.value) {
-              const isYes = filter.value === 'Yes';
-              const isInclude = filter.operator !== 'exclude';
-
-              // Has Recording = Yes (Include) OR No (Exclude) => recording_url is not null
-              if ((isYes && isInclude) || (!isYes && !isInclude)) {
-                query = query
-                  .not('recording_url', 'is', null)
-                  .neq('recording_url', '');
-              }
-              // Has Recording = No (Include) OR Yes (Exclude) => recording_url is null
-              else {
-                query = query.or('recording_url.is.null,recording_url.eq.""');
-              }
-            }
-
-            // Agent filter
-            else if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
-              if (filter.operator === 'exclude') {
-                const valueString = `(${filter.value.join(',')})`;
-                query = query.not('agent_id', 'in', valueString);
-              } else {
-                query = query.in('agent_id', filter.value);
-              }
-            }
-
-            // Platform filter
-            else if (filter.id === 'calling_platform' && Array.isArray(filter.value) && filter.value.length > 0) {
-              const platforms = filter.value.map((v: string) => {
-                if (v === 'Tata Tele') return 'tata_tele';
-                if (v === 'CallerDesk') return 'callerdesk';
-                return v;
-              });
-
-              if (filter.operator === 'exclude') {
-                const valueString = `(${platforms.map((p: string) => `"${p}"`).join(',')})`;
-                query = query.not('calling_platform', 'in', valueString);
-              } else {
-                query = query.in('calling_platform', platforms);
-              }
-            }
-
             // NOTE: We're NOT applying date_range filter here - we want all-time statistics
           });
         }

@@ -368,43 +368,6 @@ export default function Attendance() {
             setTotalEmployees(0)
           } else {
             const rawEmps = (hrEmployees || []) as unknown as CrmUserProfile[]
-            const emps = rawEmps.filter(e => !e.status || e.status === 'active')
-            setEmployees(emps)
-            setTotalEmployees(emps.length)
-
-            const empIds = emps.map(e => e.id)
-
-            if (empIds.length > 0) {
-              // BULK FETCH: Today's Attendance
-              try {
-                const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
-
-                const todayAttendanceMap = new Map<string, AttendanceRecord>()
-                todayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
-
-                let presentCount = 0
-                let absentCount = 0
-
-                for (const emp of emps) {
-                  const record = todayAttendanceMap.get(emp.id)
-                  if (record) {
-                    if (record.status === 'present' || record.status === 'half_day') {
-                      presentCount++
-                    } else if (record.status === 'absent') {
-                      absentCount++
-                    }
-                  } else {
-                    absentCount++
-                  }
-                }
-
-                setTodayPresent(presentCount)
-                setTodayAbsent(absentCount)
-                setEmployeeTodayAttendance(todayAttendanceMap)
-              } catch (error) {
-                console.error('Error loading bulk today attendance:', error)
-              }
-
               // Note: HR Logic was seemingly only fetching today's attendance in original code loop?
               // Wait, original code strictly didn't have the history fetch block for HR?
               // Looking at lines 357-405, it only had today's loop.
@@ -413,20 +376,6 @@ export default function Attendance() {
               // The table relies on `attendanceRecords`. If I don't set it, the table is empty for HR.
               // Assuming it's desired:
 
-              const startDate = new Date()
-              startDate.setMonth(startDate.getMonth() - 3)
-              startDate.setDate(1)
-              startDate.setHours(0, 0, 0, 0)
-              const endDate = new Date()
-              endDate.setHours(23, 59, 59, 999)
-
-              try {
-                const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, startDate, endDate)
-                setAttendanceRecords(allRecords)
-              } catch (error) {
-                console.error('Error loading bulk history attendance:', error)
-                setAttendanceRecords([])
-              }
 
             } else {
               setTodayPresent(0)
@@ -439,66 +388,7 @@ export default function Attendance() {
           // For administrators, use selected organization (from useHRMSOrganization hook)
           if (effectiveOrgId) {
             const rawEmps = await employeeService.getEmployeesByOrganization(effectiveOrgId, {
-              roles: ['manager', 'agent', 'hr', 'other']
-            })
-            const emps = rawEmps.filter(e => !e.status || e.status === 'active')
-            setEmployees(emps)
-            setTotalEmployees(emps.length)
-
-            const empIds = emps.map(e => e.id)
-
-            if (empIds.length > 0) {
-              // BULK FETCH: Today's Attendance
-              try {
-                const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
-
-                const todayAttendanceMap = new Map<string, AttendanceRecord>()
-                todayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
-
-                let presentCount = 0
-                let absentCount = 0
-
-                for (const emp of emps) {
-                  const record = todayAttendanceMap.get(emp.id)
-                  if (record) {
-                    if (record.status === 'present' || record.status === 'half_day') {
-                      presentCount++
-                    } else if (record.status === 'absent') {
-                      absentCount++
-                    }
-                  } else {
-                    absentCount++
-                  }
-                }
-
-                setTodayPresent(presentCount)
-                setTodayAbsent(absentCount)
-                setEmployeeTodayAttendance(todayAttendanceMap)
-              } catch (error) {
-                console.error('Error loading bulk today attendance:', error)
-              }
-
               // BULK FETCH: History Attendance
-              const startDate = new Date()
-              startDate.setMonth(startDate.getMonth() - 3)
-              startDate.setDate(1)
-              startDate.setHours(0, 0, 0, 0)
-              const endDate = new Date()
-              endDate.setHours(23, 59, 59, 999)
-
-              try {
-                const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, startDate, endDate)
-                setAttendanceRecords(allRecords)
-              } catch (error) {
-                console.error('Error loading bulk history attendance:', error)
-                setAttendanceRecords([])
-              }
-            } else {
-              setTodayPresent(0)
-              setTodayAbsent(0)
-              setEmployeeTodayAttendance(new Map())
-              setAttendanceRecords([])
-            }
           } else {
             // No organization selected
             setEmployees([])

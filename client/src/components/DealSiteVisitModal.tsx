@@ -375,20 +375,6 @@ export default function DealSiteVisitModal({
           try {
             // Format date to DD/MM/YYYY for note content
             const formatDateForNote = (dateStr: string): string => {
-              if (!dateStr) return dateStr
-              // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
-              if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
-                const [year, month, day] = dateStr.split('-')
-                return `${day}/${month}/${year}`
-              }
-              // Otherwise, try to format using formatDate utility
-              try {
-                return formatDate(new Date(dateStr))
-              } catch {
-                return dateStr
-              }
-            }
-
             let noteContent = `Site visit scheduled:\n`
             noteContent += `• Date: ${formatDateForNote(formattedDate)}\n`
             noteContent += `• Time: ${preferredTime}\n`

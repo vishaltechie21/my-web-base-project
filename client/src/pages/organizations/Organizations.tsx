@@ -366,19 +366,6 @@ export default function Organizations() {
         ? `Agent "${userData.name}" created! Temporary password: ${result.tempPassword}`
         : `Agent "${userData.name}" has been created successfully.`
 
-      await Swal.fire({
-        title: 'Success!',
-        text: successMessage,
-        icon: 'success',
-        timer: 3000,
-        showConfirmButton: true
-      })
-
-      // Refresh the data
-      window.location.reload()
-    } catch (e) {
-      await Swal.fire({
-        title: 'Error!',
         text: e instanceof Error ? e.message : 'Failed to create agent',
         icon: 'error',
         confirmButtonText: 'OK'
@@ -868,16 +855,6 @@ function OrganizationBox({
               {showAllFeatures && (org.features as CRMFeature[]).length > 2 && (
                 <button
                   onClick={() => setShowAllFeatures(false)}
-                  className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
-                >
-                  Show less
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => onManagePermissions()}
@@ -989,16 +966,6 @@ function CreateManagerModal({
     e.preventDefault()
 
     const sanitizedAgents = agents
-      .map(agent => ({
-        name: agent.name.trim(),
-        email: agent.email.trim(),
-        password: agent.password.trim(),
-        phone: agent.phone || '',
-        profileImage: agent.profileImage ?? undefined
-      }))
-      .filter(agent => agent.name && agent.email)
-
-    if (sanitizedAgents.length === 0) {
       setFormError('Please add at least one agent before creating a manager.')
       return
     }
@@ -1475,16 +1442,6 @@ function CreateManagerModal({
                                 <img src={agent.profileImage} alt={`Agent ${index + 1} profile preview`} className="h-full w-full object-cover" />
                               ) : (
                                 <i className="fas fa-user-circle text-neutral-300 text-xl"></i>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <label className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs sm:text-sm font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
-                                <i className="fas fa-upload mr-2"></i>
-                                Upload
-                                <input
-                                  type="file"
-                                  accept="image/jpeg,image/jpg,image/png,image/webp"
-                                  className="hidden"
                                   onChange={(event) => handleAgentProfileImageChange(index, event.target.files?.[0])}
                                 />
                               </label>
@@ -1627,16 +1584,6 @@ function CreateAgentModal({
         },
         manager.id,
         organizationId
-      )
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleInputChange = (field: string, value: string, originalValue?: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
-    if (field === 'name') {
-      const error = validateNameInput(value, originalValue)
       setAgentNameError(error)
     }
     if (field === 'email') {
@@ -1646,56 +1593,9 @@ function CreateAgentModal({
     if (field === 'password') {
       const error = validatePasswordLength(value)
       setAgentPasswordError(error)
-    }
-  }
-
-  const handleProfileImageChange = async (file?: File) => {
-    if (!file) {
-      setFormData(prev => ({ ...prev, profileImage: null, _pendingFile: null }))
-      setImageError(null)
-      return
-    }
-
-    try {
-      const dataUrl = await readFileAsDataUrl(file)
-      setFormData(prev => ({ ...prev, profileImage: dataUrl, _pendingFile: file }))
-      setImageError(null)
-    } catch (error) {
       console.error('Error reading agent profile image:', error)
       setImageError('Unable to read profile image. Please try a different file.')
     }
-  }
-
-  useEffect(() => {
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', handleEscape)
-    return () => document.removeEventListener('keydown', handleEscape)
-  }, [onClose])
-
-  useEffect(() => {
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = 'unset'
-    }
-  }, [])
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      <div className="relative bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-md max-h-[98vh] sm:max-h-[95vh] overflow-hidden transform transition-all">
         <div className="bg-gradient-primary px-3 sm:px-6 py-3 sm:py-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2 sm:space-x-4">
@@ -1707,20 +1607,6 @@ function CreateAgentModal({
               <div className="flex-1 min-w-0">
                 <h2 className="text-lg sm:text-2xl font-bold text-white truncate">Create Agent</h2>
                 <p className="text-primary-light text-xs sm:text-sm mt-1 truncate">under {manager.name}</p>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-lg sm:rounded-xl bg-white bg-opacity-20 text-white hover:bg-opacity-30 transition-all duration-200 hover:scale-105 flex-shrink-0 cursor-pointer"
-              aria-label="Close modal"
-            >
-              <svg className="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-        </div>
-
         <form onSubmit={handleSubmit} className="p-3 sm:p-6">
           <div className="space-y-4 sm:space-y-6">
             <div>
@@ -1863,38 +1749,6 @@ function CreateAgentModal({
                 <div className="flex h-16 w-16 items-center justify-center rounded-full border border-neutral-200 bg-neutral-100 overflow-hidden">
                   {formData.profileImage ? (
                     <img src={formData.profileImage} alt="Agent profile preview" className="h-full w-full object-cover" />
-                  ) : (
-                    <i className="fas fa-user-circle text-neutral-300 text-2xl"></i>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="inline-flex items-center justify-center px-3 py-2 rounded-lg bg-primary text-white text-xs sm:text-sm font-semibold shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
-                    <i className="fas fa-upload mr-2"></i>
-                    Upload
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/jpg,image/png,image/webp"
-                      className="hidden"
-                      onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
-                    />
-                  </label>
-                  {formData.profileImage && (
-                    <button
-                      type="button"
-                      onClick={() => handleProfileImageChange(undefined)}
-                      className="px-3 py-2 rounded-lg border border-neutral-300 text-xs sm:text-sm font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
-                    >
-                      <i className="fas fa-times mr-2"></i>
-                      Remove
-                    </button>
-                  )}
-                  <p className="text-xs text-neutral-500 w-full">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
-                  {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-neutral-50 p-3 sm:p-4 rounded-lg sm:rounded-xl">
               <h4 className="text-sm font-semibold text-neutral-900 mb-2">Assignment Information</h4>
               <div className="space-y-2 text-xs sm:text-sm text-neutral-600">
                 <div className="flex justify-between">
@@ -1909,62 +1763,12 @@ function CreateAgentModal({
                   <span>Role:</span>
                   <span className="font-medium">Agent</span>
                 </div>
-              </div>
-            </div>
-          </div>
-        </form>
-
-        <div className="bg-neutral-50 px-3 sm:px-6 py-3 sm:py-5 border-t border-neutral-200">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-3 sm:space-y-0">
-            <div className="text-xs sm:text-sm text-neutral-600 flex items-center">
-              <svg className="h-4 w-4 mr-2 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
               <span className="hidden sm:inline">Agent will be created with active status</span>
               <span className="sm:hidden">Agent will be active</span>
-            </div>
-            <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-neutral-700 bg-white border border-neutral-300 rounded-lg sm:rounded-xl hover:bg-neutral-50 transition-all duration-200 hover:shadow-md"
-                disabled={loading}
-              >
-                <svg className="h-4 w-4 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-                Cancel
-              </button>
-              <button
-                type="submit"
-                onClick={handleSubmit}
-                disabled={loading}
                 className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 text-xs sm:text-sm font-semibold text-white bg-gradient-primary rounded-lg sm:rounded-xl hover:bg-primary-dark transition-all duration-200 shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  <>
-                    <svg className="h-4 w-4 mr-2 inline animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                    Creating...
-                  </>
-                ) : (
-                  <>
-                    <svg className="h-4 w-4 mr-2 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                     </svg>
                     Create Agent
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 // Permission Management Modal Component
 function PermissionManagementModal({
   organization,
@@ -1995,16 +1799,6 @@ function PermissionManagementModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
       
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
         
@@ -2090,43 +1884,11 @@ function FeatureManagementModal({
 
   const handleSave = async () => {
     await onUpdateFeatures(organization.id, selectedFeatures)
-    onClose()
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
-        
         <div className="bg-gradient-to-r from-success to-success-light px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Features</h2>
               <p className="text-success-lighter">{organization.name}</p>
-            </div>
-            <button
-              onClick={onClose}
-              className="text-white hover:text-neutral-200 transition-colors"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        
-        <div className="p-6 overflow-y-auto flex-1 min-h-0">
-          <div className="space-y-4">
             {Object.entries(FEATURE_DESCRIPTIONS).map(([feature, description]) => (
               <div key={feature} className="flex items-start space-x-3 p-4 border border-neutral-200 rounded-lg">
                 <input
@@ -2139,24 +1901,6 @@ function FeatureManagementModal({
                 <div className="flex-1">
                   <label htmlFor={feature} className="text-sm font-medium text-neutral-900 cursor-pointer">
                     {feature.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
-                  </label>
-                  <p className="text-sm text-neutral-500 mt-1">{description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        
-        <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-neutral-600 text-white text-sm font-medium rounded-md hover:bg-neutral-700 transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
             className="px-4 py-2 bg-success text-white text-sm font-medium rounded-md hover:bg-success-dark transition-colors cursor-pointer"
           >
             Save Features
@@ -2200,37 +1944,11 @@ function EditOrganizationModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value as CrmUserProfile['status'] }))
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
         
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Organization</h2>
-            <button
-              onClick={onClose}
-              className="text-white hover:text-neutral-200 transition-colors"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-1">

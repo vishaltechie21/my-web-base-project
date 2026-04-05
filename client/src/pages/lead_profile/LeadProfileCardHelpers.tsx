@@ -218,16 +218,6 @@ export const createRenderEditableCard = ({
             <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative overflow-hidden`}>
                 <div className="flex items-center mb-2">
                     <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
-                    <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
-                </div>
-                <div className="w-full min-w-0 overflow-hidden">
-                    <Tooltip
-                        content={value || ''}
-                        className="w-full min-w-0 block"
-                        maxLength={25}
-                    >
-                        <div className="text-lg font-semibold text-neutral-900 select-none overflow-hidden w-full h-[28px]">
-                            <PretextContent 
                                 text={displayValue} 
                                 font='18px "Inter", ui-sans-serif, system-ui, sans-serif'
                                 lineHeight={28}

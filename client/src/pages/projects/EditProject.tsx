@@ -384,25 +384,6 @@ export default function EditProject() {
   }
 
   const handleAddBlockAndClose = () => {
-    // Remove plot handling modal - blocks are created directly and units auto-assigned
-    if (!validateBlockForm()) {
-      return
-    }
-    if (!hasFormChanges) {
-      setHasFormChanges(true)
-    }
-
-    const newBlock: CreateBlockData = {
-      name: blockForm.name.trim(),
-      number_of_plots: blockForm.number_of_plots,
-      grid_rows: blockForm.grid_rows,
-      grid_cols: blockForm.grid_cols,
-      plot_number_series_start: blockForm.plot_number_series_start?.trim() || undefined
-    }
-
-    setNewBlocks(prev => [...prev, newBlock])
-    resetBlockForm()
-    setBlockSectionError(null)
     setShowBlockForm(false)
   }
 
@@ -1156,16 +1137,6 @@ export default function EditProject() {
       pendingNavigationRef.current = null
 
       // Reset new blocks and block form when discarding changes
-      setNewBlocks([])
-      setBlockForm({
-        name: '',
-        number_of_plots: 0,
-        grid_rows: 0,
-        grid_cols: 0,
-        plot_number_series_start: ''
-      })
-      setShowBlockForm(false)
-      setBlockFormErrors({})
       const targetPath = typeof to === 'string' ? to : (id ? `/projects/${id}` : '/projects')
       navigate(targetPath, options)
       return false
@@ -2071,16 +2042,6 @@ export default function EditProject() {
                             {extraCells > 0 ? ` (${extraCells} extra cells)` : ''}
                           </p>
                           {extraPercentage > 50 && block.number_of_plots > 0 && (
-                            <p className="text-xs text-warning mt-1">
-                              Consider using {suggested.rows}×{suggested.cols} for a closer fit.
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    )
-                  })}
-
-                  
                   {(blocks.length > 0 || newBlocks.length > 0) && (
                     <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
                       {(() => {

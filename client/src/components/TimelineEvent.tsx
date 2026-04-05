@@ -386,35 +386,6 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   }
 
   const formatNoteDate = (dateString: string) => {
-    const date = new Date(dateString)
-    const now = new Date()
-    const diffInMs = now.getTime() - date.getTime()
-    const diffInMinutes = Math.floor(diffInMs / (1000 * 60))
-    const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60))
-    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24))
-
-    // Less than 1 minute
-    if (diffInMinutes < 1) {
-      return 'Just now'
-    }
-    // Less than 1 hour
-    else if (diffInMinutes < 60) {
-      return `${diffInMinutes}m ago`
-    }
-    // Less than 24 hours
-    else if (diffInHours < 24) {
-      return `${diffInHours}h ago`
-    }
-    // Yesterday
-    else if (diffInDays === 1) {
-      return 'Yesterday'
-    }
-    // Less than 7 days
-    else if (diffInDays < 7) {
-      return `${diffInDays}d ago`
-    }
-    // More than a week - show full date
-    else {
       return formatDate(date)
     }
   }

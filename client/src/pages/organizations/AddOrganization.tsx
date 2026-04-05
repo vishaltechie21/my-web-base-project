@@ -1432,17 +1432,6 @@ useEffect(() => {
                               onChange={(e) => {
                                 const { checked } = e.target
                                 if (checked) {
-                                  setOrganization(prev => ({
-                                    ...prev,
-                                    permissions: [...prev.permissions, permission]
-                                  }))
-                                } else {
-                                  setOrganization(prev => ({
-                                    ...prev,
-                                    permissions: prev.permissions.filter(p => p !== permission)
-                                  }))
-                                }
-                              }}
                               className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
                             />
                             <div className="flex-1 min-w-0">
@@ -2129,25 +2118,6 @@ function PlannedUsersEditor({
     const digitsOnly = agentPhone.replace(/\D/g, '')
 
     if (agentPhone.startsWith('+91') && digitsOnly.startsWith('91')) {
-      const afterPrefix = digitsOnly.slice(2)
-      if (afterPrefix.length > MAX_PHONE_LENGTH) {
-        return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
-      }
-      if (afterPrefix.length !== MAX_PHONE_LENGTH) {
-        return 'Enter a valid mobile number (10 digits after +91).'
-      }
-      return null
-    }
-
-    if (digitsOnly.length > MAX_PHONE_LENGTH) {
-      return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
-    }
-    if (digitsOnly.length !== MAX_PHONE_LENGTH) {
-      return 'Enter a valid 10-digit mobile number.'
-    }
-    return null
-  }
-
   useEffect(() => {
     const rows = existing ?? []
     const filled = rows.filter((r) => (r.name?.trim() || r.email?.trim()))
@@ -2358,24 +2328,6 @@ function PlannedUsersEditor({
                       value={u.phone ?? ''}
                       autoComplete="tel"
                       aria-invalid={Boolean(phoneError)}
-                      onChange={(e) => {
-                        const raw = e.target.value
-                        const trimmed = raw.trim()
-                        const hasCountryPrefix = trimmed.startsWith('+91')
-                        const digitsOnly = raw.replace(/\D/g, '')
-
-                        let limited = ''
-                        let exceeded = false
-
-                        if (hasCountryPrefix && digitsOnly.startsWith('91')) {
-                          const after = digitsOnly.slice(2)
-                          exceeded = after.length > MAX_PHONE_LENGTH
-                          limited = '+91' + after.slice(0, MAX_PHONE_LENGTH)
-                        } else {
-                          exceeded = digitsOnly.length > MAX_PHONE_LENGTH
-                          limited = digitsOnly.slice(0, MAX_PHONE_LENGTH)
-                        }
-
                         updateRow(u.id, { phone: limited })
 
                         // Validate and set error (same as manager phone input)

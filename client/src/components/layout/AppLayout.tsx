@@ -2,6 +2,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { useEffect, useState, useCallback } from 'react'
 import CRMDoubleSidebarNav from './CRMDoubleSidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
+import SidebarNav from './SidebarNav'
 import NotificationCentre from '../NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
 import Avatar from '../Avatar'
@@ -553,12 +554,14 @@ export default function AppLayout() {
               )}
               <NotificationCentre />
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
-              </div>
             </div>
-          </div>
-          <div className="flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 lg:p-6 bg-neutral-50 w-full">
+          </aside>
+        )}
+
+        <main className="flex-1 min-w-0 max-w-full overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8 bg-neutral-50 relative">
+          <div className="mx-auto w-full max-w-7xl">
             {isHrmsModuleContentPath(location.pathname) ? (
-              <div className="mx-auto w-full min-w-0 max-w-7xl">
+              <div className="min-w-0">
                 <Outlet />
               </div>
             ) : (

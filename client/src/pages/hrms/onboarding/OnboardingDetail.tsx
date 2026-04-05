@@ -229,16 +229,6 @@ export default function OnboardingDetail() {
               type="password"
               class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               placeholder="Enter new password (${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters)"
-              minlength="${MIN_PASSWORD_LENGTH}"
-              maxlength="${MAX_PASSWORD_LENGTH}"
-            />
-          </div>
-          <div>
-            <label class="block text-sm font-medium text-neutral-700 mb-2">Confirm Password</label>
-            <input
-              id="swal-confirm-password"
-              type="password"
-              class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               placeholder="Confirm new password"
               minlength="${MIN_PASSWORD_LENGTH}"
               maxlength="${MAX_PASSWORD_LENGTH}"
@@ -252,31 +242,6 @@ export default function OnboardingDetail() {
       confirmButtonText: 'Set Password',
       cancelButtonText: 'Cancel',
       confirmButtonColor: '#f59e0b',
-      width: '500px',
-      preConfirm: () => {
-        const password = (document.getElementById('swal-password') as HTMLInputElement)?.value
-        const confirmPassword = (document.getElementById('swal-confirm-password') as HTMLInputElement)?.value
-
-        if (!password || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
-          Swal.showValidationMessage(`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`)
-          return false
-        }
-
-        if (password !== confirmPassword) {
-          Swal.showValidationMessage('Passwords do not match')
-          return false
-        }
-
-        return password
-      }
-    })
-
-    if (!formValues) {
-      return
-    }
-
-    setUpdating(true)
-    setError(null)
 
     const showLoading = () =>
       Swal.fire({

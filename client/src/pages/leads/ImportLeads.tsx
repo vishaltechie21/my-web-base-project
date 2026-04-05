@@ -596,27 +596,6 @@ export default function ImportLeads() {
   const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     const file = event.dataTransfer.files?.[0] || event.dataTransfer.files[0]
-    if (file) {
-      setSelectedFile(file)
-      setMessage(null)
-      setDuplicateErrors(new Map())
-      setValidationErrors(new Map())
-
-      try {
-        const buffer = await file.arrayBuffer()
-        const workbook = XLSX.read(buffer)
-        const sheetName = workbook.SheetNames[0]
-        const worksheet = workbook.Sheets[sheetName]
-        const json = XLSX.utils.sheet_to_json<ExcelRow>(worksheet, { defval: '' })
-        await processExcelData(json)
-      } catch (error) {
-        console.error('Error parsing file:', error)
-        setMessage('Failed to parse file. Please ensure it is a valid Excel, CSV, or VCF file.')
-        setPreviewData(null)
-      }
-    }
-  }
-
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault()
   }
@@ -831,30 +810,6 @@ export default function ImportLeads() {
               </div>
             `,
             icon: allAssigned ? 'success' : 'warning',
-            confirmButtonText: 'View Leads',
-            confirmButtonColor: '#2d65bc',
-            showCancelButton: true,
-            cancelButtonText: 'Import More',
-            cancelButtonColor: '#6b7280',
-            customClass: {
-              popup: 'rounded-lg',
-              confirmButton: 'px-6 py-2 rounded-md font-medium',
-              cancelButton: 'px-6 py-2 rounded-md font-medium'
-            },
-            buttonsStyling: false
-          }).then((finalResult) => {
-            if (finalResult.isConfirmed) {
-              navigate('/leads')
-            } else if (finalResult.dismiss === Swal.DismissReason.cancel) {
-              setSelectedFile(null)
-              setPreviewData(null)
-              setMessage(null)
-              setImportedLeadIds([])
-              setSelectedRuleId('')
-              const fileInput = document.getElementById('file-input') as HTMLInputElement
-              if (fileInput) fileInput.value = ''
-            }
-          })
         } else {
           // No rule selected, show normal success popup
           showSuccessPopupFinal(importedCount, skippedCount, skippedMessage)
@@ -895,16 +850,6 @@ export default function ImportLeads() {
         </div>
       `,
       icon: 'success',
-      confirmButtonText: 'View Leads',
-      confirmButtonColor: '#2d65bc',
-      showCancelButton: true,
-      cancelButtonText: 'Import More',
-      cancelButtonColor: '#6b7280',
-      customClass: {
-        popup: 'rounded-lg',
-        confirmButton: 'px-6 py-2 rounded-md font-medium',
-        cancelButton: 'px-6 py-2 rounded-md font-medium'
-      },
       buttonsStyling: false,
       allowOutsideClick: false,
       allowEscapeKey: false
@@ -1289,22 +1234,6 @@ export default function ImportLeads() {
           icon: 'warning',
           showCancelButton: true,
           confirmButtonText: 'Import Non-Duplicates',
-          cancelButtonText: 'Cancel',
-          confirmButtonColor: '#2d65bc',
-          cancelButtonColor: '#6b7280',
-          customClass: {
-            popup: 'rounded-lg',
-            confirmButton: 'px-6 py-2 rounded-md font-medium',
-            cancelButton: 'px-6 py-2 rounded-md font-medium'
-          },
-          buttonsStyling: false
-        })
-
-        if (!result.isConfirmed) {
-          return
-        }
-      }
-
       // Filter out duplicates and import only unique valid leads
       const leadsToImport = validLeads.filter((lead) => {
         const originalIndex = validLeadToOriginalIndex.get(lead)

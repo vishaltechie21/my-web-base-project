@@ -675,16 +675,6 @@ export default function Leads() {
       if (zohoFilters && zohoFilters.fieldFilters?.length > 0) {
         // Helper to check if a filter is active (has a value)
         const isFilterActive = (f: FieldFilter): boolean => {
-          if (f.type === 'multiselect') {
-            return Array.isArray(f.value) && f.value.length > 0
-          }
-          if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-            return Boolean(f.value.from || f.value.to)
-          }
-          if (f.type === 'number') {
-            return typeof f.value === 'number' && f.value > 0
-          }
-          return Boolean(f.value)
         }
 
         // Separate include and exclude filters, only including active ones
@@ -984,16 +974,6 @@ export default function Leads() {
   // Pagination calculations
   // Use real count from database when no filters are applied, otherwise use filtered count
   const hasActiveFilters = searchTerm || (statusFilter !== 'all' && statusFilter !== '') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || (zohoFilters && zohoFilters.fieldFilters && zohoFilters.fieldFilters.some((f: FieldFilter) => {
-    if (f.type === 'multiselect') {
-      return Array.isArray(f.value) && f.value.length > 0
-    }
-    if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-      return Boolean(f.value.from || f.value.to)
-    }
-    if (f.type === 'number') {
-      return typeof f.value === 'number' && f.value > 0
-    }
-    return Boolean(f.value)
   }))
 
   useFilterClearGuard({

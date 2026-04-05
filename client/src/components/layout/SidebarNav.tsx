@@ -305,19 +305,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   };
 
   const toggleSection = (section: SectionKey) => {
-    if (section === 'whatsapp') {
-      setWhatsappOpen(!whatsappOpen);
-      setGoogleAdsOpen(false);
-      setIntegrationsOpen(true);
-      return;
-    }
-    if (section === 'googleAds') {
-      setGoogleAdsOpen(!googleAdsOpen);
-      setWhatsappOpen(false);
-      setIntegrationsOpen(true);
-      return;
-    }
-
     setLeadsOpen(section === 'leads' ? !leadsOpen : false)
     setDealsOpen(section === 'deals' ? !dealsOpen : false)
     setCallsOpen(section === 'calls' ? !callsOpen : false)
@@ -795,18 +782,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   {...guardProps}
                 />
                 {profile?.role === 'manager' && (
-                  <NavItem
-                    to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
-                    icon={<i className="fas fa-unlock" aria-hidden></i>}
-                    label="Unit Release Requests"
-                    onClick={onNavigate}
-                    collapsed={collapsed}
-                    {...guardProps}
-                  />
-                )}
-              </div>
-            )}
-
             {collapsed && inventoryOpen && (
               <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
                 <div className="p-3 space-y-2">
@@ -844,19 +819,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                       icon={<i className="fas fa-unlock" aria-hidden></i>}
                       label="Unit Release Requests"
                       onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
-                      collapsed={false}
-                      {...guardProps}
-                    />
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        )
-      }
-
-      
-      {
         showOrgSection && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('org')} onMouseLeave={handleMouseLeave}>
             <SectionHeader

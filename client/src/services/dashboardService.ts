@@ -400,16 +400,6 @@ export class CrmDashboardService {
     switch (this.user?.role) {
       case 'organization':
         dealCountQuery = dealCountQuery.eq('organization_id', this.user.id)
-        break
-      case 'manager': {
-        const { data: managerAgents } = await supabase
-          .from('users')
-          .select('id')
-          .eq('parent_id', this.user.id)
-          .eq('role', 'agent')
-
-        const agentIds = managerAgents?.map(agent => agent.id) || []
-        if (agentIds.length > 0) {
           dealCountQuery = dealCountQuery.in('assigned_to', agentIds)
         } else {
           dealCountQuery = dealCountQuery.eq('id', 'no-agents-for-manager')
@@ -438,16 +428,6 @@ export class CrmDashboardService {
     switch (this.user?.role) {
       case 'organization':
         lastMonthDealCountQuery = lastMonthDealCountQuery.eq('organization_id', this.user.id)
-        break
-      case 'manager': {
-        const { data: managerAgents } = await supabase
-          .from('users')
-          .select('id')
-          .eq('parent_id', this.user.id)
-          .eq('role', 'agent')
-
-        const agentIds = managerAgents?.map(agent => agent.id) || []
-        if (agentIds.length > 0) {
           lastMonthDealCountQuery = lastMonthDealCountQuery.in('assigned_to', agentIds)
         } else {
           lastMonthDealCountQuery = lastMonthDealCountQuery.eq('id', 'no-agents-for-manager')
@@ -587,33 +567,6 @@ export class CrmDashboardService {
 
     const { data: leadsData, error: leadsError } = await leadsQuery
 
-    if (leadsError) {
-      console.error('Error fetching leads data:', leadsError)
-      if (countError) {
-        // Both queries failed, return default
-        return this.getDefaultMetrics()
-      }
-    }
-
-    const leads = leadsData || []
-    const now = new Date()
-    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())
-    const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
-    const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
-
-    // Use count query result for all-time leads (handles all leads, not just first 1000)
-    // If count is null/undefined, fall back to data query length (but log warning)
-    const allTimeLeads = totalLeads !== null && totalLeads !== undefined
-      ? totalLeads
-      : (leads.length || 0)
-
-    // Calculate total leads at end of last month (for trend comparison)
-    const lastMonthTotalLeads = leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt <= lastMonthEnd
-    }).length
-
-    // Get all-time deal count using count query (handles all deals, not limited to 1000)
     const { count: totalDeals, error: dealCountError } = await supabase
       .from('leads')
       .select('id', { count: 'exact', head: true })
@@ -646,17 +599,6 @@ export class CrmDashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
     }).length || 0)
 
-    // Calculate revenue based on actual deal values
-    const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
-    const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
-
-    const lastMonthDealsWithValue = leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd &&
-        lead.is_deal === true && lead.deal_value
-    })
-    const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
-
     // Calculate tasks (count unique tasks for agents under this manager)
     // Only count open tasks (task_status === 'open')
     // Get tasks CREATED by team or ASSIGNED to team
@@ -664,31 +606,6 @@ export class CrmDashboardService {
       .from('timeline_events')
       .select('id, created_at, lead_id, metadata, event_subtype')
       .or(`agent_id.in.(${agentIds.join(',')}),metadata->>assigned_to.in.(${agentIds.join(',')})`)
-      .eq('event_type', 'task')
-      .in('event_subtype', ['task_created', 'task_updated'])
-
-    // Deduplicate tasks by lead_id + task metadata to count unique tasks
-    const uniqueTasks = new Map()
-    taskEvents?.forEach(event => {
-      const taskId = `${event.lead_id}-${event.metadata?.task_subject || event.id}`
-      // Keep the most recent event for each task (prefer task_updated over task_created)
-      if (!uniqueTasks.has(taskId) || event.event_subtype === 'task_updated') {
-        uniqueTasks.set(taskId, event)
-      }
-    })
-
-    // Filter to only count open tasks
-    const openTasks = Array.from(uniqueTasks.values()).filter(event => {
-      const metadata = event.metadata as { task_status?: string } | null
-      return metadata?.task_status === 'open'
-    })
-
-    const activities = openTasks.length || 0
-    const lastMonthActivities = openTasks.filter(event => {
-      const createdAt = new Date(event.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
-    }).length || 0
-
     // Get project counts for manager's organization
     const organizationId = this.user?.organization_id || this.user?.id
 
@@ -703,20 +620,6 @@ export class CrmDashboardService {
       .from('projects')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', organizationId)
-      .or('is_hidden.is.null,is_hidden.eq.false')
-      .gte('created_at', lastMonthStartISO)
-      .lte('created_at', lastMonthEndISO)
-
-    return {
-      leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
-      deals: this.calculateTrend(deals, lastMonthDeals),
-      revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
-      activities: this.calculateTrend(activities, lastMonthActivities),
-      projects: this.calculateTrend(totalProjects || 0, lastMonthProjects || 0)
-    }
-  }
-
-  /**
    * Agent metrics - Personal level data
    */
   private async getAgentMetrics(): Promise<DashboardMetrics> {
@@ -736,38 +639,6 @@ export class CrmDashboardService {
 
     // Also get leads data for other calculations (deals, revenue, etc.)
     const leadsQuery = await this.buildLeadsQuery()
-    const { data: leadsData, error: leadsError } = await leadsQuery
-
-    if (leadsError) {
-      console.error('Error fetching leads data:', leadsError)
-      if (countError) {
-        // Both queries failed, return default
-        return this.getDefaultMetrics()
-      }
-    }
-
-    const leads = leadsData || []
-    const now = new Date()
-    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())
-    const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
-    const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
-
-    // Use count query result for all-time leads (handles all leads, not just first 1000)
-    // If count is null/undefined, fall back to data query length (but log warning)
-    const allTimeLeads = totalLeads !== null && totalLeads !== undefined
-      ? totalLeads
-      : (leads.length || 0)
-
-    // Calculate total leads at end of last month (for trend comparison)
-    const lastMonthTotalLeads = leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt <= lastMonthEnd
-    }).length
-
-    // Get all-time deal count using count query (handles all deals, not limited to 1000)
-    const { count: totalDeals, error: dealCountError } = await supabase
-      .from('leads')
-      .select('id', { count: 'exact', head: true })
       .eq('assigned_to', this.user?.id)
       .eq('is_deal', true)
 
@@ -788,29 +659,6 @@ export class CrmDashboardService {
     }
     if (lastMonthDealCountError) {
       console.error('Error fetching agent last month deal count:', lastMonthDealCountError)
-    }
-
-    // Use count query result for deals (handles all deals, not just first 1000)
-    const deals = totalDeals !== null && totalDeals !== undefined ? totalDeals : (leads.filter(lead => lead.is_deal === true).length || 0)
-    const lastMonthDeals = lastMonthDealsCount !== null && lastMonthDealsCount !== undefined ? lastMonthDealsCount : (leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
-    }).length || 0)
-
-    if (totalDeals === null || totalDeals === undefined) {
-    }
-
-    // Calculate revenue based on actual deal values
-    const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
-    const estimatedRevenue = dealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
-
-    const lastMonthDealsWithValue = leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd &&
-        lead.is_deal === true && lead.deal_value
-    })
-    const lastMonthRevenue = lastMonthDealsWithValue.reduce((sum, lead) => sum + (lead.deal_value || 0), 0)
-
     // Calculate tasks (count unique tasks for this agent)
     // Only count open tasks (task_status === 'open')
     // Get tasks CREATED by or ASSIGNED to this agent
@@ -818,31 +666,6 @@ export class CrmDashboardService {
       .from('timeline_events')
       .select('id, created_at, lead_id, metadata, event_subtype')
       .or(`agent_id.eq.${this.user?.id},metadata->>assigned_to.eq.${this.user?.id}`)
-      .eq('event_type', 'task')
-      .in('event_subtype', ['task_created', 'task_updated'])
-
-    // Deduplicate tasks by lead_id + task metadata to count unique tasks
-    const uniqueTasks = new Map()
-    taskEvents?.forEach(event => {
-      const taskId = `${event.lead_id}-${event.metadata?.task_subject || event.id}`
-      // Keep the most recent event for each task (prefer task_updated over task_created)
-      if (!uniqueTasks.has(taskId) || event.event_subtype === 'task_updated') {
-        uniqueTasks.set(taskId, event)
-      }
-    })
-
-    // Filter to only count open tasks
-    const openTasks = Array.from(uniqueTasks.values()).filter(event => {
-      const metadata = event.metadata as { task_status?: string } | null
-      return metadata?.task_status === 'open'
-    })
-
-    const activities = openTasks.length || 0
-    const lastMonthActivities = openTasks.filter(event => {
-      const createdAt = new Date(event.created_at)
-      return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
-    }).length || 0
-
     // Get assigned project counts for agent
     const { count: totalProjects } = await supabase
       .from('project_agents')
@@ -855,19 +678,6 @@ export class CrmDashboardService {
       .select('id', { count: 'exact', head: true })
       .eq('agent_id', this.user?.id)
       .eq('is_active', true)
-      .gte('created_at', lastMonthStartISO)
-      .lte('created_at', lastMonthEndISO)
-
-    return {
-      leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
-      deals: this.calculateTrend(deals, lastMonthDeals),
-      revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
-      activities: this.calculateTrend(activities, lastMonthActivities),
-      projects: this.calculateTrend(totalProjects || 0, lastMonthProjects || 0)
-    }
-  }
-
-  /**
    * Get pipeline stages based on lead statuses
    */
   private async getPipelineStages(): Promise<PipelineStage[]> {

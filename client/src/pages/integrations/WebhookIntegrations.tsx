@@ -516,17 +516,6 @@ Please check the backend server logs for more details.`;
               <div className="flex items-center">
                 <i className="fas fa-clock text-neutral-400 mr-2"></i>
                 <span className="text-sm text-neutral-500">Real-time triggers</span>
-              </div>
-            </div>
-
-            <button
-              disabled
-              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
-            >
-              <i className="fas fa-clock mr-2"></i>
-              Coming Soon
-            </button>
-          </div>
         </div>
       </div>
 

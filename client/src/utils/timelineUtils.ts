@@ -302,18 +302,6 @@ export async function createLeadUpdateTimelineEvent(
     }
 
     // Get current user from session or Supabase auth
-    let userId: string | null = null
-    const savedSession = localStorage.getItem('user_session')
-
-    if (savedSession) {
-      try {
-        const parsed = JSON.parse(savedSession)
-        userId = parsed.user_id
-      } catch (e) {
-        console.error('Error parsing session:', e)
-      }
-    }
-
     if (!userId) {
       const { data: { user } } = await supabase.auth.getUser()
       userId = user?.id || null
@@ -325,17 +313,6 @@ export async function createLeadUpdateTimelineEvent(
     }
 
     // Get user details
-    const { data: profile } = await supabase
-      .from('users')
-      .select('id, name, email, role, organization_id')
-      .eq('id', userId)
-      .single()
-
-    if (!profile) {
-      console.error('User profile not found')
-      return
-    }
-
     // Create descriptive message with special handling for status changes
     let description: string
     const metadata: Record<string, unknown> = {

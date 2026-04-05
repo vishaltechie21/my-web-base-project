@@ -782,19 +782,6 @@ export default function Deals() {
     setDealSourceFilter('all')
     setCurrentPage(1)
 
-    // Clear Zoho filters from localStorage
-    try {
-      const entityTypeKey = viewType === 'won'
-        ? 'deals-won'
-        : viewType === 'lost'
-          ? 'deals-lost'
-          : viewType === 'reopen'
-            ? 'deals-reopen'
-            : 'deals'
-      localStorage.removeItem(`filters-${entityTypeKey}`)
-    } catch (error) {
-      console.error('Failed to clear saved filters from localStorage:', error)
-    }
   }
 
   useFilterClearGuard({

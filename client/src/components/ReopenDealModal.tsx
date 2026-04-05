@@ -103,16 +103,6 @@ export default function ReopenDealModal({
                 title: 'Description Required!',
                 text: 'Please provide a reason for reopening the deal.',
                 icon: 'warning',
-                didOpen: () => {
-                    const container = document.querySelector('.swal2-container') as HTMLElement
-                    if (container) {
-                        container.style.zIndex = '10000'
-                    }
-                }
-            })
-            return
-        }
-
         // Validate description length
         if (needsDescription && reopenDescription.trim()) {
             const lengthError = validateInputLength(reopenDescription, 'text', MAX_GENERAL_TEXT_LENGTH)
@@ -121,16 +111,6 @@ export default function ReopenDealModal({
                 await Swal.fire({
                     title: 'Description Too Long!',
                     text: lengthError,
-                    icon: 'warning',
-                    didOpen: () => {
-                        const container = document.querySelector('.swal2-container') as HTMLElement
-                        if (container) {
-                            container.style.zIndex = '10000'
-                        }
-                    }
-                })
-                return
-            }
         }
 
         // Additional safety check: Ensure we have a valid lead ID
@@ -139,31 +119,10 @@ export default function ReopenDealModal({
                 title: 'Error!',
                 text: 'Invalid deal information. Please refresh and try again.',
                 icon: 'error',
-                didOpen: () => {
-                    const container = document.querySelector('.swal2-container') as HTMLElement
-                    if (container) {
-                        container.style.zIndex = '10000'
-                    }
-                }
-            })
-            return
-        }
-
         if (!reopenSelectedStage) {
             await Swal.fire({
                 title: 'Stage Required!',
                 text: 'Please select a stage to move the deal to.',
-                icon: 'warning',
-                didOpen: () => {
-                    const container = document.querySelector('.swal2-container') as HTMLElement
-                    if (container) {
-                        container.style.zIndex = '10000'
-                    }
-                }
-            })
-            return
-        }
-
         setIsReopening(true)
         try {
             const userId = profile?.id ?? null
@@ -301,18 +260,6 @@ export default function ReopenDealModal({
                     },
                     priority: 'high',
                     is_private: false
-                })
-
-                // Dispatch custom event to notify timeline components to refresh
-                window.dispatchEvent(new CustomEvent('timelineEventCreated', {
-                    detail: { leadId: lead.id, eventId }
-                }))
-
-                // Add note with reopen reason details for better visibility in timeline
-                if (eventId) {
-                    try {
-                        await timelineService.addTimelineNote({
-                            event_id: eventId,
                             content: `Reason for reopening: ${reopenReason}\n\nDeal moved from "${oldStage}" to "${reopenSelectedStage}" stage.${latestReopenRequest ? `\n\nOriginal request by: ${latestReopenRequest.requested_by} (${latestReopenRequest.requested_by_role})` : ''}`,
                             is_private: false
                         })
@@ -521,63 +468,11 @@ export default function ReopenDealModal({
                                         <i className="fas fa-clock text-warning"></i>
                                         <span className="text-sm font-semibold text-warning-dark">Status: Pending Approval</span>
                                     </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
-                                            Requested Stage
-                                        </label>
-                                        <p className="text-sm font-medium text-neutral-900">{latestReopenRequest.requested_stage}</p>
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
-                                            Reason for Reopening
-                                        </label>
-                                        <div className="p-3 bg-white border border-neutral-200 rounded-lg min-h-[60px] max-h-[300px] overflow-y-auto scrollbar-thin">
-                                            <p className="text-sm text-neutral-700 whitespace-pre-wrap break-words overflow-wrap-anywhere leading-relaxed">
-                                                {latestReopenRequest.reason || 'No reason provided'}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                                <p className="mt-2 text-xs text-neutral-500">
                                     Your request is pending approval from the organization. You cannot submit a new request until this one is approved or rejected.
                                 </p>
                             </div>
                         ) : (
                             // Editable description field for new request
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                                    Reason for Reopening <span className="text-error">*</span>
-                                </label>
-                                <textarea
-                                    value={reopenDescription}
-                                    onChange={(e) => {
-                                        const value = e.target.value
-                                        setReopenDescription(value)
-                                        const error = validateInputLength(value, 'text', MAX_GENERAL_TEXT_LENGTH)
-                                        setDescriptionError(error)
-                                    }}
-                                    placeholder="Enter reason for reopening the deal..."
-                                    rows={4}
-                                    maxLength={MAX_GENERAL_TEXT_LENGTH}
-                                    className={`w-full px-3 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${
-                                        descriptionError
-                                            ? 'border-error focus:ring-error focus:border-error'
-                                            : 'border-primary'
-                                    }`}
-                                    required
-                                    aria-invalid={Boolean(descriptionError)}
-                                />
-                                {descriptionError ? (
-                                    <p className="mt-1 text-xs text-error" role="alert">
-                                        {descriptionError}
-                                    </p>
-                                ) : (
-                                    <p className="mt-1 text-xs text-neutral-500">
-                                        Please provide a brief explanation for why this deal should be reopened. 
-                                    </p>
-                                )}
-                            </div>
-                        )
                     )}
 
                     

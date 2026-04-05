@@ -1623,14 +1623,3 @@ function DashboardRoute() {
   }
 
   if (profile?.role === 'hr' || profile?.role === 'other') {
-    return <Navigate to="/hrms" replace />
-  }
-
-  // Redirect to role-based dashboard
-  const rolePrefix = profile?.role === 'agent' ? '/agent' :
-    profile?.role === 'manager' ? '/manager' :
-      profile?.role === 'organization' ? '/organization' :
-        profile?.role === 'administrator' ? '/superadmin' : '/dashboard'
-  return <Navigate to={`${rolePrefix}/dashboard`} replace />
-}
-

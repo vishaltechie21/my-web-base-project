@@ -198,21 +198,6 @@ export class GoogleAdsManagementService {
     campaignId?: string
   ): Promise<GoogleAdsAd[]> {
     let url = `${this.baseUrl}/api/google-ads-management/ads/${adAccountId}`;
-    const params = new URLSearchParams();
-
-    if (adGroupId) params.append('adGroupId', adGroupId);
-    if (campaignId) params.append('campaignId', campaignId);
-
-    if (params.toString()) {
-      url += `?${params.toString()}`;
-    }
-
-    const response = await fetch(url, {
-      headers: this.buildSessionHeaders(),
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
       throw new Error(error.error || 'Failed to fetch ads');
     }
 

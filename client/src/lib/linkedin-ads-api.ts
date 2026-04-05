@@ -238,16 +238,6 @@ class LinkedInAdsAPI {
   async getLeadForms(accessToken: string, accountId: string): Promise<LinkedInAdsLeadForm[]> {
     const response = await fetch(
       `https://api.linkedin.com/v2/leadGenForms?q=search&search=(account:(values:List(urn:li:sponsoredAccount:${accountId})))`,
-      {
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'LinkedIn-Version': '202401'
-        }
-      }
-    );
-
-    if (!response.ok) {
-      const errorData = await response.json();
       throw new Error(`Failed to fetch lead forms: ${errorData.message || 'Unknown error'}`);
     }
 

@@ -320,22 +320,6 @@ export default function DealNegotiationPlotModal({
 
         let didSelectProject = false
 
-        try {
-          const events = await timelineService.getLeadTimelineEvents(leadId)
-          const quotationEvent = events.find(
-            (event) =>
-              event.title === 'Deal Stage Changed to Quotation' &&
-              event.metadata &&
-              typeof event.metadata === 'object' &&
-              'new_stage' in event.metadata &&
-              event.metadata.new_stage === 'Quotation' &&
-              'selected_unit_ids' in event.metadata
-          )
-
-          if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
-            const metadata = quotationEvent.metadata as Record<string, unknown>
-            const selectedUnitIds = metadata.selected_unit_ids as string[] | undefined
-            const primaryUnitId = metadata.primary_unit_id as string | undefined
             const expiryDate = metadata.expiry_date as string | undefined
 
             if (expiryDate) {
@@ -882,17 +866,6 @@ export default function DealNegotiationPlotModal({
 
         const quotationEvents = await timelineService.getLeadTimelineEvents(leadId)
         const quotationEvent = quotationEvents.find(
-          (event) =>
-            event.title === 'Deal Stage Changed to Quotation' &&
-            event.metadata &&
-            typeof event.metadata === 'object' &&
-            'new_stage' in event.metadata &&
-            event.metadata.new_stage === 'Quotation' &&
-            'selected_unit_ids' in event.metadata
-        )
-
-        if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
-          const metadata = quotationEvent.metadata as Record<string, unknown>
           const quotationUnitIds = metadata.selected_unit_ids as string[] | undefined
           quotationUnitIds?.forEach(id => releaseCandidates.add(id))
         }

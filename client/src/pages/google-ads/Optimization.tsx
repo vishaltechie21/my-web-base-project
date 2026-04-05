@@ -423,27 +423,6 @@ export default function GoogleAdsOptimization() {
                                 </h3>
                                 <div className="space-y-4">
                                     {audienceData.age.length === 0 ? <p className="text-neutral-500">No age data available.</p> : audienceData.age.map((item, idx) => (
-                                        <div key={idx} className="p-4 bg-neutral-50 rounded-lg border hover:border-primary transition-colors">
-                                            <div className="flex justify-between items-center mb-2">
-                                                <span className="font-semibold text-neutral-900">{item.segment}</span>
-                                                <span className="text-xs bg-white px-2 py-1 rounded border overflow-hidden">
-                                                    {GoogleAdsManagementService.formatPercentage(item.metrics.ctr)} CTR
-                                                </span>
-                                            </div>
-                                            <div className="grid grid-cols-2 gap-2 text-sm text-neutral-600">
-                                                {item.metrics.cost === 0 && item.metrics.impressions === 0 ? (
-                                                    <div className="col-span-2 italic text-neutral-400">No activity in selected period</div>
-                                                ) : (
-                                                    <>
-                                                        <div>Cost: {GoogleAdsManagementService.formatCurrency(item.metrics.cost, account.currencyCode)}</div>
-                                                        <div>Conv: {item.metrics.conversions}</div>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
                         </div>
                     )}
 

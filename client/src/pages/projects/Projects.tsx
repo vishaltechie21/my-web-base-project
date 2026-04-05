@@ -303,21 +303,6 @@ export default function Projects() {
       <div className="mb-8">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center">
-            <button
-              type="button"
-              onClick={handleBack}
-              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-              title="Go back"
-            >
-              <i className="fas fa-arrow-left text-xl"></i>
-            </button>
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-warehouse text-white text-xl"></i>
-              </div>
-              <h1 className="text-4xl font-bold text-neutral-800">Your Projects</h1>
-            </div>
-          </div>
           {profile?.role === 'organization' && (
             <button
               onClick={handleAddProject}

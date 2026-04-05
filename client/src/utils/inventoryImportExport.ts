@@ -505,23 +505,6 @@ export const validateImportData = async (
       plot_number: unitNumber,
       block_id: blockId,
       blockName: blockId ? undefined : blockName, // Store block name if block needs to be created
-      status,
-      unit_location: String(row['Unit Location'] || '').trim() || null,
-      unit_description: String(row['Unit Description'] || '').trim() || null,
-      plot_size: finalPlotSize || null,
-      width: row['Width'] ? parseFloat(String(row['Width'])) : null,
-      length: row['Length'] ? parseFloat(String(row['Length'])) : null,
-      dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)'])
-        ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
-        : null,
-      price,
-      sold_to: (status === 'sold' || status === 'registry') ? String(row['Sold To'] || '').trim() || null : null,
-      sold_by: (status === 'sold' || status === 'registry') ? String(row['Sold By'] || '').trim() || null : null,
-      hold_by: (status === 'hold' || status === 'strong_hold') ? String(row['Hold By'] || '').trim() || null : null,
-      hold_valid_till: (status === 'hold' || status === 'strong_hold') ? String(row['Hold Till'] || '').trim() || null : null,
-      grid_row: row['Grid Row'] && row['Grid Row'] !== '—' ? parseInt(String(row['Grid Row']), 10) : null,
-      grid_col: row['Grid Column'] && row['Grid Column'] !== '—' ? parseInt(String(row['Grid Column']), 10) : null
-    })
   }
 
   // Prepare blocks to create (if project has no blocks) - declare before usage

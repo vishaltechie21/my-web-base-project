@@ -709,25 +709,6 @@ export default function CreateProject() {
   }
 
   const handleAddBlockAndClose = () => {
-    if (!validateBlockForm()) {
-      return
-    }
-    if (!hasFormChanges) {
-      setHasFormChanges(true)
-    }
-
-    const newBlock: CreateBlockData = {
-      name: blockForm.name.trim(),
-      number_of_plots: blockForm.number_of_plots,
-      grid_rows: blockForm.grid_rows,
-      grid_cols: blockForm.grid_cols,
-      plot_number_series_start: blockForm.plot_number_series_start?.trim() || undefined
-    }
-
-    const updatedBlocks = [...blocks, newBlock]
-    setBlocks(updatedBlocks)
-    resetBlockForm()
-    setBlockSectionError(null)
     setShowBlockForm(false)
   }
 

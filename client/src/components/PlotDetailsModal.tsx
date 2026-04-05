@@ -868,26 +868,6 @@ export default function PlotDetailsModal({
 
         await ProjectService.createPlot(projectId, createData, profile)
 
-        // Notify stakeholders for Hold or Registry
-        if (formData.status === 'hold' || formData.status === 'registry') {
-          const { data: project } = await supabase
-            .from('projects')
-            .select('name')
-            .eq('id', projectId)
-            .single()
-
-          await notifyUnitEvent({
-            projectId,
-            projectName: project?.name || 'Unknown Project',
-            unitNumber: formData.plot_number.trim(),
-            organizationId: profile.organization_id || profile.id,
-            status: formData.status as 'hold' | 'registry'
-          })
-        }
-
-        void Swal.fire({
-
-          title: 'Success!',
           text: 'Unit created successfully.',
           icon: 'success',
           confirmButtonText: 'OK'
@@ -1000,20 +980,6 @@ export default function PlotDetailsModal({
     if (plot && (otpStatuses.includes(formData.status) || isResellTransition) && plot.status !== formData.status) {
       try {
         setSubmitting(true)
-        let leadId = 'manual'
-        if (plot?.hold_by) {
-          try {
-            const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
-            if (holdByStr.trim().startsWith('[')) {
-              const holds = JSON.parse(holdByStr) as HoldEntry[]
-              const entryWithLead = holds.find((h) => h.lead_id)
-              if (entryWithLead && entryWithLead.lead_id) leadId = entryWithLead.lead_id
-            }
-          } catch {
-            // Ignore parsing errors
-          }
-        }
-
         const response = await fetch(`${API_BASE_URL}/api/otp/generate`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

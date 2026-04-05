@@ -165,16 +165,6 @@ export default function LeaveApply() {
       return
     }
 
-    if (!formData.reason.trim()) {
-      await Swal.fire({
-        title: 'Error',
-        text: 'Please provide a reason for leave',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-      return
-    }
-
     if (hasInsufficientBalance) {
       await Swal.fire({
         title: 'Insufficient Balance',

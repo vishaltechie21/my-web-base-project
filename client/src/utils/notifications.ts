@@ -617,16 +617,6 @@ export async function notifyDealWon(data: DealNotificationData): Promise<void> {
       metadata: {
         lead_name: data.leadName,
         final_value: data.value,
-        timestamp: new Date().toISOString()
-      }
-    }
-    return NotificationService.createNotification(notificationRequest)
-  })
-
-  await Promise.all(promises)
-}
-
-/**
  * Notify stakeholders when a unit is booked or registered
  */
 export async function notifyUnitEvent(data: UnitNotificationData): Promise<void> {

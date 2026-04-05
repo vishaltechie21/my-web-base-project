@@ -899,16 +899,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
       // Add Agent filter for manager users
       if (userRole === 'manager' && agents.length > 0) {
-        const agentFilter: FieldFilter = {
-          id: 'assigned_to',
-          field: 'assigned_to',
-          label: 'Agent',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: agents.map(a => a.name),
-          active: false
-        }
         return [...baseFilters, agentFilter]
       }
 
@@ -919,36 +909,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           id: 'name',
           field: 'name',
           label: 'Name',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'email',
-          field: 'email',
-          label: 'Email',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'phone',
-          field: 'phone',
-          label: 'Phone',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'status',
-          field: 'status',
-          label: 'Status',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
           options: ['active', 'suspended'],
           active: false
         }
@@ -987,18 +947,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           id: 'campaignName',
           field: 'campaignName',
           label: 'Campaign',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'status',
-          field: 'status',
-          label: 'Status',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
           options: ['ENABLED', 'PAUSED', 'REMOVED'],
           active: false
         },
@@ -1046,18 +994,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           id: 'adGroupName',
           field: 'adGroupName',
           label: 'Ad Group',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'status',
-          field: 'status',
-          label: 'Status',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
           options: ['ENABLED', 'PAUSED', 'REMOVED'],
           active: false
         },
@@ -1068,25 +1004,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'text',
           operator: 'include',
           value: '',
-          active: false
-        },
-        {
-          id: 'impressions',
-          field: 'impressions',
-          label: 'Impressions ≥',
-          type: 'number',
-          operator: 'include',
-          value: 0,
-          active: false
-        },
-        {
-          id: 'clicks',
-          field: 'clicks',
-          label: 'Clicks ≥',
-          type: 'number',
-          operator: 'include',
-          value: 0,
-          active: false
         }
       ]
     } else if (normalizedEntityType === 'google_ads_keywords') {
@@ -1118,25 +1035,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           operator: 'include',
           value: [],
           options: ['ENABLED', 'PAUSED', 'REMOVED'],
-          active: false
-        },
-        {
-          id: 'impressions',
-          field: 'impressions',
-          label: 'Impressions ≥',
-          type: 'number',
-          operator: 'include',
-          value: 0,
-          active: false
-        },
-        {
-          id: 'clicks',
-          field: 'clicks',
-          label: 'Clicks ≥',
-          type: 'number',
-          operator: 'include',
-          value: 0,
-          active: false
         }
       ]
     } else if (normalizedEntityType === 'google_ads_ads') {
@@ -1145,47 +1043,9 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           id: 'adType',
           field: 'adType',
           label: 'Ad Type',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'status',
-          field: 'status',
-          label: 'Status',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['ENABLED', 'PAUSED', 'REMOVED'],
-          active: false
-        },
-        {
-          id: 'campaignId',
-          field: 'campaignId',
-          label: 'Campaign ID',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
           id: 'adGroupId',
           field: 'adGroupId',
           label: 'Ad Group ID',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'impressions',
-          field: 'impressions',
-          label: 'Impressions ≥',
-          type: 'number',
-          operator: 'include',
-          value: 0,
-          active: false
         }
       ]
     } else if (normalizedEntityType === 'google_ads_search_terms') {
@@ -1199,51 +1059,10 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           value: '',
           active: false
         },
-        {
-          id: 'campaignName',
-          field: 'campaignName',
-          label: 'Campaign',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
           id: 'adGroupName',
           field: 'adGroupName',
           label: 'Ad Group',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'matchType',
-          field: 'matchType',
-          label: 'Match Type',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
           options: ['EXACT', 'PHRASE', 'BROAD', 'NEAR_EXACT', 'NEAR_PHRASE'],
-          active: false
-        },
-        {
-          id: 'impressions',
-          field: 'impressions',
-          label: 'Impressions ≥',
-          type: 'number',
-          operator: 'include',
-          value: 0,
-          active: false
-        },
-        {
-          id: 'clicks',
-          field: 'clicks',
-          label: 'Clicks ≥',
-          type: 'number',
-          operator: 'include',
-          value: 0,
-          active: false
         }
       ]
     } else if (normalizedEntityType === 'google_ads_bidding_strategies') {
@@ -1315,19 +1134,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             'DETAILED_DEMOGRAPHICS',
             'CUSTOMER_MATCH'
           ],
-          active: false
-        },
-        {
-          id: 'status',
-          field: 'status',
-          label: 'Status',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['ENABLED', 'PAUSED', 'REMOVED'],
-          active: false
-        },
-        {
           id: 'size',
           field: 'size',
           label: 'Size ≥',
@@ -1419,49 +1225,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           id: 'full_name',
           field: 'full_name',
           label: 'Deal Name',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'email',
-          field: 'email',
-          label: 'Email',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'phone',
-          field: 'phone',
-          label: 'Phone',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'purpose_of_buying',
-          field: 'purpose_of_buying',
-          label: 'Purpose of Buying',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['Investment', 'Self Use', 'Resale', 'Rental Income'],
-          active: false
-        },
-        {
-          id: 'interested_in_location',
-          field: 'interested_in_location',
-          label: 'Interested in Location',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
           id: 'deal_stage',
           field: 'deal_stage',
           label: 'Deal Stage',
@@ -1478,98 +1241,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'number',
           operator: 'include',
           value: null,
-          active: false
-        },
-        {
-          id: 'company',
-          field: 'company',
-          label: 'Company',
-          type: 'text',
-          operator: 'include',
-          value: '',
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'created_at',
-          label: 'Date',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
-          active: false
-        }
-      ]
-
-      // Add organization filter for admin users only when organizations are loaded
-      if (userRole === 'administrator' && organizations.length > 0) {
-        const orgFilter: FieldFilter = {
-          id: 'organization_id',
-          field: 'organization_id',
-          label: 'Organization',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: organizations.map(org => org.name),
-          active: false
-        }
-        return [...baseFilters, orgFilter]
-      }
-
-      // Add Agent and Manager filters for organization users
-      if (userRole === 'organization') {
-        const additionalFilters: FieldFilter[] = []
-
-        // Add Manager filter if managers are loaded
-        if (managers.length > 0) {
-          const managerFilter: FieldFilter = {
-            id: 'manager_id',
-            field: 'manager_id',
-            label: 'Manager',
-            type: 'multiselect',
-            operator: 'include',
-            value: [],
-            options: managers.map(m => m.name),
-            active: false
-          }
-          additionalFilters.push(managerFilter)
-        }
-
-        // Add Agent filter if agents are loaded
-        if (agents.length > 0) {
-          const agentFilter: FieldFilter = {
-            id: 'assigned_to',
-            field: 'assigned_to',
-            label: 'Agent',
-            type: 'multiselect',
-            operator: 'include',
-            value: [],
-            options: agents.map(a => a.name),
-            active: false
-          }
-          additionalFilters.push(agentFilter)
-        }
-
-        if (additionalFilters.length > 0) {
-          return [...baseFilters, ...additionalFilters]
-        }
-      }
-
-      // Add Agent filter for manager users
-      if (userRole === 'manager' && agents.length > 0) {
-        const agentFilter: FieldFilter = {
-          id: 'assigned_to',
-          field: 'assigned_to',
-          label: 'Agent',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: agents.map(a => a.name),
-          active: false
-        }
-        return [...baseFilters, agentFilter]
-      }
-
-      return baseFilters
     } else if (normalizedEntityType === 'activities') {
       const baseFilters: FieldFilter[] = [
         {
@@ -1641,83 +1312,15 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           id: 'meeting_date_range',
           field: 'meeting_date',
           label: 'Meeting Date',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
-          active: false
-        }
-      ]
-
-      // Add organization filter for admin users only when organizations are loaded
-      if (userRole === 'administrator' && organizations.length > 0) {
-        const orgFilter: FieldFilter = {
-          id: 'organization_id',
-          field: 'organization_id',
-          label: 'Organization',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: organizations.map(org => org.name),
-          active: false
-        }
-        return [...baseFilters, orgFilter]
-      }
-
-      // Add Agent and Manager filters for organization users
-      if (userRole === 'organization') {
-        const additionalFilters: FieldFilter[] = []
-
-        // Add Manager filter if managers are loaded
-        if (managers.length > 0) {
-          const managerFilter: FieldFilter = {
-            id: 'manager_id',
-            field: 'manager_id',
-            label: 'Manager',
-            type: 'multiselect',
-            operator: 'include',
-            value: [],
-            options: managers.map(m => m.name),
-            active: false
-          }
-          additionalFilters.push(managerFilter)
-        }
-
         // Add Agent/Creator filter if agents are loaded
         if (agents.length > 0) {
           const agentFilter: FieldFilter = {
             id: 'agent_id',
             field: 'agent_id',
             label: 'Creator/Agent',
-            type: 'multiselect',
-            operator: 'include',
-            value: [],
-            options: agents.map(a => a.name),
-            active: false
-          }
-          additionalFilters.push(agentFilter)
-        }
-
-        if (additionalFilters.length > 0) {
-          return [...baseFilters, ...additionalFilters]
-        }
-      }
-
-      // Add Agent filter for manager users
-      if (userRole === 'manager' && agents.length > 0) {
-        const agentFilter: FieldFilter = {
           id: 'agent_id',
           field: 'agent_id',
           label: 'Creator/Agent',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: agents.map(a => a.name),
-          active: false
-        }
-        return [...baseFilters, agentFilter]
-      }
-
-      return baseFilters
     } else if (normalizedEntityType === 'inventory') {
       const filters: FieldFilter[] = [
         {
@@ -1807,18 +1410,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       ]
       return filters
     } else if (normalizedEntityType === 'documents') {
-      const filters: FieldFilter[] = [
-        {
-          id: 'user_id',
-          field: 'user_id',
-          label: 'Employee',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: agents.length > 0 ? agents.map(a => a.name) : [],
-          active: false
-        },
-        {
           id: 'document_type',
           field: 'document_type',
           label: 'Document Type',
@@ -1826,18 +1417,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           operator: 'include',
           value: [],
           options: ['offer_letter', 'id_proof', 'address_proof', 'experience_certificate', 'salary_slip', 'policy', 'other'],
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'created_at',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
-          active: false
-        }
-      ]
       return filters
     } else if (normalizedEntityType === 'employees' || normalizedEntityType === 'teams') {
       const filters: FieldFilter[] = [
@@ -1869,18 +1448,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           operator: 'include',
           value: [],
           options: ['active', 'inactive', 'suspended'],
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'created_at',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
-          active: false
-        }
-      ]
       return filters
     }
     return []
@@ -2163,19 +1730,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         }
 
         // Get all agents under the selected managers
-        const selectedManagerIds: string[] = []
-        const displayValues: string[] = []
-
-        for (const name of filter.value) {
-          if (typeof name === 'string') {
-            const manager = managers.find(m => m.name === name)
-            if (manager?.id) {
-              selectedManagerIds.push(manager.id)
-              displayValues.push(name)
-            }
-          }
-        }
-
         // Get all agent IDs under these managers
         const agentIds = agents
           .filter(agent => selectedManagerIds.includes(agent.manager_id))
@@ -2332,31 +1886,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         prev.map(filter => {
           if (filter.id === 'lead_source') {
             const value = source === 'all' ? [] : [source]
-            return {
-              ...filter,
-              value,
-              active: value.length > 0
-            }
-          }
-          return filter
-        })
-      )
-    },
     syncInventoryStatusFilter: (status: string) => {
       setFieldFilters(prev =>
         prev.map(filter => {
           if (filter.id === 'plot_status') {
             const value = status === 'all' ? [] : [status]
-            return {
-              ...filter,
-              value,
-              active: value.length > 0
-            }
-          }
-          return filter
-        })
-      )
-    },
     clearFilters: resetLocalState
   }))
 
@@ -2416,19 +1950,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   // Count active filters
   const activeFiltersCount = fieldFilters.filter(f => {
-    if (hiddenFilterIdSet?.has(f.id)) {
-      return false
-    }
-    if (f.type === 'multiselect') {
-      return f.active && Array.isArray(f.value) && f.value.length > 0
-    }
-    if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-      return f.active && (f.value.from || f.value.to)
-    }
-    if (f.type === 'number') {
-      return f.active && typeof f.value === 'number' && f.value > 0
-    }
-    return f.active && f.value
   }).length
 
   // Collapsed view - just show icon with notification badge
