@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
+import { notifyDealConversion } from '../utils/notifications'
+
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -169,6 +171,15 @@ export default function DealConversionModal({
           agent_id: dealOwner,
           organization_id: lead.organization_id || ''
         })
+
+      // Send notifications to stakeholders
+      await notifyDealConversion({
+        leadId: lead.id,
+        leadName: leadDisplayName,
+        organizationId: lead.organization_id || '',
+        agentId: dealOwner
+      })
+
 
       // Close modal first, then show success message
       onClose()

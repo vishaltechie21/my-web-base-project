@@ -175,7 +175,7 @@ export default function EmployeeProfile() {
       <EmployeeProfileHeader
         employee={employee}
         onBack={() => navigate('/hrms/employees')}
-        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr') ? () => setShowEditModal(true) : undefined}
+        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr' || profile?.id === employee.id) ? () => setShowEditModal(true) : undefined}
       />
 
       {/* Tab Navigation */}
@@ -335,6 +335,7 @@ export default function EmployeeProfile() {
         <EditEmployeeModal
           employee={employee}
           employeeData={employeeData}
+          profile={profile}
           onClose={() => setShowEditModal(false)}
           onUpdate={handleUpdateEmployeeProfile}
         />

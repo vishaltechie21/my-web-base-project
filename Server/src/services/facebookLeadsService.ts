@@ -2,6 +2,8 @@ import axios from 'axios';
 import { supabase } from '../config/database.js';
 import { MetaConfigService, MetaWebhookConfig } from './metaConfigService.js';
 import { DuplicateLeadService, type LeadData } from './duplicateLeadService.js';
+import { getMetaLeadsSinceTimestamp, isLeadWithinLookback, META_LEADS_LOOKBACK_HOURS } from '../utils/metaLeadWindow.js';
+import { notifyNewLeadToOrganization } from './notificationService.js';
 
 export class FacebookLeadsService {
   private baseUrl: string = 'https://graph.facebook.com/v24.0';
@@ -27,8 +29,6 @@ export class FacebookLeadsService {
 
   // Set organization ID and load configuration
   async setOrganization(organizationId: string): Promise<void> {
-    console.log('\n📋 Loading Meta configuration and forms for organization:', organizationId);
-
     this.organizationId = organizationId;
     await this.loadConfiguration();
     await this.loadForms();
@@ -76,7 +76,6 @@ export class FacebookLeadsService {
       if (!this.currentConfig) {
         throw new Error(`No Meta configuration found for organization ${this.organizationId}`);
       }
-      console.log(`✅ Loaded Meta configuration for organization ${this.organizationId}`);
     } catch (error) {
       console.error('❌ Failed to load Meta configuration:', error);
       throw error;
@@ -90,8 +89,6 @@ export class FacebookLeadsService {
     }
 
     try {
-      console.log(`\n📡 Loading ACTIVE forms from database...`);
-
       // Fetch forms from database for this organization (no status/platform dependency)
       const { data, error } = await supabase
         .from('meta_forms')
@@ -108,8 +105,6 @@ export class FacebookLeadsService {
       }
 
       if (data && data.length > 0) {
-        console.log(`\n📋 Found ${data.length} ACTIVE forms in database`);
-
         // Map database forms to our form structure (default platform to facebook)
         this.forms = data.map((form: Record<string, unknown>) => ({
           id: form.form_id as string,  // This is the leadgen ID
@@ -118,14 +113,7 @@ export class FacebookLeadsService {
         }));
 
         this.formIds = this.forms.map(form => form.id);
-
-        console.log(`\n✅ Successfully loaded ${this.forms.length} ACTIVE forms (leadgen IDs):`);
-        console.log(`📊 Active Forms (Leadgen IDs):`);
-        this.forms.forEach((form, index) => {
-          console.log(`   ${index + 1}. ${form.name} (Leadgen ID: ${form.id})`);
-        });
       } else {
-        console.log(`\n⚠️  No forms found in database`);
         this.forms = [];
         this.formIds = [];
       }
@@ -444,6 +432,19 @@ export class FacebookLeadsService {
         return false;
       }
 
+      // Notify stakeholders about the new lead
+      if (data) {
+        await notifyNewLeadToOrganization({
+          leadId: data.id,
+          leadName: data.full_name || 'New Lead',
+          leadSource: data.lead_source || 'Meta Ads',
+          organizationId: data.organization_id,
+          leadEmail: data.email,
+          leadPhone: data.phone,
+          createdByUserName: 'Meta Ads System'
+        });
+      }
+
       // Post-insert verification: Check if assigned_to was saved correctly
       if (data) {
         const expectedAssignedTo = leadToInsert.assigned_to;
@@ -518,9 +519,11 @@ export class FacebookLeadsService {
     try {
       // Use form ID directly to fetch leads: /{form_id}/leads  
       const url = `${this.baseUrl}/${formId}/leads`;
+      const since = getMetaLeadsSinceTimestamp();
       const params = {
         fields: 'created_time,id,ad_id,form_id,form,field_data,custom_disclaimer_responses,tracking_parameters,platform',
-        access_token: this.getPageAccessToken()
+        access_token: this.getPageAccessToken(),
+        since
       };
 
       console.log(`\n📡 Fetching leads directly from Form ID: ${formId}`);
@@ -548,7 +551,14 @@ export class FacebookLeadsService {
       let totalLeads = 0;
 
       if (response.data.data && response.data.data.length > 0) {
-        totalLeads = response.data.data.length;
+        const allLeads = response.data.data as Array<Record<string, unknown>>;
+        const recentLeads = allLeads.filter((lead) => isLeadWithinLookback(lead.created_time as string | undefined));
+
+        if (recentLeads.length !== allLeads.length) {
+          console.log(`⏳ Skipping leads older than ${META_LEADS_LOOKBACK_HOURS}h: ${allLeads.length - recentLeads.length} skipped`);
+        }
+
+        totalLeads = recentLeads.length;
         console.log(`\n📋 Found ${totalLeads} leads from ${this.getFormName(formId)}`);
 
         // Get form details from meta_forms table
@@ -566,7 +576,7 @@ export class FacebookLeadsService {
         console.log(`📝 Platform: ${formDetails.platform}, Form Name: ${formDetails.form_name}`);
 
         // Process each lead
-        for (const lead of response.data.data as Array<Record<string, unknown>>) {
+        for (const lead of recentLeads) {
           console.log(`\n📅 Processing lead created at: ${lead.created_time}`);
           console.log(`📋 Lead from API:`, {
             leadId: lead.id,

@@ -1,5 +1,21 @@
 import './src/config/env.js';
 
+// Temporary check for CallerDesk environment variables
+console.log("🔍 CallerDesk Environment Variables Check:");
+console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
+console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
+console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
+console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
+console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
+console.log("Env mode:", process.env.NODE_ENV || "development");
+// AI Calling (CallerDesk SIP + OpenAI) – set in .env on server (dev or prod)
+console.log("🔍 AI Calling env (server must have these):");
+console.log("  CALLERDESK_AI_API_KEY:", process.env.CALLERDESK_AI_API_KEY ? "Set ✅" : "Missing ❌");
+console.log("  CALLERDESK_AI_DESKPHONE:", process.env.CALLERDESK_AI_DESKPHONE ? "Set ✅" : "Missing ❌");
+console.log("  CALLERDESK_AI_AGENT_NUMBER:", process.env.CALLERDESK_AI_AGENT_NUMBER ? "Set ✅" : "Missing ❌");
+console.log("  SIP_USERNAME:", process.env.SIP_USERNAME ? "Set ✅" : "Missing ❌");
+console.log("  SIP_SERVER_HOST:", process.env.SIP_SERVER_HOST ? "Set ✅" : "Missing ❌");
+
 import express from 'express';
 import cors from 'cors';
 import http from 'http';
@@ -19,31 +35,64 @@ import authRoutes from './src/routes/auth.js';
 // Specialized webhook handlers (for direct routes that need specific paths)
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
 import { WhatsAppWebhook } from './src/webhook/whatsappWebhook.js';
+import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
+import emailRoutes from './src/routes/email.js';
+import tataTeleRoutes from './src/routes/tataTele.js';
+import aiCallingRoutes from './src/routes/aiCalling.js';
+import callerdeskRoutes from './src/routes/callerdesk.js';
+import { sipService } from './src/services/sipService.js';
+import { aiCallingService } from './src/services/aiCallingService.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
-import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
-import { TataTeleService } from './src/services/tataTeleService.js';
-
-// Legacy route imports (to be gradually refactored)
-import tataTeleRoutes from './src/routes/tataTele.js';
-import callerdeskRoutes from './src/routes/callerdesk.js';
+import path from 'path';
+import websiteManagementRoutes from './src/routes/websiteManagement.js';
+import toolsRoutes from './src/routes/tools.js';
+import userRoutes from './src/routes/users.js';
 import payrollRoutes from './src/routes/payroll.js';
 import biometricRoutes from './src/routes/biometric.js';
-import aiCallingRoutes from './src/routes/aiCalling.js';
+import hrRoutes from './src/routes/hr.js';
+import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
+import performanceRoutes from './src/routes/performance.js';
+import onboardingRoutes from './src/routes/onboarding.js';
+import offboardingRoutes from './src/routes/offboarding.js';
+import appraisalRoutes from './src/routes/appraisal.js';
+import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
+import { TataTeleService } from './src/services/tataTeleService.js';
+import { aiLeadAssignmentWatcher } from './src/services/aiLeadAssignmentWatcher.js';
+import housingRoutes from './src/routes/housing.js';
+import otpRoutes from './src/routes/otp.js';
+import feedbackRoutes from './src/routes/feedback.js';
+import uploadRoutes from './src/routes/upload.js';
+import propertiesRoutes from './src/routes/properties.js';
+import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
+import paymentRoutes from './src/routes/payments.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
+import { NotificationSocketService } from './src/services/notificationSocketService.js';
 
-const VERBOSE_SERVER_LOGS = process.env.VERBOSE_SERVER_LOGS === 'true';
-const debugLog = (...args: unknown[]): void => {
-  if (VERBOSE_SERVER_LOGS) {
-    console.log(...args);
-  }
-};
 
 
 
 const app = express();
 const server = http.createServer(app);
+aiCallingService.initializeVobizStreamServer(server);
+
+server.on('upgrade', (request, _socket) => {
+  try {
+    const rawUrl = request.url || '/';
+    const url = new URL(rawUrl, 'http://localhost');
+    if (url.pathname === '/api/ai-calling/vobiz-stream') {
+      console.log('[AI Call] Upgrade request received for VOBIZ stream', {
+        host: request.headers.host,
+        upgrade: request.headers.upgrade,
+        connection: request.headers.connection,
+        forwardedProto: request.headers['x-forwarded-proto'],
+      });
+    }
+  } catch (error) {
+    console.error('[AI Call] Failed to inspect upgrade request:', error);
+  }
+});
 
 // Initialize Socket.IO with CORS configuration
 const io = new SocketIOServer(server, {
@@ -56,6 +105,22 @@ const io = new SocketIOServer(server, {
   pingInterval: 25000,       // 25 seconds
   transports: ['websocket', 'polling'], // Fallback to polling if websocket fails
   allowEIO3: true           // Backward compatibility
+});
+
+// Configure Socket.IO rooms for targeted notifications
+io.on('connection', (socket: Socket) => {
+  const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+  
+  if (userId && typeof userId === 'string') {
+    socket.join(`user:${userId}`);
+    console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
+  }
+
+  socket.on('disconnect', () => {
+    if (userId) {
+      socket.leave(`user:${userId}`);
+    }
+  });
 });
 
 // Middleware
@@ -76,6 +141,9 @@ app.use(express.json({
   }
 }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Serve generated VOBIZ TTS audio files
+app.use('/audio', express.static(path.join(process.cwd(), 'public/audio')));
 
 // Debug middleware for CallerDesk webhook (only log for specific route)
 app.use('/callerdesk/webhook', (req, res, next) => {
@@ -119,6 +187,20 @@ app.get('/health', (req, res) => {
 app.get("/", (req, res) => {
   res.send("Server runninng!")
 })
+
+app.get('/api/ai-calling/vobiz-stream', (req, res) => {
+  console.warn('[AI Call] Plain HTTP request reached VOBIZ stream endpoint without websocket upgrade', {
+    host: req.headers.host,
+    upgrade: req.headers.upgrade,
+    connection: req.headers.connection,
+    forwardedProto: req.headers['x-forwarded-proto'],
+    userAgent: req.headers['user-agent'],
+  });
+  res.status(426).json({
+    success: false,
+    message: 'WebSocket upgrade required for /api/ai-calling/vobiz-stream',
+  });
+});
 
 // Health check endpoint for keep-alive service
 app.get("/api/google-ads/health", (req, res) => {
@@ -267,28 +349,52 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 app.post('/callerdesk/webhook/:token', handleCallerDeskWebhook);
 app.post('/api/callerdesk/webhook/:token', handleCallerDeskWebhook);
 
-// ============================================
-// ROUTE REGISTRATION (Domain-Based Structure)
-// ============================================
+// Routes
+app.use('/api/google-ads', googleAdsRoutes);
+app.use('/api/google-ads-management', googleAdsManagementRoutes);
+app.use('/api/google-ads-optimization', googleAdsOptimizationRoutes);
+app.use('/webhook', webhookRoutes);
+app.use('/webhooks', notificationRoutes);
 
-// Core domains
-app.use('/api/crm', crmRoutes);              // Core CRM: users, leads, properties, feedback
-app.use('/api/integrations', integrationsRoutes); // All integrations: ads, communication
-app.use('/api/webhooks', webhookRoutes);    // Webhook handlers
-app.use('/api/notifications', notificationRoutes); // Push notifications
-app.use('/api/hrms', hrmsRoutes);            // HR Management System
-app.use('/api/admin', adminRoutes);          // Admin system, payments, analytics
-app.use('/api/auth', authRoutes);            // Auth: Login, Profile
+//  routes
+app.use('/api/x-ads', xAdsRoutes);
+app.use('/api/website-lead', websiteLeadRoutes);
+app.use('/api/website-management', websiteManagementRoutes);
+app.use('/api/tools', toolsRoutes);
+app.use('/api/whatsapp', whatsappRoutes);
+app.use('/api/fcm', fcmPushRoutes);
+app.use('/api/facebook-leads', facebookLeadAdsRoutes);
+app.use('/api/meta-forms', metaFormsRoutes);
+app.use('/api/integrations/meta', metaOAuthRoutes); // Meta OAuth callback route
+app.use('/webhook/notification', notificationWebhookRoutes);
+app.use('/api/email', emailRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/hr', hrRoutes);
+app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
+app.use('/api/performance', performanceRoutes);
+app.use('/api/onboarding', onboardingRoutes);
+app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/admin/analytics', adminAnalyticsRoutes);
+app.use('/api/appraisal', appraisalRoutes);
+app.use('/api/housing', housingRoutes);
+app.use('/api/otp', otpRoutes);
+app.use('/api/feedback', feedbackRoutes);
+app.use('/api/upload', uploadRoutes);
+app.use('/api/properties', propertiesRoutes);
+app.use('/api/payments', paymentRoutes);
 
-// Legacy routes (being gradually refactored into domain structure)
+// Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
+app.use('/api/ai-calling', aiCallingRoutes);
+console.log('[AI Calling] Routes registered at /api/ai-calling (CallerDesk SIP + OpenAI Realtime)');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
-app.use('/api/ai-calling', aiCallingRoutes);
 
-const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
-debugLog('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
+// WhatsApp Integration Webhook (Tokenized)
+// This matches the format: /api/integrations/whatsapp/webhook/:token
+app.get('/api/integrations/whatsapp/webhook/:token', WhatsAppWebhook.verifyWebhook);
+app.post('/api/integrations/whatsapp/webhook/:token', WhatsAppWebhook.handleWebhook);
 
 // Meta Configuration Routes
 app.post('/api/meta/set-organization', async (req, res) => {
@@ -639,17 +745,22 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
 });
 
 // Start server
-server.on('error', (error: NodeJS.ErrnoException) => {
-  if (error.code === 'EADDRINUSE') {
-    console.error(`Port ${SERVER_CONFIG.PORT} is already in use. Stop the existing process or change PORT.`);
-    process.exit(1);
-  }
-
-  console.error('Server error:', error);
-});
-
 server.listen(SERVER_CONFIG.PORT, () => {
-  console.log(`Maxpine CRM Backend listening on port ${SERVER_CONFIG.PORT}`);
+  // Get production URL from environment or use default
+  const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://crm.maxpinetechnology.com';
+  const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
+
+  console.log(`🚀 Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
+  console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
+  console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
+  console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
+  console.log(`🌐 Production Webhook URL: ${PRODUCTION_URL}/callerdesk/webhook/${INTEGRATION_KEY}`);
+  console.log(`🌐 Production Webhook URL (Integration Key): ${PRODUCTION_URL}/webhooks/callerdesk/${INTEGRATION_KEY}`);
+  console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
+  console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
 
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);
@@ -657,9 +768,34 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize TataTeleService with Socket.IO for real-time call events
   TataTeleService.setSocketIO(io);
   CallerDeskService.setSocketIO(io);
+  NotificationSocketService.setSocketIO(io);
+
+  // Initialize SIP service for AI calling
+  if (sipService.isConfigured()) {
+    sipService.register().then(() => {
+      console.log('[SIP] SIP service registered for AI calling via CallerDesk Asterisk');
+      sipService.onIncomingCall((session) => {
+        aiCallingService.handleSipCall(session).catch((err) => {
+          console.error('[SIP] Error handling incoming SIP call:', err);
+        });
+      });
+      sipService.onCallEnd((callId) => {
+        aiCallingService.handleSipCallEnd(callId).catch((err) => {
+          console.error('[SIP] Error handling SIP call end:', err);
+        });
+      });
+    }).catch((err) => {
+      console.error('[SIP] Failed to register SIP service:', err);
+    });
+  } else {
+    console.warn('[SIP] SIP not configured. Set SIP_SERVER_HOST, SIP_USERNAME, SIP_PASSWORD to enable AI calling.');
+  }
 
   // Initialize WhatsAppWebhook with Socket.IO
   WhatsAppWebhook.setSocketIO(io);
+
+  // Auto-start AI calls when a lead gets assigned to an AI agent
+  aiLeadAssignmentWatcher.start();
 
 
 
@@ -703,8 +839,6 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
       const config = configs[0];
       if (config) {
         await facebookLeads.setOrganization(config.organization_id);
-        const status = facebookLeads.getStatus();
-        debugLog(`Meta configuration loaded: ${(status.forms as unknown[]).length} active forms for org ${config.organization_id}`);
       }
     } else {
       debugLog('ℹ️  No Meta webhook configurations found in database');
@@ -844,19 +978,21 @@ io.on('connection_error', (err: Error) => {
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
-  debugLog('🛑 SIGTERM received, shutting down gracefully...');
+  console.log('SIGTERM received, shutting down gracefully...');
+  sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {
-    debugLog('✅ Server closed');
+    console.log('Server closed');
     process.exit(0);
   });
 });
 
 process.on('SIGINT', () => {
-  debugLog('🛑 SIGINT received, shutting down gracefully...');
+  console.log('SIGINT received, shutting down gracefully...');
+  sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {
-    debugLog('✅ Server closed');
+    console.log('Server closed');
     process.exit(0);
   });
 });
@@ -879,5 +1015,3 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 
 });
-
-

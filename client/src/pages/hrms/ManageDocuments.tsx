@@ -443,7 +443,7 @@ export default function ManageDocuments() {
     }
 
     return (
-        <div className="flex min-h-0 min-w-0 flex-col overflow-hidden md:min-h-screen md:flex-row">
+        <div className="flex min-h-full">
             {/* Filter Sidebar */}
             {showFilters && (
                 <div
@@ -468,8 +468,8 @@ export default function ManageDocuments() {
 
 
             {/* Main Content */}
-            <div className="min-w-0 flex-1 overflow-y-auto">
-                <div className="mx-auto w-full min-w-0 max-w-7xl p-4 sm:p-6">
+            <div className="flex-1">
+                <div className="mx-auto w-full max-w-7xl p-6">
                     {/* Header */}
                     <div className="mb-8">
                         <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

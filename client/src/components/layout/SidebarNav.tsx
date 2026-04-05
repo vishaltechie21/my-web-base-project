@@ -4,7 +4,6 @@ import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Swal from 'sweetalert2'
-import { API_BASE_URL } from '../../api'
 
 type DisabledAttemptHandler = () => void
 
@@ -339,16 +338,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   }
 
   const handleLeadsClick = () => {
-    // 1. Trigger background sync for Meta leads (last 24h)
-    if (profile?.organization_id) {
-      const syncUrl = `${API_BASE_URL}/api/meta-forms/sync-all-configured/${profile.organization_id}`;
-      console.log('🔄 Triggering background Meta leads sync...');
-      fetch(syncUrl, { method: 'POST' }).catch(err => {
-        console.error('❌ Failed to trigger Meta sync:', err);
-      });
-    }
-
-    // 2. Standard navigation
     onNavigate?.();
   };
 
@@ -799,9 +788,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 )}
                 {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                   <NavItem
-                    to={getRoleBasedRoute('/projects', profile?.role)}
+                    to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                     icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                    label="Projects"
+                    label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
                     onClick={onNavigate}
                     collapsed={collapsed}
                     {...guardProps}
@@ -843,9 +832,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   )}
                   {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                     <NavItem
-                      to={getRoleBasedRoute('/projects', profile?.role)}
+                      to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                       icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                      label="Projects"
+                      label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
                       onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
                       collapsed={false}
                       {...guardProps}
@@ -969,7 +958,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       }
 
       {/* Subscription Management Section */}
-      {profile?.role === 'organization' && (
+      {/* {profile?.role === 'organization' && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('subscriptions')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Subscriptions"
@@ -996,10 +985,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             </div>
           )}
         </div>
-      )}
+      )} */}
 
       {/* System Tools Section */}
-      {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+      {/* {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('tools')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="System Tools"
@@ -1012,19 +1001,19 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && toolsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to="/tools/communications-test" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/tools/notification" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
 
           {collapsed && toolsOpen && (
             <div className="absolute left-full top-0 ml-3 w-48 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
               <div className="p-3 space-y-2">
-                <NavItem to="/tools/communications-test" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/tools/notification" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
               </div>
             </div>
           )}
         </div>
-      )}
+      )} */}
 
       {/* ERP Analytics - Always at the bottom */}
       {/* {hasFeature('analytics') && (profile?.role === 'administrator' || profile?.role === 'organization') && (
@@ -1042,5 +1031,3 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     </div >
   );
 }
-
-

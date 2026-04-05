@@ -6,38 +6,18 @@ import type { Database } from '../../../../supabase/types/database.types'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart as RechartsBarChart, Bar } from 'recharts'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
 import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
-import {
-  LayoutDashboard,
-  Users,
-  Building2,
-  Handshake,
-  TrendingUp,
-  UserRound,
-  BarChart,
-  Plus,
-  Calendar,
-  ChevronRight,
-  ChevronDown,
-  ArrowRight,
-  Target,
-  ClipboardList,
-  AlertCircle,
-  Briefcase,
-  PlusCircle
-} from 'lucide-react'
+import { inventoryDashboardService, type InventoryDashboardData } from '../../services/inventoryDashboardService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
 import Avatar from '../../components/Avatar'
 import Loader from '../../components/Loader'
 import { supabase } from '../../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
-import { API_BASE_URL } from '../../api'
-import { SectionCard } from '../../components/ui/SectionCard'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -90,9 +70,15 @@ export default function Dashboard() {
   const [activeCard, setActiveCard] = useState<string | null>(null)
 
   // State for non-contacted leads count
-  const [nonContactedLeadsCount, setNonContactedLeadsCount] = useState<number>(0)
+  const [, setNonContactedLeadsCount] = useState<number>(0)
   // State for contacted leads count
   const [contactedLeadsCount, setContactedLeadsCount] = useState<number>(0)
+  // State for inventory data
+  const [inventoryData, setInventoryData] = useState<InventoryDashboardData | null>(null)
+  const [inventoryLoading, setInventoryLoading] = useState(false)
+  const [projects, setProjects] = useState<{ id: string, name: string }[]>([])
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+
   // Load manager-specific data
   const loadManagerData = useCallback(async () => {
     if (!user || user.role !== 'manager') return
@@ -270,33 +256,39 @@ export default function Dashboard() {
     }
   }, [profile])
 
-  // Fetch Meta tokens on mount (Dashboard click)
+  // Fetch projects for dropdown
   useEffect(() => {
-    const refreshMetaTokens = async () => {
-      const orgId = profile?.organization_id || (profile?.role === 'organization' ? profile?.id : null);
-      if (!orgId) return;
-
+    const fetchProjects = async () => {
+      if (!user) return
       try {
-        console.log('🔄 Triggering Meta token refresh check from Dashboard...');
-        const response = await fetch(`${API_BASE_URL}/api/meta-forms/refresh-tokens/${orgId}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' }
-        });
-        const result = await response.json();
-        if (result.success && result.refreshed > 0) {
-          console.log(`✅ Meta tokens refreshed: ${result.refreshed} updated.`);
-        } else {
-          console.log('ℹ️ Meta tokens are already up to date.');
-        }
-      } catch (err) {
-        console.error('❌ Failed to refresh Meta tokens:', err);
+        const service = inventoryDashboardService(user)
+        const projectList = await service.getProjects()
+        setProjects(projectList)
+      } catch (error) {
+        console.error('Failed to fetch projects:', error)
       }
-    };
-
-    if (profile) {
-      refreshMetaTokens();
     }
-  }, [profile]);
+    fetchProjects()
+  }, [user])
+
+  // Fetch inventory data
+  useEffect(() => {
+    const fetchInventoryData = async () => {
+      if (!user) return
+      setInventoryLoading(true)
+      try {
+        const service = inventoryDashboardService(user)
+        const data = await service.getInventoryDashboardData(30, selectedProjectId || undefined)
+        setInventoryData(data)
+      } catch (error) {
+        console.error('Failed to load inventory data:', error)
+      } finally {
+        setInventoryLoading(false)
+      }
+    }
+
+    fetchInventoryData()
+  }, [user, selectedProjectId])
 
   // Update analytics data when date range changes
   useEffect(() => {
@@ -415,115 +407,53 @@ export default function Dashboard() {
   ]
 
   return (
-    <div className="mx-auto w-full max-w-[1480px] space-y-4 px-3 pb-6 sm:space-y-6 sm:px-4 lg:space-y-8 lg:px-6">
-      <section className="relative overflow-hidden rounded-3xl border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.18),_transparent_40%),linear-gradient(135deg,_#f6fff7,_#ffffff_58%,_#f3f4f6)] p-5 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:rounded-[40px] sm:p-8 lg:p-10">
-        <div className="pointer-events-none absolute -right-10 top-0 h-44 w-44 rounded-full bg-[#dcfce7]/70 blur-3xl"></div>
-        <div className="pointer-events-none absolute bottom-0 left-0 h-40 w-40 rounded-full bg-white/60 blur-2xl"></div>
-        <div className="relative grid gap-6 md:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-              <div className="space-y-4 min-w-0">
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-success shadow-sm backdrop-blur">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  Performance Overview
-                </span>
-                <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-success text-white shadow-[0_16px_30px_rgba(22,163,74,0.25)] shrink-0 sm:h-14 sm:w-14">
-                    <LayoutDashboard className="w-5 h-5 sm:w-6 sm:h-6" />
-                  </div>
-                  <div className="space-y-1 sm:space-y-2 min-w-0 flex-1">
-                    <h1 className="text-xl font-black tracking-tight text-neutral-900 sm:text-3xl lg:text-4xl">
-                      Sales Dashboard
-                    </h1>
-                    <p className="text-xs leading-5 text-neutral-600 sm:text-sm sm:leading-6 line-clamp-3">
-                      {heroDescription}
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-2 lg:gap-3">
-                <button
-                  type="button"
-                  className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:bg-white sm:flex-initial"
-                >
-                  <Calendar className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-neutral-500" />
-                  <span className="truncate">This Month</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate(getRoleBasedRoute('/deals', profile?.role))}
-                  className="flex flex-1 min-h-[44px] items-center justify-center gap-2 rounded-full bg-success px-3 sm:px-5 py-2 text-xs sm:text-sm font-semibold text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] transition-colors hover:bg-success-dark sm:flex-initial"
-                >
-                  <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                  <span className="truncate">New Deal</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              {heroSummaryItems.map((item) => (
-                <div key={item.label} className="rounded-2xl border border-white/70 bg-white/78 p-4 shadow-sm backdrop-blur">
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-400">{item.label}</span>
-                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-success/10 text-success">
-                      {item.icon}
-                    </span>
-                  </div>
-                  <div className="text-3xl font-black tracking-tight text-neutral-900">{item.value}</div>
-                </div>
-              ))}
-            </div>
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="flex items-center mb-4">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-chart-line text-white text-xl"></i>
           </div>
-
-          <div className="rounded-[20px] sm:rounded-[28px] border border-white/80 bg-white/88 p-4 sm:p-5 shadow-[0_24px_50px_rgba(15,23,42,0.08)] backdrop-blur md:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                <Avatar name={userName} imageSrc={profile?.profile_image || undefined} size="md" className="shrink-0 sm:w-12 sm:h-12" />
-                <div className="min-w-0 flex-1">
-                  <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-neutral-400">Dashboard owner</p>
-                  <p className="truncate text-sm font-bold text-neutral-900 sm:text-base">{userName}</p>
-                  <p className="truncate text-xs text-neutral-500">{formatRoleLabel((userRole || 'agent') as CrmUserProfile['role'])}</p>
+          <div className="flex-1">
+            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+              <div>
+                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Dashboard</h1>
+                <p className="text-neutral-600 text-lg">
+                  Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
+                </p>
+              </div>
+              {metrics && (
+                <div className="flex flex-wrap gap-2 sm:gap-3 mt-1">
+                  <div className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-neutral-200 bg-white text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm">
+                    <span className="text-neutral-500 whitespace-nowrap">Total Leads:</span>
+                    <span className="font-bold text-primary">{(metrics.leads.total + metrics.deals.total).toLocaleString()}</span>
+                  </div>
+                  <div className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-neutral-200 bg-white text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm">
+                    <span className="text-neutral-500 whitespace-nowrap"> Lead Converted in deal:</span>
+                    <span className="font-bold text-primary">{metrics.deals.total.toLocaleString()}</span>
+                  </div>
+                  <div className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-neutral-200 bg-white text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm">
+                    <span className="text-neutral-500 whitespace-nowrap">Remaining Lead:</span>
+                    <span className="font-bold text-primary">{metrics.leads.total.toLocaleString()}</span>
+                  </div>
                 </div>
-              </div>
-              <span className="inline-flex shrink-0 items-center rounded-full bg-success/10 px-2.5 py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-success">
-                Live
-              </span>
-            </div>
-
-            <div className="mt-4 sm:mt-6 rounded-[18px] sm:rounded-[24px] bg-neutral-950 px-4 sm:px-5 py-4 sm:py-6 text-white shadow-[0_18px_40px_rgba(15,23,42,0.26)] sm:px-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/60">{overviewLabel}</p>
-              <div className="mt-2 sm:mt-3 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 sm:gap-4">
-                <div className="min-w-0"><p className="text-3xl sm:text-4xl font-black tracking-tight">{overviewValue}</p>
-                  <p className="mt-1 sm:mt-2 text-xs sm:text-sm text-white/70 line-clamp-2">Updated from current CRM activity and assignment data.</p>
-                </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 text-lg text-white shrink-0 sm:h-12 sm:w-12">
-                  <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6" />
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-4 sm:mt-5 space-y-2 sm:space-y-3">
-              <div className="flex items-center justify-between rounded-xl sm:rounded-2xl bg-neutral-50 px-3 sm:px-4 py-2 sm:py-3">
-                <span className="text-xs sm:text-sm font-medium text-neutral-600 line-clamp-1">Conversion focus</span>
-                <span className="text-xs sm:text-sm font-semibold text-neutral-900 text-right ml-2">{metrics.deals.total.toLocaleString()} deals</span>
-              </div>
-              <div className="flex items-center justify-between rounded-xl sm:rounded-2xl bg-neutral-50 px-3 sm:px-4 py-2 sm:py-3">
-                <span className="text-xs sm:text-sm font-medium text-neutral-600 line-clamp-1">Response pressure</span>
-                <span className="text-xs sm:text-sm font-semibold text-neutral-900 text-right ml-2">{metrics.activities.total.toLocaleString()} actions</span>
-              </div>
+              )}
             </div>
           </div>
         </div>
       </section>
 
       {/* Metrics Cards */}
-      <div className={`grid grid-cols-1 gap-4 sm:gap-5 ${
-        user?.role === 'administrator' ? 'sm:grid-cols-2 lg:grid-cols-4' :
-        user?.role === 'agent' ? 'sm:grid-cols-2 lg:grid-cols-4' :
-        user?.role === 'manager' ? 'sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3' :
-        user?.role === 'organization' ? 'sm:grid-cols-2 lg:grid-cols-4' :
-        'sm:grid-cols-2 lg:grid-cols-2'
-      }`}>
+      <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
+        ? 'sm:grid-cols-2 lg:grid-cols-5'
+        : user?.role === 'agent'
+          ? 'sm:grid-cols-2 lg:grid-cols-5'
+          : user?.role === 'manager'
+            ? 'sm:grid-cols-2 lg:grid-cols-5'
+            : user?.role === 'organization'
+              ? 'sm:grid-cols-2 lg:grid-cols-5'
+              : 'sm:grid-cols-1 lg:grid-cols-2'
+        }`}>
         {getMetricsCards({
           userRole: user?.role,
           metrics,
@@ -534,7 +464,6 @@ export default function Dashboard() {
           setActiveCard,
           agentCount,
           profile,
-          nonContactedLeadsCount,
           contactedLeadsCount
         })}
       </div>
@@ -617,7 +546,7 @@ export default function Dashboard() {
       )} */}
 
       {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId)}
       
       {/* Due Tasks Widget */}
       <TaskWidget user={profile} />
@@ -1229,73 +1158,15 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
 
   return (
     <div className="space-y-4">
-      {/* Mobile-Friendly Lead Cards */}
-      <div className="grid grid-cols-1 gap-4 md:hidden">
-        {leads.length > 0 ? (
-          leads.map((lead) => (
-            <div
-              key={lead.id}
-              className="group relative overflow-hidden rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition-all active:scale-[0.98] active:bg-neutral-50"
-              onClick={(e) => handleLeadClick(e, lead.id)}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-sm transition-transform group-hover:scale-110">
-                    <span className="text-sm font-bold">
-                      {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
-                    </span>
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="truncate font-bold tracking-tight text-neutral-900">{lead.full_name || 'N/A'}</h3>
-                    <div className="flex items-center gap-2 text-[10px] text-neutral-500">
-                      <span className="truncate">{lead.lead_source || 'No Source'}</span>
-                      <span className="h-0.5 w-0.5 rounded-full bg-neutral-300"></span>
-                      <span>{formatDate(lead.created_at)}</span>
-                    </div>
-                  </div>
-                </div>
-                <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-                  lead.status === 'Qualified' ? 'bg-success/10 text-success' :
-                  lead.status === 'Contacted' ? 'bg-info/10 text-info' :
-                  lead.status === 'Unqualified' ? 'bg-error/10 text-error' :
-                  'bg-neutral-100 text-neutral-600'
-                }`}>
-                  {lead.status || 'New'}
-                </span>
-              </div>
-              
-              <div className="mt-4 flex items-center justify-between border-t border-neutral-100 pt-3">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <UserRound className="w-3 h-3" />
-                  </div>
-                  <span className="text-[11px] font-medium text-neutral-600">
-                    {lead.assigned_user?.name || 'Unassigned'}
-                  </span>
-                </div>
-                <ArrowRight className="w-3 h-3 text-neutral-300 transition-transform group-hover:translate-x-1 group-hover:text-primary" />
-              </div>
-            </div>
-          ))
-        ) : (
-          <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/50 p-8 text-center">
-            <Users className="w-8 h-8 mb-3 text-neutral-300" />
-            <p className="text-sm text-neutral-500">No recent leads found</p>
-          </div>
-        )}
-      </div>
-
-      {/* Desktop-Only Table View */}
-      <div className="hidden overflow-hidden rounded-xl border border-neutral-200 bg-background-secondary shadow-sm md:block">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-neutral-200">
+      <div className="overflow-hidden rounded-lg border border-neutral-200 bg-background-secondary shadow-sm">
+        <div className="">
+          <table className="w-full table-fixed divide-y divide-neutral-200">
             <thead className="bg-neutral-50">
               <tr>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Lead Details</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Source Status</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Assigned Agent</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Created</th>
+                <th className="w-1/4 px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
+                <th className="w-1/4 px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Source</th>
+                <th className="w-1/4 px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Assigned Agent</th>
+                <th className="w-1/4 px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Status</th>
               </tr>
             </thead>
             <tbody className="bg-background-secondary divide-y divide-neutral-100">
@@ -1306,53 +1177,59 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
                     className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} cursor-pointer hover:bg-primary/5 transition-colors`}
                     onClick={(e) => handleLeadClick(e, lead.id)}
                   >
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mr-3 shadow-sm border border-primary/20">
-                          <span className="text-primary text-xs font-black">
+                    <td className="px-4 py-4">
+                      <div className="flex items-center min-w-0">
+                        <div className="flex-shrink-0 w-8 h-8 bg-primary rounded-full flex items-center justify-center mr-3 shadow-sm">
+                          <span className="text-white text-[10px] font-bold">
                             {(lead.full_name || 'N/A').split(' ').map((n: string) => n[0]).join('').toUpperCase()}
                           </span>
                         </div>
-                        <div>
-                          <div className="text-sm font-bold text-neutral-900">{lead.full_name || 'N/A'}</div>
-                          {lead.email && <div className="text-[11px] text-neutral-500 font-medium">{lead.email}</div>}
+                        <div className="truncate">
+                          <div className="text-sm font-semibold text-neutral-800 truncate">{lead.full_name || 'N/A'}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="space-y-1">
-                        <span className="block text-xs font-bold text-neutral-800 tracking-tight">{lead.lead_source || 'N/A'}</span>
-                        <span className="block text-[10px] text-neutral-400 font-bold uppercase tracking-wider">{lead.subsource || 'Organic'}</span>
-                      </div>
+                    <td className="px-4 py-4">
+                      <span className="inline-flex px-2.5 py-1 text-[10px] font-medium rounded-md bg-info-light text-info-dark border border-info truncate max-w-full">
+                        {lead.lead_source || 'N/A'}
+                      </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    <td className="px-4 py-4">
                       {lead.assigned_user ? (
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 bg-primary/5 rounded-full flex items-center justify-center">
-                            <UserRound className="w-3 h-3 text-primary" />
+                        <div className="flex items-center min-w-0">
+                          <div className="flex-shrink-0 w-6 h-6 bg-primary/10 rounded-full flex items-center justify-center mr-2">
+                            <span className="text-primary text-[10px] font-bold">
+                              {lead.assigned_user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="truncate">
+                            <div className="text-sm font-medium text-neutral-800 truncate">{lead.assigned_user.name}</div>
                           </div>
                           <span className="text-sm font-semibold text-neutral-700">{lead.assigned_user.name}</span>
                         </div>
                       ) : (
-                        <span className="text-xs text-neutral-400 italic font-medium">Unassigned</span>
+                        <span className="text-xs text-neutral-400 italic">Unassigned</span>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex px-3 py-1 text-[11px] font-black uppercase tracking-widest rounded-full ${
-                        lead.status === 'Qualified' ? 'bg-success/10 text-success' :
-                        lead.status === 'Contacted' ? 'bg-info/10 text-info' :
-                        lead.status === 'Unqualified' ? 'bg-error/10 text-error' :
-                        'bg-neutral-100 text-neutral-500'
+                    <td className="px-4 py-4">
+                      <span className={`inline-flex px-2.5 py-1 text-[10px] font-semibold rounded-full truncate max-w-full ${lead.status === 'Qualified' ? 'bg-success-light text-success-dark border border-success/20' :
+                        lead.status === 'Contacted' ? 'bg-info-light text-info border border-info/20' :
+                          lead.status === 'Unqualified' ? 'bg-error-light text-error-dark border border-error/20' :
+                            lead.status === 'Lost Lead' ? 'bg-neutral-100 text-neutral-800 border border-neutral-200' :
+                              'bg-neutral-100 text-neutral-800 border border-neutral-200'
                         }`}>
                         {lead.status || 'Not Contacted'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-xs font-bold text-neutral-400">
-                      {formatDate(lead.created_at)}
-                    </td>
                   </tr>
                 ))
-              ) : null}
+              ) : (
+                <tr>
+                  <td colSpan={4} className="px-6 py-8 text-center text-sm text-neutral-500">
+                    No recent leads found
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -1526,7 +1403,6 @@ function getMetricsCards({
   setActiveCard,
   agentCount,
   profile,
-  nonContactedLeadsCount,
   contactedLeadsCount
 }: {
   userRole: string | null | undefined;
@@ -1538,7 +1414,6 @@ function getMetricsCards({
   setActiveCard?: (card: string | null) => void;
   agentCount?: number;
   profile?: CrmUserProfile | null;
-  nonContactedLeadsCount?: number;
   contactedLeadsCount?: number;
 }) {
 
@@ -1576,16 +1451,14 @@ function getMetricsCards({
             isActive={activeCard === 'deals'}
           />
           <StatCard
-            title="Total Users"
-            value={(metrics.revenue.total + metrics.activities.total).toLocaleString()}
-            icon="fas fa-users"
-            accent="success"
-            subtitle="Managers and agents"
+            title="Open Tasks"
+            value={metrics.activities.total.toLocaleString()}
+            icon="fas fa-tasks"
             onClick={() => {
-              setActiveCard?.('users')
-              navigateTo('/users')
+              setActiveCard?.('tasks')
+              navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
-            isActive={activeCard === 'users'}
+            isActive={activeCard === 'tasks'}
           />
           <StatCard
             title="Total Leads"
@@ -1598,6 +1471,16 @@ function getMetricsCards({
               navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
+          />
+          <StatCard
+            title="Projects"
+            value={(metrics.projects?.total || 0).toLocaleString()}
+            icon="fas fa-folder"
+            onClick={() => {
+              setActiveCard?.('projects')
+              navigateTo('/projects')
+            }}
+            isActive={activeCard === 'projects'}
           />
         </>
       )
@@ -1653,6 +1536,16 @@ function getMetricsCards({
             }}
             isActive={activeCard === 'tasks'}
           />
+          <StatCard
+            title="Projects"
+            value={(metrics.projects?.total || 0).toLocaleString()}
+            icon="fas fa-folder"
+            onClick={() => {
+              setActiveCard?.('projects')
+              navigateTo('/projects')
+            }}
+            isActive={activeCard === 'projects'}
+          />
         </>
       )
 
@@ -1692,6 +1585,26 @@ function getMetricsCards({
             }}
             isActive={activeCard === 'agents'}
           />
+          <StatCard
+            title="Open Tasks"
+            value={metrics.activities.total.toLocaleString()}
+            icon="fas fa-tasks"
+            onClick={() => {
+              setActiveCard?.('tasks')
+              navigate(getRoleBasedRoute('/activities', profile?.role))
+            }}
+            isActive={activeCard === 'tasks'}
+          />
+          <StatCard
+            title="Total Projects"
+            value={(metrics.projects?.total || 0).toLocaleString()}
+            icon="fas fa-folder"
+            onClick={() => {
+              setActiveCard?.('projects')
+              navigateTo('/projects')
+            }}
+            isActive={activeCard === 'projects'}
+          />
         </>
       )
 
@@ -1722,15 +1635,14 @@ function getMetricsCards({
             isActive={activeCard === 'contacted-leads'}
           />
           <StatCard
-            title="Non Contacted"
-            value={(nonContactedLeadsCount || 0).toLocaleString()}
-            icon="NotContacted.png"
-            accent="warning"
+            title="Open Tasks"
+            value={metrics.activities.total.toLocaleString()}
+            icon="fas fa-tasks"
             onClick={() => {
-              setActiveCard?.('uncontacted-leads')
-              navigateTo('/leads?status=Not Contacted')
+              setActiveCard?.('tasks')
+              navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
-            isActive={activeCard === 'uncontacted-leads'}
+            isActive={activeCard === 'tasks'}
           />
           <StatCard
             title="All Deals"
@@ -1742,6 +1654,16 @@ function getMetricsCards({
               navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
+          />
+          <StatCard
+            title="Total Projects"
+            value={(metrics.projects?.total || 0).toLocaleString()}
+            icon="fas fa-folder"
+            onClick={() => {
+              setActiveCard?.('projects')
+              navigateTo('/projects')
+            }}
+            isActive={activeCard === 'projects'}
           />
         </>
       )
@@ -1763,7 +1685,12 @@ function getRoleSpecificSections(
   pipelineAnalyticsData?: PipelineAnalyticsData[],
   managerTeamMembers?: TeamMemberWithPerformance[] | undefined,
   loadManagerData?: () => void,
-  profile?: CrmUserProfile | null
+  profile?: CrmUserProfile | null,
+  inventoryData?: InventoryDashboardData | null,
+  inventoryLoading?: boolean,
+  projects?: { id: string, name: string }[],
+  selectedProjectId?: string,
+  setSelectedProjectId?: (id: string) => void
 ) {
   switch (userRole) {
     case 'administrator':
@@ -1775,15 +1702,20 @@ function getRoleSpecificSections(
           {/* Team Performance for Organization */}
           {teamMembers && teamMembers.length > 0 && <TeamPerformanceCards members={teamMembers as UserRow[]} navigate={navigate} />}
 
-          {/* Recent Leads for Organization */}
-          {recentLeads && recentLeads.length > 0 && (
-            <SectionCard
-              className="mb-8"
-              title="Recent Leads"
-              subtitle="Latest 10 leads from your organization"
-              icon={<Users className="w-5 h-5 text-success" />}
-            >
-              <RecentLeadsList
+          {/* Recent Leads and Empty Container Row */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
+            {/* Recent Leads for Organization */}
+            {recentLeads && recentLeads.length > 0 && (
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full">
+                <div className="mb-6">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
+                    Recent Leads
+                  </h2>
+                  <p className="text-sm text-neutral-600 mt-1">Latest 10 leads from your organization</p>
+                </div>
+                <div>
+                  <RecentLeadsList
                     leads={recentLeads.map(lead => {
                       const assignedUser = 'assigned_user' in lead && lead.assigned_user &&
                         typeof lead.assigned_user === 'object' &&
@@ -1807,14 +1739,230 @@ function getRoleSpecificSections(
                     showMoreButton={true}
                     profile={profile}
                   />
-            </SectionCard>
-          )}
+                </div>
+              </div>
+            )}
+
+            {/* Inventory Distribution */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
+              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
+                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
+                  Inventory Distribution
+                </h2>
+                
+                {/* Project Selector Dropdown */}
+                <div className="relative min-w-[200px]">
+                  <select
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
+                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
+                  >
+                    <option value="">All Projects</option>
+                    {projects?.map(project => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
+                    <i className="fas fa-chevron-down text-xs"></i>
+                  </div>
+                </div>
+              </div>
+              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6">
+                {inventoryLoading ? (
+                  <div className="w-full flex items-center justify-center h-64">
+                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
+                  </div>
+                ) : inventoryData ? (
+                  <>
+                    <div className="w-full max-w-[700px] h-[450px] relative">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={[
+                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
+                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
+                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
+                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
+                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
+                            ]}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={110}
+                            outerRadius={160}
+                            paddingAngle={5}
+                            dataKey="value"
+                            animationBegin={0}
+                            animationDuration={1500}
+                            animationEasing="ease-out"
+                          >
+                            {[
+                              '#fbbf24', // Available
+                              '#f97316', // Booked
+                              '#ec4899', // Hold
+                              '#ef4444', // Strong Hold
+                              '#06b6d4'  // Registered
+                            ].map((color, index) => (
+                              <Cell key={`cell-${index}`} fill={color} />
+                            ))}
+                          </Pie>
+                          <Tooltip 
+                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
+                        <span className="text-5xl font-black text-neutral-900">
+                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
+                      <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
+                        <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
+                        <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
+                        <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
+                        <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
+                        <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
+                        <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
+                )}
+              </div>
+            </div>
+          </div>
         </>
       )
 
     case 'manager':
       return (
         <>
+          {/* Inventory Distribution */}
+          <div className="mb-8">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
+              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
+                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
+                  Inventory Distribution
+                </h2>
+                
+                {/* Project Selector Dropdown */}
+                <div className="relative min-w-[200px]">
+                  <select
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
+                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
+                  >
+                    <option value="">All Projects</option>
+                    {projects?.map(project => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
+                    <i className="fas fa-chevron-down text-xs"></i>
+                  </div>
+                </div>
+              </div>
+              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6">
+                {inventoryLoading ? (
+                  <div className="w-full flex items-center justify-center h-64">
+                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
+                  </div>
+                ) : inventoryData ? (
+                  <>
+                    <div className="w-full max-w-[700px] h-[450px] relative">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={[
+                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
+                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
+                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
+                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
+                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
+                            ]}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={110}
+                            outerRadius={160}
+                            paddingAngle={5}
+                            dataKey="value"
+                            animationBegin={0}
+                            animationDuration={1500}
+                            animationEasing="ease-out"
+                          >
+                            {[
+                              '#fbbf24', // Available
+                              '#f97316', // Booked
+                              '#ec4899', // Hold
+                              '#ef4444', // Strong Hold
+                              '#06b6d4'  // Registered
+                            ].map((color, index) => (
+                              <Cell key={`cell-${index}`} fill={color} />
+                            ))}
+                          </Pie>
+                          <Tooltip 
+                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
+                        <span className="text-5xl font-black text-neutral-900">
+                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
+                      <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
+                        <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
+                        <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
+                        <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
+                        <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
+                        <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
+                        <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
+                )}
+              </div>
+            </div>
+          </div>
+
           {/* Manager-specific sections grid */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
             {/* Pipeline Overview */}
@@ -1868,6 +2016,115 @@ function getRoleSpecificSections(
     default:
       return (
         <>
+          {/* Inventory Distribution */}
+          <div className="mb-8">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
+              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
+                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
+                  Inventory Distribution
+                </h2>
+                
+                {/* Project Selector Dropdown */}
+                <div className="relative min-w-[200px]">
+                  <select
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
+                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
+                  >
+                    <option value="">All Projects</option>
+                    {projects?.map(project => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
+                    <i className="fas fa-chevron-down text-xs"></i>
+                  </div>
+                </div>
+              </div>
+              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6">
+                {inventoryLoading ? (
+                  <div className="w-full flex items-center justify-center h-64">
+                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
+                  </div>
+                ) : inventoryData ? (
+                  <>
+                    <div className="w-full max-w-[700px] h-[450px] relative">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={[
+                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
+                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
+                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
+                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
+                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
+                            ]}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={110}
+                            outerRadius={160}
+                            paddingAngle={5}
+                            dataKey="value"
+                            animationBegin={0}
+                            animationDuration={1500}
+                            animationEasing="ease-out"
+                          >
+                            {[
+                              '#fbbf24', // Available
+                              '#f97316', // Booked
+                              '#ec4899', // Hold
+                              '#ef4444', // Strong Hold
+                              '#06b6d4'  // Registered
+                            ].map((color, index) => (
+                              <Cell key={`cell-${index}`} fill={color} />
+                            ))}
+                          </Pie>
+                          <Tooltip 
+                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
+                        <span className="text-5xl font-black text-neutral-900">
+                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
+                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Total Available</p>
+                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Total Booked</p>
+                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Total Hold</p>
+                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Total Strong Hold</p>
+                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
+                      </div>
+                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
+                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Registered Unit</p>
+                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
+                )}
+              </div>
+            </div>
+          </div>
+
+
           {/* Recent Leads for Agent */}
           {recentLeads && recentLeads.length > 0 && (
             <SectionCard
@@ -1882,7 +2139,6 @@ function getRoleSpecificSections(
       )
   }
 }
-
 
 // System Analytics Chart Component
 function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, loading?: boolean }) {

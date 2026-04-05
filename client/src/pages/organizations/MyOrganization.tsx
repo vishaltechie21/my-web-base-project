@@ -3,8 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
-import type { CrmUserProfile } from '../../types/user'
-import type { Database } from '../../../../supabase/types/database.types'
+import { AI_AGENT_TYPE, getAgentType, type CrmUserProfile } from '../../types/user'
+import type { Database } from '../../../supabase/types/database.types'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
@@ -707,27 +707,10 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone?: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null; agent_type?: 'human' | 'ai' }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
-      const trimmedName = agentData.name.trim()
-      const trimmedEmail = agentData.email.trim()
-
-      // Use backend API - password hashing happens on backend
-      const result = await UserService.createAgent({
-        name: trimmedName,
-        email: trimmedEmail,
-        password: agentData.password,
-        phone: agentData.phone.trim(),
-        managerId: selectedManagerForAgent.id,
-        organizationId: organization.id,
-        profileImage: agentData.profileImage ?? undefined,
-        can_call: agentData.can_call,
-        callerdesk_member_id: agentData.callerdesk_member_id || null,
-        callerdesk_extension: agentData.callerdesk_extension || null
-      })
-      // Check if user has permission to add agents
       if (profile && profile.role !== 'administrator') {
         const hasAddAgentPermission = await hasPermission(organization, 'add_agents')
         if (!hasAddAgentPermission) {
@@ -740,6 +723,28 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
           return
         }
       }
+
+      const trimmedName = agentData.name.trim()
+      const trimmedEmail = agentData.email.trim()
+      const trimmedPhone = agentData.phone?.trim()
+      const trimmedMemberId = agentData.callerdesk_member_id?.trim() || null
+      const trimmedExtension = agentData.callerdesk_extension?.trim() || null
+
+      // Use backend API - password hashing happens on backend
+      const result = await UserService.createAgent({
+        name: trimmedName,
+        email: trimmedEmail,
+        password: agentData.password,
+        phone: trimmedPhone,
+        managerId: selectedManagerForAgent.id,
+        organizationId: organization.id,
+        profileImage: agentData.profileImage ?? undefined,
+        can_call: agentData.can_call,
+        callerdesk_member_id: trimmedMemberId,
+        callerdesk_extension: trimmedExtension,
+        agent_type: agentData.agent_type || 'human'
+      })
+
       if (!result.success || !result.agent) {
         throw new Error(result.error || 'Failed to create agent')
       }
@@ -1731,21 +1736,37 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {filteredAgents.map((agent) => (
+                    (() => {
+                      const resolvedAgentType = getAgentType(agent)
+                      const isAIAgent = resolvedAgentType === AI_AGENT_TYPE
+                      return (
                     <div
                       key={agent.id}
-                      className="bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_36px_rgba(5,118,66,0.16)] transition-all duration-200 cursor-pointer group"
+                      className={`relative overflow-hidden bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group ${isAIAgent ? 'border-primary/40 ring-2 ring-primary/10 bg-gradient-to-br from-primary/5 via-white to-info/5' : ''}`}
                       onClick={() => navigate(`/leads/agent/${agent.id}`)}
                     >
+                      {isAIAgent && (
+                        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary via-info to-primary"></div>
+                      )}
                       <div className="p-6">
                         {/* Header */}
                         <div className="flex items-start justify-between gap-3 mb-4">
                           <div className="flex items-center space-x-3 min-w-0">
-                            <div className="w-12 h-12 bg-success-light/80 rounded-full flex items-center justify-center">
-                              {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className="fas fa-user text-success text-lg"></i>}
+                            <div className={`w-12 h-12 rounded-full flex items-center justify-center ${isAIAgent ? 'bg-gradient-to-br from-primary to-info text-white shadow-lg shadow-primary/20' : 'bg-success-light'}`}>
+                              {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className={`fas ${isAIAgent ? 'fa-robot text-white' : 'fa-user text-success'} text-lg`}></i>}
                             </div>
                             <div className="min-w-0">
                               <h3 className="font-semibold text-neutral-800 truncate" title={agent.name}>{agent.name}</h3>
                               <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
+                              <div className="mt-1">
+                                <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-semibold ${isAIAgent
+                                  ? 'bg-primary text-white shadow-sm'
+                                  : 'bg-neutral-100 text-neutral-600'
+                                  }`}>
+                                  <i className={`fas ${isAIAgent ? 'fa-robot' : 'fa-user'} mr-1`}></i>
+                                  {isAIAgent ? 'AI Agent' : 'Human Agent'}
+                                </span>
+                              </div>
                               {agent.parent_id && (() => {
                                 const manager = managers.find(m => m.id === agent.parent_id);
                                 return manager ? (
@@ -1755,6 +1776,12 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                                   </p>
                                 ) : null;
                               })()}
+                              {agent.department && (
+                                <p className="text-xs text-neutral-400 truncate" title={`Department: ${agent.department}`}>
+                                  <i className="fas fa-building mr-1"></i>
+                                  {agent.department}
+                                </p>
+                              )}
                             </div>
                           </div>
                           <span className={`flex-shrink-0 self-start px-2.5 py-1 text-xs font-semibold rounded-full ${agent.status === 'active'
@@ -1767,7 +1794,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
 
                         {/* Stats */}
                         <div className="mb-4">
-                          <div className="text-center p-3 bg-neutral-100 rounded-xl">
+                          <div className={`text-center p-3 rounded-lg ${isAIAgent ? 'bg-primary/5 border border-primary/10' : 'bg-neutral-100'}`}>
                             <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
                             <div className="text-sm text-neutral-500">Leads</div>
                           </div>
@@ -1775,8 +1802,8 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
 
                         {/* Click hint */}
                         <div className="mb-4 text-center">
-                          <div className="inline-flex items-center text-sm text-primary group-hover:text-primary-dark transition-colors duration-200">
-                            <i className="fas fa-eye mr-2"></i>
+                          <div className={`inline-flex items-center text-sm transition-colors duration-200 ${isAIAgent ? 'text-primary-dark' : 'text-primary group-hover:text-primary-dark'}`}>
+                            <i className={`fas ${isAIAgent ? 'fa-sparkles' : 'fa-eye'} mr-2`}></i>
                             <span className="font-medium">Click to view leads</span>
                             <i className="fas fa-arrow-right ml-2"></i>
                           </div>
@@ -1840,6 +1867,8 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
                         </div>
                       </div>
                     </div>
+                      )
+                    })()
                   ))}
                 </div>
               )}
@@ -2271,6 +2300,12 @@ function EditAgentModal({
   onClose: () => void
   onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
 }) {
+  const isAiAgent = agent.agent_type === 'ai' || agent.profile_type === 'ai_agent'
+  const existingPrefs = (agent.preferences as Record<string, unknown> | null) || null
+  const existingAiProviderRaw = String(existingPrefs?.ai_calling_provider || '').trim().toLowerCase()
+  const existingAiProvider: 'vobiz' | 'callerdesk' =
+    existingAiProviderRaw === 'callerdesk' ? 'callerdesk' : 'vobiz'
+
   const [formData, setFormData] = useState({
     name: agent.name,
     email: agent.email,
@@ -2278,6 +2313,7 @@ function EditAgentModal({
     phone: agent.phone || '',
     is_available_for_calls: agent.is_available_for_calls || false,
     is_available_for_callerdesk: Boolean((agent.preferences as Record<string, unknown> | null)?.is_available_for_callerdesk) || false,
+    ai_calling_provider: existingAiProvider,
     callerdesk_member_id: agent.callerdesk_member_id || '',
     callerdesk_extension: (agent as CrmUserProfile).callerdesk_extension || ''
   })
@@ -2401,7 +2437,8 @@ function EditAgentModal({
         is_available_for_calls: formData.is_available_for_calls,
         preferences: {
           ...agent.preferences,
-          is_available_for_callerdesk: formData.is_available_for_callerdesk
+          is_available_for_callerdesk: formData.is_available_for_callerdesk,
+          ...(isAiAgent ? { ai_calling_provider: formData.ai_calling_provider } : {})
         },
         callerdesk_member_id: formData.callerdesk_member_id,
         callerdesk_extension: formData.callerdesk_extension
@@ -2470,6 +2507,24 @@ function EditAgentModal({
 
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+          {isAiAgent && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                AI Calling Provider
+              </label>
+              <select
+                value={formData.ai_calling_provider}
+                onChange={(e) => setFormData(prev => ({ ...prev, ai_calling_provider: e.target.value as 'vobiz' | 'callerdesk' }))}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              >
+                <option value="vobiz">VOBIZ</option>
+                <option value="callerdesk">CallerDesk (SIP)</option>
+              </select>
+              <p className="mt-1 text-xs text-neutral-500">
+                This decides which provider will be used when this AI Agent makes calls.
+              </p>
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
@@ -2672,7 +2727,7 @@ function AddAgentModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string; phone?: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null; agent_type?: 'human' | 'ai' }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -2682,7 +2737,8 @@ function AddAgentModal({
     profileImage: null as string | null,
     can_call: false,
     callerdesk_member_id: '',
-    callerdesk_extension: ''
+    callerdesk_extension: '',
+    agent_type: 'human' as 'human' | 'ai'
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -2743,10 +2799,10 @@ function AddAgentModal({
     const passError = validatePasswordLength(formData.password)
     if (passError) newErrors.password = passError
 
-    // Phone validation
-    if (!formData.phone.trim()) {
+    // Phone validation for human agents
+    if (formData.agent_type === 'human' && !formData.phone.trim()) {
       newErrors.phone = 'Mobile number is required.'
-    } else {
+    } else if (formData.agent_type === 'human') {
       const phoneDigits = formData.phone.replace(/\D/g, '')
       if (formData.phone.startsWith('+91')) {
         if (phoneDigits.length !== 12) {
@@ -2892,6 +2948,36 @@ function AddAgentModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-2">
+              Agent Type
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setFormData(prev => ({ ...prev, agent_type: 'human' }))}
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${formData.agent_type === 'human'
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                  }`}
+              >
+                <div className="font-semibold">Human Agent</div>
+                <div className="text-xs mt-1">Normal login and manual outbound calling.</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormData(prev => ({ ...prev, agent_type: 'ai', phone: '', can_call: false, callerdesk_member_id: '', callerdesk_extension: '' }))}
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${formData.agent_type === 'ai'
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                  }`}
+              >
+                <div className="font-semibold">AI Agent</div>
+                <div className="text-xs mt-1">Outbound calls will run through AI using this agent name.</div>
+              </button>
+            </div>
+          </div>
+
+          <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
@@ -2958,6 +3044,7 @@ function AddAgentModal({
             )}
           </div>
 
+          {formData.agent_type === 'human' && (
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Mobile Number
@@ -2986,7 +3073,9 @@ function AddAgentModal({
               </p>
             )}
           </div>
+          )}
 
+          {formData.agent_type === 'human' && (
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -3013,9 +3102,9 @@ function AddAgentModal({
               />
             </div>
           </div>
+          )}
 
-
-
+          {formData.agent_type === 'human' && (
           <div className="flex items-center space-x-2">
             <input
               type="checkbox"
@@ -3028,6 +3117,7 @@ function AddAgentModal({
               Available for Calls
             </label>
           </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">

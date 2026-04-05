@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
-import { toast } from 'react-toastify';
+import { toast } from 'sonner';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
 import type { Notification } from '../types/notification';
@@ -113,30 +113,28 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
           setNotifications(prev => [newNotification, ...prev]);
           setUnreadCount(prev => prev + 1);
 
-          // Show toast
-          toast.info(
-            <div
-              onClick={async () => {
-                await handleNotificationClick(newNotification);
-              }}
-              className="cursor-pointer"
-            >
-              <div className="font-bold">{newNotification.title}</div>
-              <div className="text-sm line-clamp-2">{newNotification.body}</div>
-            </div>,
-            {
-              position: "top-right",
-              autoClose: 5000,
-              hideProgressBar: false,
-              closeOnClick: true,
-              pauseOnHover: true,
-              draggable: true,
-              theme: "colored",
-              icon: () => {
-                return renderPriorityIcon(newNotification.priority, 'w-6 h-6');
-              }
+          // Show sonner toast
+          toast.info(newNotification.title, {
+            description: newNotification.body,
+            duration: 5000,
+            action: {
+              label: 'View',
+              onClick: () => handleNotificationClick(newNotification)
             }
-          );
+          });
+
+          // Also show browser push notification if permission is granted
+          if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+              new Notification(newNotification.title, {
+                body: newNotification.body,
+                icon: '/logo.png',
+                tag: `notif-${newNotification.id}`
+              });
+            } catch (err) {
+              console.error('Failed to show browser notification:', err);
+            }
+          }
         }
       )
       .subscribe((_status) => {

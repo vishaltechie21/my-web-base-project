@@ -2973,12 +2973,9 @@ export default function Leads() {
                                     {row.status ?? 'Not Contacted'}
                                   </span>
                               </td>
-                              <td className="w-[280px] max-w-[280px] overflow-hidden px-3 py-4 align-top text-sm text-neutral-900">
-                                <div
-                                  className="line-clamp-3 break-words text-neutral-800"
-                                  title={row.description && row.description.trim() !== '' ? row.description : undefined}
-                                >
-                                  {row.description?.trim() ? row.description : '-'}
+                              <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px] max-w-[300px]">
+                                <div className="w-full truncate" title={row.description ?? '-'}>
+                                  {row.description ? truncateText(row.description, 140) : '-'}
                                 </div>
                               </td>
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">

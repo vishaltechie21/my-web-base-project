@@ -406,7 +406,7 @@ export class HrManagementService {
       .from('users')
       .select(this.USER_FIELDS)
       .eq('hr_manager_id', targetHrId)
-      .in('role', ['manager', 'agent'])
+      .in('role', ['manager', 'agent', 'other'])
       .order('name', { ascending: true })
 
     if (role === 'organization' && organizationId) {

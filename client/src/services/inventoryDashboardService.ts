@@ -49,6 +49,8 @@ export interface UnitDetail {
     project_name: string
     block_name: string | null
     last_action_date?: string
+    sold_date?: string | null
+    registry_date?: string | null
 }
 
 interface RecentAction {
@@ -81,17 +83,40 @@ class InventoryDashboardService {
         if (!this.user) throw new Error('User not authenticated')
 
         const isAdministrator = this.user.role === 'administrator'
+        const isAgent = this.user.role === 'agent'
         const organization_id = this.getOrganizationId()
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
 
+        // If user is an agent, we need to find their assigned projects first
+        let assignedProjectIds: string[] | null = null
+        if (isAgent) {
+            const { data: assignments, error: assignmentsError } = await supabase
+                .from('project_agents')
+                .select('project_id')
+                .eq('agent_id', this.user.id)
+                .eq('is_active', true)
+
+            if (assignmentsError) {
+                console.error('Error fetching agent project assignments:', assignmentsError)
+                throw assignmentsError
+            }
+            assignedProjectIds = (assignments || []).map(a => a.project_id)
+            if (assignedProjectIds.length === 0) return []
+        }
+
         let query = supabase
             .from('projects')
             .select('id, name')
+            .or('is_hidden.is.null,is_hidden.eq.false')
             .order('name', { ascending: true })
 
         if (!isAdministrator) {
             query = query.eq('organization_id', organization_id)
+        }
+
+        if (isAgent && assignedProjectIds) {
+            query = query.in('id', assignedProjectIds)
         }
 
         const { data, error } = await query
@@ -104,6 +129,7 @@ class InventoryDashboardService {
         if (!this.user) throw new Error('User not authenticated')
 
         const isAdministrator = this.user.role === 'administrator'
+        const isAgent = this.user.role === 'agent'
         const organization_id = this.getOrganizationId()
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
@@ -112,13 +138,26 @@ class InventoryDashboardService {
         const startDate = subDays(startOfDay(now), days)
         const endDate = endOfDay(now)
 
-        // 1. Fetch ALL project IDs for the organization (to calculate global total)
+        // 1. Fetch ALL relevant project IDs for the organization
         let projectsQuery = supabase
             .from('projects')
             .select('id')
+            .or('is_hidden.is.null,is_hidden.eq.false')
 
         if (!isAdministrator) {
             projectsQuery = projectsQuery.eq('organization_id', organization_id)
+        }
+
+        if (isAgent) {
+            const { data: assignments } = await supabase
+                .from('project_agents')
+                .select('project_id')
+                .eq('agent_id', this.user.id)
+                .eq('is_active', true)
+            
+            const assignedIds = (assignments || []).map(a => a.project_id)
+            if (assignedIds.length === 0) return this.getEmptyDashboardData()
+            projectsQuery = projectsQuery.in('id', assignedIds)
         }
 
         const { data: allProjectData, error: allProjectsError } = await projectsQuery
@@ -387,6 +426,8 @@ class InventoryDashboardService {
             project_id: string
             status: string
             updated_at: string
+            sold_date: string | null
+            registry_date: string | null
             projects: { id: string; name: string; organization_id: string } | { id: string; name: string; organization_id: string }[]
             blocks: { name: string } | { name: string }[] | null
         }
@@ -405,6 +446,8 @@ class InventoryDashboardService {
                     project_id,
                     status,
                     updated_at,
+                    sold_date,
+                    registry_date,
                     projects!inner (id, name, organization_id),
                     blocks (name)
                 `)
@@ -444,7 +487,9 @@ class InventoryDashboardService {
             project_id: (Array.isArray(plot.projects) ? plot.projects[0]?.id : plot.projects?.id) || '',
             project_name: (Array.isArray(plot.projects) ? plot.projects[0]?.name : plot.projects?.name) || '',
             block_name: (Array.isArray(plot.blocks) ? plot.blocks[0]?.name : plot.blocks?.name) || null,
-            last_action_date: this._tempEventDates?.get(plot.id) || plot.updated_at
+            last_action_date: this._tempEventDates?.get(plot.id) || plot.updated_at,
+            sold_date: plot.sold_date,
+            registry_date: plot.registry_date
         }))
     }
 

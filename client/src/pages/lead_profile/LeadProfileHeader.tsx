@@ -9,7 +9,6 @@ import type { Database } from '../../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import LeadProfileClickToCall from '../../components/LeadProfileClickToCall'
-import AIModeToggle from '../../components/AIModeToggle'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -301,7 +300,6 @@ export default function LeadProfileHeader({
 
                     {profile?.role === 'agent' && (
                         <>
-                            <AIModeToggle />
                             <LeadProfileClickToCall
                                 leadId={lead.id}
                                 phoneNumber={lead.phone || lead.mobile || ''}

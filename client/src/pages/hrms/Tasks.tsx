@@ -685,7 +685,7 @@ export default function Tasks() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex min-h-full">
       {/* Filter Sidebar */}
       {showFilters && (
         <div
@@ -708,7 +708,7 @@ export default function Tasks() {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 overflow-hidden">
+       <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
           {/* Header */}
           <div className="mb-6">

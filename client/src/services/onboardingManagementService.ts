@@ -245,6 +245,24 @@ export class OnboardingManagementService {
         throw new Error(`Failed to create onboarding: ${onboardingError?.message || 'Unknown error'}`)
       }
 
+      // 2.3 Update department strength
+      try {
+        const { data: deptData } = await supabase
+          .from('departments')
+          .select('current_strength')
+          .eq('name', data.department.trim())
+          .maybeSingle()
+
+        if (deptData) {
+          await supabase
+            .from('departments')
+            .update({ current_strength: (deptData.current_strength || 0) + 1 })
+            .eq('name', data.department.trim())
+        }
+      } catch (deptErr) {
+        console.error('Error updating department count:', deptErr)
+      }
+
       // Create timeline event
       await createEmployeeTimelineEvent(this.user, {
         employee_id: newUser.id,

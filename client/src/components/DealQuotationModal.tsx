@@ -699,27 +699,15 @@ export default function DealQuotationModal({
         return false
       }
 
-      // Filter by status (available, hold by me, or linked to this lead)
-      const isAvailable = unit.status === 'available'
-      const isHoldByMe = hasInventoryFeature && unit.status === 'hold' && unit.hold_by && (() => {
-        if (typeof unit.hold_by === 'string') {
-          return unit.hold_by.includes(profile?.name || '')
-        }
-        if (Array.isArray(unit.hold_by) && unit.hold_by.length > 0) {
-          // Check if it's an array of HoldEntry objects
-          if (typeof unit.hold_by[0] === 'object' && unit.hold_by[0] !== null && 'name' in unit.hold_by[0]) {
-            return (unit.hold_by as unknown as HoldEntry[]).some((h: HoldEntry) => h.name === profile?.name)
-          }
-        }
-        return false
-      })()
+      // Filter by status (available, resell, hold, or linked to this lead)
+      const isAvailable = ['available', 'resell', 'hold'].includes(unit.status)
 
       const isSelected = selectedUnitIds.has(unit.id)
       const isLinkedToLead = leadPlotIds.has(unit.id)
       const isLinkedToMyOtherLeads = unitsLinkedToUserLeads.has(unit.id)
       const isAssignedToMe = leadAssignedTo === profile?.id
-      // Allow if: available OR held by me OR already selected OR linked to this lead OR (linked to my other leads and I'm assigned to current lead)
-      const isSelectable = isAvailable || isHoldByMe || isSelected || isLinkedToLead || (isLinkedToMyOtherLeads && isAssignedToMe)
+      // Allow if: available/resell/hold OR already selected OR linked to this lead OR (linked to my other leads and I'm assigned to current lead)
+      const isSelectable = isAvailable || isSelected || isLinkedToLead || (isLinkedToMyOtherLeads && isAssignedToMe)
 
       if (!isSelectable) return false
 
@@ -737,7 +725,7 @@ export default function DealQuotationModal({
 
       return true
     })
-  }, [projectDetails, selectedSectionId, searchTerm, searchField, selectedUnitIds, hasInventoryFeature, profile, leadPlotIds, unitsLinkedToUserLeads, leadAssignedTo])
+  }, [projectDetails, selectedSectionId, searchTerm, searchField, selectedUnitIds, profile, leadPlotIds, unitsLinkedToUserLeads, leadAssignedTo])
 
   // Derived state for selected units list
   const selectedUnits = useMemo(() => {

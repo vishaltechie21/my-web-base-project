@@ -25,6 +25,7 @@ export interface EmployeeProfile {
   hr_manager_id?: string | null
   biometric_id?: string | null
   last_attendance_sync?: string | null
+  profile_type?: string | null
 }
 
 export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'intern'
@@ -240,11 +241,73 @@ export interface Appraisal {
   manager_comments: string | null
   created_at: string
   updated_at: string
+  
+  // SNAPSHOT METRICS
+  performance_score?: number
+  attendance_score?: number
+  culture_score?: number
+  
+  // AI EVALUATION
+  ai_overall_score?: number
+  ai_suggested_increment_min?: number
+  ai_suggested_increment_max?: number
+  ai_strengths?: string[]
+  ai_weaknesses?: string[]
+  
+  // HR DECISIONS
+  hr_rating?: number | null
+  hr_increment_percentage?: number
+  hr_bonus_amount?: number
+  hr_promotion_toggle?: boolean
+  hr_remarks?: string | null
+  
+  // SALARY CHANGE
+  salary_before?: number
+  salary_after?: number
+  
+  // APPROVAL
+  is_final_approved?: boolean
+  approved_by?: string | null
+  approved_at?: string | null
+
   // Joined data
-  user?: { id: string; name: string; email: string }
+  user?: { 
+    id: string; 
+    name: string; 
+    email: string;
+    department?: string;
+    designation?: string;
+    salary?: number;
+    profile_image?: string | null;
+  }
   reviewer?: { id: string; name: string; email: string }
   feedbacks?: AppraisalFeedback[]
 }
+
+export interface AppraisalMetrics {
+  employee_id: string;
+  task_completion_rate: number;
+  on_time_delivery_rate: number;
+  kpi_score: number;
+  attendance_percentage: number;
+  late_logins: number;
+  leave_count: number;
+  peer_feedback_avg: number;
+}
+
+export interface PeerRating {
+  id: string
+  user_id: string
+  rater_id: string
+  rating: number
+  comments: string | null
+  period: string
+  created_at: string
+  updated_at: string
+  // Joined data
+  rater?: { id: string; name: string }
+}
+
 
 export type AppraisalStatus = 'draft' | 'in_progress' | 'completed' | 'cancelled'
 

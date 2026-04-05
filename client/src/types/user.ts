@@ -19,6 +19,7 @@ export type OrganizationPermission =
   | 'configure_payroll'
   | 'configure_biometric'
   | 'manage_hr_tasks'
+  | 'manage_departments' 
 
 export type CRMFeature =
   | 'leads'              // Lead Management Module
@@ -39,6 +40,7 @@ export interface CrmUserProfile {
   name: string
   email: string
   role: CrmRole
+  agent_type?: 'human' | 'ai' | null
   profile_image?: string | null
   permissions: OrganizationPermission[] | null
   features: CRMFeature[] | null
@@ -64,4 +66,15 @@ export interface CrmUserProfile {
   created_at: string
   updated_at: string
   employee_id?: string | null
+  salary?: number | null
+}
+
+export const AI_AGENT_TYPE = 'ai'
+export const HUMAN_AGENT_TYPE = 'human'
+
+export function getAgentType(user?: Pick<CrmUserProfile, 'agent_type' | 'profile_type'> | null): 'human' | 'ai' | null {
+  if (!user) return null
+  if (user.agent_type === AI_AGENT_TYPE || user.profile_type === 'ai_agent') return AI_AGENT_TYPE
+  if (user.agent_type === HUMAN_AGENT_TYPE || user.profile_type === 'human_agent') return HUMAN_AGENT_TYPE
+  return null
 }

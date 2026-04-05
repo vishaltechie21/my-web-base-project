@@ -13,6 +13,7 @@ import {
   CallerDeskGroup,
   CallerDeskGroupDetails
 } from '../types/callerdesk.js';
+import { notifyNewLeadToOrganization } from './notificationService.js';
 import { CrmUserProfile } from '../types/user.js';
 
 const CALLERDESK_IST_OFFSET = '+05:30';
@@ -1300,8 +1301,24 @@ export class CallerDeskService {
                   .single();
 
                 if (newLead) {
-                  leadId = newLead.id;
-                  console.log(`✅ [CallerDeskService] Created new lead: ${newLead.id}`);
+                    leadId = newLead.id;
+                    console.log(`✅ [CallerDeskService] Created new lead: ${newLead.id}`);
+
+                    // Notify stakeholders about the new lead from CallerDesk
+                    try {
+                        await notifyNewLeadToOrganization({
+                            leadId: newLead.id,
+                            leadName: 'Caller Desk Lead',
+                            leadSource: 'CallerDesk',
+                            organizationId: organizationId,
+                            leadPhone: customerPhone,
+                            leadCompany: 'CallerDesk Inbound',
+                            createdByUserName: 'CallerDesk System'
+                        });
+                        console.log('   🔔 Notification sent for CallerDesk lead');
+                    } catch (notifyError) {
+                        console.error('   ❌ Failed to send notification for CallerDesk lead:', notifyError);
+                    }
 
                   // Direct insert timeline event for now
                   await supabase.from('timeline_events').insert({

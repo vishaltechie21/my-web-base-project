@@ -64,7 +64,8 @@ export class EmployeeService {
           reporting_manager_id,
           hr_manager_id,
           biometric_id,
-          last_attendance_sync
+          last_attendance_sync,
+          profile_type
         `
         )
         .eq('id', userId)
@@ -97,8 +98,11 @@ export class EmployeeService {
         }
       }
 
-      // Extract documents from data
-      const { documents, ...profileData } = data
+      // Extract documents from data and ignore immutable identity fields
+      const { documents, ...profileData } = data as (Partial<EmployeeProfile> & { documents?: File[] } & Record<string, unknown>)
+      if ('email' in profileData) {
+        delete (profileData as Record<string, unknown>).email
+      }
 
       // Upload documents if present
       if (documents && documents.length > 0) {
@@ -151,7 +155,8 @@ export class EmployeeService {
           reporting_manager_id,
           hr_manager_id,
           biometric_id,
-          last_attendance_sync
+          last_attendance_sync,
+          profile_type
         `
         )
         .single()
@@ -320,7 +325,7 @@ export class EmployeeService {
         .eq('organization_id', organizationId)
         .in('role', ['manager', 'agent', 'other'])
         .or(
-          `name.ilike.%${query}%,email.ilike.%${query}%,employee_id.ilike.%${query}%,department.ilike.%${query}%,designation.ilike.%${query}%`
+          `name.ilike.%${query}%,email.ilike.%${query}%,employee_id.ilike.%${query}%,department.ilike.%${query}%,designation.ilike.%${query}%,profile_type.ilike.%${query}%`
         )
         .limit(50)
 
@@ -374,10 +379,9 @@ export class EmployeeService {
     try {
       const { data, error } = await supabase
         .from('users')
-        .select('designation')
+        .select('designation, profile_type')
         .eq('organization_id', organizationId)
         .in('role', ['manager', 'agent', 'other'])
-        .not('designation', 'is', null)
 
       if (error) {
         console.error('Error fetching designations:', error)
@@ -388,6 +392,9 @@ export class EmployeeService {
       data?.forEach((row) => {
         if (row.designation) {
           designations.add(row.designation)
+        }
+        if (row.profile_type) {
+          designations.add(row.profile_type as string)
         }
       })
 

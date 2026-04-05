@@ -13,6 +13,7 @@ interface MetaWebhookConfig {
   app_secret: string;
   page_id: string;
   page_token: string;
+  assignment_rule?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -55,7 +56,8 @@ export default function MetaWebhookConfig() {
     app_id: '',
     app_secret: '',
     page_id: '',
-    page_token: ''
+    page_token: '',
+    assignment_rule: '' as string | null
   });
 
   // Form rule assignment state
@@ -423,6 +425,7 @@ export default function MetaWebhookConfig() {
       app_secret: formData.app_secret,
       page_id: formData.page_id,
       page_token: formData.page_token,
+      assignment_rule: formData.assignment_rule || null,
       updated_at: new Date().toISOString()
     };
 
@@ -451,7 +454,7 @@ export default function MetaWebhookConfig() {
       }
 
       // Reset form and reload configs
-      setFormData({ app_id: '', app_secret: '', page_id: '', page_token: '' });
+      setFormData({ app_id: '', app_secret: '', page_id: '', page_token: '', assignment_rule: null });
       setShowAddForm(false);
       setEditingConfig(null);
       await loadConfigs();
@@ -471,7 +474,7 @@ export default function MetaWebhookConfig() {
 
   // Cancel form
   const handleCancel = () => {
-    setFormData({ app_id: '', app_secret: '', page_id: '', page_token: '' });
+    setFormData({ app_id: '', app_secret: '', page_id: '', page_token: '', assignment_rule: null });
     setShowAddForm(false);
     setEditingConfig(null);
     setError(null);
@@ -556,7 +559,8 @@ export default function MetaWebhookConfig() {
                   app_id: configs[0].app_id || '',
                   app_secret: configs[0].app_secret || '',
                   page_id: configs[0].page_id,
-                  page_token: configs[0].page_token
+                  page_token: configs[0].page_token,
+                  assignment_rule: configs[0].assignment_rule || ''
                 });
                 setEditingConfig(configs[0]);
                 setShowAddForm(true);
@@ -583,6 +587,15 @@ export default function MetaWebhookConfig() {
                 {configs[0].app_secret ? '••••••••••••••••' : <span className="text-neutral-400 italic">Not configured</span>}
               </div>
             </div>
+            {configs[0].assignment_rule && (
+              <div className="md:col-span-2">
+                <label className="block text-sm font-semibold text-neutral-600 mb-2">Default Assignment Rule</label>
+                <div className="inline-flex items-center px-3 py-2 rounded-lg bg-primary/10 text-primary border border-primary/20 text-sm font-medium">
+                  <i className="fas fa-link mr-2"></i>
+                  {rules.find(r => r.id === configs[0].assignment_rule)?.rule_name || 'Assigned Rule'}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="text-neutral-500 italic text-sm">
@@ -830,6 +843,22 @@ export default function MetaWebhookConfig() {
                   className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
                   required
                 />
+              </div>
+              <div className="space-y-2 md:col-span-2">
+                <label className="block text-sm font-semibold text-neutral-600">Default Assignment Rule (Fallback)</label>
+                <select
+                  value={formData.assignment_rule || ''}
+                  onChange={(e) => setFormData(prev => ({ ...prev, assignment_rule: e.target.value || null }))}
+                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200 bg-white"
+                >
+                  <option value="">No Default Rule (Recommended: Select one)</option>
+                  {rules.map(rule => (
+                    <option key={rule.id} value={rule.id}>{rule.rule_name}</option>
+                  ))}
+                </select>
+                <p className="text-xs text-neutral-500 mt-1">
+                  This rule will be applied if no form-specific assignment rule is configured.
+                </p>
               </div>
             </div>
 

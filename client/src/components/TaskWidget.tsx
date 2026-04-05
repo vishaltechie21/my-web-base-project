@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, type MouseEvent as ReactMouseEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { TaskService } from '../services/taskService'
 import type { TaskWithDetails, TaskStatus } from '../types/timeline'
@@ -31,7 +31,10 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
   const [openTasksCount, setOpenTasksCount] = useState<number>(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [position, setPosition] = useState({ bottom: 24, right: 24 })
   const widgetRef = useRef<HTMLDivElement>(null)
+  const dragStateRef = useRef<{ startX: number; startY: number; startBottom: number; startRight: number } | null>(null)
+  const didDragRef = useRef(false)
 
   const loadTasks = useCallback(async (status: TaskStatus = activeTab) => {
     if (!user) return
@@ -101,6 +104,61 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
     }
   }, [isOpen])
 
+  const clampPosition = useCallback((nextBottom: number, nextRight: number) => {
+    const width = widgetRef.current?.offsetWidth ?? 0
+    const height = widgetRef.current?.offsetHeight ?? 0
+    const maxRight = Math.max(24, window.innerWidth - width - 24)
+    const maxBottom = Math.max(24, window.innerHeight - height - 24)
+    return {
+      bottom: Math.min(Math.max(nextBottom, 24), maxBottom),
+      right: Math.min(Math.max(nextRight, 24), maxRight)
+    }
+  }, [])
+
+  useEffect(() => {
+    const handleResize = () => {
+      setPosition((current) => clampPosition(current.bottom, current.right))
+    }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [clampPosition])
+
+  const updateDragPosition = useCallback((clientX: number, clientY: number) => {
+    if (!dragStateRef.current) return
+    const deltaX = clientX - dragStateRef.current.startX
+    const deltaY = clientY - dragStateRef.current.startY
+    if (Math.abs(deltaX) > 4 || Math.abs(deltaY) > 4) {
+      didDragRef.current = true
+    }
+    setPosition(clampPosition(dragStateRef.current.startBottom - deltaY, dragStateRef.current.startRight - deltaX))
+  }, [clampPosition])
+
+  const handleMouseMove = useCallback((event: MouseEvent) => {
+    updateDragPosition(event.clientX, event.clientY)
+  }, [updateDragPosition])
+
+  const endDrag = useCallback(() => {
+    dragStateRef.current = null
+    document.body.style.userSelect = ''
+    window.removeEventListener('mousemove', handleMouseMove)
+    window.removeEventListener('mouseup', endDrag)
+  }, [handleMouseMove])
+
+  useEffect(() => () => endDrag(), [endDrag])
+
+  const handleDragStart = useCallback((event: ReactMouseEvent<HTMLButtonElement>) => {
+    dragStateRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      startBottom: position.bottom,
+      startRight: position.right
+    }
+    didDragRef.current = false
+    document.body.style.userSelect = 'none'
+    window.addEventListener('mousemove', handleMouseMove)
+    window.addEventListener('mouseup', endDrag)
+  }, [endDrag, handleMouseMove, position.bottom, position.right])
+
   if (!user) return null
 
   const getTaskTypeIcon = (type: string) => {
@@ -123,7 +181,11 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 z-[9999] flex flex-col items-end" ref={widgetRef}>
+    <div
+      className="fixed z-[9999] flex flex-col items-end"
+      ref={widgetRef}
+      style={{ bottom: `${position.bottom}px`, right: `${position.right}px` }}
+    >
       {/* Task Box */}
       {isOpen && (
         <div className="bg-background-secondary w-80 sm:w-96 rounded-2xl shadow-2xl border mb-4 overflow-hidden flex flex-col max-h-[500px] animate-in slide-in-from-bottom-4 duration-300">
@@ -275,8 +337,15 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
 
       {/* Main Pill Button */}
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className={`flex items-center gap-3 px-6 h-14 rounded-full shadow-2xl transition-all duration-300 transform hover:scale-105 active:scale-95 group ${
+        onMouseDown={handleDragStart}
+        onClick={() => {
+          if (didDragRef.current) {
+            didDragRef.current = false
+            return
+          }
+          setIsOpen(!isOpen)
+        }}
+        className={`flex items-center gap-3 px-6 h-14 rounded-full shadow-2xl transition-all duration-300 transform hover:scale-105 active:scale-95 group cursor-grab active:cursor-grabbing ${
           isOpen ? 'bg-white text-primary border-2 border-primary' : 'bg-primary text-white'
         }`}
       >

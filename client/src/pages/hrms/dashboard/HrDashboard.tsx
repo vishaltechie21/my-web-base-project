@@ -99,20 +99,22 @@ export default function HrDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-7xl p-4 sm:p-6">
-      <div className="mb-8 flex min-w-0 items-center">
-        <div className="mr-4 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg">
-          <i className="fas fa-user-tie text-white text-xl"></i>
-        </div>
-        <div className="min-w-0">
-          <h1 className="mb-2 text-4xl font-bold text-neutral-800 break-words">HR Dashboard</h1>
-          <p className="text-lg text-neutral-600 break-words">Monitor only the employees assigned to you</p>
+    <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mb-8 flex items-center justify-between">
+        <div className="flex items-center">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-user-tie text-white text-xl"></i>
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">HR Dashboard</h1>
+            <p className="text-neutral-600 text-lg">Monitor only the employees assigned to you</p>
+          </div>
         </div>
       </div>
 
       {profile && <NoticeBoard profile={profile} />}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <StatCard
           title="Assigned Employees"
           value={stats.totalAssignedEmployees}
@@ -142,6 +144,13 @@ export default function HrDashboard() {
           onClick={() => navigate('/hrms/leaves?status=pending')}
         />
         <StatCard
+          title="Upcoming Appraisals"
+          value={stats.upcomingAppraisals}
+          icon="fas fa-star"
+          variant="primary"
+          onClick={() => navigate('/hrms/performance')}
+        />
+        <StatCard
           title="Active Onboarding"
           value={stats.activeOnboarding}
           icon="fas fa-user-plus"
@@ -165,15 +174,19 @@ export default function HrDashboard() {
       </div>
 
       {/* Widgets Section */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
-        <UpcomingBirthdaysWidget
-          days={30}
-          organizationId={profile?.organization_id || profile?.id}
-        />
-        <EmployeePerformanceWidget userIds={assignedEmployeeIds} />
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 mb-8">
+        <div className="flex flex-col h-full">
+          <UpcomingBirthdaysWidget
+            days={30}
+            organizationId={profile?.organization_id || profile?.id}
+          />
+        </div>
+        <div className="flex flex-col h-full">
+          <EmployeePerformanceWidget userIds={assignedEmployeeIds} />
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+      <div className="grid grid-cols-1 gap-8 mb-8">
         <AttendanceSummaryWidget userIds={assignedEmployeeIds} />
       </div>
     </div>

@@ -5,7 +5,6 @@ import {
     sanitizeAlphabeticInput,
     validateNameInput,
     validateEmailFormat,
-    sanitizeEmailInput,
     validateInputLength,
     MAX_PHONE_LENGTH,
     MAX_ADDRESS_LENGTH,
@@ -20,13 +19,15 @@ type EditEmployeeModalProps = {
     employeeData: EmployeeProfile | null
     onClose: () => void
     onUpdate: (data: EmployeeFormData) => Promise<void>
+    profile: CrmUserProfile | null
 }
 
 export default function EditEmployeeModal({
     employee,
     employeeData,
     onClose,
-    onUpdate
+    onUpdate,
+    profile
 }: EditEmployeeModalProps) {
     const [formData, setFormData] = useState<EmployeeFormData>({
         name: employee.name,
@@ -34,7 +35,7 @@ export default function EditEmployeeModal({
         phone: employee.phone || '',
         employee_id: employeeData?.employee_id || '',
         department: employeeData?.department || '',
-        designation: employeeData?.designation || '',
+        designation: employeeData?.designation || employee.profile_type || '',
         salary: employeeData?.salary || 0,
         date_of_joining: employeeData?.date_of_joining || '',
         date_of_birth: employeeData?.date_of_birth || '',
@@ -57,7 +58,7 @@ export default function EditEmployeeModal({
         if (name === 'name') {
             sanitizedValue = sanitizeAlphabeticInput(value)
         } else if (name === 'email') {
-            sanitizedValue = sanitizeEmailInput(value)
+            return
         } else if (name === 'phone') {
             sanitizedValue = value.replace(/[^\d+]/g, '').slice(0, MAX_PHONE_LENGTH)
         } else if (name === 'pincode') {
@@ -173,6 +174,8 @@ export default function EditEmployeeModal({
             // Sanitize payload to handle empty dates
             const payload = {
                 ...formData,
+                email: employee.email,
+                profile_type: formData.designation,
                 date_of_birth: formData.date_of_birth || null,
                 date_of_joining: formData.date_of_joining || null,
                 salary: formData.salary ? Number(formData.salary) : null
@@ -214,6 +217,14 @@ export default function EditEmployeeModal({
                 {/* Content */}
                 <div className="p-6 overflow-y-auto flex-1 min-h-0 bg-neutral-50">
                     <form id="edit-employee-form" onSubmit={handleSubmit} className="space-y-6">
+                        {profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other') && (
+                            <div className="bg-info/10 border border-info/20 p-4 rounded-lg mb-4">
+                                <p className="text-sm text-info flex items-center">
+                                    <i className="fas fa-info-circle mr-2"></i>
+                                    You are editing your own profile. Some professional fields can only be modified by HR or Management.
+                                </p>
+                            </div>
+                        )}
 
                         {/* Basic Information */}
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
@@ -242,6 +253,7 @@ export default function EditEmployeeModal({
                                     error={errors.email}
                                     required
                                     maxLength={MAX_EMAIL_LENGTH}
+                                    disabled
                                 />
                                 <InputField
                                     label="Phone"
@@ -269,6 +281,7 @@ export default function EditEmployeeModal({
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     maxLength={20}
+                                    disabled={profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other')}
                                 />
                                 <InputField
                                     label="Department"
@@ -277,6 +290,7 @@ export default function EditEmployeeModal({
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     maxLength={MAX_GENERAL_TEXT_LENGTH}
+                                    disabled={profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other')}
                                 />
                                 <InputField
                                     label="Designation"
@@ -285,6 +299,7 @@ export default function EditEmployeeModal({
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     maxLength={MAX_GENERAL_TEXT_LENGTH}
+                                    disabled={profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other')}
                                 />
                                 <InputField
                                     label="Salary"
@@ -294,6 +309,7 @@ export default function EditEmployeeModal({
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     maxLength={MAX_PRICE_LENGTH}
+                                    disabled={profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other')}
                                 />
                                 <InputField
                                     label="Date of Joining"
@@ -302,6 +318,7 @@ export default function EditEmployeeModal({
                                     value={formData.date_of_joining || ''}
                                     onChange={handleChange}
                                     onBlur={handleBlur}
+                                    disabled={profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other')}
                                 />
                             </div>
                         </div>
@@ -521,7 +538,8 @@ function InputField({
     error,
     required = false,
     maxLength,
-    max
+    max,
+    disabled
 }: {
     label: string
     name: string
@@ -533,6 +551,7 @@ function InputField({
     required?: boolean
     maxLength?: number
     max?: string
+    disabled?: boolean
 }) {
     return (
         <div>
@@ -548,7 +567,8 @@ function InputField({
                 onBlur={onBlur}
                 maxLength={maxLength}
                 max={max}
-                className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-colors ${error
+                disabled={disabled}
+                className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-colors ${disabled ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : ''} ${error
                     ? 'border-error ring-error/20 focus:ring-error/50'
                     : 'border-neutral-300 focus:ring-primary/50 focus:border-primary'
                     }`}

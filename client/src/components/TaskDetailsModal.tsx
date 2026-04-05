@@ -70,8 +70,8 @@ export default function TaskDetailsModal({
 
   const { attemptNavigation } = useNavigationGuard(guardMessage)
 
-  // Check if user can edit (not organization)
-  const canEditTask = profile?.role !== 'organization'
+  // Check if user can edit (organization cannot edit, and closed tasks are immutable)
+  const canEditTask = profile?.role !== 'organization' && task?.task_metadata.task_status !== 'closed'
 
   // Helper function to format due_date for input (YYYY-MM-DD format)
   const formatDueDateForInput = (dateString: string | null | undefined): string => {

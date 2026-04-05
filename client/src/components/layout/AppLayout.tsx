@@ -276,7 +276,7 @@ export default function AppLayout() {
       case 'organization':
         return 'Organization'
       case 'hr':
-        return 'HR Executive'
+        return 'Hr Head'
       case 'manager':
         return 'Manager'
       case 'agent':
