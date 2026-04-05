@@ -288,7 +288,7 @@ export class GoogleAdsOptimizationService {
             const geoView = row.geographicView as { countryCriterionId?: string } | undefined;
             return geoView?.countryCriterionId;
         }).filter((id): id is string => !!id);
-        const locationNames = locationIds.length > 0 ? await this.resolveLocationNames(accessToken, developerToken, customerId, locationIds) : {};
+        const locationNames = locationIds.length > 0 ? await this.resolveLocationNames(accessToken, developerToken, customerId, locationIds) : [];
 
         // Transform and add simple ROI scoring
         return rawData.map(row => {

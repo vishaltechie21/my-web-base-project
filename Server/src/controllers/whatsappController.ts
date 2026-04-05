@@ -2,19 +2,16 @@ import { Request, Response } from 'express';
 import { whatsappService } from '../services/whatsappService.js';
 import { supabase } from '../config/database.js';
 
-
 export class WhatsAppController {
 
   // send message to the receipient whatsapp number
 
   async sendMessage(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📤 Received WhatsApp send request:', req.body);
 
       const { phoneNumber, message } = req.body;
 
       if (!phoneNumber || !message) {
-        console.log('❌ Missing required fields:', { phoneNumber: !!phoneNumber, message: !!message });
         res.status(400).json({
           success: false,
           error: 'Phone number and message are required'
@@ -22,9 +19,7 @@ export class WhatsAppController {
         return;
       }
 
-      console.log('🔧 Checking WhatsApp service configuration...');
       if (!whatsappService.isConfigured()) {
-        console.log('❌ WhatsApp service not configured');
         res.status(500).json({
           success: false,
           error: 'WhatsApp service not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.'
@@ -32,18 +27,13 @@ export class WhatsAppController {
         return;
       }
 
-      console.log('📱 Validating phone number:', phoneNumber);
       const validatedPhoneNumber = whatsappService.validatePhoneNumber(phoneNumber, '91');
-      console.log('✅ Validated phone number:', validatedPhoneNumber);
 
       // Send as regular text message
-      console.log('💬 Sending text message:', message);
       const response = await whatsappService.sendTextMessage(
         validatedPhoneNumber,
         message
       );
-
-      console.log('✅ WhatsApp message sent successfully:', response);
 
       // Save to database and log to timeline
       try {
@@ -100,7 +90,6 @@ export class WhatsAppController {
         if (dbError) {
           console.error('⚠️ Failed to save WhatsApp data to DB:', dbError);
         } else {
-          console.log('📝 Saved WhatsApp data (with history) to DB');
         }
 
         // 2. Log to timeline if lead found
@@ -121,7 +110,6 @@ export class WhatsAppController {
             },
             event_date: new Date().toISOString()
           });
-          console.log('📝 Logged WhatsApp sent event to timeline');
         }
 
       } catch (dbErr) {
@@ -138,7 +126,6 @@ export class WhatsAppController {
         }
       });
 
-
     } catch (error: unknown) {
       console.error('❌ Error in sendMessage:', error);
       res.status(500).json({
@@ -153,12 +140,10 @@ export class WhatsAppController {
    */
   async sendTemplateMessage(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📤 Received WhatsApp template send request:', req.body);
 
       const { phoneNumber, templateName, templateParams = [] } = req.body;
 
       if (!phoneNumber || !templateName) {
-        console.log('❌ Missing required fields:', { phoneNumber: !!phoneNumber, templateName: !!templateName });
         res.status(400).json({
           success: false,
           error: 'Phone number and template name are required'
@@ -166,9 +151,7 @@ export class WhatsAppController {
         return;
       }
 
-      console.log('🔧 Checking WhatsApp service configuration...');
       if (!whatsappService.isConfigured()) {
-        console.log('❌ WhatsApp service not configured');
         res.status(500).json({
           success: false,
           error: 'WhatsApp service not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.'
@@ -176,19 +159,14 @@ export class WhatsAppController {
         return;
       }
 
-      console.log('📱 Validating phone number:', phoneNumber);
       const validatedPhoneNumber = whatsappService.validatePhoneNumber(phoneNumber, '91');
-      console.log('✅ Validated phone number:', validatedPhoneNumber);
 
       // Send template message
-      console.log('📋 Sending template message:', templateName);
       const response = await whatsappService.sendTemplateMessage(
         validatedPhoneNumber,
         templateName,
         templateParams
       );
-
-      console.log('✅ WhatsApp template message sent successfully:', response);
 
       // Save to database and log to timeline
       try {
@@ -249,7 +227,6 @@ export class WhatsAppController {
         if (dbError) {
           console.error('⚠️ Failed to save WhatsApp template data to DB:', dbError);
         } else {
-          console.log('📝 Saved WhatsApp template data (with history) to DB');
         }
 
         // 2. Log to timeline if lead found
@@ -272,7 +249,6 @@ export class WhatsAppController {
             },
             event_date: new Date().toISOString()
           });
-          console.log('📝 Logged WhatsApp template sent event to timeline');
         }
 
       } catch (dbErr) {
@@ -290,7 +266,6 @@ export class WhatsAppController {
         }
       });
 
-
     } catch (error: unknown) {
       console.error('❌ Error in sendTemplateMessage:', error);
       res.status(500).json({
@@ -305,7 +280,6 @@ export class WhatsAppController {
    */
   async getBusinessAccountInfo(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📊 Fetching WhatsApp Business Account info...');
 
       if (!whatsappService.isBusinessApiConfigured()) {
         res.status(500).json({
@@ -336,7 +310,6 @@ export class WhatsAppController {
    */
   async getMessageTemplates(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📋 Fetching message templates...');
 
       if (!whatsappService.isBusinessApiConfigured()) {
         res.status(500).json({
@@ -367,7 +340,6 @@ export class WhatsAppController {
    */
   async getPhoneNumbers(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📱 Fetching phone numbers...');
 
       if (!whatsappService.isBusinessApiConfigured()) {
         res.status(500).json({
@@ -428,7 +400,6 @@ export class WhatsAppController {
    */
   async getAllData(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📋 Fetching all WhatsApp data from database...');
 
       const { data, error } = await supabase
         .from('whatsapp_data')
@@ -453,6 +424,5 @@ export class WhatsAppController {
     }
   }
 }
-
 
 export const whatsappController = new WhatsAppController();

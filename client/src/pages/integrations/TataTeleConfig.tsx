@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../api';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import PasswordInput from '../../components/PasswordInput';
 
@@ -50,13 +50,23 @@ export default function TataTeleConfig() {
       }
 
       if (data) {
-        setConfig(data);
+        setConfig({
+          id: data.id,
+          organization_id: data.organization_id,
+          smartflo_api_key: data.smartflo_api_key,
+          smartflo_api_secret: data.smartflo_api_secret,
+          smartflo_account_id: data.smartflo_account_id,
+          smartflo_phone_number: data.smartflo_phone_number,
+          is_active: !!data.is_active,
+          created_at: data.created_at || undefined,
+          updated_at: data.updated_at || undefined
+        });
         setFormData({
           smartflo_api_key: data.smartflo_api_key,
           smartflo_api_secret: data.smartflo_api_secret,
           smartflo_account_id: data.smartflo_account_id,
           smartflo_phone_number: data.smartflo_phone_number,
-          is_active: data.is_active
+          is_active: !!data.is_active
         });
       }
     } catch (err) {
@@ -86,8 +96,14 @@ export default function TataTeleConfig() {
         return;
       }
 
+      const organizationId = user?.id || user?.organization_id;
+      if (!organizationId) {
+        setError('Organization ID is required');
+        return;
+      }
+
       const configData = {
-        organization_id: user?.id,
+        organization_id: organizationId,
         calling_platform: 'tata_tele',
         smartflo_api_key: formData.smartflo_api_key,
         smartflo_api_secret: formData.smartflo_api_secret,
@@ -97,7 +113,7 @@ export default function TataTeleConfig() {
         updated_at: new Date().toISOString()
       };
 
-      if (config) {
+      if (config && config.id) {
         // Update existing config (ensure we only update Tata Tele configs)
         const { error } = await supabase
           .from('organization_tata_tele_config')
@@ -124,7 +140,6 @@ export default function TataTeleConfig() {
       setSaving(false);
     }
   };
-
 
   const handleInputChange = (field: keyof typeof formData, value: string | boolean) => {
     setFormData(prev => ({
@@ -155,7 +170,7 @@ export default function TataTeleConfig() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <button
@@ -178,7 +193,7 @@ export default function TataTeleConfig() {
         </div>
       </div>
 
-      {/* Error Message */}
+      
       {error && (
         <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
           <div className="flex">
@@ -201,7 +216,7 @@ export default function TataTeleConfig() {
         </div>
       )}
 
-      {/* Success Message */}
+      
       {success && (
         <div className="mb-6 p-4 bg-success-light border border-success-light rounded-lg">
           <div className="flex">
@@ -224,7 +239,7 @@ export default function TataTeleConfig() {
         </div>
       )}
 
-      {/* Configuration Form */}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-2">
@@ -237,7 +252,7 @@ export default function TataTeleConfig() {
         </div>
 
         <div className="space-y-6">
-          {/* API Key */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-key text-primary mr-2"></i>
@@ -255,7 +270,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {/* API Secret */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-lock text-primary mr-2"></i>
@@ -272,7 +287,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {/* Account ID */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-id-card text-primary mr-2"></i>
@@ -290,7 +305,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {/* Phone Number */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-phone text-primary mr-2"></i>
@@ -308,7 +323,7 @@ export default function TataTeleConfig() {
             </p>
           </div>
 
-          {/* Active Status */}
+          
           <div>
             <label className="flex items-center">
               <input
@@ -328,7 +343,7 @@ export default function TataTeleConfig() {
           </div>
         </div>
 
-        {/* Action Buttons */}
+        
         <div className="flex items-center justify-between mt-8 pt-6 border-t border-neutral-200">
           <div className="flex space-x-4">
             <button
@@ -349,14 +364,7 @@ export default function TataTeleConfig() {
               )}
             </button>
 
-            {/* <button
-              onClick={handleTestConnection}
-              disabled={!formData.smartflo_api_key || !formData.smartflo_api_secret}
-              className="bg-info text-white py-3 px-6 rounded-lg font-semibold hover:bg-info-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 cursor-pointer"
-            >
-              <i className="fas fa-plug mr-2"></i>
-              Test Connection
-            </button> */}
+            
           </div>
 
           {config && (
@@ -368,7 +376,7 @@ export default function TataTeleConfig() {
         </div>
       </div>
 
-      {/* Integration Information */}
+      
       <div className="mt-8 bg-info-light border border-info-light rounded-lg p-6">
         <div className="flex items-start">
           <div className="flex-shrink-0">
@@ -387,3 +395,4 @@ export default function TataTeleConfig() {
     </div>
   );
 }
+

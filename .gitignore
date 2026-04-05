@@ -1,3 +1,29 @@
+# Dependencies
+node_modules
+
+# Build outputs
+dist
+dist-ssr
+*.tsbuildinfo
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode
+.idea
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
 # Logs
 logs
 *.log
@@ -7,10 +33,12 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Coverage
+coverage
+
+# Misc
 *.local
+  
 
 # Per-app env (use npm run env:sync from root .env, or edit manually)
 client/.env
@@ -32,3 +60,5 @@ Server/.env
 
 # auto generated files
 *.tsbuildinfo
+  
+ 

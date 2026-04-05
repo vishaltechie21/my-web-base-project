@@ -115,4 +115,3 @@ const PlotBox = memo(function PlotBox({
 
 export default PlotBox
 
-

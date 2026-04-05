@@ -56,7 +56,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
 
           <div className="p-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Left Column - Basic Information */}
+              
               <div className="space-y-6">
                 <div>
                   <h4 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
@@ -108,7 +108,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                   </div>
                 </div>
 
-                {/* Lead Information */}
+                
                 {call.leads && (
                   <div>
                     <h4 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
@@ -132,7 +132,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                   </div>
                 )}
 
-                {/* Agent Information */}
+                
                 {call.users && (
                   <div>
                     <h4 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
@@ -153,9 +153,9 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                 )}
               </div>
 
-              {/* Right Column - Recording and Additional Details */}
+              
               <div className="space-y-6">
-                {/* Call Recording */}
+                
                 {call.recording_url ? (
                   <div>
                     <h4 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
@@ -202,7 +202,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                   </div>
                 )}
 
-                {/* Call Outcome */}
+                
                 <div>
                   <h4 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                     <i className="fas fa-chart-line text-primary mr-2"></i>
@@ -236,7 +236,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
                   </div>
                 </div>
 
-                {/* Technical Details */}
+                
                 <div>
                   <h4 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                     <i className="fas fa-cog text-primary mr-2"></i>
@@ -258,7 +258,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
               </div>
             </div>
 
-            {/* Action Buttons */}
+            
             <div className="flex justify-end space-x-3 mt-8 pt-6 border-t border-neutral-200">
               <button
                 onClick={() => setShowOutcomeModal(true)}
@@ -278,7 +278,7 @@ export default function CallDetails({ call, onClose, onUpdate }: CallDetailsProp
         </div>
       </div>
 
-      {/* Call Outcome Update Modal */}
+      
       {showOutcomeModal && (
         <CallOutcomeUpdate
           call={call}

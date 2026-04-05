@@ -4,7 +4,6 @@ import { supabase } from '../config/database.js';
 import { FacebookLeadAdsWebhook } from './facebookLeadAdsWebhook.js';
 import { MetaAdsAPI } from '../services/metaAdsService.js';
 
-
 // Meta Ads webhook data types
 interface MetaAdsWebhookEntry {
   id: string;
@@ -40,13 +39,9 @@ export class MetaAdsCampaignWebhook {
     const token = req.query['hub.verify_token'] as string;
     const challenge = req.query['hub.challenge'] as string;
 
-    console.log('Meta Ads webhook verification request:', { mode, token, challenge });
-
     if (mode === 'subscribe' && token === MetaAdsCampaignWebhook.VERIFY_TOKEN) {
-      console.log('✅ Meta Ads webhook verified successfully!');
       res.status(200).send(challenge);
     } else {
-      console.log('❌ Meta Ads webhook verification failed');
       res.sendStatus(403);
     }
   }
@@ -58,10 +53,6 @@ export class MetaAdsCampaignWebhook {
     try {
       const body = req.body as MetaAdsWebhookBody;
       const signature = req.headers['x-hub-signature-256'] as string;
-
-      console.log('=== META ADS CAMPAIGN WEBHOOK RECEIVED ===');
-      console.log('Timestamp:', new Date().toISOString());
-      console.log('Body:', JSON.stringify(body, null, 2));
 
       // Verify signature
       if (signature && MetaAdsCampaignWebhook.APP_SECRET) {
@@ -77,22 +68,17 @@ export class MetaAdsCampaignWebhook {
           res.sendStatus(401);
           return;
         } else {
-          console.log('✅ Signature verified successfully');
         }
       }
 
       // Process campaign events
       if (body.object === 'ad_account') {
-        console.log('📄 Processing Meta Ads account object');
         body.entry.forEach((entry: MetaAdsWebhookEntry, entryIndex: number) => {
-          console.log(`📝 Processing entry ${entryIndex}:`, entry.id);
           entry.changes.forEach((change: MetaAdsWebhookChange, changeIndex: number) => {
-            console.log(`🔄 Processing change ${changeIndex}:`, change.field);
 
             // Handle campaign status changes
             if (change.field === 'campaigns' && change.value.status === 'ACTIVE' && change.value.campaign_id) {
               const campaignId = change.value.campaign_id;
-              console.log(`🎯 NEW ACTIVE CAMPAIGN DETECTED: ${campaignId}`);
 
               // Process the campaign asynchronously
               this.processActiveCampaign(campaignId).catch(err => {
@@ -104,7 +90,6 @@ export class MetaAdsCampaignWebhook {
             if (change.field === 'adsets' && change.value.leadgen_form_id && change.value.adset_id) {
               const adsetId = change.value.adset_id;
               const leadgenFormId = change.value.leadgen_form_id;
-              console.log(`🎯 NEW LEADGEN FORM DETECTED IN ADSET: ${adsetId} -> ${leadgenFormId}`);
 
               // Process the leadgen form asynchronously
               this.processLeadgenForm(adsetId, leadgenFormId).catch(err => {
@@ -115,7 +100,6 @@ export class MetaAdsCampaignWebhook {
         });
       }
 
-      console.log('=== META ADS WEBHOOK PROCESSING COMPLETE ===');
       res.status(200).send('EVENT_RECEIVED');
 
     } catch (error) {
@@ -133,7 +117,6 @@ export class MetaAdsCampaignWebhook {
   static async handleWebhookByOrganization(req: Request, res: Response): Promise<void> {
     try {
       const { organizationToken } = req.params;
-      console.log('📥 Received Meta Ads webhook for organization:', organizationToken);
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -149,15 +132,8 @@ export class MetaAdsCampaignWebhook {
         return;
       }
 
-      console.log("🏢 Organization found:", organization.name);
-
       const body = req.body as MetaAdsWebhookBody;
       const signature = req.headers['x-hub-signature-256'] as string;
-
-      console.log('=== META ADS CAMPAIGN WEBHOOK RECEIVED FOR ORGANIZATION ===');
-      console.log('Organization:', organization.name);
-      console.log('Timestamp:', new Date().toISOString());
-      console.log('Body:', JSON.stringify(body, null, 2));
 
       // Verify signature
       if (signature && MetaAdsCampaignWebhook.APP_SECRET) {
@@ -173,22 +149,17 @@ export class MetaAdsCampaignWebhook {
           res.sendStatus(401);
           return;
         } else {
-          console.log('✅ Signature verified successfully');
         }
       }
 
       // Process campaign events with organization context
       if (body.object === 'ad_account') {
-        console.log('📄 Processing Meta Ads account object for organization:', organization.name);
         body.entry.forEach((entry: MetaAdsWebhookEntry, entryIndex: number) => {
-          console.log(`📝 Processing entry ${entryIndex}:`, entry.id);
           entry.changes.forEach((change: MetaAdsWebhookChange, changeIndex: number) => {
-            console.log(`🔄 Processing change ${changeIndex}:`, change.field);
 
             // Handle campaign status changes
             if (change.field === 'campaigns' && change.value.status === 'ACTIVE' && change.value.campaign_id) {
               const campaignId = change.value.campaign_id;
-              console.log(`🎯 NEW ACTIVE CAMPAIGN DETECTED FOR ${organization.name}: ${campaignId}`);
 
               // Process the campaign asynchronously with organization context
               this.processActiveCampaignForOrganization(campaignId, organization.id).catch(err => {
@@ -200,7 +171,6 @@ export class MetaAdsCampaignWebhook {
             if (change.field === 'adsets' && change.value.leadgen_form_id && change.value.adset_id) {
               const adsetId = change.value.adset_id;
               const leadgenFormId = change.value.leadgen_form_id;
-              console.log(`🎯 NEW LEADGEN FORM DETECTED IN ADSET FOR ${organization.name}: ${adsetId} -> ${leadgenFormId}`);
 
               // Process the leadgen form asynchronously with organization context
               this.processLeadgenFormForOrganization(adsetId, leadgenFormId, organization.id).catch(err => {
@@ -211,7 +181,6 @@ export class MetaAdsCampaignWebhook {
         });
       }
 
-      console.log('=== META ADS WEBHOOK PROCESSING COMPLETE FOR ORGANIZATION ===');
       res.status(200).send('EVENT_RECEIVED');
 
     } catch (error) {
@@ -228,7 +197,6 @@ export class MetaAdsCampaignWebhook {
    */
   private static async processActiveCampaign(campaignId: string): Promise<void> {
     try {
-      console.log(`🔍 Processing active campaign: ${campaignId}`);
 
       // Get all Meta Ads accounts
       const { data: adAccounts } = await supabase
@@ -238,7 +206,6 @@ export class MetaAdsCampaignWebhook {
         .eq('is_active', true);
 
       if (!adAccounts || adAccounts.length === 0) {
-        console.log('⚠️ No active Meta Ads accounts found');
         return;
       }
 
@@ -250,7 +217,6 @@ export class MetaAdsCampaignWebhook {
           const campaign = campaigns.find(c => c.campaignId === campaignId);
 
           if (campaign) {
-            console.log(`✅ Found campaign ${campaignId} in account ${account.account_name}`);
 
             // Get campaign details including leadgen form
             const campaignDetails = await this.getCampaignWithLeadgenForm(
@@ -259,7 +225,6 @@ export class MetaAdsCampaignWebhook {
             );
 
             if (campaignDetails.leadgenFormId) {
-              console.log(`🎯 Campaign has leadgen form: ${campaignDetails.leadgenFormId}`);
 
               // Auto-fetch leads from the form
               await this.autoFetchLeadsForCampaign(
@@ -267,7 +232,6 @@ export class MetaAdsCampaignWebhook {
                 campaignDetails.leadgenFormId
               );
             } else {
-              console.log(`⚠️ Campaign ${campaignId} has no leadgen form`);
             }
             break;
           }
@@ -286,7 +250,6 @@ export class MetaAdsCampaignWebhook {
    */
   private static async processActiveCampaignForOrganization(campaignId: string, organizationId: string): Promise<void> {
     try {
-      console.log(`🔍 Processing active campaign ${campaignId} for organization ${organizationId}`);
 
       // Get Meta Ads accounts for this organization
       const { data: adAccounts } = await supabase
@@ -297,7 +260,6 @@ export class MetaAdsCampaignWebhook {
         .eq('user_id', organizationId);
 
       if (!adAccounts || adAccounts.length === 0) {
-        console.log(`⚠️ No active Meta Ads accounts found for organization ${organizationId}`);
         return;
       }
 
@@ -309,7 +271,6 @@ export class MetaAdsCampaignWebhook {
           const campaign = campaigns.find(c => c.campaignId === campaignId);
 
           if (campaign) {
-            console.log(`✅ Found campaign ${campaignId} in account ${account.account_name}`);
 
             // Get campaign details including leadgen form
             const campaignDetails = await this.getCampaignWithLeadgenForm(
@@ -318,7 +279,6 @@ export class MetaAdsCampaignWebhook {
             );
 
             if (campaignDetails.leadgenFormId) {
-              console.log(`🎯 Campaign has leadgen form: ${campaignDetails.leadgenFormId}`);
 
               // Auto-fetch leads from the form with organization context
               await this.autoFetchLeadsForCampaignForOrganization(
@@ -327,7 +287,6 @@ export class MetaAdsCampaignWebhook {
                 organizationId
               );
             } else {
-              console.log(`⚠️ Campaign ${campaignId} has no leadgen form`);
             }
             break;
           }
@@ -346,7 +305,6 @@ export class MetaAdsCampaignWebhook {
    */
   private static async processLeadgenForm(adsetId: string, leadgenFormId: string): Promise<void> {
     try {
-      console.log(`🔍 Processing leadgen form ${leadgenFormId} from adset ${adsetId}`);
 
       // Get all Meta Ads accounts to find the one with this adset
       const { data: adAccounts } = await supabase
@@ -356,7 +314,6 @@ export class MetaAdsCampaignWebhook {
         .eq('is_active', true);
 
       if (!adAccounts || adAccounts.length === 0) {
-        console.log('⚠️ No active Meta Ads accounts found');
         return;
       }
 
@@ -373,7 +330,6 @@ export class MetaAdsCampaignWebhook {
             const adset = data.data?.find((a: Record<string, unknown>) => a.id === adsetId);
 
             if (adset) {
-              console.log(`✅ Found adset ${adsetId} in account ${account.account_name}`);
 
               // Auto-fetch leads from the form
               await this.autoFetchLeadsForCampaign(
@@ -398,7 +354,6 @@ export class MetaAdsCampaignWebhook {
    */
   private static async processLeadgenFormForOrganization(adsetId: string, leadgenFormId: string, organizationId: string): Promise<void> {
     try {
-      console.log(`🔍 Processing leadgen form ${leadgenFormId} from adset ${adsetId} for organization ${organizationId}`);
 
       // Get Meta Ads accounts for this organization
       const { data: adAccounts } = await supabase
@@ -409,7 +364,6 @@ export class MetaAdsCampaignWebhook {
         .eq('user_id', organizationId);
 
       if (!adAccounts || adAccounts.length === 0) {
-        console.log(`⚠️ No active Meta Ads accounts found for organization ${organizationId}`);
         return;
       }
 
@@ -428,7 +382,6 @@ export class MetaAdsCampaignWebhook {
               leadgenFormId = (adset as Record<string, unknown>).leadgen_form_id as string;
             }
             if (adset) {
-              console.log(`✅ Found adset ${adsetId} in account ${account.account_name} for organization ${organizationId}`);
 
               // Auto-fetch leads from the form with organization context
               await this.autoFetchLeadsForCampaignForOrganization(
@@ -496,12 +449,9 @@ export class MetaAdsCampaignWebhook {
     leadgenFormId: string
   ): Promise<void> {
     try {
-      console.log(`🚀 Auto-fetching leads for campaign ${campaignId} from form ${leadgenFormId}`);
 
       // Use existing Facebook lead fetching logic
       await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId, 'webhook-fallback');
-
-      console.log(`✅ Successfully auto-fetched leads for campaign ${campaignId}`);
 
     } catch (error) {
       console.error(`❌ Error auto-fetching leads for campaign ${campaignId}:`, error);
@@ -517,12 +467,9 @@ export class MetaAdsCampaignWebhook {
     organizationId: string
   ): Promise<void> {
     try {
-      console.log(`🚀 Auto-fetching leads for campaign ${campaignId} from form ${leadgenFormId} for organization ${organizationId}`);
 
       // Use existing Facebook lead fetching logic with organization context
       await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(leadgenFormId, 'webhook-fallback');
-
-      console.log(`✅ Successfully auto-fetched leads for campaign ${campaignId} for organization ${organizationId}`);
 
     } catch (error) {
       console.error(`❌ Error auto-fetching leads for campaign ${campaignId} for organization ${organizationId}:`, error);
@@ -534,11 +481,9 @@ export class MetaAdsCampaignWebhook {
    */
   static async testWebhook(req: Request, res: Response): Promise<void> {
     try {
-      console.log('🧪 Meta Ads Campaign Webhook Test');
 
       // Simulate a campaign becoming active
       const testCampaignId = 'test_campaign_123';
-      console.log(`🎯 Simulating active campaign: ${testCampaignId}`);
 
       // Process the test campaign
       await MetaAdsCampaignWebhook.processActiveCampaign(testCampaignId);
@@ -563,7 +508,6 @@ export class MetaAdsCampaignWebhook {
    */
   static async checkTokenExpiration(req: Request, res: Response): Promise<void> {
     try {
-      console.log('🔍 Manual token expiration check requested');
 
       const { MetaAdsAPI } = await import('../services/metaAdsService.js');
       const { supabase } = await import('../config/database.js');
@@ -582,13 +526,9 @@ export class MetaAdsCampaignWebhook {
       const results = [];
 
       if (adAccounts && adAccounts.length > 0) {
-        console.log(`📊 Checking ${adAccounts.length} Meta Ads accounts for token expiration`);
 
         for (const account of adAccounts) {
           try {
-            console.log(`\n🔍 Checking token for account: ${account.account_name}`);
-            console.log(`   Account ID: ${account.account_id}`);
-            console.log(`   Token expires at: ${account.token_expires_at || 'Not set'}`);
 
             // Check token expiration
             const { isExpired, daysUntilExpiry, shouldRefresh } = MetaAdsAPI.checkTokenExpiration(
@@ -609,11 +549,8 @@ export class MetaAdsCampaignWebhook {
             results.push(accountResult);
 
             if (isExpired) {
-              console.log(`❌ TOKEN EXPIRED for ${account.account_name}! Immediate action required.`);
             } else if (shouldRefresh) {
-              console.log(`⚠️ Token expires in ${daysUntilExpiry} days for ${account.account_name} - refresh recommended`);
             } else {
-              console.log(`✅ Token valid for ${account.account_name} (${daysUntilExpiry} days remaining)`);
             }
           } catch (error) {
             console.error(`❌ Error checking token for ${account.account_name}:`, error);
@@ -625,10 +562,7 @@ export class MetaAdsCampaignWebhook {
           }
         }
       } else {
-        console.log('⚠️ No active Meta Ads accounts found for token monitoring');
       }
-
-      console.log('🔍 Manual token expiration check complete\n');
 
       res.json({
         success: true,

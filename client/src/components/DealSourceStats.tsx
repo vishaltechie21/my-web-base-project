@@ -77,9 +77,7 @@ export default function DealSourceStats({
         const categorizedStats = DealSourceStatsService.categorizeDealSources(response.stats)
 
         // Debug: Show categorization details in console
-        DealSourceStatsService.debugDealCategorization()
-        console.log('📊 Raw stats before categorization:', response.stats)
-        console.log('📊 Categorized stats:', categorizedStats)
+        DealSourceStatsService.debugDealCategorization(response.stats)
 
         setStats(categorizedStats)
       } catch (err) {
@@ -205,7 +203,7 @@ export default function DealSourceStats({
       </div>
 
       <div className="relative px-12 group" onWheel={handleWheel}>
-        {/* Left Arrow */}
+        
         <button
           onClick={prevSlide}
           className={`absolute left-0 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white shadow-xl border border-neutral-200 text-neutral-600 hover:text-primary hover:border-primary transition-all duration-300 ${startIndex === 0 ? 'opacity-0 pointer-events-none' : 'opacity-100'
@@ -274,7 +272,7 @@ export default function DealSourceStats({
                 <div className="space-y-2">
                   <h3 className="font-semibold text-neutral-800 text-lg">{stat.source}</h3>
 
-                  {/* Show individual website sources for Website card */}
+                  
                   {stat.source === 'Website' && stat.subSources && stat.subSources.length > 0 && (
                     <div className="space-y-1">
                       {stat.subSources.slice(0, 3).map((subSource, index) => (
@@ -296,7 +294,7 @@ export default function DealSourceStats({
           </div>
         </div>
 
-        {/* Right Arrow */}
+        
         <button
           onClick={nextSlide}
           className={`absolute right-0 top-1/2 -translate-y-1/2 z-20 p-3 rounded-full bg-white shadow-xl border border-neutral-200 text-neutral-600 hover:text-primary hover:border-primary transition-all duration-300 ${startIndex + cardsToShow >= stats.length ? 'opacity-0 pointer-events-none' : 'opacity-100'

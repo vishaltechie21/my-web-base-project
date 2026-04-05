@@ -77,8 +77,6 @@ export default function LeadSourceStats({
 
         // Debug: Show categorization details in console
         LeadSourceStatsService.debugLeadCategorization(organizationId)
-        console.log('📊 Raw stats before categorization:', response.stats)
-        console.log('📊 Categorized stats:', categorizedStats)
 
         const filteredCategorizedStats = categorizedStats.filter(s => s.source.toLowerCase() !== 'tata tele')
         setStats(filteredCategorizedStats)
@@ -208,8 +206,8 @@ export default function LeadSourceStats({
         <h2 className="text-xl font-bold text-neutral-800">Lead Source Statistics</h2>
       </div>
 
-      <div className="group relative px-10" onWheel={handleWheel}>
-        {/* Left Arrow */}
+      <div className="relative px-12 group" onWheel={handleWheel}>
+        
         <button
           onClick={prevSlide}
           className={`absolute left-0 top-1/2 z-20 -translate-y-1/2 rounded-full border border-neutral-200 bg-white p-2.5 text-neutral-600 shadow-lg transition-all duration-300 hover:border-primary hover:text-primary ${startIndex === 0 ? 'opacity-0 pointer-events-none' : 'opacity-100'
@@ -284,7 +282,7 @@ export default function LeadSourceStats({
                 <div className="space-y-2">
                   <h3 className="text-base font-semibold text-neutral-800">{stat.source}</h3>
 
-                  {/* Show individual website sources for Website card */}
+                  
                   {stat.source === 'Website' && stat.subSources && stat.subSources.length > 0 && (
                     <div className="space-y-1">
                       {stat.subSources.slice(0, 3).map((subSource, index) => (
@@ -306,7 +304,7 @@ export default function LeadSourceStats({
           </div>
         </div>
 
-        {/* Right Arrow */}
+        
         <button
           onClick={nextSlide}
           className={`absolute right-0 top-1/2 z-20 -translate-y-1/2 rounded-full border border-neutral-200 bg-white p-2.5 text-neutral-600 shadow-lg transition-all duration-300 hover:border-primary hover:text-primary ${startIndex + cardsToShow >= stats.length ? 'opacity-0 pointer-events-none' : 'opacity-100'

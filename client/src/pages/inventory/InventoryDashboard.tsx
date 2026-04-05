@@ -7,6 +7,7 @@ import {
     PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts'
 import Loader from '../../components/Loader'
+import { StatCard } from '../../components/StatCard'
 
 // COLORS is used dynamically in statusDistribution cell colors from service
 
@@ -44,14 +45,12 @@ export default function InventoryDashboard() {
 
         // Listen for socket-triggered inventory updates
         const handleInventoryUpdate = () => {
-            console.log('🔄 Inventory updated elsewhere, refreshing dashboard...');
             loadData();
         };
 
         window.addEventListener('inventoryUpdated', handleInventoryUpdate);
         return () => window.removeEventListener('inventoryUpdated', handleInventoryUpdate);
     }, [profile, timeRange])
-
 
     if (loading && !data) return <Loader label="Loading Inventory Dashboard..." />
 
@@ -72,7 +71,7 @@ export default function InventoryDashboard() {
 
     return (
         <div className="mx-auto w-full max-w-7xl pb-12">
-            {/* Header */}
+            
             <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold text-neutral-800">Inventory Dashboard</h1>
@@ -95,7 +94,7 @@ export default function InventoryDashboard() {
                 </div>
             </div>
 
-            {/* Metrics Grid */}
+            
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
                 {Object.entries(metrics)
                     .filter(([key]) => key !== 'totalUnits')
@@ -108,39 +107,30 @@ export default function InventoryDashboard() {
                         const displayLabel = metric.label.replace('Total', timeLabel);
 
                         return (
-                            <div
+                            <StatCard
                                 key={key}
-                                onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
-                                className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 transition-all cursor-pointer group overflow-hidden relative"
-                            >
-                                <div className={`absolute top-0 right-0 w-16 h-16 opacity-5 -mr-4 -mt-4 rounded-full ${index === 0 ? 'bg-success' : index === 1 ? 'bg-info' : index === 2 ? 'bg-warning' : index === 3 ? 'bg-chart-purple' : 'bg-error'}`}></div>
-                                <p className="text-sm font-semibold text-neutral-500 mb-1 group-hover:text-primary transition-colors">{displayLabel}</p>
-                                <div className="flex items-end justify-between">
+                                title={displayLabel}
+                                value={
                                     <div className="flex flex-col">
-                                        <h3 className="text-2xl font-bold text-neutral-800">{metric.periodValue?.toLocaleString() ?? 0}</h3>
-                                        <div className="mt-2 flex items-center gap-1.5">
+                                        <h3 className="text-2xl font-bold">{metric.periodValue?.toLocaleString() ?? 0}</h3>
+                                        <div className="flex items-center gap-1.5 mt-1">
                                             <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight">Total:</span>
                                             <span className="text-xs font-black text-primary bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
                                                 {metric.value.toLocaleString()}
                                             </span>
                                         </div>
                                     </div>
-                                    {metric.trend !== 0 ? (
-                                        <span className={`text-xs font-bold px-2 py-1 rounded-full ${metric.trendDirection === 'up' ? 'bg-success-light text-success' : 'bg-error-light text-error'}`}>
-                                            {metric.trend > 0 ? '+' : ''}{metric.trend}%
-                                        </span>
-                                    ) : (
-                                        <i className="fas fa-chevron-right text-neutral-300 text-xs group-hover:text-primary group-hover:translate-x-1 transition-all"></i>
-                                    )}
-                                </div>
-                                <div className={`absolute bottom-0 left-0 h-1 w-0 bg-primary group-hover:w-full transition-all duration-300 ${index === 0 ? 'bg-success' : index === 1 ? 'bg-info' : index === 2 ? 'bg-warning' : index === 3 ? 'bg-chart-purple' : 'bg-error'}`}></div>
-                            </div>
+                                }
+                                color={index === 0 ? 'success' : index === 1 ? 'info' : index === 2 ? 'warning' : index === 3 ? 'primary' : 'error'}
+                                onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
+                                subtext={metric.trend !== 0 ? `${metric.trend > 0 ? '+' : ''}${metric.trend}% Trend` : undefined}
+                            />
                         )
                     })}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                {/* Action Trends Chart */}
+                
                 <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-neutral-100">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-lg font-bold text-neutral-800">Inventory Action Trends</h2>
@@ -201,7 +191,7 @@ export default function InventoryDashboard() {
                     </div>
                 </div>
 
-                {/* Status Distribution */}
+                
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 flex flex-col">
                     <h2 className="text-lg font-bold text-neutral-800 mb-6">Status Distribution</h2>
                     <div className="flex-1 flex items-center justify-center min-h-[220px]">
@@ -239,8 +229,7 @@ export default function InventoryDashboard() {
                     </div>
                 </div>
 
-
-                {/* Recent Actions List - same height as Daily Activity (ends at graph bottom), internally scrollable */}
+                
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 flex flex-col h-[400px]">
                     <h2 className="text-lg font-bold text-neutral-800 mb-6 shrink-0">Recent Actions</h2>
                     <div className="flex-1 min-h-0 overflow-y-auto pr-1">

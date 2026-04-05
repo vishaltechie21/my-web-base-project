@@ -103,7 +103,7 @@ export default function OnboardingChecklists() {
 
   const handleDelete = async (checklistId: string) => {
     if (!profile || !confirm('Are you sure you want to delete this checklist?')) return
-    
+
     try {
       const service = new OnboardingService(profile)
       await service.deleteOnboardingChecklist(checklistId)
@@ -170,8 +170,6 @@ export default function OnboardingChecklists() {
     }
   }
 
-
-
   if (!canManage) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
@@ -188,14 +186,14 @@ export default function OnboardingChecklists() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8 flex items-center">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <ListChecks className="w-6 h-6 text-white" />
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-list-check text-white text-xl"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Onboarding Checklists</h1>
         </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Onboarding Checklists</h1>
-          <p className="text-neutral-600 text-lg">Create reusable templates and mark the default onboarding checklist.</p>
-        </div>
+        <p className="text-neutral-600 text-lg">Create reusable templates and mark the default onboarding checklist.</p>
       </div>
 
       {error && (
@@ -425,5 +423,4 @@ export default function OnboardingChecklists() {
     </div>
   )
 }
-
 

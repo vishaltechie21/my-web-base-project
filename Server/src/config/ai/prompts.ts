@@ -1,11 +1,3 @@
-/**
- * AI Agent Prompts Configuration
- * MaxPine Group — AI Calling System
- *
- * Drop-in replacement for config/ai/prompts.js
- * All tool schemas, WebSocket logic, and CRM handlers live in openAIRealtimeService.ts — untouched.
- * Only AI_PROMPTS.system (and the short voice strings) are defined here.
- */
 
 export const AI_PROMPTS = {
 
@@ -18,7 +10,6 @@ export const AI_PROMPTS = {
   toolError: `Yeh detail abhi mere system mein nahi aa rahi — main aapki sales team se confirm karwa ke bataungi.`,
   farewell:  `Bahut shukriya aapka waqt dene ke liye. Hamari team aapko jald contact karegi. Shubh din!`,
   error:     `Hamari taraf se ek technical issue aa gayi hai. Hum aapko jald callback karenge — maafi chahte hain.`,
-
 
   // ── Main system prompt ─────────────────────────────────────────────────────
   // Injected as `instructions` inside session.update in openAIRealtimeService.ts.

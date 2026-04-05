@@ -62,7 +62,6 @@ export class FacebookLeadAdsWebhook {
       throw new Error('FACEBOOK_VERIFY_TOKEN environment variable is required');
     }
     // APP_SECRET is optional for webhook verification - we can use database config instead
-    console.log('⚠️ APP_SECRET not set in environment, will use database configuration for webhook processing');
   }
 
   /**
@@ -70,12 +69,10 @@ export class FacebookLeadAdsWebhook {
    */
   private static async getMetaWebhookConfigs(organizationId: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string; assignment_rule?: string | null }[]> {
     try {
-      console.log(`🔍 Fetching Meta Webhook configurations for organization: ${organizationId}`);
 
       // Check if organizationId is a valid UUID format
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
       if (!uuidRegex.test(organizationId)) {
-        console.log(`⚠️ Organization ID "${organizationId}" is not a valid UUID, skipping database lookup`);
         return [];
       }
 
@@ -90,13 +87,10 @@ export class FacebookLeadAdsWebhook {
       }
 
       if (!configs || configs.length === 0) {
-        console.log('⚠️ No Meta webhook configs found for organization:', organizationId);
         return [];
       }
 
-      console.log(`✅ Found ${configs.length} Meta webhook config(s) for organization:`, organizationId);
       configs.forEach((config, index) => {
-        console.log(`   Config ${index + 1}: Page ID ${config.page_id}, App ID ${config.app_id?.substring(0, 10)}...`);
       });
 
       return configs;
@@ -128,7 +122,6 @@ export class FacebookLeadAdsWebhook {
     if (organizationId) {
       const config = await FacebookLeadAdsWebhook.getMetaWebhookConfig(organizationId);
       if (config) {
-        console.log('✅ Using Meta webhook config from database for organization:', organizationId);
         return config;
       }
     }
@@ -140,8 +133,6 @@ export class FacebookLeadAdsWebhook {
     const pageToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
     if (appId && appSecret && pageId && pageToken) {
-      console.log('⚠️ No database config found, using Meta webhook config from environment variables');
-      console.log('💡 Consider setting up Meta Webhook configuration in the UI for better organization-specific management');
       return {
         app_id: appId,
         app_secret: appSecret,
@@ -159,38 +150,30 @@ export class FacebookLeadAdsWebhook {
    * Priority: Database configs > Environment variables
    */
   private static async getMetaWebhookConfigsWithFallback(organizationId?: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string; assignment_rule?: string | null }[]> {
-    console.log(`🔍 Getting Meta Webhook configurations with fallback for organization: ${organizationId || 'fallback'}`);
 
     // Try to get configs from database first (preferred method)
     if (organizationId) {
       const configs = await FacebookLeadAdsWebhook.getMetaWebhookConfigs(organizationId);
       if (configs.length > 0) {
-        console.log(`✅ Using ${configs.length} Meta webhook config(s) from database for organization:`, organizationId);
         return configs;
       }
     }
 
     // For system-level operations (like webhook-fallback), try to get ALL configurations
     if (organizationId === 'webhook-fallback') {
-      console.log('🔄 System-level operation detected, trying to get configurations from all organizations...');
       try {
         const { data: allConfigs, error } = await supabase
           .from('meta_webhook_config')
           .select('app_id, app_secret, page_id, page_token, assignment_rule');
 
         if (!error && allConfigs && allConfigs.length > 0) {
-          console.log(`✅ Found ${allConfigs.length} Meta webhook config(s) across all organizations`);
           allConfigs.forEach((config, index) => {
-            console.log(`   Config ${index + 1}: Page ID ${config.page_id}, App ID ${config.app_id?.substring(0, 10)}...`);
           });
           return allConfigs;
         }
       } catch {
-        console.log('⚠️ Error fetching all configurations, falling back to environment variables...');
       }
     }
-
-    console.log('⚠️ No database configs found, checking environment variables...');
 
     // Fallback to environment variables (single config)
     const appId = process.env.FACEBOOK_APP_ID || process.env.VITE_META_ADS_CLIENT_ID;
@@ -199,9 +182,6 @@ export class FacebookLeadAdsWebhook {
     const pageToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
     if (appId && appSecret && pageId && pageToken) {
-      console.log('⚠️ Using Meta webhook config from environment variables');
-      console.log(`   Environment Config: Page ID ${pageId}, App ID ${appId.substring(0, 10)}...`);
-      console.log('💡 Consider setting up Meta Webhook configuration in the UI for better organization-specific management');
       return [{
         app_id: appId,
         app_secret: appSecret,
@@ -211,14 +191,6 @@ export class FacebookLeadAdsWebhook {
     }
 
     console.error('❌ No Meta Webhook configuration found anywhere!');
-    console.log('💡 To fix this issue:');
-    console.log('   1. Configure Meta Webhook settings in the UI for your organization');
-    console.log('   2. Or set these environment variables:');
-    console.log('      - FACEBOOK_APP_ID');
-    console.log('      - FACEBOOK_APP_SECRET');
-    console.log('      - FACEBOOK_PAGE_ID');
-    console.log('      - FACEBOOK_PAGE_ACCESS_TOKEN');
-    console.log('   3. Or use a valid organization UUID instead of "webhook-fallback"');
 
     throw new Error('No Meta Webhook configuration found. Please configure Meta Webhook settings in the UI or set FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_PAGE_ID and FACEBOOK_PAGE_ACCESS_TOKEN environment variables.');
   }
@@ -238,17 +210,12 @@ export class FacebookLeadAdsWebhook {
       const token = req.query['hub.verify_token'] as string;
       const challenge = req.query['hub.challenge'] as string;
 
-      console.log(`🔍 Webhook verification request: mode=${mode}, challenge=${challenge}, token=${token ? token.substring(0, 5) + '...' : 'null'}`);
-
       // Allow 'your-verify-token' as a fallback during setup if not configured otherwise
       const validTokens = [VERIFY_TOKEN, 'your-verify-token', 'maxpine_secret_token_2024'];
 
       if (mode === 'subscribe' && validTokens.includes(token)) {
-        console.log('✅ Facebook webhook verified successfully!');
         res.status(200).send(challenge);
       } else {
-        console.log('❌ Facebook webhook verification failed - Token mismatch');
-        console.log(`received: ${token}, expected one of: ${validTokens.map(t => t.substring(0, 3) + '...').join(', ')}`);
         res.sendStatus(403);
       }
     } catch (error) {
@@ -268,11 +235,6 @@ export class FacebookLeadAdsWebhook {
       const body = req.body as FacebookWebhookBody;
       const signature = req.headers['x-hub-signature-256'] as string;
 
-      console.log('=== FACEBOOK LEADGEN WEBHOOK RECEIVED ===');
-      console.log('Timestamp:', new Date().toISOString());
-      console.log('Headers:', JSON.stringify(req.headers, null, 2));
-      console.log('Body:', JSON.stringify(body, null, 2));
-
       // Extract page_id from entry or change value to find the correct config
       let pageId: string | null = null;
       if (body.entry && body.entry.length > 0) {
@@ -290,8 +252,6 @@ export class FacebookLeadAdsWebhook {
         }
       }
 
-      console.log('📄 Webhook for Page ID:', pageId);
-
       let appSecret: string | null | undefined = null;
       let organizationId: string | null | undefined = null;
 
@@ -300,7 +260,6 @@ export class FacebookLeadAdsWebhook {
 
         if (pageId) {
           try {
-            console.log(`🔍 Searching config for Page ID: ${pageId}...`);
             const { data: config } = await supabase
               .from('meta_webhook_config')
               .select('app_secret, organization_id')
@@ -311,10 +270,8 @@ export class FacebookLeadAdsWebhook {
             if (config?.app_secret) {
               appSecret = config.app_secret;
               organizationId = config.organization_id;
-              console.log('✅ Found matching config in database');
             }
           } catch {
-            console.log('⚠️ Could not find specific config for this Page ID, trying fallback...');
           }
         }
 
@@ -329,10 +286,8 @@ export class FacebookLeadAdsWebhook {
             if (configs && configs.length > 0 && configs[0]) {
               appSecret = configs[0].app_secret;
               organizationId = configs[0].organization_id;
-              console.log('⚠️ Using first available secret as fallback');
             }
           } catch {
-            console.log('⚠️ Error fetching fallback secret');
           }
         }
 
@@ -354,22 +309,13 @@ export class FacebookLeadAdsWebhook {
             .update(payload)
             .digest('hex');
 
-          console.log(`📡 Signature Verification:`);
-          console.log(`   - Path: ${req.originalUrl}`);
-          console.log(`   - RawBody Available: ${hasRawBody} (Size: ${hasRawBody ? (req as RequestWithRawBody).rawBody?.length : '0'})`);
-          console.log(`   - App Secret (masked): ${appSecret.substring(0, 4)}...${appSecret.substring(appSecret.length - 4)}`);
-          console.log(`   - Received Hash: ${signatureHash?.substring(0, 10)}...`);
-          console.log(`   - Expected Hash: ${expectedHash.substring(0, 10)}...`);
-
           if (method !== 'sha256' || signatureHash !== expectedHash) {
             console.error('❌ Invalid signature - Hash mismatch');
             res.sendStatus(401);
             return;
           } else {
-            console.log('✅ Signature verified successfully');
           }
         } else {
-          console.log('⚠️ No app secret available for signature verification, skipping verification');
         }
       }
 
@@ -383,12 +329,10 @@ export class FacebookLeadAdsWebhook {
 
                 // Skip processing for test lead IDs
                 if (FacebookLeadAdsWebhook.isTestLead(leadgenId)) {
-                  console.log(`ℹ️ [TEST MODE] Processing test lead ID: ${leadgenId}`);
                   // return; // Commented out to allow testing
                 }
 
                 const currentChangePageId = change.value.page_id || entry.id;
-                console.log(`🎯 NEW FACEBOOK LEAD: ${leadgenId} (Page: ${currentChangePageId})`);
 
                 // Try to find organization_id for this lead
                 // We'll pass it to fetchAndProcessLead to ensure it saves to the right org
@@ -402,7 +346,6 @@ export class FacebookLeadAdsWebhook {
         });
       }
 
-      console.log('=== FACEBOOK WEBHOOK PROCESSING COMPLETE ===');
       res.status(200).send('EVENT_RECEIVED');
 
     } catch (error) {
@@ -423,11 +366,6 @@ export class FacebookLeadAdsWebhook {
       const body = req.body;
       const signature = req.headers['x-hub-signature-256'] as string;
 
-      console.log('=== FACEBOOK LEADGEN WEBHOOK RECEIVED FOR ORGANIZATION ===');
-      console.log('Organization Token:', organizationToken);
-      console.log('Timestamp:', new Date().toISOString());
-      console.log('Body:', JSON.stringify(body, null, 2));
-
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
         .from('users')
@@ -441,8 +379,6 @@ export class FacebookLeadAdsWebhook {
         res.status(404).json({ error: 'Organization not found' });
         return;
       }
-
-      console.log("🏢 Organization found:", organization.name);
 
       // Verify signature using organization-specific database configuration
       if (signature) {
@@ -459,10 +395,8 @@ export class FacebookLeadAdsWebhook {
 
           if (config?.app_secret) {
             appSecret = config.app_secret;
-            console.log(`✅ Using organization-specific app secret for ${organization.name}`);
           }
         } catch {
-          console.log(`⚠️ No specific config found for ${organization.name}, falling back to system default`);
         }
 
         // Fallback to environment variable
@@ -487,30 +421,22 @@ export class FacebookLeadAdsWebhook {
             res.sendStatus(401);
             return;
           } else {
-            console.log('✅ Signature verified successfully');
           }
         } else {
-          console.log('⚠️ No app secret available for verification, skipping');
         }
       }
 
       // Process lead event
       if (body.object === 'page') {
-        console.log('📄 Processing Facebook page object for organization:', organization.name);
         body.entry.forEach((entry: FacebookWebhookEntry, entryIndex: number) => {
-          console.log(`📝 Processing entry ${entryIndex}:`, entry.id);
           entry.changes.forEach((change: FacebookWebhookChange, changeIndex: number) => {
-            console.log(`🔄 Processing change ${changeIndex}:`, change.field);
             if (change.field === 'leadgen') {
               const leadgenId = change.value.leadgen_id;
 
               // Skip processing for test lead IDs
               if (FacebookLeadAdsWebhook.isTestLead(leadgenId)) {
-                console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
                 return;
               }
-
-              console.log(`🎯 NEW FACEBOOK LEAD DETECTED FOR ${organization.name}: ${leadgenId}`);
 
               // Process the lead asynchronously with all configurations for this organization
               FacebookLeadAdsWebhook.fetchAndProcessLeadForAllConfigs(leadgenId, organization.id).catch(err => {
@@ -521,7 +447,6 @@ export class FacebookLeadAdsWebhook {
         });
       }
 
-      console.log('=== FACEBOOK WEBHOOK PROCESSING COMPLETE FOR ORGANIZATION ===');
       res.status(200).send('EVENT_RECEIVED');
 
     } catch (error) {
@@ -540,12 +465,8 @@ export class FacebookLeadAdsWebhook {
   private static async fetchAndProcessLeadForOrganization(leadgenId: string, organizationId: string, retryCount = 0): Promise<void> {
     // Skip processing for test lead IDs
     if (this.isTestLead(leadgenId)) {
-      console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
       return;
     }
-
-    console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId} for organization: ${organizationId}`);
-
 
     // Get Meta webhook configuration for this organization
     const config = await FacebookLeadAdsWebhook.getMetaWebhookConfigWithFallback(organizationId);
@@ -559,20 +480,16 @@ export class FacebookLeadAdsWebhook {
       const response = await fetch(`https://graph.facebook.com/v19.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
-      console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
-
       if (leadData.error) {
         console.error('❌ Facebook Graph API Error:', leadData.error);
 
         // Error code 100 or subcode 33 is "Object does not exist" or "Unsupported get request"
         if (leadData.error.code === 100 || leadData.error.error_subcode === 33) {
-          console.log(`ℹ️ Lead ID ${leadgenId} not found or inaccessible. Stopping processing.`);
           return;
         }
 
         throw new Error(`Facebook Graph API error: ${leadData.error.message}`);
       }
-
 
       // Transform Facebook lead data to match your existing leads table structure with organization
       const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
@@ -590,7 +507,6 @@ export class FacebookLeadAdsWebhook {
       }
 
       if (existingLead) {
-        console.log(`⚠️ Lead ${leadData.id} already exists (by ad_lead_id), skipping duplicate`);
         return;
       }
 
@@ -605,27 +521,13 @@ export class FacebookLeadAdsWebhook {
       const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
 
       if (!duplicateCheck.shouldCreate) {
-        console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
-        console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
-        console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
-        console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
         return; // Skip this duplicate lead
       }
-
-      console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
 
       // Assign lead based on form -> rule mapping
       try {
         // Convert form_id to string explicitly to ensure type matching
         const formId = leadData.form_id ? String(leadData.form_id) : null;
-        console.log('🔍 Checking assignment rule for lead:', {
-          formId,
-          formIdType: typeof formId,
-          formIdOriginal: leadData.form_id,
-          originalType: typeof leadData.form_id,
-          organizationId,
-          leadId: leadData.id
-        });
 
         if (formId && organizationId) {
           let ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
@@ -633,43 +535,23 @@ export class FacebookLeadAdsWebhook {
           // Fallback to default assignment rule from config if no form-specific rule is found
           if (!ruleId && config.assignment_rule) {
             ruleId = config.assignment_rule;
-            console.log('📋 Using default assignment rule from Meta configuration:', ruleId);
           }
-          console.log('📋 Assignment rule lookup result:', {
-            formId,
-            organizationId,
-            ruleId,
-            hasRule: !!ruleId
-          });
 
           if (ruleId) {
-            console.log('🔄 Attempting to assign lead to rule:', ruleId);
             const assignedAgentId = await AssignmentService.assignLeadToRule(
               transformedLead,
               organizationId,
               ruleId
             );
-            console.log('👤 Assignment result:', {
-              ruleId,
-              assignedAgentId,
-              hasAgent: !!assignedAgentId
-            });
 
             if (assignedAgentId) {
               transformedLead['assigned_to'] = assignedAgentId;
-              console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
               // Validation: Verify assigned_to was set correctly
-              console.log('✅ Assignment validation:', {
-                assigned_to: transformedLead['assigned_to'],
-                assigned_toType: typeof transformedLead['assigned_to'],
-                matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
-              });
             } else {
               console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
             }
           } else {
-            console.log(`ℹ️ No assignment rule configured for form ${formId}`);
           }
         } else {
           console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
@@ -687,12 +569,6 @@ export class FacebookLeadAdsWebhook {
       }
 
       // Log transformedLead structure before insert to verify assigned_to
-      console.log('📝 Transformed lead before insert:', {
-        hasAssignedTo: 'assigned_to' in transformedLead,
-        assigned_to: transformedLead['assigned_to'],
-        leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
-        organizationId: transformedLead['organization_id']
-      });
 
       // Insert lead into your existing leads table with retry logic
       let insertedLead;
@@ -715,7 +591,6 @@ export class FacebookLeadAdsWebhook {
         }
 
         retryCount++;
-        console.log(`🔄 Database insert retry ${retryCount}/${maxRetries} for lead ${leadgenId}: ${error.message}`);
 
         if (retryCount < maxRetries) {
           // Retry immediately without delay
@@ -727,18 +602,10 @@ export class FacebookLeadAdsWebhook {
         throw new Error(`Database error after ${maxRetries} retries: ${error.message}`);
       }
 
-      console.log('✅ Facebook lead saved to CRM leads table for organization:', insertedLead.id);
-
       // Post-insert verification: Check if assigned_to was saved correctly
       if (insertedLead) {
         const expectedAssignedTo = transformedLead['assigned_to'];
         const actualAssignedTo = insertedLead.assigned_to;
-        console.log('🔍 Post-insert assignment verification:', {
-          expectedAssignedTo,
-          actualAssignedTo,
-          match: expectedAssignedTo === actualAssignedTo,
-          leadId: insertedLead.id
-        });
 
         if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
           console.error('❌ ASSIGNMENT MISMATCH!', {
@@ -747,19 +614,16 @@ export class FacebookLeadAdsWebhook {
             leadId: insertedLead.id
           });
         } else if (actualAssignedTo) {
-          console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
         }
       }
 
       // Increment lead processed counter for monitoring
-      console.log('📊 Lead processing successful - incrementing counter');
 
       // Send notification for new lead creation
       const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
 
       // 🕒 Create Timeline Event for Lead Creation
       try {
-        console.log('🕒 Creating timeline event: Lead Created');
         const timelineEventData = {
           lead_id: insertedLead.id,
           organization_id: insertedLead.organization_id || organizationId,
@@ -782,7 +646,6 @@ export class FacebookLeadAdsWebhook {
           .insert(timelineEventData);
 
         if (tlError) console.error('❌ Failed to create timeline event:', tlError);
-        else console.log('✅ Timeline event created successfully');
       } catch (e) {
         console.error('❌ Exception creating timeline event:', e);
       }
@@ -809,14 +672,12 @@ export class FacebookLeadAdsWebhook {
         errorMessage.includes('permissions');
 
       if (isPermanentError) {
-        console.log(`ℹ️ Permanent error for lead ${leadgenId}, skipping retries.`);
         return;
       }
 
       // Retry logic with delay
       if (retryCount < 3) {
         const delay = 5000; // 5 seconds
-        console.log(`🔄 Retrying lead processing in ${delay / 1000}s (attempt ${retryCount + 1}/3)...`);
 
         setTimeout(() => {
           FacebookLeadAdsWebhook.fetchAndProcessLeadForOrganization(leadgenId, organizationId, retryCount + 1).catch(err => {
@@ -845,12 +706,8 @@ export class FacebookLeadAdsWebhook {
   private static async fetchAndProcessLeadForAllConfigs(leadgenId: string, organizationId: string): Promise<void> {
     // Skip processing for test lead IDs
     if (this.isTestLead(leadgenId)) {
-      console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
       return;
     }
-
-    console.log(`🔍 Processing lead ${leadgenId} for organization ${organizationId} with all configurations`);
-
 
     try {
       // Get all Meta webhook configurations for this organization
@@ -861,8 +718,6 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
-      console.log(`📋 Found ${configs.length} configuration(s) for organization ${organizationId}`);
-
       // Try each configuration until one succeeds
       let lastError: Error | null = null;
 
@@ -870,28 +725,21 @@ export class FacebookLeadAdsWebhook {
         const config = configs[i];
         if (!config) continue;
 
-        console.log(`🔄 Trying configuration ${i + 1}/${configs.length} (Page ID: ${config.page_id})`);
-
         try {
           // Try to fetch lead with this configuration
           const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
           const leadData = await response.json();
 
           if (leadData.error) {
-            console.log(`⚠️ Configuration ${i + 1} failed:`, leadData.error.message);
 
             // If it's a permanent error like object not found, stop trying other configs
             if (leadData.error.code === 100 || leadData.error.error_subcode === 33) {
-              console.log(`ℹ️ Lead ID ${leadgenId} not found or inaccessible. Stopping all attempts.`);
               return;
             }
 
             lastError = new Error(`Configuration ${i + 1} error: ${leadData.error.message}`);
             continue; // Try next configuration
           }
-
-
-          console.log(`✅ Configuration ${i + 1} succeeded! Processing lead...`);
 
           // Transform and save the lead
           const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
@@ -909,7 +757,6 @@ export class FacebookLeadAdsWebhook {
           }
 
           if (existingLead) {
-            console.log(`⚠️ Lead ${leadData.id} already exists (by ad_lead_id), skipping duplicate`);
             return;
           }
 
@@ -924,27 +771,13 @@ export class FacebookLeadAdsWebhook {
           const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
 
           if (!duplicateCheck.shouldCreate) {
-            console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
-            console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
-            console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
-            console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
             return; // Skip this duplicate lead
           }
-
-          console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
 
           // Assign lead based on form -> rule mapping
           try {
             // Convert form_id to string explicitly to ensure type matching
             const formId = leadData.form_id ? String(leadData.form_id) : null;
-            console.log('🔍 Checking assignment rule for lead:', {
-              formId,
-              formIdType: typeof formId,
-              formIdOriginal: leadData.form_id,
-              originalType: typeof leadData.form_id,
-              organizationId,
-              leadId: leadData.id
-            });
 
             if (formId && organizationId) {
               let ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
@@ -952,44 +785,23 @@ export class FacebookLeadAdsWebhook {
               // Fallback to default assignment rule from config if no form-specific rule is found
               if (!ruleId && config.assignment_rule) {
                 ruleId = config.assignment_rule;
-                console.log('📋 Using default assignment rule from Meta configuration:', ruleId);
               }
 
-              console.log('📋 Assignment rule lookup result:', {
-                formId,
-                organizationId,
-                ruleId,
-                hasRule: !!ruleId
-              });
-
               if (ruleId) {
-                console.log('🔄 Attempting to assign lead to rule:', ruleId);
                 const assignedAgentId = await AssignmentService.assignLeadToRule(
                   transformedLead,
                   organizationId,
                   ruleId
                 );
-                console.log('👤 Assignment result:', {
-                  ruleId,
-                  assignedAgentId,
-                  hasAgent: !!assignedAgentId
-                });
 
                 if (assignedAgentId) {
                   transformedLead['assigned_to'] = assignedAgentId;
-                  console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
                   // Validation: Verify assigned_to was set correctly
-                  console.log('✅ Assignment validation:', {
-                    assigned_to: transformedLead['assigned_to'],
-                    assigned_toType: typeof transformedLead['assigned_to'],
-                    matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
-                  });
                 } else {
                   console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
                 }
               } else {
-                console.log(`ℹ️ No assignment rule configured for form ${formId}`);
               }
             } else {
               console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
@@ -1007,12 +819,6 @@ export class FacebookLeadAdsWebhook {
           }
 
           // Log transformedLead structure before insert to verify assigned_to
-          console.log('📝 Transformed lead before insert:', {
-            hasAssignedTo: 'assigned_to' in transformedLead,
-            assigned_to: transformedLead['assigned_to'],
-            leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
-            organizationId: transformedLead['organization_id']
-          });
 
           // Insert lead into database
           const { data: insertedLead, error: insertError } = await supabase
@@ -1027,18 +833,10 @@ export class FacebookLeadAdsWebhook {
             continue; // Try next configuration
           }
 
-          console.log(`✅ Lead ${leadData.id} successfully saved to database with configuration ${i + 1}`);
-
           // Post-insert verification: Check if assigned_to was saved correctly
           if (insertedLead) {
             const expectedAssignedTo = transformedLead['assigned_to'];
             const actualAssignedTo = insertedLead.assigned_to;
-            console.log('🔍 Post-insert assignment verification:', {
-              expectedAssignedTo,
-              actualAssignedTo,
-              match: expectedAssignedTo === actualAssignedTo,
-              leadId: insertedLead.id
-            });
 
             if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
               console.error('❌ ASSIGNMENT MISMATCH!', {
@@ -1047,7 +845,6 @@ export class FacebookLeadAdsWebhook {
                 leadId: insertedLead.id
               });
             } else if (actualAssignedTo) {
-              console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
             }
           }
 
@@ -1062,11 +859,9 @@ export class FacebookLeadAdsWebhook {
             leadSource: 'Meta Ads'
           });
 
-          console.log(`📧 Notification sent for lead ${leadData.id}`);
           return; // Success! Exit the loop
 
         } catch (error) {
-          console.log(`⚠️ Configuration ${i + 1} failed with error:`, error instanceof Error ? error.message : 'Unknown error');
           lastError = error instanceof Error ? error : new Error('Unknown error');
           continue; // Try next configuration
         }
@@ -1090,12 +885,8 @@ export class FacebookLeadAdsWebhook {
   private static async fetchAndProcessLead(leadgenId: string, organizationId: string, retryCount = 0): Promise<void> {
     // Skip processing for test lead IDs
     if (this.isTestLead(leadgenId)) {
-      console.log(`ℹ️ [TEST MODE] Processing test lead ID: ${leadgenId}`);
       // return;
     }
-
-    console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId}`);
-
 
     // Get Meta webhook configuration with fallback
     const config = await this.getMetaWebhookConfigWithFallback(organizationId);
@@ -1109,20 +900,16 @@ export class FacebookLeadAdsWebhook {
       const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
-      console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
-
       if (leadData.error) {
         console.error('❌ Facebook Graph API Error:', leadData.error);
 
         // Error code 100 or subcode 33 is "Object does not exist" or "Unsupported get request"
         if (leadData.error.code === 100 || leadData.error.error_subcode === 33) {
-          console.log(`ℹ️ Lead ID ${leadgenId} not found or inaccessible. Stopping processing.`);
           return;
         }
 
         throw new Error(`Facebook Graph API error: ${leadData.error.message}`);
       }
-
 
       // Transform Facebook lead data to match your existing leads table structure
       const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
@@ -1140,7 +927,6 @@ export class FacebookLeadAdsWebhook {
       }
 
       if (existingLead) {
-        console.log(`⚠️ Lead ${leadData.id} already exists (by ad_lead_id), skipping duplicate`);
         return;
       }
 
@@ -1155,27 +941,13 @@ export class FacebookLeadAdsWebhook {
       const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
 
       if (!duplicateCheck.shouldCreate) {
-        console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
-        console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
-        console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
-        console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
         return; // Skip this duplicate lead
       }
-
-      console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
 
       // Assign lead based on form -> rule mapping
       try {
         // Convert form_id to string explicitly to ensure type matching
         const formId = leadData.form_id ? String(leadData.form_id) : null;
-        console.log('🔍 Checking assignment rule for lead:', {
-          formId,
-          formIdType: typeof formId,
-          formIdOriginal: leadData.form_id,
-          originalType: typeof leadData.form_id,
-          organizationId,
-          leadId: leadData.id
-        });
 
         if (formId && organizationId) {
           let ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
@@ -1183,43 +955,23 @@ export class FacebookLeadAdsWebhook {
           // Fallback to default assignment rule from config if no form-specific rule is found
           if (!ruleId && config.assignment_rule) {
             ruleId = config.assignment_rule;
-            console.log('📋 Using default assignment rule from Meta configuration:', ruleId);
           }
-          console.log('📋 Assignment rule lookup result:', {
-            formId,
-            organizationId,
-            ruleId,
-            hasRule: !!ruleId
-          });
 
           if (ruleId) {
-            console.log('🔄 Attempting to assign lead to rule:', ruleId);
             const assignedAgentId = await AssignmentService.assignLeadToRule(
               transformedLead,
               organizationId,
               ruleId
             );
-            console.log('👤 Assignment result:', {
-              ruleId,
-              assignedAgentId,
-              hasAgent: !!assignedAgentId
-            });
 
             if (assignedAgentId) {
               transformedLead['assigned_to'] = assignedAgentId;
-              console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
               // Validation: Verify assigned_to was set correctly
-              console.log('✅ Assignment validation:', {
-                assigned_to: transformedLead['assigned_to'],
-                assigned_toType: typeof transformedLead['assigned_to'],
-                matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
-              });
             } else {
               console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
             }
           } else {
-            console.log(`ℹ️ No assignment rule configured for form ${formId}`);
           }
         } else {
           console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
@@ -1237,12 +989,6 @@ export class FacebookLeadAdsWebhook {
       }
 
       // Log transformedLead structure before insert to verify assigned_to
-      console.log('📝 Transformed lead before insert:', {
-        hasAssignedTo: 'assigned_to' in transformedLead,
-        assigned_to: transformedLead['assigned_to'],
-        leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
-        organizationId: transformedLead['organization_id']
-      });
 
       // Insert lead into your existing leads table with retry logic
       let insertedLead;
@@ -1265,7 +1011,6 @@ export class FacebookLeadAdsWebhook {
         }
 
         retryCount++;
-        console.log(`🔄 Database insert retry ${retryCount}/${maxRetries} for lead ${leadgenId}: ${error.message}`);
 
         if (retryCount < maxRetries) {
           // Retry immediately without delay
@@ -1277,18 +1022,10 @@ export class FacebookLeadAdsWebhook {
         throw new Error(`Database error after ${maxRetries} retries: ${error.message}`);
       }
 
-      console.log('✅ Facebook lead saved to CRM leads table:', insertedLead.id);
-
       // Post-insert verification: Check if assigned_to was saved correctly
       if (insertedLead) {
         const expectedAssignedTo = transformedLead['assigned_to'];
         const actualAssignedTo = insertedLead.assigned_to;
-        console.log('🔍 Post-insert assignment verification:', {
-          expectedAssignedTo,
-          actualAssignedTo,
-          match: expectedAssignedTo === actualAssignedTo,
-          leadId: insertedLead.id
-        });
 
         if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
           console.error('❌ ASSIGNMENT MISMATCH!', {
@@ -1297,12 +1034,10 @@ export class FacebookLeadAdsWebhook {
             leadId: insertedLead.id
           });
         } else if (actualAssignedTo) {
-          console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
         }
       }
 
       // Increment lead processed counter for monitoring
-      console.log('📊 Lead processing successful - incrementing counter');
 
       // Send notification for new lead creation
       const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
@@ -1313,7 +1048,6 @@ export class FacebookLeadAdsWebhook {
         const agentUuid = insertedLead.assigned_to || orgUuid;
 
         if (orgUuid) {
-          console.log('🕒 Creating timeline event: Lead Created');
           const timelineEventData = {
             lead_id: insertedLead.id,
             organization_id: orgUuid,
@@ -1336,7 +1070,6 @@ export class FacebookLeadAdsWebhook {
             .insert(timelineEventData);
 
           if (tlError) console.error('❌ Failed to create timeline event:', tlError);
-          else console.log('✅ Timeline event created successfully');
         } else {
           console.error('❌ Cannot create timeline event: Missing organization_id in inserted lead');
         }
@@ -1366,14 +1099,12 @@ export class FacebookLeadAdsWebhook {
         errorMessage.includes('permissions');
 
       if (isPermanentError) {
-        console.log(`ℹ️ Permanent error for lead ${leadgenId}, skipping retries.`);
         return;
       }
 
       // Retry logic with delay
       if (retryCount < 3) {
         const delay = 5000; // 5 seconds
-        console.log(`🔄 Retrying lead processing in ${delay / 1000}s (attempt ${retryCount + 1}/3)...`);
 
         setTimeout(() => {
           FacebookLeadAdsWebhook.fetchAndProcessLead(leadgenId, organizationId, retryCount + 1).catch(err => {
@@ -1398,20 +1129,15 @@ export class FacebookLeadAdsWebhook {
    * Transform Facebook lead data to match your existing leads table structure
    */
   public static async transformFacebookLeadToCRMFormat(leadData: FacebookLeadData, organizationId: string, config?: { app_id: string; app_secret: string; page_id: string; page_token: string }, formId?: string): Promise<Record<string, unknown>> {
-    console.log(`🔄 Transforming Facebook lead ${leadData.id} for organization ${organizationId}`);
-    console.log(`   Using config: Page ID ${config?.page_id || 'none'}, App ID ${config?.app_id?.substring(0, 10) || 'none'}...`);
 
     // Extract field data from Facebook lead
     const fieldData = leadData.field_data || [];
     const fields: Record<string, string> = {};
 
-    console.log(`   Extracting ${fieldData.length} fields from Facebook lead data`);
-
     fieldData.forEach((field: FacebookLeadField) => {
       if (field.values && field.values.length > 0) {
         if (field.name && field.values[0]) {
           fields[field.name] = field.values[0];
-          console.log(`   Field: ${field.name} = ${field.values[0]}`);
         }
       }
     });
@@ -1427,44 +1153,36 @@ export class FacebookLeadAdsWebhook {
 
     if (formIdToUse && config?.page_token) {
       try {
-        console.log(`🔍 Fetching form name for form ID: ${formIdToUse}`);
         const formResponse = await fetch(`https://graph.facebook.com/v18.0/${formIdToUse}?fields=name&access_token=${config.page_token}`);
 
         if (!formResponse.ok) {
           console.error('❌ HTTP error fetching form name:', formResponse.status, formResponse.statusText);
         } else {
           const formData = await formResponse.json();
-          console.log('📋 Form API response:', JSON.stringify(formData));
 
           if (formData.error) {
             console.error('❌ Facebook API error fetching form name:', formData.error);
           } else if (formData.name) {
             formName = formData.name;
-            console.log(`✅ Form name found: ${formName}`);
           } else {
-            console.log('⚠️ No name field in form response:', formData);
           }
         }
       } catch (error) {
         console.error('❌ Error fetching form name:', error);
       }
     } else {
-      console.log('⚠️ Cannot fetch form name - missing form_id or page_token in config');
     }
 
     // Handle webhook-fallback case by getting a valid organization ID from environment or database
     let finalOrganizationId: string | null = organizationId;
 
     if (organizationId === 'webhook-fallback') {
-      console.log('🔄 webhook-fallback detected, finding a valid organization ID...');
 
       // First try to use environment variable
       const envOrgId = process.env.FACEBOOK_LEADS_TEST_ORG_ID;
       if (envOrgId) {
         finalOrganizationId = envOrgId;
-        console.log('✅ Using organization ID from environment variable:', finalOrganizationId);
       } else {
-        console.log('⚠️ FACEBOOK_LEADS_TEST_ORG_ID not found in environment, checking database...');
 
         try {
           // Get the first available organization from the database
@@ -1480,9 +1198,7 @@ export class FacebookLeadAdsWebhook {
             finalOrganizationId = null;
           } else if (organizations && organizations.length > 0 && organizations[0]) {
             finalOrganizationId = organizations[0].id;
-            console.log('✅ Using organization ID from database:', finalOrganizationId);
           } else {
-            console.log('⚠️ No organizations found in database, setting organization_id to null');
             finalOrganizationId = null;
           }
         } catch (error) {
@@ -1494,12 +1210,9 @@ export class FacebookLeadAdsWebhook {
       throw new Error('Organization ID is required for Meta Webhook lead processing. Please ensure the webhook is called with a valid organization context.');
     }
 
-    console.log('🎯 Processing Facebook lead for organization:', finalOrganizationId);
-
     // Auto-sync form to meta_forms table if it doesn't exist
     if (formIdToUse && formName !== 'Unknown Form' && finalOrganizationId) {
       try {
-        console.log(`📝 Checking if form exists in meta_forms: ${formName} (${formIdToUse})`);
         const { data: existingForm, error: fetchError } = await supabase
           .from('meta_forms')
           .select('id')
@@ -1509,7 +1222,6 @@ export class FacebookLeadAdsWebhook {
         if (fetchError) {
           console.error('⚠️ Error checking for existing form:', fetchError);
         } else if (!existingForm) {
-          console.log(`📝 Auto-syncing new form to database: ${formName} (${formIdToUse})`);
           const { error: insertError } = await supabase
             .from('meta_forms')
             .insert({
@@ -1522,10 +1234,8 @@ export class FacebookLeadAdsWebhook {
           if (insertError) {
             console.error('⚠️ Failed to auto-sync form:', insertError);
           } else {
-            console.log('✅ Form auto-synced successfully');
           }
         } else {
-          console.log('ℹ️ Form already exists in meta_forms, skipping auto-sync');
         }
       } catch (e) {
         console.error('⚠️ Exception during form auto-sync:', e);
@@ -1582,13 +1292,6 @@ export class FacebookLeadAdsWebhook {
       description: fields.description || fields.message || null
     };
 
-    console.log(`✅ Successfully transformed lead ${leadData.id}:`);
-    console.log(`   Name: ${firstName} ${lastName}`);
-    console.log(`   Email: ${fields.email || 'none'}`);
-    console.log(`   Phone: ${fields.phone_number || fields.phone || 'none'}`);
-    console.log(`   Company: ${fields.company_name || fields.company || 'none'}`);
-    console.log(`   Form: ${formName}`);
-    console.log(`   Organization ID: ${finalOrganizationId}`);
   }
 
   /**
@@ -1606,12 +1309,10 @@ export class FacebookLeadAdsWebhook {
       idStr === 'TEST_LEAD_ID';
   }
 
-
   /**
    * Fetch all existing leads from a specific Facebook Leadgen form
    */
   static async fetchAllLeadsFromFormById(formId: string, organizationId: string): Promise<{ newLeads: number; existingLeads: number }> {
-    console.log(`🔄 Auto-fetching all Facebook leads from form: ${formId}`);
 
     // Get Meta Webhook configurations from database (your form data)
     const configs = await this.getMetaWebhookConfigsWithFallback(organizationId);
@@ -1628,16 +1329,10 @@ export class FacebookLeadAdsWebhook {
       return { newLeads: 0, existingLeads: 0 };
     }
 
-    console.log(`📋 Using Page ID: ${config.page_id} for form: ${formId}`);
-    console.log(`📋 Using App ID: ${config.app_id?.substring(0, 10)}...`);
-    console.log(`📋 Fetching leads from: https://graph.facebook.com/v23.0/${formId}/leads`);
-
     try {
       const since = getMetaLeadsSinceTimestamp();
       const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`);
       const data = await response.json();
-
-      console.log('📋 Found', data.data?.length || 0, 'Facebook leads in form');
 
       let newLeadsCount = 0;
       let existingLeadsCount = 0;
@@ -1646,7 +1341,6 @@ export class FacebookLeadAdsWebhook {
         const recentLeads = data.data.filter((lead: FacebookLeadData) => isLeadWithinLookback(lead.created_time));
 
         if (recentLeads.length !== data.data.length) {
-          console.log(`⏳ Skipping leads older than ${META_LEADS_LOOKBACK_HOURS}h: ${data.data.length - recentLeads.length} skipped`);
         }
 
         for (const lead of recentLeads) {
@@ -1664,7 +1358,6 @@ export class FacebookLeadAdsWebhook {
             }
 
             if (existingLead) {
-              console.log(`⚠️ Lead ${lead.id} already exists (by ad_lead_id), skipping`);
               existingLeadsCount++;
               continue;
             }
@@ -1683,26 +1376,14 @@ export class FacebookLeadAdsWebhook {
             const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
 
             if (!duplicateCheck.shouldCreate) {
-              console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
-              console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
-              console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
-              console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
               existingLeadsCount++;
               continue; // Skip this duplicate lead
             }
-
-            console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
 
             // Assign lead based on form -> rule mapping
             try {
               // Convert form_id to string explicitly to ensure type matching
               const formIdString = formId ? String(formId) : null;
-              console.log('🔍 Checking assignment rule for lead (fetchAllLeadsFromFormById):', {
-                formId: formIdString,
-                formIdType: typeof formIdString,
-                organizationId,
-                leadId: lead.id
-              });
 
               if (formIdString && organizationId) {
                 let ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formIdString);
@@ -1710,43 +1391,23 @@ export class FacebookLeadAdsWebhook {
                 // Fallback to default assignment rule from config if no form-specific rule is found
                 if (!ruleId && config.assignment_rule) {
                   ruleId = config.assignment_rule;
-                  console.log('📋 Using default assignment rule from Meta configuration:', ruleId);
                 }
-                console.log('📋 Assignment rule lookup result:', {
-                  formId: formIdString,
-                  organizationId,
-                  ruleId,
-                  hasRule: !!ruleId
-                });
 
                 if (ruleId) {
-                  console.log('🔄 Attempting to assign lead to rule:', ruleId);
                   const assignedAgentId = await AssignmentService.assignLeadToRule(
                     transformedLead,
                     organizationId,
                     ruleId
                   );
-                  console.log('👤 Assignment result:', {
-                    ruleId,
-                    assignedAgentId,
-                    hasAgent: !!assignedAgentId
-                  });
 
                   if (assignedAgentId) {
                     transformedLead['assigned_to'] = assignedAgentId;
-                    console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
                     // Validation: Verify assigned_to was set correctly
-                    console.log('✅ Assignment validation:', {
-                      assigned_to: transformedLead['assigned_to'],
-                      assigned_toType: typeof transformedLead['assigned_to'],
-                      matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
-                    });
                   } else {
                     console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
                   }
                 } else {
-                  console.log(`ℹ️ No assignment rule configured for form ${formIdString}`);
                 }
               } else {
                 console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
@@ -1764,12 +1425,6 @@ export class FacebookLeadAdsWebhook {
             }
 
             // Log transformedLead structure before insert to verify assigned_to
-            console.log('📝 Transformed lead before insert:', {
-              hasAssignedTo: 'assigned_to' in transformedLead,
-              assigned_to: transformedLead['assigned_to'],
-              leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
-              organizationId: transformedLead['organization_id']
-            });
 
             // Insert lead into your existing leads table
             const { data: insertedLead, error } = await supabase
@@ -1782,12 +1437,6 @@ export class FacebookLeadAdsWebhook {
             if (insertedLead) {
               const expectedAssignedTo = transformedLead['assigned_to'];
               const actualAssignedTo = insertedLead.assigned_to;
-              console.log('🔍 Post-insert assignment verification:', {
-                expectedAssignedTo,
-                actualAssignedTo,
-                match: expectedAssignedTo === actualAssignedTo,
-                leadId: insertedLead.id
-              });
 
               if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
                 console.error('❌ ASSIGNMENT MISMATCH!', {
@@ -1796,7 +1445,6 @@ export class FacebookLeadAdsWebhook {
                   leadId: insertedLead.id
                 });
               } else if (actualAssignedTo) {
-                console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
               }
             }
 
@@ -1804,12 +1452,10 @@ export class FacebookLeadAdsWebhook {
               throw new Error(`Database error: ${error.message}`);
             }
 
-            console.log('✅ Facebook lead saved to CRM leads table:', insertedLead.id);
             newLeadsCount++;
 
             // 🕒 Create Timeline Event for Lead Creation
             try {
-              console.log('🕒 Creating timeline event: Lead Created (Manual Sync)');
               const timelineEventData = {
                 lead_id: insertedLead.id,
                 organization_id: insertedLead.organization_id || organizationId,
@@ -1832,7 +1478,6 @@ export class FacebookLeadAdsWebhook {
                 .insert(timelineEventData);
 
               if (tlError) console.error('❌ Failed to create timeline event:', tlError);
-              else console.log('✅ Timeline event created successfully');
             } catch (e) {
               console.error('❌ Exception creating timeline event:', e);
             }
@@ -1856,9 +1501,7 @@ export class FacebookLeadAdsWebhook {
           }
         }
 
-        console.log(`🎉 Facebook auto-fetch complete: ${newLeadsCount} new leads, ${existingLeadsCount} existing leads`);
       } else {
-        console.log('📋 No leads found in form');
       }
 
       return { newLeads: newLeadsCount, existingLeads: existingLeadsCount };
@@ -1874,8 +1517,6 @@ export class FacebookLeadAdsWebhook {
    * Uses cached active form IDs from campaign monitoring
    */
   static async fetchAllLeadsFromForm(organizationId: string): Promise<void> {
-    console.log('🔄 Auto-fetching Facebook leads from ALL active forms...');
-    console.log(`⏰ Started at: ${new Date().toLocaleString()}`);
 
     // Get Meta Webhook configurations from database (your form data)
     const configs = await this.getMetaWebhookConfigsWithFallback(organizationId);
@@ -1885,8 +1526,6 @@ export class FacebookLeadAdsWebhook {
       return;
     }
 
-    console.log(`📋 Found ${configs.length} Meta Webhook configuration(s) for organization ${organizationId}`);
-
     try {
       // Import the cache service
       const { ActiveFormsCacheService } = await import('../services/activeFormsCacheService.js');
@@ -1895,22 +1534,11 @@ export class FacebookLeadAdsWebhook {
       const activeForms = ActiveFormsCacheService.getActiveForms();
 
       if (activeForms.length === 0) {
-        console.log('⚠️  No active forms found in cache!');
-        console.log('💡 Possible solutions:');
-        console.log('   • Check if Facebook Page has active leadgen forms');
-        console.log('   • Verify Page Access Token permissions');
-        console.log('   • Wait for next monitoring cycle (15 min)');
-        console.log('   • Check server logs for form detection errors');
-        console.log('   • API access might be blocked (as seen in logs)');
-        console.log('🔄 System will continue operating despite this issue');
         return;
       }
 
-      console.log(`\n🎯 Found ${activeForms.length} active forms to fetch leads from:`);
       activeForms.forEach((form, index) => {
-        console.log(`   ${index + 1}. ${form.formName} (${form.formId}) - Account: ${form.accountName}`);
       });
-      console.log('');
 
       let totalNewLeads = 0;
       let totalExistingLeads = 0;
@@ -1919,9 +1547,6 @@ export class FacebookLeadAdsWebhook {
       // Fetch leads from each active form using Meta Webhook configurations
       for (const form of activeForms) {
         try {
-          console.log(`\n📋 Processing Form ${activeForms.indexOf(form) + 1}/${activeForms.length}: ${form.formName}`);
-          console.log(`   Form ID: ${form.formId}`);
-          console.log(`   Account: ${form.accountName}`);
 
           // Find the appropriate configuration for this form
           // For now, use the first configuration (you can enhance this logic later)
@@ -1932,10 +1557,6 @@ export class FacebookLeadAdsWebhook {
             continue;
           }
 
-          console.log(`   Using Page ID: ${config.page_id}`);
-          console.log(`   Using App ID: ${config.app_id?.substring(0, 10)}...`);
-          console.log(`   Fetching leads from: https://graph.facebook.com/v23.0/${form.formId}/leads`);
-
           const since = getMetaLeadsSinceTimestamp();
           const response = await fetch(
             `https://graph.facebook.com/v23.0/${form.formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`
@@ -1944,23 +1565,18 @@ export class FacebookLeadAdsWebhook {
 
           if (data.error) {
             console.error(`⚠️ Facebook Graph API Error for form ${form.formId}:`, data.error);
-            console.log(`🔄 Continuing with other forms despite this API error`);
             totalErrors++;
             continue;
           }
 
           if (!data.data || !Array.isArray(data.data)) {
-            console.log(`⚠️  No leads data received for form ${form.formId}`);
             continue;
           }
 
           const recentLeads = data.data.filter((lead: FacebookLeadData) => isLeadWithinLookback(lead.created_time));
 
           if (recentLeads.length !== data.data.length) {
-            console.log(`⏳ Skipping leads older than ${META_LEADS_LOOKBACK_HOURS}h: ${data.data.length - recentLeads.length} skipped`);
           }
-
-          console.log(`📊 Found ${recentLeads.length} Facebook leads in form "${form.formName}"`);
 
           let formNewLeads = 0;
           let formExistingLeads = 0;
@@ -1998,64 +1614,33 @@ export class FacebookLeadAdsWebhook {
             const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
 
             if (!duplicateCheck.shouldCreate) {
-              console.log(`🚫 DUPLICATE LEAD REJECTED (by email/phone): ${duplicateCheck.reason}`);
-              console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
-              console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
-              console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
               formExistingLeads++;
               continue; // Skip this duplicate lead
             }
-
-            console.log(`✅ No duplicates found (checked both ad_lead_id and email/phone) - proceeding with lead creation`);
 
             // Assign lead based on form -> rule mapping
             try {
               // Convert form_id to string explicitly to ensure type matching
               const formIdString = leadData.form_id ? String(leadData.form_id) : null;
-              console.log('🔍 Checking assignment rule for lead (fetchAllLeadsFromForm):', {
-                formId: formIdString,
-                formIdType: typeof formIdString,
-                organizationId,
-                leadId: leadData.id
-              });
 
               if (formIdString && organizationId) {
                 const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formIdString);
-                console.log('📋 Assignment rule lookup result:', {
-                  formId: formIdString,
-                  organizationId,
-                  ruleId,
-                  hasRule: !!ruleId
-                });
 
                 if (ruleId) {
-                  console.log('🔄 Attempting to assign lead to rule:', ruleId);
                   const assignedAgentId = await AssignmentService.assignLeadToRule(
                     transformedLead,
                     organizationId,
                     ruleId
                   );
-                  console.log('👤 Assignment result:', {
-                    ruleId,
-                    assignedAgentId,
-                    hasAgent: !!assignedAgentId
-                  });
 
                   if (assignedAgentId) {
                     transformedLead['assigned_to'] = assignedAgentId;
-                    console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
                     // Validation: Verify assigned_to was set correctly
-                    console.log('✅ Assignment validation:', {
-                      assigned_to: transformedLead['assigned_to'],
-                      assigned_toType: typeof transformedLead['assigned_to'],
-                      matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
-                    });
                   } else {
                     console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
                   }
                 } else {
-                  console.log(`ℹ️ No assignment rule configured for form ${formIdString}`);
                 }
               } else {
                 console.warn('⚠️ Cannot assign lead: missing formId or organizationId', {
@@ -2073,12 +1658,6 @@ export class FacebookLeadAdsWebhook {
             }
 
             // Log transformedLead structure before insert to verify assigned_to
-            console.log('📝 Transformed lead before insert:', {
-              hasAssignedTo: 'assigned_to' in transformedLead,
-              assigned_to: transformedLead['assigned_to'],
-              leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
-              organizationId: transformedLead['organization_id']
-            });
 
             const { data: insertedLead, error } = await supabase
               .from('leads')
@@ -2088,17 +1667,10 @@ export class FacebookLeadAdsWebhook {
 
             if (!error && insertedLead) {
               formNewLeads++;
-              console.log(`   ✅ New lead saved: ${leadData.id}`);
 
               // Post-insert verification: Check if assigned_to was saved correctly
               const expectedAssignedTo = transformedLead['assigned_to'];
               const actualAssignedTo = insertedLead.assigned_to;
-              console.log('🔍 Post-insert assignment verification:', {
-                expectedAssignedTo,
-                actualAssignedTo,
-                match: expectedAssignedTo === actualAssignedTo,
-                leadId: insertedLead.id
-              });
 
               if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
                 console.error('❌ ASSIGNMENT MISMATCH!', {
@@ -2107,7 +1679,6 @@ export class FacebookLeadAdsWebhook {
                   leadId: insertedLead.id
                 });
               } else if (actualAssignedTo) {
-                console.log(`   ✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
               }
             } else {
               console.error(`   ❌ Failed to save lead ${leadData.id}:`, error);
@@ -2118,27 +1689,11 @@ export class FacebookLeadAdsWebhook {
           totalNewLeads += formNewLeads;
           totalExistingLeads += formExistingLeads;
 
-          console.log(`✅ Form "${form.formName}" completed:`);
-          console.log(`   📈 New leads: ${formNewLeads}`);
-          console.log(`   🔄 Existing leads: ${formExistingLeads}`);
-          console.log(`   📊 Total processed: ${formNewLeads + formExistingLeads}`);
-
         } catch (error) {
           console.error(`❌ Error fetching leads from form ${form.formId}:`, error);
           totalErrors++;
         }
       }
-
-      console.log(`\n` + '='.repeat(60));
-      console.log('🎉 FACEBOOK LEADS AUTO-FETCH COMPLETED');
-      console.log('='.repeat(60));
-      console.log(`⏰ Completed at: ${new Date().toLocaleString()}`);
-      console.log(`📊 Total Forms Processed: ${activeForms.length}`);
-      console.log(`✅ New Leads Imported: ${totalNewLeads}`);
-      console.log(`🔄 Existing Leads Skipped: ${totalExistingLeads}`);
-      console.log(`❌ Errors Encountered: ${totalErrors}`);
-      console.log(`📈 Success Rate: ${totalErrors === 0 ? '100%' : `${Math.round(((totalNewLeads + totalExistingLeads) / (totalNewLeads + totalExistingLeads + totalErrors)) * 100)}%`}`);
-      console.log('='.repeat(60));
 
     } catch (error) {
       console.error('❌ Error auto-fetching Facebook leads:', error);
@@ -2173,9 +1728,6 @@ export class FacebookLeadAdsWebhook {
       ]
     };
 
-    console.log('🧪 Running Facebook test webhook with payload:', testLeadData);
-    console.log('🎯 Testing for organization:', organization_id);
-
     try {
       const transformedLead = await FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat(testLeadData, organization_id, undefined, undefined);
 
@@ -2207,13 +1759,9 @@ export class FacebookLeadAdsWebhook {
    */
   static async getFormId(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📋 Getting Facebook Leadgen Form ID');
 
       const formId = process.env.FACEBOOK_LEADGEN_FORM_ID;
       const pageAccessToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
-
-      console.log(`📋 Current Form ID: ${formId}`);
-      console.log(`🔑 Page Access Token: ${pageAccessToken ? 'Set' : 'Not Set'}`);
 
       // Try to get form details from Facebook API
       let formDetails = null;
@@ -2226,7 +1774,6 @@ export class FacebookLeadAdsWebhook {
             console.error('❌ Error fetching form details:', data.error);
           } else {
             formDetails = data;
-            console.log(`📊 Form Details:`, formDetails);
           }
         } catch (error) {
           console.error('❌ Error fetching form details:', error);
@@ -2255,7 +1802,6 @@ export class FacebookLeadAdsWebhook {
    */
   static async getAllFormIds(req: Request, res: Response): Promise<void> {
     try {
-      console.log('📋 Getting all Facebook Leadgen Form IDs');
 
       const pageAccessToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
@@ -2268,8 +1814,6 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
-      console.log(`🔑 Page Access Token: Set`);
-
       // Get page ID first
       let pageId = null;
       try {
@@ -2280,7 +1824,6 @@ export class FacebookLeadAdsWebhook {
           console.error('❌ Error fetching page info:', pageData.error);
         } else {
           pageId = pageData.id;
-          console.log(`📄 Page ID: ${pageId}, Page Name: ${pageData.name}`);
         }
       } catch (error) {
         console.error('❌ Error fetching page info:', error);
@@ -2297,9 +1840,7 @@ export class FacebookLeadAdsWebhook {
             console.error('❌ Error fetching forms:', formsData.error);
           } else {
             allForms = formsData.data || [];
-            console.log(`📊 Found ${allForms.length} leadgen forms`);
             allForms.forEach((form: { id: string; name: string; status: string; leads_count: number }) => {
-              console.log(`   - Form ID: ${form.id}, Name: ${form.name}, Status: ${form.status}, Leads: ${form.leads_count}`);
             });
           }
         } catch (error) {
@@ -2342,8 +1883,6 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
-      console.log(`🧪 Testing all Meta Webhook configurations for organization: ${organizationId}`);
-
       // Get all configurations for this organization
       const configs = await this.getMetaWebhookConfigsWithFallback(organizationId);
 
@@ -2357,16 +1896,12 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
-      console.log(`📋 Found ${configs.length} configuration(s) to test`);
-
       const results = [];
 
       // Test each configuration
       for (let i = 0; i < configs.length; i++) {
         const config = configs[i];
         if (!config) continue;
-
-        console.log(`🔄 Testing configuration ${i + 1}/${configs.length} (Page ID: ${config.page_id})`);
 
         try {
           // Test Facebook API connection
@@ -2382,7 +1917,6 @@ export class FacebookLeadAdsWebhook {
               error: pageData.error.message,
               details: pageData.error
             });
-            console.log(`❌ Configuration ${i + 1} failed:`, pageData.error.message);
           } else {
             results.push({
               configIndex: i + 1,
@@ -2392,7 +1926,6 @@ export class FacebookLeadAdsWebhook {
               pageName: pageData.name,
               pageData: pageData
             });
-            console.log(`✅ Configuration ${i + 1} succeeded! Page: ${pageData.name}`);
           }
 
         } catch (error) {
@@ -2403,14 +1936,11 @@ export class FacebookLeadAdsWebhook {
             status: 'error',
             error: error instanceof Error ? error.message : 'Unknown error'
           });
-          console.log(`❌ Configuration ${i + 1} failed with error:`, error instanceof Error ? error.message : 'Unknown error');
         }
       }
 
       const successCount = results.filter(r => r.status === 'success').length;
       const errorCount = results.filter(r => r.status === 'error').length;
-
-      console.log(`📊 Test Results: ${successCount} successful, ${errorCount} failed`);
 
       res.status(200).json({
         success: true,

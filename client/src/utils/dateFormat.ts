@@ -39,4 +39,3 @@ export function formatDatePreserveInput(value: DateInput): string {
   return formatDate(value);
 }
 
-

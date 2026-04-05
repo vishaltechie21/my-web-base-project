@@ -1,13 +1,14 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { DocumentService } from '../../services/documentService'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import Loader from '../../components/Loader'
+import { StatCard } from '../../components/StatCard'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
 
@@ -265,6 +266,10 @@ export default function EmployeeDocuments() {
     if (document.file_data) {
       return `data:${document.mime_type};base64,${document.file_data}`
     }
+    // Return Cloudinary URL if exists
+    if (document.file_path && document.file_path.startsWith('http')) {
+      return document.file_path
+    }
     return null
   }
 
@@ -382,7 +387,7 @@ export default function EmployeeDocuments() {
       {/* Main Content */}
       <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
-          {/* Header */}
+          
           <div className="mb-8">
             <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center">
@@ -395,34 +400,31 @@ export default function EmployeeDocuments() {
                 </div>
               </div>
 
-              {/* Action buttons */}
+              
               <div className="flex items-center gap-3">
-                <NavbarActionsPortal>
-                  <div className="shrink-0">
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (activeFilterCount > 0) {
-                        setShowFilters(true)
-                      } else {
-                        setShowFilters(!showFilters)
-                      }
-                    }}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                  >
-                    <i className="fas fa-filter mr-2 text-primary"></i>
-                    {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                    {activeFilterCount > 0 && (
-                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                        {activeFilterCount}
-                      </span>
-                    )}
-                  </button>
-                  </div>
-                </NavbarActionsPortal>
+                
+                <button
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (activeFilterCount > 0) {
+                      setShowFilters(true)
+                    } else {
+                      setShowFilters(!showFilters)
+                    }
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                >
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                  {activeFilterCount > 0 && (
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
 
-                {/* Upload Button - Show if user can upload */}
+                
                 {canUpload && (
                   <button
                     onClick={() => setShowUploadForm(true)}
@@ -436,7 +438,7 @@ export default function EmployeeDocuments() {
             </div>
           </div>
 
-          {/* Active Filters Indicator */}
+          
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -446,130 +448,51 @@ export default function EmployeeDocuments() {
             />
           )}
 
-          {/* Stat Cards */}
+          
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-            {/* Total Documents Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('all')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'all'
-                ? 'border-primary shadow-xl scale-105'
-                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Total Documents</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.total}</p>
-                </div>
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-file text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
-
-            {/* Offer Letters Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('offer_letter')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'offer_letter'
-                ? 'border-primary shadow-xl scale-105'
-                : 'border-transparent hover:border-primary/50 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Offer Letters</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.offer_letter}</p>
-                </div>
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-file-contract text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
-
-            {/* ID Proofs Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('id_proof')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'id_proof'
-                ? 'border-green-500 shadow-xl scale-105'
-                : 'border-transparent hover:border-green-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">ID Proofs</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.id_proof}</p>
-                </div>
-                <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-id-card text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
-
-            {/* Policies Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('policy')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'policy'
-                ? 'border-purple-500 shadow-xl scale-105'
-                : 'border-transparent hover:border-purple-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Policies</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.policy}</p>
-                </div>
-                <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-file-alt text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
-
-            {/* Others Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('other')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'other'
-                ? 'border-orange-500 shadow-xl scale-105'
-                : 'border-transparent hover:border-orange-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Others</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.other}</p>
-                </div>
-                <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-folder text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
+            <StatCard
+              title="Total Documents"
+              value={documentCounts.total}
+              icon="fas fa-file"
+              color="primary"
+              isActive={selectedDocTypeFilter === 'all'}
+              onClick={() => setSelectedDocTypeFilter('all')}
+            />
+            <StatCard
+              title="Offer Letters"
+              value={documentCounts.offer_letter}
+              icon="fas fa-file-contract"
+              color="info"
+              isActive={selectedDocTypeFilter === 'offer_letter'}
+              onClick={() => setSelectedDocTypeFilter('offer_letter')}
+            />
+            <StatCard
+              title="ID Proofs"
+              value={documentCounts.id_proof}
+              icon="fas fa-id-card"
+              color="success"
+              isActive={selectedDocTypeFilter === 'id_proof'}
+              onClick={() => setSelectedDocTypeFilter('id_proof')}
+            />
+            <StatCard
+              title="Policies"
+              value={documentCounts.policy}
+              icon="fas fa-file-alt"
+              color="primary"
+              isActive={selectedDocTypeFilter === 'policy'}
+              onClick={() => setSelectedDocTypeFilter('policy')}
+            />
+            <StatCard
+              title="Others"
+              value={documentCounts.other}
+              icon="fas fa-folder"
+              color="warning"
+              isActive={selectedDocTypeFilter === 'other'}
+              onClick={() => setSelectedDocTypeFilter('other')}
+            />
           </div>
 
-          {/* Documents Swipeable Container */}
+          
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
@@ -618,7 +541,7 @@ export default function EmployeeDocuments() {
                         <div className="border border-neutral-200 rounded-lg p-6 hover:shadow-md transition-shadow bg-white max-w-2xl mx-auto">
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex items-center flex-1">
-                              {/* Show image preview if available, otherwise show icon */}
+                              
                               {getDocumentPreviewUrl(doc) && doc.mime_type.startsWith('image/') ? (
                                 <div className="w-16 h-16 rounded-lg overflow-hidden mr-3 flex-shrink-0 border border-neutral-200">
                                   <img
@@ -692,7 +615,7 @@ export default function EmployeeDocuments() {
                   })}
                 </div>
 
-                {/* Navigation Buttons */}
+                
                 {filteredDocuments.length > 1 && (
                   <div className="flex items-center justify-center gap-4 mt-6">
                     <button
@@ -704,7 +627,7 @@ export default function EmployeeDocuments() {
                       Previous
                     </button>
 
-                    {/* Pagination Dots */}
+                    
                     <div className="flex items-center gap-2">
                       {filteredDocuments.map((_, index) => (
                         <button
@@ -733,7 +656,7 @@ export default function EmployeeDocuments() {
         </div>
       </div>
 
-      {/* Upload Form Modal */}
+      
       {showUploadForm && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
@@ -879,4 +802,5 @@ export default function EmployeeDocuments() {
     </div>
   )
 }
+
 

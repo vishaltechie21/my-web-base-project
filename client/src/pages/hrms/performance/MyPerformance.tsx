@@ -8,6 +8,7 @@ import Loader from '../../../components/Loader'
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
 import { type CrmUserProfile } from '../../../types/user'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
+import StatCard from '../../../components/StatCard'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()
@@ -363,26 +364,26 @@ export default function MyPerformance() {
   if (isOrganizationOrHr) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="mb-8 flex items-center justify-between">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-chart-line text-white text-xl" />
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-chart-line text-white text-xl" />
+              </div>
+              <h1 className="text-4xl font-bold text-neutral-800">My Employees Performance</h1>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Employees Performance</h1>
-              <p className="text-neutral-600 text-lg">Employee performance pipeline based on HRMS task completion</p>
-            </div>
-          </div>
 
-          <select
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as PeriodType)}
-            className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
-          >
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-          </select>
+            <select
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as PeriodType)}
+              className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
+            >
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          <p className="text-neutral-600 text-lg">Employee performance pipeline based on HRMS task completion</p>
         </div>
 
         {loading || orgLoading ? (
@@ -397,61 +398,44 @@ export default function MyPerformance() {
           </div>
         ) : (
           <>
-            {/* Overall Performance Summary Cards */}
+            
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-chart-line text-primary text-xl"></i>
+              <StatCard
+                title="Overall KPI Score"
+                value={
+                  <div className="w-full">
+                    <div>{overallMetrics.averageKpiScore} / 100</div>
+                    <div className="mt-3 w-full bg-neutral-200 rounded-full h-1.5 opacity-80">
+                      <div
+                        className="bg-primary h-1.5 rounded-full transition-all"
+                        style={{ width: `${Math.min(100, Math.max(0, overallMetrics.averageKpiScore))}%` }}
+                      />
+                    </div>
                   </div>
-                </div>
-                <h3 className="text-sm font-medium text-neutral-600 mb-1">Overall KPI Score</h3>
-                <p className="text-3xl font-bold text-primary">{overallMetrics.averageKpiScore} / 100</p>
-                <div className="mt-3 w-full bg-neutral-200 rounded-full h-2">
-                  <div
-                    className="bg-primary h-2 rounded-full transition-all"
-                    style={{ width: `${Math.min(100, Math.max(0, overallMetrics.averageKpiScore))}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-users text-success text-xl"></i>
-                  </div>
-                </div>
-                <h3 className="text-sm font-medium text-neutral-600 mb-1">Total Employees</h3>
-                <p className="text-3xl font-bold text-success">{overallMetrics.totalEmployees}</p>
-                <p className="text-xs text-neutral-500 mt-2">Active employees tracked</p>
-              </div>
-
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-tasks text-warning text-xl"></i>
-                  </div>
-                </div>
-                <h3 className="text-sm font-medium text-neutral-600 mb-1">Completion Rate</h3>
-                <p className="text-3xl font-bold text-warning">{overallMetrics.overallCompletionRate}%</p>
-                <p className="text-xs text-neutral-500 mt-2">
-                  {overallMetrics.totalCompletedTasks} / {overallMetrics.totalTasks} tasks
-                </p>
-              </div>
-
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-exclamation-triangle text-error text-xl"></i>
-                  </div>
-                </div>
-                <h3 className="text-sm font-medium text-neutral-600 mb-1">Overdue Tasks</h3>
-                <p className="text-3xl font-bold text-error">{overallMetrics.totalOverdueTasks}</p>
-                <p className="text-xs text-neutral-500 mt-2">Requires attention</p>
-              </div>
+                }
+                icon="fas fa-chart-line"
+              />
+              <StatCard
+                title="Total Employees"
+                value={overallMetrics.totalEmployees.toString()}
+                subtext="Active employees tracked"
+                icon="fas fa-users"
+              />
+              <StatCard
+                title="Completion Rate"
+                value={`${overallMetrics.overallCompletionRate}%`}
+                subtext={`${overallMetrics.totalCompletedTasks} / ${overallMetrics.totalTasks} tasks`}
+                icon="fas fa-tasks"
+              />
+              <StatCard
+                title="Overdue Tasks"
+                value={overallMetrics.totalOverdueTasks.toString()}
+                subtext="Requires attention"
+                icon="fas fa-exclamation-triangle"
+              />
             </div>
 
-            {/* Bar Chart Section */}
+            
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
                 <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600" />
@@ -527,7 +511,7 @@ export default function MyPerformance() {
               </div>
             </div>
 
-            {/* Pipeline Cards Section */}
+            
             <div className="mb-8">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
                 <i className="fas fa-columns w-5 h-5 mr-2 text-neutral-600" />
@@ -608,26 +592,26 @@ export default function MyPerformance() {
   // Show personal performance view for other roles
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-chart-line text-white text-xl" />
+      <div className="mb-8">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-chart-line text-white text-xl" />
+            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">My Task Performance</h1>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Task Performance</h1>
-            <p className="text-neutral-600 text-lg">KPI score based on HRMS task completion</p>
-          </div>
-        </div>
 
-        <select
-          value={period}
-          onChange={(e) => setPeriod(e.target.value as PeriodType)}
-          className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
-        >
-          <option value="daily">Daily</option>
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-        </select>
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value as PeriodType)}
+            className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
+          >
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+        </div>
+        <p className="text-neutral-600 text-lg">KPI score based on HRMS task completion</p>
       </div>
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
@@ -677,5 +661,4 @@ export default function MyPerformance() {
     </div>
   )
 }
-
 

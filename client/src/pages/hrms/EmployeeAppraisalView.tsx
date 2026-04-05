@@ -63,7 +63,7 @@ export default function EmployeeAppraisalView() {
         try {
           const { data: user } = await supabase.from('users').select('*').eq('id', employeeId!).single();
           if (user) {
-            setEmployeeData(user as CrmUserProfile);
+            setEmployeeData(user as unknown as CrmUserProfile);
             setEditableSalary(user.salary || 0);
           }
         } catch (_e) {

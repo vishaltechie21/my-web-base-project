@@ -1,9 +1,16 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
-import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
+import { fetchLeadByIdApi, updateLeadApi } from '../services/leadsServerApi'
+import {
+  fetchPlotsByIdsForDeal,
+  fetchMyAssignedLeadPlotIds,
+  fetchProjectNameForDeal,
+  fetchBlockNameForDeal,
+  fetchPendingReleaseRequestsForPlots
+} from '../services/dealInventoryReadApi'
 import { QuotationExpiryService } from '../services/quotationExpiryService'
 import { QuotationService } from '../services/quotationService'
 import { useProfile } from '../hooks/useProfile'
@@ -110,17 +117,16 @@ export default function DealQuotationModal({
       }
 
       try {
-        const { data: currentLead } = await supabase
-          .from('leads')
-          .select('plot_id, primary_plot_id, plot_ids, assigned_to')
-          .eq('id', leadId)
-          .single()
-
-        if (currentLead) {
-          const normalizedIds = normalizeLeadPlotIds(currentLead)
-          setLeadPlotIds(new Set(normalizedIds))
-          setLeadAssignedTo(currentLead.assigned_to)
-        }
+        const { lead: currentLead } = await fetchLeadByIdApi(leadId)
+        const normalizedIds = normalizeLeadPlotIds(
+          currentLead as {
+            plot_ids?: string[] | null
+            primary_plot_id?: string | null
+            plot_id?: string | null
+          }
+        )
+        setLeadPlotIds(new Set(normalizedIds))
+        setLeadAssignedTo((currentLead.assigned_to as string | null) ?? null)
       } catch (error) {
         console.error('Error loading lead data:', error)
         setLeadPlotIds(new Set())
@@ -140,26 +146,8 @@ export default function DealQuotationModal({
       }
 
       try {
-        // Find all leads assigned to current user
-        const { data: userLeads, error } = await supabase
-          .from('leads')
-          .select('plot_id, primary_plot_id, plot_ids')
-          .eq('assigned_to', profile.id)
-
-        if (error) {
-          console.error('Error loading user leads:', error)
-          setUnitsLinkedToUserLeads(new Set())
-          return
-        }
-
-        // Collect all unit IDs from leads assigned to current user
-        const unitIds = new Set<string>()
-        userLeads?.forEach(lead => {
-          const normalizedIds = normalizeLeadPlotIds(lead)
-          normalizedIds.forEach(id => unitIds.add(id))
-        })
-
-        setUnitsLinkedToUserLeads(unitIds)
+        const plotIdList = await fetchMyAssignedLeadPlotIds()
+        setUnitsLinkedToUserLeads(new Set(plotIdList))
       } catch (error) {
         console.error('Error loading units linked to user leads:', error)
         setUnitsLinkedToUserLeads(new Set())
@@ -174,15 +162,13 @@ export default function DealQuotationModal({
     if (!hasInventoryFeature) {
       // For non-inventory mode, just track project and amount
       try {
-        const { data: currentLead } = await supabase
-          .from('leads')
-          .select('project_interested, deal_value')
-          .eq('id', leadId)
-          .single()
+        const { lead: currentLead } = await fetchLeadByIdApi(leadId)
+        const projectInterested = currentLead.project_interested as string | null | undefined
+        const dealValue = currentLead.deal_value
 
         let initialProjectId = ''
-        if (currentLead?.project_interested && fetchedProjects) {
-          const project = fetchedProjects.find(p => p.name === currentLead.project_interested)
+        if (projectInterested && fetchedProjects) {
+          const project = fetchedProjects.find(p => p.name === projectInterested)
           if (project) {
             initialProjectId = project.id
           }
@@ -190,7 +176,7 @@ export default function DealQuotationModal({
 
         setInitialValues({
           projectId: initialProjectId,
-          amount: currentLead?.deal_value ? String(currentLead.deal_value) : '',
+          amount: dealValue != null && dealValue !== '' ? String(dealValue) : '',
           date: '',
           expiryDate: '',
           notes: '',
@@ -284,20 +270,16 @@ export default function DealQuotationModal({
             initialUnitIds = new Set(unitIds)
           }
         } else {
-          // If no quotation event, use current lead values
-          const { data: currentLead } = await supabase
-            .from('leads')
-            .select('project_interested, deal_value')
-            .eq('id', leadId)
-            .single()
-
-          if (currentLead?.project_interested && fetchedProjects) {
-            const project = fetchedProjects.find(p => p.name === currentLead.project_interested)
+          const { lead: fallbackLead } = await fetchLeadByIdApi(leadId)
+          const pi = fallbackLead.project_interested as string | null | undefined
+          if (pi && fetchedProjects) {
+            const project = fetchedProjects.find(p => p.name === pi)
             if (project) {
               initialProjectId = project.id
             }
           }
-          initialAmount = currentLead?.deal_value ? String(currentLead.deal_value) : ''
+          const dv = fallbackLead.deal_value
+          initialAmount = dv != null && dv !== '' ? String(dv) : ''
         }
       }
 
@@ -341,29 +323,19 @@ export default function DealQuotationModal({
         const previousUnitIds = metadata.selected_unit_ids as string[] | undefined
 
         if (previousUnitIds && previousUnitIds.length > 0) {
-          // Verify which units are still on hold (not released) before pre-selecting
           const validUnitIds: string[] = []
-
-          // Check status of each unit
-          await Promise.all(
-            previousUnitIds.map(async (unitId) => {
-              try {
-                const { data: unitData } = await supabase
-                  .from('plots')
-                  .select('id, status, project_id')
-                  .eq('id', unitId)
-                  .single()
-
-                // Only include units that are still on hold or strong_hold (not released)
-                if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
-                  validUnitIds.push(unitId)
-                }
-              } catch (unitError) {
-                // Unit might not exist or error occurred, skip it
-                console.error(`Error checking unit ${unitId} status:`, unitError)
+          try {
+            const plotRows = await fetchPlotsByIdsForDeal(previousUnitIds)
+            const byId = new Map(plotRows.map(p => [p.id, p]))
+            for (const unitId of previousUnitIds) {
+              const unitData = byId.get(unitId)
+              if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
+                validUnitIds.push(unitId)
               }
-            })
-          )
+            }
+          } catch (unitError) {
+            console.error('Error checking previous quotation unit status:', unitError)
+          }
 
           // Store previous unit IDs to track removals (store all, not just valid ones)
           const previousIdsSet = new Set(previousUnitIds)
@@ -413,19 +385,12 @@ export default function DealQuotationModal({
               return newSet
             })
 
-            // Load project details from first valid unit
             try {
-              const { data: unitData } = await supabase
-                .from('plots')
-                .select('project_id')
-                .eq('id', validUnitIds[0])
-                .single()
-
-              if (unitData?.project_id) {
-                // Find and set the project if not already set
-                const project = projectsToUse.find(p => p.id === unitData.project_id)
+              const firstPlots = await fetchPlotsByIdsForDeal([validUnitIds[0]])
+              const projectId = firstPlots[0]?.project_id
+              if (projectId) {
+                const project = projectsToUse.find(p => p.id === projectId)
                 if (project) {
-                  // Only set project if no project is currently selected
                   setSelectedProjectId(prevId => prevId || project.id)
                 }
               }
@@ -495,29 +460,24 @@ export default function DealQuotationModal({
     }
 
     try {
-      // Get current deal stage to check if we're coming from negotiation
-      const { data: currentLead } = await supabase
-        .from('leads')
-        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
-        .eq('id', leadId)
-        .single()
+      const { lead: currentLead } = await fetchLeadByIdApi(leadId)
+      const normalizedPlotIds = normalizeLeadPlotIds(
+        currentLead as {
+          plot_ids?: string[] | null
+          primary_plot_id?: string | null
+          plot_id?: string | null
+        }
+      )
+      const dealStage = currentLead.deal_stage as string | undefined
 
-      // Only load existing units if coming from negotiation stage
-      const normalizedPlotIds = normalizeLeadPlotIds(currentLead || undefined)
-
-      if (currentLead?.deal_stage === 'Negotiation' && normalizedPlotIds.length > 0) {
-        // Check ALL units to find those that are still on hold (not released)
+      if (dealStage === 'Negotiation' && normalizedPlotIds.length > 0) {
         const validUnitIds = new Set<string>()
         const validUnits: Plot[] = []
+        const rows = await fetchPlotsByIdsForDeal(normalizedPlotIds)
+        const byId = new Map(rows.map(p => [p.id, p]))
 
         for (const plotId of normalizedPlotIds) {
-          const { data: unitData } = await supabase
-            .from('plots')
-            .select('id, plot_number, status, hold_by, project_id, block_id')
-            .eq('id', plotId)
-            .single()
-
-          // Only include if unit is still on hold or strong_hold (not released)
+          const unitData = byId.get(plotId)
           if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
             validUnitIds.add(unitData.id)
             validUnits.push(unitData as Plot)
@@ -774,13 +734,7 @@ export default function DealQuotationModal({
 
       setLoadingUnits(true)
       try {
-        const { data: details, error } = await supabase
-          .from('projects')
-          .select('*, blocks(*), plots(*)')
-          .eq('id', selectedProjectId)
-          .single()
-
-        if (error) throw error
+        const details = await ProjectService.getProject(selectedProjectId, profile)
         setProjectDetails(details)
       } catch (error) {
         console.error('Error loading project details:', error)
@@ -927,15 +881,9 @@ export default function DealQuotationModal({
 
     setIsSaving(true)
     try {
-      // Get current deal data
-      const { data: currentLead } = await supabase
-        .from('leads')
-        .select('deal_stage, project_interested, deal_value, plot_id, primary_plot_id, plot_ids')
-        .eq('id', leadId)
-        .single()
-
-      const oldStage = currentLead?.deal_stage || 'Not Set'
-      const oldProject = currentLead?.project_interested || null
+      const { lead: currentLead } = await fetchLeadByIdApi(leadId)
+      const oldStage = (currentLead.deal_stage as string) || 'Not Set'
+      const oldProject = (currentLead.project_interested as string | null) ?? null
 
       const selectedProject = projects.find(p => p.id === selectedProjectId)
       if (!selectedProject) {
@@ -948,29 +896,10 @@ export default function DealQuotationModal({
       const formattedExpiryDate = expiryDate ? (expiryDate.includes('-') ? expiryDate :
         new Date(expiryDate).toISOString().split('T')[0]) : null
 
-      // Get current user info
-      const savedSession = localStorage.getItem('user_session')
-      interface UserSession {
-        user_id: string
-        name?: string
-      }
-      let userName = 'Unknown User'
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession) as UserSession
-          if (parsed.user_id) {
-            const { data: userProfile } = await supabase
-              .from('users')
-              .select('name')
-              .eq('id', parsed.user_id)
-              .single()
-            if (userProfile?.name) {
-              userName = userProfile.name
-            }
-          }
-        } catch (e) {
-          console.error('Error getting user name:', e)
-        }
+      const userName = profile?.name?.trim() || 'Unknown User'
+      const userId = profile?.id || ''
+      if (!userId) {
+        throw new Error('User ID not found')
       }
 
       // Handle existing negotiation units: release if not keeping them
@@ -1031,20 +960,19 @@ export default function DealQuotationModal({
         if (unitsToRelease.length > 0) {
           const releasedUnits: string[] = []
           const failedUnits: string[] = []
+          let releasePlotNumbers = new Map<string, string>()
+          try {
+            const rows = await fetchPlotsByIdsForDeal(unitsToRelease)
+            releasePlotNumbers = new Map(rows.map(r => [r.id, r.plot_number]))
+          } catch (e) {
+            console.error('Error loading plot numbers for release logging:', e)
+          }
 
           for (const unitId of unitsToRelease) {
             try {
               if (profile) {
                 await ProjectService.releaseUnitFromHold(unitId, profile, userName)
-
-                // Get unit number for success/fail logging (optional optimization to skip if not needed, but good for logs)
-                const { data: unitData } = await supabase
-                  .from('plots')
-                  .select('plot_number')
-                  .eq('id', unitId)
-                  .single()
-                releasedUnits.push(unitData?.plot_number || unitId)
-
+                releasedUnits.push(releasePlotNumbers.get(unitId) || unitId)
               } else {
                 console.error('User profile not found, cannot release unit')
                 failedUnits.push(unitId)
@@ -1056,33 +984,13 @@ export default function DealQuotationModal({
           }
 
           if (releasedUnits.length > 0 || failedUnits.length > 0) {
-            console.log(
-              `Released ${releasedUnits.length} removed unit(s) from quotation. ` +
-              `Failed: ${failedUnits.length}`
-            )
+            // Units were processed - no additional action needed
           }
         }
       }
 
       const selectedUnitIdsArray = Array.from(finalSelectedUnitIds)
       const primaryUnitId = selectedUnitIdsArray.length > 0 ? selectedUnitIdsArray[0] : null
-
-      // Get current user ID for quotation creation
-      let userId = ''
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession) as UserSession
-          if (parsed.user_id) {
-            userId = parsed.user_id
-          }
-        } catch (e) {
-          console.error('Error parsing user session:', e)
-        }
-      }
-
-      if (!userId) {
-        throw new Error('User ID not found')
-      }
 
       // Create quotation using QuotationService (if inventory feature is enabled and units are selected)
       let quotationId: string | null = null
@@ -1141,8 +1049,9 @@ export default function DealQuotationModal({
         const unitValidationErrors: string[] = []
         const validUnits: string[] = []
 
-        // Check for pending release requests for all units at once
-        const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(selectedUnitIdsArray)
+        const pendingRequests = await fetchPendingReleaseRequestsForPlots(selectedUnitIdsArray)
+        const validationPlotRows = await fetchPlotsByIdsForDeal(selectedUnitIdsArray)
+        const validationPlotById = new Map(validationPlotRows.map(p => [p.id, p]))
 
         for (const unitId of selectedUnitIdsArray) {
           // Skip validation for existing negotiation units if keeping them
@@ -1151,21 +1060,14 @@ export default function DealQuotationModal({
             continue
           }
           try {
-            // Check for pending release request
             if (pendingRequests.has(unitId)) {
               const request = pendingRequests.get(unitId)!
               unitValidationErrors.push(`Unit ${request.plot_number}: Has pending release request (${request.reason})`)
               continue
             }
 
-            // Fetch latest unit data to check status
-            const { data: unitData, error: unitFetchError } = await supabase
-              .from('plots')
-              .select('plot_number, status, hold_by, price')
-              .eq('id', unitId)
-              .single()
-
-            if (unitFetchError || !unitData) {
+            const unitData = validationPlotById.get(unitId)
+            if (!unitData) {
               unitValidationErrors.push(`Unit ${unitId}: Not found`)
               continue
             }
@@ -1258,20 +1160,17 @@ export default function DealQuotationModal({
           throw new Error('User profile not found')
         }
 
+        const holdPlotRows = await fetchPlotsByIdsForDeal(validUnits)
+        const holdPlotById = new Map(holdPlotRows.map(p => [p.id, p]))
+
         for (const unitId of validUnits) {
           try {
             const priceStr = unitPrices.get(unitId)?.replace(/,/g, '')
             const price = priceStr ? Number(priceStr) : undefined
 
-            // Fetch current hold details to update structure
-            const { data: currentUnit } = await supabase
-              .from('plots')
-              .select('hold_by')
-              .eq('id', unitId)
-              .single()
+            const currentUnit = holdPlotById.get(unitId)
             let holdEntries: HoldEntry[] = []
 
-            // Parse existing holds
             if (currentUnit?.hold_by) {
               const holdByStr = typeof currentUnit.hold_by === 'string' ? currentUnit.hold_by : JSON.stringify(currentUnit.hold_by)
               if (holdByStr.trim().startsWith('[')) {
@@ -1332,7 +1231,7 @@ export default function DealQuotationModal({
           // All units failed to update - this is critical
           throw new Error(`Failed to set units to hold. Please try again.`)
         } else if (unitsFailed.length > 0) {
-          console.warn(`Some units failed to update: ${unitsFailed.join(', ')}`)
+          // Some units failed but others succeeded - continue with update
         }
       }
 
@@ -1365,12 +1264,7 @@ export default function DealQuotationModal({
         updatePayload.plot_ids = []
       }
 
-      const { error } = await supabase
-        .from('leads')
-        .update(updatePayload)
-        .eq('id', leadId)
-
-      if (error) throw error
+      await updateLeadApi(leadId, updatePayload as Record<string, unknown>)
 
       // Create timeline event
       try {
@@ -1582,31 +1476,17 @@ export default function DealQuotationModal({
                 let projectName = selectedProject.name // Default to selected project
                 if (unit.project_id && unit.project_id !== selectedProjectId) {
                   try {
-                    const { data: projectData } = await supabase
-                      .from('projects')
-                      .select('name')
-                      .eq('id', unit.project_id)
-                      .single()
-                    if (projectData?.name) {
-                      projectName = projectData.name
-                    }
+                    const name = await fetchProjectNameForDeal(unit.project_id)
+                    if (name) projectName = name
                   } catch (e) {
                     console.error('Error fetching project name:', e)
                   }
                 }
 
-                // Fetch block/section name if available
                 let blockName: string | null = null
                 if (unit.block_id) {
                   try {
-                    const { data: blockData } = await supabase
-                      .from('blocks')
-                      .select('name')
-                      .eq('id', unit.block_id)
-                      .single()
-                    if (blockData?.name) {
-                      blockName = blockData.name
-                    }
+                    blockName = await fetchBlockNameForDeal(unit.block_id)
                   } catch (e) {
                     console.error('Error fetching block name:', e)
                   }
@@ -1837,7 +1717,7 @@ export default function DealQuotationModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1848,9 +1728,9 @@ export default function DealQuotationModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 border border-neutral-200 max-h-[90vh] overflow-y-auto">
-        {/* Header */}
+        
         <div className="flex items-center justify-between p-6 border-b border-neutral-200 sticky top-0 bg-white z-10">
           <h2 className="text-2xl font-semibold text-neutral-800">Create Quotation</h2>
           <button
@@ -1861,9 +1741,9 @@ export default function DealQuotationModal({
           </button>
         </div>
 
-        {/* Content */}
+        
         <div className="p-6 space-y-6">
-          {/* Project Selection */}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               <i className="fas fa-building mr-2 text-primary"></i>
@@ -1899,7 +1779,7 @@ export default function DealQuotationModal({
             <p className="mt-1 text-xs text-neutral-500">Select or change the project for quotation</p>
           </div>
 
-          {/* Existing Negotiation Units Section */}
+          
           {hasInventoryFeature && existingNegotiationUnits.size > 0 && (
             <div className="border-t border-neutral-200 pt-6 space-y-4">
               <div className="bg-warning/10 border border-warning/30 rounded-lg p-4">
@@ -1966,7 +1846,7 @@ export default function DealQuotationModal({
             </div>
           )}
 
-          {/* Unit Selection Section (Only if inventory feature is enabled) */}
+          
           {hasInventoryFeature && selectedProjectId && projectDetails && (
             <div className={`border-t border-neutral-200 pt-6 space-y-4 ${existingNegotiationUnits.size > 0 ? 'mt-0' : ''}`}>
               <div className="flex items-center justify-between">
@@ -1982,7 +1862,7 @@ export default function DealQuotationModal({
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                {/* Section/Search Column */}
+                
                 <div className="space-y-4">
                   {sectionOptions.length > 0 && (
                     <div>
@@ -2039,7 +1919,7 @@ export default function DealQuotationModal({
                     </div>
                   </div>
 
-                  {/* Selected Units List with Price Inputs */}
+                  
                   {selectedUnits.length > 0 && (
                     <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
                       <div className="text-xs font-semibold text-neutral-700 mb-2">Selected Units & Prices:</div>
@@ -2108,7 +1988,7 @@ export default function DealQuotationModal({
                   )}
                 </div>
 
-                {/* Units Grid Column */}
+                
                 <div className="lg:col-span-2">
                   {loadingUnits ? (
                     <div className="flex items-center justify-center py-8 text-neutral-500">
@@ -2146,7 +2026,7 @@ export default function DealQuotationModal({
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Quotation Amount */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <span className="text-success font-semibold mr-2">₹</span>
@@ -2170,7 +2050,7 @@ export default function DealQuotationModal({
               </p>
             </div>
 
-            {/* Quotation Date */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-calendar mr-2 text-info"></i>
@@ -2186,7 +2066,7 @@ export default function DealQuotationModal({
               <p className="mt-1 text-xs text-neutral-500">Date when quotation is created (automatically set to today)</p>
             </div>
 
-            {/* Expiry Date */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-calendar-times mr-2 text-warning"></i>
@@ -2203,7 +2083,7 @@ export default function DealQuotationModal({
             </div>
           </div>
 
-          {/* Notes */}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               <i className="fas fa-sticky-note mr-2 text-neutral-500"></i>
@@ -2235,7 +2115,7 @@ export default function DealQuotationModal({
             )}
           </div>
 
-          {/* Stage Display (Read-only) */}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Stage
@@ -2252,7 +2132,7 @@ export default function DealQuotationModal({
           </div>
         </div>
 
-        {/* Footer */}
+        
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg sticky bottom-0">
           <button
             onClick={handleCancel}

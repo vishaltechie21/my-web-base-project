@@ -109,7 +109,7 @@ export interface TimelineNote {
 export interface CreateTimelineEventData {
   lead_id: string
   event_type: TimelineEventType
-  event_subtype?: TimelineEventSubtype
+  event_subtype: TimelineEventSubtype
   title: string
   description?: string
   metadata?: Json

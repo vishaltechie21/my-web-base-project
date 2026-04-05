@@ -1,20 +1,3 @@
-/**
- * URL Normalization Utilities
- * Handles various URL formats and normalizes them for consistent matching
- */
-
-/**
- * Normalize a URL for consistent matching
- * Removes protocol, www, trailing slashes, and converts to lowercase
- * 
- * @param url - The URL to normalize
- * @returns Normalized URL string
- * 
- * Examples:
- * - "https://www.maxpinegroup.in/contact-us" → "maxpinegroup.in/contact-us"
- * - "www.maxpinegroup.in/contact-us/" → "maxpinegroup.in/contact-us"
- * - "maxpinegroup.in/contact-us?utm=source" → "maxpinegroup.in/contact-us"
- */
 export function normalizeUrl(url: string): string {
   if (!url) return '';
   

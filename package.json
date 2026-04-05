@@ -1,9 +1,16 @@
 {
-  "name": "maxpine-crm",
+  "name": "maxpine-monorepo",
   "private": true,
-  "version": "0.0.0",
-  "type": "module",
+  "version": "1.0.0",
+  "workspaces": [
+    "Client",
+    "Server"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
+  
     "env:sync": "node scripts/sync-env-from-root.mjs",
     "dev": "vite --config client/vite.config.ts --mode dev",
     "dev:prod": "vite --config client/vite.config.ts --mode production",
@@ -52,22 +59,28 @@
     "sonner": "^2.0.7",
     "sweetalert2": "^11.23.0",
     "xlsx": "^0.18.5"
+  
+    "dev:client": "npm run dev --workspace=Client",
+    "dev:server": "npm run dev --workspace=Server",
+    "start": "concurrently \"npm run dev:client\" \"npm run dev:server\"",
+    "build:client": "npm run build --workspace=Client",
+    "build:server": "npm run build --workspace=Server",
+    "build": "npm run build:client && npm run build:server",
+    "lint": "npm run lint --workspace=Client && npm run lint --workspace=Server",
+    "create:admin": "node scripts/create-administrator.mjs",
+    "create:admin:prod": "NODE_ENV=production node scripts/create-administrator.mjs",
+    "gen:types:dev": "npm run gen:types:dev --workspace=Client",
+    "gen:types:prod": "npm run gen:types:prod --workspace=Client",
+    "gen:db:types": "npm run gen:types:dev --workspace=Client",
+    "db:push:dev": "npm run db:push:dev --workspace=Client",
+    "db:push:prod": "npm run db:push:prod --workspace=Client"
+ 
   },
   "devDependencies": {
-    "@eslint/js": "^9.36.0",
-    "@types/xlsx": "^0.0.35",
-    "@vitejs/plugin-react": "^5.0.3",
-    "autoprefixer": "^10.4.21",
-    "dotenv": "^17.2.2",
-    "eslint": "9.36.0",
-    "eslint-plugin-react-hooks": "5.2.0",
-    "eslint-plugin-react-refresh": "0.4.20",
-    "globals": "^16.4.0",
-    "postcss": "^8.5.6",
-    "supabase": "^2.40.7",
-    "tailwindcss": "^4.1.13",
-    "typescript": "~5.8.3",
-    "typescript-eslint": "^8.44.0",
-    "vite": "^7.1.7"
+    "concurrently": "^9.2.1"
+  },
+  "dependencies": {
+    "@chenglou/pretext": "^0.0.4",
+    "date-fns": "3.1.0"
   }
 }

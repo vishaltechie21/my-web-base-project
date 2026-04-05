@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '../../api';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { callerdeskAPI } from '../../lib/callerdesk-api';
 
@@ -75,7 +75,6 @@ export default function CallerDeskConfig() {
       setOrganizationToken(token.trim());
       setSuccess('Token set successfully!');
       setTimeout(() => setSuccess(null), 3000);
-      console.log('✅ Organization token set:', token);
     } catch (err) {
       console.error('Error setting organization token:', err);
       setError('Failed to set token');
@@ -106,7 +105,6 @@ export default function CallerDeskConfig() {
       setOrganizationToken(newToken);
       setSuccess('Token generated successfully!');
       setTimeout(() => setSuccess(null), 3000);
-      console.log('✅ Organization token generated:', newToken);
     } catch (err) {
       console.error('Error generating organization token:', err);
       setError('Failed to generate token');
@@ -144,16 +142,20 @@ export default function CallerDeskConfig() {
   const loadConfig = async () => {
     try {
       setLoading(true);
+      const organizationId = user?.id;
+      if (!organizationId) {
+        setLoading(false);
+        return;
+      }
       const { data, error } = await supabase
         .from('organization_tata_tele_config')
         .select('*')
-        .eq('organization_id', user?.id)
+        .eq('organization_id', organizationId)
         .eq('calling_platform', 'callerdesk')
         .maybeSingle(); // Use maybeSingle() to handle both no rows and table doesn't exist
 
       // Handle table doesn't exist error (PGRST205) - migration not run yet
       if (error && error.code === 'PGRST205') {
-        console.warn('CallerDesk config table does not exist. Please run the migration: 040_add_callerdesk_support.sql');
         setError('Database table not found. Please run the migration to create the CallerDesk configuration table.');
         return;
       }
@@ -169,13 +171,13 @@ export default function CallerDeskConfig() {
           organization_id: data.organization_id,
           api_key: data.smartflo_api_key,
           api_secret: data.smartflo_api_secret,
-          integration_key: data.integration_key,
-          login_id: data.login_id,
+          integration_key: data.integration_key || '',
+          login_id: data.login_id || undefined,
           account_id: data.smartflo_account_id,
           phone_number: data.smartflo_phone_number,
-          is_active: data.is_active,
-          created_at: data.created_at,
-          updated_at: data.updated_at
+          is_active: !!data.is_active,
+          created_at: data.created_at || undefined,
+          updated_at: data.updated_at || undefined
         });
         setFormData({
           api_key: data.smartflo_api_key || '52ab3d40e2815e6bcc4f37eb276aba7c',
@@ -184,11 +186,10 @@ export default function CallerDeskConfig() {
           login_id: data.login_id || '0',
           account_id: data.smartflo_account_id || '',
           phone_number: data.smartflo_phone_number || '',
-          is_active: data.is_active
+          is_active: !!data.is_active
         });
       } else {
         // If no config exists, keep the pre-filled default values
-        console.log('No existing config, using default CallerDesk credentials');
       }
     } catch (err) {
       console.error('Error loading CallerDesk config:', err);
@@ -211,9 +212,15 @@ export default function CallerDeskConfig() {
         return;
       }
 
+      const organizationId = user?.id;
+      if (!organizationId) {
+        setError('Organization ID is required to save CallerDesk configuration');
+        return;
+      }
+
       // Map CallerDesk fields to unified table fields
       const configData = {
-        organization_id: user?.id,
+        organization_id: organizationId,
         calling_platform: 'callerdesk',
         smartflo_api_key: formData.api_key, // Map api_key to smartflo_api_key
         smartflo_api_secret: formData.api_secret, // Map api_secret to smartflo_api_secret
@@ -226,6 +233,9 @@ export default function CallerDeskConfig() {
       };
 
       if (config) {
+        if (!config.id) {
+          throw new Error('Missing configuration id');
+        }
         // Update existing config (ensure we only update CallerDesk configs)
         const { error } = await supabase
           .from('organization_tata_tele_config')
@@ -237,7 +247,6 @@ export default function CallerDeskConfig() {
           console.error('❌ Error updating CallerDesk config:', error);
           throw error;
         }
-        console.log('✅ CallerDesk config updated successfully');
       } else {
         // Create new config (calling_platform is already set in configData)
         const { error } = await supabase
@@ -249,7 +258,6 @@ export default function CallerDeskConfig() {
           console.error('   Config data:', configData);
           throw error;
         }
-        console.log('✅ CallerDesk config created successfully');
       }
 
       setSuccess('CallerDesk configuration saved successfully!');
@@ -331,7 +339,7 @@ export default function CallerDeskConfig() {
 
   return (
     <div className="mx-auto w-full max-w-7xl relative">
-      {/* Header */}
+      
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <button
@@ -354,7 +362,7 @@ export default function CallerDeskConfig() {
         </div>
       </div>
 
-      {/* Error Message */}
+      
       {error && (
         <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
           <div className="flex">
@@ -377,7 +385,7 @@ export default function CallerDeskConfig() {
         </div>
       )}
 
-      {/* Success Message */}
+      
       {success && (
         <div className="mb-6 p-4 bg-success-light border border-success-light rounded-lg">
           <div className="flex">
@@ -400,7 +408,7 @@ export default function CallerDeskConfig() {
         </div>
       )}
 
-      {/* Configuration Form */}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-2">
@@ -413,7 +421,7 @@ export default function CallerDeskConfig() {
         </div>
 
         <div className="space-y-6">
-          {/* API Key */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-key text-primary mr-2"></i>
@@ -431,7 +439,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {/* API Secret */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-lock text-primary mr-2"></i>
@@ -449,7 +457,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {/* Integration Key */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-link text-primary mr-2"></i>
@@ -467,7 +475,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {/* Login ID */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-user text-primary mr-2"></i>
@@ -485,7 +493,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {/* Account ID */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-id-card text-primary mr-2"></i>
@@ -503,7 +511,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {/* Phone Number */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-700 mb-2">
               <i className="fas fa-phone text-primary mr-2"></i>
@@ -521,7 +529,7 @@ export default function CallerDeskConfig() {
             </p>
           </div>
 
-          {/* Active Status */}
+          
           <div>
             <label className="flex items-center">
               <input
@@ -541,7 +549,7 @@ export default function CallerDeskConfig() {
           </div>
         </div>
 
-        {/* Action Buttons */}
+        
         <div className="flex items-center justify-between mt-8 pt-6 border-t border-neutral-200">
           <div className="flex space-x-4">
             <button
@@ -581,7 +589,7 @@ export default function CallerDeskConfig() {
         </div>
       </div>
 
-      {/* Integration Information */}
+      
       <div className="mt-8 bg-info-light border border-info-light rounded-lg p-6">
         <div className="flex items-start">
           <div className="flex-shrink-0">
@@ -590,7 +598,7 @@ export default function CallerDeskConfig() {
           <div className="ml-3">
             <h3 className="text-lg font-semibold text-info-dark mb-2">Integration Information</h3>
             <div className="space-y-4 text-sm text-info">
-              {/* Organization Token */}
+              
               <div>
                 <p className="font-semibold mb-1">Organization Token:</p>
                 <div className="flex items-center gap-2">
@@ -627,7 +635,7 @@ export default function CallerDeskConfig() {
 
               </div>
 
-              {/* Webhook URL with Integration Key (Recommended for CallerDesk) */}
+              
               <div>
                 <p className="font-semibold mb-1 flex items-center gap-2">
                   Webhook URL (Integration Key - Recommended):
@@ -661,7 +669,7 @@ export default function CallerDeskConfig() {
                 </p>
               </div>
 
-              {/* Webhook URL with Token (Alternative) */}
+              
               <div>
                 <p className="font-semibold mb-1 flex items-center gap-2">
                   Webhook URL (Organization Token - Alternative):
@@ -693,7 +701,7 @@ export default function CallerDeskConfig() {
                 </div>
               </div>
 
-              {/* Webhook URL Simple (Fallback) */}
+              
               <div>
                 <p className="font-semibold mb-1 flex items-center gap-2">
                   Webhook URL (Simple - Works Now):
@@ -730,7 +738,7 @@ export default function CallerDeskConfig() {
         </div>
       </div>
 
-      {/* Test Call Modal */}
+      
       {showTestCallModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6 relative">
@@ -808,4 +816,5 @@ export default function CallerDeskConfig() {
     </div>
   );
 }
+
 

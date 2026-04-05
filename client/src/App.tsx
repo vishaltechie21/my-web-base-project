@@ -367,7 +367,7 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-                          {/* New Integration Subsection Routes */}
+                          
                           <Route path="/integrations/setup/ad-platforms" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="integrations">
@@ -579,7 +579,6 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-
 
                           <Route path="/organization/calls/tata-tele" element={
                             <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
@@ -966,6 +965,7 @@ export default function App() {
                             </FeatureGuard>
                           } />
 
+                          
                           <Route path="/hrms/department" element={
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
@@ -979,7 +979,7 @@ export default function App() {
                           <Route path="/feedback/create" element={<CreateFeedback />} />
                           <Route path="/feedback/:id" element={<FeedbackDetail />} />
 
-                          {/* Role-based routes - Agent */}
+                          
                           <Route path="/agent/dashboard" element={
                             <RoleGuard allowedRoles={['agent']}>
                               <Dashboard />
@@ -1098,7 +1098,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          {/* Role-based routes - Manager */}
+                          
                           <Route path="/manager/dashboard" element={
                             <RoleGuard allowedRoles={['manager']}>
                               <Dashboard />
@@ -1224,7 +1224,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          {/* Role-based routes - Organization */}
+                          
                           <Route path="/organization/dashboard" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <Dashboard />
@@ -1441,7 +1441,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          {/* Role-based routes - Superadmin */}
+                          
                           <Route path="/superadmin/dashboard" element={
                             <RoleGuard allowedRoles={['administrator']}>
                               <Dashboard />
@@ -1546,7 +1546,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          {/* Redirect old routes to role-based routes */}
+                          
                           <Route path="/dashboard" element={<RoleBasedRedirect />} />
                           <Route path="/leads" element={<RoleBasedRedirect />} />
                           <Route path="/leads/create-leads" element={<RoleBasedRedirect />} />

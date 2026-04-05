@@ -1,6 +1,7 @@
 import React from 'react'
 import Swal from 'sweetalert2'
 import Tooltip from '../../components/Tooltip'
+import { PretextContent } from '../../components/PretextContent'
 import { timelineService } from '../../services/timelineService'
 import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
@@ -237,28 +238,35 @@ export default function LeadProfileHeader({
                         <i className="fas fa-arrow-left text-xl"></i>
                     </button>
 
-                    <div className="flex items-start">
-                        <div className="w-14 h-14 bg-success rounded-2xl flex items-center justify-center mr-4 shadow-[0_16px_32px_rgba(22,163,74,0.24)] flex-shrink-0">
-                            <i className={`fas ${lead.is_deal ? 'fa-handshake' : 'fa-user-circle'} text-white text-xl`}></i>
-                        </div>
-                        <div>
-                            <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-success shadow-sm">
-                                <i className="fas fa-leaf text-[10px]"></i>
-                                {lead.is_deal ? 'Deal Workspace' : 'Lead Workspace'}
-                            </span>
-                            <h1 className="text-4xl font-black tracking-tight text-neutral-900 mb-1">
+                    <div>
+                        <div className="flex items-center mb-2">
+                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                                <i className={`fas ${lead.is_deal ? 'fa-handshake' : 'fa-user-circle'} text-white text-xl`}></i>
+                            </div>
+                            <h1 className="text-4xl font-bold text-neutral-800">
                                 {shouldShowNameTooltip ? (
                                     <Tooltip content={displayName} maxLength={15}>
-                                        <span className="cursor-help">{truncatedName}</span>
+                                        <div className="cursor-help inline-block">
+                                            <PretextContent 
+                                                text={displayName} 
+                                                font='bold 36px "Inter", ui-sans-serif, system-ui, sans-serif'
+                                                lineHeight={48}
+                                            />
+                                        </div>
                                     </Tooltip>
                                 ) : (
-                                    <span>{displayName}</span>
+                                    <PretextContent 
+                                        text={displayName} 
+                                        font='bold 36px "Inter", ui-sans-serif, system-ui, sans-serif'
+                                        lineHeight={48}
+                                    />
                                 )}
                             </h1>
-                            <p className="text-sm leading-6 text-neutral-600">
-                                {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
-                            </p>
+
                         </div>
+                        <p className="text-neutral-600 text-lg">
+                            {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
+                        </p>
                     </div>
                 </div>
 

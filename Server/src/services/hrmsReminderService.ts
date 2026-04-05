@@ -197,7 +197,6 @@ export class HRMSReminderService {
    * Run all reminder checks
    */
   static async runAllReminders(): Promise<void> {
-    console.log('Running HRMS reminders...');
     await Promise.all([
       this.sendBirthdayReminders(),
       this.sendAppraisalReminders(),
@@ -205,7 +204,6 @@ export class HRMSReminderService {
       this.sendAttendanceMissingAlerts(),
       TaskKpiService.calculateAllEmployeesKpi('daily')
     ]);
-    console.log('HRMS reminders completed');
   }
 }
 

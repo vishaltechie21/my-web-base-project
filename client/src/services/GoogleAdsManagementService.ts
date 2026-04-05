@@ -1,4 +1,5 @@
 import type {
+  GoogleAdsAccount,
   GoogleAdsCampaign,
   GoogleAdsAdGroup,
   GoogleAdsKeyword,
@@ -11,13 +12,65 @@ import type {
 export class GoogleAdsManagementService {
   private static baseUrl = import.meta.env.VITE_APP_URL;
 
+  private static buildSessionHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    const savedSession = localStorage.getItem('user_session');
+    if (savedSession) {
+      try {
+        const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string };
+        headers['X-User-Id'] = parsed.user_id ?? '';
+        headers['X-User-Role'] = parsed.role ?? '';
+      } catch {
+        headers['X-User-Id'] = '';
+        headers['X-User-Role'] = '';
+      }
+    } else {
+      headers['X-User-Id'] = '';
+      headers['X-User-Role'] = '';
+    }
+    return headers;
+  }
+
+  /**
+   * Active Google Ads account for the logged-in user (backend + session headers; no Supabase from browser).
+   */
+  static async getMyGoogleAdsAccount(): Promise<GoogleAdsAccount | null> {
+    const headers = this.buildSessionHeaders();
+    if (!headers['X-User-Id']) {
+      return null;
+    }
+
+    const response = await fetch(`${this.baseUrl}/api/google-ads-management/account/me`, {
+      method: 'GET',
+      headers,
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      const errBody = await response.json().catch(() => ({}));
+      throw new Error((errBody as { error?: string }).error || 'Unauthorized');
+    }
+
+    if (response.status === 404) {
+      const errBody = await response.json().catch(() => ({}));
+      throw new Error((errBody as { error?: string }).error || 'User not found');
+    }
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error((error as { error?: string }).error || 'Failed to fetch Google Ads account');
+    }
+
+    const data = (await response.json()) as { account: GoogleAdsAccount | null };
+    return data.account ?? null;
+  }
+
   // Sync operations
   static async syncAllData(adAccountId: string): Promise<GoogleAdsSyncResponse> {
     const response = await fetch(`${this.baseUrl}/api/google-ads-management/sync/all`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: this.buildSessionHeaders(),
       body: JSON.stringify({ adAccountId }),
     });
 
@@ -32,7 +85,8 @@ export class GoogleAdsManagementService {
   // Data fetching (from cache)
   static async getCampaigns(adAccountId: string): Promise<GoogleAdsCampaign[]> {
     const response = await fetch(
-      `${this.baseUrl}/api/google-ads-management/campaigns/${adAccountId}`
+      `${this.baseUrl}/api/google-ads-management/campaigns/${adAccountId}`,
+      { headers: this.buildSessionHeaders() }
     );
 
     if (!response.ok) {
@@ -46,7 +100,8 @@ export class GoogleAdsManagementService {
 
   static async getCampaignById(adAccountId: string, campaignId: string): Promise<GoogleAdsCampaign> {
     const response = await fetch(
-      `${this.baseUrl}/api/google-ads-management/campaigns/${adAccountId}/${campaignId}`
+      `${this.baseUrl}/api/google-ads-management/campaigns/${adAccountId}/${campaignId}`,
+      { headers: this.buildSessionHeaders() }
     );
 
     if (!response.ok) {
@@ -66,7 +121,9 @@ export class GoogleAdsManagementService {
       ? `${this.baseUrl}/api/google-ads-management/ad-groups/${adAccountId}?campaignId=${campaignId}`
       : `${this.baseUrl}/api/google-ads-management/ad-groups/${adAccountId}`;
 
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: this.buildSessionHeaders(),
+    });
 
     if (!response.ok) {
       const error = await response.json();
@@ -79,7 +136,8 @@ export class GoogleAdsManagementService {
 
   static async getAdGroupById(adAccountId: string, adGroupId: string): Promise<GoogleAdsAdGroup> {
     const response = await fetch(
-      `${this.baseUrl}/api/google-ads-management/ad-groups/${adAccountId}/${adGroupId}`
+      `${this.baseUrl}/api/google-ads-management/ad-groups/${adAccountId}/${adGroupId}`,
+      { headers: this.buildSessionHeaders() }
     );
 
     if (!response.ok) {
@@ -106,7 +164,9 @@ export class GoogleAdsManagementService {
       url += `?${params.toString()}`;
     }
 
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: this.buildSessionHeaders(),
+    });
 
     if (!response.ok) {
       const error = await response.json();
@@ -119,7 +179,8 @@ export class GoogleAdsManagementService {
 
   static async getKeywordById(adAccountId: string, criterionId: string): Promise<GoogleAdsKeyword> {
     const response = await fetch(
-      `${this.baseUrl}/api/google-ads-management/keywords/${adAccountId}/${criterionId}`
+      `${this.baseUrl}/api/google-ads-management/keywords/${adAccountId}/${criterionId}`,
+      { headers: this.buildSessionHeaders() }
     );
 
     if (!response.ok) {
@@ -146,7 +207,9 @@ export class GoogleAdsManagementService {
       url += `?${params.toString()}`;
     }
 
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: this.buildSessionHeaders(),
+    });
 
     if (!response.ok) {
       const error = await response.json();
@@ -158,7 +221,9 @@ export class GoogleAdsManagementService {
   }
 
   static async getAdById(adAccountId: string, adId: string): Promise<GoogleAdsAd> {
-    const response = await fetch(`${this.baseUrl}/api/google-ads-management/ads/${adAccountId}/${adId}`);
+    const response = await fetch(`${this.baseUrl}/api/google-ads-management/ads/${adAccountId}/${adId}`, {
+      headers: this.buildSessionHeaders()
+    });
 
     if (!response.ok) {
       const error = await response.json();
@@ -171,7 +236,8 @@ export class GoogleAdsManagementService {
 
   static async getConversions(adAccountId: string): Promise<GoogleAdsConversionAction[]> {
     const response = await fetch(
-      `${this.baseUrl}/api/google-ads-management/conversions/${adAccountId}`
+      `${this.baseUrl}/api/google-ads-management/conversions/${adAccountId}`,
+      { headers: this.buildSessionHeaders() }
     );
 
     if (!response.ok) {
@@ -190,7 +256,8 @@ export class GoogleAdsManagementService {
     endDate: string
   ): Promise<GoogleAdsSearchTerm[]> {
     const response = await fetch(
-      `${this.baseUrl}/api/google-ads-management/reports/search-terms?adAccountId=${adAccountId}&startDate=${startDate}&endDate=${endDate}`
+      `${this.baseUrl}/api/google-ads-management/reports/search-terms?adAccountId=${adAccountId}&startDate=${startDate}&endDate=${endDate}`,
+      { headers: this.buildSessionHeaders() }
     );
 
     if (!response.ok) {

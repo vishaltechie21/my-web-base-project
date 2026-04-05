@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { API_BASE_URL } from '../../api';
 
@@ -30,32 +30,43 @@ export default function WebhookIntegrations() {
   // Load webhook configurations
   const loadMetaWebhookConfigs = useCallback(async () => {
     try {
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        setMetaWebhookConfigs([]);
+        return;
+      }
+
       const { data, error } = await supabase
         .from('meta_webhook_config')
         .select('*')
-        .eq('organization_id', user?.id)
+        .eq('organization_id', organizationId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setMetaWebhookConfigs(data || []);
+      setMetaWebhookConfigs((data || []).map(row => ({
+        id: row.id,
+        organization_id: row.organization_id || organizationId,
+        app_id: row.app_id,
+        page_id: row.page_id,
+        page_token: row.page_token,
+        created_at: row.created_at || new Date().toISOString()
+      })));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load webhook configurations');
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, user?.organization_id]);
 
   // Load forms and rules for assignment
   const loadFormsAndRules = useCallback(async () => {
     const orgId = user?.organization_id || user?.id;
     if (!orgId) {
-      console.log('⚠️ No organization ID available');
       return;
     }
 
     try {
       setLoadingForms(true);
-      console.log('🔄 Loading forms for organization:', orgId);
       
       // Build query - for administrators, also load forms with NULL organization_id
       let formsQuery = supabase
@@ -89,16 +100,12 @@ export default function WebhookIntegrations() {
         throw formsRes.error;
       }
       
-      console.log('📋 Forms loaded:', formsRes.data?.length || 0);
-      console.log('📋 Rules from RuleManagementService:', rulesList?.length || 0);
-      console.log('📋 All rules from DB:', rulesCheckRes.data?.length || 0);
       
       // Use rules from direct DB query if RuleManagementService returns empty (rules without agents)
       const allRules = rulesList && rulesList.length > 0 
         ? rulesList 
         : (rulesCheckRes.data || []);
       
-      console.log('📋 Using rules:', allRules?.length || 0);
       
       // Map assignment rules to forms using the assignment_rule column
       interface Rule {
@@ -130,7 +137,6 @@ export default function WebhookIntegrations() {
         id: r.id, 
         rule_name: r.rule_name || r.name || 'Unnamed Rule'
       }));
-      console.log('📋 Mapped rules:', mappedRules);
       setRules(mappedRules);
     } catch (err) {
       console.error('❌ Error loading forms and rules:', err);
@@ -142,17 +148,9 @@ export default function WebhookIntegrations() {
   // Update form assignment rule
   const handleUpdateFormRule = useCallback(async (formId: string, ruleId: string | null) => {
     try {
-      console.log('🔄 handleUpdateFormRule called:', { formId, ruleId, formIdType: typeof formId, formIdLength: formId?.length });
       
       // Validate form exists in current state before making API call
       const formExists = forms.find(f => f.id === formId);
-      console.log('🔍 Form lookup result:', { 
-        formExists: !!formExists, 
-        formId, 
-        totalForms: forms.length,
-        formIds: forms.map(f => f.id),
-        formNames: forms.map(f => f.form_name)
-      });
       
       if (!formExists) {
         console.error('❌ Form not found in current state:', formId);
@@ -160,23 +158,17 @@ export default function WebhookIntegrations() {
         console.error('❌ Current user:', { id: user?.id, role: user?.role, organization_id: user?.organization_id });
         
         // Try to reload forms in case they were updated
-        console.log('🔄 Reloading forms...');
         await loadFormsAndRules();
         
         // Check again after reload
         const formStillNotFound = !forms.find(f => f.id === formId);
         if (formStillNotFound) {
-          console.warn('⚠️ Form still not in loaded list after reload. Proceeding with API call - backend will validate.');
-          console.warn('⚠️ This might happen if the form belongs to a different organization.');
+          // Form not found after reload - may be deleted
         } else {
-          console.log('✅ Form found after reload!');
+          // Form found after reload - continue with update
         }
       } else {
-        console.log('✅ Form found in current state:', { 
-          id: formExists.id, 
-          form_name: formExists.form_name,
-          current_rule_id: formExists.current_rule_id 
-        });
+        // Form already assigned - no need to reload
       }
 
       setUpdatingRule(formId);
@@ -208,17 +200,6 @@ export default function WebhookIntegrations() {
       const url = `${API_BASE_URL}/api/meta-forms/forms/${encodedFormId}/assignment-rule`;
       const requestBody = { rule_id: ruleId };
       
-      console.log('🔄 Updating assignment rule:', {
-        url,
-        formId,
-        encodedFormId,
-        formName: formExists?.form_name,
-        formMetaId: formExists?.form_id,
-        ruleId,
-        requestBody,
-        apiBaseUrl: API_BASE_URL,
-        isValidUUID
-      });
       
       const res = await fetch(url, {
         method: 'POST',
@@ -226,8 +207,6 @@ export default function WebhookIntegrations() {
         body: JSON.stringify(requestBody)
       });
 
-      console.log('📡 Response status:', res.status, res.statusText);
-      console.log('📡 Response headers:', Object.fromEntries(res.headers.entries()));
       
       if (!res.ok) {
         const errorText = await res.text();
@@ -268,8 +247,7 @@ Please check the backend server logs for more details.`;
         throw new Error(errorMessage);
       }
       
-      const responseData = await res.json();
-      console.log('✅ Assignment rule update success:', responseData);
+      // Response successful - response data not used, relying on loadFormsAndRules() for update
       
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();
@@ -292,7 +270,6 @@ Please check the backend server logs for more details.`;
   const handleSyncForms = useCallback(async () => {
     const orgId = user?.organization_id || user?.id;
     if (!orgId || !metaWebhookConfigs.length) {
-      console.log('⚠️ Missing organization ID or configs');
       return;
     }
 
@@ -302,12 +279,6 @@ Please check the backend server logs for more details.`;
       // Use the first config to sync forms
       const config = metaWebhookConfigs[0];
       
-      console.log('🔄 Syncing forms from Meta...', {
-        organization_id: orgId,
-        meta_config_id: config.id,
-        page_id: config.page_id,
-        platform: 'facebook'
-      });
       
       const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/fetch-from-meta`, {
         method: 'POST',
@@ -333,8 +304,7 @@ Please check the backend server logs for more details.`;
         throw new Error(errorData.error || errorData.message || 'Failed to sync forms');
       }
 
-      const data = await res.json();
-      console.log('✅ Sync response:', data);
+      // Response successful - data not used, relying on loadFormsAndRules() delay for refresh
       
       // Reload forms after a short delay to ensure database is updated
       setTimeout(async () => {
@@ -379,21 +349,17 @@ Please check the backend server logs for more details.`;
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-code text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Webhook Integrations</h1>
-              <p className="text-neutral-600 text-lg">
-                Configure webhooks to automatically receive leads from external platforms
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-code text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Webhook Integrations</h1>
         </div>
+        <p className="text-neutral-600 text-lg mb-6">
+          Configure webhooks to automatically receive leads from external platforms
+        </p>
 
         {error && (
           <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
@@ -405,12 +371,12 @@ Please check the backend server logs for more details.`;
         )}
       </div>
 
-      {/* Available Webhook Integrations */}
+      
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Available Webhook Integrations</h2>
         
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Meta Webhook */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -478,7 +444,7 @@ Please check the backend server logs for more details.`;
             )}
           </div>
 
-          {/* Generic Webhook */}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -520,7 +486,7 @@ Please check the backend server logs for more details.`;
             </button>
           </div>
 
-          {/* Zapier Integration */}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -564,7 +530,7 @@ Please check the backend server logs for more details.`;
         </div>
       </div>
 
-      {/* Current Webhook Configurations */}
+      
       {metaWebhookConfigs.length > 0 && (
         <div className="mb-8">
           <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Active Webhook Configurations</h2>
@@ -630,7 +596,7 @@ Please check the backend server logs for more details.`;
         </div>
       )}
 
-      {/* Webhook Setup Guide */}
+      
       {metaWebhookConfigs.length === 0 && (
         <div className="mb-8">
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -683,7 +649,7 @@ Please check the backend server logs for more details.`;
         </div>
       )}
 
-      {/* Form Assignment Rules Section */}
+      
       {showFormRules && metaWebhookConfigs.length > 0 && (
         <div className="mb-8">
           <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Form Assignment Rules</h2>
@@ -776,7 +742,7 @@ Please check the backend server logs for more details.`;
         </div>
       )}
 
-      {/* Webhook Security Information */}
+      
       <div className="mb-8">
         <div className="bg-warning/10 border border-warning/20 rounded-lg p-6">
           <div className="flex items-start">
@@ -813,3 +779,4 @@ Please check the backend server logs for more details.`;
     </div>
   );
 }
+

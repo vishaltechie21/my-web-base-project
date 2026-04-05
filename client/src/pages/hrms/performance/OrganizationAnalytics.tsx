@@ -35,7 +35,7 @@ export default function OrganizationAnalytics() {
 
   const hrData = useMemo(() => {
     const hrMap = new Map<string, { hrId: string; hrName: string; employees: OrganizationKpi[] }>()
-    
+
     data.forEach((kpi) => {
       if (kpi.user_role === 'hr' && kpi.hr_manager_id) {
         const hrId = kpi.hr_manager_id
@@ -57,7 +57,7 @@ export default function OrganizationAnalytics() {
 
   const managerData = useMemo(() => {
     const managerMap = new Map<string, { managerId: string; managerName: string; employees: OrganizationKpi[] }>()
-    
+
     data.forEach((kpi) => {
       if (kpi.user_role === 'agent' && kpi.reporting_manager_id) {
         const managerId = kpi.reporting_manager_id
@@ -113,14 +113,14 @@ export default function OrganizationAnalytics() {
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
       <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-chart-bar text-white text-xl" />
+        <div>
+          <div className="flex items-center mb-2">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-chart-bar text-white text-xl" />
+            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">Organization Performance Analytics</h1>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Organization Performance Analytics</h1>
-            <p className="text-neutral-600 text-lg">Company-wide KPI performance comparison</p>
-          </div>
+          <p className="text-neutral-600 text-lg">Company-wide KPI performance comparison</p>
         </div>
 
         <select
@@ -252,13 +252,12 @@ export default function OrganizationAnalytics() {
                             </span>
                             <div className="w-24 bg-neutral-200 rounded-full h-2">
                               <div
-                                className={`h-2 rounded-full ${
-                                  kpi.performance_score >= 80
-                                    ? 'bg-success'
-                                    : kpi.performance_score >= 60
+                                className={`h-2 rounded-full ${kpi.performance_score >= 80
+                                  ? 'bg-success'
+                                  : kpi.performance_score >= 60
                                     ? 'bg-warning'
                                     : 'bg-error'
-                                }`}
+                                  }`}
                                 style={{ width: `${kpi.performance_score}%` }}
                               />
                             </div>

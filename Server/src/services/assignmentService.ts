@@ -26,18 +26,11 @@ export class AssignmentService {
   ): Promise<string | null> {
 
     try {
-      console.log('🔄 AssignmentService.assignLeadToRule called:', {
-        leadId: (lead?.id as string) || (lead?.ad_lead_id as string),
-        organizationId,
-        ruleId,
-        algorithm
-      });
 
       // Get assignment method from rule if not provided
       let assignmentMethod: AssignmentMethod = 'round_robin';
 
       if (ruleId && !algorithm) {
-        console.log('📋 Fetching rule details for:', ruleId);
         const { data: ruleData, error: ruleError } = await supabase
           .from('assignment_rules')
           .select('assignment_method, rule_name')
@@ -48,26 +41,15 @@ export class AssignmentService {
           console.error('❌ Error getting rule assignment method:', ruleError);
         } else if (ruleData?.assignment_method) {
           assignmentMethod = ruleData.assignment_method as AssignmentMethod;
-          console.log('✅ Rule found:', {
-            ruleId,
-            ruleName: ruleData.rule_name,
-            assignmentMethod
-          });
         }
       } else if (algorithm) {
         assignmentMethod = algorithm;
       }
 
       // Get available agents
-      console.log('👥 Fetching agents for rule:', ruleId || 'organization-wide');
       const agents = ruleId
         ? await this.getRuleAgents(ruleId)
         : await this.getOrganizationAgents(organizationId);
-
-      console.log('👥 Agents found:', {
-        count: agents?.length || 0,
-        agentIds: agents?.map(a => a.agent_id) || []
-      });
 
       if (!agents || agents.length === 0) {
         console.warn('⚠️ No agents available for assignment. Rule may have no agents configured.');
@@ -75,7 +57,6 @@ export class AssignmentService {
       }
 
       // Route to appropriate assignment algorithm
-      console.log('🎲 Using assignment method:', assignmentMethod);
       let assignedAgentId: string | null = null;
 
       switch (assignmentMethod) {
@@ -95,13 +76,6 @@ export class AssignmentService {
           console.warn(`⚠️ Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
           assignedAgentId = await this.assignRoundRobin(agents, ruleId);
       }
-
-      console.log('✅ Assignment complete:', {
-        ruleId,
-        assignmentMethod,
-        assignedAgentId,
-        success: !!assignedAgentId
-      });
 
       return assignedAgentId;
     } catch (error) {
@@ -198,7 +172,6 @@ export class AssignmentService {
         console.warn('⚠️ Assignment order update failed, but assignment will continue');
       }
 
-      console.log(`🔄 Round Robin: Assigned to ${selectedAgent.name} (Order: ${newOrder})`);
       return selectedAgent.agent_id;
     } catch (error) {
       console.error('Error in assignRoundRobin:', error);
@@ -209,10 +182,8 @@ export class AssignmentService {
   // Load-Based Assignment (IMPLEMENTED)
   private static async assignLoadBased(agents: Agent[], ruleId?: string | null): Promise<string | null> {
     try {
-      console.log('⚖️ Load-Based Assignment: Calculating agent loads...');
 
       if (!agents || agents.length === 0) {
-        console.log('No agents available for load-based assignment');
         return null;
       }
 
@@ -253,7 +224,6 @@ export class AssignmentService {
         return null;
       }
 
-      console.log(`⚖️ Load-Based: Assigned to ${leastLoadedAgent.name} (${leastLoadedAgent.leadCount} open leads)`);
       return leastLoadedAgent.agent_id;
     } catch (error) {
       console.error('Error in assignLoadBased:', error);
@@ -271,7 +241,7 @@ export class AssignmentService {
   }
 
   private static escapeRegExp(value: string): string {
-    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return value.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
   }
 
   private static wordBoundaryMatch(value: string, text: string): boolean {
@@ -353,12 +323,8 @@ export class AssignmentService {
         return await this.assignRoundRobin(agents, ruleId);
       }
 
-      console.log('📍 Location-Based Assignment: Checking lead location...');
-
       const leadParts = await this.resolveLeadLocationParts(lead);
       const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
-
-      console.log('📍 Lead Location:', leadLocationLabel || 'Unknown');
 
       if (!leadParts.city && !leadParts.street && !leadParts.state) {
         console.warn('⚠️ Lead has no location/city. Fallback to Round Robin.');
@@ -369,8 +335,6 @@ export class AssignmentService {
         const agentParts = this.buildAgentLocationParts(agent);
         return this.locationMatches(leadParts, agentParts);
       });
-
-      console.log(`📍 Found ${matchingAgents.length} agents matching location "${leadLocationLabel}"`);
 
       if (matchingAgents.length === 0) {
         console.warn(`⚠️ No agents found for location "${leadLocationLabel}". Skipping assignment.`);
@@ -407,7 +371,6 @@ export class AssignmentService {
         return null;
       }
 
-      console.log(`🔄 Location-Based: Assigned to ${selectedAgent.name} (Order: ${newOrder})`);
       return selectedAgent.agent_id;
 
     } catch (error) {
@@ -419,9 +382,6 @@ export class AssignmentService {
   // Performance-Based Assignment (PLACEHOLDER - TO BE IMPLEMENTED)
   private static async assignPerformanceBased(agents: Agent[], ruleId?: string | null): Promise<string | null> {
     try {
-      console.log('⭐ Performance-Based Assignment: Not yet implemented');
-      console.log('📋 Required configuration: agent conversion rates, response times');
-      console.log('🔧 Fallback to Round Robin');
 
       // TODO: Implement performance-based assignment
       // - Calculate agent conversion rates (converted_leads / total_leads)
@@ -468,7 +428,6 @@ export class AssignmentService {
 
   // Get agents for a specific rule
   private static async getRuleAgents(ruleId: string): Promise<Agent[]> {
-    console.log('🔍 getRuleAgents called for ruleId:', ruleId);
     try {
       const { data, error } = await supabase
         .from('assignment_rule_agents')
@@ -522,12 +481,6 @@ export class AssignmentService {
           };
         }) || [];
 
-      console.log('✅ getRuleAgents result:', {
-        ruleId,
-        agentCount: agents.length,
-        agents: agents.map(a => ({ id: a.agent_id, name: a.name, order: a.assignment_order }))
-      });
-
       if (agents.length === 0) {
         console.warn('⚠️ No active agents found for rule:', ruleId);
       }
@@ -541,7 +494,6 @@ export class AssignmentService {
 
   // Get all agents for an organization (fallback)
   private static async getOrganizationAgents(organizationId: string): Promise<Agent[]> {
-    console.log('🔍 getOrganizationAgents called for organizationId:', organizationId);
     try {
       const { data, error } = await supabase
         .from('users')
@@ -565,12 +517,6 @@ export class AssignmentService {
           city: (agent.city as string | null) ?? null,
           state: (agent.state as string | null) ?? null
         })) || [];
-
-      console.log('✅ getOrganizationAgents result:', {
-        organizationId,
-        agentCount: agents.length,
-        agents: agents.map(a => ({ id: a.agent_id, name: a.name }))
-      });
 
       return agents;
     } catch (error) {

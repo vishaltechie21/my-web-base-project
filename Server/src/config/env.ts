@@ -13,7 +13,12 @@ const __dirname = dirname(__filename);
 const isProduction = process.env.NODE_ENV === 'production';
 const envFile = isProduction ? '.env.production' : '.env';
 
+  
 // Try Server/.env first, then repo root (Docker / single-file setups)
+  
+// Try multiple possible paths for .env file
+// We want to reach the project root or the monorepo root
+ 
 const possiblePaths = [
     resolve(__dirname, `../../${envFile}`), // Server/ (dev: src/config)
     resolve(__dirname, `../../../${envFile}`), // Server/ (dist) or repo (dev)
@@ -37,9 +42,12 @@ let envPath: string | null = null;
 for (const path of possiblePaths) {
     if (existsSync(path)) {
         envPath = path;
+  
                 if (VERBOSE_SERVER_LOGS) {
                     console.log(`✅ Found environment file at: ${envPath}`);
                 }
+  
+ 
         break;
     }
 }
@@ -47,10 +55,14 @@ for (const path of possiblePaths) {
 if (envPath) {
         dotenv.config({ path: envPath, quiet: true });
 } else {
+  
         if (VERBOSE_SERVER_LOGS) {
             console.log(`⚠️ No ${envFile} file found, using process.env`);
         }
         dotenv.config({ quiet: true });
+  
+    dotenv.config();
+ 
 }
 
 export const ENV_LOADED = true;

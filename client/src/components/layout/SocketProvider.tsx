@@ -28,8 +28,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
         setIsConnected(false);
       });
 
-      socketInstance.on('connect_error', (error: Error) => {
-        console.error('❌ Socket.IO connection error:', error);
+      socketInstance.on('connect_error', () => {
         setIsConnected(false);
       });
 
@@ -52,7 +51,6 @@ export function SocketProvider({ children }: SocketProviderProps) {
                 timestamp: data.timestamp
               }
             }));
-            console.log(`Quotation expired for lead ${data.leadId}, units released: ${data.releasedUnits.join(', ')}`);
           }
         }
       });
@@ -69,11 +67,9 @@ export function SocketProvider({ children }: SocketProviderProps) {
         hangupCause?: string;
         timestamp: string;
       }) => {
-        console.log('📞 [Socket] Received call-completed event:', data);
 
         // Only process if it's for the current user
         if (profile && data.agentId === profile.id) {
-          console.log('✅ [Socket] Call-completed event is for current agent, dispatching custom event');
 
           // Dispatch custom event for lead profile page to listen
           window.dispatchEvent(new CustomEvent('callCompleted', {
@@ -89,7 +85,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
             }
           }));
         } else {
-          console.log('ℹ️ [Socket] Call-completed event is not for current agent, ignoring');
+          // Silent ignore if socket data is invalid
         }
       });
       // Listen for call status update events (ringing, answered, etc.)
@@ -102,7 +98,6 @@ export function SocketProvider({ children }: SocketProviderProps) {
         callDuration: number;
         timestamp: string;
       }) => {
-        console.log('📞 [Socket] Received call-status-update event:', data);
 
         // Only process if it's for the current user
         if (profile && data.agentId === profile.id) {
@@ -120,7 +115,6 @@ export function SocketProvider({ children }: SocketProviderProps) {
         senderId: string;
         timestamp: string;
       }) => {
-        console.log('🏗️ [Socket] Received inventory-updated event:', data);
 
         // Dispatch custom event for inventory-related pages to listen and refresh
         window.dispatchEvent(new CustomEvent('inventoryUpdated', {

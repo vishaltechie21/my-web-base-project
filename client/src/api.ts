@@ -33,3 +33,25 @@ export const API_BASE_URL = resolveApiBaseUrl();
 // ✅ CallerDesk external API base URL
 export const CALLERDESK_API_BASE_URL = 'https://app.callerdesk.io/api';
 
+/**
+ * Get headers with authorization token
+ */
+export function getAuthHeaders() {
+  const savedSession = localStorage.getItem('user_session');
+  let token = null;
+  
+  if (savedSession) {
+    try {
+      const parsed = JSON.parse(savedSession);
+      token = parsed.token;
+    } catch (e) {
+      console.error('Error parsing session for headers', e);
+    }
+  }
+
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+  };
+}
+

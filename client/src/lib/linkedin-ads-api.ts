@@ -91,14 +91,13 @@ class LinkedInAdsAPI {
   /**
    * Exchange authorization code for tokens
    */
-  async exchangeCodeForTokens(code: string): Promise<{
+  async exchangeCodeForTokens(_code: string): Promise<{
     access_token: string;
     token_type: string;
     expires_in: number;
   }> {
     // Mock implementation for testing - LinkedIn token endpoint has CORS restrictions
     // In production, this should be handled by a backend server
-    console.log('Mock: Exchanging code for tokens', { code: code.substring(0, 10) + '...' });
 
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 1000));
@@ -114,9 +113,8 @@ class LinkedInAdsAPI {
   /**
    * Get LinkedIn Ads accounts for the authenticated user
    */
-  async getAccounts(accessToken: string): Promise<LinkedInAdsAccount[]> {
+  async getAccounts(_accessToken: string): Promise<LinkedInAdsAccount[]> {
     // Mock implementation for testing - LinkedIn API requires proper authentication
-    console.log('Mock: Fetching LinkedIn ad accounts', { accessToken: accessToken.substring(0, 10) + '...' });
 
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 500));

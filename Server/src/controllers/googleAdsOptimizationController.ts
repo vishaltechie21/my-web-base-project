@@ -43,7 +43,6 @@ export class GoogleAdsOptimizationController {
 
                 // Refresh if expired or expires in less than 5 minutes
                 if (!expiresAt || now.getTime() + 5 * 60 * 1000 >= expiresAt.getTime()) {
-                    console.log('🔄 Backend: Token expiring soon, refreshing...');
                     try {
                         const tokenData = await GoogleAdsAPI.refreshAccessToken(refreshToken);
                         accessToken = tokenData.access_token;
@@ -57,7 +56,6 @@ export class GoogleAdsOptimizationController {
                             })
                             .eq('id', adAccountId);
 
-                        console.log('✅ Backend: Token refreshed and updated for optimization request');
                     } catch (e) {
                         console.warn('⚠️ Backend: Token refresh failed, attempting request with existing token:', e);
                     }

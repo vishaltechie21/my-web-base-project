@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { API_BASE_URL } from '../../api'
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
-import { supabase } from '../../../../supabase/lib/supabase'
-import type { Database } from '../../../../supabase/types/database.types'
+import type { Database } from '../../../supabase/types/database.types'
+import { checkDuplicatePhonesApi, importAssignRuleApi } from '../../services/leadsServerApi'
 import LeadsPreviewTable from '../../components/LeadsPreviewTable'
 import { sendBulkImportNotification } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
@@ -17,8 +18,6 @@ import {
 } from '../../utils/sampleFileFormats'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { countCharacters } from '../lead_profile/leadProfileFormatting'
-
-const VALID_AGENT_STATUSES = new Set(['active', 'available', 'pending'])
 
 // Duplicate lead types
 type DuplicateLeadInfo = {
@@ -50,67 +49,25 @@ async function checkDuplicateLeadsBulk(
     return new Map()
   }
 
-  const phoneMap = new Map<string, DuplicateLeadInfo>()
-
-  // Extract all non-empty phones
   const phones = leads
     .map(l => l.phone)
     .filter(p => p) as string[]
 
   if (phones.length === 0) {
-    return phoneMap
+    return new Map()
   }
 
-  // Process in chunks of 50 to avoid URL length limits
-  const CHUNK_SIZE = 50
-  for (let i = 0; i < phones.length; i += CHUNK_SIZE) {
-    const chunk = phones.slice(i, i + CHUNK_SIZE)
-
-    // Check strict matches
-    const { data: strictMatches, error } = await supabase
-      .from('leads')
-      .select(`
-        id,
-        full_name,
-        phone,
-        email,
-        assigned_user:users!leads_assigned_to_fkey(name, email)
-      `)
-      .eq('organization_id', organizationId)
-      .in('phone', chunk)
-
-    if (error) {
-      console.error('Error checking duplicates:', error)
-      continue
-    }
-
-    if (strictMatches && strictMatches.length > 0) {
-      strictMatches.forEach(lead => {
-        if (lead.phone) {
-          let assignedUser = null
-          if (lead.assigned_user) {
-            const user = Array.isArray(lead.assigned_user) ? lead.assigned_user[0] : lead.assigned_user
-            if (user) {
-              assignedUser = {
-                name: user.name,
-                email: user.email
-              }
-            }
-          }
-
-          phoneMap.set(lead.phone, {
-            id: lead.id,
-            full_name: lead.full_name,
-            phone: lead.phone,
-            email: lead.email,
-            assigned_user: assignedUser
-          })
-        }
-      })
-    }
+  try {
+    const phoneMap = await checkDuplicatePhonesApi(organizationId, phones)
+    const out = new Map<string, DuplicateLeadInfo>()
+    phoneMap.forEach((value, key) => {
+      out.set(key, value as DuplicateLeadInfo)
+    })
+    return out
+  } catch (e) {
+    console.error('Error checking duplicates:', e)
+    return new Map()
   }
-
-  return phoneMap
 }
 
 type LeadsInsert = Database['public']['Tables']['leads']['Insert']
@@ -670,11 +627,6 @@ export default function ImportLeads() {
 
   const assignLeadsToRule = async (leadIds: string[], ruleId: string) => {
     if (!profile || !ruleId || leadIds.length === 0) {
-      console.warn('⚠️ assignLeadsToRule: Missing required parameters', {
-        hasProfile: !!profile,
-        ruleId,
-        leadCount: leadIds.length
-      })
       return { assignedCount: 0, assignedLeadIds: new Set<string>() }
     }
 
@@ -684,265 +636,9 @@ export default function ImportLeads() {
       return { assignedCount: 0, assignedLeadIds: new Set<string>() }
     }
 
-    console.log('🚀 Starting bulk assignment:', {
-      leadCount: leadIds.length,
-      ruleId,
-      organizationId
-    })
-
     try {
-      // 1. Fetch Rule & Logic
-      const { data: ruleData, error: ruleError } = await supabase
-        .from('assignment_rules')
-        .select('rule_name, assignment_method, is_active')
-        .eq('id', ruleId)
-        .single()
-
-      if (ruleError || !ruleData) {
-        console.error('❌ Rule not found or error:', ruleError)
-        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
-      }
-
-      if (ruleData.is_active === false) {
-        console.error('❌ Rule is inactive:', ruleId)
-        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
-      }
-
-      // 2. Fetch Agents (bulk)
-      const { data: ruleAgents, error: agentsError } = await supabase
-        .from('assignment_rule_agents')
-        .select(`
-          agent_id,
-          assignment_order,
-          users!assignment_rule_agents_agent_id_fkey(id, name, email, role, status, address, city, state)
-        `)
-        .eq('rule_id', ruleId)
-        .eq('is_active', true)
-
-      if (agentsError || !ruleAgents || ruleAgents.length === 0) {
-        console.error('❌ Error fetching rule agents or no agents found:', agentsError || 'No agents')
-        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
-      }
-
-      const validAgents = ruleAgents.filter(item => {
-        const user = Array.isArray(item.users) ? item.users[0] : item.users
-        if (!user) return false
-        const normalizedRole = (user.role || '').toLowerCase()
-        const normalizedStatus = (user.status || 'active').toLowerCase()
-        const isValidRole = normalizedRole === 'agent' || normalizedRole === 'independent_agent' || normalizedRole === 'channel_partner'
-        return isValidRole && VALID_AGENT_STATUSES.has(normalizedStatus)
-      }).map(item => ({
-        agent_id: item.agent_id,
-        assignment_order: item.assignment_order || 0,
-        user: Array.isArray(item.users) ? item.users[0] : item.users
-      }))
-
-      if (validAgents.length === 0) {
-        console.error('❌ No valid active agents found in rule')
-        return { assignedCount: 0, assignedLeadIds: new Set<string>() }
-      }
-
-      validAgents.sort((a, b) => a.assignment_order - b.assignment_order)
-      console.log(`✅ Found ${validAgents.length} valid agents for assignment`)
-
-      const normalizeLocation = (value?: string | null) =>
-        (value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
-
-      const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const wordBoundaryMatch = (value: string, text: string) =>
-        value && text ? new RegExp(`\\b${escapeRegExp(value)}\\b`, 'i').test(text) : false
-
-      const buildLeadParts = (lead: Record<string, unknown>) => ({
-        city: normalizeLocation(lead.city as string),
-        state: normalizeLocation(lead.state as string),
-        street: normalizeLocation(lead.street as string)
-      })
-
-      const buildAgentParts = (agent: { user: { address?: string | null; city?: string | null; state?: string | null } }) => ({
-        city: normalizeLocation(agent.user.city || ''),
-        state: normalizeLocation(agent.user.state || ''),
-        address: normalizeLocation(agent.user.address || '')
-      })
-
-      const locationMatches = (
-        leadParts: { city: string; state: string; street: string },
-        agentParts: { city: string; state: string; address: string }
-      ) => {
-        if (leadParts.city && agentParts.city) {
-          if (leadParts.city === agentParts.city) return true
-          return wordBoundaryMatch(leadParts.city, agentParts.city) || wordBoundaryMatch(agentParts.city, leadParts.city)
-        }
-        if (leadParts.city && !agentParts.city && agentParts.address) {
-          return wordBoundaryMatch(leadParts.city, agentParts.address)
-        }
-        if (!leadParts.city && leadParts.state && agentParts.state) {
-          return leadParts.state === agentParts.state
-        }
-        if (!leadParts.city && !leadParts.state && leadParts.street && agentParts.address) {
-          return wordBoundaryMatch(leadParts.street, agentParts.address)
-        }
-        return false
-      }
-
-      // 3. Pre-calculate assignments
-      let maxOrder = 0
-      validAgents.forEach(agent => {
-        if (agent.assignment_order > maxOrder) maxOrder = agent.assignment_order
-      })
-
-      const { data: maxOrderData } = await supabase
-        .from('assignment_rule_agents')
-        .select('assignment_order')
-        .eq('rule_id', ruleId)
-        .order('assignment_order', { ascending: false })
-        .limit(1)
-
-      if (maxOrderData && maxOrderData.length > 0 && maxOrderData[0].assignment_order > maxOrder) {
-        maxOrder = maxOrderData[0].assignment_order
-      }
-
-      const maxOrderAgentIndex = validAgents.findIndex(a => a.assignment_order === maxOrder)
-      let nextAgentIndex = (maxOrderAgentIndex + 1) % validAgents.length
-      const isLocationBased = ruleData.assignment_method === 'location_based'
-      const locationRoundRobinMap = new Map<string, number>()
-
-      const timelineEvents = []
-      const notificationsMap = new Map<string, {
-        agentId: string,
-        agentName: string,
-        count: number
-      }>()
-
-      const CHUNK_SIZE = 50
-      let processedCount = 0
-      const assignedLeadIds = new Set<string>()
-
-      for (let i = 0; i < leadIds.length; i += CHUNK_SIZE) {
-        const chunkIds = leadIds.slice(i, i + CHUNK_SIZE)
-
-        const { data: leadsChunk } = await supabase
-          .from('leads')
-          .select('id, first_name, last_name, full_name, company, lead_source, phone, email, city, state, street')
-          .in('id', chunkIds)
-
-        if (!leadsChunk || leadsChunk.length === 0) continue
-
-        const updatesForChunk = []
-
-        for (const lead of leadsChunk) {
-          let agent = validAgents[nextAgentIndex]
-          if (isLocationBased) {
-            const leadParts = buildLeadParts(lead as Record<string, unknown>)
-            const locationKey = leadParts.city || leadParts.state || leadParts.street
-            if (!locationKey) {
-              continue
-            }
-            const matchingAgents = validAgents.filter(item => locationMatches(leadParts, buildAgentParts(item)))
-            if (matchingAgents.length === 0) {
-              continue
-            }
-            const sortedMatching = [...matchingAgents].sort((a, b) => {
-              if (a.assignment_order !== b.assignment_order) return a.assignment_order - b.assignment_order
-              return a.agent_id.localeCompare(b.agent_id)
-            })
-            const currentIndex = locationRoundRobinMap.get(locationKey) ?? 0
-            agent = sortedMatching[currentIndex % sortedMatching.length]
-            locationRoundRobinMap.set(locationKey, (currentIndex + 1) % sortedMatching.length)
-          } else {
-            nextAgentIndex = (nextAgentIndex + 1) % validAgents.length
-          }
-
-          if (!agent) continue
-
-          updatesForChunk.push(
-            supabase
-              .from('leads')
-              .update({ assigned_to: agent.agent_id })
-              .eq('id', lead.id)
-          )
-
-          const leadName = lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`.trim() || 'Unknown Lead'
-          timelineEvents.push({
-            lead_id: lead.id,
-            organization_id: organizationId,
-            event_type: 'assignment',
-            event_subtype: 'lead_assigned',
-            title: 'Lead Created & Assigned',
-            description: `Lead "${leadName}" was imported and assigned to ${agent.user.name} via rule "${ruleData.rule_name}"`,
-            metadata: {
-              assigned_to: agent.agent_id,
-              assigned_to_name: agent.user.name,
-              assigned_by: profile.id,
-              assigned_by_name: profile.name,
-              assignment_rule_id: ruleId,
-              assignment_rule_name: ruleData.rule_name,
-              imported: true
-            }
-          })
-
-          const notif = notificationsMap.get(agent.agent_id) || {
-            agentId: agent.agent_id,
-            agentName: agent.user.name,
-            count: 0
-          }
-          notif.count++
-          notificationsMap.set(agent.agent_id, notif)
-
-          assignedLeadIds.add(lead.id)
-        }
-
-        await Promise.all(updatesForChunk)
-        processedCount += leadsChunk.length
-      }
-
-      if (timelineEvents.length > 0) {
-        const TIMELINE_CHUNK_SIZE = 100
-        for (let i = 0; i < timelineEvents.length; i += TIMELINE_CHUNK_SIZE) {
-          await supabase
-            .from('timeline_events')
-            .insert(timelineEvents.slice(i, i + TIMELINE_CHUNK_SIZE))
-        }
-      }
-
-      // Update Last Assigned Agent's order
-      const lastUsedIndex = (nextAgentIndex - 1 + validAgents.length) % validAgents.length
-      const lastUsedAgent = validAgents[lastUsedIndex]
-      const newMaxOrder = maxOrder >= 2100000000 ? 1 : maxOrder + 1
-
-      await supabase
-        .from('assignment_rule_agents')
-        .update({ assignment_order: newMaxOrder })
-        .eq('rule_id', ruleId)
-        .eq('agent_id', lastUsedAgent.agent_id)
-
-      // Send ONE notification per agent
-      console.log(`📧 Sending bulk summary notifications to ${notificationsMap.size} agents...`)
-
-      const notificationPromises = Array.from(notificationsMap.values()).map(data => {
-        return supabase.from('notifications').insert({
-          user_id: data.agentId,
-          organization_id: organizationId,
-          title: 'New Leads Assigned',
-          body: `You have been assigned ${data.count} new leads via bulk import.`,
-          type: 'lead_assigned',
-          action_type: 'bulk_assignment',
-          metadata: {
-            count: data.count,
-            assigned_by: profile.name,
-            assignment_timestamp: new Date().toISOString()
-          }
-        })
-      })
-
-      await Promise.allSettled(notificationPromises)
-
-      console.log('✅ Bulk assignment completed', {
-        processed: processedCount,
-        assigned: assignedLeadIds.size
-      })
-
-      return { assignedCount: assignedLeadIds.size, assignedLeadIds }
-
+      const { assignedCount, assignedLeadIds } = await importAssignRuleApi(organizationId, leadIds, ruleId)
+      return { assignedCount, assignedLeadIds: new Set(assignedLeadIds) }
     } catch (error) {
       console.error('❌ Error in bulk assignment:', error)
       return { assignedCount: 0, assignedLeadIds: new Set<string>() }
@@ -1050,7 +746,7 @@ export default function ImportLeads() {
             }
           })
 
-          
+
           const { assignedCount } = await assignLeadsToRule(leadIds, selectedRule)
 
           if (assignedCount === 0) {
@@ -1373,7 +1069,6 @@ export default function ImportLeads() {
     navigate(getRoleBasedRoute('/leads/import/create-sample', profile?.role))
   }
 
-
   const parseSelectedFile = async () => {
     if (!selectedFile) return []
     const buffer = await selectedFile.arrayBuffer()
@@ -1636,17 +1331,41 @@ export default function ImportLeads() {
         return { ...lead, id: uniqueId }
       })
 
-      // Insert all leads - use insert to create new records
-      const { data: insertData, error } = await supabase
-        .from('leads')
-        .insert(leadsToInsert)
-        .select()
+      const authData = localStorage.getItem('supabase.auth.token');
+      let token = '';
+      if (authData) {
+        const parsed = JSON.parse(authData);
+        token = parsed.currentSession?.access_token || '';
+      }
+
+      let insertData: Database['public']['Tables']['leads']['Row'][] | undefined;
+      let error = null;
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/leads/import`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ leads: leadsToInsert, organization_id: organizationId })
+        });
+
+        const result = await response.json();
+        if (response.ok && result.success) {
+          insertData = result.leads;
+        } else {
+          error = new Error(result.error || 'Import failed via API');
+        }
+      } catch (e) {
+        error = e as Error;
+      }
 
       if (error) {
         setIsImporting(false)
         Swal.close()
         console.error('Import error:', error)
-        showErrorPopup(`Database error: ${error.message}. Please check your data and try again.`)
+        showErrorPopup(`API error: ${error.message}. Please check your data and try again.`)
         return
       }
 
@@ -1660,7 +1379,7 @@ export default function ImportLeads() {
 
       // Check if all leads were imported
       if (insertData.length < leadsToImport.length) {
-        console.warn(`Only ${insertData.length} out of ${leadsToImport.length} leads were imported`)
+        // Some leads were not imported due to errors
       }
 
       if (insertData && insertData.length > 0) {
@@ -1668,7 +1387,7 @@ export default function ImportLeads() {
         setDuplicateErrors(new Map())
         setValidationErrors(new Map())
 
-        const leadIds = insertData?.map(lead => lead.id) || []
+        const leadIds = insertData?.map((lead) => lead.id) || []
 
         // Create timeline events for ALL imported leads immediately after import
         // This ensures timeline is created even if assignment is skipped or fails
@@ -1722,22 +1441,20 @@ export default function ImportLeads() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+
       <div className="mb-8">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between mb-2">
           <div className="flex items-center">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fas fa-upload text-white text-xl"></i>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Import Leads</h1>
-              <p className="text-neutral-600 text-lg">Import leads from Excel, CSV, or VCF files</p>
-            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">Import Leads</h1>
           </div>
         </div>
+        <p className="text-neutral-600 text-lg">Import leads from Excel, CSV, or VCF files</p>
       </div>
 
-      {/* Main Content */}
+
       <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-lg">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 bg-success/10 rounded-lg flex items-center justify-center">
@@ -1746,7 +1463,7 @@ export default function ImportLeads() {
           <h2 className="text-2xl font-semibold text-neutral-800">From File</h2>
         </div>
 
-        {/* Drag and Drop Area */}
+
         <div
           className="border-2 border-dashed border-neutral-300 rounded-lg p-6 text-center mb-4 hover:border-neutral-400 transition-colors cursor-pointer"
           onDrop={handleDrop}
@@ -1767,7 +1484,7 @@ export default function ImportLeads() {
           />
         </div>
 
-        {/* Selected File Display */}
+
         {selectedFile && (
           <div className="mb-6 p-4 bg-success/10 border border-success/20 rounded-lg">
             <div className="flex items-center gap-3">
@@ -1782,7 +1499,7 @@ export default function ImportLeads() {
           </div>
         )}
 
-        {/* Error Message Display */}
+
         {message && (
           <div className="mb-6 p-4 bg-error/10 border border-error/20 rounded-lg">
             <div className="flex items-center gap-3">
@@ -1804,7 +1521,7 @@ export default function ImportLeads() {
           />
         )}
 
-        {/* Create Custom Sample File Format */}
+
         <div className="mb-6">
           <button
             onClick={handleCreateCustomSample}
@@ -1815,7 +1532,7 @@ export default function ImportLeads() {
           </button>
         </div>
 
-        {/* Custom Sample Files */}
+
         {customFormats.length > 0 && (
           <div className="mb-6">
             <h3 className="text-lg font-medium text-neutral-800 mb-4">Your Custom Sample Files</h3>
@@ -1853,7 +1570,7 @@ export default function ImportLeads() {
           </div>
         )}
 
-        {/* Import Instructions */}
+
         <div className="mb-6 p-4 bg-info/10 border border-info/20 rounded-lg">
           <div className="flex items-start gap-3">
             <i className="fas fa-info-circle text-info text-lg mt-0.5"></i>
@@ -1866,7 +1583,7 @@ export default function ImportLeads() {
           </div>
         </div>
 
-        {/* Action Buttons */}
+
         <div className="flex justify-end gap-4 pt-6 border-t border-neutral-200">
           <button
             className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors font-medium"

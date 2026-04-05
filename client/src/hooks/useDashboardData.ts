@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useProfile } from '../hooks/useProfile'
-import { DashboardService, type DashboardData } from '../services/dashboardService'
+import { DashboardService, type CrmDashboardApiPayload } from '../services/dashboardService'
 
 export function useDashboardData() {
   const { data: user, loading: profileLoading } = useProfile()
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null)
+  const [dashboardData, setDashboardData] = useState<CrmDashboardApiPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -23,7 +23,7 @@ export function useDashboardData() {
         setError(null)
 
         const service = new DashboardService(user)
-        const data = await service.getDashboardData()
+        const data = await service.getCrmDashboardFull()
 
         if (mounted) {
           setDashboardData(data)

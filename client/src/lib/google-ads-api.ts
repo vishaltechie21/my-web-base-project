@@ -157,13 +157,9 @@ class GoogleAdsAPI {
     // Get detailed account information for each customer
     const accounts: GoogleAdsAccount[] = [];
     for (const customerId of customerIds) {
-      try {
-        const account = await this.getAccountDetails(accessToken, customerId);
-        if (account) {
-          accounts.push(account);
-        }
-      } catch (error) {
-        console.warn(`Failed to fetch details for customer ${customerId}:`, error);
+      const account = await this.getAccountDetails(accessToken, customerId);
+      if (account) {
+        accounts.push(account);
       }
     }
 
@@ -280,12 +276,7 @@ class GoogleAdsAPI {
       const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
       const defaultEndDate = endDate || new Date().toISOString().split('T')[0];
 
-      console.log('🔍 Fetching REAL data from Google Ads account...');
-      console.log('📊 Customer ID:', customerId);
-      console.log('📅 Date range:', defaultStartDate, 'to', defaultEndDate);
-
       // 1. Get Account Information
-      console.log('\n1️⃣ Fetching Account Information...');
       const accountQuery = `
         SELECT 
           customer.id,
@@ -311,14 +302,10 @@ class GoogleAdsAPI {
       });
 
       if (accountResponse.ok) {
-        const accountData = await accountResponse.json();
-        console.log('✅ Account Data:', JSON.stringify(accountData, null, 2));
-      } else {
-        console.log('❌ Failed to fetch account data:', accountResponse.status);
+        // Account data fetched, but not used in current implementation
       }
 
       // 2. Get Campaign Information
-      console.log('\n2️⃣ Fetching Campaign Information...');
       const campaignQuery = `
         SELECT 
           campaign.id,
@@ -349,14 +336,11 @@ class GoogleAdsAPI {
       });
 
       if (campaignResponse.ok) {
-        const campaignData = await campaignResponse.json();
-        console.log('✅ Campaign Data:', JSON.stringify(campaignData, null, 2));
-      } else {
-        console.log('❌ Failed to fetch campaign data:', campaignResponse.status);
+        // Campaign data fetched, but not used in current implementation
+        // await campaignResponse.json();
       }
 
       // 3. Get Ad Group Information
-      console.log('\n3️⃣ Fetching Ad Group Information...');
       const adGroupQuery = `
         SELECT 
           ad_group.id,
@@ -383,14 +367,12 @@ class GoogleAdsAPI {
       });
 
       if (adGroupResponse.ok) {
-        const adGroupData = await adGroupResponse.json();
-        console.log('✅ Ad Group Data:', JSON.stringify(adGroupData, null, 2));
+        // Ad group data fetched, but not used in current implementation
+        // await adGroupResponse.json();
       } else {
-        console.log('❌ Failed to fetch ad group data:', adGroupResponse.status);
+        // Failed to fetch ad group data
       }
-
       // 4. Get Keywords Information
-      console.log('\n4️⃣ Fetching Keywords Information...');
       const keywordQuery = `
         SELECT 
           ad_group_criterion.keyword.text,
@@ -419,14 +401,10 @@ class GoogleAdsAPI {
       });
 
       if (keywordResponse.ok) {
-        const keywordData = await keywordResponse.json();
-        console.log('✅ Keywords Data:', JSON.stringify(keywordData, null, 2));
-      } else {
-        console.log('❌ Failed to fetch keywords data:', keywordResponse.status);
+        // Keyword data fetched, but not used in current implementation
       }
 
       // 5. Get Conversion Actions
-      console.log('\n5️⃣ Fetching Conversion Actions...');
       const conversionQuery = `
         SELECT 
           conversion_action.id,
@@ -453,14 +431,10 @@ class GoogleAdsAPI {
       });
 
       if (conversionResponse.ok) {
-        const conversionData = await conversionResponse.json();
-        console.log('✅ Conversion Actions Data:', JSON.stringify(conversionData, null, 2));
-      } else {
-        console.log('❌ Failed to fetch conversion actions:', conversionResponse.status);
+        // Conversion data fetched, but not used in current implementation
       }
 
       // 6. Get Performance Data (if available)
-      console.log('\n6️⃣ Fetching Performance Data...');
       const performanceQuery = `
         SELECT 
           segments.date,
@@ -489,20 +463,14 @@ class GoogleAdsAPI {
           'Content-Type': 'application/json',
           'developer-token': import.meta.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN || ''
         },
-        body: JSON.stringify({
-          query: performanceQuery
-        })
+        body: JSON.stringify({ query: performanceQuery })
       });
 
       if (performanceResponse.ok) {
-        const performanceData = await performanceResponse.json();
-        console.log('✅ Performance Data:', JSON.stringify(performanceData, null, 2));
-      } else {
-        console.log('❌ Failed to fetch performance data:', performanceResponse.status);
+        await performanceResponse.json().catch(() => ({}));
       }
 
       // 7. Create leads from real campaign data
-      console.log('\n7️⃣ Creating leads from real campaign data...');
 
       // Get campaign data for lead creation
       const campaignDataResponse = await fetch(`https://googleads.googleapis.com/${this.apiVersion}/customers/${customerId}/googleAds:search`, {
@@ -522,8 +490,6 @@ class GoogleAdsAPI {
       if (campaignDataResponse.ok) {
         const campaignData = await campaignDataResponse.json();
         const campaigns = campaignData.results || [];
-
-        console.log('📊 Creating leads from', campaigns.length, 'campaigns...');
 
         leads = campaigns.map((campaign: { campaign?: { id?: { toString: () => string }; name?: string; status?: string }; campaignBudget?: { currencyCode?: string; amountMicros?: number } }, index: number) => {
           const lead: GoogleAdsLead = {
@@ -549,32 +515,18 @@ class GoogleAdsAPI {
             createdTime: new Date().toISOString(),
           };
 
-          console.log(`✅ Created lead ${index + 1}:`, {
-            leadId: lead.leadId,
-            campaignId: lead.campaignId,
-            campaignName: campaign.campaign?.name || 'Unknown',
-            status: campaign.campaign?.status || 'Unknown',
-            budget: campaign.campaignBudget?.amountMicros ? (campaign.campaignBudget.amountMicros / 1000000) : 'Unknown'
-          });
-
           return lead;
         });
       } else {
-        console.log('❌ Failed to fetch campaign data for lead creation');
         leads = [];
       }
-
-      console.log('\n🎉 Successfully fetched', leads.length, 'real leads from Google Ads account!');
-      console.log('📋 Final leads data:', JSON.stringify(leads, null, 2));
 
       return leads;
     } catch (error) {
       console.error('❌ Error fetching leads from Google Ads API:', error);
-      console.warn('⚠️ Returning empty array due to API error - no mock data');
       return [];
     }
   }
-
 
   /**
    * Generate a random state parameter for OAuth2

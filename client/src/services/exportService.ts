@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
-import { supabase } from '../../../supabase/lib/supabase'
-import type { Database } from '../../../supabase/types/database.types'
+import { supabase } from '../lib/supabase'
+import type { Database } from '../../supabase/types/database.types'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null
@@ -295,4 +295,5 @@ export class ExportService {
     }
   }
 }
+
 

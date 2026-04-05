@@ -96,8 +96,6 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 const currentStatus = lead.status || 'Not Contacted'
                 const newStatus = 'Attempted to Contact'
 
-                console.log('[Call Init] Current status:', currentStatus, 'Target status:', newStatus)
-
                 // Close call modal first
                 setShowCallModal(false)
 
@@ -120,17 +118,12 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                         newStatus: newStatus
                     })
 
-                    console.log('[Call Init] Setting status change modal. Current:', currentStatus, 'New:', newStatus)
-                    console.log('[Call Init] pendingStatusChange set')
-
                     // Show status change modal after 5 seconds without showing the success Swal popup
                     setTimeout(() => {
                         setShowStatusChangeModal(true)
-                        console.log('[Call Init] Status change modal opened after 5 seconds delay')
                     }, 2000)
                 } else {
                     // Just show success message without status change modal
-                    console.log('[Call Init] Lead already contacted, skipping status change modal')
                     await Swal.fire({
                         title: 'Call Initiated',
                         text: `Call initiated successfully! Call ID: ${result.callId}`,
@@ -588,7 +581,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 </div>
             )}
 
-            {/* Call Description Modal (for when lead is already "Contacted") */}
+            
             {showCallDescriptionModal && lead && callDescriptionDetails && (
                 <CallDescriptionModal
                     isOpen={showCallDescriptionModal}
@@ -686,10 +679,11 @@ type LeadProfileModalsProps = {
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
-type AssignableUser = {
+export type AssignableUser = {
     id: string
     name: string
     email: string
     role: string
-    phone?: string
+    organization_id: string | null
+    phone?: string | null | undefined
 }

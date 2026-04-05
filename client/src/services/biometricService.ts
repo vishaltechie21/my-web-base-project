@@ -1,4 +1,4 @@
-import { supabase } from '../../../supabase/lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type {
   BiometricDevice,
@@ -8,6 +8,10 @@ import type {
 
 export class BiometricService {
   constructor(private user: CrmUserProfile) { }
+
+  private getHeaders() {
+    return getAuthHeaders()
+  }
 
   /**
    * Register biometric device
@@ -22,39 +26,22 @@ export class BiometricService {
         throw new Error('You do not have permission to register biometric devices')
       }
 
-      // Check if device_id already exists
-      const { data: existing } = await supabase
-        .from('biometric_devices')
-        .select('id')
-        .eq('device_id', deviceData.device_id)
-        .single()
-
-      if (existing) {
-        throw new Error('Device ID already exists')
-      }
-
-      const { data, error } = await supabase
-        .from('biometric_devices')
-        .insert({
+      const response = await fetch(`${API_BASE_URL}/api/biometric/devices`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
           organization_id: organizationId,
-          device_name: deviceData.device_name,
-          device_id: deviceData.device_id,
-          device_type: deviceData.device_type,
-          api_endpoint: deviceData.api_endpoint || null,
-          api_key: deviceData.api_key || null,
-          location: deviceData.location || 'Main Office',
-          sync_frequency: deviceData.sync_frequency,
-          is_active: deviceData.is_active
+          ...deviceData
         })
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error registering biometric device:', error)
-        throw new Error(`Failed to register biometric device: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to register biometric device')
       }
 
-      return data as BiometricDevice
+      const result = await response.json()
+      return result.data as BiometricDevice
     } catch (error) {
       console.error('Error in registerBiometricDevice:', error)
       throw error
@@ -71,18 +58,17 @@ export class BiometricService {
         throw new Error('You do not have permission to view biometric devices')
       }
 
-      const { data, error } = await supabase
-        .from('biometric_devices')
-        .select('*')
-        .eq('organization_id', organizationId)
-        .order('created_at', { ascending: false })
+      const response = await fetch(`${API_BASE_URL}/api/biometric/devices/${organizationId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        console.error('Error fetching biometric devices:', error)
-        throw new Error(`Failed to fetch biometric devices: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to fetch biometric devices')
       }
 
-      return (data as BiometricDevice[]) || []
+      const result = await response.json()
+      return (result.data as BiometricDevice[]) || []
     } catch (error) {
       console.error('Error in getBiometricDevices:', error)
       throw error
@@ -102,29 +88,19 @@ export class BiometricService {
         throw new Error('You do not have permission to update biometric devices')
       }
 
-      const updateData: Record<string, unknown> = {}
-      if (deviceData.device_name) updateData.device_name = deviceData.device_name
-      if (deviceData.device_type) updateData.device_type = deviceData.device_type
-      if (deviceData.device_id) updateData.device_id = deviceData.device_id
-      if (deviceData.api_endpoint !== undefined) updateData.api_endpoint = deviceData.api_endpoint || null
-      if (deviceData.api_key !== undefined) updateData.api_key = deviceData.api_key || null
-      if (deviceData.location) updateData.location = deviceData.location
-      if (deviceData.sync_frequency) updateData.sync_frequency = deviceData.sync_frequency
-      if (deviceData.is_active !== undefined) updateData.is_active = deviceData.is_active
+      const response = await fetch(`${API_BASE_URL}/api/biometric/devices/${deviceId}`, {
+        method: 'PUT',
+        headers: this.getHeaders(),
+        body: JSON.stringify(deviceData)
+      })
 
-      const { data, error } = await supabase
-        .from('biometric_devices')
-        .update(updateData)
-        .eq('id', deviceId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error updating biometric device:', error)
-        throw new Error(`Failed to update biometric device: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update biometric device')
       }
 
-      return data as BiometricDevice
+      const result = await response.json()
+      return result.data as BiometricDevice
     } catch (error) {
       console.error('Error in updateBiometricDevice:', error)
       throw error
@@ -141,14 +117,14 @@ export class BiometricService {
         throw new Error('You do not have permission to delete biometric devices')
       }
 
-      const { error } = await supabase
-        .from('biometric_devices')
-        .delete()
-        .eq('id', deviceId)
+      const response = await fetch(`${API_BASE_URL}/api/biometric/devices/${deviceId}`, {
+        method: 'DELETE',
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        console.error('Error deleting biometric device:', error)
-        throw new Error(`Failed to delete biometric device: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to delete biometric device')
       }
     } catch (error) {
       console.error('Error in deleteBiometricDevice:', error)
@@ -166,13 +142,9 @@ export class BiometricService {
         throw new Error('You do not have permission to sync biometric data')
       }
 
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
-
       const response = await fetch(`${API_BASE_URL}/api/biometric/sync/${deviceId}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        }
+        headers: this.getHeaders()
       })
 
       if (!response.ok) {
@@ -198,13 +170,9 @@ export class BiometricService {
         throw new Error('You do not have permission to sync biometric data')
       }
 
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
-
       const response = await fetch(`${API_BASE_URL}/api/biometric/sync-range/${deviceId}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
+        headers: this.getHeaders(),
         body: JSON.stringify({
           fromDate: fromDate.toISOString(),
           toDate: toDate.toISOString()
@@ -236,19 +204,17 @@ export class BiometricService {
         throw new Error('You do not have permission to view biometric sync logs')
       }
 
-      const { data, error } = await supabase
-        .from('biometric_sync_logs')
-        .select('*')
-        .eq('device_id', deviceId)
-        .order('sync_started_at', { ascending: false })
-        .limit(limit)
+      const response = await fetch(`${API_BASE_URL}/api/biometric/sync-logs/${deviceId}?limit=${limit}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        console.error('Error fetching biometric sync logs:', error)
-        throw new Error(`Failed to fetch biometric sync logs: ${error.message}`)
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to fetch biometric sync logs')
       }
 
-      return (data as BiometricSyncLog[]) || []
+      const result = await response.json()
+      return (result.data as BiometricSyncLog[]) || []
     } catch (error) {
       console.error('Error in getBiometricSyncLogs:', error)
       throw error
@@ -265,13 +231,9 @@ export class BiometricService {
         throw new Error('You do not have permission to test biometric connection')
       }
 
-      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
-
       const response = await fetch(`${API_BASE_URL}/api/biometric/test-connection/${deviceId}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        }
+        headers: this.getHeaders()
       })
 
       if (!response.ok) {

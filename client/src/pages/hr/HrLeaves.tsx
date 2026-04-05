@@ -4,6 +4,7 @@ import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import type { HrLeaveRequest } from '../../services/hrManagementService'
 import { HrManagementService } from '../../services/hrManagementService'
+import { StatCard } from '../../components/StatCard'
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected'
 
@@ -133,24 +134,38 @@ export default function HrLeaves() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div className="bg-background-secondary p-5 rounded-lg shadow-lg border">
-          <p className="text-neutral-500 text-sm mb-1">Total Requests</p>
-          <p className="text-3xl font-bold text-neutral-900">{leaves.length}</p>
-        </div>
-        <div className="bg-background-secondary p-5 rounded-lg shadow-lg border">
-          <p className="text-neutral-500 text-sm mb-1">Pending</p>
-          <p className="text-3xl font-bold text-warning">{pendingCount}</p>
-        </div>
-        <div className="bg-background-secondary p-5 rounded-lg shadow-lg border">
-          <p className="text-neutral-500 text-sm mb-1">Approved</p>
-          <p className="text-3xl font-bold text-success">{approvedCount}</p>
-        </div>
-        <div className="bg-background-secondary p-5 rounded-lg shadow-lg border">
-          <p className="text-neutral-500 text-sm mb-1">Rejected</p>
-          <p className="text-3xl font-bold text-error">
-            {leaves.filter((leave) => leave.status === 'rejected').length}
-          </p>
-        </div>
+        <StatCard
+          title="Total Requests"
+          value={leaves.length}
+          icon="fas fa-list"
+          color="primary"
+          isActive={filter === 'all'}
+          onClick={() => setFilter('all')}
+        />
+        <StatCard
+          title="Pending"
+          value={pendingCount}
+          icon="fas fa-clock"
+          color="warning"
+          isActive={filter === 'pending'}
+          onClick={() => setFilter('pending')}
+        />
+        <StatCard
+          title="Approved"
+          value={approvedCount}
+          icon="fas fa-check-circle"
+          color="success"
+          isActive={filter === 'approved'}
+          onClick={() => setFilter('approved')}
+        />
+        <StatCard
+          title="Rejected"
+          value={leaves.filter((leave) => leave.status === 'rejected').length}
+          icon="fas fa-times-circle"
+          color="error"
+          isActive={filter === 'rejected'}
+          onClick={() => setFilter('rejected')}
+        />
       </div>
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -160,11 +175,10 @@ export default function HrLeaves() {
               key={status}
               type="button"
               onClick={() => setFilter(status)}
-              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors cursor-pointer ${
-                filter === status
+              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors cursor-pointer ${filter === status
                   ? 'bg-primary text-white border-primary'
                   : 'border-neutral-200 text-neutral-600 hover:bg-neutral-50'
-              }`}
+                }`}
             >
               {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
             </button>
@@ -225,13 +239,12 @@ export default function HrLeaves() {
                       </>
                     ) : (
                       <span
-                        className={`px-4 py-2 rounded-lg text-sm font-semibold ${
-                          leave.status === 'approved'
+                        className={`px-4 py-2 rounded-lg text-sm font-semibold ${leave.status === 'approved'
                             ? 'bg-success/10 text-success'
                             : leave.status === 'rejected'
                               ? 'bg-error/10 text-error'
                               : 'bg-warning/10 text-warning'
-                        }`}
+                          }`}
                       >
                         {leave.status}
                       </span>

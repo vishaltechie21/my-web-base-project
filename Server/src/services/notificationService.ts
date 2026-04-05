@@ -125,10 +125,81 @@ export async function notifyBulkLeadImport(importData: BulkImportNotificationDat
     // Trigger push notification via webhook
     await triggerNotificationWebhook(data);
 
-    console.log(`✅ Bulk import notification sent to organization: ${importData.organizationName}`);
   } catch (error) {
     console.error('❌ Failed to send bulk import notification:', error);
     // Don't throw error to avoid breaking the import flow
+  }
+}
+
+/**
+ * Send notification for a new message in feedback thread
+ */
+export async function notifyNewFeedbackMessage(params: {
+  feedbackId: string;
+  feedbackTitle: string;
+  messageContent: string;
+  senderId: string;
+  senderName: string;
+  organizationId: string;
+  recipientId: string | null;
+  recipientType: string;
+  originalSenderId: string;
+}): Promise<void> {
+  try {
+    const { feedbackId, feedbackTitle, messageContent, senderId, senderName, organizationId, recipientId, recipientType, originalSenderId } = params;
+
+    // Determine recipients
+    let recipients: string[] = [];
+
+    if (senderId === originalSenderId) {
+      // User sent a message -> Notify Organization and its Managers
+      recipients = await NotificationRecipientService.getOrgAndManagers(organizationId);
+      
+      // Also notify specific recipient if it's an individual
+      if (recipientType === 'individual' && recipientId && !recipients.includes(recipientId)) {
+        recipients.push(recipientId);
+      }
+    } else {
+      // Admin/Manager sent a message -> Notify original sender
+      recipients = [originalSenderId];
+    }
+
+    const promises = recipients.map(async (userId) => {
+      if (userId === senderId) return; // Don't notify the sender
+
+      const notificationRequest = {
+        user_id: userId,
+        title: `New Message: ${feedbackTitle}`,
+        body: `${senderName}: ${messageContent.length > 100 ? messageContent.substring(0, 97) + '...' : messageContent}`,
+        type: 'feedback_message',
+        priority: 'high',
+        channels: ['in_app', 'push', 'email'],
+        organization_id: organizationId,
+        action_type: 'feedback_message',
+        metadata: {
+          feedback_id: feedbackId,
+          feedback_title: feedbackTitle,
+          message_content: messageContent,
+          sender_name: senderName,
+          sender_id: senderId,
+          timestamp: new Date().toISOString()
+        }
+      };
+
+      const { data, error } = await supabase
+        .from('notification')
+        .insert(notificationRequest)
+        .select()
+        .single();
+
+      if (!error && data) {
+        await triggerNotificationWebhook(data);
+      }
+    });
+
+    await Promise.all(promises);
+  } catch (error) {
+    console.error('❌ Failed to send feedback message notifications:', error);
   }
 }
 
@@ -168,7 +239,6 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncNotificat
     // Trigger push notification via webhook
     await triggerNotificationWebhook(data);
 
-    console.log(`✅ Ad platform sync notification sent to organization: ${syncData.organizationName}`);
   } catch (error) {
     console.error('❌ Failed to send ad platform sync notification:', error);
     // Don't throw error to avoid breaking the sync flow
@@ -195,7 +265,6 @@ async function triggerNotificationWebhook(notification: Record<string, unknown>)
     if (!response.ok) {
       console.error('Failed to trigger notification webhook:', response.status, response.statusText);
     } else {
-      console.log('✅ Notification webhook triggered successfully');
     }
   } catch (error) {
     console.error('❌ Error triggering notification webhook:', error);
@@ -263,7 +332,7 @@ export async function notifyAgentOfAssignment(params: {
     });
 
     await Promise.all(promises);
-    console.log(`✅ Lead assignment notifications sent to ${allRecipients.size} stakeholders for lead ${params.leadId}`);
+
   } catch (error) {
     console.error('❌ Failed to notify stakeholders of assignment:', error);
   }

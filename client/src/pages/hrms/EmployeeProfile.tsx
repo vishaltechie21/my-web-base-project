@@ -6,7 +6,7 @@ import { AttendanceService } from '../../services/attendanceService'
 import { LeaveService } from '../../services/leaveService'
 import { PerformanceService } from '../../services/performanceService'
 import { DocumentService } from '../../services/documentService'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { clearOrganizationFeaturesCache } from '../../utils/features'
 import Swal from 'sweetalert2'
@@ -171,14 +171,14 @@ export default function EmployeeProfile() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Header */}
+      
       <EmployeeProfileHeader
         employee={employee}
         onBack={() => navigate('/hrms/employees')}
         onEdit={(profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr' || profile?.id === employee.id) ? () => setShowEditModal(true) : undefined}
       />
 
-      {/* Tab Navigation */}
+      
       <div className="mb-4">
         <div className="border-b border-neutral-200">
           <nav className="-mb-px flex space-x-8">
@@ -206,7 +206,7 @@ export default function EmployeeProfile() {
         </div>
       </div>
 
-      {/* Tab Content */}
+      
       {activeTab === 'overview' ? (
         <EmployeeProfileOverview
           employee={employee}
@@ -250,7 +250,6 @@ export default function EmployeeProfile() {
 
               let statusValue: 'active' | 'inactive' | 'suspended' = 'active'
               let employmentStatusValue: 'active' | 'on_leave' | 'terminated' | 'resigned' = 'active'
-
 
               if (newStatus === 'terminated') {
                 // For terminated, set status to 'inactive' and employment_status to 'terminated'
@@ -308,13 +307,12 @@ export default function EmployeeProfile() {
           }}
         />
       ) : (
-        /* Timeline Tab */
-        <EmployeeTimelineView
+                <EmployeeTimelineView
           employeeId={employee?.id || ''}
         />
       )}
 
-      {/* Feature Management Modal */}
+      
       {showFeatureModal && employee && (
         <EmployeeFeatureManagementModal
           employee={employee}
@@ -330,7 +328,7 @@ export default function EmployeeProfile() {
         />
       )}
 
-      {/* Edit Employee Modal */}
+      
       {showEditModal && employee && (
         <EditEmployeeModal
           employee={employee}
@@ -430,7 +428,7 @@ function EmployeeFeatureManagementModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -441,9 +439,9 @@ function EmployeeFeatureManagementModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
-        {/* Header */}
+        
         <div className="bg-gradient-to-r from-primary to-primary/80 px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
@@ -460,7 +458,7 @@ function EmployeeFeatureManagementModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="mb-4">
             <p className="text-sm text-neutral-600">
@@ -495,7 +493,7 @@ function EmployeeFeatureManagementModal({
           </div>
         </div>
 
-        {/* Footer */}
+        
         <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}

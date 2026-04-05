@@ -12,9 +12,9 @@ import { notifyNewLeadToOrganization } from './notificationService.js';
  * Leads are assigned according to assignment rules configured in the database.
  */
 
-// ============================================================================
+//                     ======
 // TYPES & INTERFACES
-// ============================================================================
+//                     ======
 
 interface HousingLead {
     lead_id?: string;
@@ -56,9 +56,9 @@ interface FilteredLeadStats {
     };
 }
 
-// ============================================================================
+//                     ======
 // CONFIGURATION
-// ============================================================================
+//                     ======
 
 const HOUSING_CONFIG_DEFAULTS = {
     // Default API URL - only used as fallback if platform_url is not set in database
@@ -76,9 +76,9 @@ interface HousingCredentials {
     ruleId?: string | null;
 }
 
-// ============================================================================
+//                     ======
 // HOUSING.COM SYNC SERVICE CLASS
-// ============================================================================
+//                     ======
 
 export class HousingSyncService {
     private io: SocketIOServer | null = null;
@@ -103,7 +103,6 @@ export class HousingSyncService {
      */
     setSocketIO(io: SocketIOServer): void {
         this.io = io;
-        console.log('✅ Housing Sync: Socket.IO instance configured');
     }
 
     /**
@@ -112,7 +111,6 @@ export class HousingSyncService {
     private emitUpdate(event: string, data: Record<string, unknown>): void {
         if (this.io) {
             this.io.emit(event, data);
-            console.log(`📡 Housing Sync: Emitted event '${event}'`);
         }
     }
 
@@ -147,7 +145,6 @@ export class HousingSyncService {
 
             if (error) {
                 // If RPC method doesn't exist, fall back to direct query
-                console.log('ℹ️ RPC method not available, using direct query...');
                 const { data: directData, error: directError } = await supabase
                     .from('housing_configs')
                     .select('encryption_key, profile_id, platform_url, organization_id, rule_id, is_active, updated_at')
@@ -160,9 +157,7 @@ export class HousingSyncService {
                     return [];
                 }
 
-                console.log('🔍 Sync Service: Querying housing_configs...');
                 if (directData && directData.length > 0) {
-                    console.log('🔍 Sync Service: Found raw configs:', JSON.stringify(directData, null, 2));
                     const configs = directData.map(record => {
                         const platformUrl = record.platform_url || HOUSING_CONFIG_DEFAULTS.API_URL;
                         if (!record.platform_url) {
@@ -175,13 +170,6 @@ export class HousingSyncService {
                             organizationId: record.organization_id,
                             ruleId: record.rule_id || null,
                         };
-                        console.log(`📋 Config for org ${record.organization_id}:`, {
-                            hasEncryptionKey: !!config.encryptionKey,
-                            hasProfileId: !!config.profileId,
-                            hasPlatformUrl: !!config.platformUrl,
-                            encryptionKeyLength: config.encryptionKey?.length || 0,
-                            profileIdLength: config.profileId?.length || 0,
-                        });
                         return config;
                     }).filter(config => {
                         const isValid = config.platformUrl && config.encryptionKey && config.profileId;
@@ -195,17 +183,13 @@ export class HousingSyncService {
                         return isValid;
                     });
 
-                    console.log(`✅ Loaded ${configs.length} valid Housing.com configuration(s) from database (${directData.length} total found)`);
                     return configs;
                 }
 
-                console.log('ℹ️ No housing configs found in database');
                 return [];
             }
 
-            console.log('🔍 Sync Service: Querying housing_configs...');
             if (data && data.length > 0) {
-                console.log('🔍 Sync Service: Found raw configs:', JSON.stringify(data, null, 2));
                 const configs = data.map((record: { organization_id: string; encryption_key?: string; profile_id?: string; platform_url?: string; [key: string]: unknown }) => {
                     const platformUrl = record.platform_url || HOUSING_CONFIG_DEFAULTS.API_URL;
                     if (!record.platform_url) {
@@ -218,13 +202,6 @@ export class HousingSyncService {
                         organizationId: record.organization_id,
                         ruleId: record.rule_id || null,
                     };
-                    console.log(`📋 Config for org ${record.organization_id}:`, {
-                        hasEncryptionKey: !!config.encryptionKey,
-                        hasProfileId: !!config.profileId,
-                        hasPlatformUrl: !!config.platformUrl,
-                        encryptionKeyLength: config.encryptionKey?.length || 0,
-                        profileIdLength: config.profileId?.length || 0,
-                    });
                     return config;
                 }).filter((config: { platformUrl: string; encryptionKey: string; profileId: string; organizationId: string }) => {
                     const isValid = config.platformUrl && config.encryptionKey && config.profileId;
@@ -238,11 +215,9 @@ export class HousingSyncService {
                     return isValid;
                 });
 
-                console.log(`✅ Loaded ${configs.length} valid Housing.com configuration(s) from database (${data.length} total found)`);
                 return configs;
             }
 
-            console.log('ℹ️ No housing configs found in database');
             return [];
         } catch (err: unknown) {
             console.error('❌ Unexpected error loading housing configs:', (err as Error).message || err);
@@ -292,15 +267,11 @@ export class HousingSyncService {
                     ruleId: record.rule_id || null,
                 };
                 this.configSource = 'db';
-                console.log('✅ Housing config loaded from database (Housing.com)');
                 if (record.organization_id) {
-                    console.log(`   Organization ID: ${record.organization_id}`);
                 }
                 if (record.platform_url) {
-                    console.log(`   Platform URL: ${record.platform_url}`);
                 }
                 if (record.rule_id) {
-                    console.log(`   Assignment Rule ID: ${record.rule_id}`);
                 }
                 return true;
             } else {
@@ -377,7 +348,6 @@ export class HousingSyncService {
                 else if (junkCheck.reason?.includes('repeating')) stats.reasons.repeatingDigits++;
                 else if (junkCheck.reason?.includes('empty')) stats.reasons.emptyNameAndEmail++;
 
-                console.log(`🚫 Filtered lead: ${junkCheck.reason} - ${lead.lead_name || 'N/A'} (${lead.lead_email || 'N/A'})`);
             } else {
                 genuine.push(lead);
                 stats.genuine++;
@@ -463,12 +433,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             // First, check by Housing.com lead_id if available (most reliable)
             // SKIPPED: 'metadata' column does not exist in 'leads' table
-            /* 
-            if (housingLeadId) {
-                // Logic removed because metadata column is missing
-            }
-            */
-
+            
             // Check by phone + organization + source (within 90 days)
             if (cleanedPhone) {
                 const { data: phoneData, error: phoneError } = await supabase
@@ -482,7 +447,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
                 if (!phoneError && phoneData && phoneData.length > 0 && phoneData[0]) {
                     const duplicate = phoneData[0];
-                    console.log(`🔍 Duplicate found by phone: ${duplicate.full_name || 'N/A'} (${duplicate.lead_source || 'N/A'}) - ${duplicate.created_at || 'N/A'}`);
                     return true;
                 }
             }
@@ -500,7 +464,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
                 if (!emailError && emailData && emailData.length > 0 && emailData[0]) {
                     const duplicate = emailData[0];
-                    console.log(`🔍 Duplicate found by email: ${duplicate.full_name || 'N/A'} (${duplicate.lead_source || 'N/A'}) - ${duplicate.created_at || 'N/A'}`);
                     return true;
                 }
             }
@@ -517,12 +480,10 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
      */
     private async assignLead(lead: Record<string, unknown>, organizationId: string, ruleId: string | null | undefined): Promise<void> {
         if (!ruleId) {
-            console.log('ℹ️  No assignment rule configured, skipping assignment');
             return;
         }
 
         try {
-            console.log(`🔄 Attempting to assign lead to rule: ${ruleId}`);
             const { AssignmentService } = await import('./assignmentService.js');
             const assignedAgentId = await AssignmentService.assignLeadToRule(
                 lead,
@@ -532,7 +493,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             if (assignedAgentId) {
                 lead.assigned_to = assignedAgentId;
-                console.log(`✅ Lead assigned via rule ${ruleId} -> agent ${assignedAgentId}`);
             } else {
                 console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
             }
@@ -553,7 +513,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
         try {
             const leadIdentifier = lead.full_name || lead.email || lead.phone || 'Unnamed Lead';
             const housingLeadId = null; // Metadata not available as column
-            console.log(`\n🔍 Processing lead: ${leadIdentifier} (Phone: ${lead.phone || 'N/A'}, Email: ${lead.email || 'N/A'}, Housing ID: ${housingLeadId || 'N/A'})`);
 
             // Check for duplicates using multiple criteria:
             // 1. Housing.com lead_id (if available)
@@ -568,11 +527,8 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             );
 
             if (isDupe) {
-                console.log(`   ⏭️  SKIPPED - Duplicate found (checked by lead_id/phone/email + organization + source)`);
                 return false;
             }
-
-            console.log(`   ✓ Processing lead (name: ${lead.full_name || 'N/A'}, phone: ${lead.phone || 'N/A'}), assigning and inserting...`);
 
             // Assign lead according to rule before inserting
             await this.assignLead(lead, organizationId, ruleId);
@@ -590,7 +546,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             if (error) {
                 // If error is due to duplicate phone, skip silently
                 if (error.code === '23505') { // Unique violation
-                    console.log(`   ⏭️  SKIPPED - Lead already exists (unique constraint): ${lead.full_name} (${lead.phone})`);
                     return false;
                 }
 
@@ -666,9 +621,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                     });
 
                 if (creationTimelineError) {
-                    console.log(' ⚠️ Creation timeline event failed:', creationTimelineError.message);
                 } else {
-                    console.log('   📝 Creation timeline event created');
                 }
 
                 // Create assignment timeline event if applicable
@@ -697,13 +650,10 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                         });
 
                     if (assignTimelineError) {
-                        console.log(' ⚠️ Assignment timeline event failed:', assignTimelineError.message);
                     } else {
-                        console.log('   📝 Assignment timeline event created');
                     }
                 }
             } catch (timelineError) {
-                console.log(`   ⚠️  Timeline event error:`, timelineError);
             }
 
             // Emit Socket.IO event for real-time update
@@ -768,7 +718,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             }
 
             // Log validation for debugging
-            console.log(`📅 Date Range Validation: ${dateDiffHours.toFixed(2)} hours (limit: 48 hours)`);
 
             // Build API request parameters (ALL as Unix timestamps!)
             // Generate fresh hash for each attempt
@@ -781,41 +730,14 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                 per_page: HOUSING_CONFIG_DEFAULTS.PER_PAGE.toString(),
             };
 
-            console.log('\n📡 Fetching leads from Housing.com API (leads BEFORE 48 hours)...');
             if (retryCount > 0) {
-                console.log(`🔄 Retry attempt ${retryCount}/${MAX_RETRIES} (regenerating hash)`);
             }
-            console.log('🔗 URL:', apiUrl);
-            console.log('📅 Date Range (Unix timestamps) - Leads older than 48 hours:');
-            console.log('   Start:', startDate, '→', new Date(startDate * 1000).toISOString(), '(96 hours ago)');
-            console.log('   End:', endDate, '→', new Date(endDate * 1000).toISOString(), '(48 hours ago)');
-            console.log('   Date Difference:', dateDiffHours.toFixed(2), 'hours (max 48 hours)');
-            console.log('   📌 Fetching leads from 48-96 hours ago (older than 48 hours)');
-            console.log('🔑 Profile ID:', this.credentials.profileId);
-            console.log('🔐 Encryption Key:', this.credentials.encryptionKey ? '***configured***' : 'NOT SET');
-            console.log('⏰ Current Time:', currentTime, '→', new Date(currentTime * 1000).toISOString());
-            console.log('🔐 Hash (first 20 chars):', hash.substring(0, 20) + '...');
-            console.log('📊 Config Source:', this.configSource);
-            console.log('⏱️  Hash generated fresh - valid for ~14-15 minutes');
 
             // Make API request using URL from database
             // Use fresh hash generated above
             const response = await axios.get(apiUrl, {
                 params,
                 timeout: 30000, // 30 second timeout
-            });
-
-            console.log('✅ API Response received');
-            console.log('📊 Status Code:', response.status);
-            console.log('📄 Response Structure:', {
-                hasData: !!response.data,
-                hasDataData: !!response.data?.data,
-                hasDataLeads: !!response.data?.leads,
-                isDataArray: Array.isArray(response.data),
-                dataKeys: response.data ? Object.keys(response.data) : [],
-                totalInData: Array.isArray(response.data?.data) ? response.data.data.length : 'N/A',
-                totalInLeads: Array.isArray(response.data?.leads) ? response.data.leads.length : 'N/A',
-                totalDirect: Array.isArray(response.data) ? response.data.length : 'N/A',
             });
 
             // Extract leads from response
@@ -825,25 +747,18 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             if (Array.isArray(response.data?.data)) {
                 // Leads are in response.data.data array
                 leads = response.data.data;
-                console.log(`📋 Found leads in response.data.data: ${leads.length}`);
             } else if (Array.isArray(response.data?.leads)) {
                 // Alternative: leads might be in response.data.leads
                 leads = response.data.leads;
-                console.log(`📋 Found leads in response.data.leads: ${leads.length}`);
             } else if (Array.isArray(response.data)) {
                 // Alternative: leads might be directly in response.data
                 leads = response.data;
-                console.log(`📋 Found leads directly in response.data: ${leads.length}`);
             } else {
                 // Log full response structure for debugging
-                console.log('⚠️ Unexpected response structure. Full response:', JSON.stringify(response.data, null, 2));
             }
-
-            console.log(`📋 Total leads fetched: ${leads.length}`);
 
             // Log first few lead IDs for verification
             if (leads.length > 0) {
-                console.log(`📝 Sample lead IDs: ${leads.slice(0, 3).map(l => l.lead_id || l.lead_name || 'N/A').join(', ')}`);
             }
 
             return leads;
@@ -872,7 +787,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                     String(errorMessage).toLowerCase().includes('auth') ||
                     errorCode === 'phl-5'
                 )) {
-                    console.log(`\n🔄 Retrying API call with fresh hash (attempt ${retryCount + 1}/${MAX_RETRIES})...`);
                     // Wait 1 second before retry to ensure fresh timestamp
                     await new Promise(resolve => setTimeout(resolve, 1000));
                     // Retry with fresh hash (will be generated at start of function)
@@ -903,28 +817,18 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
         // Set credentials for this organization
         this.credentials = config;
 
-        console.log(`\n🏢 Syncing for Organization: ${config.organizationId}`);
-
         try {
             // Fetch leads from Housing.com
             const rawLeads = await this.fetchHousingLeads();
 
             if (rawLeads.length === 0) {
-                console.log('ℹ️  No leads found in the specified date range');
                 return { fetched: 0, filtered: 0, inserted: 0 };
             }
 
             // Filter out junk leads
-            console.log('\n🔍 Filtering junk/self-leads...');
             const { genuine, stats: filterStats } = this.filterLeads(rawLeads);
 
-            console.log('\n📊 FILTER RESULTS:');
-            console.log(`   Total leads: ${filterStats.total}`);
-            console.log(`   Genuine leads: ${filterStats.genuine}`);
-            console.log(`   Filtered out: ${filterStats.filtered}`);
-
             // Map and upsert genuine leads (including leads without names)
-            console.log('\n💾 Upserting all leads to database (including leads without names)...');
             let insertedCount = 0;
             let skippedCount = 0;
 
@@ -933,7 +837,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
                 // Log if lead has no name
                 if (!mappedLead.full_name) {
-                    console.log(`   📝 Processing lead without name (Phone: ${mappedLead.phone || 'N/A'}, Email: ${mappedLead.email || 'N/A'})`);
                 }
 
                 const success = await this.upsertLead(mappedLead, config.organizationId, config.ruleId);
@@ -948,9 +851,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                 await new Promise(resolve => setTimeout(resolve, 100));
             }
 
-            console.log(`\n📊 Insert Summary: ${insertedCount} inserted, ${skippedCount} skipped (duplicates)`);
-
-            console.log(`✅ Organization sync completed: ${insertedCount} leads inserted`);
             return {
                 fetched: rawLeads.length,
                 filtered: filterStats.filtered,
@@ -968,7 +868,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
      */
     async syncLeads(organizationId?: string): Promise<{ success: boolean; stats: Record<string, unknown>; error?: string }> {
         if (this.isRunning) {
-            console.log('⚠️  Sync already in progress, skipping...');
             return {
                 success: false,
                 stats: {},
@@ -980,11 +879,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
         const syncStartTime = Date.now();
 
         try {
-            console.log('\n' + '='.repeat(80));
-            console.log('🏠 HOUSING.COM LEAD SYNC STARTED (MANUAL)');
-            console.log('='.repeat(80));
-            console.log('⏰ Sync Time:', new Date().toISOString());
-            console.log('📊 Sync #:', this.stats.totalSyncs + 1);
 
             // Emit sync started event
             this.emitUpdate('housing-sync-started', {
@@ -1025,8 +919,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                 });
             }
 
-            console.log(`\n📋 Found ${configs.length} active Housing.com configuration(s)`);
-
             // Sync leads for each organization
             let totalFetched = 0;
             let totalFiltered = 0;
@@ -1048,16 +940,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             this.lastSyncTime = new Date();
 
             // Final summary
-            console.log('\n' + '='.repeat(80));
-            console.log('📊 SYNC SUMMARY');
-            console.log('='.repeat(80));
-            console.log(`   Organizations processed: ${configs.length}`);
-            console.log(`   Total leads fetched: ${totalFetched}`);
-            console.log(`   Total leads filtered: ${totalFiltered}`);
-            console.log(`   Total leads inserted/updated: ${totalInserted}`);
-            console.log(`   Duration: ${(this.stats.lastSyncDuration / 1000).toFixed(2)}s`);
-            console.log('='.repeat(80));
-            console.log('✅ HOUSING.COM SYNC COMPLETED\n');
 
             // Emit sync completed event
             this.emitUpdate('housing-sync-completed', {
@@ -1126,7 +1008,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
      * Apply assignment rule to existing unassigned leads
      */
     async applyRuleToUnassignedLeads(organizationId: string, ruleId: string): Promise<{ processed: number, assigned: number }> {
-        console.log(`\n🔄 Applying rule ${ruleId} to unassigned leads for organization ${organizationId}`);
 
         try {
             // Find unassigned housing leads
@@ -1145,11 +1026,8 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             }
 
             if (!unassignedLeads || unassignedLeads.length === 0) {
-                console.log('ℹ️  No unassigned Housing.com leads found.');
                 return { processed: 0, assigned: 0 };
             }
-
-            console.log(`📋 Found ${unassignedLeads.length} unassigned leads. Starting assignment...`);
 
             let assignedCount = 0;
             const { AssignmentService } = await import('./assignmentService.js');
@@ -1208,7 +1086,6 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                 }
             }
 
-            console.log(`✅ Completed retrospective assignment: ${assignedCount}/${unassignedLeads.length} leads assigned.`);
             return { processed: unassignedLeads.length, assigned: assignedCount };
 
         } catch (error) {
@@ -1218,9 +1095,9 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
     }
 }
 
-// ============================================================================
+//                     ======
 // SINGLETON INSTANCE & EXPORT
-// ============================================================================
+//                     ======
 
 // Export singleton instance
 export const housingSyncService = new HousingSyncService();

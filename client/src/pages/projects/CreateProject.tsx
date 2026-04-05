@@ -274,7 +274,7 @@ export default function CreateProject() {
         // Immediate validation for max length
         if (sanitizedValue.length >= MAX_PROJECT_NAME_LENGTH) {
           setErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the project name (${MAX_PROJECT_NAME_LENGTH} characters)` }))
-        } else if (errors.name) {
+        } else if (errors?.name) {
           // Clear error if below limit (other validations handle on blur)
           setErrors(prev => {
             const newErrors = { ...prev }
@@ -288,7 +288,7 @@ export default function CreateProject() {
         // Immediate validation for max length
         if (sanitizedValue.length >= MAX_DESCRIPTION_LENGTH) {
           setErrors(prev => ({ ...prev, description: `You have reached the maximum character limit for the description (${MAX_DESCRIPTION_LENGTH} characters)` }))
-        } else if (errors.description) {
+        } else if (errors?.description) {
           setErrors(prev => {
             const newErrors = { ...prev }
             delete newErrors.description
@@ -301,7 +301,7 @@ export default function CreateProject() {
         // Immediate validation for max length
         if (sanitizedValue.length >= MAX_ADDRESS_LENGTH) {
           setErrors(prev => ({ ...prev, address: `You have reached the maximum character limit for the address (${MAX_ADDRESS_LENGTH} characters)` }))
-        } else if (errors.address) {
+        } else if (errors?.address) {
           setErrors(prev => {
             const newErrors = { ...prev }
             delete newErrors.address
@@ -448,13 +448,9 @@ export default function CreateProject() {
           number_of_plots: formData.number_of_plots,
           blocks: hasBlocks ? blocks : undefined
         },
-        profile
+        profile,
+        logoFile || undefined
       )
-
-      // Upload logo if there's a file
-      if (logoFile && profile) {
-        await ProjectService.uploadProjectLogo(project.id, logoFile, profile)
-      }
 
       // Save agent assignments
       if (assignedAgentIds.length > 0) {
@@ -590,7 +586,7 @@ export default function CreateProject() {
       // Immediate validation for max length
       if (sanitizedValue.length >= MAX_BLOCK_NAME_LENGTH) {
         setBlockFormErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the section name (${MAX_BLOCK_NAME_LENGTH} characters)` }))
-      } else if (blockFormErrors.name) {
+      } else if (blockFormErrors?.name) {
         setBlockFormErrors(prev => {
           const newErrors = { ...prev }
           delete newErrors.name
@@ -603,7 +599,7 @@ export default function CreateProject() {
       // Immediate validation for max length
       if (sanitizedValue.length >= MAX_UNIT_SERIES_LENGTH) {
         setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
-      } else if (blockFormErrors.plot_number_series_start) {
+      } else if (blockFormErrors?.plot_number_series_start) {
         setBlockFormErrors(prev => {
           const newErrors = { ...prev }
           delete newErrors.plot_number_series_start
@@ -612,7 +608,7 @@ export default function CreateProject() {
       }
     } else {
       // For other fields (numbers), clear errors on change if they exist
-      if (blockFormErrors[field]) {
+      if (blockFormErrors?.[field]) {
         setBlockFormErrors(prev => ({ ...prev, [field]: undefined }))
       }
     }
@@ -779,7 +775,7 @@ export default function CreateProject() {
   return (
     <div className="bg-neutral-50">
       <div className="mx-auto w-full max-w-7xl">
-        {/* Header */}
+        
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center">
@@ -820,7 +816,7 @@ export default function CreateProject() {
 
             <div className="px-8 py-6">
               <div className="space-y-6">
-                {/* Logo Upload Section */}
+                
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-3">
                     Project Logo
@@ -858,14 +854,11 @@ export default function CreateProject() {
                           onChange={handleLogoChange}
                         />
                       </label>
-                      <p className="text-xs text-neutral-500">
-                        PNG, JPG up to 2MB. Recommendation: 200x200px
-                      </p>
                     </div>
                   </div>
                 </div>
 
-                {/* Project Name */}
+              <div className="space-y-4">
                 <div>
                   <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-1">
                     Project Name<span className="text-error"> *</span>
@@ -889,24 +882,24 @@ export default function CreateProject() {
                     }}
                     maxLength={MAX_PROJECT_NAME_LENGTH}
                     placeholder="e.g., Green Valley Residency"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                    aria-invalid={!!errors.name}
-                    aria-describedby={errors.name ? 'name-error' : undefined}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors?.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                    aria-invalid={!!errors?.name}
+                    aria-describedby={errors?.name ? 'name-error' : undefined}
                     required
                   />
-                  {errors.name && (
+                  {errors?.name && (
                     <p id="name-error" className="text-xs text-error mt-1" role="alert">
                       {errors.name}
                     </p>
                   )}
-                  {!errors.name && (
+                  {!errors?.name && (
                     <p className="text-xs text-neutral-500 mt-1">
                       Must contain at least one letter. Max {MAX_PROJECT_NAME_LENGTH} characters.
                     </p>
                   )}
                 </div>
 
-                {/* Description */}
+                
                 <div>
                   <label htmlFor="description" className="block text-sm font-medium text-neutral-700 mb-1">
                     Description
@@ -930,23 +923,23 @@ export default function CreateProject() {
                     maxLength={MAX_DESCRIPTION_LENGTH}
                     placeholder="Enter project description (optional)"
                     rows={4}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.description ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                    aria-invalid={!!errors.description}
-                    aria-describedby={errors.description ? 'description-error' : undefined}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors?.description ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                    aria-invalid={!!errors?.description}
+                    aria-describedby={errors?.description ? 'description-error' : undefined}
                   />
-                  {errors.description && (
+                  {errors?.description && (
                     <p id="description-error" className="text-xs text-error mt-1" role="alert">
-                      {errors.description}
+                      {errors?.description}
                     </p>
                   )}
-                  {!errors.description && formData.description && (
+                  {!errors?.description && formData.description && (
                     <p className="text-xs text-neutral-500 mt-1">
                       {formData.description.length}/{MAX_DESCRIPTION_LENGTH} characters
                     </p>
                   )}
                 </div>
 
-                {/* Address */}
+                
                 <div>
                   <label htmlFor="address" className="block text-sm font-medium text-neutral-700 mb-1">
                     Project Address<span className="text-error"> *</span>
@@ -970,24 +963,24 @@ export default function CreateProject() {
                     maxLength={MAX_ADDRESS_LENGTH}
                     placeholder="e.g., 123 Main Street, City, State, ZIP"
                     rows={3}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.address ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                    aria-invalid={!!errors.address}
-                    aria-describedby={errors.address ? 'address-error' : undefined}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors?.address ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                    aria-invalid={!!errors?.address}
+                    aria-describedby={errors?.address ? 'address-error' : undefined}
                     required
                   />
-                  {errors.address && (
+                  {errors?.address && (
                     <p id="address-error" className="text-xs text-error mt-1" role="alert">
-                      {errors.address}
+                      {errors?.address}
                     </p>
                   )}
-                  {!errors.address && formData.address.length < MAX_ADDRESS_LENGTH && (
+                  {!errors?.address && formData.address.length < MAX_ADDRESS_LENGTH && (
                     <p className="text-xs text-neutral-500 mt-1">
                       Enter a proper address with street name, city, state, and ZIP code
                     </p>
                   )}
                 </div>
 
-                {/* Number of Units */}
+                
                 <div>
                   <label htmlFor="number_of_plots" className="block text-sm font-medium text-neutral-700 mb-1">
                     Number of Units<span className="text-error"> *</span>
@@ -1045,12 +1038,12 @@ export default function CreateProject() {
                     }}
                     min={0}
                     placeholder="e.g., 20"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.number_of_plots ? 'border-error focus:ring-error/20' : ''}`}
-                    aria-invalid={!!errors.number_of_plots}
-                    aria-describedby={errors.number_of_plots ? 'number_of_plots-error' : undefined}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors?.number_of_plots ? 'border-error focus:ring-error/20' : ''}`}
+                    aria-invalid={!!errors?.number_of_plots}
+                    aria-describedby={errors?.number_of_plots ? 'number_of_plots-error' : undefined}
                     required
                   />
-                  {errors.number_of_plots && (
+                  {errors?.number_of_plots && (
                     <p id="number_of_plots-error" className="text-xs text-error mt-1" role="alert">
                       {errors.number_of_plots}
                     </p>
@@ -1065,7 +1058,7 @@ export default function CreateProject() {
                   })()}
                 </div>
 
-                {/* Sections & Blocks */}
+                
                 <div className="border border-dashed border-neutral-200 rounded-xl p-6 bg-white">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -1125,18 +1118,18 @@ export default function CreateProject() {
                             }
                           }}
                           maxLength={MAX_BLOCK_NAME_LENGTH}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., Tower A"
                           disabled={!formData.number_of_plots}
-                          aria-invalid={!!blockFormErrors.name}
-                          aria-describedby={blockFormErrors.name ? 'block-name-error' : undefined}
+                          aria-invalid={!!blockFormErrors?.name}
+                          aria-describedby={blockFormErrors?.name ? 'block-name-error' : undefined}
                         />
-                        {blockFormErrors.name && (
+                        {blockFormErrors?.name && (
                           <p id="block-name-error" className="text-xs text-error mt-1" role="alert">
-                            {blockFormErrors.name}
+                            {blockFormErrors?.name}
                           </p>
                         )}
-                        {!blockFormErrors.name && (
+                        {!blockFormErrors?.name && (
                           <p className="text-xs text-neutral-500 mt-1">
                             Must contain at least one letter. Max {MAX_BLOCK_NAME_LENGTH} characters.
                           </p>
@@ -1174,7 +1167,7 @@ export default function CreateProject() {
                               }
                             }
                           }}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.number_of_plots ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.number_of_plots ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., 10"
                           disabled={!formData.number_of_plots}
                           onBlur={(e) => {
@@ -1192,7 +1185,7 @@ export default function CreateProject() {
                             }
                           }}
                         />
-                        {blockFormErrors.number_of_plots && <p className="text-xs text-error mt-1">{blockFormErrors.number_of_plots}</p>}
+                        {blockFormErrors?.number_of_plots && <p className="text-xs text-error mt-1">{blockFormErrors?.number_of_plots}</p>}
                       </div>
 
                       <div>
@@ -1214,7 +1207,7 @@ export default function CreateProject() {
                                       grid_rows: suggested.rows,
                                       grid_cols: suggested.cols
                                     }))
-                                    if (blockFormErrors.grid_rows) {
+                                    if (blockFormErrors?.grid_rows) {
                                       setBlockFormErrors(prev => ({ ...prev, grid_rows: undefined }))
                                     }
                                   }}
@@ -1232,11 +1225,11 @@ export default function CreateProject() {
                           value={blockForm.grid_rows || ''}
                           min={0}
                           onChange={(e) => handleBlockFieldChange('grid_rows', Number(e.target.value))}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.grid_rows ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.grid_rows ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., 4"
                           disabled={!formData.number_of_plots}
                         />
-                        {blockFormErrors.grid_rows && <p className="text-xs text-error mt-1">{blockFormErrors.grid_rows}</p>}
+                        {blockFormErrors?.grid_rows && <p className="text-xs text-error mt-1">{blockFormErrors?.grid_rows}</p>}
                         {blockForm.number_of_plots > 0 && blockForm.grid_rows && blockForm.grid_cols && (() => {
                           const capacity = blockForm.grid_rows * blockForm.grid_cols
                           const suggested = calculateGridDimensions(blockForm.number_of_plots)
@@ -1259,11 +1252,11 @@ export default function CreateProject() {
                           value={blockForm.grid_cols || ''}
                           min={0}
                           onChange={(e) => handleBlockFieldChange('grid_cols', Number(e.target.value))}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.grid_cols ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors?.grid_cols ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., 5"
                           disabled={!formData.number_of_plots}
                         />
-                        {blockFormErrors.grid_cols && <p className="text-xs text-error mt-1">{blockFormErrors.grid_cols}</p>}
+                        {blockFormErrors?.grid_cols && <p className="text-xs text-error mt-1">{blockFormErrors?.grid_cols}</p>}
                       </div>
 
                       <div className="md:col-span-2 flex flex-wrap gap-3">
@@ -1325,9 +1318,10 @@ export default function CreateProject() {
                   )}
                 </div>
               </div>
+            </div>
 
-              {/* Assigned Agents Section */}
-              <div className="mt-8 pt-6 border-t border-neutral-200">
+            
+            <div className="mt-8 pt-6 border-t border-neutral-200">
                 <div className="mb-4">
                   <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
                     <i className="fas fa-users text-primary mr-3"></i>
@@ -1345,7 +1339,7 @@ export default function CreateProject() {
                   </div>
                 ) : (
                   <>
-                    {/* Selected Agents Area */}
+                    
                     {assignedAgentIds.length > 0 && (
                       <div className="mb-4 flex flex-wrap gap-2">
                         {availableAgents
@@ -1377,7 +1371,7 @@ export default function CreateProject() {
                       </div>
                     )}
 
-                    {/* Agent Search */}
+                    
                     <div className="relative mb-3">
                       <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
                       <input
@@ -1487,7 +1481,7 @@ export default function CreateProject() {
                 )}
               </div>
 
-              {/* Form Actions */}
+              
               <div className="mt-8 flex items-center justify-end gap-4 pt-6 border-t border-neutral-200">
                 <button
                   type="button"

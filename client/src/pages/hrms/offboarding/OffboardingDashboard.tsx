@@ -8,6 +8,7 @@ import NavbarActionsPortal from '../../../components/layout/NavbarActionsPortal'
 import type { OffboardingListItem, OnboardingStatus } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
 import Loader from '../../../components/Loader'
+import { StatCard } from '../../../components/StatCard'
 
 const STATUS_BADGE: Record<OnboardingStatus, string> = {
   pending: 'bg-warning/10 text-warning',
@@ -15,8 +16,6 @@ const STATUS_BADGE: Record<OnboardingStatus, string> = {
   completed: 'bg-success/10 text-success',
   rejected: 'bg-error/10 text-error'
 }
-
-
 
 export default function OffboardingDashboard() {
   const { data: profile } = useProfile()
@@ -185,42 +184,39 @@ export default function OffboardingDashboard() {
       {/* Main Content */}
       <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
-          {/* Header */}
+          
           <div className="mb-8 flex items-center justify-between flex-wrap gap-4">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-user-minus text-white text-xl"></i>
+            <div>
+              <div className="flex items-center mb-2">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className="fas fa-user-minus text-white text-xl"></i>
+                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">Offboarding Management</h1>
               </div>
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Offboarding Management</h1>
-                <p className="text-neutral-600 text-lg">Track exit workflows and checklist progress</p>
-              </div>
+              <p className="text-neutral-600 text-lg">Track exit workflows and checklist progress</p>
             </div>
             <div className="flex items-center gap-3">
-              <NavbarActionsPortal>
-                <div className="shrink-0">
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (activeFilterCount > 0) {
-                      setShowFilters(true)
-                    } else {
-                      setShowFilters(!showFilters)
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                  {activeFilterCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
-                </div>
-              </NavbarActionsPortal>
+              
+              <button
+                data-filter-toggle="true"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (activeFilterCount > 0) {
+                    setShowFilters(true)
+                  } else {
+                    setShowFilters(!showFilters)
+                  }
+                }}
+                className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+              >
+                <i className="fas fa-filter mr-2 text-primary"></i>
+                {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                {activeFilterCount > 0 && (
+                  <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
               {canCreate && (
                 <button
                   type="button"
@@ -234,7 +230,7 @@ export default function OffboardingDashboard() {
             </div>
           </div>
 
-          {/* Active Filters Indicator */}
+          
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -244,90 +240,39 @@ export default function OffboardingDashboard() {
             />
           )}
 
-          {/* Stats - aligned with Onboarding dashboard styles */}
+          
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
-            {/* Total */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('all')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'all'
-                ? 'border-primary scale-105 shadow-xl'
-                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Total</h3>
-                <i className="fas fa-users text-primary text-xl"></i>
-              </div>
-              <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
-            </button>
-
-            {/* Pending */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('pending')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'pending'
-                ? 'border-neutral-500 scale-105 shadow-xl'
-                : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
-                <i className="fas fa-hourglass-start text-neutral-500 text-xl"></i>
-              </div>
-              <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
-            </button>
-
-            {/* In Progress */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('in_progress')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'in_progress'
-                ? 'border-warning scale-105 shadow-xl'
-                : 'border-transparent hover:border-warning/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
-                <i className="fas fa-spinner text-warning text-xl"></i>
-              </div>
-              <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
-            </button>
-
-            {/* Completed */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('completed')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'completed'
-                ? 'border-success scale-105 shadow-xl'
-                : 'border-transparent hover:border-success/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
-                <i className="fas fa-check-circle text-success text-xl"></i>
-              </div>
-              <p className="text-3xl font-bold text-success">{stats.completed}</p>
-            </button>
+            <StatCard
+              title="Total"
+              value={stats.total}
+              icon="fas fa-users"
+              isActive={filterStatus === 'all'}
+              onClick={() => setFilterStatus('all')}
+            />
+            <StatCard
+              title="Pending"
+              value={stats.pending}
+              icon="fas fa-hourglass-start"
+              isActive={filterStatus === 'pending'}
+              onClick={() => setFilterStatus('pending')}
+            />
+            <StatCard
+              title="In Progress"
+              value={stats.in_progress}
+              icon="fas fa-spinner"
+              isActive={filterStatus === 'in_progress'}
+              onClick={() => setFilterStatus('in_progress')}
+            />
+            <StatCard
+              title="Completed"
+              value={stats.completed}
+              icon="fas fa-check-circle"
+              isActive={filterStatus === 'completed'}
+              onClick={() => setFilterStatus('completed')}
+            />
           </div>
 
-          {/* Error State */}
+          
           {error && (
             <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error">
               <i className="fas fa-exclamation-circle mr-2"></i>
@@ -335,7 +280,7 @@ export default function OffboardingDashboard() {
             </div>
           )}
 
-          {/* List */}
+          
           <div className="bg-background-secondary border rounded-lg shadow-lg p-6">
             <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-lg font-semibold text-neutral-900">Offboarding Requests</h2>
@@ -427,5 +372,4 @@ export default function OffboardingDashboard() {
     </div>
   )
 }
-
 

@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import { ProjectService } from '../services/projectService'
 import { calculateGridDimensions } from './gridCalculations'
 import { formatDatePreserveInput } from './dateFormat'
@@ -8,6 +8,7 @@ import { STATUS_LABELS } from '../constants/inventory'
 import type { ProjectWithPlots, Plot } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
 import type { QuotationHoldInfo } from '../constants/inventory'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 
 /**
  * Parse plot size from string (e.g., "1200 sqft" -> { value: 1200, unit: "sqft" })
@@ -405,8 +406,6 @@ export const validateImportData = async (
         continue
       }
 
-
-
       // Validate Dimension Unit (must be "ft")
       if (!dimensionUnitStr) {
         const msg = `Row ${rowNum}: Dimension Unit is required when Plot Size is provided for unit "${unitNumber}".`
@@ -457,7 +456,6 @@ export const validateImportData = async (
           finalPlotSize = `${parsedPlotSize.value.toFixed(1)} ${parsedPlotSize.unit}`
         }
       }
-
 
     }
 
@@ -827,11 +825,17 @@ export const executeImport = async (
         if (errorMsg.includes('already exists') || errorMsg.includes('duplicate') || errorMsg.includes('Grid full')) {
           try {
             // Attempt to find existing plot to update
-            let query = supabase.from('plots').select('id').eq('project_id', project.id).ilike('plot_number', row.plot_number.trim())
-            if (currentBlockId) query = query.eq('block_id', currentBlockId)
-            else query = query.is('block_id', null)
+            const findIdResponse = await fetch(`${API_BASE_URL}/api/plots/find-id?projectId=${project.id}&plotNumber=${encodeURIComponent(row.plot_number.trim())}${currentBlockId ? `&blockId=${currentBlockId}` : ''}`, {
+              headers: getAuthHeaders()
+            });
+            
+            if (!findIdResponse.ok) {
+              const errorResult = await findIdResponse.json();
+              throw new Error(errorResult.error || 'Failed to find plot');
+            }
 
-            const { data: existingPlot } = await query.maybeSingle()
+            const existingPlots = await findIdResponse.json();
+            const existingPlot = existingPlots[0];
 
             if (existingPlot) {
               await ProjectService.updatePlot(existingPlot.id, {
@@ -871,7 +875,6 @@ export const executeImport = async (
       for (const blockId of createdBlockIds) {
         const successCountForBlock = blockUnitSuccessCounts.get(blockId) || 0
         if (successCountForBlock === 0) {
-          console.log(`Cleaning up empty block ${blockId} because no units were successfully imported.`)
           try {
             await ProjectService.deleteBlock(blockId, userProfile)
           } catch (cleanupError) {

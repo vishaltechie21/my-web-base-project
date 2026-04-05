@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-import { useAIMode } from '../hooks/useAIMode';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import Swal from 'sweetalert2';
 import { useCall } from '../hooks/useCall';
 import { AI_AGENT_TYPE, getAgentType } from '../types/user';
@@ -67,7 +66,10 @@ export default function LeadProfileClickToCall({
             return null;
         }
 
-            const resolvedAgentType = getAgentType(data);
+            const resolvedAgentType = getAgentType(data ? {
+                profile_type: data.profile_type,
+                agent_type: data.agent_type === 'human' || data.agent_type === 'ai' ? data.agent_type : null
+            } : null);
             const rawProvider = String((data?.preferences as Record<string, unknown> | null)?.ai_calling_provider || '').trim().toLowerCase();
             const resolvedProvider: 'vobiz' | 'callerdesk' | null =
                 rawProvider === 'vobiz' || rawProvider === 'callerdesk' ? rawProvider : null;
@@ -175,7 +177,6 @@ export default function LeadProfileClickToCall({
         };
 
         if (onStatusChangeInitiated && nextMap[normalizedStatus]) {
-            console.log(`🚀 [LeadProfileClickToCall] Optimistically triggering status change modal for: ${normalizedStatus} -> ${nextMap[normalizedStatus]}`);
             onStatusChangeInitiated(currentStatus || 'Not Contacted', nextMap[normalizedStatus]);
         }
 
@@ -227,7 +228,7 @@ export default function LeadProfileClickToCall({
                     }`}></i>
             </button>
 
-            {/* Provider Selector Menu */}
+            
             {showMenu && createPortal(
                 <>
                     <div className="fixed inset-0 z-[9998]" onClick={() => setShowMenu(false)}></div>

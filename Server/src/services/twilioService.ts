@@ -36,8 +36,6 @@ export class TwilioService {
                 }
             }
 
-            console.log(`[TwilioService] Sending SMS to ${cleanedTo}...`);
-
             const auth = Buffer.from(`${this.accountSid}:${this.authToken}`).toString('base64');
 
             const params = new URLSearchParams();
@@ -56,7 +54,6 @@ export class TwilioService {
                 }
             );
 
-            console.log(`[TwilioService] SMS sent successfully: ${response.data.sid}`);
             return response.data;
         } catch (error: unknown) {
             const err = error as { response?: { data?: TwilioResponseData }; message?: string };

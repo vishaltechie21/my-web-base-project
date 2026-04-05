@@ -1,4 +1,4 @@
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { Database } from '../../../supabase/types/database.types'
 import { UserService } from './userService'
@@ -118,7 +118,7 @@ export class ManagerService {
     const { data: leads, error: leadsError } = await supabase
       .from('leads')
       .select('*')
-      .eq('organization_id', managerData.organization_id)
+      .eq('organization_id', managerData.organization_id || '')
       .is('assigned_to', null)
       .order('created_at', { ascending: false })
       .limit(20)
@@ -223,7 +223,7 @@ export class ManagerService {
         return {
           ...agent,
           performance
-        } as ManagerTeamMember
+        } as unknown as ManagerTeamMember
       })
     )
 
@@ -320,7 +320,7 @@ export class ManagerService {
     const { error: updateError } = await supabase
       .from('users')
       .update({
-        status: isBlocked ? 'blocked' : 'active',
+        status: isBlocked ? 'suspended' : 'active',
         updated_at: new Date().toISOString()
       })
       .eq('id', agentId)
@@ -542,12 +542,12 @@ export class ManagerService {
         user_id: notificationData.userId || '00000000-0000-0000-0000-000000000000', // Placeholder for admin notifications
         title: notificationData.title,
         body: notificationData.body,
-        type: notificationData.type,
-        priority: notificationData.priority,
+        type: notificationData.type as Database['public']['Enums']['crm_notification_type'],
+        priority: notificationData.priority as Database['public']['Enums']['crm_notification_priority'],
         channels: ['in_app', 'push', 'email'], // Ensure email notifications are sent
         lead_id: notificationData.leadId,
-        metadata: notificationData.metadata || {},
-        organization_id: this.user?.id
+        metadata: (notificationData.metadata || {}) as Database['public']['Tables']['notification']['Insert']['metadata'],
+        organization_id: this.user?.id || null
       })
 
     if (error) {

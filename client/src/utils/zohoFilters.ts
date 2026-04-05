@@ -18,8 +18,7 @@ export const getSafeSessionItem = (key: string, defaultValue: string = ''): stri
   try {
     const item = sessionStorage.getItem(key)
     return item === null ? defaultValue : item
-  } catch (error) {
-    console.warn(`Error reading from sessionStorage for key "${key}":`, error)
+  } catch (_error) {
     return defaultValue
   }
 }
@@ -51,7 +50,6 @@ export const getSafeZohoFilters = (key: string): ZohoFilterData | null => {
       return parsed as ZohoFilterData
     }
 
-    console.warn(`Invalid filter structure found in sessionStorage for key "${key}", resetting filters.`)
     return null
   } catch (error) {
     console.error(`Failed to parse filters from sessionStorage for key "${key}":`, error)

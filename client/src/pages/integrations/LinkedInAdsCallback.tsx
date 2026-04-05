@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 
@@ -18,8 +18,6 @@ export default function LinkedInAdsCallback() {
       const error = searchParams.get('error');
       // const state = searchParams.get('state'); // TODO: Implement state validation for security
 
-      console.log('LinkedIn OAuth callback received:', { code: !!code, error });
-
       if (error) {
         throw new Error(`OAuth error: ${error}`);
       }
@@ -33,15 +31,11 @@ export default function LinkedInAdsCallback() {
         throw new Error('User not authenticated');
       }
 
-      console.log('Exchanging code for tokens...');
       // Exchange code for tokens
       const tokens = await linkedinAdsAPI.exchangeCodeForTokens(code);
-      console.log('Tokens received:', { hasAccessToken: !!tokens.access_token });
 
       // Get LinkedIn Ads accounts
-      console.log('Fetching LinkedIn Ads accounts...');
       const accounts = await linkedinAdsAPI.getAccounts(tokens.access_token);
-      console.log('Accounts received:', accounts.length);
 
       if (accounts.length === 0) {
         throw new Error('No LinkedIn Ads accounts found');
@@ -53,9 +47,7 @@ export default function LinkedInAdsCallback() {
 
       // Get selected rule ID from localStorage
       const selectedRuleId = localStorage.getItem('pending_rule_id');
-      console.log('Selected rule ID:', selectedRuleId);
 
-      console.log('Storing account in database...');
       // Store account in database
       const { error: dbError } = await supabase
         .from('ad_accounts')
@@ -81,7 +73,6 @@ export default function LinkedInAdsCallback() {
         throw new Error(`Database error: ${dbError.message}`);
       }
 
-      console.log('Account linked successfully');
       setStatus('success');
       
       // Clean up localStorage
@@ -164,4 +155,5 @@ export default function LinkedInAdsCallback() {
     </div>
   );
 }
+
 

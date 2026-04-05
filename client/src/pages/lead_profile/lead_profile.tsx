@@ -1,8 +1,16 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { supabase } from '../../../../supabase/lib/supabase'
-import type { Database } from '../../../../supabase/types/database.types'
+import type { Database } from '../../../supabase/types/database.types'
+import {
+    deleteLeadApi,
+    fetchLeadByIdApi,
+    fetchLeadPlotsApi,
+    fetchManagerAgentIds,
+    fetchAssignableUsersForLeads,
+    fetchUserForAssignment,
+    updateLeadApi
+} from '../../services/leadsServerApi'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
@@ -21,9 +29,7 @@ import LeadOwnerCard from './LeadOwnerCard'
 import LeadProfileDealStages from './LeadProfileDealStages'
 import LeadProfileToolbar from './LeadProfileToolbar'
 import LeadProfileOverview from './LeadProfileOverview'
-import LeadProfileModals from './LeadProfileModals'
-import { SectionCard } from '../../components/ui/SectionCard'
-import { MetricCard } from '../../components/ui/MetricCard'
+import LeadProfileModals, { type AssignableUser } from './LeadProfileModals'
 import { createTaskHandlers } from './leadProfileTaskHandlers'
 import { extractWhatsappDigits, sanitizeWhatsappInputDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
 import { countCharacters } from './leadProfileFormatting'
@@ -217,14 +223,14 @@ export default function LeadProfile() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [isEditing, setIsEditing] = useState(false)
-    const [formData, setFormData] = useState<Partial<LeadRow>>({})
-    const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>({})
-    const [formErrors, setFormErrors] = useState<Partial<Record<keyof LeadRow, string>>>({})
+    const [formData, setFormData] = useState<Partial<LeadRow>>()
+    const [originalFormData, setOriginalFormData] = useState<Partial<LeadRow>>()
+    const [formErrors, setFormErrors] = useState<Partial<Record<keyof LeadRow, string>>>()
     const [activeTab, setActiveTab] = useState<'overview' | 'timeline'>('overview')
     // State for individually editing fields
     const [editingFields, setEditingFields] = useState<Set<keyof LeadRow>>(new Set())
-    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>({})
-    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>({})
+    const [individualFieldValues, setIndividualFieldValues] = useState<Partial<Record<keyof LeadRow, string | null>>>()
+    const [originalFieldValues, setOriginalFieldValues] = useState<Partial<Record<keyof LeadRow, string>>>()
     const activeEditingFieldRef = useRef<keyof LeadRow | null>(null)
     const [showCallModal, setShowCallModal] = useState(false)
     const [isTimelineNoteEditing, setIsTimelineNoteEditing] = useState(false)
@@ -433,19 +439,7 @@ export default function LeadProfile() {
                         // For managers, check if the request is from one of their agents
                         if (profile?.role === 'manager' && requestedById) {
                             try {
-                                const { data: managerAgents, error: agentsError } = await supabase
-                                    .from('users')
-                                    .select('id')
-                                    .eq('parent_id', profile.id)
-                                    .eq('role', 'agent')
-
-                                if (agentsError) {
-                                    console.error('Error fetching manager agents:', agentsError)
-                                    setLatestReopenRequest(null)
-                                    return
-                                }
-
-                                const agentIds = managerAgents?.map(agent => agent.id) || []
+                                const agentIds = await fetchManagerAgentIds()
                                 // Check if request is from one of the manager's agents
                                 isManagerAgentRequest = agentIds.includes(requestedById)
 
@@ -502,9 +496,9 @@ export default function LeadProfile() {
     // Lead Owner Details collapse state
     const [isLeadOwnerExpanded, setIsLeadOwnerExpanded] = useState(false)
 
-    const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, phone?: string }[]>([])
+    const [assignableUsers, setAssignableUsers] = useState<AssignableUser[]>([])
     const [loadingAssignableUsers, setLoadingAssignableUsers] = useState(false)
-    const [selectedNewAgent, setSelectedNewAgent] = useState<{ id: string, name: string, email: string, role: string, phone?: string } | null>(null)
+    const [selectedNewAgent, setSelectedNewAgent] = useState<AssignableUser | null>(null)
 
     // Status change modal state
     const [showStatusChangeModal, setShowStatusChangeModal] = useState(false)
@@ -539,67 +533,19 @@ export default function LeadProfile() {
 
         try {
             setLoading(true)
-            const { data, error } = await supabase
-                .from('leads')
-                .select('*')
-                .eq('id', id)
-                .single()
-
-            if (error) {
-                setError(error.message)
-                setLead(null)
-                return
-            }
-
-            if (!data) {
-                setError('Lead not found')
-                setLead(null)
-                return
-            }
-
-            let leadRecord = data
-            const subsourceValue = leadRecord.subsource?.toLowerCase().trim()
-            const isSiteVisitSubsource =
-                subsourceValue === 'site visit' ||
-                subsourceValue === 'site visite'
-
-            if (isSiteVisitSubsource) {
-                const updatePayload: Partial<LeadRow> = {}
-
-                if (!leadRecord.is_deal) {
-                    updatePayload.is_deal = true
-                }
-
-                const needsSiteVisitStage =
-                    !leadRecord.deal_stage || leadRecord.deal_stage === 'Qualified'
-
-                if (needsSiteVisitStage) {
-                    updatePayload.deal_stage = 'Site Visit'
-                }
-
-                if (Object.keys(updatePayload).length > 0) {
-                    try {
-                        const { error: updateError } = await supabase
-                            .from('leads')
-                            .update(updatePayload)
-                            .eq('id', leadRecord.id)
-
-                        if (!updateError) {
-                            leadRecord = {
-                                ...leadRecord,
-                                ...updatePayload
-                            }
-                        } else {
-                            console.error('Error updating site visit lead defaults:', updateError)
-                        }
-                    } catch (updateException) {
-                        console.error('Exception updating site visit lead defaults:', updateException)
-                    }
-                }
-            }
+            const { lead: leadRow, assignedUser: assignedFromApi } = await fetchLeadByIdApi(id)
+            const leadRecord = leadRow as LeadRow
 
             setLead(leadRecord)
+            setFormData({ ...leadRecord })
+            setIndividualFieldValues({ ...leadRecord } as unknown as Partial<Record<keyof LeadRow, string | null>>)
             setError(null)
+
+            if (assignedFromApi) {
+                setAssignedUser(assignedFromApi as Database['public']['Tables']['users']['Row'])
+            } else {
+                setAssignedUser(null)
+            }
 
             if (leadRecord.organization_id && !leadRecord.is_deal) {
                 try {
@@ -611,22 +557,6 @@ export default function LeadProfile() {
                 }
             } else {
                 setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
-            }
-
-            if (leadRecord.assigned_to) {
-                const { data: userData, error: userError } = await supabase
-                    .from('users')
-                    .select('*')
-                    .eq('id', leadRecord.assigned_to)
-                    .single()
-
-                if (!userError && userData) {
-                    setAssignedUser(userData)
-                } else {
-                    setAssignedUser(null)
-                }
-            } else {
-                setAssignedUser(null)
             }
 
             // Check for expired quotation (async, don't block UI)
@@ -677,25 +607,8 @@ export default function LeadProfile() {
             setUnitHoldLoading(true)
 
             if (trackedUnitIds.size > 0) {
-                const { data, error } = await supabase
-                    .from('plots')
-                    .select(`
-                        id,
-                        plot_number,
-                        project_id,
-                        status,
-                        hold_by,
-                        hold_valid_till,
-                        projects ( name ),
-                        blocks ( name )
-                    `)
-                    .in('id', Array.from(trackedUnitIds))
-
-                if (error) {
-                    throw error
-                }
-
-                const plotsWithRelations = (data ?? []) as {
+                const rawPlots = await fetchLeadPlotsApi(lead.id)
+                const plotsWithRelations = (rawPlots ?? []) as {
                     id: string;
                     plot_number: string;
                     project_id: string;
@@ -725,7 +638,7 @@ export default function LeadProfile() {
                     return rel.name ?? null
                 }
 
-                const parsedUnits: LeadUnitSummary[] = (data ?? []).map(plot => ({
+                const parsedUnits: LeadUnitSummary[] = plotsWithRelations.map(plot => ({
                     id: plot.id,
                     plotNumber: plot.plot_number,
                     status: plot.status as LeadUnitSummary['status'],
@@ -790,14 +703,11 @@ export default function LeadProfile() {
                 timestamp: string;
             }>
 
-            console.log('📞 [LeadProfile] Received callCompleted event:', customEvent.detail)
-
             const currentLead = leadRef.current
 
             // Only process if it's for the current lead
             if (customEvent.detail.leadId === id && currentLead) {
                 const hangupCause = customEvent.detail.hangupCause;
-                console.log(`✅ [LeadProfile] Call completed for current lead. Cause: "${hangupCause || 'N/A'}"`)
 
                 const callDetails = {
                     call_status: customEvent.detail.callStatus,
@@ -811,18 +721,15 @@ export default function LeadProfile() {
                 const isAnswered = hangupCause && (hangupCause.startsWith('ANSWER') || hangupCause === 'Completed');
 
                 if (!isAnswered) {
-                    console.log(`ℹ️ [LeadProfile] Skipping popup. Hangup cause "${hangupCause}" is not a recognized answer status.`);
                     return;
                 }
 
                 // Check lead status and show appropriate modal
                 // Normalize status for comparison
                 const currentStatusNormalized = (currentLead.status || '').trim().toLowerCase();
-                console.log(`[LeadProfile] Checking status: "${currentLead.status}" (normalized: "${currentStatusNormalized}")`);
 
                 if (currentStatusNormalized === 'not contacted' || currentStatusNormalized === 'new' || currentStatusNormalized === 'uncontacted') {
                     // Also trigger on webhook completion as a fail-safe
-                    console.log('✅ [LeadProfile] Lead status is "Not Contacted", showing status change modal via webhook')
 
                     setPendingStatusChange({
                         oldStatus: currentLead.status || 'Not Contacted',
@@ -832,7 +739,6 @@ export default function LeadProfile() {
                     setShowStatusChangeModal(true)
                 } else if (currentStatusNormalized === 'attempted to contact') {
                     // Show status change modal for Attempted to Contact -> Contacted
-                    console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing status change modal`)
 
                     setPendingStatusChange({
                         oldStatus: currentLead.status || '',
@@ -841,19 +747,15 @@ export default function LeadProfile() {
                     })
 
                     setShowStatusChangeModal(true)
-                    console.log('✅ [LeadProfile] Status change modal opened for call completion')
 
                 } else if (currentStatusNormalized === 'contacted' || currentStatusNormalized === 'follow up') {
                     // Lead is already "Contacted" or "Follow Up", show generic description modal
-                    console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing call description modal`)
 
                     setCallDescriptionDetails(callDetails)
                     setShowCallDescriptionModal(true)
-                    console.log('✅ [LeadProfile] Call description modal opened')
 
                 } else {
                     // For any other status, don't show popup
-                    console.log(`ℹ️ [LeadProfile] Lead status is "${currentLead.status}", not showing any modal`)
                 }
             }
         }
@@ -868,7 +770,6 @@ export default function LeadProfile() {
     useEffect(() => {
         const handleTimelineEventCreated = (event: Event) => {
             const detail = (event as CustomEvent).detail;
-            console.log('📅 [LeadProfile] Timeline event created:', detail);
 
             if (detail.leadId !== id) return;
 
@@ -880,7 +781,6 @@ export default function LeadProfile() {
 
                 // If lead is already Contacted or Follow Up, show description modal immediately so agent can type notes
                 if (currentLead && isContactedOrFollowUp) {
-                    console.log(`✅ [LeadProfile] New call started for "${currentLead.status}" lead. Opening description modal.`);
                     // We don't have call details yet (duration etc), but we can open the modal for notes.
                     setCallDescriptionDetails({
                         call_status: 'Initiated',
@@ -985,8 +885,8 @@ export default function LeadProfile() {
         ]
 
         for (const key of keysToCheck) {
-            const currentValue = formData[key]
-            const originalValue = originalFormData[key]
+            const currentValue = formData?.[key]
+            const originalValue = originalFormData?.[key]
 
             // Handle null/undefined comparison
             if (currentValue !== originalValue) {
@@ -1003,7 +903,7 @@ export default function LeadProfile() {
     const handleEditLead = () => {
         if (isEditing) {
             // Validate all fields before saving
-            const validationErrors = collectLeadValidationErrors(formData)
+            const validationErrors = collectLeadValidationErrors(formData || {})
             if (validationErrors.length > 0) {
                 void Swal.fire({
                     title: 'Invalid Input',
@@ -1021,7 +921,7 @@ export default function LeadProfile() {
             setEditingFields(new Set())
             setIndividualFieldValues({})
             // Save original form data for comparison
-            setOriginalFormData({ ...formData })
+            setOriginalFormData({ ...formData } as Record<string, unknown>)
             // Clear any existing errors
             setFormErrors({})
             // Enter edit mode
@@ -1035,7 +935,7 @@ export default function LeadProfile() {
         // Reset all editing states first
         setIsEditing(false)
         setFormData(lead || {})
-        setOriginalFormData({})
+        setOriginalFormData({} as Record<string, unknown>)
         setFormErrors({})
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())
@@ -1046,7 +946,6 @@ export default function LeadProfile() {
         setFormType(null)
         setHasUserInteracted(false)
     }
-
 
     // Track if there are unsaved changes (memoized)
     const unsavedChanges = hasUnsavedChanges()
@@ -1070,8 +969,8 @@ export default function LeadProfile() {
     const hasUnsavedIndividualFieldChanges = useCallback((fieldName: keyof LeadRow): boolean => {
         if (!lead || !editingFields.has(fieldName)) return false
 
-        const currentValue = individualFieldValues[fieldName]?.trim() || ''
-        const originalValue = originalFieldValues[fieldName]?.trim() || ''
+        const currentValue = individualFieldValues?.[fieldName]?.trim() || ''
+        const originalValue = originalFieldValues?.[fieldName]?.trim() || ''
 
         // Compare values (handle null/undefined)
         return String(currentValue) !== String(originalValue)
@@ -1652,7 +1551,7 @@ export default function LeadProfile() {
 
     // Handle individual field save
     const handleIndividualFieldSave = useCallback(async (fieldName: keyof LeadRow) => {
-        if (!lead) return
+        if (!lead || !individualFieldValues) return
 
         let newValueRaw = individualFieldValues[fieldName]
         // Normalize mobile and WhatsApp numbers to ensure consistent +91 prefix format
@@ -1719,29 +1618,14 @@ export default function LeadProfile() {
                 updatePayload.number_of_visitor = newValue ? parseInt(newValue, 10) : null
             }
 
-            const { error } = await supabase
-                .from('leads')
-                .update(updatePayload)
-                .eq('id', lead.id)
+            const updatedLead = (await updateLeadApi(
+                lead.id,
+                updatePayload as Record<string, unknown>
+            )) as LeadRow
 
-            if (error) throw error
-
-            // Refresh lead data
-            const { data: updatedLead, error: fetchError } = await supabase
-                .from('leads')
-                .select('*')
-                .eq('id', lead.id)
-                .single()
-
-            if (fetchError) throw fetchError
-
-            if (updatedLead) {
-                setLead(updatedLead)
-                // Update formData to keep it in sync (in case user switches to global edit mode)
-                setFormData(updatedLead)
-                // Create timeline event for the change
-                await createLeadUpdateTimelineEvent(lead.id, oldData, updatedLead)
-            }
+            setLead(updatedLead)
+            setFormData(updatedLead)
+            await createLeadUpdateTimelineEvent(lead.id, oldData, updatedLead)
 
             // Exit individual edit mode
             handleCancelIndividualEdit(fieldName)
@@ -1799,34 +1683,10 @@ export default function LeadProfile() {
         try {
             const oldStage = lead.deal_stage || 'Not Set'
 
-            const { error } = await supabase
-                .from('leads')
-                .update({ deal_stage: newStage })
-                .eq('id', lead.id)
+            const updated = (await updateLeadApi(lead.id, { deal_stage: newStage })) as LeadRow
+            setLead(updated)
 
-            if (error) throw error
-
-            // Update local state
-            setLead({ ...lead, deal_stage: newStage })
-
-            // Get current user info for timeline event
-            const savedSession = localStorage.getItem('user_session')
-            let userName = 'Unknown User'
-            if (savedSession) {
-                try {
-                    const parsed = JSON.parse(savedSession)
-                    const { data: userProfile } = await supabase
-                        .from('users')
-                        .select('name')
-                        .eq('id', parsed.user_id)
-                        .single()
-                    if (userProfile?.name) {
-                        userName = userProfile.name
-                    }
-                } catch (e) {
-                    console.error('Error getting user name:', e)
-                }
-            }
+            const userName = profile?.name?.trim() || 'Unknown User'
 
             // Create timeline event for stage change
             await createAutoTimelineEvent({
@@ -1870,34 +1730,15 @@ export default function LeadProfile() {
 
             setLoadingAssignableUsers(true)
             try {
-                let query = supabase
-                    .from('users')
-                    .select('id, name, email, role, phone')
-                    .eq('status', 'active')
-
-                if (profile.role === 'organization') {
-                    // Organization can see all agents in their org (managers are excluded)
-                    query = query
-                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
-                        .eq('organization_id', profile.id)
-                } else if (profile.role === 'manager') {
-                    // Manager can only see their own agents
-                    query = query
-                        .eq('role', 'agent')
-                        .eq('parent_id', profile.id)
-                } else if (profile.role === 'administrator') {
-                    query = query
-                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
-
-                    if (lead?.organization_id) {
-                        query = query.eq('organization_id', lead.organization_id)
-                    }
-                }
-
-                const { data, error } = await query.order('name')
-
-                if (error) throw error
-                setAssignableUsers(data || [])
+                const forOrganizationId =
+                    profile.role === 'administrator' && lead?.organization_id
+                        ? lead.organization_id
+                        : undefined
+                const data = await fetchAssignableUsersForLeads(forOrganizationId)
+                setAssignableUsers((data || []).map(user => ({
+                    ...user,
+                    phone: user.phone || undefined
+                })))
             } catch (error) {
                 console.error('Error fetching assignable users:', error)
                 setAssignableUsers([])
@@ -1926,79 +1767,17 @@ export default function LeadProfile() {
             return
         }
 
-        if (profile?.role === 'manager') {
-            const { data: managedAgent, error: managedAgentError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('id', newAgentId)
-                .eq('parent_id', profile.id)
-                .eq('role', 'agent')
-                .single()
-
-            if (managedAgentError || !managedAgent) {
-                await Swal.fire({
-                    title: 'Permission Denied',
-                    text: 'You can only reassign to agents under your management.',
-                    icon: 'error',
-                    confirmButtonText: 'OK'
-                })
-                setShowReassignModal(false)
-                setSelectedNewAgent(null)
-                return
-            }
-        }
-
         try {
-            // Get current user info for timeline event
-            const savedSession = localStorage.getItem('user_session')
-            interface UserSession {
-                user_id: string
-                name?: string
-                email?: string
-                role?: string
-            }
-            let userName = 'Unknown User'
-            if (savedSession) {
-                try {
-                    const parsed = JSON.parse(savedSession) as UserSession
-                    if (parsed.user_id) {
-                        const { data: userProfile } = await supabase
-                            .from('users')
-                            .select('name')
-                            .eq('id', parsed.user_id)
-                            .single()
-                        if (userProfile?.name) {
-                            userName = userProfile.name
-                        }
-                    }
-                } catch (e) {
-                    console.error('Error getting user name:', e)
-                }
-            }
+            const userName = profile?.name?.trim() || 'Unknown User'
 
             const oldAgentName = assignedUser?.name || 'Unassigned'
             const isInitialAssignment = !assignedUser
 
-            // Update assignment
-            const { error } = await supabase
-                .from('leads')
-                .update({ assigned_to: newAgentId })
-                .eq('id', lead.id)
+            const updated = (await updateLeadApi(lead.id, { assigned_to: newAgentId })) as LeadRow
+            setLead(updated)
 
-            if (error) throw error
-
-            // Fetch new assigned user details
-            const { data: newAssignedUser, error: userError } = await supabase
-                .from('users')
-                .select('*')
-                .eq('id', newAgentId)
-                .single()
-
-            if (userError) throw userError
-
-            // Update local state
-            setAssignedUser(newAssignedUser)
-            setLead({ ...lead, assigned_to: newAgentId })
+            const newAssignedUser = await fetchUserForAssignment(newAgentId)
+            setAssignedUser(newAssignedUser as Database['public']['Tables']['users']['Row'])
 
             // Create timeline event for assignment or reassignment
             await createAutoTimelineEvent({
@@ -2045,7 +1824,7 @@ export default function LeadProfile() {
         if (!lead) return
 
         // Validate character count for description field (min 20 characters)
-        if (formData.description) {
+        if (formData?.description) {
             const charCount = countCharacters(formData.description)
             if (charCount < 20) {
                 await Swal.fire({
@@ -2063,14 +1842,14 @@ export default function LeadProfile() {
         const additionalErrors: string[] = []
 
         // Validate street address
-        if (formData.street?.trim()) {
+        if (formData?.street?.trim()) {
             if (!/[A-Za-z]/.test(formData.street.trim())) {
                 additionalErrors.push('Street address must include alphabetic characters')
             }
         }
 
         // Validate date of birth
-        if (formData.date_of_birth) {
+        if (formData?.date_of_birth) {
             const selectedDate = new Date(formData.date_of_birth)
             const today = new Date()
             today.setHours(23, 59, 59, 999)
@@ -2080,7 +1859,7 @@ export default function LeadProfile() {
         }
 
         // Validate phone
-        if (formData.phone?.trim()) {
+        if (formData?.phone?.trim()) {
             const phoneValue = formData.phone.trim()
             const phoneDigits = phoneValue.replace(/\D/g, '')
             if (phoneValue.startsWith('+91')) {
@@ -2093,7 +1872,7 @@ export default function LeadProfile() {
         }
 
         // Validate mobile
-        if (formData.mobile?.trim()) {
+        if (formData?.mobile?.trim()) {
             const mobileDigits = extractWhatsappDigits(formData.mobile)
             if (mobileDigits.length > 0 && mobileDigits.length !== 10) {
                 additionalErrors.push('Mobile number must be exactly 10 digits')
@@ -2101,14 +1880,14 @@ export default function LeadProfile() {
         }
 
         // Validate website/web_page URLs
-        if (formData.website?.trim()) {
+        if (formData?.website?.trim()) {
             const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
             if (!urlPattern.test(formData.website.trim()) && !formData.website.trim().startsWith('www.')) {
                 additionalErrors.push('Website must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
 
-        if (formData.web_page?.trim()) {
+        if (formData?.web_page?.trim()) {
             const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
             if (!urlPattern.test(formData.web_page.trim()) && !formData.web_page.trim().startsWith('www.')) {
                 additionalErrors.push('Web page must be a valid URL (e.g., example.com or https://example.com)')
@@ -2116,14 +1895,14 @@ export default function LeadProfile() {
         }
 
         // Validate Twitter handle
-        if (formData.twitter?.trim()) {
+        if (formData?.twitter?.trim()) {
             const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
             if (!twitterPattern.test(formData.twitter.trim())) {
                 additionalErrors.push('Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.')
             }
         }
 
-        const validationErrors = collectLeadValidationErrors(formData)
+        const validationErrors = collectLeadValidationErrors(formData || {})
         const allErrors = [...validationErrors, ...additionalErrors]
 
         if (allErrors.length > 0) {
@@ -2140,6 +1919,10 @@ export default function LeadProfile() {
         try {
             const oldData = { ...lead }
 
+            if (!formData) {
+                throw new Error('No form data available')
+            }
+
             // Normalize WhatsApp and mobile numbers to ensure consistent +91 prefix format
             const whatsappDigits = extractWhatsappDigits(formData.skype_id ?? '')
             const normalizedWhatsapp = buildWhatsappValue(whatsappDigits)  // returns string | null
@@ -2147,58 +1930,47 @@ export default function LeadProfile() {
             const mobileDigits = extractWhatsappDigits(formData.mobile ?? '')
             const normalizedMobile = buildWhatsappValue(mobileDigits)  // returns string | null
 
-            const { data, error } = await supabase  // Add data to destructuring
-                .from('leads')
-                .update({
-                    // ...existing fields...
-                    message: formData.message,  // Add this line
-                    salutation: formData.salutation,
-                    first_name: formData.first_name,
-                    last_name: formData.last_name,
-                    full_name: formData.full_name,
-                    company: formData.company,
-                    email: formData.email,
-                    phone: lead.phone, // Phone field is non-editable, preserve original value
-                    status: formData.status,
-                    industry: formData.industry,
-                    title: formData.title,
-                    secondary_email: formData.secondary_email,
-                    mobile: normalizedMobile,
-                    date_of_birth: formData.date_of_birth,
-                    fax: formData.fax,
-                    website: formData.website,
-                    web_page: formData.web_page,
-                    street: formData.street,
-                    city: formData.city,
-                    state: formData.state,
-                    postal_code: formData.postal_code,
-                    country: formData.country,
-                    twitter: formData.twitter,
-                    skype_id: normalizedWhatsapp,
-                    email_opt_out: formData.email_opt_out,
-                    priority: formData.priority,
-                    currency: formData.currency,
-                    private: formData.private,
-                    description: formData.description,
-                    date: formData.date,
-                    time: formData.time,
-                    project_interested: formData.project_interested,
-                    number_of_visitor: formData.number_of_visitor,
-                    purpose_of_buying: formData.purpose_of_buying,
-                    interested_in_location: formData.interested_in_location
-                })
-                .eq('id', lead.id)
-                .select()  // Add select() to return updated data
+            const row = (await updateLeadApi(lead.id, {
+                message: formData.message,
+                salutation: formData.salutation,
+                first_name: formData.first_name,
+                last_name: formData.last_name,
+                full_name: formData.full_name,
+                company: formData.company,
+                email: formData.email,
+                phone: lead.phone,
+                status: formData.status,
+                industry: formData.industry,
+                title: formData.title,
+                secondary_email: formData.secondary_email,
+                mobile: normalizedMobile,
+                date_of_birth: formData.date_of_birth,
+                fax: formData.fax,
+                website: formData.website,
+                web_page: formData.web_page,
+                street: formData.street,
+                city: formData.city,
+                state: formData.state,
+                postal_code: formData.postal_code,
+                country: formData.country,
+                twitter: formData.twitter,
+                skype_id: normalizedWhatsapp,
+                email_opt_out: formData.email_opt_out,
+                priority: formData.priority,
+                currency: formData.currency,
+                private: formData.private,
+                description: formData.description,
+                date: formData.date,
+                time: formData.time,
+                project_interested: formData.project_interested,
+                number_of_visitor: formData.number_of_visitor,
+                purpose_of_buying: formData.purpose_of_buying,
+                interested_in_location: formData.interested_in_location
+            })) as LeadRow
 
-            if (error) throw error
-
-            // Update local state with returned data
-            if (data && data[0]) {
-                setLead(data[0])
-                setFormData(data[0])
-                // Reset original form data after successful save
-                setOriginalFormData(data[0])
-            }
+            setLead(row)
+            setFormData(row)
+            setOriginalFormData(row)
             // Clear form errors on successful save
             setFormErrors({})
             setIsEditing(false)
@@ -2208,7 +1980,7 @@ export default function LeadProfile() {
             setHasUserInteracted(false)
 
             // Create timeline event for the update (exclude phone from changes as it's non-editable)
-            const newDataWithoutPhone = { ...formData, phone: lead.phone }
+            const newDataWithoutPhone = { ...row, phone: lead.phone }
             await createLeadUpdateTimelineEvent(lead.id, oldData, newDataWithoutPhone)
 
             await Swal.fire({
@@ -2374,7 +2146,7 @@ export default function LeadProfile() {
         // Global edit mode - show input field
         if (isEditing) {
             if (fieldName === 'skype_id' || fieldName === 'mobile') {
-                const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
+                const currentValue = (formData?.[fieldName] !== undefined ? formData?.[fieldName] : lead?.[fieldName]) as string | null | undefined
                 const digits = extractWhatsappDigits(currentValue)
 
                 return (
@@ -2389,11 +2161,11 @@ export default function LeadProfile() {
                                 value={digits}
                                 onChange={(e) => {
                                     const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
-                                    setFormData(prev => ({
+                                    setFormData(prev => prev ? ({
                                         ...prev,
                                         [fieldName]: buildWhatsappValue(nextDigits)
-                                    }))
-                                    if (formErrors[fieldName]) {
+                                    }) : prev)
+                                    if (formErrors?.[fieldName]) {
                                         setFormErrors(prev => {
                                             const newErrors = { ...prev }
                                             delete newErrors[fieldName]
@@ -2416,26 +2188,26 @@ export default function LeadProfile() {
                                 maxLength={10}
                                 placeholder="9876543210"
                                 title={digits}
-                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName]
+                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors?.[fieldName]
                                     ? 'border-error focus:ring-error focus:border-error'
                                     : 'border-neutral-300'
                                     }`}
-                                aria-invalid={!!formErrors[fieldName]}
-                                aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
+                                aria-invalid={!!formErrors?.[fieldName]}
+                                aria-describedby={formErrors?.[fieldName] ? `${fieldName}-error` : undefined}
                             />
                         </div>
-                        {formErrors[fieldName] && (
+                        {formErrors?.[fieldName] && (
                             <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">
                                 {formErrors[fieldName]}
                             </p>
                         )}
-                        {!formErrors[fieldName] && (
+                        {!formErrors?.[fieldName] && (
                             <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
                         )}
                     </div>
                 )
             }
-            const fieldError = formErrors[fieldName]
+            const fieldError = formErrors?.[fieldName]
             const hasError = !!fieldError
 
             return (
@@ -2443,12 +2215,12 @@ export default function LeadProfile() {
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
                         type={isPostalField ? 'text' : type}
-                        value={(formData[fieldName] as string) || ''}
+                        value={(formData?.[fieldName] as string) || ''}
                         onChange={(e) => {
                             let val = getSanitizedValue(e.target.value)
                             const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
                             val = val.slice(0, max)
-                            setFormData(prev => ({ ...prev, [fieldName]: val }))
+                            setFormData(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
                             const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
                                 email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
                             }
@@ -2470,10 +2242,10 @@ export default function LeadProfile() {
                             if (error) {
                                 setFormErrors(prev => ({ ...prev, [fieldName]: error }))
                             } else {
-                                setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
+                                setFormErrors(prev => { const ne = { ...prev }; if (ne) delete ne[fieldName]; return ne })
                             }
                         }}
-                        title={(formData[fieldName] as string) || ''}
+                        title={(formData?.[fieldName] as string) || ''}
                         className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${hasError
                             ? 'border-error focus:ring-error focus:border-error'
                             : 'border-neutral-300'
@@ -2498,7 +2270,7 @@ export default function LeadProfile() {
         // Individual edit mode - show input with save/cancel buttons in top right
         if (editingFields.has(fieldName)) {
             if (fieldName === 'skype_id' || fieldName === 'mobile') {
-                const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
+                const currentValue = individualFieldValues?.[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
                 const digits = extractWhatsappDigits(currentValue || '')
 
                 return (
@@ -2513,10 +2285,10 @@ export default function LeadProfile() {
                                 value={digits}
                                 onChange={(e) => {
                                     const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
-                                    setIndividualFieldValues(prev => ({
+                                    setIndividualFieldValues(prev => prev ? ({
                                         ...prev,
                                         [fieldName]: buildWhatsappValue(nextDigits)
-                                    }))
+                                    }) : prev)
                                 }}
                                 maxLength={10}
                                 placeholder="9876543210"
@@ -2552,12 +2324,12 @@ export default function LeadProfile() {
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
                     <input
                         type={isPostalField ? 'text' : type}
-                        value={individualFieldValues[fieldName] || ''}
+                        value={individualFieldValues?.[fieldName] || ''}
                         onChange={(e) => {
                             let val = getSanitizedValue(e.target.value)
                             const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
                             val = val.slice(0, max)
-                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                            setIndividualFieldValues(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
                             const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
                                 email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
                             }
@@ -2574,19 +2346,19 @@ export default function LeadProfile() {
                                 })
                             }
                         }}
-                        title={individualFieldValues[fieldName] || ''}
-                        className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
+                        title={individualFieldValues?.[fieldName] || ''}
+                        className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors?.[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
                         autoFocus
                         data-field-input={fieldName}
                         maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
                         inputMode={isPostalField ? 'numeric' : undefined}
-                        aria-invalid={!!formErrors[fieldName]}
-                        aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
+                        aria-invalid={!!formErrors?.[fieldName]}
+                        aria-describedby={formErrors?.[fieldName] ? `${fieldName}-error` : undefined}
                     />
-                    {formErrors[fieldName] && (
+                    {formErrors?.[fieldName] && (
                         <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
                     )}
-                    {formErrors[fieldName] && (
+                    {formErrors?.[fieldName] && (
                         <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
                     )}
                     {isPostalField && (
@@ -2720,7 +2492,7 @@ export default function LeadProfile() {
         // If individually editing this field, show edit form instead of card
         if (editingFields.has(fieldName)) {
             // For date fields, convert to YYYY-MM-DD format for input
-            const inputValue: string = (individualFieldValues[fieldName] ?? '')
+            const inputValue: string = (individualFieldValues?.[fieldName] ?? '')
 
             return (
                 <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`} data-field-edit-container={fieldName}>
@@ -2738,7 +2510,7 @@ export default function LeadProfile() {
                             if (fieldName === 'twitter' && val.startsWith('@')) {
                                 val = val.substring(1)
                             }
-                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                            setIndividualFieldValues(prev => prev ? ({ ...prev, [fieldName]: val }) : prev)
                         }}
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
                         autoFocus
@@ -2840,49 +2612,7 @@ export default function LeadProfile() {
 
         if (result.isConfirmed) {
             try {
-                // Delete related records first to avoid foreign key constraints
-                // 1. Delete call logs
-                const { error: callLogsError } = await supabase
-                    .from('call_logs')
-                    .delete()
-                    .eq('lead_id', lead.id)
-
-                if (callLogsError) {
-                    console.error('Error deleting call logs:', callLogsError)
-                    throw new Error('Failed to delete related call logs')
-                }
-
-                // 2. Delete timeline events (and presumably cascading notes)
-                const { error: timelineError } = await supabase
-                    .from('timeline_events')
-                    .delete()
-                    .eq('lead_id', lead.id)
-
-                if (timelineError) {
-                    console.error('Error deleting timeline events:', timelineError)
-                    throw new Error('Failed to delete related timeline events')
-                }
-
-                // 3. Delete tasks
-                const { error: tasksError } = await supabase
-                    .from('tasks')
-                    .delete()
-                    .eq('lead_id', lead.id)
-
-                // Ignore task error if table doesn't have lead_id or other issue, as call_logs is the primary blocker reported
-                if (tasksError) {
-                    console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
-                }
-
-                // 4. Finally delete the lead
-                const { error } = await supabase
-                    .from('leads')
-                    .delete()
-                    .eq('id', lead.id)
-
-                if (error) {
-                    throw error
-                }
+                await deleteLeadApi(lead.id)
 
                 await Swal.fire(
                     'Deleted!',
@@ -2930,7 +2660,7 @@ export default function LeadProfile() {
                 onDelete={handleDeleteLead}
             />
 
-            {/* Lead Owner Information - Collapsible Design */}
+            
             <LeadOwnerCard
                 assignedUser={assignedUser}
                 isExpanded={isLeadOwnerExpanded}
@@ -2955,49 +2685,9 @@ export default function LeadProfile() {
                 onStageChange={handleStageChange}
             />
 
-            {lead?.is_deal && (
-                <SectionCard
-                    className="mb-4"
-                    title="Deal Details"
-                    subtitle="Quick summary for the active deal profile"
-                    icon="fas fa-file-contract"
-                >
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <MetricCard
-                            title="Current Stage"
-                            value={lead.deal_stage || 'Qualified'}
-                            icon="fas fa-chart-line"
-                        />
-                        <MetricCard
-                            title="Deal Value"
-                            value={lead.deal_value
-                                ? `₹${Number(lead.deal_value).toLocaleString('en-IN', {
-                                    minimumFractionDigits: 0,
-                                    maximumFractionDigits: 2,
-                                    useGrouping: true
-                                })}`
-                                : '-'}
-                            icon="fas fa-indian-rupee-sign"
-                        />
-                        <MetricCard
-                            title="Lead Source"
-                            value={lead.lead_source || (lead.ad_platform === 'website' ? 'Website' : '-')}
-                            icon="fas fa-bullhorn"
-                            valueClassName="text-neutral-900 text-lg"
-                        />
-                        <MetricCard
-                            title="Assigned Owner"
-                            value={assignedUser?.name || 'Unassigned'}
-                            icon="fas fa-user-tie"
-                            valueClassName="text-neutral-900 text-lg"
-                        />
-                    </div>
-                </SectionCard>
-            )}
-
-            {/* Tab Navigation */}
-            <SectionCard className="mb-4" contentClassName="px-6 py-3">
-                <div className="border-b border-[#dbe7dc]">
+            
+            <div className="mb-4">
+                <div className="border-b border-neutral-200">
                     <nav className="-mb-px flex space-x-8">
                         <button
                             onClick={() => setActiveTab('overview')}
@@ -3031,7 +2721,7 @@ export default function LeadProfile() {
                 </div>
             </SectionCard>
 
-            {/* Action Toolbar - Only show if there are buttons to display */}
+            
             {!isEditing && (
                 <LeadProfileToolbar
                     lead={lead}
@@ -3046,35 +2736,42 @@ export default function LeadProfile() {
                 />
             )}
 
-            {/* Tab Content */}
+            
             {activeTab === 'overview' ? (
-                <LeadProfileOverview
-                    lead={lead}
-                    profile={profile || null}
-                    isEditing={isEditing}
-                    hasSiteVisitData={hasSiteVisitData}
-                    formData={formData}
-                    setFormData={setFormData}
-                    editingFields={editingFields}
-                    individualFieldValues={individualFieldValues}
-                    setIndividualFieldValues={setIndividualFieldValues}
-                    renderEditableField={renderEditableField}
-                    renderEditableCard={renderEditableCard}
-                    handleStartIndividualEdit={handleStartIndividualEdit}
-                    handleIndividualFieldSave={handleIndividualFieldSave}
-                    handleCancelIndividualEdit={handleCancelIndividualEdit}
-                    handleEditLead={handleEditLead}
-                    handleCancelEdit={handleCancelEdit}
-                    hasInventoryFeature={hasInventoryFeature}
-                    leadUnits={leadUnits}
-                    unitReleaseRequests={releaseRequests}
-                    unitHoldLoading={unitHoldLoading}
-                    onRequestUnitRelease={handleOpenReleaseModal}
-                    setPendingStatusChange={setPendingStatusChange}
-                    setShowStatusChangeModal={setShowStatusChangeModal}
-                />
+                formData && individualFieldValues ? (
+                    <LeadProfileOverview
+                        key={lead.id}
+                        lead={lead}
+                        profile={profile || null}
+                        isEditing={isEditing}
+                        hasSiteVisitData={hasSiteVisitData}
+                        formData={formData}
+                        setFormData={setFormData as React.Dispatch<React.SetStateAction<Partial<LeadRow>>>}
+                        editingFields={editingFields}
+                        individualFieldValues={individualFieldValues}
+                        setIndividualFieldValues={setIndividualFieldValues as React.Dispatch<React.SetStateAction<Partial<Record<keyof LeadRow, string | null>>>>}
+                        renderEditableField={renderEditableField}
+                        renderEditableCard={renderEditableCard}
+                        handleStartIndividualEdit={handleStartIndividualEdit}
+                        handleIndividualFieldSave={handleIndividualFieldSave}
+                        handleCancelIndividualEdit={handleCancelIndividualEdit}
+                        handleEditLead={handleEditLead}
+                        handleCancelEdit={handleCancelEdit}
+                        hasInventoryFeature={hasInventoryFeature}
+                        leadUnits={leadUnits}
+                        unitReleaseRequests={releaseRequests}
+                        unitHoldLoading={unitHoldLoading}
+                        onRequestUnitRelease={handleOpenReleaseModal}
+                        setPendingStatusChange={setPendingStatusChange}
+                        setShowStatusChangeModal={setShowStatusChangeModal}
+                    />
+                ) : (
+                    <div className="p-12 text-center bg-white rounded-lg shadow-sm border">
+                        <i className="fas fa-spinner fa-spin text-primary text-xl mr-2"></i>
+                        Initializing lead overview...
+                    </div>
+                )
             ) : (
-                /* Timeline Tab */
                 <TimelineView leadId={lead.id} />
             )}
 

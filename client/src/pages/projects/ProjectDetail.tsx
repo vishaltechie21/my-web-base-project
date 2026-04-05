@@ -57,8 +57,6 @@ export default function ProjectDetail() {
   const gridContainerRef = useRef<HTMLDivElement>(null)
   const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
 
-
-
   // Unit distribution modal state (for manual distribution)
   const [showDistributionModal, setShowDistributionModal] = useState(false)
 
@@ -330,7 +328,6 @@ export default function ProjectDetail() {
       // Only refresh if it's for same project
       const customEvent = event as CustomEvent<{ projectId: string }>
       if (customEvent.detail?.projectId === id) {
-        console.log('🔄 Project inventory updated elsewhere, refreshing view...');
         void fetchProject();
       }
     };
@@ -364,7 +361,7 @@ export default function ProjectDetail() {
 
     // If filters hide this unit, log and treat as edit instead of create
     if (!filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) && plot) {
-      console.warn('Selected cell contains an existing unit hidden by current filters. Opening unit for editing instead of create.', { gridRow, gridCol, plot_number: plot.plot_number })
+      // Unit exists but is filtered out - treat existing plot as edit
     }
 
     // Determine blockId:
@@ -416,7 +413,6 @@ export default function ProjectDetail() {
     })
     setShowPlotModal(true)
   }
-
 
   const handlePlotSaved = () => {
     setShowPlotModal(false)
@@ -636,7 +632,6 @@ export default function ProjectDetail() {
             // Update project state with fresh data
             setProject(freshProject)
 
-
             // Redirect to Edit Project page for distribution
             await Swal.fire({
               title: 'Action Required',
@@ -676,8 +671,6 @@ export default function ProjectDetail() {
     document.body.appendChild(fileInput)
     fileInput.click()
   }, [project, profile, fetchProject, handleDownloadSampleTemplate, navigate])
-
-
 
   /**
    * Handle confirmation from UnitDistributionModal
@@ -948,7 +941,6 @@ export default function ProjectDetail() {
     getPlotTooltip
   ])
 
-
   const pieChartSegments = useMemo(() => {
     const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold', 'registry', 'resell'] as const).map((status) => ({
       key: status,
@@ -1032,7 +1024,7 @@ export default function ProjectDetail() {
         )}
 
         <div className="flex-1">
-          {/* Header Section */}
+
           <div className="mb-8">
             <div className="flex items-center justify-between">
               <div className="flex items-center">
@@ -1154,7 +1146,7 @@ export default function ProjectDetail() {
             </div>
           </div>
 
-          {/* Plot Distribution Indicator */}
+
           {project && project.plots && project.plots.length > 0 && (
             <div className="mb-6">
               <PlotDistributionIndicator
@@ -1166,7 +1158,7 @@ export default function ProjectDetail() {
             </div>
           )}
 
-          {/* Block Tabs - Show only when project has blocks */}
+
           {hasBlocks && inventoryViewMode === 'grid' && (
             <BlockTabs
               blocks={project.blocks || []}
@@ -1178,7 +1170,7 @@ export default function ProjectDetail() {
             />
           )}
 
-          {/* Active Filters Chip */}
+
           {activeInventoryFiltersCount > 0 && (
             <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1227,7 +1219,7 @@ export default function ProjectDetail() {
             </div>
           )}
 
-          {/* Statistics Cards */}
+
           <InventoryStatistics
             statusSummary={statusSummary}
             onCardClick={handleInventoryStatusCardClick}
@@ -1335,7 +1327,7 @@ export default function ProjectDetail() {
         </div>
       </div>
 
-      {/* Plot Details Modal */}
+
       {showPlotModal && selectedPlot && project && (
         <PlotDetailsModal
           isOpen={showPlotModal}
@@ -1369,9 +1361,9 @@ export default function ProjectDetail() {
         />
       )}
 
-      {/* Remaining Units Modal - Removed in favor of redirecting to EditProject */}
 
-      {/* Unit Distribution Modal - for manual distribution across multiple blocks */}
+
+
       {showDistributionModal && project && (
         <UnitDistributionModal
           isOpen={showDistributionModal}

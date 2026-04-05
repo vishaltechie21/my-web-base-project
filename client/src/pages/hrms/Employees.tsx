@@ -10,30 +10,7 @@ import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
-import { NavbarSearch } from '../../components/ui/NavbarSearch'
-import { NavbarFilterButton } from '../../components/ui/NavbarFilterButton'
-import {
-  Users,
-  Briefcase,
-  User,
-  ShieldCheck,
-  UserCircle,
-  List,
-  Mail,
-  Building2,
-  Info,
-  Settings,
-  Cake,
-  CheckCircle2,
-  PauseCircle,
-  XCircle,
-  Eye,
-  ChevronsLeft,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsRight,
-  HelpCircle
-} from 'lucide-react'
+import { StatCard } from '../../components/StatCard'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -186,7 +163,7 @@ export default function Employees() {
           // For Organization and Administrator, they see all employees
           const data = await employeeService.getEmployeesByOrganization(effectiveOrgId, {
             // Show all employee-type roles in the HRMS Employees list
-            roles: ['manager', 'agent', 'hr', 'other']
+            roles: ['manager', 'agent', 'hr', 'other', 'sub_admin', 'user']
           })
           setEmployees(data)
           loadedForProfileOrgRef.current = currentLoadKey
@@ -383,8 +360,8 @@ export default function Employees() {
   }
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-col md:min-h-screen md:flex-row">
-      {/* Filter Sidebar */}
+    <div className="flex min-h-screen">
+      
       {showFilters && (
         <div
           className={`${!isFilterHovered ? 'md:w-20' : 'md:w-80'} mb-4 w-full shrink-0 overflow-hidden rounded-lg border-r border-neutral-200 shadow-lg transition-all duration-300 md:mb-0 md:mr-5 relative`}
@@ -405,47 +382,78 @@ export default function Employees() {
         </div>
       )}
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="min-w-0 flex-1">
-          <div className="flex w-full min-w-0 flex-col p-4 sm:p-6">
-            {/* Header */}
-            <div className="mb-6 shrink-0">
-              <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex min-w-0 items-center">
-                  <div className="mr-4 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg">
-                    <Users className="w-6 h-6 text-white" />
-                  </div>
-                  <div className="min-w-0">
-                    <h1 className="mb-2 text-4xl font-bold text-neutral-800 break-words">Employees</h1>
-                    <p className="text-lg text-neutral-600 break-words">
-                      {profile?.role === 'hr'
-                        ? 'View employees assigned to you'
-                        : profile?.role === 'manager'
-                          ? 'View your team members'
-                          : 'Manage your organization\'s employees'}
-                    </p>
+      
+      <div className="flex-1 flex flex-col">
+        <div className="flex-1">
+          <div className="w-full flex flex-col p-6">
+            
+            <div className="mb-6 flex-shrink-0">
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <div className="flex items-center mb-2">
+                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                      <i className="fas fa-users text-white text-xl"></i>
+                    </div>
+                    <h1 className="text-4xl font-bold text-neutral-800">Employees</h1>
                   </div>
                 </div>
 
-                {/* Action buttons */}
-                <NavbarActionsPortal className="flex-nowrap">
-                  <NavbarSearch 
-                    value={searchTerm}
-                    onChange={setSearchTerm}
-                    placeholder="Search by name, email, or role..."
-                  />
-                  <NavbarFilterButton 
-                    showFilters={showFilters}
-                    setShowFilters={setShowFilters}
-                    activeFilterCount={activeFilterCount}
-                    label={activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                  />
-                </NavbarActionsPortal>
+                <div className="flex items-center gap-3">
+                  {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+                    <button
+                      onClick={() => navigate('/hrms/employees/new')}
+                      className="bg-primary text-white px-6 py-2.5 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg mr-2"
+                    >
+                      <i className="fas fa-plus"></i>
+                      <span>Add Employee</span>
+                    </button>
+                  )}
+
+                  {/* Search Bar */}
+                  <div className="relative">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <input
+                      type="text"
+                      placeholder="Search by name, email, or role..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                    />
+                  </div>
+
+                  
+                  <button
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (activeFilterCount > 0) {
+                        setShowFilters(true)
+                      } else {
+                        setShowFilters(!showFilters)
+                      }
+                    }}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                  >
+                    <i className="fas fa-filter mr-2 text-primary"></i>
+                    {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                    {activeFilterCount > 0 && (
+                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
               </div>
+              <p className="text-neutral-600 text-lg">
+                {profile?.role === 'hr'
+                  ? 'View employees assigned to you'
+                  : profile?.role === 'manager'
+                    ? 'View your team members'
+                    : 'Manage your organization\'s employees'}
+              </p>
             </div>
 
-            {/* Active Filters Indicator */}
+            
             {activeFilterCount > 0 && (
               <div className="flex-shrink-0 mb-4">
                 <ActiveFiltersIndicator
@@ -457,125 +465,71 @@ export default function Employees() {
               </div>
             )}
 
-            {/* Stat Cards */}
+            
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-              {/* Total Employees Card */}
-              <div
+              <StatCard
+                title="Total Employees"
+                value={roleCounts.total}
+                icon="fas fa-users"
+                color="primary"
+                isActive={selectedRoleFilter === 'all'}
                 onClick={() => {
                   setSelectedRoleFilter('all')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'all'
-                  ? 'border-primary shadow-xl scale-105'
-                  : 'border-transparent hover:border-primary/30 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">Total Employees</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.total}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                    <Users className="w-6 h-6 text-primary" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Managers Card */}
-              <div
+              />
+              <StatCard
+                title="Managers"
+                value={roleCounts.manager}
+                icon="fas fa-user-tie"
+                color="info"
+                isActive={selectedRoleFilter === 'manager'}
                 onClick={() => {
                   setSelectedRoleFilter('manager')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'manager'
-                  ? 'border-primary shadow-xl scale-105'
-                  : 'border-transparent hover:border-primary/50 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">Managers</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.manager}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                    <Briefcase className="w-6 h-6 text-primary" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Agents Card */}
-              <div
+              />
+              <StatCard
+                title="Agents"
+                value={roleCounts.agent}
+                icon="fas fa-user-tie"
+                color="success"
+                isActive={selectedRoleFilter === 'agent'}
                 onClick={() => {
                   setSelectedRoleFilter('agent')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'agent'
-                  ? 'border-green-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-green-300 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">Agents</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.agent}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                    <User className="w-6 h-6 text-green-600" />
-                  </div>
-                </div>
-              </div>
-
-              {/* HR Card */}
-              <div
+              />
+              <StatCard
+                title="HR"
+                value={roleCounts.hr}
+                icon="fas fa-user-shield"
+                color="primary"
+                isActive={selectedRoleFilter === 'hr'}
                 onClick={() => {
                   setSelectedRoleFilter('hr')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'hr'
-                  ? 'border-purple-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-purple-300 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">HR</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.hr}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                    <ShieldCheck className="w-6 h-6 text-purple-600" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Others Card */}
-              <div
+              />
+              <StatCard
+                title="Others"
+                value={roleCounts.other}
+                icon="fas fa-user-circle"
+                color="warning"
+                isActive={selectedRoleFilter === 'other'}
                 onClick={() => {
                   setSelectedRoleFilter('other')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'other'
-                  ? 'border-orange-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-orange-300 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">Others</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.other}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                    <UserCircle className="w-6 h-6 text-orange-600" />
-                  </div>
-                </div>
-              </div>
+              />
             </div>
 
-            {/* Employees Table */}
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border bg-background-secondary shadow-lg">
-              {/* Table Header */}
-              <div className="shrink-0 border-b border-neutral-200 px-4 py-4 sm:px-6">
-                <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
+            
+            <div className="bg-background-secondary rounded-lg shadow-lg border flex-1 flex flex-col min-h-0">
+              
+              <div className="px-6 py-4 border-b border-neutral-200 flex-shrink-0">
+                <div className="flex justify-between items-center">
+                  <div>
                     <h2 className="text-lg font-semibold text-neutral-900">Employees</h2>
                     <p className="mt-1 text-sm text-neutral-500">
                       View {totalItems > 0 ? `${startIndex + 1}-${Math.min(endIndex, totalItems)}` : '0-0'} of total {totalItems} items
@@ -609,7 +563,7 @@ export default function Employees() {
                 </div>
               </div>
 
-              {/* Table Container */}
+              
               <div
                 className="flex-1 overflow-x-auto overflow-y-auto relative scroll-smooth overscroll-x-contain min-h-0"
                 style={{
@@ -753,7 +707,7 @@ export default function Employees() {
                 </table>
               </div>
 
-              {/* Pagination Controls */}
+              
               {totalItems > 0 && (
                 <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
                   <div className="flex items-center justify-between">

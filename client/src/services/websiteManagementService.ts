@@ -143,7 +143,7 @@ export class WebsiteManagementService {
         }
       );
 
-      if (!response.ok) {
+        if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.error || 'Failed to delete website configuration');
       }

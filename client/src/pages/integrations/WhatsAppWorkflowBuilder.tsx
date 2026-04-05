@@ -225,7 +225,7 @@ export default function WhatsAppWorkflowBuilder() {
 
   return (
     <div className="h-full flex flex-col bg-neutral-50">
-      {/* Page Header */}
+      
       <div className="px-8 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <button
@@ -258,11 +258,11 @@ export default function WhatsAppWorkflowBuilder() {
       </div>
 
       <div className="flex-1 flex overflow-hidden border-t border-neutral-200">
-        {/* Left Configuration Panel */}
+        
         <div className="flex-1 overflow-y-auto p-8 bg-neutral-50/50">
           <div className="max-w-3xl mx-auto space-y-8">
 
-            {/* Trigger Card */}
+            
             <div className="group relative">
               <div className="absolute left-6 top-full h-8 w-0.5 bg-neutral-300 -z-10"></div>
               <div className="bg-white rounded-xl border border-neutral-200 p-6 shadow-sm hover:shadow-md transition-shadow cursor-default relative overflow-hidden">
@@ -284,14 +284,14 @@ export default function WhatsAppWorkflowBuilder() {
               </div>
             </div>
 
-            {/* Steps List */}
+            
             {steps.map((step, index) => {
               const metadata = (step.metadata as StepMetadata) || {};
               return (
                 <div key={index} className="group relative">
-                  {/* Connecting line from previous */}
+                  
                   <div className="absolute left-6 -top-8 h-8 w-0.5 bg-neutral-300 -z-10"></div>
-                  {/* Connecting line to next */}
+                  
                   <div className="absolute left-6 top-full h-8 w-0.5 bg-neutral-300 -z-10"></div>
 
                   <div className="bg-white rounded-xl border border-neutral-200 shadow-sm hover:shadow-md transition-shadow overflow-hidden mb-8">
@@ -315,13 +315,13 @@ export default function WhatsAppWorkflowBuilder() {
                     </div>
 
                     <div className="p-6 space-y-8">
-                      {/* Tabs */}
+                      
                       <div className="flex p-1 bg-neutral-100 rounded-xl w-fit">
                         <button className="px-4 py-2 text-sm font-semibold text-neutral-800 bg-white rounded-lg shadow-sm transition-all">Template</button>
                         <button className="px-4 py-2 text-sm font-medium text-neutral-500 hover:text-neutral-700 transition-all cursor-not-allowed" disabled>Custom Message</button>
                       </div>
 
-                      {/* Form Fields */}
+                      
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-2">
                           <label className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Select Template</label>
@@ -375,7 +375,7 @@ export default function WhatsAppWorkflowBuilder() {
                         </div>
                       </div>
 
-                      {/* Button Configuration */}
+                      
                       {getTemplateButtons(step.template_name).length > 0 && (
                         <div className="pt-6 border-t border-neutral-100">
                           <label className="text-xs font-bold text-neutral-500 uppercase tracking-wide mb-4 block">Template Buttons & Actions</label>
@@ -418,7 +418,7 @@ export default function WhatsAppWorkflowBuilder() {
               );
             })}
 
-            {/* Add Step Button */}
+            
             <div className="flex justify-center pb-8">
               <button
                 onClick={handleAddStep}
@@ -434,19 +434,18 @@ export default function WhatsAppWorkflowBuilder() {
           </div>
         </div>
 
-        {/* Right Preview Panel */}
+        
         <div className="w-[420px] bg-white border-l border-neutral-200 flex flex-col shadow-xl z-10">
 
-
           <div className="flex-1 bg-neutral-100 p-6 flex items-center justify-center overflow-y-auto">
-            {/* Phone Mockup */}
+            
             <div className="w-[320px] h-[640px] bg-neutral-900 rounded-[3rem] p-3 shadow-2xl relative border-4 border-neutral-800">
-              {/* Notch/Camera */}
+              
               <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-32 h-6 bg-neutral-900 rounded-b-xl z-10"></div>
 
-              {/* Screen Content */}
+              
               <div className="w-full h-full bg-[#E5DDD5] rounded-[2.5rem] overflow-hidden flex flex-col relative">
-                {/* Status Bar */}
+                
                 <div className="h-10 bg-[#005e54] w-full flex items-end px-4 pb-1 justify-between text-white text-[10px] opacity-90">
                   <span>9:41</span>
                   <div className="flex gap-1">
@@ -456,7 +455,7 @@ export default function WhatsAppWorkflowBuilder() {
                   </div>
                 </div>
 
-                {/* App Header */}
+                
                 <div className="h-14 bg-[#075E54] flex items-center px-3 gap-3 shadow-sm z-10">
                   <div className="w-8 h-8 rounded-full bg-neutral-200 flex items-center justify-center overflow-hidden">
                     <i className="fas fa-user text-neutral-400"></i>
@@ -467,15 +466,15 @@ export default function WhatsAppWorkflowBuilder() {
                   </div>
                 </div>
 
-                {/* Chat Area */}
+                
                 <div className="flex-1 p-3 overflow-y-auto" style={{ backgroundImage: 'url("https://user-images.githubusercontent.com/15075759/28719144-86dc0f70-73b1-11e7-911d-60d70fcded21.png")', backgroundRepeat: 'repeat' }}>
 
-                  {/* Date Badge */}
+                  
                   <div className="flex justify-center mb-4">
                     <span className="bg-[#dcf8c6] text-neutral-600 text-[10px] px-2 py-1 rounded shadow-sm font-medium">TODAY</span>
                   </div>
 
-                  {/* System/Trigger Badge */}
+                  
                   <div className="flex justify-center mb-4">
                     <span className="bg-[#fff5c4] text-neutral-600 text-[10px] px-3 py-1 rounded-full shadow-sm border border-[#ffe082]">
                       Trigger: {workflow ? getTriggerLabel(workflow.trigger_type) : 'Loading...'}
@@ -484,13 +483,13 @@ export default function WhatsAppWorkflowBuilder() {
 
                   {steps.map((step, i) => {
                     const content = getTemplateContent(step.template_name);
-                    const metadata = step.metadata as StepMetadata || {};
+                    const metadata = (step.metadata as StepMetadata) || {};
                     const headerUrl = metadata.image_header_url;
                     const buttons = getTemplateButtons(step.template_name);
 
                     return (
                       <div key={i} className="mb-4 w-full">
-                        {/* Delay Badge */}
+                        
                         {(step.delay_minutes || 0) > 0 && (
                           <div className="flex justify-center mb-2">
                             <span className="bg-neutral-200/80 text-neutral-600 text-[10px] px-2 py-0.5 rounded-full shadow-sm">
@@ -513,7 +512,7 @@ export default function WhatsAppWorkflowBuilder() {
                           </div>
                         </div>
 
-                        {/* Buttons */}
+                        
                         {buttons.length > 0 && (
                           <div className="max-w-[90%] ml-0 mr-auto mt-1 space-y-0.5">
                             {buttons.map((btn: WhatsAppButton, btnIndex: number) => (

@@ -51,7 +51,7 @@ export default function EmployeeProfileOverview({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <div className="lg:col-span-2 space-y-4">
-        {/* Personal Information */}
+        
         {(employee.name || employee.email || employee.phone || employeeData?.date_of_birth) && (
           <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
@@ -127,7 +127,7 @@ export default function EmployeeProfileOverview({
           </div>
         )}
 
-        {/* Professional Details */}
+        
         {(employeeData?.employee_id || employeeData?.date_of_joining || employeeData?.department || employeeData?.designation) && (
           <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
@@ -202,7 +202,7 @@ export default function EmployeeProfileOverview({
           </div>
         )}
 
-        {/* Attendance Summary */}
+        
         {attendanceRecords.length > 0 && (
           <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
@@ -248,9 +248,9 @@ export default function EmployeeProfileOverview({
         )}
       </div>
 
-      {/* Sidebar */}
+      
       <div className="space-y-4">
-        {/* Employee Details Card */}
+        
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
             <i className="fas fa-info-circle w-5 h-5 mr-2 text-neutral-600"></i>
@@ -314,7 +314,7 @@ export default function EmployeeProfileOverview({
           </div>
         </div>
 
-        {/* Documents */}
+        
         {documents.length > 0 && (
           <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
@@ -373,7 +373,7 @@ export default function EmployeeProfileOverview({
           </div>
         )}
 
-        {/* Leave Summary */}
+        
         {leaveRequests.length > 0 && (
           <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
@@ -408,7 +408,7 @@ export default function EmployeeProfileOverview({
           </div>
         )}
 
-        {/* Performance Summary */}
+        
         {kpis.length > 0 && (
           <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">

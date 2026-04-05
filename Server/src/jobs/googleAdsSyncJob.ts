@@ -4,8 +4,6 @@ import { GoogleAdsAPI } from '../services/googleAdsService.js';
 import { LeadTransformer } from '../utils/leadUtils.js';
 import { notifyNewLeadToOrganization } from '../services/notificationService.js';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 interface AdAccount {
   id: string;
   account_id: string;
@@ -23,7 +21,6 @@ async function refreshTokenIfNeeded(account: AdAccount): Promise<string> {
   const expiresAt = account.token_expires_at ? new Date(account.token_expires_at) : null;
 
   if (!expiresAt || now >= expiresAt) {
-    console.log(`🔄 Refreshing access token for account ${account.account_id}...`);
 
     try {
       // Refresh the token using Google OAuth2
@@ -55,7 +52,6 @@ async function refreshTokenIfNeeded(account: AdAccount): Promise<string> {
         })
         .eq('id', account.id);
 
-      console.log(`✅ Access token refreshed for account ${account.account_id}`);
       return data.access_token;
     } catch (error) {
       console.error(`❌ Failed to refresh token for account ${account.account_id}:`, error);
@@ -68,7 +64,6 @@ async function refreshTokenIfNeeded(account: AdAccount): Promise<string> {
 
 // Helper functions to sync data
 async function syncCampaignsForAccount(account: AdAccount, accessToken: string): Promise<void> {
-  console.log(`📊 Syncing campaigns for account ${account.account_id}...`);
 
   try {
     const campaigns = await GoogleAdsAPI.getCampaignsWithMetrics(accessToken, account.account_id as string);
@@ -108,7 +103,6 @@ async function syncCampaignsForAccount(account: AdAccount, accessToken: string):
         });
     }
 
-    console.log(`✅ Synced ${campaigns.length} campaigns for account ${account.account_id}`);
   } catch (error) {
     console.error(`❌ Failed to sync campaigns for account ${account.account_id}:`, error);
     throw error;
@@ -116,7 +110,6 @@ async function syncCampaignsForAccount(account: AdAccount, accessToken: string):
 }
 
 async function syncAdGroupsForAccount(account: AdAccount, accessToken: string): Promise<void> {
-  console.log(`📊 Syncing ad groups for account ${account.account_id}...`);
 
   try {
     const adGroups = await GoogleAdsAPI.getAdGroups(accessToken, account.account_id as string);
@@ -148,7 +141,6 @@ async function syncAdGroupsForAccount(account: AdAccount, accessToken: string): 
         });
     }
 
-    console.log(`✅ Synced ${adGroups.length} ad groups for account ${account.account_id}`);
   } catch (error) {
     console.error(`❌ Failed to sync ad groups for account ${account.account_id}:`, error);
     throw error;
@@ -156,7 +148,6 @@ async function syncAdGroupsForAccount(account: AdAccount, accessToken: string): 
 }
 
 async function syncKeywordsForAccount(account: AdAccount, accessToken: string): Promise<void> {
-  console.log(`📊 Syncing keywords for account ${account.account_id}...`);
 
   try {
     const keywords = await GoogleAdsAPI.getKeywordsWithMetrics(accessToken, account.account_id as string);
@@ -193,7 +184,6 @@ async function syncKeywordsForAccount(account: AdAccount, accessToken: string): 
         });
     }
 
-    console.log(`✅ Synced ${keywords.length} keywords for account ${account.account_id}`);
   } catch (error) {
     console.error(`❌ Failed to sync keywords for account ${account.account_id}:`, error);
     throw error;
@@ -201,7 +191,6 @@ async function syncKeywordsForAccount(account: AdAccount, accessToken: string): 
 }
 
 async function syncAdsForAccount(account: AdAccount, accessToken: string): Promise<void> {
-  console.log(`📊 Syncing ads for account ${account.account_id}...`);
 
   try {
     const ads = await GoogleAdsAPI.getAds(accessToken, account.account_id as string);
@@ -240,7 +229,6 @@ async function syncAdsForAccount(account: AdAccount, accessToken: string): Promi
         );
     }
 
-    console.log(`✅ Synced ${ads.length} ads for account ${account.account_id}`);
   } catch (error) {
     console.error(`❌ Failed to sync ads for account ${account.account_id}:`, error);
     throw error;
@@ -323,11 +311,9 @@ async function syncLeadsForAccount(account: AdAccount, accessToken: string): Pro
 
 // Hourly sync job - runs every hour
 export function initializeGoogleAdsSyncJob() {
-  console.log('📅 Initializing Google Ads hourly sync job...');
 
   // Run every hour at the start of the hour
   cron.schedule('0 * * * *', async () => {
-    console.log('🔄 Running Google Ads hourly sync...');
     
     try {
       // Get all active Google Ads accounts
@@ -343,14 +329,10 @@ export function initializeGoogleAdsSyncJob() {
       }
 
       if (!accounts || accounts.length === 0) {
-        console.log('ℹ️ No active Google Ads accounts to sync');
         return;
       }
 
-      console.log(`📊 Found ${accounts.length} active Google Ads account(s) to sync`);
-
       for (const account of accounts) {
-        console.log(`\n🔄 Starting sync for account: ${account.account_name} (${account.account_id})`);
 
         try {
           // Create sync history record
@@ -400,7 +382,6 @@ export function initializeGoogleAdsSyncJob() {
               .eq('id', syncRecord.id);
           }
 
-          console.log(`✅ Successfully synced account ${account.account_id}`);
         } catch (error) {
           console.error(`❌ Failed to sync account ${account.account_id}:`, error);
 
@@ -417,11 +398,9 @@ export function initializeGoogleAdsSyncJob() {
         }
       }
 
-      console.log('\n✅ Hourly sync job completed');
     } catch (error) {
       console.error('❌ Error in hourly sync job:', error);
     }
   });
 
-  console.log('✅ Google Ads hourly sync job initialized');
 }

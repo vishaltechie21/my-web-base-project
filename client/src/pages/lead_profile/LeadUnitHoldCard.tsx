@@ -58,8 +58,6 @@ interface LeadUnitHoldCardProps {
   onRequestRelease: (unit: LeadUnitSummary) => void
 }
 
-
-
 export default function LeadUnitHoldCard({
   lead,
   profile,
@@ -148,7 +146,7 @@ export default function LeadUnitHoldCard({
     return null
   }
 
-  const canRequestRelease = profile?.role === 'agent' && lead.assigned_to === profile?.id
+  const canRequestRelease = (profile?.role === 'agent' && lead.assigned_to === profile?.id) || profile?.role === 'organization' || profile?.role === 'administrator';
 
   const checkIsHolder = (unit: LeadUnitSummary, userName: string | undefined, currentLeadId: string | undefined): boolean => {
     const holdBy = unit.holdBy
@@ -285,7 +283,7 @@ export default function LeadUnitHoldCard({
               </>
             )
           })()}
-          {/* Show sold price if unit is sold, otherwise show quotation amount */}
+          
           {isSold && soldPrice !== undefined && (
             <p>
               {UI_TERMINOLOGY.SOLD} Price:{' '}

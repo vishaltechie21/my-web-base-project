@@ -1,4 +1,4 @@
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 
 export class DefaultRulesService {
 
@@ -39,7 +39,6 @@ export class DefaultRulesService {
           continue;
         }
 
-        console.log(`✅ Created default rule: ${rule.rule_name} for organization ${organizationId}`);
       }
     } catch (error) {
       console.error('Error in createDefaultRules:', error);
@@ -99,7 +98,6 @@ export class DefaultRulesService {
       }
 
       if (!agents || agents.length === 0) {
-        console.log('No agents found to add to General Team');
         return;
       }
 
@@ -113,7 +111,6 @@ export class DefaultRulesService {
       const newAgents = agents.filter(agent => !existingAgentIds.includes(agent.id));
 
       if (newAgents.length === 0) {
-        console.log('All agents already in General Team');
         return;
       }
 
@@ -134,7 +131,6 @@ export class DefaultRulesService {
         return;
       }
 
-      console.log(`✅ Added ${newAgents.length} agents to General Team`);
     } catch (error) {
       console.error('Error in addAgentsToGeneralTeam:', error);
     }

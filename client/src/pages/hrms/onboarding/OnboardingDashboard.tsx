@@ -9,31 +9,7 @@ import NavbarActionsPortal from '../../../components/layout/NavbarActionsPortal'
 import type { OnboardingDashboardStats, OnboardingListItem, OnboardingStatus, ChecklistItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../../utils/pagination'
-import {
-  Ban,
-  UserPlus,
-  Filter,
-  Plus,
-  Users,
-  Clock,
-  RotateCw,
-  CheckCircle2,
-  XCircle,
-  List,
-  Inbox,
-  User,
-  Building2,
-  Calendar,
-  Info,
-  TrendingUp,
-  Settings,
-  Eye,
-  ChevronsLeft,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsRight,
-  Loader2
-} from 'lucide-react'
+import { StatCard } from '../../../components/StatCard'
 
 export default function OnboardingDashboard() {
   const { data: profile } = useProfile()
@@ -261,23 +237,16 @@ export default function OnboardingDashboard() {
       <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
           {/* Header */}
-          <div className="mb-8 flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <UserPlus className="w-6 h-6 text-white" />
-              </div>
-              <div className="flex-1">
-                <div className="flex items-center gap-3 mb-2">
-                  <h1 className="text-4xl font-bold text-neutral-800">Boarding Dashboard</h1>
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className="fas fa-user-plus text-white text-xl"></i>
                 </div>
-                <p className="text-neutral-600 text-lg">
-                  {boardingType === 'onboarding' ? 'Manage employee onboarding process' : 'Manage employee offboarding process'}
-                </p>
+                <h1 className="text-4xl font-bold text-neutral-800">Boarding Dashboard</h1>
               </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <NavbarActionsPortal>
-                <div className="shrink-0">
+              <div className="flex items-center gap-3">
+                {/* Filter Toggle Button */}
                 <button
                   data-filter-toggle="true"
                   onClick={(e) => {
@@ -290,7 +259,7 @@ export default function OnboardingDashboard() {
                   }}
                   className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
-                  <Filter className="w-4 h-4 mr-2" />
+                  <i className="fas fa-filter mr-2 text-primary"></i>
                   {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
                   {activeFilterCount > 0 && (
                     <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
@@ -298,26 +267,28 @@ export default function OnboardingDashboard() {
                     </span>
                   )}
                 </button>
-                </div>
-              </NavbarActionsPortal>
-              {(['administrator', 'organization', 'hr'].includes(profile?.role || '')) && (
-                <button
-                  onClick={() => navigate(`/hrms/${boardingType}/create`)}
-                  disabled={!canCreate}
-                  title={!canCreate ? `Please create a default ${boardingType} checklist first` : ''}
-                  className={`px-6 py-3 rounded-lg transition-colors flex items-center ${canCreate
-                    ? 'bg-primary text-white hover:bg-primary-dark'
-                    : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                    }`}
-                >
-                  <Plus className="w-5 h-5 mr-2" />
-                  Create New {boardingType === 'onboarding' ? 'Onboarding' : 'Offboarding'}
-                </button>
-              )}
+                {(['administrator', 'organization', 'hr'].includes(profile?.role || '')) && (
+                  <button
+                    onClick={() => navigate(`/hrms/${boardingType}/create`)}
+                    disabled={!canCreate}
+                    title={!canCreate ? `Please create a default ${boardingType} checklist first` : ''}
+                    className={`px-6 py-3 rounded-lg transition-colors flex items-center ${canCreate
+                      ? 'bg-primary text-white hover:bg-primary-dark'
+                      : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                      }`}
+                  >
+                    <i className="fas fa-plus mr-2"></i>
+                    Create New {boardingType === 'onboarding' ? 'Onboarding' : 'Offboarding'}
+                  </button>
+                )}
+              </div>
             </div>
+            <p className="text-neutral-600 text-lg">
+              {boardingType === 'onboarding' ? 'Manage employee onboarding process' : 'Manage employee offboarding process'}
+            </p>
           </div>
 
-          {/* Active Filters Indicator */}
+          
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -327,107 +298,48 @@ export default function OnboardingDashboard() {
             />
           )}
 
-          {/* Stats Cards */}
+          
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 mb-8">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('all')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'all'
-                ? 'border-primary scale-105 shadow-xl'
-                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Total Onboardings</h3>
-                <Users className="w-5 h-5 text-primary" />
-              </div>
-              <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('pending')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'pending'
-                ? 'border-neutral-500 scale-105 shadow-xl'
-                : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
-                <Clock className="w-5 h-5 text-neutral-500" />
-              </div>
-              <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('in_progress')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'in_progress'
-                ? 'border-warning scale-105 shadow-xl'
-                : 'border-transparent hover:border-warning/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
-                <RotateCw className="w-5 h-5 text-warning" />
-              </div>
-              <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('completed')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'completed'
-                ? 'border-success scale-105 shadow-xl'
-                : 'border-transparent hover:border-success/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
-                <CheckCircle2 className="w-5 h-5 text-success" />
-              </div>
-              <p className="text-3xl font-bold text-success">{stats.completed}</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('rejected')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'rejected'
-                ? 'border-error scale-105 shadow-xl'
-                : 'border-transparent hover:border-error/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Rejected</h3>
-                <XCircle className="w-5 h-5 text-error" />
-              </div>
-              <p className="text-3xl font-bold text-error">{stats.rejected}</p>
-            </button>
+            <StatCard
+              title="Total Onboardings"
+              value={stats.total}
+              icon="fas fa-users"
+              isActive={filterStatus === 'all'}
+              onClick={() => setFilterStatus('all')}
+            />
+            <StatCard
+              title="Pending"
+              value={stats.pending}
+              icon="fas fa-clock"
+              isActive={filterStatus === 'pending'}
+              onClick={() => setFilterStatus('pending')}
+            />
+            <StatCard
+              title="In Progress"
+              value={stats.in_progress}
+              icon="fas fa-spinner"
+              isActive={filterStatus === 'in_progress'}
+              onClick={() => setFilterStatus('in_progress')}
+            />
+            <StatCard
+              title="Completed"
+              value={stats.completed}
+              icon="fas fa-check-circle"
+              isActive={filterStatus === 'completed'}
+              onClick={() => setFilterStatus('completed')}
+            />
+            <StatCard
+              title="Rejected"
+              value={stats.rejected}
+              icon="fas fa-times-circle"
+              isActive={filterStatus === 'rejected'}
+              onClick={() => setFilterStatus('rejected')}
+            />
           </div>
 
-          {/* Onboarding List */}
+          
           <div className="bg-background-secondary rounded-lg shadow-lg border flex flex-col">
-            {/* Table Header with Counts and Limit Selector */}
+            
             <div className="px-6 py-4 border-b border-neutral-200">
               <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
@@ -464,7 +376,7 @@ export default function OnboardingDashboard() {
               </div>
             </div>
 
-            {/* Table Container */}
+            
             <div className="flex-1 overflow-x-auto min-h-0">
               {paginatedOnboardings.length === 0 ? (
                 <div className="text-center py-12">
@@ -570,7 +482,7 @@ export default function OnboardingDashboard() {
               )}
             </div>
 
-            {/* Pagination Controls */}
+            
             {totalItems > 0 && (
               <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
                 <div className="flex items-center justify-between">

@@ -1,9 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-
-import { useAIMode } from '../hooks/useAIMode';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import { useCall } from '../hooks/useCall';
 import Swal from 'sweetalert2';
 import { AI_AGENT_TYPE, getAgentType } from '../types/user';
@@ -64,7 +62,10 @@ export default function ClickToCall({
       return null;
     }
 
-    const resolvedAgentType = getAgentType(data);
+    const resolvedAgentType = getAgentType(data ? {
+      profile_type: data.profile_type,
+      agent_type: data.agent_type === 'human' || data.agent_type === 'ai' ? data.agent_type : null
+    } : null);
     const rawProvider = String((data?.preferences as Record<string, unknown> | null)?.ai_calling_provider || '').trim().toLowerCase();
     const resolvedProvider: 'vobiz' | 'callerdesk' | null =
       rawProvider === 'vobiz' || rawProvider === 'callerdesk' ? rawProvider : null;
@@ -146,8 +147,6 @@ export default function ClickToCall({
     void loadAssignedAgentType();
   }, [loadAssignedAgentType]);
 
-
-
   useEffect(() => {
     if (showMenu) {
       if (buttonRef.current) {
@@ -194,7 +193,6 @@ export default function ClickToCall({
 
     // Check which platform to use based on availability and configuration
     // Check AI Mode first (Priority)
-
 
     if (resolvedAssignedAgentType === AI_AGENT_TYPE) {
       handleCall('ai_agent');
@@ -351,7 +349,7 @@ export default function ClickToCall({
             }}
             className="fixed z-[9999] bg-white rounded-xl shadow-2xl border border-neutral-100 flex flex-col animate-in fade-in zoom-in duration-200 overflow-hidden w-[350px] max-h-[80vh]"
           >
-            {/* Provider Section */}
+            
             <div className="bg-neutral-50 px-4 py-2 border-b border-neutral-200">
               <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider">Select Provider</span>
             </div>
@@ -388,8 +386,6 @@ export default function ClickToCall({
               )}
             </div>
 
-
-
           </div>,
           document.body
         )}
@@ -407,9 +403,9 @@ export default function ClickToCall({
     </div>
   );
 }
-<<<<<<< HEAD:client/src/components/ClickToCall.tsx
+  :client/src/components/ClickToCall.tsx
 
 
 
-=======
+  
 >>>>>>> 0646d98f681b358403fe542240d61ecfef662edc:src/components/ClickToCall.tsx

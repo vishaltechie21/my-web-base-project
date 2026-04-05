@@ -529,7 +529,7 @@ export class OffboardingService {
   }
 
   private static buildInitialProgress(items: ChecklistItem[]) {
-    const progress: Record<string, { completed: boolean }> = {}
+    const progress: Record<string, { completed: boolean }> = {};
     items.forEach((item) => {
       if (item.id) {
         progress[item.id] = { completed: false }

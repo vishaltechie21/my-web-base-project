@@ -48,7 +48,6 @@ export class DuplicateLeadService {
       }
 
       // Use Supabase client methods instead of RPC
-      console.log('🔍 Checking for duplicates with Supabase client methods (phone only)');
 
       // Calculate 90 days ago timestamp
       const ninetyDaysAgo = new Date();
@@ -56,18 +55,12 @@ export class DuplicateLeadService {
       const ninetyDaysAgoISO = ninetyDaysAgo.toISOString();
 
       // Check for duplicates using phone numbers only
-      console.log(`🔍 Checking for phone duplicates:`, {
-        phone: cleanPhone || 'N/A',
-        mobile: cleanMobile || 'N/A',
-        organization: organization_id
-      });
 
       let existingLeads: Array<{ id: string; full_name?: string; email?: string; phone?: string; mobile?: string; created_at?: string; lead_source?: string }> = [];
       let error: { code?: string; message?: string } | null = null;
 
       // Check for phone duplicates only (email checking removed)
       if (cleanPhone || cleanMobile) {
-        console.log('📱 Checking phone duplicates with normalized comparison...');
 
         // Fetch leads with phone/mobile numbers and normalize for comparison
         // This handles cases where numbers are stored in different formats (0, +91, 91 prefix)
@@ -101,14 +94,12 @@ export class DuplicateLeadService {
           phoneQuery.or(filters.join(','));
 
           // Debug the query being sent
-          console.log(`🔍 Executing targeted duplicate search with filters: ${filters.join(',')}`);
 
           const { data: phoneLeads, error: phoneError } = await phoneQuery;
 
           if (phoneError) {
             error = phoneError;
           } else if (phoneLeads && phoneLeads.length > 0) {
-            console.log(`✅ Found ${phoneLeads.length} potential duplicates in database by phone match`);
 
             // Normalize and compare phone numbers again in JS to be absolutely sure
             // (Database ILIKE might match '19315688508' for search '9315688508', which is good, but let's verify)
@@ -131,13 +122,10 @@ export class DuplicateLeadService {
             if (matchingLeads.length > 0) {
               existingLeads = [...existingLeads, ...matchingLeads];
             } else {
-              console.log('⚠️ Database match found but normalized check failed - false positive from ILIKE?');
             }
           } else {
-            console.log('✅ No duplicates found in database for this phone number');
           }
         } else {
-          console.log('⚠️ No valid phone filters could be constructed');
         }
       }
 
@@ -187,7 +175,6 @@ export class DuplicateLeadService {
       };
     }
   }
-
 
   /**
    * Check if a lead should be created based on duplicate rules
@@ -253,7 +240,6 @@ export class DuplicateLeadService {
     recentDuplicates: number;
   }> {
     try {
-      console.log(`📊 Getting duplicate statistics for organization: ${organizationId}`);
 
       // Calculate 90 days ago for recent duplicates
       const ninetyDaysAgo = new Date();
@@ -355,7 +341,6 @@ export class DuplicateLeadService {
         recentDuplicates
       };
 
-      console.log(`✅ Duplicate statistics calculated:`, stats);
       return stats;
 
     } catch (error) {

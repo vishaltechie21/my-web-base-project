@@ -99,7 +99,6 @@ export default function MetaManualLinkPage() {
                 };
             });
 
-            console.log('Merged forms:', mergedForms);
             setActiveForms(mergedForms);
         } catch (err) {
             console.error('Error fetching forms from Meta:', err);
@@ -128,7 +127,6 @@ export default function MetaManualLinkPage() {
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Failed to verify configuration');
 
-            console.log('Config verified/saved:', data);
             setConfig(data.config);
             setStep(2);
             await fetchFormsFromMeta(data.config);
@@ -160,7 +158,6 @@ export default function MetaManualLinkPage() {
     // Auto-configure if prefill data exists
     useEffect(() => {
         if (prefill?.pageId && prefill?.pageToken && profile) {
-            console.log('Using prefilled credentials for Meta configuration');
             setPageId(prefill.pageId);
             setPageToken(prefill.pageToken);
 
@@ -190,7 +187,6 @@ export default function MetaManualLinkPage() {
                 });
         }
     }, [step]);
-
 
     // Step 1: Save Credentials
     const handleSaveCredentials = async (e: React.FormEvent) => {
@@ -232,7 +228,6 @@ export default function MetaManualLinkPage() {
                 throw new Error(data.error || data.message || 'Failed to save configuration');
             }
 
-            console.log('Config saved:', data);
             setConfig(data.config);
             setStep(2);
 
@@ -287,7 +282,6 @@ export default function MetaManualLinkPage() {
     // We need to fetch the UUID for synced forms.
     // Let's update `fetchFormsFromMeta` again to properly map `id` (Meta ID) and `db_id` (UUID).
 
-
     // Sync a single form
     const handleSyncForm = async (form: MetaForm) => {
         if (!config) return;
@@ -320,7 +314,6 @@ export default function MetaManualLinkPage() {
 
             // 1.5 Apply Assignment Rule if selected
             if (savedFormId && ruleToApply) {
-                console.log(`Applying rule ${ruleToApply} to form ${savedFormId}`);
                 const ruleRes = await fetch(`${API_BASE_URL}/api/meta-forms/forms/${savedFormId}/assignment-rule`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -331,17 +324,16 @@ export default function MetaManualLinkPage() {
                 });
 
                 if (!ruleRes.ok) {
-                    console.warn(`Failed to set initial assignment rule: ${ruleRes.statusText}`);
-                    // Non-blocking warning
+                    // Non-blocking warning - form sync continues regardless
                 } else {
-                    console.log('Initial assignment rule applied successfully');
+                    // Rule assigned successfully
                 }
             }
 
             // 2. Trigger Lead Fetch (Global)
             const fetchRes = await fetch(`${API_BASE_URL}/api/leads/fetch-now`);
             if (!fetchRes.ok) {
-                console.warn("Lead fetch trigger failed");
+              // Lead fetch triggered (may not complete immediately)
             }
 
             setActiveForms(prev => prev.map(f => f.id === form.id ? { ...f, is_synced: true } : f));
@@ -380,8 +372,6 @@ export default function MetaManualLinkPage() {
             params.append('verify_token', verifyToken.trim());
             params.append('fields', 'leadgen,feed');
             params.append('access_token', appAccessToken); // App Token for authentication
-
-            console.log('Sending webhook subscription request to:', url);
 
             const res = await fetch(url, {
                 method: 'POST',
@@ -431,7 +421,7 @@ export default function MetaManualLinkPage() {
                     {step === 3 && 'Enable real-time lead delivery via Webhooks.'}
                 </p>
 
-                {/* Steps Indicator */}
+                
                 <div className="flex items-center mt-6 space-x-4">
                     <div className={`flex items-center ${step >= 1 ? 'text-primary' : 'text-neutral-400'}`}>
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 1 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>1</div>
@@ -464,7 +454,7 @@ export default function MetaManualLinkPage() {
                 </div>
             )}
 
-            {/* STEP 1: CREDENTIALS */}
+            
             {step === 1 && (
                 <div className="bg-white rounded-xl shadow-lg p-6">
                     <form onSubmit={handleSaveCredentials}>
@@ -504,7 +494,7 @@ export default function MetaManualLinkPage() {
                 </div>
             )}
 
-            {/* STEP 2: SYNC FORMS */}
+            
             {step === 2 && (
                 <div className="space-y-6">
                     <div className="bg-white rounded-xl shadow-lg overflow-hidden">
@@ -604,7 +594,7 @@ export default function MetaManualLinkPage() {
                 </div>
             )}
 
-            {/* STEP 3: CONFIGURE WEBHOOKS */}
+            
             {step === 3 && (
                 <div className="space-y-6">
                     <div className="bg-white rounded-xl shadow-lg p-6">
@@ -637,7 +627,7 @@ export default function MetaManualLinkPage() {
                             </div>
                         </div>
 
-                        {/* System Info with Editable Inputs */}
+                        
                         <div className="bg-neutral-50 px-4 py-3 rounded-lg border border-neutral-200 mb-6">
                             <h4 className="text-xs font-bold text-neutral-500 uppercase mb-2">System Webhook Settings</h4>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">

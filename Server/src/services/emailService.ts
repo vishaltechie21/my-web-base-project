@@ -61,7 +61,6 @@ export class EmailService {
     // NON-BLOCKING: Send email in background to prevent request timeout.
     mailService.send(msg)
       .then((response: Array<Record<string, unknown>>) => {
-        console.log(`[EmailService] Email sent successfully via SendGrid. Status: ${response[0]?.statusCode}`);
       })
       .catch((error: unknown) => {
         const err = error as { response?: { body?: unknown }; message?: string };

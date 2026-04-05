@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Swal from 'sweetalert2'
-import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import { timelineService } from '../services/timelineService'
-import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
+import { fetchLeadByIdApi, updateLeadApi } from '../services/leadsServerApi'
+import {
+  fetchPlotsByIdsForDeal,
+  fetchMyAssignedLeadPlotIds,
+  fetchLeadsLinkedToPlot,
+  fetchProjectNameForDeal,
+  fetchBlockNameForDeal,
+  fetchPendingReleaseRequestsForPlots
+} from '../services/dealInventoryReadApi'
 import { QuotationExpiryService } from '../services/quotationExpiryService.ts'
 import { UnitSelectionList } from './UnitSelectionList'
 import { formatDate } from '../utils/dateFormat'
@@ -151,16 +158,12 @@ export default function DealNegotiationPlotModal({
       }
 
       try {
-        const { data: currentLead } = await supabase
-          .from('leads')
-          .select('plot_id, primary_plot_id, plot_ids, assigned_to')
-          .eq('id', leadId)
-          .single()
+        const { lead: currentLead } = await fetchLeadByIdApi(leadId)
 
         if (currentLead) {
-          const normalizedIds = normalizeLeadPlotIds(currentLead)
+          const normalizedIds = normalizeLeadPlotIds(currentLead as Record<string, unknown>)
           setCurrentLeadPlotIds(new Set(normalizedIds))
-          setLeadAssignedTo(currentLead.assigned_to)
+          setLeadAssignedTo((currentLead as { assigned_to?: string | null }).assigned_to ?? null)
         }
       } catch (error) {
         console.error('Error loading current lead:', error)
@@ -182,26 +185,8 @@ export default function DealNegotiationPlotModal({
       }
 
       try {
-        // Find all leads assigned to current user
-        const { data: userLeads, error } = await supabase
-          .from('leads')
-          .select('plot_id, primary_plot_id, plot_ids')
-          .eq('assigned_to', profile.id)
-
-        if (error) {
-          console.error('Error loading user leads:', error)
-          setUnitsLinkedToUserLeads(new Set())
-          return
-        }
-
-        // Collect all unit IDs from leads assigned to current user
-        const unitIds = new Set<string>()
-        userLeads?.forEach(lead => {
-          const normalizedIds = normalizeLeadPlotIds(lead)
-          normalizedIds.forEach(id => unitIds.add(id))
-        })
-
-        setUnitsLinkedToUserLeads(unitIds)
+        const plotIds = await fetchMyAssignedLeadPlotIds()
+        setUnitsLinkedToUserLeads(new Set(plotIds))
       } catch (error) {
         console.error('Error loading units linked to user leads:', error)
         setUnitsLinkedToUserLeads(new Set())
@@ -293,15 +278,9 @@ export default function DealNegotiationPlotModal({
         initialHoldByName = (metadata.hold_by as string) || profile?.name || ''
         initialHoldExpiryDate = (metadata.hold_expiry_date as string) || ''
       } else {
-        // Fallback to current lead data
-        const { data: currentLead } = await supabase
-          .from('leads')
-          .select('plot_id, primary_plot_id, plot_ids')
-          .eq('id', leadId)
-          .single()
-
+        const { lead: currentLead } = await fetchLeadByIdApi(leadId)
         if (currentLead) {
-          const normalizedIds = normalizeLeadPlotIds(currentLead)
+          const normalizedIds = normalizeLeadPlotIds(currentLead as Record<string, unknown>)
           initialUnitIds = new Set(normalizedIds)
         }
       }
@@ -367,11 +346,8 @@ export default function DealNegotiationPlotModal({
             }
 
             if (selectedUnitIds && selectedUnitIds.length > 0 && primaryUnitId) {
-              const { data: unitData } = await supabase
-                .from('plots')
-                .select('project_id')
-                .eq('id', primaryUnitId)
-                .single()
+              const plotRows = await fetchPlotsByIdsForDeal([primaryUnitId])
+              const unitData = plotRows[0]
 
               if (unitData?.project_id) {
                 const project = fetchedProjects.find(p => p.id === unitData.project_id)
@@ -731,28 +707,13 @@ export default function DealNegotiationPlotModal({
     try {
       const selectedUnitIdsArray = Array.from(selectedUnitIds)
 
-      // Fetch current lead data BEFORE validation (fixes race condition)
-      const { data: currentLead, error: leadFetchError } = await supabase
-        .from('leads')
-        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
-        .eq('id', leadId)
-        .single()
+      const { lead: currentLeadRaw } = await fetchLeadByIdApi(leadId)
+      const currentLead = currentLeadRaw as Record<string, unknown> | undefined
 
-      if (leadFetchError) {
-        throw leadFetchError
-      }
-
-      const currentLeadUnitIds = normalizeLeadPlotIds(currentLead || undefined)
+      const currentLeadUnitIds = normalizeLeadPlotIds(currentLead)
       const currentLeadUnitIdsSet = new Set(currentLeadUnitIds)
 
-      const { data: unitsData, error: unitsFetchError } = await supabase
-        .from('plots')
-        .select('id, status, hold_by, plot_number, project_id, block_id')
-        .in('id', selectedUnitIdsArray)
-
-      if (unitsFetchError) {
-        throw unitsFetchError
-      }
+      const unitsData = await fetchPlotsByIdsForDeal(selectedUnitIdsArray)
 
       if (!unitsData || unitsData.length === 0) {
         throw new Error('Selected units not found.')
@@ -778,33 +739,9 @@ export default function DealNegotiationPlotModal({
             continue
           }
 
-          // Unit is on hold/strong_hold and not part of current deal
-          // Check if it's already linked to another deal
-          const { data: linkedLeads, error: linkedLeadsError } = await supabase
-            .from('leads')
-            .select('id, full_name, deal_stage')
-            .neq('id', leadId)
-            .or(`plot_id.eq.${unit.id},primary_plot_id.eq.${unit.id}`)
+          const linkedLeads = await fetchLeadsLinkedToPlot(unit.id, leadId)
 
-          // Also check if unit is in plot_ids array for any other lead
-          if (!linkedLeadsError && linkedLeads && linkedLeads.length === 0) {
-            const { data: leadsWithPlotIds, error: plotIdsError } = await supabase
-              .from('leads')
-              .select('id, full_name, deal_stage, plot_ids')
-              .neq('id', leadId)
-              .limit(1000)
-
-            if (!plotIdsError && leadsWithPlotIds) {
-              for (const lead of leadsWithPlotIds) {
-                if (lead.plot_ids && Array.isArray(lead.plot_ids) && lead.plot_ids.includes(unit.id)) {
-                  linkedLeads.push(lead)
-                  break
-                }
-              }
-            }
-          }
-
-          if (!linkedLeadsError && linkedLeads && linkedLeads.length > 0) {
+          if (linkedLeads && linkedLeads.length > 0) {
             const linkedLead = linkedLeads[0]
             const leadName = linkedLead.full_name || 'Another deal'
             const dealStage = linkedLead.deal_stage || 'Unknown stage'
@@ -845,8 +782,7 @@ export default function DealNegotiationPlotModal({
         return
       }
 
-      // Check for pending release requests
-      const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(selectedUnitIdsArray)
+      const pendingRequests = await fetchPendingReleaseRequestsForPlots(selectedUnitIdsArray)
       if (pendingRequests.size > 0) {
         const affectedUnits = Array.from(pendingRequests.values())
           .map(req => `${req.plot_number} (${req.reason})`)
@@ -921,34 +857,26 @@ export default function DealNegotiationPlotModal({
         })
       )
 
-      const oldStage = currentLead?.deal_stage || 'Not Set'
+      const oldStage = (currentLead?.deal_stage as string) || 'Not Set'
 
-      // Update lead with new stage and unit references
       const primaryUnitId = selectedUnitIdsArray[0]
-      const { error: leadUpdateError } = await supabase
-        .from('leads')
-        .update({
-          deal_stage: 'Negotiation',
-          plot_id: primaryUnitId,
-          primary_plot_id: primaryUnitId,
-          plot_ids: selectedUnitIdsArray
-        })
-        .eq('id', leadId)
-
-      if (leadUpdateError) {
-        throw leadUpdateError
-      }
+      await updateLeadApi(leadId, {
+        deal_stage: 'Negotiation',
+        plot_id: primaryUnitId,
+        primary_plot_id: primaryUnitId,
+        plot_ids: selectedUnitIdsArray
+      })
 
       // Release other units from Quotation stage or previous selections if they exist
       try {
         const releaseCandidates = new Set<string>()
         const previousPlotIds =
-          (currentLead?.plot_ids && currentLead.plot_ids.length > 0
-            ? currentLead.plot_ids
+          (currentLead?.plot_ids && (currentLead.plot_ids as string[]).length > 0
+            ? (currentLead.plot_ids as string[])
             : currentLead?.primary_plot_id
-              ? [currentLead.primary_plot_id]
+              ? [currentLead.primary_plot_id as string]
               : currentLead?.plot_id
-                ? [currentLead.plot_id]
+                ? [currentLead.plot_id as string]
                 : []) as string[]
         previousPlotIds.forEach(id => releaseCandidates.add(id))
 
@@ -979,11 +907,8 @@ export default function DealNegotiationPlotModal({
 
           for (const unitId of unitsToRelease) {
             try {
-              const { data: unitData } = await supabase
-                .from('plots')
-                .select('plot_number, status')
-                .eq('id', unitId)
-                .single()
+              const plotRows = await fetchPlotsByIdsForDeal([unitId])
+              const unitData = plotRows[0]
 
               if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
                 try {
@@ -1011,9 +936,7 @@ export default function DealNegotiationPlotModal({
           }
 
           if (releasedUnits.length > 0 || failedUnits.length > 0) {
-            console.log(
-              `Released ${releasedUnits.length} unit(s) from previous stages. Failed: ${failedUnits.length}`
-            )
+            // Units were processed - no additional action needed
           }
         }
       } catch (releaseError) {
@@ -1021,26 +944,7 @@ export default function DealNegotiationPlotModal({
         console.error('Error releasing other quotation units:', releaseError)
       }
 
-      // Resolve current user name for timeline metadata
-      let userName = 'Unknown User'
-      const savedSession = localStorage.getItem('user_session')
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession) as { user_id?: string }
-          if (parsed?.user_id) {
-            const { data: userProfile } = await supabase
-              .from('users')
-              .select('name')
-              .eq('id', parsed.user_id)
-              .single()
-            if (userProfile?.name) {
-              userName = userProfile.name
-            }
-          }
-        } catch (error) {
-          console.error('Error parsing user session:', error)
-        }
-      }
+      const userName = profile?.name?.trim() || 'Unknown User'
 
       // Create timeline event
       try {
@@ -1052,14 +956,8 @@ export default function DealNegotiationPlotModal({
           let projectName = 'Unknown Project'
           if (unit.project_id) {
             try {
-              const { data: projectData } = await supabase
-                .from('projects')
-                .select('name')
-                .eq('id', unit.project_id)
-                .single()
-              if (projectData?.name) {
-                projectName = projectData.name
-              }
+              const name = await fetchProjectNameForDeal(unit.project_id)
+              if (name) projectName = name
             } catch (e) {
               console.error('Error fetching project name:', e)
             }
@@ -1068,14 +966,7 @@ export default function DealNegotiationPlotModal({
           let blockName: string | null = null
           if (unit.block_id) {
             try {
-              const { data: blockData } = await supabase
-                .from('blocks')
-                .select('name')
-                .eq('id', unit.block_id)
-                .single()
-              if (blockData?.name) {
-                blockName = blockData.name
-              }
+              blockName = await fetchBlockNameForDeal(unit.block_id)
             } catch (e) {
               console.error('Error fetching block name:', e)
             }
@@ -1413,4 +1304,3 @@ export default function DealNegotiationPlotModal({
     </div>
   )
 }
-

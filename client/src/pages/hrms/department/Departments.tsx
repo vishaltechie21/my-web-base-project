@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
+import { StatCard } from "../../../components/StatCard";
 import type { CrmUserProfile, CrmRole } from "../../../types/user";
 
 export interface Department {
@@ -17,6 +18,13 @@ export interface Department {
 }
 
 type DepartmentType = "calling" | "non_calling";
+type UserRoleFilter =
+  | "administrator"
+  | "organization"
+  | "manager"
+  | "hr"
+  | "agent"
+  | "other";
 
 export default function Departments() {
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -27,25 +35,28 @@ export default function Departments() {
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [showViewMembersModal, setShowViewMembersModal] = useState(false);
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
-
-  // =========================
+  //       ====
   // FETCH DATA
-  // =========================
-  const handleUpdateDepartment = async (id: string, data: {
-    name: string;
-    description: string;
-    department_type: "calling" | "non_calling";
-    capacity: number;
-  }) => {
+  //       ====
+  const handleUpdateDepartment = async (
+    id: string,
+    data: {
+      name: string;
+      description: string;
+      department_type: "calling" | "non_calling";
+      capacity: number;
+    },
+  ) => {
     try {
-      const { error } = await supabase.from("departments").update(
-        {
+      const { error } = await supabase
+        .from("departments")
+        .update({
           name: data.name,
           description: data.description,
           department_type: data.department_type,
           capacity: data.capacity,
-        }
-      ).eq("id", id);
+        })
+        .eq("id", id);
 
       if (error) throw error;
 
@@ -58,7 +69,6 @@ export default function Departments() {
 
       setShowEditModal(false);
       fetchDepartments();
-
     } catch (err: unknown) {
       console.error(err);
       Swal.fire({
@@ -87,16 +97,16 @@ export default function Departments() {
 
       // Group counts by department
       const counts: Record<string, number> = {};
-      users.forEach(u => {
+      users.forEach((u) => {
         if (u.department) {
           counts[u.department] = (counts[u.department] || 0) + 1;
         }
       });
 
       // Map dynamic counts to departments
-      const updatedDepts = (depts || []).map(dept => ({
+      const updatedDepts = (depts || []).map((dept) => ({
         ...dept,
-        current_strength: counts[dept.name] || 0
+        current_strength: counts[dept.name] || 0,
       }));
 
       setDepartments(updatedDepts as Department[]);
@@ -111,9 +121,9 @@ export default function Departments() {
     fetchDepartments();
   }, []);
 
-  // =========================
+  //       ====
   // FILTER
-  // =========================
+  //       ====
   const filteredDepartments = departments.filter((d) =>
     d.name.toLowerCase().includes(searchTerm.toLowerCase()),
   );
@@ -123,8 +133,7 @@ export default function Departments() {
     0,
   );
 
-
-  //handle create department 
+  //handle create department
   const handleCreateDepartment = async (data: {
     name: string;
     description: string;
@@ -157,7 +166,6 @@ export default function Departments() {
 
       // refresh list
       fetchDepartments();
-
     } catch (err: unknown) {
       console.error(err);
       Swal.fire({
@@ -168,9 +176,9 @@ export default function Departments() {
     }
   };
 
-  // =========================
+  //       ====
   // DELETE
-  // =========================
+  //       ====
   const handleDelete = async (id: string) => {
     const result = await Swal.fire({
       title: "Are you sure?",
@@ -179,11 +187,14 @@ export default function Departments() {
       showCancelButton: true,
       confirmButtonColor: "#ef4444",
       cancelButtonColor: "#6b7280",
-      confirmButtonText: "Yes, delete it!"
+      confirmButtonText: "Yes, delete it!",
     });
 
     if (result.isConfirmed) {
-      const { error } = await supabase.from("departments").delete().eq("id", id);
+      const { error } = await supabase
+        .from("departments")
+        .delete()
+        .eq("id", id);
       if (error) {
         Swal.fire("Error", "Could not delete department", "error");
       } else {
@@ -199,25 +210,21 @@ export default function Departments() {
     <div className="flex w-full min-h-0 overflow-x-hidden">
       <div className="flex-1 min-w-0">
         <div className="mx-auto w-full max-w-7xl">
-          {/* ================= HEADER ================= */}
+          {/*     === HEADER     === */}
           <div className="mb-8">
-            <div className="flex items-center mb-4">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-sitemap text-white text-xl"></i>
-              </div>
-
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                  <i className="fas fa-sitemap text-white text-xl"></i>
+                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">
                   Department Management
                 </h1>
-                <p className="text-neutral-600 text-lg">
-                  Manage departments, members & capacity
-                </p>
               </div>
 
-              {/* SEARCH */}
-              <div className="flex items-center justify-end w-full ml-10 gap-4">
-                <h2 className="text-lg font-semibold text-neutral-800">
+              {/* SEARCH & ACTIONS */}
+              <div className="flex items-center gap-4">
+                <h2 className="text-lg font-semibold text-neutral-800 hidden md:block">
                   Departments ({departments.length})
                 </h2>
 
@@ -234,16 +241,19 @@ export default function Departments() {
 
                 <button
                   onClick={() => setShowAddModal(true)}
-                  className="px-4 py-2 bg-success text-white rounded-md hover:bg-success-dark"
+                  className="px-4 py-2 bg-success text-white rounded-md hover:bg-success-dark transition-colors"
                 >
                   <i className="fas fa-plus mr-2"></i>
                   Add Department
                 </button>
               </div>
             </div>
+            <p className="text-neutral-600 text-lg">
+              Manage departments, members & capacity
+            </p>
           </div>
 
-          {/* ================= STATS ================= */}
+          {/*     === STATS     === */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
             <StatCard
               title="Total Departments"
@@ -262,7 +272,7 @@ export default function Departments() {
             />
           </div>
 
-          {/* ================= LIST ================= */}
+          {/*     === LIST     === */}
           {filteredDepartments.length === 0 ? (
             <div className="text-center py-12 bg-white rounded-lg shadow-lg border">
               <i className="fas fa-building text-neutral-300 text-4xl mb-4"></i>
@@ -279,9 +289,16 @@ export default function Departments() {
                     {/* HEADER */}
                     <div className="flex justify-between items-start mb-4">
                       <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center shadow-sm ${dept.department_type === 'calling' ? 'bg-primary/20 text-primary' : 'bg-success/20 text-success'
-                          }`}>
-                          <i className={`fas ${dept.department_type === 'calling' ? 'fa-phone-alt' : 'fa-briefcase'} text-lg`}></i>
+                        <div
+                          className={`w-10 h-10 rounded-lg flex items-center justify-center shadow-sm ${
+                            dept.department_type === "calling"
+                              ? "bg-primary/20 text-primary"
+                              : "bg-success/20 text-success"
+                          }`}
+                        >
+                          <i
+                            className={`fas ${dept.department_type === "calling" ? "fa-phone-alt" : "fa-briefcase"} text-lg`}
+                          ></i>
                         </div>
                         <div>
                           <h3 className="font-bold text-neutral-800 text-lg">
@@ -294,10 +311,11 @@ export default function Departments() {
                       </div>
 
                       <span
-                        className={`px-2 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full ${dept.is_active
-                          ? "bg-success/10 text-success"
-                          : "bg-error/10 text-error"
-                          }`}
+                        className={`px-2 py-1 text-[10px] uppercase font-bold tracking-wider rounded-full ${
+                          dept.is_active
+                            ? "bg-success/10 text-success"
+                            : "bg-error/10 text-error"
+                        }`}
                       >
                         {dept.is_active ? "active" : "inactive"}
                       </span>
@@ -368,7 +386,7 @@ export default function Departments() {
             </div>
           )}
 
-          {/* ================= MODAL ================= */}
+          {/*     === MODAL     === */}
           {showAddModal && (
             <AddDepartmentModal
               onClose={() => setShowAddModal(false)}
@@ -415,37 +433,6 @@ export default function Departments() {
   );
 }
 
-//stat card modal
-function StatCard({
-  title,
-  value,
-  icon,
-  isDate = false,
-}: {
-  title: string;
-  value: string;
-  icon: string;
-  isDate?: boolean;
-}) {
-  return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <i className={`${icon} text-xl text-primary`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p
-            className={`${isDate ? "text-sm font-medium text-neutral-700" : "text-2xl font-bold text-neutral-900"}`}
-          >
-            {value}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 //add department modal
 
 function AddDepartmentModal({
@@ -460,7 +447,6 @@ function AddDepartmentModal({
     capacity: number;
   }) => Promise<void>;
 }) {
-
   const [formData, setFormData] = useState<{
     name: string;
     description: string;
@@ -522,7 +508,6 @@ function AddDepartmentModal({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-
           {/* Name */}
           <div>
             <label className="text-sm font-medium">Department Name</label>
@@ -629,20 +614,18 @@ function AddMemberModal({
   // Filters
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [profileTypeFilter, setProfileTypeFilter] = useState<string>("");
-  const [availableProfileTypes, setAvailableProfileTypes] = useState<string[]>([]);
+  const [availableProfileTypes, setAvailableProfileTypes] = useState<string[]>(
+    [],
+  );
 
   const fetchEligibleUsers = useCallback(async () => {
     setLoading(true);
     try {
       // Fetch all active users to show "full crm member" list
-      let query = supabase
-        .from("users")
-        .select("*")
-        .eq("status", "active");
+      let query = supabase.from("users").select("*").eq("status", "active");
 
       if (roleFilter) {
-
-        query = query.eq("role", roleFilter as CrmRole);
+        query = query.eq("role", roleFilter as UserRoleFilter);
       }
       if (profileTypeFilter) {
         query = query.eq("profile_type", profileTypeFilter);
@@ -651,7 +634,7 @@ function AddMemberModal({
       const { data, error } = await query.order("name");
 
       if (error) throw error;
-      setUsers((data as CrmUserProfile[]) || []);
+      setUsers((data as unknown as CrmUserProfile[]) || []);
 
       // If we don't have available profile types yet, fetch all for filter
       if (availableProfileTypes.length === 0) {
@@ -661,7 +644,9 @@ function AddMemberModal({
           .not("profile_type", "is", null);
 
         if (allTypes) {
-          const uniqueTypes = Array.from(new Set(allTypes.map(u => u.profile_type).filter(Boolean))) as string[];
+          const uniqueTypes = Array.from(
+            new Set(allTypes.map((u) => u.profile_type).filter(Boolean)),
+          ) as string[];
           setAvailableProfileTypes(uniqueTypes);
         }
       }
@@ -677,10 +662,10 @@ function AddMemberModal({
   }, [fetchEligibleUsers]);
 
   const handleToggleUser = (userId: string) => {
-    setSelectedUsers(prev =>
+    setSelectedUsers((prev) =>
       prev.includes(userId)
-        ? prev.filter(id => id !== userId)
-        : [...prev, userId]
+        ? prev.filter((id) => id !== userId)
+        : [...prev, userId],
     );
   };
 
@@ -701,7 +686,8 @@ function AddMemberModal({
       const { error: deptError } = await supabase
         .from("departments")
         .update({
-          current_strength: (department.current_strength || 0) + selectedUsers.length
+          current_strength:
+            (department.current_strength || 0) + selectedUsers.length,
         })
         .eq("id", department.id);
 
@@ -737,10 +723,17 @@ function AddMemberModal({
         {/* Header */}
         <div className="bg-success px-6 py-4 text-white flex justify-between items-center shrink-0">
           <div>
-            <h2 className="text-xl font-bold">Add Members to {department.name}</h2>
-            <p className="text-xs opacity-90">Select employees to assign to this department</p>
+            <h2 className="text-xl font-bold">
+              Add Members to {department.name}
+            </h2>
+            <p className="text-xs opacity-90">
+              Select employees to assign to this department
+            </p>
           </div>
-          <button onClick={onClose} className="hover:bg-white/20 p-2 rounded-full transition-colors">
+          <button
+            onClick={onClose}
+            className="hover:bg-white/20 p-2 rounded-full transition-colors"
+          >
             <i className="fas fa-times"></i>
           </button>
         </div>
@@ -748,7 +741,9 @@ function AddMemberModal({
         {/* Filters */}
         <div className="p-4 bg-neutral-50 border-b flex gap-4 shrink-0">
           <div className="flex-1">
-            <label className="text-[10px] uppercase font-bold text-neutral-500 mb-1 block">Role</label>
+            <label className="text-[10px] uppercase font-bold text-neutral-500 mb-1 block">
+              Role
+            </label>
             <select
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
@@ -765,15 +760,19 @@ function AddMemberModal({
           </div>
           {availableProfileTypes.length > 0 && (
             <div className="flex-1">
-              <label className="text-[10px] uppercase font-bold text-neutral-500 mb-1 block">Designation</label>
+              <label className="text-[10px] uppercase font-bold text-neutral-500 mb-1 block">
+                Designation
+              </label>
               <select
                 value={profileTypeFilter}
                 onChange={(e) => setProfileTypeFilter(e.target.value)}
                 className="w-full px-3 py-1.5 border rounded-lg text-sm bg-white"
               >
                 <option value="">All Designations</option>
-                {availableProfileTypes.map(type => (
-                  <option key={type} value={type}>{type}</option>
+                {availableProfileTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
                 ))}
               </select>
             </div>
@@ -789,28 +788,36 @@ function AddMemberModal({
           ) : users.length === 0 ? (
             <div className="text-center py-10">
               <i className="fas fa-users-slash text-neutral-300 text-3xl mb-3"></i>
-              <p className="text-neutral-500 italic">No eligible members found matching filters</p>
+              <p className="text-neutral-500 italic">
+                No eligible members found matching filters
+              </p>
             </div>
           ) : (
-            users.map(user => {
+            users.map((user) => {
               const isAlreadyInThisDept = user.department === department.name;
               return (
                 <div
                   key={user.id}
-                  onClick={() => !isAlreadyInThisDept && handleToggleUser(user.id)}
-                  className={`p-3 border rounded-lg flex items-center gap-3 transition-all ${isAlreadyInThisDept
-                    ? "bg-neutral-50 border-neutral-100 opacity-60 cursor-not-allowed"
-                    : selectedUsers.includes(user.id)
-                      ? "bg-primary-50 border-primary shadow-sm cursor-pointer"
-                      : "bg-white border-neutral-200 cursor-pointer hover:border-primary"
-                    }`}
+                  onClick={() =>
+                    !isAlreadyInThisDept && handleToggleUser(user.id)
+                  }
+                  className={`p-3 border rounded-lg flex items-center gap-3 transition-all ${
+                    isAlreadyInThisDept
+                      ? "bg-neutral-50 border-neutral-100 opacity-60 cursor-not-allowed"
+                      : selectedUsers.includes(user.id)
+                        ? "bg-primary-50 border-primary shadow-sm cursor-pointer"
+                        : "bg-white border-neutral-200 cursor-pointer hover:border-primary"
+                  }`}
                 >
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${isAlreadyInThisDept
-                    ? "bg-neutral-200 border-neutral-300"
-                    : selectedUsers.includes(user.id)
-                      ? "bg-primary border-primary"
-                      : "border-neutral-300"
-                    }`}>
+                  <div
+                    className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                      isAlreadyInThisDept
+                        ? "bg-neutral-200 border-neutral-300"
+                        : selectedUsers.includes(user.id)
+                          ? "bg-primary border-primary"
+                          : "border-neutral-300"
+                    }`}
+                  >
                     {isAlreadyInThisDept ? (
                       <i className="fas fa-link text-[8px] text-neutral-500"></i>
                     ) : selectedUsers.includes(user.id) ? (
@@ -820,10 +827,16 @@ function AddMemberModal({
 
                   <div className="flex-1 min-w-0">
                     <div className="flex justify-between items-start">
-                      <p className="font-semibold text-neutral-800 truncate">{user.name}</p>
-                      <span className="text-[10px] bg-neutral-100 text-neutral-500 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">{user.role}</span>
+                      <p className="font-semibold text-neutral-800 truncate">
+                        {user.name}
+                      </p>
+                      <span className="text-[10px] bg-neutral-100 text-neutral-500 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">
+                        {user.role}
+                      </span>
                     </div>
-                    <p className="text-xs text-neutral-500 truncate">{user.email}</p>
+                    <p className="text-xs text-neutral-500 truncate">
+                      {user.email}
+                    </p>
                     <div className="flex gap-2 mt-1">
                       {user.profile_type && (
                         <span className="text-[10px] text-primary bg-primary/10 px-1.5 py-0.5 rounded italic">
@@ -834,15 +847,17 @@ function AddMemberModal({
                         <span className="text-[10px] text-success bg-success/10 px-1.5 py-0.5 rounded font-bold">
                           Current Member
                         </span>
-                      ) : user.department && (
-                        <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
-                          Dept: {user.department}
-                        </span>
+                      ) : (
+                        user.department && (
+                          <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
+                            Dept: {user.department}
+                          </span>
+                        )
                       )}
                     </div>
                   </div>
                 </div>
-              )
+              );
             })
           )}
         </div>
@@ -879,9 +894,9 @@ function AddMemberModal({
   );
 }
 
-// ============================================
+//             ==
 // MODAL: EDIT DEPARTMENT
-// ============================================
+//             ==
 function EditDepartmentModal({
   department,
   onClose,
@@ -889,12 +904,15 @@ function EditDepartmentModal({
 }: {
   department: Department;
   onClose: () => void;
-  onUpdate: (id: string, data: {
-    name: string;
-    description: string;
-    department_type: DepartmentType;
-    capacity: number;
-  }) => Promise<void>;
+  onUpdate: (
+    id: string,
+    data: {
+      name: string;
+      description: string;
+      department_type: DepartmentType;
+      capacity: number;
+    },
+  ) => Promise<void>;
 }) {
   const [formData, setFormData] = useState({
     name: department.name,
@@ -1036,7 +1054,7 @@ function ViewMembersModal({
           .order("name");
 
         if (error) throw error;
-        setMembers((data as CrmUserProfile[]) || []);
+        setMembers((data as unknown as CrmUserProfile[]) || []);
       } catch (err) {
         console.error("Error fetching members:", err);
       } finally {
@@ -1058,9 +1076,14 @@ function ViewMembersModal({
         <div className="bg-primary px-6 py-4 text-white flex justify-between items-center shrink-0">
           <div>
             <h2 className="text-xl font-bold">{department.name} Members</h2>
-            <p className="text-xs opacity-90">Total active members in this department</p>
+            <p className="text-xs opacity-90">
+              Total active members in this department
+            </p>
           </div>
-          <button onClick={onClose} className="hover:bg-white/20 p-2 rounded-full transition-colors">
+          <button
+            onClick={onClose}
+            className="hover:bg-white/20 p-2 rounded-full transition-colors"
+          >
             <i className="fas fa-times"></i>
           </button>
         </div>
@@ -1074,11 +1097,13 @@ function ViewMembersModal({
           ) : members.length === 0 ? (
             <div className="text-center py-12">
               <i className="fas fa-users-slash text-neutral-300 text-4xl mb-4"></i>
-              <p className="text-neutral-500">No members found in this department</p>
+              <p className="text-neutral-500">
+                No members found in this department
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4">
-              {members.map(member => (
+              {members.map((member) => (
                 <div
                   key={member.id}
                   onClick={() => {
@@ -1088,18 +1113,26 @@ function ViewMembersModal({
                   className="p-4 border border-neutral-100 rounded-lg bg-neutral-50 flex items-center gap-4 cursor-pointer hover:bg-neutral-100 hover:shadow-sm transition-all group"
                 >
                   <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary font-bold group-hover:bg-primary/20 transition-colors">
-                    {member.name?.[0]?.toUpperCase() || 'U'}
+                    {member.name?.[0]?.toUpperCase() || "U"}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-neutral-900 truncate group-hover:text-primary transition-colors">{member.name}</p>
-                    <p className="text-sm text-neutral-500 truncate">{member.email}</p>
+                    <p className="font-semibold text-neutral-900 truncate group-hover:text-primary transition-colors">
+                      {member.name}
+                    </p>
+                    <p className="text-sm text-neutral-500 truncate">
+                      {member.email}
+                    </p>
                   </div>
                   <div className="text-right">
                     <span className="inline-block px-2 py-0.5 bg-neutral-200 text-neutral-600 rounded text-[10px] uppercase font-bold tracking-wider mb-1">
-                      {member.role === 'other' ? (member.profile_type || 'Other') : member.role}
+                      {member.role === "other"
+                        ? member.profile_type || "Other"
+                        : member.role}
                     </span>
                     {member.profile_type && (
-                      <p className="text-[10px] text-primary italic font-medium">{member.profile_type}</p>
+                      <p className="text-[10px] text-primary italic font-medium">
+                        {member.profile_type}
+                      </p>
                     )}
                   </div>
                 </div>

@@ -76,15 +76,15 @@ export default function HrEmployees() {
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-7xl px-2 sm:px-0">
-      <div className="mb-8 flex min-w-0 items-center">
-        <div className="mr-4 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary shadow-lg">
-          <i className="fas fa-users text-white text-xl"></i>
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-users text-white text-xl"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">My Employees</h1>
         </div>
-        <div className="min-w-0">
-          <h1 className="mb-2 text-4xl font-bold text-neutral-800 break-words">My Employees</h1>
-          <p className="text-lg text-neutral-600 break-words">Monitor every agent and manager assigned to you</p>
-        </div>
+        <p className="text-neutral-600 text-lg">Monitor every agent and manager assigned to you</p>
       </div>
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">

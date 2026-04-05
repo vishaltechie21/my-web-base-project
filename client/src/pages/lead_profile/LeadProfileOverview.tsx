@@ -13,9 +13,10 @@ import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
 import LeadUnitHoldCard from './LeadUnitHoldCard'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
-import { SectionCard } from '../../components/ui/SectionCard'
+import { PretextContent } from '../../components/PretextContent'
 
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
+
 const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
 
 /**
@@ -54,7 +55,12 @@ export default function LeadProfileOverview({
         setIndividualFieldValues(prev => ({ ...prev, [field]: value }))
     }
 
-    const canEditRequirements = profile?.role === 'agent'
+    const isAgent = profile?.role === 'agent'
+    const isManager = profile?.role === 'manager'
+    const isOrganization = profile?.role === 'organization'
+    const isAdministrator = profile?.role === 'administrator'
+
+    const canEditRequirements = isAgent
 
     const leadDetailsVisibleCount = [
         lead.lead_source,
@@ -187,7 +193,7 @@ export default function LeadProfileOverview({
                                                 </p>
                                             </Tooltip>
                                         </div>
-                                        {profile?.role === 'agent' && (
+                                        {(isAgent || isManager || isOrganization || isAdministrator) && (
                                             <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2">
                                                 <ClickToCall
                                                     leadId={lead.id}
@@ -211,7 +217,7 @@ export default function LeadProfileOverview({
                                         {editingFields.has('mobile') ? (
                                             <>
                                                 <div className="flex items-center mb-2">
-                                                    <i className="fas fa-mobile-alt text-success mr-2"></i>
+                                                    <i className="fas fa-mobile text-info mr-2"></i>
                                                     <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                 </div>
                                                 <div className="flex rounded-lg shadow-sm">
@@ -255,7 +261,7 @@ export default function LeadProfileOverview({
                                         ) : (
                                             <>
                                                 <div className="flex items-center mb-2">
-                                                    <i className="fas fa-mobile-alt text-success mr-2"></i>
+                                                    <i className="fas fa-mobile text-info mr-2"></i>
                                                     <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                 </div>
                                                 <div className="w-full min-w-0 overflow-hidden">
@@ -266,7 +272,7 @@ export default function LeadProfileOverview({
                                                     </Tooltip>
                                                 </div>
                                                 <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2 flex items-center gap-2">
-                                                    {profile?.role === 'agent' && (
+                                                    {(isAgent || isManager || isOrganization || isAdministrator) && (
                                                         <ClickToCall
                                                             leadId={lead.id}
                                                             phoneNumber={lead.mobile}
@@ -311,9 +317,9 @@ export default function LeadProfileOverview({
                                 />
                             </div>
                         ) : (
-                            <p className="text-lg font-semibold text-neutral-900 whitespace-pre-line">
-                                {lead.message}
-                            </p>
+                            <div className="text-lg font-semibold text-neutral-900 break-words overflow-hidden">
+                                <PretextContent text={lead.message} />
+                            </div>
                         )}
                     </SectionCard>
                 )}
@@ -476,9 +482,13 @@ export default function LeadProfileOverview({
                                     </div>
                                 ) : (
                                     <div className="relative overflow-hidden w-full">
-                                        <p className="text-lg font-semibold text-neutral-900 whitespace-pre-wrap break-all max-w-full">
-                                            {lead.description || '-'}
-                                        </p>
+                                        <div className="text-lg font-semibold text-neutral-900 break-words max-w-full">
+                                            {lead.description ? (
+                                                <PretextContent text={lead.description} />
+                                            ) : (
+                                                <span className="text-neutral-400 italic">No description available.</span>
+                                            )}
+                                        </div>
                                     </div>
                                 )}
                             </div>
@@ -595,8 +605,8 @@ export default function LeadProfileOverview({
                                 <select
                                     value={formData.purpose_of_buying || ''}
                                     onChange={(e) => setFormData(prev => ({ ...prev, purpose_of_buying: e.target.value }))}
-                                    disabled={profile?.role !== 'agent'}
-                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                    disabled={!canEditRequirements}
+                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
                                 >
                                     <option value="">Select Purpose</option>
                                     <option value="Investment">Investment</option>
@@ -611,8 +621,8 @@ export default function LeadProfileOverview({
                                     type="text"
                                     value={formData.interested_in_location || ''}
                                     onChange={(e) => setFormData(prev => ({ ...prev, interested_in_location: e.target.value }))}
-                                    disabled={profile?.role !== 'agent'}
-                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                    disabled={!canEditRequirements}
+                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
                                 />
                             </div>
                         </div>
@@ -782,7 +792,6 @@ export default function LeadProfileOverview({
                         </div>
                     </div>
                 )}
-
 
                 {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.website || lead.web_page || lead.created_at) && (
                     <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-sm p-6">
@@ -1052,8 +1061,6 @@ export default function LeadProfileOverview({
         </div>
     )
 }
-
-
 
 type LeadProfileOverviewProps = {
     lead: LeadRow

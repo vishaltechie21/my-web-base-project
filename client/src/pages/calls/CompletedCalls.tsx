@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
@@ -10,8 +10,8 @@ import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
+import StatCard from '../../components/StatCard';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
-
 
 import {
   countActiveZohoFilters,
@@ -21,28 +21,7 @@ import {
 } from '../../utils/zohoFilters';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
-import { 
-  PhoneCall, 
-  Search, 
-  Filter, 
-  Download, 
-  List, 
-  Headset, 
-  Loader2, 
-  Eye, 
-  PlayCircle, 
-  PauseCircle, 
-  PhoneOff, 
-  X, 
-  Edit, 
-  ChevronLeft, 
-  ChevronRight, 
-  ChevronsLeft, 
-  ChevronsRight,
-  AlertTriangle,
-  CheckCircle2
-} from 'lucide-react';
-import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal';
+import { API_BASE_URL, getAuthHeaders } from '../../api';
 
 interface CallLog {
   id: string;
@@ -61,14 +40,15 @@ interface CallLog {
   notes: string | null;
   tata_agent_name: string | null;
   recording_url?: string | null;
-  created_at: string;
+  created_at: string | null;
   users?: {
     name: string;
-    phone?: string;
+    phone?: string | null;
   } | null;
   leads?: {
-    phone: string;
+    phone: string | null;
   } | null;
+  [key: string]: unknown;
 }
 
 interface CallFilters {
@@ -82,8 +62,6 @@ interface CallFilters {
   searchTerm: string;
 }
 
-
-
 export default function CompletedCalls() {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -94,7 +72,6 @@ export default function CompletedCalls() {
   const [tableLoading, setTableLoading] = useState(false);
   const initialLoadDone = useRef(false);
   const [error, setError] = useState<string | null>(null);
-
 
   // Use view-specific entity type for filter storage
   const entityTypeForFilters = 'calls-completed';
@@ -183,8 +160,6 @@ export default function CompletedCalls() {
   const [showExportModal, setShowExportModal] = useState(false)
   const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
 
-
-
   // Audio Playback State
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -220,16 +195,17 @@ export default function CompletedCalls() {
     }
   };
 
-
-
   const loadAgents = useCallback(async () => {
     try {
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) return;
+
       // Get unique agent IDs from call_logs - ONLY agents who have completed/answered calls
       // This ensures filter shows only agents relevant to completed calls page
       const { data: callLogsData, error: callLogsError } = await supabase
         .from('call_logs')
         .select('agent_id')
-        .eq('organization_id', user?.organization_id || user?.id)
+        .eq('organization_id', organizationId)
         .in('call_status', ['completed', 'answered'])
         .not('agent_id', 'is', null);
 
@@ -275,6 +251,11 @@ export default function CompletedCalls() {
 
       // Build base query with filters - filter for completed/answered status
       const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        setCallLogs([]);
+        setTotalCallsCount(0);
+        return;
+      }
 
       let query = supabase
         .from('call_logs')
@@ -386,7 +367,12 @@ export default function CompletedCalls() {
 
       if (error) throw error;
 
-      setCallLogs(data || []);
+      setCallLogs((data || []).map(call => ({
+        ...call,
+        caller_number: call.caller_number || '',
+        smartflo_call_id: call.smartflo_call_id || '',
+        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
+      })));
       setTotalCallsCount(count || 0);
     } catch (err) {
       console.error('Error loading completed calls:', err);
@@ -403,22 +389,29 @@ export default function CompletedCalls() {
       const organizationId = user?.organization_id || user?.id;
       if (!organizationId) return;
 
-      const baseQuery = supabase
-        .from('call_logs')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', organizationId)
-        .in('call_status', ['completed', 'answered']);
+      const fetchStats = async (platform?: 'tata_tele' | 'callerdesk') => {
+        let url = `${API_BASE_URL}/api/call-logs/stats?organizationId=${organizationId}&callStatus=completed,answered`;
+        if (platform) {
+          url += `&callingPlatform=${platform}`;
+        }
+        const response = await fetch(url, {
+          headers: getAuthHeaders()
+        });
+        if (!response.ok) throw new Error(`Failed to fetch stats for ${platform || 'all'}`);
+        const data = await response.json();
+        return data.count || 0;
+      };
 
-      const [allRes, tataRes, cdRes] = await Promise.all([
-        baseQuery,
-        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).in('call_status', ['completed', 'answered']).eq('calling_platform', 'tata_tele'),
-        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).in('call_status', ['completed', 'answered']).eq('calling_platform', 'callerdesk')
+      const [allCount, tataCount, cdCount] = await Promise.all([
+        fetchStats(),
+        fetchStats('tata_tele'),
+        fetchStats('callerdesk')
       ]);
 
       setPlatformStats({
-        all: allRes.count || 0,
-        tata_tele: tataRes.count || 0,
-        callerdesk: cdRes.count || 0
+        all: allCount,
+        tata_tele: tataCount,
+        callerdesk: cdCount
       });
     } catch (err) {
       console.error('Error loading platform stats:', err);
@@ -456,8 +449,6 @@ export default function CompletedCalls() {
       loadPlatformStats();
     }
   }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadCompletedCalls, loadPlatformStats, activePlatformTab]);
-
-
 
   const formatDuration = (seconds: number | null): string => {
     if (!seconds || seconds === 0) return '0s';
@@ -546,7 +537,6 @@ export default function CompletedCalls() {
       })
     }
   }
-
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
@@ -766,8 +756,8 @@ export default function CompletedCalls() {
 
   return (
     <div className="flex w-full h-full min-h-0 overflow-hidden">
-      {/* Zoho-Style Filter Sidebar */}
-      {/* Filter Sidebar - Slider behavior */}
+      
+      
       <div
         className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
         onMouseEnter={() => setIsFilterHovered(true)}
@@ -796,7 +786,7 @@ export default function CompletedCalls() {
             </div>
           )}
 
-          {/* Header */}
+          
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
             <div className="flex items-center">
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -830,8 +820,8 @@ export default function CompletedCalls() {
                     setShowZohoFilters(!showZohoFilters);
                   }}
                   className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                      ? 'bg-primary text-white border-2 border-primary shadow-md'
-                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
+                    ? 'bg-primary text-white border-2 border-primary shadow-md'
+                    : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
                     } relative`}
                 >
                   <Filter className={`mr-2 w-4 h-4 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true" />
@@ -850,7 +840,7 @@ export default function CompletedCalls() {
             </NavbarActionsPortal>
           </div>
 
-          {/* Results Summary */}
+          
           {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
             <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -869,7 +859,7 @@ export default function CompletedCalls() {
                     </div>
                   </div>
 
-                  {/* Detailed Filter Information */}
+                  
                   {activeFilterDetails.length > 0 && (
                     <div className="ml-11 mt-2 space-y-2">
                       {activeFilterDetails.map((filter, index) => (
@@ -949,7 +939,7 @@ export default function CompletedCalls() {
             </div>
           )}
 
-          {/* Platform Tabs */}
+          
           <div className="mb-4">
             <div className="border-b border-neutral-200">
               <nav className="-mb-px flex space-x-8" aria-label="Tabs">
@@ -966,19 +956,7 @@ export default function CompletedCalls() {
                     {platformStats.all}
                   </span>
                 </button>
-                {/* <button
-                  onClick={() => setActivePlatformTab('tata_tele')}
-                  className={`${activePlatformTab === 'tata_tele'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                >
-                  <i className="fas fa-building mr-2"></i>
-                  Tata Tele
-                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
-                    {platformStats.tata_tele}
-                  </span>
-                </button> */}
+                
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'
@@ -996,28 +974,18 @@ export default function CompletedCalls() {
             </div>
           </div>
 
-          {/* Stats Card */}
+          
           <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-                  <CheckCircle2 className="w-5 h-5 text-success" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">
-                    {/* {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time) */}
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Completed Calls (All Time)
-                  </p>
-                  <p className="text-2xl font-bold text-neutral-900">
-                    {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
-                  </p>
-                </div>
-              </div>
-            </div>
+            <StatCard
+              title={`${activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Completed Calls (All Time)`}
+              value={activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
+              icon="fas fa-check-circle"
+              color="success"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-8">
-            {/* Calls List */}
+            
             <div className="relative">
               {tableLoading && (
                 <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
@@ -1224,11 +1192,11 @@ export default function CompletedCalls() {
                   </div>
                 )}
 
-                {/* Pagination Controls */}
+                
                 {totalCallsCount > 0 && (
                   <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
                     <div className="flex items-center justify-between">
-                      {/* Left side: First and Previous buttons */}
+                      
                       <div className="flex items-center gap-2">
                         <button
                           onClick={goToFirstPage}
@@ -1246,12 +1214,12 @@ export default function CompletedCalls() {
                         </button>
                       </div>
 
-                      {/* Center: Page indicator */}
+                      
                       <span className="px-4 py-1 text-sm text-neutral-900">
                         Page {currentPage} of {totalPages}
                       </span>
 
-                      {/* Right side: Next and Last buttons */}
+                      
                       <div className="flex items-center gap-2">
                         <button
                           onClick={goToNextPage}
@@ -1286,3 +1254,4 @@ export default function CompletedCalls() {
     </div>
   );
 }
+

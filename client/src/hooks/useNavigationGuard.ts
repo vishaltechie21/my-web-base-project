@@ -362,7 +362,7 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
   }, [attemptNavigation, guardState.disabled])
 
   return {
-    guardState: guardStateRef.current,
+    guardState,
     attemptNavigation
   }
 }

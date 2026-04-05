@@ -1,4 +1,4 @@
-import { supabase } from '../../../supabase/lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 
 /**
  * Lead status categories for organizational purposes
@@ -155,27 +155,16 @@ export class OrganizationLeadStatusService {
    */
   static async getOrganizationStatuses(organizationId: string): Promise<string[]> {
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('lead_statuses')
-        .eq('id', organizationId)
-        .eq('role', 'organization')
-        .single()
-
-      if (error) {
-        console.error('Error fetching organization statuses:', error)
+      const res = await fetch(
+        `${API_BASE_URL}/api/organization-lead-statuses/${encodeURIComponent(organizationId)}`,
+        { headers: getAuthHeaders() }
+      )
+      const body = (await res.json()) as { success?: boolean; statuses?: string[]; error?: string }
+      if (!res.ok || !body.success || !Array.isArray(body.statuses)) {
+        console.error('Error fetching organization statuses:', body.error)
         return this.LEGACY_STATUSES
       }
-
-      // If organization has configured statuses, return them (always includes defaults)
-      if (data?.lead_statuses && Array.isArray(data.lead_statuses) && data.lead_statuses.length > 0) {
-        // Ensure defaults are always included
-        const statuses = [...new Set([...this.DEFAULT_STATUSES, ...data.lead_statuses])]
-        return statuses
-      }
-
-      // Fallback to legacy statuses for existing organizations
-      return this.LEGACY_STATUSES
+      return body.statuses
     } catch (error) {
       console.error('Error in getOrganizationStatuses:', error)
       return this.LEGACY_STATUSES
@@ -198,23 +187,18 @@ export class OrganizationLeadStatusService {
     organizationId: string,
     selectedStatuses: string[]
   ): Promise<void> {
-    try {
-      // Always include default statuses
-      const allStatuses = [...new Set([...this.DEFAULT_STATUSES, ...selectedStatuses])]
-
-      const { error } = await supabase
-        .from('users')
-        .update({ lead_statuses: allStatuses })
-        .eq('id', organizationId)
-        .eq('role', 'organization')
-
-      if (error) {
-        console.error('Error saving organization statuses:', error)
-        throw error
+    const res = await fetch(
+      `${API_BASE_URL}/api/organization-lead-statuses/${encodeURIComponent(organizationId)}`,
+      {
+        method: 'PUT',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ selectedStatuses })
       }
-    } catch (error) {
-      console.error('Error in saveOrganizationStatuses:', error)
-      throw error
+    )
+    const body = (await res.json()) as { success?: boolean; error?: string }
+    if (!res.ok || !body.success) {
+      console.error('Error saving organization statuses:', body.error)
+      throw new Error(body.error || 'Failed to save statuses')
     }
   }
 
@@ -232,4 +216,3 @@ export class OrganizationLeadStatusService {
     return [...this.DEFAULT_STATUSES]
   }
 }
-

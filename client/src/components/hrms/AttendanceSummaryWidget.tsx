@@ -112,16 +112,11 @@ export default function AttendanceSummaryWidget({
         </button>
       </div>
 
-      {/* Today's Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <div className="group relative overflow-hidden rounded-2xl border border-success/20 bg-gradient-to-br from-success/5 via-white to-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-          <div className="flex items-center justify-between mb-4">
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-success/70">Present</span>
-            <div className="w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center">
-              <i className="fas fa-user-check text-success text-xs" />
-            </div>
-          </div>
-          <div className="text-3xl font-black tracking-tight text-success">{attendance.presentToday}</div>
+      
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="bg-white p-4 rounded-lg border text-center">
+          <div className="text-2xl font-bold text-success mb-1">{attendance.presentToday}</div>
+          <div className="text-xs text-neutral-600">Present</div>
         </div>
 
         <div className="group relative overflow-hidden rounded-2xl border border-error/20 bg-gradient-to-br from-error/5 via-white to-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
@@ -145,14 +140,11 @@ export default function AttendanceSummaryWidget({
         </div>
       </div>
 
-      {/* Attendance Percentage */}
-      <div className="mb-8 p-5 rounded-2xl bg-neutral-50/50 border border-neutral-100">
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex flex-col">
-            <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">Attendance Rate</span>
-            <p className="text-xs text-neutral-400 mt-0.5">{attendance.presentToday} of {attendance.totalEmployees} employees</p>
-          </div>
-          <span className="text-2xl font-black tracking-tight text-neutral-900">
+      
+      <div className="mb-6">
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-sm font-medium text-neutral-700">Attendance Rate</span>
+          <span className="text-lg font-bold text-neutral-900">
             {attendance.attendancePercentage.toFixed(1)}%
           </span>
         </div>
@@ -172,7 +164,7 @@ export default function AttendanceSummaryWidget({
         </div>
       </div>
 
-      {/* Late Arrivals */}
+      
       {attendance.lateArrivals > 0 && (
         <div className="mb-8 p-4 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-between animate-pulse-subtle">
           <div className="flex items-center gap-3">
@@ -188,7 +180,7 @@ export default function AttendanceSummaryWidget({
         </div>
       )}
 
-      {/* Last 7 Days Trend */}
+      
       {attendance.last7DaysTrend.length > 0 && (
         <div>
           <h3 className="text-sm font-medium text-neutral-700 mb-3">Last 7 Days Trend</h3>

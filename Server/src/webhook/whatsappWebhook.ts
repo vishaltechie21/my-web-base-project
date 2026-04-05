@@ -22,13 +22,9 @@ export class WhatsAppWebhook {
         const token = req.query['hub.verify_token'];
         const challenge = req.query['hub.challenge'];
 
-        console.log('WhatsApp webhook verification request:', { mode, token, challenge });
-
         if (mode === 'subscribe' && token === VERIFY_TOKEN) {
-            console.log('✅ WhatsApp webhook verified successfully!');
             res.status(200).send(challenge);
         } else {
-            console.log('❌ WhatsApp webhook verification failed');
             res.sendStatus(403);
         }
     }
@@ -40,15 +36,9 @@ export class WhatsAppWebhook {
         try {
             const body = req.body;
 
-            console.log('=== WHATSAPP WEBHOOK RECEIVED ===');
-            console.log('Timestamp:', new Date().toISOString());
-            console.log('Body:', JSON.stringify(body, null, 2));
-
             if (body.object === 'whatsapp_business_account') {
                 for (const entry of body.entry) {
-                    console.log(`📝 Processing WABA entry: ${entry.id}`);
                     for (const change of entry.changes) {
-                        console.log(`🔄 Processing change field: ${change.field}`);
                         if (change.field === 'messages') {
                             const value = change.value;
 
@@ -58,14 +48,11 @@ export class WhatsAppWebhook {
                                 }
                             } else if (value.statuses) {
                                 // Handle message status updates (sent, delivered, read)
-                                console.log('📊 Received WhatsApp message status update');
                             }
                         } else if (change.field === 'account_update') {
                             const value = change.value;
-                            console.log(`💼 WhatsApp Account Update: ${value.event}`);
 
                             if (value.event === 'PARTNER_ADDED') {
-                                console.log(`🤝 Partner added to WABA: ${value.waba_id}`);
                                 // We could store this WABA ID in the database for the corresponding organization
                             }
                         }
@@ -102,13 +89,9 @@ export class WhatsAppWebhook {
         const from = msg.from; // Sender phone number
         const text = msg.text?.body;
 
-        console.log(`📩 Processing WhatsApp message from ${from}: ${text || '[Non-text message]'}`);
-
         // Normalize phone number for searching (Meta numbers in webhooks usually don't have +)
         // We'll search with the last 10 digits to ensure matching across formats (with/without country code)
         const normalizedPhone = from.length > 10 ? from.slice(-10) : from;
-
-        console.log(`🔍 Searching for lead with phone matching: ${normalizedPhone}`);
 
         // Try to find the lead in the system
         const { data: leads, error: findError } = await supabase
@@ -167,14 +150,11 @@ export class WhatsAppWebhook {
                     }
                 }, { onConflict: 'phone_number' });
 
-            console.log('📝 Updated whatsapp_data with new message history');
-
         } catch (dbError) {
             console.error('⚠️ Failed to update whatsapp_data:', dbError);
         }
 
         if (lead) {
-            console.log(`✅ Found lead for message: ${lead.full_name} (${lead.id})`);
 
             // Log as timeline event
             const { error: timelineError } = await supabase
@@ -203,7 +183,6 @@ export class WhatsAppWebhook {
             if (timelineError) {
                 console.error('❌ Error logging to timeline:', timelineError);
             } else {
-                console.log('📝 Successfully logged WhatsApp message to timeline');
 
                 // Update lead's updated_at timestamp
                 await supabase
@@ -213,7 +192,6 @@ export class WhatsAppWebhook {
 
                 // Emit socket event for real-time updates
                 if (WhatsAppWebhook.io) {
-                    console.log('📡 Emitting whatsapp-message-received event');
                     WhatsAppWebhook.io.emit('whatsapp-message-received', {
                         lead_id: lead.id,
                         full_name: lead.full_name,
@@ -225,7 +203,6 @@ export class WhatsAppWebhook {
                 }
             }
         } else {
-            console.log(`⚠️ No lead found for number ${from}.`);
 
             // Optional: Logic to create a new lead automatically from WhatsApp 
             // could be added here if the business wants to capture unknown senders.

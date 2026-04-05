@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { ProjectWithPlots } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
 import { ProjectService } from '../services/projectService'
-import type { QuotationHoldMetadata, QuotationHoldInfo } from '../constants/inventory'
+import type { QuotationHoldInfo } from '../constants/inventory'
 
 /**
  * Hook for managing quotation hold information
@@ -23,74 +23,21 @@ export const useQuotationHolds = (
     }
 
     try {
-      const relevantPlotIds = new Set(project.plots.map(plot => plot.id))
-      const today = new Date()
-
-      const { data, error } = await supabase
-        .from('timeline_events')
-        .select(`
-          id,
-          event_date,
-          metadata,
-          lead_id,
-          leads!inner (
-            id,
-            deal_stage,
-            is_deal
-          )
-        `)
-        .eq('title', 'Deal Stage Changed to Quotation')
-        .eq('leads.is_deal', true)
-        .eq('leads.deal_stage', 'Quotation')
-
-      if (error || !data) {
-        console.error('Failed to load quotation hold expiries:', error)
+      const res = await fetch(
+        `${API_BASE_URL}/api/projects/${encodeURIComponent(project.id)}/quotation-hold-map`,
+        { headers: getAuthHeaders() }
+      )
+      const body = (await res.json()) as {
+        success?: boolean
+        holdMap?: Record<string, QuotationHoldInfo>
+        error?: string
+      }
+      if (!res.ok || body.error) {
+        console.error('Failed to load quotation hold expiries:', body.error || res.statusText)
         setQuotationHoldInfoMap({})
         return
       }
-
-      const nextMap: Record<string, QuotationHoldInfo> = {}
-
-      data.forEach(event => {
-        const metadata = (event.metadata ?? null) as QuotationHoldMetadata | null
-        const expiryDate = metadata?.expiry_date
-        const holdDateString = event.event_date ? event.event_date.slice(0, 10) : undefined
-
-        let holdTillValue: string | undefined
-        if (expiryDate) {
-          const expiry = new Date(expiryDate)
-          if (!Number.isNaN(expiry.getTime()) && expiry >= today) {
-            holdTillValue = expiryDate
-          }
-        }
-
-        const unitsOnHold = metadata?.units_on_hold ?? []
-
-        if (unitsOnHold.length > 0) {
-          unitsOnHold.forEach(unit => {
-            if (unit.id && relevantPlotIds.has(unit.id)) {
-              nextMap[unit.id] = {
-                holdTill: holdTillValue,
-                holdDate: holdDateString
-              }
-            }
-          })
-          return
-        }
-
-        if (Array.isArray(metadata?.selected_unit_ids)) {
-          metadata.selected_unit_ids.forEach(unitId => {
-            if (unitId && relevantPlotIds.has(unitId)) {
-              nextMap[unitId] = {
-                holdTill: holdTillValue,
-                holdDate: holdDateString
-              }
-            }
-          })
-        }
-      })
-
-      setQuotationHoldInfoMap(nextMap)
+      setQuotationHoldInfoMap(body.holdMap || {})
     } catch (err) {
       console.error('Unexpected error loading quotation holds:', err)
       setQuotationHoldInfoMap({})
@@ -110,7 +57,7 @@ export const useQuotationHolds = (
       if (!(plot.status === 'hold' || plot.status === 'strong_hold')) {
         return false
       }
-      const holdInfo = quotationHoldInfoMap[plot.id]
+      const holdInfo = quotationHoldInfoMap?.[plot.id]
       const holdSource = plot.hold_valid_till || holdInfo?.holdTill
       if (!holdSource) {
         return false

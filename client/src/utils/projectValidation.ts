@@ -106,4 +106,3 @@ export const validateBlockName = (value: string): string | null => {
   return null
 }
 
-

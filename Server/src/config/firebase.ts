@@ -21,8 +21,6 @@ if (!admin.apps.length) {
   // Only initialize if we have real credentials (not placeholders)
   if (serviceAccount.project_id && serviceAccount.private_key) {
     try {
-      console.log('🔧 Initializing Firebase Admin with project:', serviceAccount.project_id);
-      console.log('📧 Using client email:', serviceAccount.client_email);
       
       admin.initializeApp({
         credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
@@ -31,10 +29,8 @@ if (!admin.apps.length) {
       console.log('✅ Firebase Admin initialized with real credentials');
     } catch (error) {
       console.error('❌ Firebase Admin initialization failed:', error);
-      console.log('⚠️  Firebase Admin not initialized - using simulation mode');
     }
   } else {
-    console.log('⚠️  Firebase Admin not initialized - using placeholder credentials');
   }
 }
 
@@ -58,12 +54,6 @@ export async function sendFCMNotification(
 
     // Check if Firebase Admin is initialized
     if (!admin.apps.length) {
-      console.log('⚠️  Firebase Admin not initialized - simulating FCM notification');
-      console.log(`Would send FCM notification to ${tokens.length} tokens:`, {
-        title: notification.title,
-        body: notification.body,
-        tokens: tokens
-      });
       
       // Simulate success for testing
       return {
@@ -133,7 +123,6 @@ export async function sendFCMNotificationToToken(
     };
 
     const response = await admin.messaging().send(message);
-    console.log('FCM notification sent successfully:', response);
     return true;
   } catch (error) {
     console.error('Error sending FCM notification to token:', error);

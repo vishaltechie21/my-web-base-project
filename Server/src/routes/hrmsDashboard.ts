@@ -11,6 +11,12 @@ router.get('/hr', HrmsDashboardController.getHrDashboard);
 router.get('/manager', HrmsDashboardController.getManagerDashboard);
 router.get('/agent', HrmsDashboardController.getAgentDashboard);
 
-export default router;
+router.get('/birthdays', HrmsDashboardController.getUpcomingBirthdays);
+router.get('/employee-performance', HrmsDashboardController.getEmployeePerformance);
+router.get('/attendance-summary', HrmsDashboardController.getAttendanceSummaryWidget);
+router.get('/hr-assigned-employees', HrmsDashboardController.getHrAssignedEmployees);
+router.get('/manager-team', HrmsDashboardController.getManagerTeam);
+router.get('/workspace-summary', HrmsDashboardController.getWorkspaceSummary);
 
+export default router;
 

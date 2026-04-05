@@ -18,5 +18,4 @@ router.get('/templates', whatsappController.getMessageTemplates.bind(whatsappCon
 router.get('/phone-numbers', whatsappController.getPhoneNumbers.bind(whatsappController));
 router.get('/data', whatsappController.getAllData.bind(whatsappController));
 
-
 export default router;

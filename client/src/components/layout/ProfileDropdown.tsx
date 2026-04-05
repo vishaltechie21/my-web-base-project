@@ -103,8 +103,8 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
 
   return (
     <>
-      <div className="relative z-[70]" ref={dropdownRef}>
-        {/* Profile Button */}
+      <div className="relative" ref={dropdownRef}>
+        
         <button
           onClick={() => setIsOpen(!isOpen)}
           className="flex items-center gap-2 rounded-full border border-[#dbead9] bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 shadow-sm hover:bg-primary-50 hover:border-primary/30 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all duration-300 cursor-pointer whitespace-nowrap"
@@ -122,11 +122,11 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
           <ChevronDown className={`w-3.5 h-3.5 text-primary/40 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} aria-hidden />
         </button>
 
-        {/* Dropdown Menu - Positioned with animation */}
+        
         {isOpen && (
-          <div className="absolute right-0 top-full mt-3 w-72 min-w-[18rem] bg-white rounded-2xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] border border-[#dbead9] z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300">
-            {/* Profile Header */}
-            <div className="px-5 py-4 border-b border-[#dbead9] bg-[linear-gradient(135deg,_#f6fff7,_#ffffff)]">
+          <div className="absolute right-0 top-20  w-74 bg-white rounded-lg shadow-lg border border-neutral-200 z-[9999] overflow-hidden">
+            
+            <div className="px-4 py-3 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
               <div className="flex items-center gap-3">
                 <Avatar
                   name={userData?.name || 'User'}
@@ -140,7 +140,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
               </div>
             </div>
 
-            {/* Menu Items */}
+            
             <div className="py-2">
               <button
                 onClick={async () => {

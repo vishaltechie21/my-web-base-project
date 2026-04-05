@@ -82,7 +82,7 @@ export default function OrganizationAnalytics() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Page Header */}
+      
       <div className="mb-8 flex items-center">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
           <i className="fas fa-chart-line text-white text-xl" />
@@ -93,7 +93,7 @@ export default function OrganizationAnalytics() {
         </div>
       </div>
 
-      {/* Metrics Cards */}
+      
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <MetricCard 
           title="Total Users" 
@@ -147,7 +147,7 @@ export default function OrganizationAnalytics() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        {/* Most Active Cities */}
+        
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
             <i className="fas fa-city w-5 h-5 mr-2 text-neutral-600" />
@@ -173,7 +173,7 @@ export default function OrganizationAnalytics() {
           </div>
         </div>
 
-        {/* Popular Amenities */}
+        
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
             <i className="fas fa-swimming-pool w-5 h-5 mr-2 text-neutral-600" />
@@ -209,7 +209,7 @@ export default function OrganizationAnalytics() {
         </div>
       </div>
 
-      {/* Most Viewed Properties */}
+      
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">

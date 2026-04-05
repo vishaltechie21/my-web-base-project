@@ -1,12 +1,3 @@
-/**
- * OpenAI Realtime API Service
- *
- * Provides speech-to-speech AI conversation via the OpenAI Realtime
- * WebSocket API.  Supports CRM function calling (update_lead_description,
- * get_project_information) and conversation transcript tracking for
- * post-call summary.
- */
-
 import WebSocket from 'ws';
 import dotenv from 'dotenv';
 import { AI_PROMPTS } from '../config/ai/prompts.js';
@@ -226,7 +217,6 @@ export const openAIRealtimeService = {
     activeSessions.set(callId, session);
 
     ws.on('open', () => {
-      console.log(`[OpenAI] Realtime WebSocket connected for call ${callId.substring(0, 16)}...`);
 
       const agentName = context.agentName?.trim() || 'AI Agent';
       let systemInstructions = AI_PROMPTS.system.replace(
@@ -304,7 +294,6 @@ export const openAIRealtimeService = {
       if (session.hangupTimer) {
         clearTimeout(session.hangupTimer);
       }
-      console.log(`[OpenAI] Realtime WebSocket closed for call ${callId.substring(0, 16)}: code=${code} reason=${reason.toString()}`);
       activeSessions.delete(callId);
     });
 
@@ -394,7 +383,6 @@ export const openAIRealtimeService = {
 
       if (parsedSummary) {
         await crmDataService.updateLeadDescription(context.leadId as string, parsedSummary, parsedRequirements);
-        console.log(`[OpenAI] Conversation finalized for call ${callId.substring(0, 16)}`);
       }
     } catch (error) {
       console.error('[OpenAI] Error finalizing conversation:', error);
@@ -441,12 +429,10 @@ async function handleRealtimeEvent(
 
   switch (eventType) {
     case 'session.created':
-      console.log(`[OpenAI] Session created for call ${session.callId.substring(0, 16)}`);
       break;
 
     case 'session.updated':
       session.ready = true;
-      console.log(`[OpenAI] Session configured for call ${session.callId.substring(0, 16)}`);
       onSessionReady();
       break;
 
@@ -471,7 +457,6 @@ async function handleRealtimeEvent(
       const userText = event.transcript as string | undefined;
       if (userText) {
         session.transcript.push({ role: 'user', text: userText });
-        console.log(`[OpenAI] User said: "${userText.substring(0, 80)}..."`);
         if (shouldTriggerHangupFromUserText(userText) && session.ws.readyState === WebSocket.OPEN) {
           session.pendingHangup = true;
           session.hangupReason = 'Lead requested to end the call';
@@ -560,7 +545,6 @@ async function handleFunctionCall(
     return;
   }
 
-  console.log(`[OpenAI] Function call: ${fnName}(${JSON.stringify(args).substring(0, 100)}...)`);
 
   let resultContent: string;
 

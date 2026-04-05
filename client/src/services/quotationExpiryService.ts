@@ -1,4 +1,4 @@
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import { timelineService } from './timelineService'
 import { QuotationService } from './quotationService'
 import { formatDate } from '../utils/dateFormat'
@@ -316,7 +316,7 @@ export class QuotationExpiryService {
 
       // Build update payload - only include fields that need updating
       const updatePayload: {
-        plot_ids?: string[] | null
+        plot_ids?: string[]
         plot_id?: string | null
         primary_plot_id?: string | null
         deal_stage?: string
@@ -325,7 +325,7 @@ export class QuotationExpiryService {
 
       // Always update plot_ids, plot_id, and primary_plot_id when units are released
       if (releasedUnitIds.length > 0) {
-        updatePayload.plot_ids = updatedPlotIds.length > 0 ? updatedPlotIds : null
+        updatePayload.plot_ids = updatedPlotIds.length > 0 ? updatedPlotIds : []
         updatePayload.plot_id = finalPlotId
         updatePayload.primary_plot_id = finalPrimaryPlotId
       }
@@ -398,9 +398,6 @@ export class QuotationExpiryService {
         alreadyReleasedUnits
       )
 
-      console.log(
-        `Quotation expired for lead ${leadId}: Released ${releasedUnits.length} unit(s), Failed: ${failedUnits.length}`
-      )
     } catch (error) {
       console.error('Error processing expired quotation:', error)
       throw error
@@ -547,7 +544,7 @@ export class QuotationExpiryService {
       }
 
       if (processedCount > 0) {
-        console.log(`Processed ${processedCount} expired quotation(s)`)
+        // All quotations processed successfully
       }
 
       return processedCount
@@ -557,3 +554,4 @@ export class QuotationExpiryService {
     }
   }
 }
+

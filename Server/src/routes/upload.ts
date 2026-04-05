@@ -1,11 +1,13 @@
 import express from 'express';
 import { upload } from '../middleware/upload.js';
+import type { Request, Response } from 'express';
 
 const router = express.Router();
 
 // POST /api/upload
 router.post('/', (req, res) => {
-    upload.single('file')(req, res, (err: unknown) => {
+    const singleUpload = upload.single('file') as unknown as (req: Request, res: Response, next: (err?: unknown) => void) => void;
+    singleUpload(req, res, (err: unknown) => {
         if (err) {
             const error = err as Error;
             console.error('❌ [Multer] File processing error:', error.message);
@@ -19,8 +21,6 @@ router.post('/', (req, res) => {
             if (!req.file) {
                 return res.status(400).json({ error: 'No file uploaded' });
             }
-
-            console.log('✅ [Upload] File uploaded successfully to Cloudinary:', req.file.path);
 
             return res.json({
                 message: 'File uploaded successfully',

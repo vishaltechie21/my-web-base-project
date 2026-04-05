@@ -1,19 +1,8 @@
 #!/bin/bash
-
-# Standalone script to run pre-commit checks manually
-# Enforces STRICT lint (no warnings, no errors) + build checks
-
 set -e
-
-# ---------------- Colors ----------------
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
-
-# ---------------- Paths ----------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+  
 SERVER_DIR="${ROOT_DIR}/Server"
 
 echo "🔍 Running pre-commit checks..."
@@ -23,12 +12,19 @@ echo ""
 if [ ! -d "$SERVER_DIR" ]; then
   echo -e "${RED}❌ Error: Server directory not found at ${SERVER_DIR}${NC}"
   exit 1
+  
+cd "$ROOT_DIR/Client"
+if [ ! -d "node_modules" ]; then
+  npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+ 
 fi
-
-if [ ! -f "${ROOT_DIR}/package.json" ]; then
-  echo -e "${RED}❌ Error: package.json not found in root directory${NC}"
-  exit 1
+npm run lint -- --max-warnings=0
+npm run build
+cd "$ROOT_DIR/Server"
+if [ ! -d "node_modules" ]; then
+  npm ci --no-audit --no-fund || npm install --no-audit --no-fund
 fi
+  
 
 if [ ! -f "${CUSTOM_BACKEND_DIR}/package.json" ]; then
   echo -e "${RED}❌ Error: package.json not found in Server directory${NC}"
@@ -88,5 +84,8 @@ echo ""
 
 # ---------------- Done ----------------
 echo -e "${GREEN}✨ All pre-commit checks passed!${NC}"
+  
+npm run type-check
+npm run build
+ 
 exit 0
-

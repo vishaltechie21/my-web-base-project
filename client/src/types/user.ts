@@ -1,4 +1,48 @@
-export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent' | 'channel_partner' | 'independent_agent' | 'other'
+import type { Database } from '../../supabase/types/database.types'
+
+type UserRow = Database['public']['Tables']['users']['Row']
+
+export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent' | 'channel_partner' | 'independent_agent' | 'other' | 'user' | 'super_admin' | 'sub_admin' | 'subadmin' | 'employee' | 'hr_manager'
+
+/**
+ * Normalizes a role string from the database to the supported CrmRole union.
+ * Implements critical rules:
+ * - 'user' -> 'agent'
+ * - 'super_admin' -> 'organization'
+ * - 'sub_admin' -> 'manager'
+ */
+export function normalizeRole(role: string | null | undefined): CrmRole {
+  if (!role) return 'other'
+  
+  const lowerRole = role.toLowerCase().trim()
+  
+  switch (lowerRole) {
+    case 'administrator':
+    case 'admin':
+      return 'administrator'
+    case 'organization':
+    case 'super_admin':
+    case 'superadmin':
+      return 'organization'
+    case 'manager':
+    case 'sub_admin':
+    case 'subadmin':
+    case 'hr_manager':
+      return 'manager'
+    case 'agent':
+    case 'user':
+    case 'employee':
+      return 'agent'
+    case 'hr':
+      return 'hr'
+    case 'channel_partner':
+      return 'channel_partner'
+    case 'independent_agent':
+      return 'independent_agent'
+    default:
+      return 'other'
+  }
+}
 
 export type OrganizationPermission =
   | 'delete_managers'
@@ -36,6 +80,7 @@ export type CRMFeature =
   | 'live_messages'      // Live Messages Module
 
 export interface CrmUserProfile {
+  full_name: string
   id: string
   name: string
   email: string
@@ -51,15 +96,15 @@ export interface CrmUserProfile {
   organization_token_inherited?: string | null
   status: 'active' | 'inactive' | 'suspended'
   phone?: string | null
-  is_available_for_calls?: boolean
-  is_approved?: boolean
+  is_available_for_calls?: boolean | null
+  is_approved?: boolean | null
   reporting_manager_id?: string | null
   hr_manager_id?: string | null
   profile_type?: string | null
   department?: string | null
   designation?: string | null
   preferences?: Record<string, unknown> | null
-  callerdesk_member_id?: string | null
+  callerdesk_member_id?: number | string | null
   callerdesk_extension?: string | null
   callerdesk_token?: string | null
   current_call_id?: string | null
@@ -77,4 +122,17 @@ export function getAgentType(user?: Pick<CrmUserProfile, 'agent_type' | 'profile
   if (user.agent_type === AI_AGENT_TYPE || user.profile_type === 'ai_agent') return AI_AGENT_TYPE
   if (user.agent_type === HUMAN_AGENT_TYPE || user.profile_type === 'human_agent') return HUMAN_AGENT_TYPE
   return null
+}
+
+export function mapToCrmUserProfile(data: unknown): CrmUserProfile | null {
+  if (!data || typeof data !== 'object') return null
+  const d = data as UserRow
+  return {
+    ...d,
+    role: normalizeRole(d.role),
+    agent_type: d.agent_type as 'human' | 'ai' | null,
+    permissions: d.permissions as OrganizationPermission[] | null,
+    features: d.features as CRMFeature[] | null,
+    status: d.status as 'active' | 'inactive' | 'suspended'
+  } as unknown as CrmUserProfile
 }

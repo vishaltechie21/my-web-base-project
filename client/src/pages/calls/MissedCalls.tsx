@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
@@ -8,6 +8,7 @@ import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from 
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
+import StatCard from '../../components/StatCard';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 import { formatDate, formatCallTime } from '../../utils/timeFormat';
 import {
@@ -16,20 +17,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
-import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal';
-import {
-  PhoneOff,
-  Search,
-  Filter,
-  Edit,
-  X,
-  Download,
-  ChevronsLeft,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsRight,
-  AlertTriangle
-} from 'lucide-react';
+import { API_BASE_URL, getAuthHeaders } from '../../api';
 
 interface CallLog {
   id: string;
@@ -47,14 +35,15 @@ interface CallLog {
   call_outcome: string | null;
   notes: string | null;
   tata_agent_name: string | null;
-  created_at: string;
+  created_at: string | null;
   users?: {
     name: string;
-    phone?: string;
+    phone?: string | null;
   } | null;
   leads?: {
-    phone: string;
+    phone: string | null;
   } | null;
+  [key: string]: unknown;
 }
 
 interface CallFilters {
@@ -78,7 +67,6 @@ export default function MissedCalls() {
   const [tableLoading, setTableLoading] = useState(false);
   const initialLoadDone = useRef(false);
   const [error, setError] = useState<string | null>(null);
-
 
   // Use view-specific entity type for filter storage
   const entityTypeForFilters = 'calls-missed';
@@ -152,8 +140,6 @@ export default function MissedCalls() {
   // Local search input state (doesn't trigger fetch)
   const [searchInput, setSearchInput] = useState('');
 
-
-
   const loadMissedCalls = useCallback(async () => {
     try {
       // Only show full-page loader on initial load, not on filter/tab changes
@@ -166,6 +152,11 @@ export default function MissedCalls() {
 
       // Build base query with filters
       const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        setCallLogs([]);
+        setTotalCallsCount(0);
+        return;
+      }
 
       let query = supabase
         .from('call_logs')
@@ -305,7 +296,12 @@ export default function MissedCalls() {
 
       if (error) throw error;
 
-      setCallLogs(data || []);
+      setCallLogs((data || []).map(call => ({
+        ...call,
+        caller_number: call.caller_number || '',
+        smartflo_call_id: call.smartflo_call_id || '',
+        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
+      })));
       setTotalCallsCount(count || 0);
     } catch (err) {
       console.error('Error loading missed calls:', err);
@@ -322,22 +318,29 @@ export default function MissedCalls() {
       const organizationId = user?.organization_id || user?.id;
       if (!organizationId) return;
 
-      const baseQuery = supabase
-        .from('call_logs')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', organizationId)
-        .eq('call_status', 'missed');
+      const fetchStats = async (platform?: 'tata_tele' | 'callerdesk') => {
+        let url = `${API_BASE_URL}/api/call-logs/stats?organizationId=${organizationId}&callStatus=missed`;
+        if (platform) {
+          url += `&callingPlatform=${platform}`;
+        }
+        const response = await fetch(url, {
+          headers: getAuthHeaders()
+        });
+        if (!response.ok) throw new Error(`Failed to fetch stats for ${platform || 'all'}`);
+        const data = await response.json();
+        return data.count || 0;
+      };
 
-      const [allRes, tataRes, cdRes] = await Promise.all([
-        baseQuery,
-        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('call_status', 'missed').eq('calling_platform', 'tata_tele'),
-        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('call_status', 'missed').eq('calling_platform', 'callerdesk')
+      const [allCount, tataCount, cdCount] = await Promise.all([
+        fetchStats(),
+        fetchStats('tata_tele'),
+        fetchStats('callerdesk')
       ]);
 
       setPlatformStats({
-        all: allRes.count || 0,
-        tata_tele: tataRes.count || 0,
-        callerdesk: cdRes.count || 0
+        all: allCount,
+        tata_tele: tataCount,
+        callerdesk: cdCount
       });
     } catch (err) {
       console.error('Error loading platform stats:', err);
@@ -368,8 +371,6 @@ export default function MissedCalls() {
       loadPlatformStats();
     }
   }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadMissedCalls, loadPlatformStats, activePlatformTab]);
-
-
 
   const formatDuration = (seconds: number | null): string => {
     if (!seconds || seconds === 0) return '0s';
@@ -440,7 +441,7 @@ export default function MissedCalls() {
         'End Time': call.call_end_time ? new Date(call.call_end_time).toLocaleString() : '',
         'Outcome': call.call_outcome || '',
         'Agent': call.tata_agent_name || '',
-        'Created': new Date(call.created_at).toLocaleDateString()
+        'Created': call.created_at ? new Date(call.created_at).toLocaleDateString() : ''
       }));
 
       if (format === 'csv') {
@@ -690,8 +691,8 @@ export default function MissedCalls() {
 
   return (
     <div className="flex w-full h-full min-h-0 overflow-hidden">
-      {/* Zoho-Style Filter Sidebar */}
-      {/* Filter Sidebar - Slider behavior */}
+      
+      
       <div
         className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
         onMouseEnter={() => setIsFilterHovered(true)}
@@ -710,37 +711,30 @@ export default function MissedCalls() {
         />
       </div>
 
-      {/* Main Content */}
+      
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl">
-          {/* Header */}
+          
           <div className="mb-8">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between mb-2">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-error rounded-xl flex items-center justify-center mr-4 shadow-lg">
                   <PhoneOff className="text-white w-6 h-6" />
                 </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Missed Calls</h1>
-                  <p className="text-neutral-600 text-lg">
-                    View and manage all missed calls
-                  </p>
-                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">Missed Calls</h1>
               </div>
 
-              {/* Header Actions */}
-              <NavbarActionsPortal>
-                <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
-                  <div className="relative min-w-0 w-full max-w-[min(100%,18rem)] sm:max-w-[20rem] md:max-w-[22rem]">
-                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400 w-4 h-4" />
-                    <input
-                      type="text"
-                      placeholder="Search by phone..."
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      className="w-full min-w-0 pl-10 pr-4 py-2 border border-primary-200 bg-theme-secondary rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary font-medium text-sm"
-                    />
-                  </div>
+              
+              <div className="flex items-center gap-3">
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search by phone..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-96 font-medium"
+                  />
                 </div>
 
                 <div className="relative shrink-0 group">
@@ -750,11 +744,9 @@ export default function MissedCalls() {
                       e.stopPropagation();
                       setShowZohoFilters(!showZohoFilters);
                     }}
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
-                      ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
-                      : showZohoFilters
-                        ? 'bg-theme-secondary text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
+                      ? 'bg-white text-primary border-2 border-primary shadow-md'
+                      : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
                       } relative`}
                   >
                     <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
@@ -777,6 +769,9 @@ export default function MissedCalls() {
                 </div>
               </NavbarActionsPortal>
             </div>
+            <p className="text-neutral-600 text-lg">
+              View and manage all missed calls
+            </p>
 
             {error && (
               <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
@@ -787,7 +782,7 @@ export default function MissedCalls() {
               </div>
             )}
 
-            {/* Results Summary */}
+            
             {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
               <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -806,7 +801,7 @@ export default function MissedCalls() {
                       </div>
                     </div>
 
-                    {/* Detailed Filter Information */}
+                    
                     {activeFilterDetails.length > 0 && (
                       <div className="ml-11 mt-2 space-y-2">
                         {activeFilterDetails.map((filter, index) => (
@@ -886,7 +881,7 @@ export default function MissedCalls() {
               </div>
             )}
 
-            {/* Platform Tabs */}
+            
             <div className="mb-4">
               <div className="border-b border-neutral-200">
                 <nav className="-mb-px flex space-x-8" aria-label="Tabs">
@@ -903,19 +898,7 @@ export default function MissedCalls() {
                       {platformStats.all}
                     </span>
                   </button>
-                  {/* <button
-                    onClick={() => setActivePlatformTab('tata_tele')}
-                    className={`${activePlatformTab === 'tata_tele'
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                  >
-                    <i className="fas fa-building mr-2"></i>
-                    Tata Tele
-                    <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'tata_tele' ? 'text-primary' : 'text-neutral-400'}`}>
-                      {platformStats.tata_tele}
-                    </span>
-                  </button> */}
+                  
                   <button
                     onClick={() => setActivePlatformTab('callerdesk')}
                     className={`${activePlatformTab === 'callerdesk'
@@ -934,28 +917,18 @@ export default function MissedCalls() {
             </div>
           </div>
 
-          {/* Stats Card */}
+          
           <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-phone-slash text-xl text-error"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">
-                    {/* {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Missed Calls (All Time) */}
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Missed Calls (All Time)
-                  </p>
-                  <p className="text-2xl font-bold text-neutral-900">
-                    {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
-                  </p>
-                </div>
-              </div>
-            </div>
+            <StatCard
+              title={`${activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Missed Calls (All Time)`}
+              value={activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
+              icon="fas fa-phone-slash"
+              color="error"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-8">
-            {/* Calls List */}
+            
             <div className="relative">
               {tableLoading && (
                 <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
@@ -1099,11 +1072,12 @@ export default function MissedCalls() {
                   </div>
                 )}
 
-                {/* Pagination Controls */}
+                
                 {totalCallsCount > 0 && (
                   <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
                     <div className="flex items-center justify-between">
-                      {/* Left side: First and Previous buttons */}                       <div className="flex items-center gap-2">
+                      
+                      <div className="flex items-center gap-2">
                         <button
                           onClick={goToFirstPage}
                           disabled={currentPage === 1}
@@ -1120,12 +1094,12 @@ export default function MissedCalls() {
                         </button>
                       </div>
 
-                      {/* Center: Page indicator */}
+                      
                       <span className="px-4 py-1 text-sm text-neutral-900">
                         Page {currentPage} of {totalPages}
                       </span>
 
-                      {/* Right side: Next and Last buttons */}
+                      
                       <div className="flex items-center gap-2">
                         <button
                           onClick={goToNextPage}
@@ -1154,3 +1128,4 @@ export default function MissedCalls() {
     </div>
   );
 }
+

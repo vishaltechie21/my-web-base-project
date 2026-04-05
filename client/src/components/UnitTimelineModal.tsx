@@ -39,7 +39,7 @@ export default function UnitTimelineModal({
 
   const modalContent = (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity cursor-pointer"
         style={{
@@ -50,9 +50,9 @@ export default function UnitTimelineModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full transform transition-all max-h-[90vh] flex flex-col">
-        {/* Header */}
+        
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
@@ -81,7 +81,7 @@ export default function UnitTimelineModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <div className="flex-1 overflow-y-auto p-6">
           <UnitTimeline
             plotId={plotId}

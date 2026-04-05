@@ -24,7 +24,6 @@ export interface NotificationWebhookPayload {
  */
 export const handleNotificationWebhook = async (req: Request, res: Response) => {
   try {
-    console.log('Notification webhook triggered:', req.body);
     
     const payload = req.body as NotificationWebhookPayload;
     
@@ -79,18 +78,15 @@ export const handleNotificationWebhook = async (req: Request, res: Response) => 
  */
 async function processPushNotification(payload: NotificationWebhookPayload) {
   try {
-    console.log('Processing push notification:', payload.id);
     
     // Get user's FCM tokens from database
     const fcmTokens = await getUserFCMTokens(payload.user_id);
     
     if (fcmTokens.length === 0) {
-      console.log(`No FCM tokens found for user ${payload.user_id}`);
       await markNotificationFailed(payload.id, 'No FCM tokens found for user');
       return;
     }
     
-    console.log(`Sending FCM notification to ${fcmTokens.length} tokens for user ${payload.user_id}`);
     
     // Send FCM notification
     const result = await sendFCMNotification(fcmTokens, {
@@ -107,17 +103,14 @@ async function processPushNotification(payload: NotificationWebhookPayload) {
     if (result.successCount > 0) {
       // Mark notification as sent
       await markNotificationSent(payload.id);
-      console.log(`FCM notification sent successfully: ${result.successCount}/${fcmTokens.length} tokens`);
       
       // Deactivate failed tokens
       if (result.failedTokens.length > 0) {
         await deactivateFailedTokens(result.failedTokens);
-        console.log(`Deactivated ${result.failedTokens.length} failed FCM tokens`);
       }
     } else {
       // All tokens failed
       await markNotificationFailed(payload.id, 'All FCM tokens failed');
-      console.log(`FCM notification failed for all ${fcmTokens.length} tokens`);
     }
     
   } catch (error) {
@@ -131,18 +124,15 @@ async function processPushNotification(payload: NotificationWebhookPayload) {
  */
 async function processEmailNotification(payload: NotificationWebhookPayload) {
   try {
-    console.log('Processing email notification:', payload.id);
     
     // Get user's email from database
     const userEmail = await getUserEmail(payload.user_id);
     
     if (!userEmail) {
-      console.log(`No email found for user ${payload.user_id}`);
       await markNotificationFailed(payload.id, 'No email found for user');
       return;
     }
     
-    console.log(`Sending email notification to ${userEmail} for user ${payload.user_id}`);
     
     // Determine template name based on notification type
     const templateName = getTemplateNameFromType(payload.type);
@@ -164,10 +154,8 @@ async function processEmailNotification(payload: NotificationWebhookPayload) {
     if (result.success) {
       // Mark notification as sent
       await markNotificationSent(payload.id);
-      console.log(`Email notification sent successfully: ${result.messageId}`);
     } else {
       await markNotificationFailed(payload.id, 'Email sending failed');
-      console.log(`Email notification failed`);
     }
     
   } catch (error) {
@@ -181,14 +169,12 @@ async function processEmailNotification(payload: NotificationWebhookPayload) {
  */
 async function processSMSNotification(payload: NotificationWebhookPayload) {
   try {
-    console.log('Processing SMS notification:', payload.id);
     
     // Here you would integrate with SMS service:
     // - Twilio
     // - Amazon SNS
     // - Nexmo
     
-    console.log(`Would send SMS notification to user ${payload.user_id}`);
     // Implementation would go here
     
   } catch (error) {
@@ -196,7 +182,6 @@ async function processSMSNotification(payload: NotificationWebhookPayload) {
     await markNotificationFailed(payload.id, error instanceof Error ? error.message : 'Unknown error');
   }
 }
-
 
 /**
  * Mark notification as sent in database

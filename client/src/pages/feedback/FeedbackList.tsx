@@ -11,6 +11,7 @@ export default function FeedbackList() {
   const { organizationId } = useHRMSOrganization();
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Filters
@@ -41,6 +42,24 @@ export default function FeedbackList() {
   useEffect(() => {
     loadFeedbacks();
   }, [loadFeedbacks]);
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (!window.confirm('Are you sure you want to delete this feedback?')) return;
+    if (!user) return;
+
+    try {
+      setDeletingId(id);
+      const service = new FeedbackService(user, organizationId);
+      await service.deleteFeedback(id);
+      setFeedbacks(prev => prev.filter(item => item.id !== id));
+    } catch (err) {
+      console.error('Delete error:', err);
+      alert(err instanceof Error ? err.message : 'Failed to delete feedback');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const getPriorityBadge = (priority: FeedbackPriority) => {
     switch (priority) {
@@ -75,16 +94,16 @@ export default function FeedbackList() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
-      {/* Page Header */}
+      
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg text-white">
-            <i className="fas fa-comments text-xl"></i>
-          </div>
-          <div>
+        <div>
+          <div className="flex items-center mb-2">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg text-white">
+              <i className="fas fa-comments text-xl"></i>
+            </div>
             <h1 className="text-4xl font-bold text-neutral-800">Feedback & Support</h1>
-            <p className="text-neutral-600 text-lg">Manage your feedback, complaints, and suggestions</p>
           </div>
+          <p className="text-neutral-600 text-lg">Manage your feedback, complaints, and suggestions</p>
         </div>
         <button
           onClick={() => navigate('/feedback/create')}
@@ -95,7 +114,7 @@ export default function FeedbackList() {
         </button>
       </div>
 
-      {/* Filters Section */}
+      
       <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 mb-6 flex flex-wrap gap-4 items-center">
         <div className="flex items-center gap-2">
           <i className="fas fa-filter text-gray-400"></i>
@@ -161,14 +180,13 @@ export default function FeedbackList() {
         </div>
       )}
 
-      {/* Loading State */}
+      
       {loading && feedbacks.length === 0 ? (
         <div className="flex justify-center items-center h-64">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
         </div>
       ) : (
-        /* Table */
-        <div className="bg-white shadow-lg rounded-lg overflow-hidden border border-gray-200">
+                <div className="bg-white shadow-lg rounded-lg overflow-hidden border border-gray-200">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
@@ -232,15 +250,31 @@ export default function FeedbackList() {
                         {new Date(item.updated_at).toLocaleDateString()}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/feedback/${item.id}`);
-                          }}
-                          className="text-gray-400 hover:text-primary transition-colors"
-                        >
-                          <i className="fas fa-chevron-right text-lg"></i>
-                        </button>
+                        <div className="flex items-center justify-end gap-3">
+                          {user && (user.role === 'administrator' || user.role === 'organization') && (
+                            <button
+                              disabled={deletingId === item.id}
+                              onClick={(e) => handleDelete(e, item.id)}
+                              className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                              title="Delete Feedback"
+                            >
+                              {deletingId === item.id ? (
+                                <i className="fas fa-spinner fa-spin"></i>
+                              ) : (
+                                <i className="far fa-trash-alt"></i>
+                              )}
+                            </button>
+                          )}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/feedback/${item.id}`);
+                            }}
+                            className="text-gray-400 hover:text-primary transition-colors p-1"
+                          >
+                            <i className="fas fa-chevron-right text-lg"></i>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

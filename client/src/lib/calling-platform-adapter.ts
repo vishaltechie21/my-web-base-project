@@ -2,8 +2,8 @@
 // This adapter pattern allows the system to work with multiple calling platforms
 // (Tata Tele, CallerDesk, etc.) by detecting which platform is configured for an organization
 
-import { supabase } from '../../../supabase/lib/supabase';
-import type { Database } from '../../../supabase/types/database.types';
+import { supabase } from '../lib/supabase';
+import type { Database } from '../../supabase/types/database.types';
 import { tataTeleAPI, type InitiateCallRequest as TataTeleInitiateCallRequest, type InitiateCallResponse, type TataTeleAgent } from './tata-tele-api';
 import { callerdeskAPI, type InitiateCallRequest as CallerDeskInitiateCallRequest, type CallerDeskAgent } from './callerdesk-api';
 
@@ -27,6 +27,7 @@ export interface UnifiedCallLog {
   call_outcome: 'interested' | 'not_interested' | 'callback_requested' | 'wrong_number' | 'no_response' | 'other' | null;
   notes: string | null;
   created_at: string;
+  title?: string;
   leads?: {
     id: string;
     full_name: string;
@@ -45,7 +46,7 @@ export interface UnifiedAgent {
   agent_name: string;
   agent_phone: string | null;
   is_available: boolean;
-  last_seen: string;
+  last_seen: string | null;
   current_call_id: string | null;
 }
 
@@ -204,8 +205,8 @@ export async function getCallLogs(
       .from('call_logs')
       .select(`
         *,
-        leads(id, full_name, phone, email),
-        users(id, name, phone)
+        leads!lead_id(id, full_name, phone, email),
+        users!agent_id(id, name, phone)
       `)
       .eq('organization_id', organization.id)
       .order('created_at', { ascending: false })
@@ -337,4 +338,5 @@ export async function updateCallOutcome(
     return false;
   }
 }
+
 

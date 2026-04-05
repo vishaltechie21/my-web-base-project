@@ -13,9 +13,6 @@ const router = express.Router();
  */
 router.post('/process', async (req, res) => {
   try {
-    console.log('🚀 WEBHOOK CALLED - Raw payload:', JSON.stringify(req.body, null, 2));
-    console.log('🚀 WEBHOOK CALLED - Headers:', JSON.stringify(req.headers, null, 2));
-    console.log('🚀 WEBHOOK CALLED - Timestamp:', new Date().toISOString());
     
     // Supabase webhook sends: { type: "INSERT", table: "notification", new_record: {...} }
     // Our frontend sends: { notification: {...} }
@@ -37,14 +34,6 @@ router.post('/process', async (req, res) => {
       return;
     }
 
-    console.log('Processing notification:', {
-      id: notification.id,
-      user_id: notification.user_id,
-      title: notification.title,
-      type: notification.type,
-      channels: notification.channels
-    });
-
     // Check if push notification should be sent
     const shouldSendPush = notification.channels && 
                           notification.channels.includes('push') && 
@@ -54,9 +43,6 @@ router.post('/process', async (req, res) => {
     const shouldSendEmail = notification.channels && 
                            notification.channels.includes('email');
     
-    console.log('Notification channels:', notification.channels);
-    console.log('Should send push:', shouldSendPush);
-    console.log('Should send email:', shouldSendEmail);
     
     let pushResult = { success: false, message: 'Not required' };
     let emailResult = { success: false, message: 'Not required' };
@@ -64,7 +50,6 @@ router.post('/process', async (req, res) => {
     // Process Push Notification
     if (shouldSendPush) {
       try {
-        console.log('Processing push notification...');
         
         const { data: userData, error: userError } = await supabase
           .from('users')
@@ -75,21 +60,13 @@ router.post('/process', async (req, res) => {
           .single();
 
         if (userError || !userData?.fcm_token) {
-          console.log('No FCM token found for user:', notification.user_id);
           pushResult = { success: false, message: 'No FCM token found' };
         } else {
-          console.log('Sending FCM notification to token:', userData.fcm_token.substring(0, 20) + '...');
           
           const result = await sendFCMNotification([userData.fcm_token], {
             title: notification.title,
             body: notification.body,
             data: notification.metadata || {}
-          });
-
-          console.log('FCM result:', {
-            successCount: result.successCount,
-            failureCount: result.failureCount,
-            failedTokens: result.failedTokens.length
           });
 
           pushResult = { 
@@ -106,39 +83,22 @@ router.post('/process', async (req, res) => {
     // Process Email Notification
     if (shouldSendEmail) {
       try {
-        console.log('📧 EMAIL PROCESSING STARTED');
-        console.log('📧 Notification ID:', notification.id);
-        console.log('📧 User ID:', notification.user_id);
-        console.log('📧 Channels:', notification.channels);
-        console.log('📧 Notification Type:', notification.type);
-        console.log('📧 Notification Title:', notification.title);
         
         // Get user's email from database
-        console.log('📧 Fetching user data from database...');
         const { data: userData, error: userError } = await supabase
           .from('users')
           .select('email, name')
           .eq('id', notification.user_id)
           .single();
 
-        console.log('📧 Database query result:', { userData, userError });
-
         if (userError || !userData?.email) {
-          console.log('❌ EMAIL FAILED: No email found for user:', notification.user_id);
-          console.log('❌ Database error:', userError);
-          console.log('❌ User data:', userData);
           emailResult = { success: false, message: 'No email found for user' };
         } else {
-          console.log('✅ User email found:', userData.email);
-          console.log('✅ User name:', userData.name);
-          console.log('📧 Sending email notification to:', userData.email);
           
           // Determine template name based on notification type
           const templateName = getTemplateNameFromType(notification.type);
-          console.log('📧 Template name:', templateName);
           
           // Send email using template
-          console.log('📧 Calling emailService.sendTemplateEmail...');
           const result = await emailService.sendTemplateEmail(
             userData.email,
             getEmailSubject(notification),
@@ -153,13 +113,10 @@ router.post('/process', async (req, res) => {
             templateName
           );
           
-          console.log('📧 Email service result:', result);
           
           if (result.success) {
-            console.log('✅ EMAIL SENT SUCCESSFULLY:', result.messageId);
             emailResult = { success: true, message: `Email sent to ${userData.email}` };
           } else {
-            console.log('❌ EMAIL SENDING FAILED:', result);
             emailResult = { success: false, message: 'Email sending failed' };
           }
         }
@@ -169,9 +126,6 @@ router.post('/process', async (req, res) => {
         emailResult = { success: false, message: 'Email notification failed' };
       }
     } else {
-      console.log('📧 Email channel not enabled for this notification');
-      console.log('📧 Channels:', notification.channels);
-      console.log('📧 Should send email:', shouldSendEmail);
     }
 
     // Update notification status in database

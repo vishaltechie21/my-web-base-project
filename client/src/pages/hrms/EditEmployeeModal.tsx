@@ -171,9 +171,10 @@ export default function EditEmployeeModal({
 
         setSaving(true)
         try {
-            // Sanitize payload to handle empty dates
+            // Sanitize payload to handle empty dates and strip files before sending
+            const { ...restData } = formData
             const payload = {
-                ...formData,
+                ...restData,
                 email: employee.email,
                 profile_type: formData.designation,
                 date_of_birth: formData.date_of_birth || null,
@@ -191,16 +192,16 @@ export default function EditEmployeeModal({
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            {/* Backdrop */}
+            
             <div
                 className="absolute inset-0 bg-neutral-900/50 backdrop-blur-sm transition-opacity"
                 onClick={onClose}
                 aria-hidden="true"
             />
 
-            {/* Modal */}
+            
             <div className="relative bg-white rounded-xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-                {/* Header */}
+                
                 <div className="bg-gradient-to-r from-primary to-primary-dark px-6 py-4 text-white flex-shrink-0">
                     <div className="flex items-center justify-between">
                         <h2 className="text-xl font-bold">Edit Employee Details</h2>
@@ -214,7 +215,7 @@ export default function EditEmployeeModal({
                     </div>
                 </div>
 
-                {/* Content */}
+                
                 <div className="p-6 overflow-y-auto flex-1 min-h-0 bg-neutral-50">
                     <form id="edit-employee-form" onSubmit={handleSubmit} className="space-y-6">
                         {profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other') && (
@@ -226,7 +227,7 @@ export default function EditEmployeeModal({
                             </div>
                         )}
 
-                        {/* Basic Information */}
+                        
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
                             <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-user-circle mr-2 text-primary"></i>
@@ -267,7 +268,7 @@ export default function EditEmployeeModal({
                             </div>
                         </div>
 
-                        {/* Professional Details */}
+                        
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
                             <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-briefcase mr-2 text-primary"></i>
@@ -323,7 +324,7 @@ export default function EditEmployeeModal({
                             </div>
                         </div>
 
-                        {/* Personal Details */}
+                        
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
                             <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-address-card mr-2 text-primary"></i>
@@ -380,7 +381,7 @@ export default function EditEmployeeModal({
                             </div>
                         </div>
 
-                        {/* Document Upload */}
+                        
                         <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
                             <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
                                 <i className="fas fa-file-upload mr-2 text-primary"></i>
@@ -459,7 +460,7 @@ export default function EditEmployeeModal({
                                     )}
                                 </div>
 
-                                {/* Selected Files List */}
+                                
                                 {formData.documents && formData.documents.length > 0 && (
                                     <div className="mt-4 space-y-2">
                                         <h4 className="text-sm font-medium text-neutral-700">Selected Files:</h4>
@@ -494,7 +495,7 @@ export default function EditEmployeeModal({
                     </form>
                 </div>
 
-                {/* Footer */}
+                
                 <div className="px-6 py-4 bg-white border-t border-neutral-200 flex items-center justify-end space-x-3 flex-shrink-0">
                     <button
                         type="button"

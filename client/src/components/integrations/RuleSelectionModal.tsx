@@ -120,7 +120,7 @@ export default function RuleSelectionModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -131,9 +131,9 @@ export default function RuleSelectionModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-hidden transform transition-all">
-        {/* Modal Header */}
+        
         <div className="bg-gradient-to-r from-primary to-primary-light px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
@@ -167,10 +167,10 @@ export default function RuleSelectionModal({
           </div>
         </div>
 
-        {/* Modal Content */}
+        
         <div className="p-6 overflow-y-auto max-h-[calc(85vh-180px)]">
           <div className="space-y-6">
-            {/* Rules Selection */}
+            
             <div>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-semibold text-neutral-900">Assignment Method</h3>
@@ -206,7 +206,7 @@ export default function RuleSelectionModal({
                     </div>
                   ) : (
                     <>
-                      {/* Skip Option */}
+                      
                       <div
                         className={`p-4 rounded-xl border-2 cursor-pointer transition-all duration-200 ${selectedRuleId === ''
                           ? 'border-primary bg-primary-50'
@@ -237,7 +237,7 @@ export default function RuleSelectionModal({
                         </div>
                       </div>
 
-                      {/* Rule Options */}
+                      
                       {rules.map((rule) => (
                         <div
                           key={rule.id}
@@ -285,7 +285,7 @@ export default function RuleSelectionModal({
           </div>
         </div>
 
-        {/* Modal Footer */}
+        
         <div className="bg-neutral-50 px-6 py-4 border-t border-neutral-200">
           <div className="flex items-center justify-between">
             <div className="text-sm text-neutral-600 flex items-center">

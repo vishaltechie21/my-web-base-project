@@ -1,9 +1,3 @@
-/**
- * Active Forms Cache Service
- * Stores and manages active leadgen form IDs found by campaign monitoring
- * Used by lead fetching to get leads from all active forms only
- */
-
 interface ActiveForm {
   formId: string;
   formName: string;
@@ -37,7 +31,6 @@ export class ActiveFormsCacheService {
     };
 
     this.activeForms.set(formData.formId, activeForm);
-    console.log(`✅ Added active form to cache: ${formData.formName} (${formData.formId})`);
   }
 
   /**
@@ -74,7 +67,6 @@ export class ActiveFormsCacheService {
     if (form) {
       form.status = 'inactive';
       form.lastChecked = new Date();
-      console.log(`⚠️ Marked form as inactive: ${form.formName} (${formId})`);
     }
   }
 
@@ -83,7 +75,6 @@ export class ActiveFormsCacheService {
    */
   static clearCache(): void {
     this.activeForms.clear();
-    console.log('🧹 Cleared active forms cache');
   }
 
   /**
@@ -127,7 +118,6 @@ export class ActiveFormsCacheService {
     });
 
     if (expiredForms.length > 0) {
-      console.log(`🧹 Cleaned ${expiredForms.length} expired forms from cache`);
     }
   }
 
@@ -152,27 +142,11 @@ export class ActiveFormsCacheService {
    */
   static logCacheStatus(): void {
     const stats = this.getCacheStats();
-    console.log('\n' + '─'.repeat(50));
-    console.log('📊 ACTIVE FORMS CACHE STATUS');
-    console.log('─'.repeat(50));
-    console.log(`📋 Total Forms: ${stats.totalForms}`);
-    console.log(`✅ Active Forms: ${stats.activeForms}`);
-    console.log(`⚠️  Inactive Forms: ${stats.inactiveForms}`);
-    console.log(`⏰ Expired Forms: ${stats.expiredForms}`);
-    console.log(`🕒 Last Updated: ${new Date().toLocaleString()}`);
     
     if (stats.activeForms > 0) {
-      console.log('\n🎯 Currently Active Forms:');
       this.getActiveForms().forEach((form, index) => {
-        console.log(`   ${index + 1}. ${form.formName} (${form.formId})`);
-        console.log(`      Account: ${form.accountName}`);
-        console.log(`      Campaign: ${form.campaignName}`);
-        console.log(`      Last Checked: ${form.lastChecked.toLocaleString()}`);
       });
     } else {
-      console.log('\n⚠️  No active forms in cache');
-      console.log('💡 This means no leads will be fetched until forms are detected');
     }
-    console.log('─'.repeat(50));
   }
 }

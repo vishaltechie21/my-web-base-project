@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { xAdsAPI } from '../../lib/x-ads-api';
 
@@ -17,8 +17,6 @@ export default function XAdsCallback() {
       const error = searchParams.get('error');
       // const state = searchParams.get('state'); // TODO: Implement state validation for security
 
-      console.log('X OAuth callback received:', { code: !!code, error });
-
       if (error) {
         throw new Error(`OAuth error: ${error}`);
       }
@@ -32,15 +30,11 @@ export default function XAdsCallback() {
         throw new Error('User not authenticated');
       }
 
-      console.log('Exchanging code for tokens...');
       // Exchange code for tokens
       const tokens = await xAdsAPI.exchangeCodeForTokens(code);
-      console.log('Tokens received:', { hasAccessToken: !!tokens.access_token });
 
       // Get X Ads accounts
-      console.log('Fetching X Ads accounts...');
       const accounts = await xAdsAPI.getAccounts(tokens.access_token);
-      console.log('Accounts received:', accounts.length);
 
       if (accounts.length === 0) {
         throw new Error('No X Ads accounts found');
@@ -52,9 +46,7 @@ export default function XAdsCallback() {
 
       // Get selected rule ID from localStorage
       const selectedRuleId = localStorage.getItem('pending_rule_id');
-      console.log('Selected rule ID:', selectedRuleId);
 
-      console.log('Storing account in database...');
       // Store account in database
       const { error: dbError } = await supabase
         .from('ad_accounts')
@@ -80,7 +72,6 @@ export default function XAdsCallback() {
         throw new Error(`Database error: ${dbError.message}`);
       }
 
-      console.log('Account linked successfully');
       setStatus('success');
 
       // Clean up localStorage
@@ -165,3 +156,4 @@ export default function XAdsCallback() {
     </div>
   );
 }
+

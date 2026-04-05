@@ -1,5 +1,9 @@
 import type { Request, Response } from 'express';
 import { TaskKpiService } from '../services/taskKpiService.js';
+  
+  
+import { PerformanceManagementService } from '../services/performanceManagementService.js';
+ 
 
 type PeriodType = 'daily' | 'weekly' | 'monthly';
 
@@ -156,6 +160,171 @@ export class PerformanceController {
       });
     }
   }
+  
 }
 
 
+  
+
+  /**
+   * Get KPI templates
+   */
+  static async getKPITemplates(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const organizationId = req.query.organizationId as string || userId;
+      const data = await PerformanceManagementService.getKPITemplates(organizationId);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Create KPI template
+   */
+  static async createKPITemplate(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole, userId } = getContext(req);
+      if (userRole !== 'administrator' && userRole !== 'organization') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const organizationId = req.body.organizationId || userId!;
+      const data = await PerformanceManagementService.createKPITemplate(organizationId, req.body);
+      res.status(201).json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Assign KPI to employee
+   */
+  static async assignKPI(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId: evaluatorId } = getContext(req);
+      const { userId, ...data } = req.body;
+      const result = await PerformanceManagementService.assignKPI(userId, evaluatorId!, data);
+      res.status(201).json({ success: true, data: result });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Update KPI value
+   */
+  static async updateKPIValue(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, error: 'KPI ID is required' });
+        return;
+      }
+      const { actual_value, notes } = req.body;
+      const data = await PerformanceManagementService.updateKPIValue(id, actual_value, notes);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get employee KPIs
+   */
+  static async getEmployeeKPIs(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getContext(req);
+      const targetUserId = req.query.userId as string || userId!;
+      const period = req.query.period as string;
+      const data = await PerformanceManagementService.getEmployeeKPIs(targetUserId, period);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Create appraisal
+   */
+  static async createAppraisal(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId, ...data } = req.body;
+      const result = await PerformanceManagementService.createAppraisal(userId, data);
+      res.status(201).json({ success: true, data: result });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Update appraisal
+   */
+  static async updateAppraisal(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, error: 'Appraisal ID is required' });
+        return;
+      }
+      const data = await PerformanceManagementService.updateAppraisal(id, req.body);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Submit feedback
+   */
+  static async submitAppraisalFeedback(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getContext(req);
+      const { appraisal_id, ...feedback } = req.body;
+      const result = await PerformanceManagementService.submitAppraisalFeedback(appraisal_id, userId!, feedback);
+      res.status(201).json({ success: true, data: result });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get appraisals
+   */
+  static async getAppraisals(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getContext(req);
+      const filters = {
+        userId: req.query.userId as string,
+        organizationId: req.query.organizationId as string || userId!,
+        status: req.query.status as any
+      };
+      const data = await PerformanceManagementService.getAppraisals(filters);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Evaluate performance from tasks
+   */
+  static async evaluatePerformance(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getContext(req);
+      const targetUserId = req.query.userId as string || userId!;
+      const period = req.query.period as string;
+      const data = await PerformanceManagementService.evaluatePerformanceFromTasks(targetUserId, period);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+}
+
+ 

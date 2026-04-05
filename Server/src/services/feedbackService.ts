@@ -1,6 +1,7 @@
 import { supabase } from '../config/database.js';
 import { CreateFeedbackDTO, CreateMessageDTO, Feedback, FeedbackMessage } from '../types/feedback.js';
 import { v4 as uuidv4 } from 'uuid';
+import * as NotificationService from './notificationService.js';
 
 export class FeedbackService {
   /**
@@ -178,6 +179,35 @@ export class FeedbackService {
 
     if (updateError) throw new Error(`Failed to send message: ${updateError.message}`);
 
+    // Fetch user info for notification
+    const { data: sender } = await supabase
+      .from('users')
+      .select('name')
+      .eq('id', userId)
+      .single();
+
+    // Fetch full feedback for notification details
+    const { data: fullFeedback } = await supabase
+      .from('feedback')
+      .select('title, organization_id, recipient_id, recipient_type, sender_id')
+      .eq('id', data.feedback_id)
+      .single();
+
+    if (fullFeedback && sender) {
+      // Trigger notification async
+      NotificationService.notifyNewFeedbackMessage({
+        feedbackId: data.feedback_id,
+        feedbackTitle: fullFeedback.title,
+        messageContent: data.content,
+        senderId: userId,
+        senderName: sender.name || 'User',
+        organizationId: fullFeedback.organization_id,
+        recipientId: fullFeedback.recipient_id,
+        recipientType: fullFeedback.recipient_type,
+        originalSenderId: fullFeedback.sender_id
+      }).catch(err => console.error('Error triggering feedback notification:', err));
+    }
+
     return newMessage;
   }
 
@@ -191,5 +221,17 @@ export class FeedbackService {
       .eq('id', feedbackId);
 
     if (error) throw new Error(`Failed to update status: ${error.message}`);
+  }
+
+  /**
+   * Delete Feedback
+   */
+  static async deleteFeedback(feedbackId: string): Promise<void> {
+    const { error } = await supabase
+      .from('feedback')
+      .delete()
+      .eq('id', feedbackId);
+
+    if (error) throw new Error(`Failed to delete feedback: ${error.message}`);
   }
 }

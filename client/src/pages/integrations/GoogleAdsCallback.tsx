@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { API_BASE_URL } from '../../api';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { googleAdsAPI } from '../../lib/google-ads-api';
 
@@ -30,8 +30,6 @@ export default function GoogleAdsCallback() {
       const error = searchParams.get('error');
       // const state = searchParams.get('state'); // TODO: Implement state validation for security
 
-      console.log('OAuth callback received:', { code: !!code, error });
-
       if (error) {
         throw new Error(`OAuth error: ${error}`);
       }
@@ -45,12 +43,9 @@ export default function GoogleAdsCallback() {
         throw new Error('User not authenticated');
       }
 
-      console.log('Exchanging code for tokens...');
       // Exchange code for tokens
       const tokens = await googleAdsAPI.exchangeCodeForTokens(code);
-      console.log('Tokens received:', { hasAccessToken: !!tokens.access_token, hasRefreshToken: !!tokens.refresh_token });
       
-      console.log('Storing tokens in database for backend processing...');
       
       // Check if account already exists
       const { data: existingAccount } = await supabase
@@ -63,11 +58,9 @@ export default function GoogleAdsCallback() {
 
       // Get selected rule ID from localStorage (null if skipped)
       const selectedRuleId = localStorage.getItem('pending_rule_id');
-      console.log('Selected rule ID:', selectedRuleId || 'No rule selected (skipped)');
 
       let dbError;
       if (existingAccount) {
-        console.log('Updating existing pending account...');
         // Update existing account
         const { error } = await supabase
           .from('ad_accounts')
@@ -84,7 +77,6 @@ export default function GoogleAdsCallback() {
           .eq('id', existingAccount.id);
         dbError = error;
       } else {
-        console.log('Creating new account...');
         // Create new account
         const { error } = await supabase
           .from('ad_accounts')
@@ -110,7 +102,6 @@ export default function GoogleAdsCallback() {
         throw new Error(`Database error: ${dbError.message}`);
       }
 
-      console.log('Tokens stored successfully - calling backend to fetch account details...');
       
       // Call backend to fetch Google Ads accounts
      
@@ -128,11 +119,9 @@ export default function GoogleAdsCallback() {
 
         if (backendResponse.ok) {
           const result = await backendResponse.json();
-          console.log('✅ Backend successfully fetched account details:', result);
           
           // Check if multiple accounts require selection
           if (result.requiresSelection && result.accounts && result.accounts.length > 1) {
-            console.log(`📊 Multiple accounts found (${result.accounts.length}), showing selection UI`);
             setAvailableAccounts(result.accounts);
             setAccessToken(tokens.access_token);
             setStatus('selecting');
@@ -215,8 +204,7 @@ export default function GoogleAdsCallback() {
       });
 
       if (backendResponse.ok) {
-        const result = await backendResponse.json();
-        console.log('✅ Backend successfully connected selected account:', result);
+        // Result processed - currently not storing callback details
         setStatus('success');
         
         // Clean up and redirect
@@ -353,3 +341,4 @@ export default function GoogleAdsCallback() {
     </div>
   );
 }
+

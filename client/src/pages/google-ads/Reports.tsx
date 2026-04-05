@@ -108,7 +108,7 @@ export default function GoogleAdsReports() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="flex items-start mb-8">
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
           <i className="fas fa-chart-bar text-white text-xl"></i>
@@ -119,7 +119,7 @@ export default function GoogleAdsReports() {
         </div>
       </div>
 
-      {/* Sync Indicator */}
+      
       <div className="mb-6">
         <GoogleAdsSyncIndicator
           lastSyncedAt={lastSynced}
@@ -128,12 +128,12 @@ export default function GoogleAdsReports() {
         />
       </div>
 
-      {/* Date Range Picker */}
+      
       <div className="mb-6">
         <GoogleAdsDateRangePicker value={dateRange} onChange={setDateRange} />
       </div>
 
-      {/* Report Type Tabs */}
+      
       <div className="flex gap-2 mb-6">
         {[
           { id: 'overview', label: 'Overview', icon: 'fas fa-chart-pie' },
@@ -169,10 +169,10 @@ export default function GoogleAdsReports() {
         />
       ) : (
         <>
-          {/* Overview Report */}
+          
           {reportType === 'overview' && (
             <div className="space-y-6">
-              {/* Key Metrics */}
+              
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <GoogleAdsMetricCard
                   title="Total Impressions"
@@ -200,7 +200,7 @@ export default function GoogleAdsReports() {
                 />
               </div>
 
-              {/* Performance Metrics */}
+              
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <GoogleAdsMetricCard
                   title="Click-Through Rate"
@@ -232,7 +232,7 @@ export default function GoogleAdsReports() {
                 />
               </div>
 
-              {/* Campaign Status Summary */}
+              
               <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                 <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
                   <i className="fas fa-chart-pie mr-2 text-neutral-600"></i>
@@ -273,7 +273,7 @@ export default function GoogleAdsReports() {
             </div>
           )}
 
-          {/* Campaign Performance Report */}
+          
           {reportType === 'campaigns' && (
             <div className="bg-background-secondary rounded-lg shadow-lg border">
               <div className="p-6 border-b border-neutral-200">
@@ -362,7 +362,7 @@ export default function GoogleAdsReports() {
             </div>
           )}
 
-          {/* Campaign Type Performance Report */}
+          
           {reportType === 'performance' && (
             <div className="bg-background-secondary rounded-lg shadow-lg border">
               <div className="p-6 border-b border-neutral-200">

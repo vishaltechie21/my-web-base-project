@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { googleAdsAPI } from '../../lib/google-ads-api';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
 // import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
@@ -75,17 +75,31 @@ export default function AdPlatforms() {
   // Load ad accounts and housing configs
   const loadAdAccounts = useCallback(async () => {
     try {
+      const userId = user?.id;
+      if (!userId) {
+        setAdAccounts([]);
+        return;
+      }
+
       // 1. Fetch standard ad accounts
       const { data: adAccountsData, error: adError } = await supabase
         .from('ad_accounts')
         .select('*')
-        .eq('user_id', user?.id)
+        .eq('user_id', userId)
         .order('created_at', { ascending: false });
 
       if (adError) throw adError;
 
       const combinedAccounts: AdAccount[] = (adAccountsData || []).map(acc => ({
-        ...acc,
+        id: acc.id,
+        user_id: acc.user_id,
+        platform: acc.platform,
+        account_id: acc.account_id,
+        account_name: acc.account_name,
+        is_active: !!acc.is_active,
+        last_sync_at: acc.last_sync_at,
+        created_at: acc.created_at,
+        access_token: acc.access_token || undefined,
         source_table: 'ad_accounts' as const
       }));
 
@@ -139,7 +153,10 @@ export default function AdPlatforms() {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setHousingConfigs(data || []);
+      setHousingConfigs((data || []).map((item) => ({
+        ...item,
+        is_active: !!item.is_active
+      })));
     } catch (err) {
       console.error('Failed to load housing configs:', err);
     }
@@ -432,8 +449,6 @@ export default function AdPlatforms() {
     // Construct OAuth URL
     const oauthUrl = `${API_BASE_URL}/api/facebook-leads/oauth/initiate?organizationId=${organizationId}`;
 
-    console.log(`🔗 Redirecting to Meta OAuth: ${oauthUrl}`);
-
     // Redirect the entire window to handle the OAuth landing on Meta's servers
     window.location.href = oauthUrl;
   };
@@ -448,60 +463,7 @@ export default function AdPlatforms() {
     });
   };
 
-  /*
-  const handleLinkLinkedInAds = () => {
-    setSelectedPlatform({
-      name: 'LinkedIn Ads',
-      icon: 'fab fa-linkedin',
-      handler: async () => {
-        setIsLinking(true);
-        setLinkingPlatform('linkedin_ads');
-        setError(null);
-
-        try {
-          if (!import.meta.env.VITE_LINKEDIN_ADS_CLIENT_ID) {
-            throw new Error('LinkedIn Ads API is not configured. Please contact your administrator.');
-          }
-
-          const authUrl = linkedinAdsAPI.generateAuthUrl();
-          window.location.href = authUrl;
-        } catch (err) {
-          setError(err instanceof Error ? err.message : 'Failed to initiate LinkedIn Ads connection');
-          setIsLinking(false);
-          setLinkingPlatform(null);
-        }
-      }
-    });
-    setShowRuleModal(true);
-  };
-
-  const handleLinkXAds = () => {
-    setSelectedPlatform({
-      name: 'X Ads',
-      icon: 'fab fa-x-twitter',
-      handler: async () => {
-        setIsLinking(true);
-        setLinkingPlatform('x_ads');
-        setError(null);
-
-        try {
-          if (!import.meta.env.VITE_X_ADS_CLIENT_ID) {
-            throw new Error('X Ads API is not configured. Please contact your administrator.');
-          }
-
-          const authUrl = await xAdsAPI.generateAuthUrl();
-          window.location.href = authUrl;
-        } catch (err) {
-          setError(err instanceof Error ? err.message : 'Failed to initiate X Ads connection');
-          setIsLinking(false);
-          setLinkingPlatform(null);
-        }
-      }
-    });
-    setShowRuleModal(true);
-  };
-  */
-
+  
   const handleRuleSelected = async (ruleId: string) => {
     try {
       if (selectedPlatform) {
@@ -533,21 +495,17 @@ export default function AdPlatforms() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-bullhorn text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Ad Platforms</h1>
-              <p className="text-neutral-600 text-lg">
-                Connect your advertising platforms to automatically import leads into your CRM
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-bullhorn text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Ad Platforms</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          Connect your advertising platforms to automatically import leads into your CRM
+        </p>
 
         {error && (
           <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
@@ -559,12 +517,12 @@ export default function AdPlatforms() {
         )}
       </div>
 
-      {/* Available Ad Platforms */}
+      
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Available Ad Platforms</h2>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Google Ads */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -599,7 +557,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {/* Meta Ads */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -638,7 +596,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {/* Housing.com */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -676,7 +634,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {/* 99acres */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -714,7 +672,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {/* NoBroker */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -752,7 +710,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {/* MagicBricks */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
@@ -790,7 +748,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {/* LinkedIn Ads */}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -824,7 +782,7 @@ export default function AdPlatforms() {
             </button>
           </div>
 
-          {/* X Ads */}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -864,7 +822,7 @@ export default function AdPlatforms() {
         </div>
       </div>
 
-      {/* Connected Accounts */}
+      
       {(adAccounts.length > 0 || housingConfigs.length > 0) && (
         <div className="mb-8">
           <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Connected Accounts</h2>
@@ -892,7 +850,7 @@ export default function AdPlatforms() {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-neutral-200">
-                  {/* Ad Accounts */}
+                  
                   {adAccounts.map((account) => (
                     <tr
                       key={account.id}
@@ -977,7 +935,7 @@ export default function AdPlatforms() {
                     </tr>
                   ))}
 
-                  {/* Housing.com/99acres/NoBroker/MagicBricks Configs */}
+                  
                   {housingConfigs.map((config) => (
                     <tr key={config.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -1056,7 +1014,7 @@ export default function AdPlatforms() {
         </div>
       )}
 
-      {/* Sync Result Section */}
+      
       {lastSyncResult && (
         <div className="mb-8 bg-white border border-neutral-200 rounded-lg shadow-sm overflow-hidden">
           <div className="px-6 py-4 flex items-center justify-between bg-neutral-50 border-b border-neutral-200">
@@ -1096,7 +1054,7 @@ export default function AdPlatforms() {
         </div>
       )}
 
-      {/* Rule Selection Modal */}
+      
       {showRuleModal && selectedPlatform && (
         <RuleSelectionModal
           isOpen={showRuleModal}
@@ -1110,7 +1068,7 @@ export default function AdPlatforms() {
         />
       )}
 
-      {/* Housing.com Configuration Modal */}
+      
       {showHousingModal && (
         <PlatformConfigModal
           isOpen={showHousingModal}
@@ -1136,7 +1094,7 @@ export default function AdPlatforms() {
         />
       )}
 
-      {/* 99acres Configuration Modal */}
+      
       {show99acresModal && (
         <PlatformConfigModal
           isOpen={show99acresModal}
@@ -1159,7 +1117,7 @@ export default function AdPlatforms() {
         />
       )}
 
-      {/* NoBroker Configuration Modal */}
+      
       {showNoBrokerModal && (
         <PlatformConfigModal
           isOpen={showNoBrokerModal}
@@ -1184,7 +1142,7 @@ export default function AdPlatforms() {
         />
       )}
 
-      {/* MagicBricks Configuration Modal */}
+      
       {showMagicBricksModal && (
         <PlatformConfigModal
           isOpen={showMagicBricksModal}
@@ -1212,3 +1170,4 @@ export default function AdPlatforms() {
     </div>
   );
 }
+

@@ -1,4 +1,4 @@
-import { supabase } from '../../../supabase/lib/supabase';
+import { getAuthHeaders } from '../api';
 import type {
   Feedback,
   CreateFeedbackDTO,
@@ -16,10 +16,8 @@ export class FeedbackService {
   }
 
   private async getHeaders() {
-    const { data: { session } } = await supabase.auth.getSession();
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session?.access_token || ''}`,
+      ...getAuthHeaders(),
       'x-user-id': this.user.id,
       'x-user-role': this.user.role
     };
@@ -150,4 +148,25 @@ export class FeedbackService {
       throw error;
     }
   }
+
+  /**
+   * Delete feedback
+   */
+  async deleteFeedback(id: string): Promise<void> {
+    try {
+      const response = await fetch(`${this.baseUrl}/api/feedback/${id}`, {
+        method: 'DELETE',
+        headers: await this.getHeaders()
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || error.error || 'Failed to delete feedback');
+      }
+    } catch (error) {
+      console.error('Error deleting feedback:', error);
+      throw error;
+    }
+  }
 }
+

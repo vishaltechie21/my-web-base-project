@@ -45,7 +45,7 @@ export interface AssignmentLead {
   organization_id: string;
   status?: string;
   project_interested?: string;
-  agent_id?: string;
+  assigned_to?: string;
   // Add other fields as needed for assignment logic
   [key: string]: unknown;
 }

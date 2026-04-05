@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, useCallback } from 'react'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { NumberInput } from '../NumberInput'
 import { formatDate } from '../../utils/dateFormat'
 import { UI_TERMINOLOGY } from '../../constants/terminology'
@@ -16,7 +16,6 @@ export interface FieldFilter {
   displayValues?: string[]
   disableOperatorToggle?: boolean
 }
-
 
 export interface ZohoFilterData {
   fieldFilters: FieldFilter[]
@@ -122,7 +121,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }, [filterStorageKey])
 
   const resetSelectedBlocks = useCallback(() => {
-    setSelectedBlocks([])
+    setSelectedBlocks(prev => prev.length === 0 ? prev : [])
     try {
       localStorage.removeItem(`${filterStorageKey}-inventory-blocks`)
     } catch (error) {
@@ -183,11 +182,10 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   // Load saved filters on mount
 
-
   useEffect(() => {
     if (normalizedEntityType !== 'inventory') {
       resetSelectedBlocks()
-      setBlockScopeMode('specific')
+      setBlockScopeMode(prev => (prev === 'specific' ? prev : 'specific'))
       return
     }
 
@@ -207,31 +205,34 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     try {
       const savedScope = localStorage.getItem(blockScopeStorageKey)
       if (savedScope === 'all' || savedScope === 'specific') {
-        setBlockScopeMode(savedScope)
+        setBlockScopeMode(prev => (prev === savedScope ? prev : savedScope))
       } else {
         const nextScope = inventoryScope === 'list' ? 'all' : 'specific'
-        setBlockScopeMode(nextScope)
+        setBlockScopeMode(prev => (prev === nextScope ? prev : nextScope))
         localStorage.setItem(blockScopeStorageKey, nextScope)
       }
     } catch (error) {
       console.error('Failed to load block scope:', error)
       const fallbackScope = inventoryScope === 'list' ? 'all' : 'specific'
-      setBlockScopeMode(fallbackScope)
+      setBlockScopeMode(prev => (prev === fallbackScope ? prev : fallbackScope))
     }
-  }, [filterStorageKey, normalizedEntityType, inventoryScope, blockScopeStorageKey, resetSelectedBlocks])
+  }, [filterStorageKey, normalizedEntityType, blockScopeStorageKey, resetSelectedBlocks, inventoryScope])
 
   useEffect(() => {
     if (normalizedEntityType !== 'inventory') {
       return
     }
     const nextScope = inventoryScope === 'list' ? 'all' : 'specific'
+    if (blockScopeMode === nextScope) {
+      return
+    }
     setBlockScopeMode(nextScope)
     try {
       localStorage.setItem(blockScopeStorageKey, nextScope)
     } catch (error) {
       console.error('Failed to persist block scope:', error)
     }
-  }, [inventoryScope, normalizedEntityType, blockScopeStorageKey])
+  }, [inventoryScope, normalizedEntityType, blockScopeStorageKey, blockScopeMode])
 
   // Fetch organization lead statuses
   useEffect(() => {
@@ -525,7 +526,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           if (!error && data) {
             // Extract unique subsources and sort them
             const uniqueSubsources = Array.from(
-              new Set(data.map(item => item.subsource).filter(Boolean))
+              new Set(data.map(item => item.subsource).filter((value): value is string => typeof value === 'string' && value.trim().length > 0))
             ).sort()
 
             // Always include "Site Visit" as an option
@@ -611,7 +612,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           if (!error && data) {
             // Extract unique form names and sort them
             const uniqueFormNames = Array.from(
-              new Set(data.map(item => item.form_name).filter(Boolean))
+              new Set(data.map(item => item.form_name).filter((value): value is string => typeof value === 'string' && value.trim().length > 0))
             ).sort()
             setFormNames(uniqueFormNames)
           } else {
@@ -2083,16 +2084,15 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }
 
   const handleBlockScopeChange = (scope: 'all' | 'specific') => {
-    setBlockScopeMode(scope)
+    setBlockScopeMode(prev => (prev === scope ? prev : scope))
     try {
       localStorage.setItem(blockScopeStorageKey, scope)
     } catch (error) {
       console.error('Failed to persist block scope:', error)
     }
-    if (scope === 'all') {
-      onInventoryScopeChange?.('list')
-    } else {
-      onInventoryScopeChange?.('grid')
+    const nextInventoryScope = scope === 'all' ? 'list' : 'grid'
+    if (inventoryScope !== nextInventoryScope) {
+      onInventoryScopeChange?.(nextInventoryScope)
     }
   }
 
@@ -2279,9 +2279,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     setMultiSelectSearchTerms({})
     setSearchTerm('')
     resetSelectedBlocks()
-    setBlockScopeMode('specific')
+    setBlockScopeMode(prev => (prev === 'specific' ? prev : 'specific'))
     if (normalizedEntityType === 'inventory') {
-      onInventoryScopeChange?.('grid')
+      if (inventoryScope !== 'grid') {
+        onInventoryScopeChange?.('grid')
+      }
       try {
         localStorage.removeItem(blockScopeStorageKey)
       } catch (error) {
@@ -2451,7 +2453,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   return (
     <div ref={sidebarRef} className="flex flex-col bg-background-secondary shadow-sm max-h-screen">
-      {/* Header */}
+      
       <div className="p-4 border-b border-neutral-200 flex-shrink-0">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-bold text-neutral-800 flex items-center">
@@ -2465,7 +2467,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           )}
         </div>
 
-        {/* Search Box */}
+        
         <div className="relative">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <i className="fas fa-search text-neutral-400 text-sm"></i>
@@ -2480,7 +2482,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         </div>
       </div>
 
-      {/* Scrollable Filter Content */}
+      
       <div className="overflow-y-auto" style={{ maxHeight: 'calc(100vh - 350px)' }}>
         {filteredFieldFilters.length === 0 ? (
           <div className="px-4 py-12 text-center">
@@ -2563,7 +2565,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                 key={filter.id}
                 className="p-4 hover:bg-neutral-50 transition-colors duration-150 border-b border-neutral-100 last:border-b-0"
               >
-                {/* Filter Header with Checkbox */}
+                
                 <div className="flex items-center justify-between mb-3">
                   <label className="flex items-center cursor-pointer flex-1">
                     <input
@@ -2575,7 +2577,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                     <span className="ml-3 text-sm font-semibold text-neutral-800">{filter.label}</span>
                   </label>
 
-                  {/* Include/Exclude Toggle */}
+                  
                   {filter.active && (
                     <div className="flex items-center gap-1 bg-neutral-100 rounded-lg p-1">
                       <button
@@ -2600,10 +2602,10 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                   )}
                 </div>
 
-                {/* Filter Input Fields */}
+                
                 {filter.active && (
                   <div className="mt-3 pl-7 space-y-2">
-                    {/* Text Input */}
+                    
                     {filter.type === 'text' && (
                       <input
                         type="text"
@@ -2616,7 +2618,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                       />
                     )}
 
-                    {/* Select Input */}
+                    
                     {filter.type === 'select' && (
                       <select
                         value={typeof filter.value === 'string' ? filter.value : ''}
@@ -2634,7 +2636,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                       </select>
                     )}
 
-                    {/* Multi-Select with Checkboxes */}
+                    
                     {filter.type === 'multiselect' && (() => {
                       const searchValue = multiSelectSearchTerms[filter.id] ?? ''
                       const normalizedQuery = searchValue.trim().toLowerCase()
@@ -2695,7 +2697,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                       )
                     })()}
 
-                    {/* Date Input */}
+                    
                     {filter.type === 'date' && (
                       <input
                         type="date"
@@ -2707,7 +2709,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                       />
                     )}
 
-                    {/* Date Range Input */}
+                    
                     {filter.type === 'daterange' && (
                       <div className="space-y-3 bg-neutral-50 rounded-lg p-3 border border-neutral-200">
                         <div className="grid grid-cols-1 gap-3">
@@ -2755,7 +2757,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                       </div>
                     )}
 
-                    {/* Number Input */}
+                    
                     {filter.type === 'number' && (
                       <NumberInput
                         min="0"
@@ -2778,7 +2780,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         )}
       </div>
 
-      {/* Footer Actions */}
+      
       <div className="p-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
         {activeFiltersCount > 0 && (
           <div className="bg-info/10 border border-info/20 rounded-lg p-2 mb-2">

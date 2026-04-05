@@ -1,17 +1,3 @@
-/**
- * SIP Service for CallerDesk Asterisk Integration
- *
- * Handles SIP registration, incoming INVITE auto-answer, and bidirectional
- * RTP audio streaming.  Uses raw UDP via Node.js `dgram` module -- no
- * external SIP library dependency -- to keep the footprint minimal and
- * avoid WebRTC-only libraries that don't work server-side.
- *
- * Protocol primer used here:
- *   SIP signaling  → UDP (port 5060 by default)
- *   RTP media       → UDP (dynamic port negotiated in SDP)
- *   Audio codec     → G.711 μ-law (PCMU), 8 kHz, 20 ms ptime → 160 samples/packet
- */
-
 import dgram from 'dgram';
 import crypto from 'crypto';
 import os from 'os';
@@ -35,8 +21,7 @@ function linearToMulaw(sample: number): number {
 
   let exponent = 7;
   for (let mask = 0x4000; (biased & mask) === 0 && exponent > 0; exponent--, mask >>= 1) {
-    /* find segment */
-  }
+      }
   const mantissa = (biased >> (exponent + 3)) & 0x0f;
   let mulawByte = ~(sign | (exponent << 4) | mantissa);
   mulawByte &= 0xff;
@@ -566,7 +551,6 @@ class SipService extends EventEmitter {
         if (this.localIp === '0.0.0.0') {
           this.localIp = this.getLocalIp();
         }
-        console.log(`[SIP] SIP socket bound to ${addr.address}:${addr.port} (Asterisk must reach this for INVITE)`);
 
         this.sendRegister();
 
@@ -600,7 +584,6 @@ class SipService extends EventEmitter {
     }
 
     this.registered = false;
-    console.log('[SIP] Unregistered and sockets closed');
   }
 
   isRegistered(): boolean {
@@ -658,7 +641,6 @@ class SipService extends EventEmitter {
         }
       } else {
         this.registerFailCount = 0;
-        console.log(`[SIP] REGISTER sent to ${this.sipServerHost}:${this.sipServerPort} (expires=${expires})`);
       }
     });
   }
@@ -712,7 +694,6 @@ class SipService extends EventEmitter {
       if (err) {
         console.error('[SIP] Failed to send authenticated REGISTER:', err.message);
       } else {
-        console.log('[SIP] Authenticated REGISTER sent');
       }
     });
   }
@@ -760,7 +741,6 @@ class SipService extends EventEmitter {
       const cseqHeader = msg.headers.get('cseq') || '';
       if (cseqHeader.includes('REGISTER')) {
         this.registered = true;
-        console.log('[SIP] Successfully registered with', this.sipServerHost);
       }
     } else if (statusCode >= 400) {
       console.warn(`[SIP] Received ${statusCode} response: ${msg.startLine}`);
@@ -778,7 +758,6 @@ class SipService extends EventEmitter {
     const cseqStr = msg.headers.get('cseq') || '1 INVITE';
     const cseq = parseInt(cseqStr.split(' ')[0] ?? '1', 10) || 1;
 
-    console.log(`[SIP] Incoming INVITE: Call-ID=${callId.substring(0, 20)}... from ${rinfo.address}:${rinfo.port}`);
 
     const remoteMedia = parseSdpMedia(msg.body);
     if (!remoteMedia) {
@@ -867,7 +846,6 @@ class SipService extends EventEmitter {
           this.cleanupCall(callId);
           return;
         }
-        console.log(`[SIP] 200 OK sent for Call-ID=${callId.substring(0, 20)}... RTP on port ${localRtpPort}`);
 
         if (this.onIncomingCallHandler) {
           this.onIncomingCallHandler(session);
@@ -879,7 +857,6 @@ class SipService extends EventEmitter {
 
   private handleBye(msg: SipMessage, rinfo: dgram.RemoteInfo): void {
     const callId = msg.headers.get('call-id') || '';
-    console.log(`[SIP] BYE received for Call-ID=${callId.substring(0, 20)}...`);
 
     // Send 200 OK for BYE
     if (this.sipSocket) {
@@ -936,7 +913,6 @@ class SipService extends EventEmitter {
 
   private handleCancel(msg: SipMessage, rinfo: dgram.RemoteInfo): void {
     const callId = msg.headers.get('call-id') || '';
-    console.log(`[SIP] CANCEL received for Call-ID=${callId.substring(0, 20)}...`);
 
     if (this.sipSocket) {
       const viaHeader = msg.headers.get('via') || '';
@@ -1011,7 +987,6 @@ class SipService extends EventEmitter {
         // socket already closed
       }
       this.activeCalls.delete(callId);
-      console.log(`[SIP] Call cleaned up: ${callId.substring(0, 20)}...`);
     }
   }
 }

@@ -2,17 +2,13 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ProfileType } from '../../../types/hrms'
 import type { CrmUserProfile } from '../../../types/user'
-import type { AttendanceSummary, HRMSDocument } from '../../../types/hrms'
+import type { AttendanceSummary, HRMSDocument, LeaveBalance } from '../../../types/hrms'
 import type { ManagerDashboardStats } from '../../../services/hrmsDashboardService'
 import { HrmsDashboardService } from '../../../services/hrmsDashboardService'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
-import { AttendanceService } from '../../../services/attendanceService'
-import { LeaveService } from '../../../services/leaveService'
-import { DocumentService } from '../../../services/documentService'
 import Loader from '../../../components/Loader'
-import { StatCard } from './components/StatCard'
-
+import { StatCard } from '../../../components/StatCard'
 interface OtherDashboardProps {
   profile: CrmUserProfile
 }
@@ -48,34 +44,20 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
 
     const loadData = async () => {
       try {
-        const attendanceService = new AttendanceService(profile)
-        const leaveService = new LeaveService(profile)
-        const docService = new DocumentService(profile)
-
         const today = new Date()
         const currentMonth = today.getMonth() + 1
         const currentYear = today.getFullYear()
 
-        // 1. Fetch Personal Stats (Common for all roles)
-        const attendancePromise = attendanceService.getAttendanceSummary(profile.id, currentMonth, currentYear)
-          .catch(e => {
-            console.error("Failed to load attendance", e)
-            return { total_work_hours: 0 } as AttendanceSummary
+        const workspacePromise = HrmsDashboardService.getWorkspaceSummary(currentMonth, currentYear)
+          .catch((e) => {
+            console.error('Failed to load workspace summary', e)
+            return {
+              attendanceSummary: { total_work_hours: 0 } as AttendanceSummary,
+              leaveBalances: [] as LeaveBalance[],
+              documents: [] as HRMSDocument[]
+            }
           })
 
-        const leavePromise = leaveService.getAllLeaveBalances(profile.id, currentYear)
-          .catch(e => {
-            console.error("Failed to load leaves", e)
-            return []
-          })
-
-        const docPromise = docService.getDocuments(profile.id)
-          .catch(e => {
-            console.error("Failed to load documents", e)
-            return []
-          })
-
-        // 2. Fetch Manager Stats (Only for Managers)
         let managerStatsPromise = Promise.resolve(null as ManagerDashboardStats | null)
         if (isManager) {
           managerStatsPromise = HrmsDashboardService.getManagerDashboard()
@@ -85,15 +67,17 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             })
         }
 
-        const [attendanceSummary, balances, docs, mgrStats] = await Promise.all([
-          attendancePromise,
-          leavePromise,
-          docPromise,
+        const [workspace, mgrStats] = await Promise.all([
+          workspacePromise,
           managerStatsPromise
         ])
 
+        const attendanceSummary = workspace.attendanceSummary
+        const balances = workspace.leaveBalances
+        const docs = workspace.documents
+
         if (isMounted) {
-          const totalAvailable = balances.reduce((sum, b) => sum + b.available_days, 0)
+          const totalAvailable = balances.reduce((sum, b) => sum + (b.available_days ?? 0), 0)
 
           setStats(prev => ({
             ...prev,
@@ -123,7 +107,6 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
 
     return () => { isMounted = false }
   }, [profile, isManager])
-
 
   // Helper to get configuration based on profile type & role
   const getConfig = () => {
@@ -257,17 +240,17 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
   if (stats.loading) return <Loader />
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-8 p-4 sm:p-6 animate-fade-in-up">
-      {/* Header */}
-      <div className="flex min-w-0 flex-col justify-between gap-4 md:flex-row md:items-center">
-        <div className="flex min-w-0 items-center">
-          <div className={`mr-4 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl shadow-lg shadow-primary/20 md:mr-5 ${config.theme === 'indigo' ? 'bg-indigo-600' : config.theme === 'amber' ? 'bg-amber-600' : config.theme === 'emerald' ? 'bg-emerald-600' : 'bg-primary'}`}>
-            <i className={`${config.primaryIcon} text-white text-2xl`}></i>
+    <div className="mx-auto w-full max-w-7xl p-6 space-y-8 animate-fade-in-up">
+      
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col">
+          <div className="flex items-center mb-2">
+            <div className={`w-14 h-14 ${config.theme === 'indigo' ? 'bg-indigo-600' : config.theme === 'amber' ? 'bg-amber-600' : config.theme === 'emerald' ? 'bg-emerald-600' : 'bg-primary'} rounded-2xl flex items-center justify-center mr-5 shadow-lg shadow-primary/20`}>
+              <i className={`${config.primaryIcon} text-white text-2xl`}></i>
+            </div>
+            <h1 className="text-3xl font-bold text-neutral-800 tracking-tight">{config.title}</h1>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-3xl font-bold tracking-tight text-neutral-800 break-words">{config.title}</h1>
-            <p className="mt-1 text-neutral-500 break-words">Hello, {displayName}. {config.subtitle}</p>
-          </div>
+          <p className="text-neutral-500 mt-1">Hello, {displayName}. {config.subtitle}</p>
         </div>
         <div className="hidden md:block text-right">
           <p className="text-sm font-semibold text-neutral-800">
@@ -279,78 +262,88 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         </div>
       </div>
 
-      {/* KPI Stats Strip */}
+      
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        {/* Work Hours Card */}
         <StatCard
           title={config.statLabels.hours}
-          value={stats.workHours.toFixed(1)}
+          value={<>{stats.workHours.toFixed(1)} <span className="text-sm font-medium opacity-70">hrs</span></>}
           icon="fas fa-clock"
-          variant="primary"
-          subtitle="This month's productivity"
+          subtext="This month's productivity"
           onClick={() => navigate('/hrms/attendance')}
+          color="info"
         />
 
+        {/* Leave Balance Card */}
         <StatCard
           title={config.statLabels.leaves}
-          value={stats.leaveBalance}
+          value={<>{stats.leaveBalance} <span className="text-sm font-medium opacity-70">days</span></>}
           icon="fas fa-umbrella-beach"
-          variant="success"
-          subtitle="Available Balance"
+          subtext="Available Balance"
           onClick={() => navigate('/hrms/leaves')}
+          color="success"
         />
 
+        
         {isManager && managerStats ? (
           <StatCard
             title="Team Presence"
-            value={managerStats?.presentToday ?? 0}
+            value={<>{managerStats?.presentToday} <span className="text-sm font-medium opacity-70">/ {managerStats?.totalTeamMembers}</span></>}
             icon="fas fa-users"
-            variant="warning"
-            subtitle={`/ ${managerStats?.totalTeamMembers ?? 0} Active Now`}
+            subtext="Active Now"
             onClick={() => navigate('/hrms/employees')}
+            color="warning"
           />
         ) : (
           <StatCard
             title={config.statLabels.tasks}
             value={stats.pendingTasks}
             icon="fas fa-tasks"
-            variant="warning"
-            subtitle="Action Required"
+            subtext="Action Required"
             onClick={() => navigate('/hrms/tasks')}
+            color="warning"
           />
         )}
 
+        {/* KPI Score Card */}
         <StatCard
           title={config.statLabels.score}
-          value={stats.performanceScore}
+          value={<>{stats.performanceScore} <span className="text-sm font-medium opacity-70">/ 100</span></>}
           icon="fas fa-chart-pie"
-          variant="purple"
-          subtitle="Good Standing"
+          subtext="Good Standing"
           onClick={() => navigate('/hrms/performance')}
+          color="primary"
         />
       </div>
 
-      {/* Main Layout Split */}
+      
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {/* Left Column (Main Feed - 2/3 width) */}
+        
         <div className="md:col-span-2 space-y-8">
 
-          {/* Manager Specific: Team Overview */}
+          
           {isManager && managerStats && (
             <div className="grid grid-cols-2 gap-6">
-              <div className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 text-center hover:shadow-xl transition-shadow cursor-pointer" onClick={() => navigate('/hrms/employees')}>
-                <div className="text-neutral-600 text-sm font-medium mb-1">Total Team</div>
-                <div className="text-3xl font-bold text-primary">{managerStats?.totalTeamMembers}</div>
-                <div className="text-xs text-neutral-500 mt-2">Manage Team</div>
-              </div>
-              <div className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 text-center hover:shadow-xl transition-shadow cursor-pointer" onClick={() => navigate('/hrms/leaves')}>
-                <div className="text-neutral-600 text-sm font-medium mb-1">Pending Leaves</div>
-                <div className="text-3xl font-bold text-warning">{managerStats?.pendingTeamLeaveRequests}</div>
-                <div className="text-xs text-neutral-500 mt-2">Review Requests</div>
-              </div>
+              <StatCard
+                title="Total Team"
+                value={managerStats?.totalTeamMembers}
+                icon="fas fa-users"
+                color="primary"
+                onClick={() => navigate('/hrms/employees')}
+                subtext="Manage Team"
+              />
+              <StatCard
+                title="Pending Leaves"
+                value={managerStats?.pendingTeamLeaveRequests}
+                icon="fas fa-calendar-times"
+                color="warning"
+                onClick={() => navigate('/hrms/leaves')}
+                subtext="Review Requests"
+              />
             </div>
           )}
 
-          {/* Notice Board */}
+          
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="flex flex-col gap-3 border-b border-neutral-100 bg-neutral-50/30 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
               <h3 className="flex min-w-0 items-center text-lg font-bold text-neutral-800">
@@ -363,7 +356,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           </div>
 
-          {/* Recent Resources / Documents */}
+          
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="flex flex-col gap-3 border-b border-neutral-100 bg-neutral-50/30 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
               <h3 className="flex min-w-0 items-center text-lg font-bold text-neutral-800">
@@ -409,9 +402,9 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           </div>
         </div>
 
-        {/* Right Column (Sidebar - 1/3 width) */}
+        
         <div className="space-y-8">
-          {/* Quick Actions */}
+          
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 text-lg">Quick Actions</h3>
@@ -433,7 +426,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           </div>
 
-          {/* Birthdays Widget */}
+          
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 text-lg">Upcoming Birthdays</h3>
@@ -446,7 +439,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           </div>
 
-          {/* Support / Help Card */}
+          
           <div className="bg-gradient-to-br from-neutral-800 to-neutral-900 rounded-lg shadow-lg p-8 text-white text-center relative overflow-hidden group">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-10 -mt-10 blur-2xl group-hover:bg-white/10 transition-colors duration-500"></div>
 

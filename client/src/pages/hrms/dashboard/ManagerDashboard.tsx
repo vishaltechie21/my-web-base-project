@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type ManagerDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
 import { useProfile } from '../../../hooks/useProfile'
-import { supabase } from '../../../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../../types/user'
 import Loader from '../../../components/Loader'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
@@ -28,7 +27,7 @@ export default function ManagerDashboard() {
         setLoading(true)
         const [dashboardData, teamData] = await Promise.all([
           HrmsDashboardService.getManagerDashboard(),
-          loadTeamMembers()
+          HrmsDashboardService.getManagerTeamMembers().catch(() => [] as CrmUserProfile[])
         ])
 
         if (isMounted) {
@@ -45,27 +44,6 @@ export default function ManagerDashboard() {
           setLoading(false)
         }
       }
-    }
-
-    const loadTeamMembers = async (): Promise<CrmUserProfile[]> => {
-      if (!profile?.id) return []
-
-      // Get team members using reporting_manager_id (agents who report to this manager)
-      // Only show active employees to match dashboard counts
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('reporting_manager_id', profile.id)
-        .eq('role', 'agent')
-        .eq('status', 'active')
-        .order('name', { ascending: true })
-
-      if (error) {
-        console.error('Error loading team members:', error)
-        return []
-      }
-
-      return (data as CrmUserProfile[]) || []
     }
 
     loadData()
@@ -148,7 +126,7 @@ export default function ManagerDashboard() {
         />
       </div>
 
-      {/* Widgets Section */}
+      
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
         <UpcomingBirthdaysWidget
           days={30}
@@ -167,6 +145,12 @@ export default function ManagerDashboard() {
         title="My Team Members"
         icon="fas fa-users"
         action={
+<div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+            <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600" />
+            My Team Members
+          </h2>
           <button
             onClick={() => navigate('/hrms/leaves')}
             className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm"
@@ -231,5 +215,4 @@ export default function ManagerDashboard() {
     </div>
   )
 }
-
 

@@ -92,7 +92,6 @@ export class PayrollService {
   ): Promise<PayrollSyncResult> {
     // TODO: Implement Razorpay Payroll API integration
     // This is a placeholder implementation
-    console.log('Syncing Razorpay Payroll:', syncType);
     
     return {
       status: 'success',
@@ -110,7 +109,6 @@ export class PayrollService {
   ): Promise<PayrollSyncResult> {
     // TODO: Implement Greytip API integration
     // This is a placeholder implementation
-    console.log('Syncing Greytip:', syncType);
     
     return {
       status: 'success',
@@ -128,7 +126,6 @@ export class PayrollService {
   ): Promise<PayrollSyncResult> {
     // TODO: Implement Zoho Payroll API integration
     // This is a placeholder implementation
-    console.log('Syncing Zoho Payroll:', syncType);
     
     return {
       status: 'success',

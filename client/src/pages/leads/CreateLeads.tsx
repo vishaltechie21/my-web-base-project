@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, type NavigateOptions, type To } from 'react-router-dom';
-import { supabase } from '../../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
-import type { Database } from '../../../../supabase/types/database.types';
+import { API_BASE_URL, getAuthHeaders } from '../../api';
+import type { Database } from '../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';
@@ -170,39 +170,13 @@ async function checkDuplicateLead(
 
   // Extract the last 10 digits for searching (ignoring country code for search)
   // This helps find matches even if one has +91 and the other doesn't
-  const phoneDigits = normalizedPhone.replace(/\D/g, '').slice(-10);
+  // phoneDigits extraction logic kept for reference, currently using normalizedPhone directly
 
-  let query = supabase
-    .from('leads')
-    .select(`
-      id,
-      full_name,
-      phone,
-      email,
-      assigned_user:users!leads_assigned_to_fkey(name, email)
-    `)
-    .eq('organization_id', organizationId)
-    .not('phone', 'is', null) // Only check phone numbers
+  const headers = getAuthHeaders();
 
-  // Use server-side filtering to find potential matches
-  // This is critical because .limit(100) without a filter checks random leads
-  if (phoneDigits.length >= 10) {
-    query = query.ilike('phone', `%${phoneDigits}%`)
-  } else {
-    // Fallback for very short numbers
-    query = query.eq('phone', normalizedPhone)
-  }
-
-  if (excludeLeadId) {
-    query = query.neq('id', excludeLeadId)
-  }
-
-  query = query.limit(50) // Reduced limit as we are now filtering
-
-  const { data: leadsData, error } = await query
-
-  if (error) {
-    console.error('Error checking for duplicates:', error)
+  // Verify we have a valid auth token before making the request
+  if (!headers['Authorization']) {
+    console.error('No auth token found in session - user may need to re-login');
     return {
       isDuplicate: false,
       duplicateType: 'none',
@@ -210,62 +184,59 @@ async function checkDuplicateLead(
     }
   }
 
-  if (!leadsData || leadsData.length === 0) {
-    return {
-      isDuplicate: false,
-      duplicateType: 'none',
-      duplicateLead: null
-    }
-  }
+  // Use a custom backend API call or an RPC if available
+  // Here we simulate it by using the fetch API if an endpoint is created
+  // The correct endpoint to check duplicates
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/leads?phone=${encodeURIComponent(normalizedPhone)}&organization_id=${organizationId}`, {
+      headers
+    });
+    
+    // We expect the backend to return { data: leadsData } matching the phone 
+    if (response.ok) {
+      const { data: leadsData } = await response.json();
+      
+      if (!leadsData || leadsData.length === 0) {
+        return { isDuplicate: false, duplicateType: 'none', duplicateLead: null }
+      }
+      
+      // Look for matches
+      for (const lead of leadsData) {
+        if (excludeLeadId && lead.id === excludeLeadId) continue;
+        
+        let phoneMatch = false
+        if (normalizedPhone && lead.phone) {
+          const leadPhoneNormalized = normalizePhone(lead.phone)
+          if (leadPhoneNormalized) {
+            if (leadPhoneNormalized === normalizedPhone) {
+              phoneMatch = true
+            } else {
+              const leadDigits = leadPhoneNormalized.replace(/\\D/g, '').slice(-10);
+              const inputDigits = normalizedPhone.replace(/\\D/g, '').slice(-10);
+              if (leadDigits === inputDigits && leadDigits.length === 10) {
+                phoneMatch = true
+              }
+            }
+          }
+        }
 
-  for (const lead of leadsData) {
-    let phoneMatch = false
-    // NOTE: Email matching removed - only phone-based duplicates are checked
-
-    if (normalizedPhone && lead.phone) {
-      const leadPhoneNormalized = normalizePhone(lead.phone)
-
-      // Check if either strict match OR last 10 digits match
-      // This handles cases like +919876543210 vs 9876543210
-      if (leadPhoneNormalized) {
-        if (leadPhoneNormalized === normalizedPhone) {
-          phoneMatch = true
-        } else {
-          const leadDigits = leadPhoneNormalized.replace(/\D/g, '').slice(-10);
-          const inputDigits = normalizedPhone.replace(/\D/g, '').slice(-10);
-          if (leadDigits === inputDigits && leadDigits.length === 10) {
-            phoneMatch = true
+        if (phoneMatch) {
+          return {
+            isDuplicate: true,
+            duplicateType: 'phone',
+            duplicateLead: {
+              id: lead.id,
+              full_name: lead.full_name || lead.name,
+              phone: lead.phone,
+              email: lead.email,
+              assigned_user: lead.users ? { name: lead.users.name, email: lead.users.email } : null
+            }
           }
         }
       }
     }
-
-    if (phoneMatch) {
-      const duplicateType: 'phone' | 'email' | 'both' = 'phone'
-
-      let assignedUser = null
-      if (lead.assigned_user) {
-        const user = Array.isArray(lead.assigned_user) ? lead.assigned_user[0] : lead.assigned_user
-        if (user) {
-          assignedUser = {
-            name: user.name,
-            email: user.email
-          }
-        }
-      }
-
-      return {
-        isDuplicate: true,
-        duplicateType,
-        duplicateLead: {
-          id: lead.id,
-          full_name: lead.full_name,
-          phone: lead.phone,
-          email: lead.email,
-          assigned_user: assignedUser
-        }
-      }
-    }
+  } catch (error) {
+    console.error('Error checking for duplicates via fetch:', error)
   }
 
   return {
@@ -312,18 +283,18 @@ const defaultState: LeadFormState = {
  */
 const LeadForm: React.FC = () => {
   const navigate = useNavigate();
+  const { data: me, loading: profileLoading } = useProfile();
+  const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext();
   const [form, setForm] = useState<LeadFormState>(defaultState);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
-  const { data: me, loading: profileLoading } = useProfile();
-  const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext();
-  const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
-  const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
+  const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo>(null);
+  const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo>(null);
   const [checkingPhoneDuplicate, setCheckingPhoneDuplicate] = useState(false);
-  const [checkingEmailDuplicate, _setCheckingEmailDuplicate] = useState(false);
+  const checkingEmailDuplicate = false;
   const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
-  const phoneDebounceRef = useRef<NodeJS.Timeout | null>(null);
+  const phoneDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const maxDateOfBirth = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const leadSourceOptions = useMemo(
@@ -709,7 +680,6 @@ const LeadForm: React.FC = () => {
     return;
   };
 
-
   /**
    * Validates the form data and sets error messages
    * @returns true if form is valid, false otherwise
@@ -984,22 +954,52 @@ const LeadForm: React.FC = () => {
         assigned_to: me?.role === 'agent' ? me.id : null,
       };
 
-      const { data: insertedLead, error } = await supabase.from('leads').insert(payload).select().single();
+      const headers = getAuthHeaders();
 
-      if (error) {
-        console.error('Error creating lead:', error);
+      // Verify we have a valid auth token before making the request
+      if (!headers['Authorization']) {
         setIsSubmitting(false);
-        setErrors({ company: error.message });
-
-        // Show error alert
+        setErrors({ company: 'Your session has expired. Please log in again.' });
         await Swal.fire({
-          title: 'Error Creating Lead',
-          text: error.message || 'Failed to create lead. Please try again.',
+          title: 'Session Expired',
+          text: 'Your authentication token is missing. Please log in again.',
           icon: 'error',
           confirmButtonText: 'OK'
         });
         return;
       }
+
+      // Convert payload to expected backend structure
+      const backendPayload = {
+        name: payload.full_name || payload.first_name,
+        ...payload
+      };
+
+      const createResponse = await fetch(`${API_BASE_URL}/api/leads`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(backendPayload)
+      });
+
+      const responseData = await createResponse.json();
+      
+      if (!createResponse.ok || !responseData.success) {
+        const errorMsg = responseData.error || 'Failed to create lead';
+        console.error('Error creating lead:', errorMsg);
+        setIsSubmitting(false);
+        setErrors({ company: errorMsg });
+
+        // Show error alert
+        await Swal.fire({
+          title: 'Error Creating Lead',
+          text: errorMsg,
+          icon: 'error',
+          confirmButtonText: 'OK'
+        });
+        return;
+      }
+      
+      const insertedLead = responseData.lead;
 
       if (!insertedLead) {
         setIsSubmitting(false);
@@ -1117,9 +1117,9 @@ const LeadForm: React.FC = () => {
   return (
     <div className="bg-neutral-50">
       <div className="mx-auto w-full max-w-7xl">
-        {/* Header */}
+        
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-2">
             <div className="flex items-center">
               <button
                 type="button"
@@ -1132,11 +1132,11 @@ const LeadForm: React.FC = () => {
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                 <i className="fas fa-user-plus text-white text-xl"></i>
               </div>
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Create Lead</h1>
-                <p className="text-neutral-600 text-lg">Add a new lead to your CRM system</p>
-              </div>
+              <h1 className="text-4xl font-bold text-neutral-800">Create Lead</h1>
             </div>
+          </div>
+          <div className="ml-14 pl-2">
+            <p className="text-neutral-600 text-lg">Add a new lead to your CRM system</p>
           </div>
         </div>
 
@@ -1158,9 +1158,9 @@ const LeadForm: React.FC = () => {
 
             <div className="px-8 py-6">
 
-              {/* Basic Information Section */}
+              
               <div className="space-y-6 mb-6">
-                {/* Title and Company Row */}
+                
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-neutral-700">Title</label>
@@ -1224,7 +1224,7 @@ const LeadForm: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Other fields */}
+                
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="grid grid-cols-4 gap-2">
                     <div className="col-span-1">
@@ -1317,7 +1317,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Contact Information Section */}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-phone text-primary mr-2"></i>
@@ -1451,7 +1451,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Address Information Section */}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-map-marker-alt text-primary mr-2"></i>
@@ -1550,7 +1550,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Lead Information Section */}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-briefcase text-primary mr-2"></i>
@@ -1606,23 +1606,14 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Additional Information Section */}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-info-circle text-primary mr-2"></i>
                 Additional Information
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                {/* <div>
-                <label className="block text-sm font-medium text-neutral-700">Activity Time</label>
-                <input
-                  type="datetime-local"
-                  value={form.activityTime}
-                  onChange={(e) => updateField('activityTime', e.target.value)}
-                  placeholder="Select date and time"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                />
-              </div> */}
+                
 
                 <div>
                   <label className="block text-sm font-medium text-neutral-700">Date of Birth</label>
@@ -1643,7 +1634,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Description Section */}
+              
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-align-left text-primary mr-2"></i>

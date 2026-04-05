@@ -63,7 +63,6 @@ export default function LiveMessages() {
     const socket = metaSocket.connect()
 
     const handleMessage = (data: LiveMessage) => {
-      console.log('⚡ Received live message:', data)
       setMessages(prev => [data, ...prev])
     }
 

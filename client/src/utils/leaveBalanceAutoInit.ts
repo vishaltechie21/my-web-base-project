@@ -1,8 +1,3 @@
-/**
- * Auto-initialize leave balances for new employees
- * This utility should be called when an employee is created or when onboarding is completed
- */
-
 import { LeaveBalanceService } from '../services/leaveBalanceService'
 import type { CrmUserProfile } from '../types/user'
 
@@ -28,9 +23,8 @@ export async function autoInitializeLeaveBalances(
     const response = await balanceService.initializeLeaveBalanceForEmployee(userId, organizationId)
 
     if (response.success) {
-      console.log(`Leave balances initialized for employee ${userId}:`, response.message)
+      // Leave balances initialized successfully
     } else {
-      console.warn(`Failed to initialize leave balances for employee ${userId}:`, response.message)
       // Don't throw - initialization failures should not block the main flow
     }
   } catch (error) {

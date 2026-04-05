@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
-import type { Database } from '../../../supabase/types/database.types'
+import { useState, useEffect, useCallback } from 'react'
+import type { Database } from '../../supabase/types/database.types'
 import Swal from 'sweetalert2'
+import { fetchAssignableUsersForLeads, updateLeadApi } from '../services/leadsServerApi'
+import { timelineService } from '../services/timelineService'
 import { notifyDealConversion } from '../utils/notifications'
 
 
@@ -37,37 +38,18 @@ export default function DealConversionModal({
   const [isConverting, setIsConverting] = useState(false)
   const [hasWarning, setHasWarning] = useState(false)
 
-  useEffect(() => {
-    if (isOpen) {
-      fetchAssignableUsers()
-      // Set the default owner to the assigned person if available, otherwise current user
-      const defaultOwner = lead.assigned_to || currentUserId
-      setDealOwner(defaultOwner)
-
-      // Show warning if lead is not assigned
-      if (!lead.assigned_to) {
-        setHasWarning(true)
-        // Clear dealOwner when lead is unassigned to prevent conversion
-        setDealOwner('')
-      } else {
-        setHasWarning(false)
-      }
-    }
-  }, [isOpen, lead.assigned_to, currentUserId])
-
-  const fetchAssignableUsers = async () => {
+  const fetchAssignableUsers = useCallback(async () => {
     setLoadingUsers(true)
     try {
-      // Fetch all users in the organization who can own deals (all roles except guest)
-      const { data, error } = await supabase
-        .from('users')
-        .select('id, name, email, role')
-        .eq('status', 'active')
-        .in('role', ['administrator', 'organization', 'manager', 'agent', 'independent_agent', 'channel_partner'])
-        .order('name')
-
-      if (error) throw error
-      setAssignableUsers(data || [])
+      const orgId = lead.organization_id || undefined
+      const data = await fetchAssignableUsersForLeads(orgId)
+      setAssignableUsers(
+        data.filter((u) =>
+          ['administrator', 'organization', 'manager', 'agent', 'independent_agent', 'channel_partner'].includes(
+            u.role
+          )
+        )
+      )
     } catch (error) {
       console.error('Error fetching assignable users:', error)
       await Swal.fire({
@@ -85,7 +67,25 @@ export default function DealConversionModal({
     } finally {
       setLoadingUsers(false)
     }
-  }
+  }, [lead.organization_id])
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchAssignableUsers()
+      // Set the default owner to the assigned person if available, otherwise current user
+      const defaultOwner = lead.assigned_to || currentUserId
+      setDealOwner(defaultOwner)
+
+      // Show warning if lead is not assigned
+      if (!lead.assigned_to) {
+        setHasWarning(true)
+        // Clear dealOwner when lead is unassigned to prevent conversion
+        setDealOwner('')
+      } else {
+        setHasWarning(false)
+      }
+    }
+  }, [isOpen, lead.assigned_to, currentUserId, fetchAssignableUsers])
 
   const handleConvert = async () => {
     // First check if lead is assigned
@@ -148,29 +148,21 @@ export default function DealConversionModal({
         assigned_to: dealOwner
       }
 
-      const { error: updateError } = await supabase
-        .from('leads')
-        .update(updateData)
-        .eq('id', lead.id)
+      await updateLeadApi(lead.id, updateData as Record<string, unknown>)
 
-      if (updateError) throw updateError
-
-      // Create timeline event for the conversion
       const selectedOwner = assignableUsers.find(u => u.id === dealOwner)
       const ownerName = selectedOwner?.name || 'Unknown'
 
-      await supabase
-        .from('timeline_events')
-        .insert({
-          lead_id: lead.id,
-          event_type: 'status_change',
-          event_subtype: 'lead_assigned',
-          title: 'Lead Converted to Deal',
-          description: `Lead converted to deal and assigned to ${ownerName}`,
-          event_date: new Date().toISOString(),
-          agent_id: dealOwner,
-          organization_id: lead.organization_id || ''
-        })
+      await timelineService.createTimelineEvent({
+        lead_id: lead.id,
+        event_type: 'status_change',
+        event_subtype: 'lead_assigned',
+        title: 'Lead Converted to Deal',
+        description: `Lead converted to deal and assigned to ${ownerName}`,
+        metadata: { owner_id: dealOwner, owner_name: ownerName },
+        priority: 'normal',
+        is_private: false
+      })
 
       // Send notifications to stakeholders
       await notifyDealConversion({
@@ -246,7 +238,7 @@ export default function DealConversionModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -257,9 +249,9 @@ export default function DealConversionModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-lg mx-4">
-        {/* Header */}
+        
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <h2 className="text-2xl font-semibold text-neutral-800">Convert Lead</h2>
           <button
@@ -270,15 +262,15 @@ export default function DealConversionModal({
           </button>
         </div>
 
-        {/* Content */}
+        
         <div className="p-6 space-y-6">
-          {/* Lead Name Display */}
+          
           <div>
             <p className="text-sm text-neutral-600 mb-1">Converting Lead</p>
             <p className="text-lg font-semibold text-neutral-900">{leadDisplayName}</p>
           </div>
 
-          {/* Create New Contact Section */}
+          
           <div className="bg-neutral-50 rounded-lg p-4">
             <div className="flex items-center">
               <input
@@ -304,7 +296,7 @@ export default function DealConversionModal({
             )}
           </div>
 
-          {/* Create Deal Checkbox */}
+          
           <div>
             <label className="flex items-center">
               <input
@@ -319,7 +311,7 @@ export default function DealConversionModal({
             </label>
           </div>
 
-          {/* Warning if lead is not assigned */}
+          
           {hasWarning && !lead.assigned_to && (
             <div className="bg-warning-light border border-warning rounded-lg p-4">
               <div className="flex items-start">
@@ -334,7 +326,7 @@ export default function DealConversionModal({
             </div>
           )}
 
-          {/* Owner of New Records */}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Owner of the New Records *
@@ -391,7 +383,7 @@ export default function DealConversionModal({
           </div>
         </div>
 
-        {/* Footer */}
+        
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
           <button
             onClick={handleCancel}

@@ -258,7 +258,7 @@ export default function LeaveApply() {
   return (
     <RoleGuard allowedRoles={['agent', 'manager', 'hr', 'organization', 'administrator']}>
       <div className="mx-auto w-full max-w-7xl p-6">
-        {/* Header */}
+        
         <div className="mb-8 flex items-center justify-between">
           <div className="flex items-center">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -278,10 +278,10 @@ export default function LeaveApply() {
           </button>
         </div>
 
-        {/* Application Form */}
+        
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border max-w-2xl">
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Leave Type */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 Leave Type <span className="text-error">*</span>
@@ -306,7 +306,7 @@ export default function LeaveApply() {
               )}
             </div>
 
-            {/* Available Balance Display */}
+            
             {formData.leave_type_id && availableDays !== null && (
               <div className={`p-4 rounded-lg border ${hasInsufficientBalance ? 'bg-error/10 border-error/20' : 'bg-info/10 border-info/20'
                 }`}>
@@ -332,7 +332,7 @@ export default function LeaveApply() {
               </div>
             )}
 
-            {/* Date Range */}
+            
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -364,7 +364,7 @@ export default function LeaveApply() {
               </div>
             </div>
 
-            {/* Total Days Display */}
+            
             {totalDays > 0 && (
               <div className="p-3 bg-primary/10 rounded-lg">
                 <div className="flex items-center justify-between">
@@ -374,7 +374,7 @@ export default function LeaveApply() {
               </div>
             )}
 
-            {/* Reason */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 Reason <span className="text-error">*</span>
@@ -389,7 +389,7 @@ export default function LeaveApply() {
               />
             </div>
 
-            {/* Submit Button */}
+            
             <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
               <button
                 type="button"

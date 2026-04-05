@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../../../supabase/lib/supabase'
-import type { Database } from '../../../../supabase/types/database.types'
+import type { Database } from '../../../supabase/types/database.types'
+import { fetchDealsBoardRows, fetchDealsStageCounts } from '../../services/dealsBoardApi'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
@@ -16,9 +16,7 @@ import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from 
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
-import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
-import { MetricCard } from '../../components/ui/MetricCard'
-import { SectionCard } from '../../components/ui/SectionCard'
+import { StatCard } from '../../components/StatCard'
 import TaskWidget from '../../components/TaskWidget'
 import { NavbarSearch } from '../../components/ui/NavbarSearch'
 import { NavbarFilterButton } from '../../components/ui/NavbarFilterButton'
@@ -36,7 +34,6 @@ import {
   Briefcase
 } from 'lucide-react'
 
-
 type ReopenRequestInfo = {
   eventId: string;
   requestedStage: string;
@@ -51,12 +48,6 @@ type DealRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
   assigned_user?: { name: string; email: string } | null;
   reopenRequest?: ReopenRequestInfo | null;
-}
-
-type TimelineEventRow = Database['public']['Tables']['timeline_events']['Row']
-
-type TimelineEventWithLead = TimelineEventRow & {
-  lead: DealRow | null;
 }
 
 const MAX_REASON_PREVIEW_LENGTH = 140
@@ -146,11 +137,8 @@ export default function Deals() {
   const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
 
-
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
-
-
 
   // Reset filters and filter visibility when view type changes
   // Persist filters to sessionStorage
@@ -209,199 +197,24 @@ export default function Deals() {
         setError(null)
 
         try {
-          if (viewType === 'reopen') {
-            let timelineQuery = supabase
-              .from('timeline_events')
-              .select(`
-              id,
-              event_date,
-              organization_id,
-              metadata,
-              lead:leads (
-                *,
-                organization:users!leads_organization_id_fkey(name, email),
-                assigned_user:users!leads_assigned_to_fkey(name, email)
-              )
-            `)
-              .eq('title', 'Deal Reopen Request')
-              .eq('event_type', 'status_change')
-              .contains('metadata', { request_type: 'reopen_deal', status: 'pending' })
-              .order('event_date', { ascending: false })
+          const rawRows = await fetchDealsBoardRows({
+            viewType,
+            stageFilter,
+            stageFilterValue
+          })
 
-            if (currentProfile.role === 'organization') {
-              timelineQuery = timelineQuery.eq('organization_id', currentProfile.id)
-            } else if (currentProfile.role === 'manager') {
-              // Managers can see all reopen requests from their agents
-              // First, fetch all requests for the organization, then filter client-side
-              // This is necessary because Supabase JSONB queries don't support OR with multiple contains
-              timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id || currentProfile.id)
-            } else if (currentProfile.role === 'agent') {
-              timelineQuery = timelineQuery.contains('metadata', { requested_by_id: currentProfile.id })
-            } else if (currentProfile.role === 'administrator' && currentProfile.organization_id) {
-              timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id)
-            }
+          if (!isMounted) return
 
-            const { data: timelineData, error: timelineError } = await timelineQuery.returns<TimelineEventWithLead[]>()
+          setRows(rawRows as DealRow[])
 
-            if (timelineError) {
-              throw timelineError
-            }
-
-            if (!isMounted) return
-
-            // For managers, get their agent IDs to filter requests
-            let managerAgentIds: string[] = []
-            if (currentProfile.role === 'manager') {
-              const { data: managerAgents, error: agentsError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', currentProfile.id)
-                .eq('role', 'agent')
-
-              if (agentsError) {
-                console.error('Error fetching manager agents:', agentsError)
-              } else {
-                managerAgentIds = managerAgents?.map(agent => agent.id) || []
+          if (viewType !== 'won' && viewType !== 'lost' && viewType !== 'reopen') {
+            void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
+              if (processedCount > 0 && isMounted) {
+                // Background expiry processing (same as before)
               }
-            }
-
-            const mappedRows = (timelineData ?? [])
-              .map((event) => {
-                const lead = event.lead as (DealRow | null)
-                if (!lead || lead.is_deal !== true) {
-                  return null
-                }
-
-                const metadata = (event.metadata && typeof event.metadata === 'object'
-                  ? event.metadata
-                  : {}) as Record<string, unknown>
-
-                const requestedStage = typeof metadata.requested_stage === 'string'
-                  ? metadata.requested_stage
-                  : lead.deal_stage || 'Qualified'
-
-                const requestedBy = typeof metadata.requested_by === 'string'
-                  ? metadata.requested_by
-                  : 'Unknown'
-
-                const requestedByRole = typeof metadata.requested_by_role === 'string'
-                  ? metadata.requested_by_role
-                  : 'agent'
-
-                const requestedById = typeof metadata.requested_by_id === 'string'
-                  ? metadata.requested_by_id
-                  : null
-
-                const reason = typeof metadata.reason === 'string'
-                  ? metadata.reason
-                  : ''
-
-                const requestedAt = typeof metadata.timestamp === 'string'
-                  ? metadata.timestamp
-                  : (event.event_date ?? new Date().toISOString())
-
-                const row: DealRow = {
-                  ...lead,
-                  reopenRequest: {
-                    eventId: event.id,
-                    requestedStage,
-                    requestedBy,
-                    requestedByRole,
-                    requestedById,
-                    reason,
-                    requestedAt
-                  }
-                }
-
-                return row
-              })
-              .filter((row): row is DealRow => row !== null)
-              .filter((row) => ['Closed Lost', 'Closed Won'].includes(row.deal_stage || ''))
-              // For managers, only show requests from their agents
-              .filter((row) => {
-                if (currentProfile.role === 'manager') {
-                  if (managerAgentIds.length === 0) {
-                    return false // No agents, show nothing
-                  }
-                  return row.reopenRequest?.requestedById && managerAgentIds.includes(row.reopenRequest.requestedById)
-                }
-                return true
-              })
-
-            setRows(mappedRows)
-          } else {
-            let query = supabase
-              .from('leads')
-              .select(`
-              *,
-              organization:users!leads_organization_id_fkey(name, email),
-              assigned_user:users!leads_assigned_to_fkey(name, email)
-            `)
-              .eq('is_deal', true)
-              .order('created_at', { ascending: false })
-
-            if (stageFilterValue) {
-              query = query.eq('deal_stage', stageFilterValue)
-            } else if (stageFilter === 'Qualified') {
-              // Handle Qualified filter - include deals with Qualified stage or null deal_stage
-              query = query.or('deal_stage.eq.Qualified,deal_stage.is.null')
-            } else if (stageFilter !== 'all' && stageFilter !== 'Other') {
-              // Handle other stage filters
-              query = query.eq('deal_stage', stageFilter)
-            } else if (stageFilter === 'Other') {
-              // Handle Other filter - Closed Won or Closed Lost
-              query = query.in('deal_stage', ['Closed Won', 'Closed Lost'])
-            }
-
-            if (currentProfile.role === 'organization') {
-              query = query.eq('organization_id', currentProfile.id)
-            } else if (currentProfile.role === 'manager') {
-              const { data: managerAgents, error: agentsError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', currentProfile.id)
-                .eq('role', 'agent')
-
-              if (agentsError) throw agentsError
-
-              const agentIds = managerAgents?.map(agent => agent.id) || []
-              if (agentIds.length > 0) {
-                query = query.in('assigned_to', agentIds)
-              } else {
-                query = query.eq('id', 'no-deals-for-manager')
-              }
-            } else if (currentProfile.role === 'agent') {
-              query = query.eq('assigned_to', currentProfile.id)
-            }
-
-            const { data, error } = await query
-
-            if (!isMounted) return
-
-            if (error) {
-              throw error
-            }
-
-            const mappedDeals = (data ?? []).map(deal => ({
-              ...deal,
-              reopenRequest: null
-            }))
-
-            setRows(mappedDeals)
-
-            // Check for expired quotations in background (async, don't block UI)
-            // Check all deals (not filtered by won/lost) for expired quotations
-            if (viewType !== 'won' && viewType !== 'lost') {
-              void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
-                if (processedCount > 0 && isMounted) {
-                  // Refresh deals data to reflect released units
-                  // Note: We don't automatically refresh to avoid disrupting user experience
-                  console.log(`Processed ${processedCount} expired quotation(s)`)
-                }
-              }).catch((error: unknown) => {
-                console.error('Error checking expired quotations:', error)
-              })
-            }
+            }).catch((error: unknown) => {
+              console.error('Error checking expired quotations:', error)
+            })
           }
         } catch (fetchError) {
           if (!isMounted) return
@@ -432,134 +245,14 @@ export default function Deals() {
         }
 
         try {
-          // Build base query with role-based filtering
-          const buildBaseQuery = () => {
-            let query = supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('is_deal', true)
-
-            if (profile.role === 'organization') {
-              query = query.eq('organization_id', profile.id)
-            } else if (profile.role === 'manager') {
-              // Managers see deals assigned to their agents
-              // This will be handled separately
-            } else if (profile.role === 'agent') {
-              query = query.eq('assigned_to', profile.id)
-            }
-            // Administrators see all deals (no additional filter)
-
-            return query
-          }
-
-          // Fetch total deals count
-          const { count: totalCount, error: totalError } = await buildBaseQuery()
-
-          // Fetch Qualified count (including deals with null deal_stage, as they default to Qualified)
-          const { count: qualified, error: qualifiedError } = await buildBaseQuery()
-            .or('deal_stage.eq.Qualified,deal_stage.is.null')
-
-          // Fetch Site Visit count
-          const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
-            .eq('deal_stage', 'Site Visit')
-
-
-
-          // Fetch Quotation count
-          const { count: quotation, error: quotationError } = await buildBaseQuery()
-            .eq('deal_stage', 'Quotation')
-
-          // Fetch Negotiation count
-          const { count: negotiation, error: negotiationError } = await buildBaseQuery()
-            .eq('deal_stage', 'Negotiation')
-
-          // Fetch Other Deals count (Closed Won + Closed Lost)
-          const { count: otherDeals, error: otherDealsError } = await buildBaseQuery()
-            .in('deal_stage', ['Closed Won', 'Closed Lost'])
-
-          // Handle manager role separately
-          if (profile.role === 'manager') {
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', profile.id)
-              .eq('role', 'agent')
-
-            if (!agentsError && managerAgents) {
-              const agentIds = managerAgents.map(agent => agent.id)
-              const allowedAssignees = [profile.id, ...agentIds]
-
-              const { count: totalCountManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-
-              const { count: qualifiedManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .or('deal_stage.eq.Qualified,deal_stage.is.null')
-
-              const { count: siteVisitManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .eq('deal_stage', 'Site Visit')
-
-
-
-              const { count: quotationManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .eq('deal_stage', 'Quotation')
-
-              const { count: negotiationManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .eq('deal_stage', 'Negotiation')
-
-              const { count: otherDealsManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .in('deal_stage', ['Closed Won', 'Closed Lost'])
-
-              if (!isMounted) return
-              setTotalDealsCount(totalCountManager || 0)
-              setQualifiedCount(qualifiedManager || 0)
-              setSiteVisitCount(siteVisitManager || 0)
-              // setSideVisitCount(sideVisitManager || 0)
-              setQuotationCount(quotationManager || 0)
-              setNegotiationCount(negotiationManager || 0)
-              setOtherDealsCount(otherDealsManager || 0)
-              return
-            }
-          }
-
+          const counts = await fetchDealsStageCounts()
           if (!isMounted) return
-
-          if (totalError) console.error('Error fetching total deals count:', totalError)
-          if (qualifiedError) console.error('Error fetching qualified count:', qualifiedError)
-          if (siteVisitError) console.error('Error fetching site visit count:', siteVisitError)
-
-          if (quotationError) console.error('Error fetching quotation count:', quotationError)
-          if (negotiationError) console.error('Error fetching negotiation count:', negotiationError)
-          if (otherDealsError) console.error('Error fetching other deals count:', otherDealsError)
-
-          setTotalDealsCount(totalCount || 0)
-          setQualifiedCount(qualified || 0)
-          setSiteVisitCount(siteVisit || 0)
-          setQuotationCount(quotation || 0)
-          setNegotiationCount(negotiation || 0)
-          setOtherDealsCount(otherDeals || 0)
+          setTotalDealsCount(counts.totalDealsCount)
+          setQualifiedCount(counts.qualifiedCount)
+          setSiteVisitCount(counts.siteVisitCount)
+          setQuotationCount(counts.quotationCount)
+          setNegotiationCount(counts.negotiationCount)
+          setOtherDealsCount(counts.otherDealsCount)
         } catch (error) {
           console.error('Error fetching deal counts:', error)
           if (isMounted) {
@@ -587,7 +280,6 @@ export default function Deals() {
         // Force re-render by updating a dependency or just re-check expired quotations
         void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
           if (processedCount > 0) {
-            console.log(`Processed ${processedCount} expired quotation(s) - refreshing deals list`)
             // The deals list will be refreshed automatically via Socket.IO event
           }
         }).catch((error: unknown) => {
@@ -1149,7 +841,6 @@ export default function Deals() {
     }
   }
 
-
   // Pagination calculations
   const totalItems = filteredRows.length
   const totalPages = Math.ceil(totalItems / itemsPerPage)
@@ -1226,34 +917,9 @@ export default function Deals() {
     }
   }
 
-  return (
-    <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar - Slider behavior */}
-      <div
-        className={`flex-shrink-0 overflow-hidden shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
-        onMouseEnter={() => setIsFilterHovered(true)}
-        onMouseLeave={() => setIsFilterHovered(false)}
-      >
-        <ZohoStyleFilterPanel
-          ref={zohoFilterPanelRef}
-          entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
-          userRole={profile?.role || 'agent'}
-          userId={profile?.id || ''}
-          organizationId={profile?.organization_id || undefined}
-          onApplyFilters={handleApplyZohoFilters}
-          onClearFilters={handleClearZohoFilters}
-          activeFilterCount={activeZohoFiltersCount}
-          isCollapsed={isFilterCollapsed && !isFilterHovered}
-          onClose={() => setShowZohoFilters(false)}
-        />
-      </div>
-
-      {/* Main Content */}
-      <div className="flex-1 min-w-0 overflow-y-auto">
-        <div className="mx-auto w-full max-w-7xl">
-          {/* Header */}
-          <div className="mb-8 rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.16),_transparent_38%),linear-gradient(135deg,_#f6fff7,_#ffffff_60%,_#f3f4f6)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-8">
-            <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
+          
+          <div className="mb-8">
+            <div className="flex items-center justify-between mb-2">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-success rounded-xl flex items-center justify-center mr-4 shadow-[0_14px_30px_rgba(22,163,74,0.22)]">
                   {viewType === 'won' ? (
@@ -1266,60 +932,121 @@ export default function Deals() {
                     <Handshake className="text-white w-6 h-6" />
                   )}
                 </div>
-                <div>
-                  <h1 className="text-4xl font-black tracking-tight text-neutral-900 mb-2">
-                    {viewType === 'won' ? 'Won Deals Management' :
-                      viewType === 'lost' ? 'Lost Deals Management' :
-                        viewType === 'reopen' ? 'Reopen Deal Requests' :
-                          'Deals Management'}
-                  </h1>
-                  <p className="text-neutral-600 text-sm leading-6 max-w-2xl">
-                    {viewType === 'won' ? 'View and manage successfully closed deals' :
-                      viewType === 'lost' ? 'View and analyze deals that were closed as lost' :
-                        viewType === 'reopen' ? 'Review and action pending deal reopen requests with role-based visibility' :
-                          'Track and manage your qualified deals'}
-                  </p>
-                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">
+                  {viewType === 'won' ? 'Won Deals Management' :
+                    viewType === 'lost' ? 'Lost Deals Management' :
+                      viewType === 'reopen' ? 'Reopen Deal Requests' :
+                        'Deals Management'}
+                </h1>
               </div>
 
-              {/* Action buttons */}
-              <NavbarActionsPortal className="flex-nowrap">
-                <NavbarSearch 
-                  value={searchTerm}
-                  onChange={setSearchTerm}
-                  placeholder={
-                    viewType === 'won' ? 'Search won deals...' :
-                      viewType === 'lost' ? 'Search lost deals...' :
-                        viewType === 'reopen' ? 'Search reopen requests...' :
-                          'Search deals...'
-                  }
-                />
-                <NavbarFilterButton 
-                  showFilters={showZohoFilters}
-                  setShowFilters={setShowZohoFilters}
-                  activeFilterCount={activeZohoFiltersCount}
-                  disabled={activeZohoFiltersCount > 0}
-                />
-              </NavbarActionsPortal>
+              
+              <div className="flex items-center gap-3">
+                
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder={
+                      viewType === 'won' ? 'Search won deals...' :
+                        viewType === 'lost' ? 'Search lost deals...' :
+                          viewType === 'reopen' ? 'Search reopen requests...' :
+                            'Search deals...'
+                    }
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                  />
+                </div>
+
+                
+                <div className="relative group">
+                  <button
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
+                      setShowZohoFilters(!showZohoFilters);
+                    }}
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
+                      ? 'bg-white text-primary border-2 border-primary shadow-md'
+                      : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
+                      } relative`}
+                  >
+                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">
+                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
+                    </span>
+                    {activeZohoFiltersCount > 0 && (
+                      <span
+                        data-filter-toggle="true"
+                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
+                        {activeZohoFiltersCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
+            <p className="text-neutral-600 text-lg">
+              {viewType === 'won' ? 'View and manage successfully closed deals' :
+                viewType === 'lost' ? 'View and analyze deals that were closed as lost' :
+                  viewType === 'reopen' ? 'Review and action pending deal reopen requests with role-based visibility' :
+                    'Track and manage your qualified deals'}
+            </p>
           </div>
-          {/* End Header */}
+          
         </div>
 
         <div className="mx-auto w-full max-w-7xl">
-          {/* Deal Stage Cards - Only show for main deals view */}
+          
           {viewType === 'all' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6">
-              <MetricCard title="Total Deals" value={totalDealsCount} icon={<Handshake className="w-5 h-5" />} isActive={stageFilter === 'all'} onClick={() => handleStageCardClick('all')} />
-              <MetricCard title="Qualified" value={qualifiedCount} icon={<CheckCircle className="w-5 h-5" />} isActive={stageFilter === 'Qualified'} onClick={() => handleStageCardClick('Qualified')} />
-              <MetricCard title="Site Visits" value={siteVisitCount} icon={<MapPin className="w-5 h-5" />} isActive={stageFilter === 'Site Visit'} onClick={() => handleStageCardClick('Site Visit')} />
-              <MetricCard title="Quotation" value={quotationCount} icon={<FileText className="w-5 h-5" />} isActive={stageFilter === 'Quotation'} onClick={() => handleStageCardClick('Quotation')} />
-              <MetricCard title="Negotiation" value={negotiationCount} icon={<IndianRupee className="w-5 h-5" />} isActive={stageFilter === 'Negotiation'} onClick={() => handleStageCardClick('Negotiation')} />
-              <MetricCard title="Other Deals" value={otherDealsCount} icon={<LayoutGrid className="w-5 h-5" />} isActive={stageFilter === 'Other'} onClick={() => handleStageCardClick('Other')} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
+              <StatCard
+                title="Total Deals"
+                value={totalDealsCount}
+                icon="fas fa-handshake"
+                isActive={stageFilter === 'all'}
+                onClick={() => handleStageCardClick('all')}
+              />
+              <StatCard
+                title="Qualified"
+                value={qualifiedCount}
+                icon="fas fa-check-circle"
+                isActive={stageFilter === 'Qualified'}
+                onClick={() => handleStageCardClick('Qualified')}
+              />
+              <StatCard
+                title="Site Visits"
+                value={siteVisitCount}
+                icon="fas fa-map-marker-alt"
+                isActive={stageFilter === 'Site Visit'}
+                onClick={() => handleStageCardClick('Site Visit')}
+              />
+              <StatCard
+                title="Quotation"
+                value={quotationCount}
+                icon="fas fa-file-invoice"
+                isActive={stageFilter === 'Quotation'}
+                onClick={() => handleStageCardClick('Quotation')}
+              />
+              <StatCard
+                title="Negotiation"
+                value={negotiationCount}
+                icon="fas fa-handshake"
+                isActive={stageFilter === 'Negotiation'}
+                onClick={() => handleStageCardClick('Negotiation')}
+              />
+              <StatCard
+                title="Other Deals"
+                value={otherDealsCount}
+                icon="fas fa-ellipsis-h"
+                isActive={stageFilter === 'Other'}
+                onClick={() => handleStageCardClick('Other')}
+              />
             </div>
           )}
 
-          {/* Deal Source Statistics - Only show for main deals view */}
+          
           {viewType === 'all' && (
             <SectionCard className="mb-8" contentClassName="p-6">
               <DealSourceStats
@@ -1378,7 +1105,7 @@ export default function Deals() {
             </SectionCard>
           )}
 
-          {/* Results Summary */}
+          
           {(searchTerm || stageFilter !== 'all' || dealSourceFilter !== 'all' || activeZohoFiltersCount > 0 || (Boolean(stageFilterValue) && viewType !== 'won' && viewType !== 'lost') || (filteredRows.length !== rows.length)) && (
             <div className="bg-success/10 border-l-4 border-success shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1397,7 +1124,7 @@ export default function Deals() {
                     </div>
                   </div>
 
-                  {/* Detailed Filter Information */}
+                  
                   {activeFilterDetails.length > 0 && (
                     <div className="ml-11 mt-2 space-y-2">
                       {activeFilterDetails.map((filter, index) => (
@@ -1552,7 +1279,7 @@ export default function Deals() {
                 </div>
               ) : (
                 <div>
-                  {/* Items per page selector */}
+                  
                   <div className="px-6 py-3 bg-neutral-50 flex justify-between items-center">
                     <span className="text-sm font-medium text-neutral-600">
                       {totalItems === 0 ? (
@@ -1791,7 +1518,7 @@ export default function Deals() {
                     </table>
                   </div>
 
-                  {/* Pagination Controls */}
+                  
                   {totalItems > 0 && (
                     <div className="px-6 py-4 bg-white">
                       <div className="flex items-center justify-between">
@@ -1847,8 +1574,8 @@ export default function Deals() {
           </SectionCard>
         </div>
       </div>
-      {/* End Main Content */}
-      {/* Field Selection Modal */}
+      
+      
       <FieldSelectionModal
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}

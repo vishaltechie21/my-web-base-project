@@ -868,6 +868,31 @@ export class UserController {
     }
   }
 
+  static async updateCallerdeskMemberId(req: Request, res: Response): Promise<void> {
+    const { memberId } = req.body;
+    const userId = (req as any).user.id;
+  
+    if (!userId || !memberId) {
+      res.status(400).json({ error: 'User ID and Member ID are required' });
+      return;
+    }
+  
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ callerdesk_member_id: Number(memberId) })
+        .eq('id', userId);
+  
+      if (error) {
+        throw error;
+      }
+  
+      res.status(200).json({ message: 'CallerDesk Member ID updated successfully' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+
   static async listAgents(req: Request, res: Response): Promise<void> {
     try {
       const creatorId = (req as { userId?: string }).userId || null;
@@ -906,6 +931,339 @@ export class UserController {
         success: false,
         error: error instanceof Error ? error.message : 'Internal server error'
       });
+    }
+  }
+
+  /**
+   * General purpose user creation
+   * POST /api/users
+   */
+  static async createUser(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const callerId = typed.userId;
+      const callerRole = typed.userRole;
+      const { name, email, password, role, organization_id, reporting_manager_id, ...extra } = req.body;
+
+      if (!callerId || !callerRole) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      // Permissions check
+      if (callerRole !== 'administrator' && callerRole !== 'organization' && callerRole !== 'hr') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+
+      // Organization ID determination
+      const orgId = organization_id || (callerRole === 'organization' ? callerId : typed.organizationId);
+
+      // Validate email
+      const { data: existing } = await supabase.from('users').select('id').eq('email', email.toLowerCase().trim()).single();
+      if (existing) {
+        res.status(409).json({ success: false, error: 'Email already exists' });
+        return;
+      }
+
+      const plainPassword = password || generateTempPassword();
+      const passwordHash = hashPassword(plainPassword);
+
+      const { data: user, error: insertError } = await supabase
+        .from('users')
+        .insert({
+          name: name.trim(),
+          email: email.toLowerCase().trim(),
+          password_hash: passwordHash,
+          role: role || 'agent',
+          organization_id: orgId,
+          reporting_manager_id: reporting_manager_id || null,
+          status: 'active',
+          ...extra,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (insertError) throw insertError;
+
+      res.status(201).json({
+        success: true,
+        data: user,
+        tempPassword: !password ? plainPassword : undefined
+      });
+    } catch (error) {
+       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * List users with filters
+   * GET /api/users
+   */
+  static async listUsers(req: Request, res: Response): Promise<void> {
+    try {
+       const typed = req as any;
+       const callerId = typed.userId;
+       const callerRole = typed.userRole;
+
+       const allowedRoles = new Set([
+         'administrator',
+         'super_admin',
+         'sub_admin',
+         'user',
+         'organization',
+         'manager',
+         'agent',
+         'hr',
+         'other',
+         'channel_partner',
+         'independent_agent'
+       ]);
+
+       const normalizeRequestedRole = (value: unknown): string | null => {
+         const roleValue = String(value || '').trim().toLowerCase();
+         if (!roleValue) return null;
+
+         if (roleValue === 'subadmin') return 'sub_admin';
+         if (roleValue === 'employee' || roleValue === 'hr_manager') return 'user';
+
+         return allowedRoles.has(roleValue) ? roleValue : null;
+       };
+       
+       if (!callerId) {
+         res.status(401).json({ success: false, error: 'Unauthorized' });
+         return;
+       }
+
+      const { role, organization_id, organizationId, reporting_manager_id, status } = req.query;
+
+       let query = supabase.from('users').select('*');
+
+       if (callerRole === 'administrator') {
+         // Admins see all users or filtered by org
+         const targetOrgId = organization_id || organizationId;
+         if (targetOrgId) {
+           query = query.eq('organization_id', targetOrgId);
+         }
+       } else if (callerRole === 'organization') {
+         query = query.eq('organization_id', callerId);
+       } else if (callerRole === 'manager') {
+         query = query.or(`id.eq.${callerId},reporting_manager_id.eq.${callerId},parent_id.eq.${callerId}`);
+       } else if (callerRole === 'hr') {
+         const orgId = typed.organizationId;
+         if (orgId) {
+           query = query.eq('organization_id', orgId);
+         }
+       } else {
+         // Agents only see themselves
+         query = query.eq('id', callerId);
+       }
+
+       if (role) {
+         if (Array.isArray(role)) {
+           const roleList = Array.from(new Set(
+             role
+               .map((r) => normalizeRequestedRole(r))
+               .filter((r): r is string => Boolean(r))
+           ));
+           if (roleList.length > 0) {
+             query = query.in('role', roleList);
+           }
+         } else {
+           const normalizedRole = normalizeRequestedRole(role);
+           if (normalizedRole) {
+             query = query.eq('role', normalizedRole);
+           }
+         }
+       }
+       if (status) query = query.eq('status', status);
+       if (reporting_manager_id) query = query.eq('reporting_manager_id', reporting_manager_id);
+
+       const { data, error } = await query.order('name');
+       if (error) throw error;
+
+       res.json({ success: true, data });
+    } catch (error) {
+       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get employee profile
+   * GET /api/users/profile/:id
+   */
+  static async getEmployeeProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase
+        .from('users')
+        .select(`
+          employee_id,
+          date_of_joining,
+          date_of_birth,
+          department,
+          designation,
+          employment_type,
+          employment_status,
+          salary,
+          bank_account_number,
+          bank_ifsc,
+          pan_number,
+          aadhaar_number,
+          emergency_contact_name,
+          emergency_contact_phone,
+          emergency_contact_relation,
+          address,
+          city,
+          state,
+          pincode,
+          reporting_manager_id,
+          hr_manager_id,
+          biometric_id,
+          last_attendance_sync
+        `)
+        .eq('id', id)
+        .single();
+      
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Update employee profile
+   * PUT /api/users/profile/:id
+   */
+  static async updateEmployeeProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      
+      // Safely strip non-database fields from frontend payloads (e.g. document collections)
+      const { documents, ...updateData } = req.body;
+      
+      const { data, error } = await supabase
+        .from('users')
+        .update({
+            ...updateData,
+            updated_at: new Date().toISOString()
+        })
+        .eq('id', id)
+        .select()
+        .single();
+      
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get employee hierarchy
+   * GET /api/users/hierarchy/:id
+   */
+  static async getEmployeeHierarchy(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      
+      const { data: employee, error: employeeError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (employeeError) throw employeeError;
+
+      let reportingManager = null;
+      let hrManager = null;
+
+      if (employee.reporting_manager_id) {
+        const { data: rm } = await supabase.from('users').select('*').eq('id', employee.reporting_manager_id).single();
+        reportingManager = rm;
+      }
+      
+      if (employee.hr_manager_id) {
+        const { data: hm } = await supabase.from('users').select('*').eq('id', employee.hr_manager_id).single();
+        hrManager = hm;
+      }
+
+      res.json({
+        success: true,
+        data: {
+          employee,
+          reportingManager,
+          hrManager
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get departments
+   * GET /api/users/departments
+   */
+  static async getDepartments(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const orgId = typed.organizationId || req.query.organizationId;
+      
+      const { data, error } = await supabase
+        .from('users')
+        .select('department')
+        .eq('organization_id', orgId)
+        .not('department', 'is', null);
+      
+      if (error) throw error;
+      
+      const departments = Array.from(new Set(data.map((d: any) => d.department))).sort();
+      res.json({ success: true, data: departments });
+    } catch (error) {
+       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get designations
+   * GET /api/users/designations
+   */
+  static async getDesignations(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const orgId = typed.organizationId || req.query.organizationId;
+      
+      const { data, error } = await supabase
+        .from('users')
+        .select('designation')
+        .eq('organization_id', orgId)
+        .not('designation', 'is', null);
+      
+      if (error) throw error;
+      
+      const designations = Array.from(new Set(data.map((d: any) => d.designation))).sort();
+      res.json({ success: true, data: designations });
+    } catch (error) {
+       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get user by ID
+   * GET /api/users/:id
+   */
+  static async getUserById(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase.from('users').select('*').eq('id', id).single();
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
 

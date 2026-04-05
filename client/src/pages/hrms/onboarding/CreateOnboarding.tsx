@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
-import { supabase } from '../../../../../supabase/lib/supabase'
+import { supabase } from '../../../lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
 import {
@@ -138,7 +138,12 @@ export default function CreateOnboarding() {
           .from('departments')
           .select('id, name, is_active')
           .order('name')
-        setDepartments(deptsData || [])
+        const normalizedDepartments: Department[] = (deptsData || []).map((dept) => ({
+          id: String(dept.id),
+          name: String(dept.name ?? ''),
+          is_active: dept.is_active ?? false
+        }))
+        setDepartments(normalizedDepartments)
         } else {
           setManagers([])
         }
@@ -333,14 +338,13 @@ export default function CreateOnboarding() {
     )
   }
 
-
   if (loading) {
     return <Loader />
   }
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Header */}
+      
       <div className="mb-8 flex items-center">
         <button
           onClick={() => void attemptNavigation('/hrms/onboarding')}
@@ -366,7 +370,7 @@ export default function CreateOnboarding() {
 
       <form onSubmit={handleSubmit} className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Basic Information */}
+          
           <div className="lg:col-span-2">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <User className="w-5 h-5 mr-2 text-neutral-600" />
@@ -485,7 +489,7 @@ export default function CreateOnboarding() {
             </select>
           </div>
 
-          {/* Employment Details */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <Briefcase className="w-5 h-5 mr-2 text-neutral-600" />
@@ -629,7 +633,7 @@ export default function CreateOnboarding() {
             />
           </div>
 
-          {/* Assignments */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <Users className="w-5 h-5 mr-2 text-neutral-600" />
@@ -669,7 +673,7 @@ export default function CreateOnboarding() {
             </select>
           </div>
 
-          {/* Personal Information */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <IdCard className="w-5 h-5 mr-2 text-neutral-600" />
@@ -735,7 +739,7 @@ export default function CreateOnboarding() {
             />
           </div>
 
-          {/* Bank Details */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <Landmark className="w-5 h-5 mr-2 text-neutral-600" />
@@ -790,7 +794,7 @@ export default function CreateOnboarding() {
             <p className="text-xs text-neutral-500 mt-1">Format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)</p>
           </div>
 
-          {/* Emergency Contact */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <Phone className="w-5 h-5 mr-2 text-neutral-600" />
@@ -850,7 +854,7 @@ export default function CreateOnboarding() {
             />
           </div>
 
-          {/* Resume Upload */}
+          
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <FileText className="w-5 h-5 mr-2 text-neutral-600" />
@@ -884,7 +888,7 @@ export default function CreateOnboarding() {
           </div>
         </div>
 
-        {/* Form Actions */}
+        
         <div className="mt-8 flex justify-end gap-4">
           <button
             type="button"
@@ -915,4 +919,5 @@ export default function CreateOnboarding() {
     </div>
   )
 }
+
 

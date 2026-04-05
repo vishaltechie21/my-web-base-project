@@ -4,14 +4,13 @@ import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
-import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
+import { StatCard } from '../../components/StatCard'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
-
 // Extended type for documents with joined user relations
 interface HRMSDocumentWithRelations extends HRMSDocument {
   user?: { id: string; name: string; email?: string } | null
@@ -98,7 +97,7 @@ export default function Documents() {
             .order('name')
 
           if (!teamError && teamData) {
-            loadedEmployees = teamData as CrmUserProfile[]
+            loadedEmployees = teamData as unknown as CrmUserProfile[]
           }
           // Include manager themselves in the employees list for document viewing
           loadedEmployees = [profile, ...loadedEmployees]
@@ -458,7 +457,7 @@ export default function Documents() {
 
   return (
     <div className="">
-      {/* Filter Sidebar */}
+      
       {showFilters && (
         <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -479,63 +478,58 @@ export default function Documents() {
         </div>
       )}
 
-      {/* Main Content */}
+      
       <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
-          {/* Header */}
+          
           <div className="mb-8">
-            <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-file text-white text-xl"></i>
-                </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Document Management</h1>
-                  <p className="text-neutral-600 text-lg">Manage employee documents</p>
+            <div className="flex items-center justify-between mb-2">
+              <div>
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg shrink-0">
+                    <i className="fas fa-file text-white text-xl"></i>
+                  </div>
+                  <h1 className="text-4xl font-bold text-neutral-800">Document Management</h1>
                 </div>
               </div>
 
-              {/* Action buttons */}
+              
               <div className="flex items-center gap-3">
-                <NavbarActionsPortal>
-                  <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
-                    <div className="relative min-w-0 w-full max-w-[min(100%,16rem)] sm:max-w-[18rem] md:max-w-[20rem] lg:max-w-[24rem]">
-                      <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                      <input
-                        type="text"
-                        placeholder="Search documents by name, type, employee..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full min-w-0 pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
-                      />
-                    </div>
-                  </div>
+                
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search documents by name, type, employee..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                  />
+                </div>
 
-                  <div className="shrink-0">
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (activeFilterCount > 0) {
-                        setShowFilters(true)
-                      } else {
-                        setShowFilters(!showFilters)
-                      }
-                    }}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                  >
-                    <i className="fas fa-filter mr-2 text-primary"></i>
-                    {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                    {activeFilterCount > 0 && (
-                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                        {activeFilterCount}
-                      </span>
-                    )}
-                  </button>
-                  </div>
-                </NavbarActionsPortal>
+                
+                <button
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (activeFilterCount > 0) {
+                      setShowFilters(true)
+                    } else {
+                      setShowFilters(!showFilters)
+                    }
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                >
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                  {activeFilterCount > 0 && (
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
 
-                {/* Upload Button - Only show if user can upload */}
+                
                 {canUpload && (
                   <button
                     onClick={() => setShowUploadForm(true)}
@@ -547,9 +541,10 @@ export default function Documents() {
                 )}
               </div>
             </div>
+            <p className="text-neutral-600 text-lg">Manage employee documents</p>
           </div>
 
-          {/* Active Filters Indicator */}
+          
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -559,105 +554,51 @@ export default function Documents() {
             />
           )}
 
-          {/* Stat Cards */}
+          
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-            {/* Total Documents Card */}
-            <div
+            <StatCard
+              title="Total Documents"
+              value={documentCounts.total}
+              icon="fas fa-file"
+              color="primary"
+              isActive={selectedDocTypeFilter === 'all'}
               onClick={() => setSelectedDocTypeFilter('all')}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'all'
-                  ? 'border-primary shadow-xl scale-105'
-                  : 'border-transparent hover:border-primary/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Total Documents</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.total}</p>
-                </div>
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-file text-black text-xl"></i>
-                </div>
-              </div>
-            </div>
-
-            {/* Offer Letters Card */}
-            <div
+            />
+            <StatCard
+              title="Offer Letters"
+              value={documentCounts.offer_letter}
+              icon="fas fa-file-contract"
+              color="info"
+              isActive={selectedDocTypeFilter === 'offer_letter'}
               onClick={() => setSelectedDocTypeFilter('offer_letter')}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'offer_letter'
-                  ? 'border-primary shadow-xl scale-105'
-                  : 'border-transparent hover:border-primary/50 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Offer Letters</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.offer_letter}</p>
-                </div>
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-file-contract text-black text-xl"></i>
-                </div>
-              </div>
-            </div>
-
-            {/* ID Proofs Card */}
-            <div
+            />
+            <StatCard
+              title="ID Proofs"
+              value={documentCounts.id_proof}
+              icon="fas fa-id-card"
+              color="success"
+              isActive={selectedDocTypeFilter === 'id_proof'}
               onClick={() => setSelectedDocTypeFilter('id_proof')}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'id_proof'
-                  ? 'border-green-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-green-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">ID Proofs</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.id_proof}</p>
-                </div>
-                <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-id-card text-black text-xl"></i>
-                </div>
-              </div>
-            </div>
-
-            {/* Policies Card */}
-            <div
+            />
+            <StatCard
+              title="Policies"
+              value={documentCounts.policy}
+              icon="fas fa-file-alt"
+              color="primary"
+              isActive={selectedDocTypeFilter === 'policy'}
               onClick={() => setSelectedDocTypeFilter('policy')}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'policy'
-                  ? 'border-purple-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-purple-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Policies</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.policy}</p>
-                </div>
-                <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-file-alt text-black text-xl"></i>
-                </div>
-              </div>
-            </div>
-
-            {/* Others Card */}
-            <div
+            />
+            <StatCard
+              title="Others"
+              value={documentCounts.other}
+              icon="fas fa-folder"
+              color="warning"
+              isActive={selectedDocTypeFilter === 'other'}
               onClick={() => setSelectedDocTypeFilter('other')}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'other'
-                  ? 'border-orange-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-orange-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Others</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.other}</p>
-                </div>
-                <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-folder text-black text-xl"></i>
-                </div>
-              </div>
-            </div>
+            />
           </div>
 
-          {/* Employee Filter - Only for Admin/Organization/Manager */}
+          
           {employees.length > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
               <label className="block text-sm font-medium text-neutral-700 mb-2">Employee</label>
@@ -677,7 +618,7 @@ export default function Documents() {
             </div>
           )}
 
-          {/* Documents Swipeable Container */}
+          
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
@@ -732,7 +673,7 @@ export default function Documents() {
                         <div className="border border-neutral-200 rounded-lg p-6 hover:shadow-md transition-shadow bg-white max-w-2xl mx-auto">
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex items-center flex-1">
-                              {/* Show image preview if available, otherwise show icon */}
+                              
                               {getDocumentPreviewUrl(doc) && doc.mime_type.startsWith('image/') ? (
                                 <div className="w-16 h-16 rounded-lg overflow-hidden mr-3 flex-shrink-0 border border-neutral-200">
                                   <img
@@ -826,7 +767,7 @@ export default function Documents() {
                   })}
                 </div>
 
-                {/* Navigation Buttons */}
+                
                 {filteredDocuments.length > 1 && (
                   <div className="flex items-center justify-center gap-4 mt-6">
                     <button
@@ -838,7 +779,7 @@ export default function Documents() {
                       Previous
                     </button>
 
-                    {/* Pagination Dots */}
+                    
                     <div className="flex items-center gap-2">
                       {filteredDocuments.map((_, index) => (
                         <button
@@ -867,13 +808,13 @@ export default function Documents() {
         </div>
       </div>
 
-      {/* Upload Form Modal */}
+      
       {showUploadForm && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
             <h2 className="text-2xl font-bold text-neutral-900 mb-4">Upload Document</h2>
             <div className="space-y-4">
-              {/* Employee Selection - Only for Admin/Organization/Manager */}
+              
               {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && employees.length > 0 && (
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">Employee</label>
@@ -961,7 +902,7 @@ export default function Documents() {
                 )}
               </div>
 
-              {/* Additional options for Admin/Organization */}
+              
               {(profile?.role === 'administrator' || profile?.role === 'organization') && (
                 <>
                   <div className="flex items-center">
@@ -1019,3 +960,4 @@ export default function Documents() {
     </div>
   )
 }
+

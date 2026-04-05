@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import { toast } from 'sonner';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
@@ -95,7 +95,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
   useEffect(() => {
     if (!user?.id) return;
 
-
     const channel = supabase
       .channel(`user-notifications-${user.id}`)
       .on(
@@ -174,7 +173,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     };
   }, [isOpen]);
 
-
   const handleMarkAllAsRead = async () => {
     if (!user?.id || unreadCount === 0) return;
 
@@ -203,14 +201,11 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         utcString = utcString + 'Z';
       }
 
-
       // Parse the date string as ISO format (UTC)
       const date = parseISO(utcString);
 
-
       // Get the time difference in a human-readable format
       const timeAgo = formatDistanceToNow(date, { addSuffix: true });
-
 
       // Customize the output to match the existing format
       if (timeAgo.includes('less than a minute')) {
@@ -236,10 +231,9 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     }
   };
 
-
   return (
     <div className={`relative ${className}`} ref={notificationRef}>
-      {/* Notification Bell Icon - Enhanced */}
+      
       <button
         onClick={() => setIsOpen(!isOpen)}
         className="relative p-2.5 text-neutral-600 hover:text-primary hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary/20 rounded-xl transition-all duration-200 cursor-pointer"
@@ -247,7 +241,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       >
         <Bell className="w-6 h-6" aria-hidden />
 
-        {/* Unread Count Badge - Enhanced */}
+        
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 bg-error text-white text-xs rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center font-bold shadow-lg">
             {unreadCount > 99 ? '99+' : unreadCount}
@@ -255,10 +249,10 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         )}
       </button>
 
-      {/* Notification Dropdown - Enhanced */}
+      
       {isOpen && (
         <>
-          {/* Backdrop */}
+          
           <div
             className="fixed inset-0 z-[9998]"
             onClick={() => setIsOpen(false)}
@@ -269,8 +263,8 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
             className="fixed right-4 top-[68px] w-96 bg-white rounded-2xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.2)] border border-[#dbead9] z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-4 duration-300"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header - Dashboard style */}
-            <div className="bg-gradient-primary-header p-5 shadow-lg border-b border-primary-dark/20 text-white">
+            
+            <div className="bg-gradient-to-r from-primary to-primary-dark p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
                   <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center mr-3 backdrop-blur-sm border border-white/10 shadow-inner">
@@ -293,7 +287,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
               </div>
             </div>
 
-            {/* Notification List */}
+            
             <div className="max-h-[500px] overflow-y-auto">
               {loading ? (
                 <div className="p-8 text-center">
@@ -319,12 +313,12 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                       title={notification.lead_id ? 'Click to view lead details' : undefined}
                     >
                       <div className="flex items-start gap-3">
-                        {/* Priority Icon */}
+                        
                         <div className={`w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 border-2 ${getPriorityBadgeStyle(notification.priority)}`}>
                           {renderPriorityIcon(notification.priority)}
                         </div>
 
-                        {/* Content */}
+                        
                         <div className="flex-1 min-w-0">
                           <div className="flex items-start justify-between gap-2 mb-1">
                             <h4 className="text-sm font-bold text-neutral-900 line-clamp-1">
@@ -339,7 +333,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                             {notification.body}
                           </p>
 
-                          {/* Footer */}
+                          
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs text-neutral-600 font-medium flex items-center">
                               <Clock className="w-3.5 h-3.5 mr-1 text-neutral-500" />
@@ -365,7 +359,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
               )}
             </div>
 
-            {/* Footer - if there are notifications */}
+            
             {!loading && notifications.length > 0 && (
               <div className="border-t border-neutral-300 p-3 bg-neutral-50">
                 <button

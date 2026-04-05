@@ -50,10 +50,13 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   throw new Error('Missing required Supabase environment variables. Please set either:\n1. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (production)\n2. VITE_SUPABASE_URL and VITE_SUPABASE_SERVICE_ROLE_KEY (development)');
 }
 
+  
 if (VERBOSE_SERVER_LOGS) {
   console.log('✅ Backend Supabase URL:', SUPABASE_URL);
 }
 
+  
+ 
 // Create Supabase client with schema options to ensure fresh schema cache
 export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   db: {
@@ -74,11 +77,12 @@ export async function reloadSchemaCache(): Promise<void> {
   try {
     // Send NOTIFY signal to PostgREST to reload schema cache
     // This uses the pgrst schema cache reload mechanism
-    const { error } = await supabase.rpc('pgrst_watch', {});
+    const { error } = await supabase.rpc('pgrst_watch');
 
     if (error && error.code !== 'PGRST204') {
       // PGRST204 means the function doesn't exist, which is expected
       // We'll try an alternative method
+  
       if (VERBOSE_SERVER_LOGS) {
         console.log('⚠️ Schema cache reload via RPC not available, using alternative method');
       }
@@ -91,5 +95,9 @@ export async function reloadSchemaCache(): Promise<void> {
     if (VERBOSE_SERVER_LOGS) {
       console.log('ℹ️ Schema cache reload not available (this is normal for hosted Supabase)');
     }
+  
+    }
+  } catch {
+ 
   }
 }

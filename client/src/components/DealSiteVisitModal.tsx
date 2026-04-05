@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
+import { fetchLeadByIdApi, updateLeadApi } from '../services/leadsServerApi'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
 import { useProfile } from '../hooks/useProfile'
@@ -294,68 +294,34 @@ export default function DealSiteVisitModal({
 
     setIsSaving(true)
     try {
-      // Get current deal data to track old stage
-      const { data: currentLead } = await supabase
-        .from('leads')
-        .select('deal_stage, date, time, project_interested, number_of_visitor')
-        .eq('id', leadId)
-        .single()
+      const { lead: currentLead } = await fetchLeadByIdApi(leadId)
 
-      const oldStage = currentLead?.deal_stage || 'Not Set'
-      const oldDate = currentLead?.date || null
-      const oldTime = currentLead?.time || null
-      const oldProperty = currentLead?.project_interested || null
-      const oldVisitors = currentLead?.number_of_visitor || null
+      const oldStage = (currentLead?.deal_stage as string) || 'Not Set'
+      const oldDate = (currentLead?.date as string) || null
+      const oldTime = (currentLead?.time as string) || null
+      const oldProperty = (currentLead?.project_interested as string) || null
+      const oldVisitors = (currentLead?.number_of_visitor as number) || null
 
       // Format date to YYYY-MM-DD
       const formattedDate = preferredDate.includes('-') ? preferredDate :
         new Date(preferredDate).toISOString().split('T')[0]
 
-      const selectedProject = projects.find(p => p.id === selectedProjectId)
-      if (!selectedProject) {
-        throw new Error('Selected project not found')
-      }
-
-      // Update deal stage and site visit details
-      const { error } = await supabase
-        .from('leads')
-        .update({
-          deal_stage: 'Site Visit',
-          date: formattedDate,
-          time: preferredTime,
-          project_interested: siteVisitProjectName,
-          number_of_visitor: numberOfVisitors ? parseInt(numberOfVisitors, 10) : null
-        })
-        .eq('id', leadId)
-
-      if (error) throw error
-
-      // Get current user info for timeline event
-      const savedSession = localStorage.getItem('user_session')
-      interface UserSession {
-        user_id: string
-        name?: string
-        email?: string
-        role?: string
-      }
-      let userName = 'Unknown User'
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession) as UserSession
-          if (parsed.user_id) {
-            const { data: userProfile } = await supabase
-              .from('users')
-              .select('name')
-              .eq('id', parsed.user_id)
-              .single()
-            if (userProfile?.name) {
-              userName = userProfile.name
-            }
-          }
-        } catch (e) {
-          console.error('Error getting user name:', e)
+      if (hasInventoryFeature) {
+        const selectedProject = projects.find(p => p.id === selectedProjectId)
+        if (!selectedProject) {
+          throw new Error('Selected project not found')
         }
       }
+
+      await updateLeadApi(leadId, {
+        deal_stage: 'Site Visit',
+        date: formattedDate,
+        time: preferredTime,
+        project_interested: siteVisitProjectName,
+        number_of_visitor: numberOfVisitors ? parseInt(numberOfVisitors, 10) : null
+      })
+
+      const userName = profile?.name?.trim() || 'Unknown User'
 
       // Create timeline event for site visit using timelineService directly to get eventId
       try {
@@ -503,7 +469,7 @@ export default function DealSiteVisitModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -514,9 +480,9 @@ export default function DealSiteVisitModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-2xl mx-4 border border-neutral-200">
-        {/* Header */}
+        
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <h2 className="text-2xl font-semibold text-neutral-800">Schedule Site Visit</h2>
           <button
@@ -527,11 +493,11 @@ export default function DealSiteVisitModal({
           </button>
         </div>
 
-        {/* Content */}
+        
         <div className="p-6 space-y-6">
-          {/* Grid for fields */}
+          
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Preferred Date */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-calendar mr-2 text-primary"></i>
@@ -549,7 +515,7 @@ export default function DealSiteVisitModal({
               <p className="mt-1 text-xs text-neutral-500">Select the preferred date</p>
             </div>
 
-            {/* Preferred Time */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-clock mr-2 text-info"></i>
@@ -587,7 +553,7 @@ export default function DealSiteVisitModal({
               </p>
             </div>
 
-            {/* Select Project */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-building mr-2 text-success"></i>
@@ -637,7 +603,7 @@ export default function DealSiteVisitModal({
               </p>
             </div>
 
-            {/* Number of Visitors */}
+            
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-users mr-2 text-warning"></i>
@@ -666,7 +632,7 @@ export default function DealSiteVisitModal({
             </div>
           </div>
 
-          {/* Stage Display (Read-only) */}
+          
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Stage
@@ -683,7 +649,7 @@ export default function DealSiteVisitModal({
           </div>
         </div>
 
-        {/* Footer */}
+        
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
           <button
             onClick={handleCancel}
@@ -720,4 +686,3 @@ export default function DealSiteVisitModal({
     </div>
   )
 }
-

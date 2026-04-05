@@ -1,8 +1,7 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import Swal from 'sweetalert2'
 import { createAutoTimelineEvent } from '../utils/timelineUtils'
-
 
 interface CallDescriptionModalProps {
   isOpen: boolean
@@ -28,7 +27,6 @@ export default function CallDescriptionModal({
   leadId,
   callDetails
 }: CallDescriptionModalProps) {
-
 
   const [description, setDescription] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -163,7 +161,7 @@ export default function CallDescriptionModal({
   return (
     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-[9999] p-4">
       <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        {/* Header */}
+        
         <div className="sticky top-0 bg-primary p-6 rounded-t-2xl shadow-md z-10">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
@@ -176,9 +174,9 @@ export default function CallDescriptionModal({
           </div>
         </div>
 
-        {/* Body */}
+        
         <div className="p-6 space-y-6">
-          {/* Call Details Info */}
+          
           {callDetails && (
             <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
               <div className="flex items-center gap-2 text-primary-dark mb-2">
@@ -194,7 +192,7 @@ export default function CallDescriptionModal({
             </div>
           )}
 
-          {/* Description Input */}
+          
           <div>
             <label className="block text-sm font-semibold text-neutral-800 mb-3 flex items-center gap-2">
               <i className="fas fa-file-alt text-primary"></i>
@@ -230,7 +228,7 @@ export default function CallDescriptionModal({
           </div>
         </div>
 
-        {/* Footer */}
+        
         <div className="sticky bottom-0 bg-neutral-50 px-6 py-4 rounded-b-2xl border-t border-neutral-200 flex justify-end gap-3">
           <button
             onClick={onClose}

@@ -77,7 +77,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
 
   return (
     <div className="space-y-4">
-      {/* Status Cards - Compact Grid for Side Panel */}
+      
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-background-secondary p-3 rounded-lg border border-neutral-200 shadow-sm">
           <div className="flex items-center">
@@ -128,7 +128,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
         </div>
       </div>
 
-      {/* Recent Activities - Compact List */}
+      
       <div className="bg-background-secondary rounded-lg border border-neutral-200 shadow-sm">
         <div className="p-3 border-b border-neutral-200">
           <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
@@ -176,7 +176,7 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
                 </div>
               ))}
 
-              {/* View All Link */}
+              
               <div className="text-center pt-2">
                 <button
                   onClick={() => navigate?.('/leads')}

@@ -38,7 +38,7 @@ export default function PlotHandlingModal({
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -49,9 +49,9 @@ export default function PlotHandlingModal({
         aria-hidden="true"
       />
 
-      {/* Dialog */}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full transform transition-all">
-        {/* Header */}
+        
         <div className="px-6 py-4 border-b border-neutral-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-warning-light rounded-full flex items-center justify-center">
@@ -68,14 +68,14 @@ export default function PlotHandlingModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <div className="px-6 py-4">
           <p className="text-sm text-neutral-700 mb-4">
             You're about to add blocks/sections to this project. How would you like to handle the existing plots?
           </p>
 
           <div className="space-y-3">
-            {/* Option A: Keep Unassigned */}
+            
             <button
               onClick={() => onSelectOption('keep')}
               className="w-full text-left p-4 border-2 border-neutral-200 rounded-lg hover:border-primary hover:bg-primary/5 transition-all duration-200 cursor-pointer group"
@@ -93,7 +93,7 @@ export default function PlotHandlingModal({
               </div>
             </button>
 
-            {/* Option B: Reassign to Blocks */}
+            
             <button
               onClick={() => onSelectOption('reassign')}
               className="w-full text-left p-4 border-2 border-neutral-200 rounded-lg hover:border-primary hover:bg-primary/5 transition-all duration-200 cursor-pointer group"
@@ -111,7 +111,7 @@ export default function PlotHandlingModal({
               </div>
             </button>
 
-            {/* Option C: Clear and Start Fresh */}
+            
             <button
               onClick={() => onSelectOption('clear')}
               className="w-full text-left p-4 border-2 border-error/30 rounded-lg hover:border-error hover:bg-error/5 transition-all duration-200 cursor-pointer group"
@@ -134,7 +134,7 @@ export default function PlotHandlingModal({
           </div>
         </div>
 
-        {/* Actions */}
+        
         <div className="px-6 py-4 bg-neutral-50 rounded-b-lg flex gap-3 justify-end">
           <button
             onClick={onCancel}

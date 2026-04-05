@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { Project, Plot } from '../../types/project'
 import Loader from '../../components/Loader'
@@ -60,7 +60,11 @@ export default function ManageInventory() {
                     .order('name')
 
                 if (projectsError) throw projectsError
-                setProjects(projectData || [])
+                const normalizedProjects: Project[] = (projectData || []).map((project) => ({
+                    ...project,
+                    is_hidden: project.is_hidden ?? undefined
+                }))
+                setProjects(normalizedProjects)
             } catch (err) {
                 console.error('Error loading manager projects:', err)
                 setError(err instanceof Error ? err.message : 'Failed to load projects')
@@ -350,3 +354,4 @@ export default function ManageInventory() {
         </div>
     )
 }
+

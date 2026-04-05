@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { API_BASE_URL } from '../../api';
 import Swal from 'sweetalert2';
 import { useProfile } from '../../hooks/useProfile';
@@ -130,8 +130,6 @@ export default function PlatformConfigModal({
     }
   }, [isOpen, platform, platformName, profile]);
 
-
-
   const handleEscape = useCallback((e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       onClose();
@@ -202,7 +200,7 @@ export default function PlatformConfigModal({
     }
 
     // Smart field mapping based on field names/labels
-    const fieldMapping: Record<string, string> = {};
+    const fieldMapping: Record<string, string> = {}
     allFields.forEach((field) => {
       const lowerName = (field.name || '').toLowerCase();
       const lowerLabel = (field.bestLabel || '').toLowerCase();
@@ -412,7 +410,7 @@ export default function PlatformConfigModal({
     setLoading(true);
 
     try {
-      const configData: Record<string, unknown> = {
+      const configData = {
         platform_name: platformNameValue.trim(),
         platform_url: platformUrl.trim(),
         rule_id: selectedRuleId || null,
@@ -435,8 +433,8 @@ export default function PlatformConfigModal({
           })
         })
           .then(res => res.json())
-          .then(data => {
-            console.log('Retroactive assignment triggered:', data);
+          .then(_data => {
+            // Response processed - retroactive assignment triggered
           })
           .catch(err => {
             console.error('Error triggering retroactive assignment:', err);
@@ -474,13 +472,22 @@ export default function PlatformConfigModal({
         // For new configs, encryption_key and profile_id are required
         // These should be provided separately or via a different flow
         // For now, we'll create with empty values and user can update later
+        const insertData = {
+          platform_name: configData.platform_name,
+          platform_url: configData.platform_url,
+          rule_id: configData.rule_id,
+          organization_id: configData.organization_id,
+          organization_token: configData.organization_token,
+          encryption_key: configData.encryption_key,
+          profile_id: configData.profile_id,
+          is_active: true,
+          created_at: new Date().toISOString(),
+          updated_at: configData.updated_at,
+        };
+
         const { error: insertError } = await supabase
           .from('housing_configs')
-          .insert({
-            ...configData,
-            is_active: true,
-            created_at: new Date().toISOString(),
-          });
+          .insert(insertData);
 
         if (insertError) throw insertError;
 
@@ -535,15 +542,15 @@ export default function PlatformConfigModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[1050] p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0"
         onClick={onClose}
         aria-hidden="true"
       />
-      {/* Modal Content */}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
+        
         <div className="bg-primary text-white p-6 rounded-t-lg">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
@@ -568,7 +575,7 @@ export default function PlatformConfigModal({
           </div>
         </div>
 
-        {/* Body */}
+        
         <form onSubmit={handleSubmit} className="p-6">
           {error && (
             <div className="mb-4 p-3 bg-error-light border border-error rounded text-error text-sm">
@@ -577,7 +584,7 @@ export default function PlatformConfigModal({
             </div>
           )}
 
-          {/* Platform Name */}
+          
           <div className="mb-4">
             <label htmlFor="platform-name" className="block text-sm font-medium text-neutral-700 mb-2">
               Platform Name <span className="text-error">*</span>
@@ -595,7 +602,7 @@ export default function PlatformConfigModal({
             />
           </div>
 
-          {/* Platform URL */}
+          
           <div className="mb-4">
             <div className="hidden">
               <label htmlFor="platform-url" className="block text-sm font-medium text-neutral-700 mb-2">
@@ -642,7 +649,7 @@ export default function PlatformConfigModal({
               </p>
             </div>
 
-            {/* Housing.com Specific Credentials */}
+            
             {platformName === 'Housing.com' && (
               <div className="bg-primary-50 p-4 rounded-lg mt-4 mb-2 border border-primary-100">
                 <h3 className="text-sm font-semibold text-primary-dark mb-4 border-b border-primary-200 pb-2">
@@ -650,7 +657,7 @@ export default function PlatformConfigModal({
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Profile ID */}
+                  
                   <div>
                     <label htmlFor="profile-id" className="block text-sm font-medium text-neutral-700 mb-2">
                       Profile ID <span className="text-error">*</span>
@@ -669,7 +676,7 @@ export default function PlatformConfigModal({
                     />
                   </div>
 
-                  {/* Encryption Key */}
+                  
                   <div>
                     <label htmlFor="encryption-key" className="block text-sm font-medium text-neutral-700 mb-2">
                       Encryption Key <span className="text-error">*</span>
@@ -696,7 +703,7 @@ export default function PlatformConfigModal({
               </div>
             )}
 
-            {/* Form Fields Results */}
+            
             {formFieldsError && (
               <div className="mt-3 p-3 bg-error-light border border-error rounded text-error text-sm">
                 <i className="fas fa-exclamation-triangle mr-2"></i>
@@ -708,7 +715,7 @@ export default function PlatformConfigModal({
               const payloads = generatePayload();
               return (
                 <div className="mt-3 space-y-4">
-                  {/* Integration Payloads */}
+                  
                   <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
                     <h3 className="text-sm font-semibold text-neutral-900 mb-3 flex items-center">
                       <i className="fas fa-code w-4 h-4 mr-2 text-neutral-600"></i>
@@ -718,7 +725,7 @@ export default function PlatformConfigModal({
                       Copy these payloads and send them to your developer to integrate into your platform form submission.
                     </p>
 
-                    {/* JSON Payload */}
+                    
                     <div className="mb-4">
                       <div className="flex items-center justify-between mb-2">
                         <label className="text-xs font-medium text-neutral-700">JSON Payload</label>
@@ -759,7 +766,7 @@ export default function PlatformConfigModal({
             })()}
           </div>
 
-          {/* Assignment Rule */}
+          
           <div className="mb-6">
             <label htmlFor="rule-select" className="block text-sm font-medium text-neutral-700 mb-2">
               Assignment Rule
@@ -787,7 +794,7 @@ export default function PlatformConfigModal({
             </p>
           </div>
 
-          {/* Duplicate Prevention Info - Only for Housing.com */}
+          
           {platformName === 'Housing.com' && (
             <div className="mb-6 p-4 bg-success/10 border border-success/20 rounded-lg">
               <div className="flex items-start">
@@ -824,7 +831,7 @@ export default function PlatformConfigModal({
             </div>
           )}
 
-          {/* Actions */}
+          
           <div className="flex space-x-3 pt-4 border-t border-neutral-200">
             <button
               type="button"

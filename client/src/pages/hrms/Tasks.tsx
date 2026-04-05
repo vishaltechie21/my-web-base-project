@@ -5,7 +5,7 @@ import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
 import { DocumentService } from '../../services/documentService'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
@@ -325,7 +325,7 @@ export default function Tasks() {
     const titleLengthError = validateInputLength(trimmedTitle, 'text', Math.min(100, MAX_GENERAL_TEXT_LENGTH))
     const descriptionLengthError = validateInputLength(trimmedDescription, 'text', Math.min(200, MAX_GENERAL_TEXT_LENGTH))
 
-    const nextErrors: { title?: string; description?: string } = {}
+    const nextErrors: { title?: string; description?: string } = {};
     if (titleLengthError) {
       nextErrors.title = titleLengthError
     }
@@ -423,7 +423,7 @@ export default function Tasks() {
       const attachments: { file_url: string; file_name: string; file_type: string }[] = []
       if (selectedFiles.length > 0) {
         setUploadStatus('Uploading attachments...')
-        const docService = new DocumentService(profile)
+        const docService = new DocumentService(profile!)
 
         for (const file of selectedFiles) {
           try {
@@ -453,7 +453,7 @@ export default function Tasks() {
         }
       }
 
-      const taskService = new HrmsTaskService(profile)
+      const taskService = new HrmsTaskService(profile!)
       await taskService.createTask({
         ...createForm,
         title: trimmedTitle,
@@ -529,7 +529,7 @@ export default function Tasks() {
     }
 
     try {
-      const taskService = new HrmsTaskService(profile)
+      const taskService = new HrmsTaskService(profile!)
       await taskService.updateTask(taskId, { status: newStatus, status_update_note: statusUpdateNote || undefined })
 
       // Reload tasks
@@ -569,7 +569,7 @@ export default function Tasks() {
     if (!result.isConfirmed) return
 
     try {
-      const taskService = new HrmsTaskService(profile)
+      const taskService = new HrmsTaskService(profile!)
       await taskService.deleteTask(taskId)
 
       await Swal.fire({
@@ -708,62 +708,58 @@ export default function Tasks() {
       )}
 
       {/* Main Content */}
-       <div className="flex-1">
+      <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
-          {/* Header */}
+          
           <div className="mb-6">
-            <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-tasks text-white text-xl"></i>
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <div className="flex items-center mb-2">
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                    <i className="fas fa-tasks text-white text-xl"></i>
+                  </div>
+                  <h1 className="text-4xl font-bold text-neutral-800">Tasks Management</h1>
                 </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tasks Management</h1>
-                  <p className="text-neutral-600 text-lg">Manage employee tasks and track performance</p>
-                </div>
+                <p className="text-neutral-600 text-lg">Manage employee tasks and track performance</p>
               </div>
 
-              {/* Action buttons */}
+              
               <div className="flex items-center gap-3">
-                <NavbarActionsPortal>
-                  <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
-                    <div className="relative min-w-0 w-full max-w-[min(100%,16rem)] sm:max-w-[18rem] md:max-w-[20rem]">
-                      <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                      <input
-                        type="text"
-                        placeholder="Search tasks..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full min-w-0 pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
-                      />
-                    </div>
-                  </div>
+                
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search tasks..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                  />
+                </div>
 
-                  <div className="shrink-0">
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (activeFilterCount > 0) {
-                        setShowFilters(true)
-                      } else {
-                        setShowFilters(!showFilters)
-                      }
-                    }}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                  >
-                    <i className="fas fa-filter mr-2 text-primary"></i>
-                    {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                    {activeFilterCount > 0 && (
-                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                        {activeFilterCount}
-                      </span>
-                    )}
-                  </button>
-                  </div>
-                </NavbarActionsPortal>
+                
+                <button
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (activeFilterCount > 0) {
+                      setShowFilters(true)
+                    } else {
+                      setShowFilters(!showFilters)
+                    }
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                >
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                  {activeFilterCount > 0 && (
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
 
-                {/* Create Task Button - Only for admin/organization/hr */}
+                
                 {canCreateTask && (
                   <button
                     onClick={() => setShowCreateModal(true)}
@@ -777,7 +773,7 @@ export default function Tasks() {
             </div>
           </div>
 
-          {/* Active Filters Indicator */}
+          
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -787,7 +783,7 @@ export default function Tasks() {
             />
           )}
 
-          {/* Tabs */}
+          
           <div className="mb-4">
             <div className="border-b border-neutral-200">
               <nav className="-mb-px flex space-x-8" aria-label="Tabs">
@@ -821,18 +817,17 @@ export default function Tasks() {
             </div>
           </div>
 
-          {/* Tasks Table */}
-          <SectionCard
-            title="Tasks"
-            icon="fas fa-list-check"
-            action={filteredTasks.length > 0 ? (
-              <div className="text-sm text-neutral-600">
-                {filteredTasks.length} task{filteredTasks.length !== 1 ? 's' : ''}
-              </div>
-            ) : undefined}
-            contentClassName="p-0"
-          >
-            <div className="overflow-x-auto px-4 pb-4 sm:px-6 sm:pb-6">
+          
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-neutral-900">Tasks</h2>
+              {filteredTasks.length > 0 && (
+                <div className="text-sm text-neutral-600">
+                  {filteredTasks.length} task{filteredTasks.length !== 1 ? 's' : ''}
+                </div>
+              )}
+            </div>
+            <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-neutral-200">
@@ -996,7 +991,7 @@ export default function Tasks() {
         </div>
       </div>
 
-      {/* Create Task Modal */}
+      
       {showCreateModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
@@ -1138,7 +1133,7 @@ export default function Tasks() {
                 </p>
               </div>
 
-              {/* Attachments */}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Attachments
@@ -1165,7 +1160,7 @@ export default function Tasks() {
                   </div>
                 </div>
 
-                {/* Selected Files List */}
+                
                 {selectedFiles.length > 0 && (
                   <div className="mt-4 space-y-2">
                     {selectedFiles.map((file, index) => (
@@ -1193,7 +1188,7 @@ export default function Tasks() {
                   </div>
                 )}
 
-                {/* Upload Status */}
+                
                 {uploadStatus && (
                   <div className="mt-2 text-sm text-primary flex items-center">
                     <i className="fas fa-spinner fa-spin mr-2"></i>
@@ -1234,7 +1229,7 @@ export default function Tasks() {
         </div>
       )}
 
-      {/* Task Detail Modal */}
+      
       {showTaskModal && selectedTask && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
@@ -1257,16 +1252,16 @@ export default function Tasks() {
             >
               <i className="fas fa-times text-lg"></i>
             </button>
-            <div className="flex items-start gap-3 mb-4 pr-8">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg">
-                <i className="fas fa-tasks text-white text-xl"></i>
-              </div>
-              <div className="flex-1 min-w-0">
-                <h2 className="text-2xl font-bold text-neutral-900 break-words">
+            <div className="mb-4 pr-8">
+              <div className="flex items-center mb-2">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                  <i className="fas fa-tasks text-white text-xl"></i>
+                </div>
+                <h2 className="text-2xl font-bold text-neutral-900 break-words flex-1 min-w-0">
                   {selectedTask.title}
                 </h2>
-                <p className="text-neutral-600 text-sm mt-1">Task details overview</p>
               </div>
+              <p className="text-neutral-600 text-sm">Task details overview</p>
             </div>
             <div className="space-y-4">
               <div>
@@ -1434,4 +1429,5 @@ export default function Tasks() {
     </div>
   )
 }
+
 

@@ -182,7 +182,7 @@ export default function GoogleAdsCampaigns() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar */}
+      
       {showZohoFilters && profile && (
         <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -202,70 +202,65 @@ export default function GoogleAdsCampaigns() {
         </div>
       )}
 
-      {/* Main Content */}
+      
       <div className="flex-1 min-w-0">
         <div className="mx-auto w-full max-w-7xl">
           {/* Header */}
-          <div className="flex items-start justify-between mb-8">
-            <div className="flex items-start">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-bullhorn text-white text-xl"></i>
+          <div className="flex flex-col mb-8">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className="fas fa-bullhorn text-white text-xl"></i>
+                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">Campaigns</h1>
               </div>
-              <div className="flex-1">
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Campaigns</h1>
-                <p className="text-neutral-600 text-lg">Manage your Google Ads campaigns</p>
-              </div>
-            </div>
 
-            <div className="flex items-center gap-3">
-              <GoogleAdsSyncIndicator
-                lastSyncedAt={lastSynced}
-                onSync={handleSync}
-                syncing={syncing}
-              />
-              {activeZohoFiltersCount > 0 && (
+              <div className="flex items-center gap-3">
+                <GoogleAdsSyncIndicator
+                  lastSyncedAt={lastSynced}
+                  onSync={handleSync}
+                  syncing={syncing}
+                />
+                {activeZohoFiltersCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleClearZohoFilters}
+                    className="text-sm text-neutral-600 hover:text-neutral-900 mr-2"
+                  >
+                    Clear filters
+                  </button>
+                )}
+
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search campaigns..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 text-sm"
+                  />
+                </div>
+
                 <button
                   type="button"
-                  onClick={handleClearZohoFilters}
-                  className="text-sm text-neutral-600 hover:text-neutral-900 mr-2"
+                  onClick={() => setShowZohoFilters(!showZohoFilters)}
+                  className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
                 >
-                  Clear filters
+                  <i className="fas fa-filter mr-2 text-neutral-700"></i>
+                  <span className="text-sm font-medium text-neutral-900">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
+                  {activeZohoFiltersCount > 0 && (
+                    <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                      {activeZohoFiltersCount}
+                    </span>
+                  )}
                 </button>
-              )}
-
-              <div className="relative">
-                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                <input
-                  type="text"
-                  placeholder="Search campaigns..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 text-sm"
-                />
               </div>
-
-              <button
-                type="button"
-                onClick={() => setShowZohoFilters(!showZohoFilters)}
-                className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
-              >
-                <i className="fas fa-filter mr-2 text-neutral-700"></i>
-                <span className="text-sm font-medium text-neutral-900">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
-                {activeZohoFiltersCount > 0 && (
-                  <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                    {activeZohoFiltersCount}
-                  </span>
-                )}
-              </button>
-
-
             </div>
+            <p className="text-neutral-600 text-lg">Manage your Google Ads campaigns</p>
           </div>
 
-
-
-
-          {/* Campaigns Table */}
+          
           <div className="bg-background-secondary rounded-lg shadow-lg border">
             {loading ? (
               <div className="flex items-center justify-center py-12">
@@ -365,7 +360,7 @@ export default function GoogleAdsCampaigns() {
             )}
           </div>
 
-          {/* Summary */}
+          
           {filteredCampaigns.length > 0 && (
             <div className="mt-4 text-sm text-neutral-600">
               Showing {filteredCampaigns.length} of {campaigns.length} campaigns

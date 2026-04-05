@@ -3,9 +3,9 @@ import { useProfile } from '../../hooks/useProfile'
 import EmployeeTimelineService from '../../services/employeeTimelineService'
 import EmployeeTimelineEvent from './EmployeeTimelineEvent'
 import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { EmployeeService } from '../../services/employeeService'
-import type { Database } from '../../../../supabase/types/database.types'
+import type { Database, Json } from '../../../supabase/types/database.types'
 
 type EmployeeTimelineEventRow = Database['public']['Tables']['employee_timeline_events']['Row']
 
@@ -87,7 +87,11 @@ export default function EmployeeTimelineView({
 
       const service = new EmployeeTimelineService(profile)
       const timelineEvents = await service.getEmployeeTimelineEvents(employeeId)
-      setEvents(timelineEvents)
+      setEvents(timelineEvents.map(event => ({
+        ...event,
+        metadata: event.metadata as Json,
+        updated_at: event.created_at ?? null
+      }) as unknown as EmployeeTimelineEventRow))
     } catch (err) {
       console.error('Error loading timeline events:', err)
       setError(err instanceof Error ? err.message : 'Failed to load timeline events')
@@ -172,7 +176,7 @@ export default function EmployeeTimelineView({
 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-      {/* Timeline Header */}
+      
       <div className="p-6 border-b border-gray-200">
         <div className="mb-4 flex min-w-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -190,7 +194,7 @@ export default function EmployeeTimelineView({
         </div>
       </div>
 
-      {/* Timeline Content */}
+      
       <div className="p-6 overflow-hidden">
         {events.length === 0 ? (
           <div className="text-center py-12">
@@ -221,3 +225,4 @@ export default function EmployeeTimelineView({
     </div>
   )
 }
+

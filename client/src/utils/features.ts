@@ -1,5 +1,6 @@
-import { supabase } from '../../../supabase/lib/supabase'
+
 import type { CrmUserProfile, CRMFeature } from '../types/user'
+import { SessionContextApi } from '../services/sessionContextService'
 
 // Features we explicitly hide from administrators (superadmins)
 const ADMIN_BLOCKED_FEATURES: CRMFeature[] = ['tasks', 'calling']
@@ -51,19 +52,9 @@ async function getOrganizationFeatures(organizationId: string | null): Promise<C
   }
 
   try {
-    const { data, error } = await supabase
-      .from('users')
-      .select('features')
-      .eq('id', organizationId)
-      .eq('role', 'organization')
-      .single()
-
-    if (error || !data) {
-      console.warn('Could not fetch organization features:', error)
-      return []
-    }
-
-    const features = (data.features as CRMFeature[]) || []
+    const raw = await SessionContextApi.getOrganizationFeatures(organizationId)
+    const asStrings = (Array.isArray(raw) ? raw : []).map((f) => String(f))
+    const features = validateFeatures(asStrings) as CRMFeature[]
 
     // Update cache
     organizationFeaturesCache.set(organizationId, {

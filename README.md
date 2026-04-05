@@ -88,6 +88,7 @@ Every endpoint follows this same clean pattern. See [DEVELOPMENT.md](./documenta
 ## 🎯 System Overview
 
 Maxpine CRM is designed to manage leads through a multi-level hierarchical system where:
+
 - **Administrator** (You - CRM Owner) has full system control
 - **Organization** (Company Owners) manage their organizations
 - **Manager** (Department/Team Managers) handle specific teams
@@ -114,6 +115,7 @@ Administrator (CRM Owner)
 ### Role Definitions
 
 #### 🔑 Administrator (CRM Owner)
+
 - **Full system access** and control
 - Create and manage Organizations
 - Set dynamic permissions for all roles
@@ -121,6 +123,7 @@ Administrator (CRM Owner)
 - System configuration and maintenance
 
 #### 🏢 Organization (Company Owner)
+
 - **Company-level management**
 - Get lead From the multiple sources Like Google Ads, Meta and etc.
 - Create and manage Managers (with Administrator approval)
@@ -129,6 +132,7 @@ Administrator (CRM Owner)
 - User management within their organization
 
 #### 👨‍💼 Manager (Team Manager)
+
 - **Team-level management**
 - View leads assigned by Organization
 - Create and manage Agents (with Administrator approval)
@@ -137,6 +141,7 @@ Administrator (CRM Owner)
 - Lead qualification and prioritization
 
 #### 👤 Agent (Sales Representative)
+
 - **Lead execution**
 - View assigned leads
 - Update lead status and information
@@ -157,12 +162,14 @@ Administrator (CRM Owner)
 ```
 
 ### Lead States
+
 - **New** → **Qualified** → **Contacted** → **Negotiation** → **Won/Lost**
 - Each state can have custom sub-states based on business requirements
 
 ## 🛠 Technical Stack
 
 ### Frontend
+
 - **React.js 18+** - UI Framework
 - **TypeScript** - Type Safety
 - **Vite** - Build Tool & Development Server
@@ -171,6 +178,7 @@ Administrator (CRM Owner)
 - **TenStack Query** - Client State Management
 
 ### Backend & Database
+
 - **Supabase** - Backend-as-a-Service
   - PostgreSQL Database
   - Real-time subscriptions
@@ -179,6 +187,7 @@ Administrator (CRM Owner)
   - Storage for file uploads
 
 ### Development Tools
+
 - **ESLint** - Code Linting
 - **Prettier** - Code Formatting
 - **TypeScript** - Static Type Checking
@@ -186,6 +195,7 @@ Administrator (CRM Owner)
 ## 🔌 API Architecture
 
 ### Authentication
+
 - JWT tokens via Supabase Auth
 - Role-based access control
 - Session management
@@ -193,6 +203,7 @@ Administrator (CRM Owner)
 ## ✨ Features
 
 ### Core Features
+
 - 🔐 **Multi-level Authentication** with role-based access
 - 👥 **Hierarchical User Management** with approval workflows
 - 📊 **Dynamic Permission System** for granular access control
@@ -205,23 +216,28 @@ Administrator (CRM Owner)
 ## 🚀 Setup & Installation
 
 ### Prerequisites
-- Node.js 18+ 
+
+- Node.js 18+
 - npm or yarn
 - Supabase account
 
 ### 1. Clone Repository
+
 ```bash
 git clone <repository-url>
 cd MaxPine_CRM
 ```
 
 ### 2. Install Dependencies
+
 ```bash
 npm install
 ```
 
 ### 3. Environment Setup
+
 Create `.env.local` file:
+
 ```env
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
@@ -229,6 +245,7 @@ VITE_APP_URL=http://localhost:5173
 ```
 
 ### 4. Database Setup
+
 1. Create a new Supabase project
 2. Run the database migration scripts
 3. Set up Row Level Security policies
@@ -241,11 +258,13 @@ Maxpine CRM supports separate environments for development and production. This 
 ### Quick Start
 
 1. **Copy environment template:**
+
    ```bash
    cp .env.example .env
    ```
 
 2. **For Development:**
+
    ```bash
    cp .env.development .env
    # Edit .env with your development Supabase credentials
@@ -325,6 +344,7 @@ VITE_FIREBASE_APP_ID=your_firebase_app_id
 ### Environment-Specific Commands
 
 **Development:**
+
 ```bash
 npm run dev              # Start development server
 npm run build:dev        # Build for development
@@ -333,6 +353,7 @@ npm run gen:types:dev    # Generate types for dev project
 ```
 
 **Production:**
+
 ```bash
 npm run build:prod       # Build for production
 npm run db:push:prod     # Push migrations to prod database
@@ -355,6 +376,7 @@ Use the provided deployment scripts:
 For detailed environment setup instructions, see [Environment Setup Guide](documentation/environment-setup.md).
 
 ### 5. Start Development Server
+
 ```bash
 npm run dev
 ```
@@ -363,13 +385,15 @@ npm run dev
 
 Use the provided script to create the first Administrator user (requires Supabase Service Role):
 
-1) Ensure environment variables are available (from `.env` or shell env):
+1. Ensure environment variables are available (from `.env` or shell env):
+
 - `SUPABASE_URL` (or `VITE_SUPABASE_URL`)
 - `SUPABASE_SERVICE_ROLE` (or `VITE_SUPABASE_SERVICE_ROLE`)
 
-2) Run the script with your desired credentials:
+2. Run the script with your desired credentials:
 
 PowerShell (Windows):
+
 ```powershell
 npm run create:admin -- --email="admin@yourco.test" --password="StrongPass#2025" --name="Administrator"
 ```
@@ -377,21 +401,25 @@ npm run create:admin -- --email="admin@yourco.test" --password="StrongPass#2025"
 ### 7. Database and Functions (CLI)
 
 - Push DB migrations:
+
 ```bash
 npm run db:push
 ```
 
 - Generate TypeScript types from your linked project (writes to `supabase/types/database.types.ts`):
+
 ```bash
 npm run gen:types
 ```
 
 macOS/Linux:
+
 ```bash
 npm run create:admin -- --email="admin@yourco.test" --password="StrongPass#2025" --name="Administrator"
 ```
 
 Notes:
+
 - The script creates a Supabase Auth user (email confirmed) and upserts a profile into `public.users` with role `administrator`.
 - It reads `VITE_SUPABASE_URL`/`VITE_SUPABASE_SERVICE_ROLE` from the environment; `.env` is supported via dotenv.
 
@@ -409,18 +437,21 @@ npm run create:admin -- --email="test.admin@maxpine.test" --password="TestAdmin#
 ```
 
 Notes:
+
 - The script is idempotent: if the auth user exists, it upserts the profile in `public.users` with role `administrator`.
 - It uses the service role key server-side only; do not expose it in client code.
 
 ## 🔧 Development Workflow
 
 ### Code Standards
+
 - Use TypeScript for all components and functions
 - Follow React best practices and hooks
 - Implement proper error handling
 - Use semantic commit messages
 
 ### Git Workflow
+
 ```bash
 # Feature development
 git checkout -b feature/lead-assignment
@@ -433,6 +464,7 @@ git push origin feature/lead-assignment
 The project includes a dedicated custom backend server for external API integrations, webhooks, and custom business logic located in the `Server/` directory. The React client lives in `client/`.
 
 ### Custom Backend Features
+
 - **🔌 External API Integrations** - Google Ads, Meta Ads, LinkedIn Ads, X Ads, Calendly, Zapier
 - **📊 Data Processing & Analytics** - Lead scoring, performance analytics, report generation
 - **🔄 Automation & Workflows** - Lead assignment automation, email sequences, task automation
@@ -445,6 +477,7 @@ The project includes a dedicated custom backend server for external API integrat
 - **Error Handling** - Comprehensive error management and logging
 
 ### Quick Start (Custom Backend)
+
 ```bash
 cd Server
 npm install
@@ -452,6 +485,7 @@ npm run dev
 ```
 
 ### Deployment
+
 - **Render** (Recommended for custom backend server)
 
 See `Server/README.md` for detailed instructions.
@@ -461,10 +495,12 @@ See `Server/README.md` for detailed instructions.
 ### Docker Deployment (Recommended)
 
 #### Prerequisites
+
 - Docker and Docker Compose installed
 - Environment variables configured
 
 #### Quick Start with Docker
+
 ```bash
 # Copy environment variables
 cp .env.example .env
@@ -478,11 +514,14 @@ docker-compose up -d --build
 ```
 
 #### Services Included
+
 - **Web App**: `http://localhost:5173` (React CRM)
 - **Custom Backend**: `http://localhost:3002` (External API integrations & webhooks)
 
 #### Environment Variables
+
 Create `.env` file with:
+
 ```env
 # Main App
 VITE_SUPABASE_URL=your_supabase_url
@@ -495,11 +534,13 @@ SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
 ```
 
 ### Production Build
+
 ```bash
 npm run build
 ```
 
 ### Deployment Options
+
 1. **Docker Compose** (Recommended - includes custom backend)
 2. **Vercel** (React app only)
 3. **Render** (Custom backend)
@@ -512,6 +553,7 @@ npm run build
 This guide covers deploying Maxpine CRM to AWS EC2 with your own domain and SSL certificate.
 
 #### Prerequisites
+
 - AWS EC2 instance (Ubuntu/Amazon Linux)
 - Domain name (e.g., rushclickmedia.com)
 - Domain registrar access (Namecheap, GoDaddy, etc.)
@@ -522,11 +564,13 @@ This guide covers deploying Maxpine CRM to AWS EC2 with your own domain and SSL 
 **In your domain registrar (Namecheap, GoDaddy, etc.):**
 
 1. **Get your EC2 public IP:**
+
    ```bash
    curl -s http://checkip.amazonaws.com
    ```
 
 2. **Add DNS A records:**
+
    ```
    Type: A Record
    Host: @
@@ -550,6 +594,7 @@ This guide covers deploying Maxpine CRM to AWS EC2 with your own domain and SSL 
 #### Step 2: AWS Security Group Configuration
 
 **Ensure your EC2 Security Group allows:**
+
 - **Port 22** (SSH) - for server access
 - **Port 80** (HTTP) - for Let's Encrypt verification
 - **Port 443** (HTTPS) - for secure traffic
@@ -557,18 +602,19 @@ This guide covers deploying Maxpine CRM to AWS EC2 with your own domain and SSL 
 #### Step 3: Environment Configuration
 
 **Create `.env` file on your EC2 instance:**
+
 ```env
-# =============================================================================
+#
 # APPLICATION CONFIGURATION
-# =============================================================================
+#
 
 # Application URLs
 VITE_APP_URL=https://rushclick-crm-zzn8.onrender.com
 CORS_ORIGIN=https://rushclick-crm-zzn8.onrender.com
 
-# =============================================================================
+#
 # SUPABASE CONFIGURATION (REQUIRED)
-# =============================================================================
+#
 
 # Supabase Project URLs
 VITE_SUPABASE_URL=https://your-project-ref.supabase.co
@@ -577,9 +623,9 @@ VITE_SUPABASE_URL=https://your-project-ref.supabase.co
 VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
 VITE_SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key_here
 
-# =============================================================================
+#
 # GOOGLE ADS API CONFIGURATION
-# =============================================================================
+#
 
 # Google Ads API
 VITE_GOOGLE_ADS_CLIENT_ID=your_google_ads_client_id
@@ -591,9 +637,9 @@ VITE_GOOGLE_ADS_CLIENT_ID=your_google_ads_client_id
 VITE_GOOGLE_ADS_CLIENT_SECRET=your_google_ads_client_secret
 VITE_GOOGLE_ADS_DEVELOPER_TOKEN=your_google_ads_developer_token
 
-# =============================================================================
+#
 # META ADS API CONFIGURATION
-# =============================================================================
+#
 
 VITE_META_ADS_CLIENT_ID=your_meta_ads_client_id
 VITE_META_ADS_CLIENT_SECRET=your_meta_ads_client_secret
@@ -602,9 +648,9 @@ VITE_META_ADS_CLIENT_SECRET=your_meta_ads_client_secret
 VITE_META_ADS_CLIENT_ID=your_meta_ads_client_id
 VITE_META_ADS_CLIENT_SECRET=your_meta_ads_client_secret
 
-# =============================================================================
+#
 # LINKEDIN ADS API CONFIGURATION
-# =============================================================================
+#
 
 VITE_LINKEDIN_ADS_CLIENT_ID=your_linkedin_ads_client_id
 VITE_LINKEDIN_ADS_CLIENT_SECRET=your_linkedin_ads_client_secret
@@ -613,9 +659,9 @@ VITE_LINKEDIN_ADS_CLIENT_SECRET=your_linkedin_ads_client_secret
 VITE_LINKEDIN_ADS_CLIENT_ID=your_linkedin_ads_client_id
 VITE_LINKEDIN_ADS_CLIENT_SECRET=your_linkedin_ads_client_secret
 
-# =============================================================================
+#
 # X (TWITTER) ADS API CONFIGURATION
-# =============================================================================
+#
 
 VITE_X_ADS_CLIENT_ID=your_x_ads_client_id
 VITE_X_ADS_CLIENT_SECRET=your_x_ads_client_secret
@@ -624,9 +670,9 @@ VITE_X_ADS_CLIENT_SECRET=your_x_ads_client_secret
 VITE_X_ADS_CLIENT_ID=your_x_ads_client_id
 VITE_X_ADS_CLIENT_SECRET=your_x_ads_client_secret
 
-# =============================================================================
+#
 # FIREBASE CONFIGURATION
-# =============================================================================
+#
 
 VITE_FIREBASE_API_KEY=your_firebase_api_key
 VITE_FIREBASE_AUTH_DOMAIN=your_firebase_auth_domain
@@ -635,9 +681,9 @@ VITE_FIREBASE_STORAGE_BUCKET=your_firebase_storage_bucket
 VITE_FIREBASE_MESSAGING_SENDER_ID=your_firebase_messaging_sender_id
 VITE_FIREBASE_APP_ID=your_firebase_app_id
 
-# =============================================================================
+#
 # BACKEND SERVER CONFIGURATION
-# =============================================================================
+#
 
 # Server port (default: 3001)
 PORT=3001
@@ -649,6 +695,7 @@ NODE_ENV=production
 #### Step 4: Deploy Application
 
 **On your EC2 instance:**
+
 ```bash
 # Clone repository
 git clone https://github.com/yourusername/MaxPine_CRM.git
@@ -668,17 +715,20 @@ docker compose ps
 #### Step 5: SSL Certificate Setup (FREE with Let's Encrypt)
 
 **Install Certbot:**
+
 ```bash
 sudo apt update
 sudo apt install certbot python3-certbot-nginx
 ```
 
 **Get SSL certificate (ONE COMMAND!):**
+
 ```bash
 sudo certbot --nginx -d rushclickmedia.com -d www.rushclickmedia.com -d api.rushclickmedia.com
 ```
 
 **What Certbot does automatically:**
+
 - ✅ Generates free SSL certificates
 - ✅ Configures nginx for HTTPS
 - ✅ Sets up automatic renewal
@@ -687,10 +737,12 @@ sudo certbot --nginx -d rushclickmedia.com -d www.rushclickmedia.com -d api.rush
 #### Step 6: Verify Deployment
 
 **Your application will be live at:**
+
 - **App & API**: `https://rushclick-crm-zzn8.onrender.com`
 - **Webhooks**: `https://rushclick-crm-zzn8.onrender.com/webhook/`
 
 **Test endpoints:**
+
 ```bash
 # Test frontend/API
 curl -I https://rushclick-crm-zzn8.onrender.com
@@ -702,6 +754,7 @@ openssl s_client -connect rushclick-crm-zzn8.onrender.com:443 -servername rushcl
 #### Step 7: Maintenance Commands
 
 **Update application:**
+
 ```bash
 git pull origin main
 docker compose down
@@ -709,16 +762,19 @@ docker compose up --build -d
 ```
 
 **Check SSL certificate status:**
+
 ```bash
 sudo certbot certificates
 ```
 
 **Renew SSL certificate manually:**
+
 ```bash
 sudo certbot renew
 ```
 
 **View application logs:**
+
 ```bash
 docker compose logs -f web
 docker compose logs -f webhook
@@ -733,6 +789,7 @@ Internet → rushclickmedia.com (Frontend)
 ```
 
 **Services:**
+
 - **Nginx**: Reverse proxy and static file serving
 - **Web Container**: React frontend (port 80/443)
 - **Webhook Container**: Node.js backend API (port 3001)
@@ -751,19 +808,21 @@ Internet → rushclickmedia.com (Frontend)
    - Verify domain ownership
 
 3. **Port conflicts:**
+
    ```bash
    # Check what's using port 3001
    sudo lsof -i :3001
-   
+
    # Stop conflicting services
    sudo docker compose down
    ```
 
 4. **Disk space issues:**
+
    ```bash
    # Check disk usage
    df -h
-   
+
    # Clean Docker cache
    sudo docker system prune -a --volumes -f
    ```
@@ -785,7 +844,6 @@ Internet → rushclickmedia.com (Frontend)
 - **Total**: ~$10-25/month
 
 **Ready for production!** 🚀
-
 
 **Ready to start building?** 🚀
 

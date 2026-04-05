@@ -2,7 +2,7 @@ import { createEmployeeTimelineEvent, type EmployeeTimelineEventType } from './e
 import type { CrmUserProfile } from '../types/user'
 import type { AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../types/hrms'
 import { formatDate } from './dateFormat'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 
 interface SyncTimelineData {
   employee: CrmUserProfile
@@ -123,7 +123,7 @@ export async function syncEmployeeTimelineToDatabase(
           event_date: request.created_at || request.start_date,
           metadata: {
             leave_request_id: request.id,
-            leave_type: request.leave_type?.name,
+            leave_type: request.leave_type?.name ?? null,
             start_date: request.start_date,
             end_date: request.end_date,
             status: request.status,
@@ -144,7 +144,7 @@ export async function syncEmployeeTimelineToDatabase(
           event_date: kpi.created_at || new Date().toISOString(),
           metadata: {
             kpi_id: kpi.id,
-            kpi_name: kpi.kpi_template?.name,
+            kpi_name: kpi.kpi_template?.name ?? null,
             period: kpi.period,
             target_value: kpi.target_value,
             actual_value: kpi.actual_value,
@@ -199,4 +199,5 @@ export async function syncEmployeeTimelineToDatabase(
     // Don't throw - sync failures shouldn't break the UI
   }
 }
+
 

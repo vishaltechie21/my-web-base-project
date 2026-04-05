@@ -28,4 +28,3 @@ export const getBackNavigationUrl = (
   return '/projects'
 }
 
-

@@ -35,7 +35,6 @@ export class FacebookLeadsService {
 
     // If no forms exist, try to fetch them from Meta API
     if (this.forms.length === 0 && this.currentConfig) {
-      console.log('⚠️  No forms found in database. Attempting to fetch from Meta API...');
       try {
         const { MetaFormsService } = await import('./metaFormsService.js');
         const result = await MetaFormsService.fetchAndSaveActiveFormsFromMeta(
@@ -47,22 +46,18 @@ export class FacebookLeadsService {
         );
 
         if (result.saved > 0 || result.updated > 0) {
-          console.log(`✅ Fetched ${result.fetched} forms: ${result.saved} new, ${result.updated} updated`);
           // Reload forms from database after saving
           await this.loadForms();
         } else if (result.fetched > 0) {
-          console.log(`✅ Fetched ${result.fetched} forms (already existed in database)`);
           // Reload forms from database
           await this.loadForms();
         } else {
-          console.log('⚠️  No active forms found on Meta API');
         }
       } catch (error) {
         console.error('❌ Error fetching forms from Meta API:', error);
       }
     }
 
-    console.log(`✅ Meta service initialized with ${this.forms.length} active forms`);
   }
 
   // Load Meta configuration from database
@@ -139,7 +134,6 @@ export class FacebookLeadsService {
     const maskedToken = token.length > 20
       ? `${token.substring(0, 10)}...${token.substring(token.length - 5)}`
       : 'Token too short';
-    console.log(`🔑 Using page access token: ${maskedToken}`);
 
     return token.trim();
   }
@@ -171,15 +165,8 @@ export class FacebookLeadsService {
     this.countdown = 5; // 5 seconds instead of 3 minutes for instant leads
     this.isRunning = true;
 
-    console.log('\n' + '='.repeat(80));
-    console.log('🚀 STARTING LEADS FETCHING PROCESS');
-    console.log('='.repeat(80));
-    console.log('⏰ Countdown: 5 seconds (instant leads)');
-    console.log('📋 Forms to fetch:');
     this.forms.forEach((form, index) => {
-      console.log(`   ${index + 1}. ${form.name} (ID: ${form.id})`);
     });
-    console.log('='.repeat(80));
 
     // Emit countdown started event
     this.emitUpdate('countdown-started', {
@@ -209,7 +196,6 @@ export class FacebookLeadsService {
           clearInterval(this.timerInterval);
           this.timerInterval = null;
         }
-        console.log('\n\n🎯 TIME UP! Starting to fetch leads...\n');
 
         // Emit countdown finished event
         this.emitUpdate('countdown-finished', {
@@ -231,7 +217,6 @@ export class FacebookLeadsService {
       this.timerInterval = null;
     }
     this.isRunning = false;
-    console.log('\n🛑 Countdown stopped');
 
     // Emit countdown stopped event
     this.emitUpdate('countdown-stopped', {
@@ -239,7 +224,6 @@ export class FacebookLeadsService {
       status: this.getStatus()
     });
   }
-
 
   // Get form details from in-memory forms and config
   private async getFormDetails(formId: string): Promise<{ platform: string; form_name: string } | null> {
@@ -314,11 +298,6 @@ export class FacebookLeadsService {
         organization_id: this.organizationId
       };
 
-      console.log(`🔍 Checking for duplicate leads...`);
-      console.log(`   Email: ${duplicateCheckData.email || 'N/A'}`);
-      console.log(`   Phone: ${duplicateCheckData.phone || 'N/A'}`);
-      console.log(`   Organization: ${this.organizationId}`);
-
       // Check for duplicates with 'reject' policy (prevent duplicates)
       const duplicateCheck = await DuplicateLeadService.shouldCreateLead(
         duplicateCheckData,
@@ -326,17 +305,11 @@ export class FacebookLeadsService {
       );
 
       if (!duplicateCheck.shouldCreate) {
-        console.log(`🚫 DUPLICATE LEAD REJECTED: ${duplicateCheck.reason}`);
-        console.log(`   Existing Lead: ${duplicateCheck.duplicateResult?.existingLead?.full_name || 'Unknown'}`);
-        console.log(`   Created: ${duplicateCheck.duplicateResult?.existingLead?.created_at || 'Unknown'}`);
-        console.log(`   Source: ${duplicateCheck.duplicateResult?.existingLead?.lead_source || 'Unknown'}`);
 
         // Return true to indicate successful processing (even though we rejected it)
         // This prevents the system from treating it as an error
         return true;
       }
-
-      console.log(`✅ No duplicates found - proceeding with lead creation`);
 
       // Generate a unique lead ID
       const leadId = `meta_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
@@ -365,51 +338,26 @@ export class FacebookLeadsService {
         try {
           // Convert form_id to string explicitly to ensure type matching
           const formIdString = String(formId);
-          console.log('🔍 Checking assignment rule for lead (saveLeadToDatabase):', {
-            formId: formIdString,
-            formIdType: typeof formIdString,
-            organizationId: this.organizationId,
-            leadId: leadId
-          });
 
           const { MetaFormsService } = await import('./metaFormsService.js');
           const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(this.organizationId, formIdString);
-          console.log('📋 Assignment rule lookup result:', {
-            formId: formIdString,
-            organizationId: this.organizationId,
-            ruleId,
-            hasRule: !!ruleId
-          });
 
           if (ruleId) {
-            console.log('🔄 Attempting to assign lead to rule:', ruleId);
             const { AssignmentService } = await import('./assignmentService.js');
             const assignedAgentId = await AssignmentService.assignLeadToRule(
               leadToInsert,
               this.organizationId,
               ruleId
             );
-            console.log('👤 Assignment result:', {
-              ruleId,
-              assignedAgentId,
-              hasAgent: !!assignedAgentId
-            });
 
             if (assignedAgentId) {
               leadToInsert.assigned_to = assignedAgentId;
-              console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
               // Validation: Verify assigned_to was set correctly
-              console.log('✅ Assignment validation:', {
-                assigned_to: leadToInsert.assigned_to,
-                assigned_toType: typeof leadToInsert.assigned_to,
-                matchesAgentId: leadToInsert.assigned_to === assignedAgentId
-              });
             } else {
               console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
             }
           } else {
-            console.log(`ℹ️ No assignment rule configured for form ${formIdString}`);
           }
         } catch (assignErr) {
           console.error('❌ Assignment by form rule failed:', assignErr);
@@ -449,12 +397,6 @@ export class FacebookLeadsService {
       if (data) {
         const expectedAssignedTo = leadToInsert.assigned_to;
         const actualAssignedTo = data.assigned_to;
-        console.log('🔍 Post-insert assignment verification:', {
-          expectedAssignedTo,
-          actualAssignedTo,
-          match: expectedAssignedTo === actualAssignedTo,
-          leadId: data.id
-        });
 
         if (expectedAssignedTo && expectedAssignedTo !== actualAssignedTo) {
           console.error('❌ ASSIGNMENT MISMATCH!', {
@@ -463,7 +405,6 @@ export class FacebookLeadsService {
             leadId: data.id
           });
         } else if (actualAssignedTo) {
-          console.log(`✅ Assignment verified: Lead assigned to agent ${actualAssignedTo}`);
         }
       }
 
@@ -473,7 +414,6 @@ export class FacebookLeadsService {
         const agentUuid = data.assigned_to || orgUuid;
 
         if (orgUuid) {
-          console.log('🕒 Creating timeline event: Lead Created');
           const timelineEventData = {
             lead_id: data.id,
             organization_id: orgUuid,
@@ -497,7 +437,6 @@ export class FacebookLeadsService {
             .insert(timelineEventData);
 
           if (tlError) console.error('❌ Failed to create timeline event:', tlError);
-          else console.log('✅ Timeline event created successfully');
         } else {
           console.error('❌ Cannot create timeline event: Missing organization_id in data');
         }
@@ -505,7 +444,6 @@ export class FacebookLeadsService {
         console.error('❌ Exception creating timeline event:', e);
       }
 
-      console.log(`✅ Lead saved: ${data.id} - ${data.full_name} (NEW UNIQUE LEAD)`);
       return true;
     } catch (error) {
       console.error('❌ Error in saveLeadToDatabase:', error);
@@ -526,12 +464,8 @@ export class FacebookLeadsService {
         since
       };
 
-      console.log(`\n📡 Fetching leads directly from Form ID: ${formId}`);
-      console.log('🔗 URL:', url);
-
       // Validate token before API call
       const token = this.getPageAccessToken();
-      console.log(`🔑 Token validation: ${token ? 'Present' : 'Missing'} (Length: ${token?.length || 0})`);
 
       // Emit form fetching started event
       this.emitUpdate('form-fetching-started', {
@@ -541,11 +475,7 @@ export class FacebookLeadsService {
       });
 
       // Fetch leads from Meta API with error handling
-      console.log(`📤 Making API request to Meta Graph API...`);
       const response = await axios.get(url, { params });
-
-      console.log('✅ SUCCESS - Leads fetched!');
-      console.log('📊 Status Code:', response.status);
 
       let savedCount = 0;
       let totalLeads = 0;
@@ -555,11 +485,9 @@ export class FacebookLeadsService {
         const recentLeads = allLeads.filter((lead) => isLeadWithinLookback(lead.created_time as string | undefined));
 
         if (recentLeads.length !== allLeads.length) {
-          console.log(`⏳ Skipping leads older than ${META_LEADS_LOOKBACK_HOURS}h: ${allLeads.length - recentLeads.length} skipped`);
         }
 
         totalLeads = recentLeads.length;
-        console.log(`\n📋 Found ${totalLeads} leads from ${this.getFormName(formId)}`);
 
         // Get form details from meta_forms table
         const formDetails = await this.getFormDetails(formId);
@@ -573,17 +501,8 @@ export class FacebookLeadsService {
           };
         }
 
-        console.log(`📝 Platform: ${formDetails.platform}, Form Name: ${formDetails.form_name}`);
-
         // Process each lead
         for (const lead of recentLeads) {
-          console.log(`\n📅 Processing lead created at: ${lead.created_time}`);
-          console.log(`📋 Lead from API:`, {
-            leadId: lead.id,
-            leadFormId: lead.form_id,
-            formIdParam: formId,
-            formIdMatch: lead.form_id === formId || String(lead.form_id) === String(formId)
-          });
 
           // Map field_data to leads table structure
           const leadData = this.mapFieldDataToLeadData((lead.field_data as Array<Record<string, unknown>>) || []);
@@ -591,12 +510,6 @@ export class FacebookLeadsService {
           // Use the form_id from the lead response if available, otherwise fall back to the parameter
           // This ensures we use the actual form_id from Meta API
           const actualFormId = String(lead.form_id || formId);
-          console.log(`🔍 Using formId for assignment:`, {
-            fromLead: lead.form_id,
-            fromParam: formId,
-            actualFormId: actualFormId,
-            willUse: actualFormId
-          });
 
           // Save lead to database (pass actualFormId for assignment rule lookup)
           const saved = await this.saveLeadToDatabase(leadData, formDetails.platform, formDetails.form_name, actualFormId);
@@ -606,10 +519,6 @@ export class FacebookLeadsService {
           }
         }
       }
-
-      console.log(`\n✅ Summary for ${this.getFormName(formId)}:`);
-      console.log(`   Total fetched: ${totalLeads}`);
-      console.log(`   Successfully saved: ${savedCount}`);
 
       // Emit form fetching completed event
       this.emitUpdate('form-fetching-completed', {
@@ -656,16 +565,9 @@ export class FacebookLeadsService {
   // Fetch leads from all forms
   async fetchAllLeads(): Promise<Array<Record<string, unknown>>> {
     try {
-      console.log('\n' + '='.repeat(80));
-      console.log('🎯 FETCHING LEADS FROM ALL FORMS');
-      console.log('='.repeat(80));
 
       // Check if organization is configured
       if (!this.organizationId) {
-        console.log('⚠️  NO ORGANIZATION CONFIGURED');
-        console.log('❌ Cannot fetch leads - organization not set');
-        console.log('💡 Call POST /api/meta/set-organization with organization_id to configure');
-        console.log('='.repeat(80) + '\n');
         return [];
       }
 
@@ -676,24 +578,11 @@ export class FacebookLeadsService {
 
       // Check if forms are loaded
       if (this.forms.length === 0) {
-        console.log('⚠️  NO FORMS LOADED');
-        console.log('❌ Cannot fetch leads - no Meta forms configured');
-        console.log('💡 Add Meta forms to the database for organization:', this.organizationId);
-        console.log('💡 Forms should be in meta_forms table with this organization_id');
-        console.log('📋 Current forms array:', JSON.stringify(this.forms, null, 2));
-        console.log('='.repeat(80) + '\n');
         return [];
       }
 
-      console.log('✅ Configuration OK');
-      console.log('📊 Organization ID:', this.organizationId);
-      console.log('📋 Active Forms Count:', this.forms.length);
-      console.log('📋 Form IDs:', this.formIds);
-      console.log('📋 Forms Details:');
       this.forms.forEach((form, index) => {
-        console.log(`   ${index + 1}. ${form.name} (${form.platform}) - ID: ${form.id}`);
       });
-      console.log('');
 
       // Emit fetching all leads started event
       this.emitUpdate('fetching-all-leads-started', {
@@ -707,8 +596,6 @@ export class FacebookLeadsService {
       for (let i = 0; i < this.formIds.length; i++) {
         const formId = this.formIds[i];
         if (!formId) continue;
-
-        console.log(`\n📋 Processing Form ${i + 1}/${this.formIds.length}: ${formId}`);
 
         // Emit form processing started event
         this.emitUpdate('form-processing-started', {
@@ -724,15 +611,11 @@ export class FacebookLeadsService {
 
         // Add delay between requests to avoid rate limiting
         if (i < this.formIds.length - 1) {
-          console.log('\n⏳ Waiting 2 seconds before next request...');
           await new Promise(resolve => setTimeout(resolve, 2000));
         }
       }
 
       // Display final summary
-      console.log('\n' + '='.repeat(80));
-      console.log('📊 FINAL LEADS SUMMARY');
-      console.log('='.repeat(80));
 
       let totalLeads = 0;
       let successfulForms = 0;
@@ -744,18 +627,9 @@ export class FacebookLeadsService {
           const totalLeadsValue = (result as { totalLeads?: number }).totalLeads;
           const leadCount = Array.isArray(leadsValue) ? leadsValue.length : (totalLeadsValue || 0);
           totalLeads += leadCount;
-          console.log(`${this.getFormName(String(result.formId))}: ${leadCount} leads`);
         } else {
-          console.log(` ${this.getFormName(String(result.formId))}: Failed to fetch`);
         }
       });
-
-      console.log(`\n📈 SUMMARY:`);
-      console.log(`   Forms processed: ${this.formIds.length}`);
-      console.log(`   Successful forms: ${successfulForms}`);
-      console.log(`   Total leads fetched: ${totalLeads}`);
-      console.log('='.repeat(80));
-      console.log('✅ LEADS FETCHING COMPLETED!\n');
 
       // Emit final summary event
       this.emitUpdate('fetching-all-leads-completed', {
@@ -784,7 +658,6 @@ export class FacebookLeadsService {
     } finally {
       // CRITICAL: Always reset isRunning flag, even if error occurs
       this.isRunning = false;
-      console.log('🔓 Lock released: isRunning set to false');
     }
   }
 

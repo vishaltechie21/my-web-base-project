@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useProfile } from './useProfile'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 
 /**
@@ -82,4 +82,5 @@ export function useHRMSOrganization() {
     loading
   }
 }
+
 

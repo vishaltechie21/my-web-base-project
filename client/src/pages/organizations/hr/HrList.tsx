@@ -138,14 +138,14 @@ export default function OrganizationHrList() {
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-user-tie text-white text-xl"></i>
+        <div>
+          <div className="flex items-center mb-2">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-user-tie text-white text-xl"></i>
+            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">HR Directory</h1>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">HR Directory</h1>
-            <p className="text-neutral-600 text-lg">Create, monitor, and audit your HR executives</p>
-          </div>
+          <p className="text-neutral-600 text-lg">Create, monitor, and audit your HR executives</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3">
           <Link
@@ -235,11 +235,10 @@ export default function OrganizationHrList() {
                     <td className="py-3 text-neutral-700">{hr.email}</td>
                     <td className="py-3">
                       <span
-                        className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                          hr.status === 'active'
-                            ? 'bg-success/10 text-success'
-                            : 'bg-warning/10 text-warning'
-                        }`}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold ${hr.status === 'active'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-warning/10 text-warning'
+                          }`}
                       >
                         {hr.status === 'active' ? 'Active' : hr.status}
                       </span>
@@ -328,7 +327,7 @@ function EditHrPermissionsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -339,9 +338,9 @@ function EditHrPermissionsModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
-        {/* Header */}
+        
         <div className="bg-gradient-to-r from-primary to-primary-dark px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
@@ -357,7 +356,7 @@ function EditHrPermissionsModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="mb-4 flex items-center justify-between">
             <p className="text-sm text-neutral-600">
@@ -380,11 +379,10 @@ function EditHrPermissionsModal({
               return (
                 <label
                   key={permission}
-                  className={`flex items-start space-x-3 p-3 rounded-lg border transition-all duration-200 cursor-pointer ${
-                    isSelected
-                      ? 'border-primary/30 bg-primary/5 hover:bg-primary/10'
-                      : 'border-neutral-200 hover:border-primary/20 hover:bg-neutral-50'
-                  }`}
+                  className={`flex items-start space-x-3 p-3 rounded-lg border transition-all duration-200 cursor-pointer ${isSelected
+                    ? 'border-primary/30 bg-primary/5 hover:bg-primary/10'
+                    : 'border-neutral-200 hover:border-primary/20 hover:bg-neutral-50'
+                    }`}
                 >
                   <input
                     type="checkbox"
@@ -414,7 +412,7 @@ function EditHrPermissionsModal({
           )}
         </div>
 
-        {/* Footer */}
+        
         <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}

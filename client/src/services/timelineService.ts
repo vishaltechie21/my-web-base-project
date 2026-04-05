@@ -1,11 +1,10 @@
-import { supabase } from '../../../supabase/lib/supabase';
-import type { Database, Json } from '../../../supabase/types/database.types';
+import { supabase } from '../lib/supabase';
+import type { Database, Json } from '../../supabase/types/database.types';
+import { API_BASE_URL, getAuthHeaders } from '../api';
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline';
 
 type TimelineEvent = Database['public']['Tables']['timeline_events']['Row'];
 type TimelineNote = Database['public']['Tables']['timeline_notes']['Row'];
-type TimelineEventInsert = Database['public']['Tables']['timeline_events']['Insert'];
-type TimelineNoteInsert = Database['public']['Tables']['timeline_notes']['Insert'];
 
 export interface TimelineEventWithNotes extends TimelineEvent {
   agent_name: string;
@@ -132,94 +131,27 @@ class TimelineService {
    */
   async createTimelineEvent(eventData: CreateTimelineEventData): Promise<string> {
     try {
-      // Get current user from localStorage session (this app uses custom auth, not Supabase Auth)
-      // Fallback to Supabase auth if localStorage is missing
-      let userId: string | null = null;
-      const savedSession = localStorage.getItem('user_session');
-
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession);
-          userId = parsed.user_id;
-        } catch (e) {
-          console.error('Error parsing session:', e);
-        }
+      const res = await fetch(`${API_BASE_URL}/api/timeline/events`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          lead_id: eventData.lead_id,
+          event_type: eventData.event_type,
+          event_subtype: eventData.event_subtype,
+          title: eventData.title,
+          description: eventData.description ?? null,
+          metadata: eventData.metadata ?? {},
+          outcome: eventData.outcome ?? null,
+          priority: eventData.priority ?? 'normal',
+          is_private: eventData.is_private ?? false,
+          duration: eventData.duration ?? null
+        })
+      });
+      const body = (await res.json()) as { success?: boolean; id?: string; error?: string };
+      if (!res.ok || !body.success || !body.id) {
+        throw new Error(body.error || res.statusText || 'Failed to create timeline event');
       }
-
-      // If no valid session in localStorage, try Supabase auth
-      if (!userId) {
-        const { data: { user } } = await supabase.auth.getUser();
-        userId = user?.id || null;
-      }
-
-      if (!userId) {
-        throw new Error('User not authenticated');
-      }
-
-      if (!userId) {
-        throw new Error('User ID not found in session');
-      }
-
-      // Get user's organization_id
-      const { data: userProfile, error: userError } = await supabase
-        .from('users')
-        .select('organization_id')
-        .eq('id', userId)
-        .single();
-
-      if (userError || !userProfile) {
-        throw new Error('User profile not found');
-      }
-
-      // Determine organization for the timeline event
-      let organizationId = userProfile.organization_id;
-
-      if (!organizationId) {
-        const { data: leadRecord, error: leadError } = await supabase
-          .from('leads')
-          .select('organization_id')
-          .eq('id', eventData.lead_id)
-          .single();
-
-        if (leadError) {
-          console.error('Failed to fetch lead organization for timeline event:', leadError);
-        }
-
-        organizationId = leadRecord?.organization_id || userId;
-      }
-
-      if (!organizationId) {
-        throw new Error('Unable to determine organization for timeline event');
-      }
-
-      // Create the timeline event
-      const timelineEventData: TimelineEventInsert = {
-        lead_id: eventData.lead_id,
-        event_type: eventData.event_type,
-        event_subtype: eventData.event_subtype,
-        title: eventData.title,
-        description: eventData.description || null,
-        metadata: (eventData.metadata || {}) as Json,
-        outcome: eventData.outcome || null,
-        priority: eventData.priority || 'normal',
-        is_private: eventData.is_private || false,
-        duration: eventData.duration || null,
-        event_date: new Date().toISOString(),
-        agent_id: userId,
-        organization_id: organizationId
-      };
-
-      const { data, error } = await supabase
-        .from('timeline_events')
-        .insert(timelineEventData)
-        .select('id')
-        .single();
-
-      if (error) {
-        throw new Error(`Failed to create timeline event: ${error.message}`);
-      }
-
-      return data.id;
+      return body.id;
     } catch (error) {
       console.error('Error creating timeline event:', error);
       throw error;
@@ -231,49 +163,22 @@ class TimelineService {
    */
   async addTimelineNote(noteData: AddTimelineNoteData): Promise<string> {
     try {
-      // Get current user from localStorage session (this app uses custom auth, not Supabase Auth)
-      // Fallback to Supabase auth if localStorage is missing
-      let userId: string | null = null;
-      const savedSession = localStorage.getItem('user_session');
-
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession);
-          userId = parsed.user_id;
-        } catch (e) {
-          console.error('Error parsing session:', e);
+      const res = await fetch(
+        `${API_BASE_URL}/api/timeline/events/${encodeURIComponent(noteData.event_id)}/notes`,
+        {
+          method: 'POST',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            content: noteData.content,
+            is_private: noteData.is_private ?? false
+          })
         }
+      );
+      const body = (await res.json()) as { success?: boolean; id?: string; error?: string };
+      if (!res.ok || !body.success || !body.id) {
+        throw new Error(body.error || res.statusText || 'Failed to add timeline note');
       }
-
-      // If no valid session in localStorage, try Supabase auth
-      if (!userId) {
-        const { data: { user } } = await supabase.auth.getUser();
-        userId = user?.id || null;
-      }
-
-      if (!userId) {
-        throw new Error('User ID not found in session');
-      }
-
-      // Create the timeline note
-      const timelineNoteData: TimelineNoteInsert = {
-        event_id: noteData.event_id,
-        content: noteData.content,
-        created_by: userId,
-        is_private: noteData.is_private || false
-      };
-
-      const { data, error } = await supabase
-        .from('timeline_notes')
-        .insert(timelineNoteData)
-        .select('id')
-        .single();
-
-      if (error) {
-        throw new Error(`Failed to add timeline note: ${error.message}`);
-      }
-
-      return data.id;
+      return body.id;
     } catch (error) {
       console.error('Error adding timeline note:', error);
       throw error;
@@ -285,17 +190,38 @@ class TimelineService {
    */
   async updateTimelineEvent(eventId: string, updates: Partial<TimelineEvent>): Promise<void> {
     try {
-      const { error } = await supabase
-        .from('timeline_events')
-        .update(updates)
-        .eq('id', eventId);
+      const body: Record<string, unknown> = {};
+      if (updates.metadata !== undefined) body.metadata = updates.metadata;
+      if (updates.description !== undefined) body.description = updates.description;
+      if (updates.title !== undefined) body.title = updates.title;
 
-      if (error) {
-        throw new Error(`Failed to update timeline event: ${error.message}`);
+      const res = await fetch(`${API_BASE_URL}/api/timeline/events/${encodeURIComponent(eventId)}`, {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(body)
+      });
+      const json = (await res.json()) as { success?: boolean; error?: string };
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || res.statusText || 'Failed to update timeline event');
       }
     } catch (error) {
       console.error('Error updating timeline event:', error);
       throw error;
+    }
+  }
+
+  async expirePendingReopenRequestsForLead(leadId: string, expiredReason: string): Promise<void> {
+    const res = await fetch(
+      `${API_BASE_URL}/api/timeline/leads/${encodeURIComponent(leadId)}/expire-reopen-requests`,
+      {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ expired_reason: expiredReason })
+      }
+    );
+    const json = (await res.json()) as { success?: boolean; error?: string };
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || res.statusText || 'Failed to expire reopen requests');
     }
   }
 

@@ -71,21 +71,17 @@ export default function WebsiteIntegrations() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-globe text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Website Integrations</h1>
-              <p className="text-neutral-600 text-lg">
-                Capture leads directly from your website forms and landing pages
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-globe text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Website Integrations</h1>
         </div>
+        <p className="text-neutral-600 text-lg mb-6">
+          Capture leads directly from your website forms and landing pages
+        </p>
 
         {error && (
           <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
@@ -97,12 +93,12 @@ export default function WebsiteIntegrations() {
         )}
       </div>
 
-      {/* Website Integration Options */}
+      
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Website Lead Capture</h2>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Main Website Integration */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -142,7 +138,7 @@ export default function WebsiteIntegrations() {
         </div>
       </div>
 
-      {/* Configured Websites */}
+      
       {websites.length > 0 && (
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
@@ -215,7 +211,7 @@ export default function WebsiteIntegrations() {
         </div>
       )}
 
-      {/* Getting Started Guide */}
+      
       {websites.length === 0 && (
         <div className="mb-8">
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -258,7 +254,7 @@ export default function WebsiteIntegrations() {
         </div>
       )}
 
-      {/* Website Configuration Modal */}
+      
       {showWebsiteModal && user?.organization_token && (
         <WebsiteConfigModal
           isOpen={showWebsiteModal}

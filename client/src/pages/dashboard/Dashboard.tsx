@@ -14,13 +14,10 @@ import { ManagerService } from '../../services/managerService'
 import { inventoryDashboardService, type InventoryDashboardData } from '../../services/inventoryDashboardService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
-import Avatar from '../../components/Avatar'
-import Loader from '../../components/Loader'
-import { supabase } from '../../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
+import { StatCard } from '../../components/StatCard'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
-type UserRow = Database['public']['Tables']['users']['Row']
 
 interface TeamMemberWithPerformance {
   id: string;
@@ -154,107 +151,58 @@ export default function Dashboard() {
     }
   }, [user, pipelineDateRange])
 
-  // Load manager data when user changes
+  // Manager team + agent counts + agent lead counts come from CRM dashboard API (no direct DB from browser)
   useEffect(() => {
+    if (!dashboardData) return
+
     if (user?.role === 'manager') {
-      loadManagerData()
-
-      // Also query agent count directly for faster display
-      const fetchAgentCount = async () => {
-        try {
-          const { count, error } = await supabase
-            .from('users')
-            .select('id', { count: 'exact', head: true })
-            .eq('parent_id', user.id)
-            .eq('role', 'agent')
-
-          if (!error && count !== null) {
-            setAgentCount(count)
-          }
-        } catch (error) {
-          console.error('Error fetching agent count:', error)
-        }
+      const raw = dashboardData.managerTeamMembers
+      if (raw && raw.length > 0) {
+        const mappedMembers: TeamMemberWithPerformance[] = raw.map((member) => ({
+          id: member.id,
+          name: member.name,
+          email: member.email,
+          role: member.role,
+          status: member.status,
+          performance: member.performance
+            ? {
+                totalLeads: member.performance.totalLeads,
+                qualifiedLeads: member.performance.convertedLeads,
+                conversionRate: parseFloat(member.performance.conversionRate),
+              }
+            : undefined,
+        }))
+        setManagerTeamMembers(mappedMembers)
+      } else {
+        setManagerTeamMembers([])
       }
-
-      fetchAgentCount()
+      setAgentCount(
+        typeof dashboardData.managerAgentCount === 'number' ? dashboardData.managerAgentCount : 0
+      )
     } else {
+      setManagerTeamMembers([])
       setAgentCount(0)
     }
-  }, [user, loadManagerData])
 
-  // Fetch lead counts for agent role (non-contacted, contacted, and other)
+    if (profile?.role === 'agent' && dashboardData.agentLeadCounts) {
+      setNonContactedLeadsCount(dashboardData.agentLeadCounts.nonContacted ?? 0)
+      setContactedLeadsCount(dashboardData.agentLeadCounts.contacted ?? 0)
+    } else if (profile?.role !== 'agent') {
+      setNonContactedLeadsCount(0)
+      setContactedLeadsCount(0)
+    }
+  }, [dashboardData, user?.role, profile?.role])
+
+  // Keep chart state in sync when main dashboard payload loads (useState init only runs once)
   useEffect(() => {
-    let isMounted = true
-
-    const fetchLeadCounts = async () => {
-      if (!profile || profile.role !== 'agent') {
-        setNonContactedLeadsCount(0)
-        setContactedLeadsCount(0)
-        return
-      }
-
-      try {
-        // Fetch non-contacted leads count (exclude deals)
-        const { count: nonContactedCount, error: nonContactedError } = await supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-          .or('is_deal.is.null,is_deal.eq.false')
-          .eq('assigned_to', profile.id)
-          .eq('status', 'Not Contacted')
-
-        // Fetch contacted leads count (exclude deals)
-        const { count: contactedCount, error: contactedError } = await supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-          .or('is_deal.is.null,is_deal.eq.false')
-          .eq('assigned_to', profile.id)
-          .eq('status', 'Contacted')
-
-        // Fetch other leads count (status other than Contacted and Not Contacted, exclude deals)
-        // Logic: is_deal is null or false, AND status is NOT "Contacted", AND status is NOT "Not Contacted"
-        // Since Supabase doesn't easily support "NOT IN", fetch all leads and filter in memory
-        const { error: allLeadsError } = await supabase
-          .from('leads')
-          .select('id, status, is_deal')
-          .or('is_deal.is.null,is_deal.eq.false')
-          .eq('assigned_to', profile.id)
-
-        const otherError = allLeadsError
-
-        if (!isMounted) return
-
-        if (nonContactedError) {
-          console.error('Error fetching non-contacted leads count:', nonContactedError)
-          setNonContactedLeadsCount(0)
-        } else {
-          setNonContactedLeadsCount(nonContactedCount || 0)
-        }
-
-        if (contactedError) {
-          console.error('Error fetching contacted leads count:', contactedError)
-          setContactedLeadsCount(0)
-        } else {
-          setContactedLeadsCount(contactedCount || 0)
-        }
-
-        if (otherError) {
-          console.error('Error fetching other leads count:', otherError)
-        }
-      } catch (error) {
-        console.error('Error fetching lead counts:', error)
-        if (isMounted) {
-          setNonContactedLeadsCount(0)
-          setContactedLeadsCount(0)
-        }
-      }
+    if (!dashboardData) return
+    if (dashboardData.systemAnalytics?.length) {
+      setAnalyticsData(dashboardData.systemAnalytics)
     }
-
-    fetchLeadCounts()
-
-    return () => {
-      isMounted = false
+    if (dashboardData.pipelineAnalytics?.length) {
+      setPipelineAnalyticsData(dashboardData.pipelineAnalytics)
     }
-  }, [profile])
+  }, [profile, dashboardData])
 
   // Fetch projects for dropdown
   useEffect(() => {
@@ -311,13 +259,19 @@ export default function Dashboard() {
 
           {/* Metrics Cards Skeleton */}
           <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-4 sm:mb-6 lg:mb-8">
+<div className="mb-8">
+            <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
+          </div>
+
+          
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
             {[...Array(4)].map((_, i) => (
               <div key={i} className="bg-background-secondary rounded-2xl shadow-lg overflow-hidden">
               </div>
             ))}
           </div>
 
-          {/* Main Content Skeleton */}
+          
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
             <div className="lg:col-span-2 h-full">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg h-full flex flex-col">
@@ -408,12 +362,13 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
+      
       <div className="mb-8">
-        <div className="flex items-center mb-4">
+        <div className="flex items-center mb-2">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-chart-line text-white text-xl"></i>
           </div>
+
           <div className="flex-1">
             <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
               <div>
@@ -441,9 +396,19 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-      </section>
+        {/* <p className="text-neutral-600 text-lg">
+          Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
+          {metrics && (
+            <span className="ml-4 text-neutral-500">
+              | Total  Leads: <span className="font-semibold text-neutral-700">{(metrics.leads.total + metrics.deals.total).toLocaleString()}</span>
+              {' '}| Leads Converted in Deal: <span className="font-semibold text-neutral-700">{metrics.deals.total.toLocaleString()}</span>
+              {' '}| Remaining Lead: <span className="font-semibold text-neutral-700">{metrics.leads.total.toLocaleString()}</span>
+            </span>
+          )}
+        </p> */}
+      </div>
 
-      {/* Metrics Cards */}
+      
       <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
         ? 'sm:grid-cols-2 lg:grid-cols-5'
         : user?.role === 'agent'
@@ -468,28 +433,34 @@ export default function Dashboard() {
         })}
       </div>
 
-      {/* Main Content Grid */}
+      
       {user?.role === 'administrator' ? (
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-3">
-          {/* System Analytics */}
-          <div className="md:col-span-2 h-full">
-            <DashboardPanel
-              title="System Analytics"
-              description="Monthly growth across organizations, managers, agents, and leads."
-              icon={<BarChart className="w-5 h-5" />}
-              action={
-                <SystemAnalyticsControls
-                  dateRange={dateRange}
-                  onDateRangeChange={setDateRange}
-                  loading={analyticsLoading}
-                />
-              }
-            >
-              <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
-            </DashboardPanel>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+          
+          <div className="lg:col-span-2 h-full">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+              <div className="mb-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    System Analytics
+                  </h2>
+                  <SystemAnalyticsControls
+                    dateRange={dateRange}
+                    onDateRangeChange={setDateRange}
+                    loading={analyticsLoading}
+                  />
+                </div>
+              </div>
+              <div className="flex-1">
+                <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
+              </div>
+            </div>
           </div>
 
-          {/* Quick Actions */}
+          
           <div className="h-full">
             <DashboardPanel
               title="Quick Actions"
@@ -501,8 +472,8 @@ export default function Dashboard() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-          {/* Pipeline Overview - Only for Organization and Agent roles */}
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
+          
           {(user?.role === 'organization' || user?.role === 'agent') && (
             <div className="h-full min-w-0">
               <DashboardPanel
@@ -522,7 +493,7 @@ export default function Dashboard() {
               </DashboardPanel>
             </div>
           )}
-          {/* Missed Call Notifications - Only for Organization and Agent roles (not for Manager) */}
+          
           {(user?.role === 'organization' || user?.role === 'agent') && (
             <div className="h-full min-w-0">
               <div className="rounded-[28px] border border-neutral-200/80 bg-white/90 p-1 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
@@ -533,19 +504,14 @@ export default function Dashboard() {
         </div>
       )}
 
+      
+      
 
 
-      {/* Lead Source Statistics - Only for Organization role - Commented Out */}
-      {/* {user?.role === 'organization' && (
-        <div className="mb-8">
-          <LeadSourceStats 
-            organizationId={user?.organization_id || undefined} 
-            userRole={user?.role} 
-          />
-        </div>
-      )} */}
+      
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
 
-      {/* Role-specific sections */}
+     {/* Role-specific sections */}
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId)}
       
       {/* Due Tasks Widget */}
@@ -554,176 +520,7 @@ export default function Dashboard() {
   )
 }
 
-function DashboardPanel({
-  title,
-  description,
-  icon,
-  action,
-  children,
-  className = ''
-}: {
-  title: string
-  description?: string
-  icon: ReactNode
-  action?: ReactNode
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <div className={`h-full min-w-0 rounded-[1.5rem] sm:rounded-[1.75rem] border border-[#d8ead9] bg-[linear-gradient(180deg,_rgba(247,252,248,0.96),_rgba(255,255,255,0.94))] p-3 sm:p-4 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.08)] backdrop-blur md:p-6 ${className}`}>
-      {/* min-width on title block prevents flex-1 + min-w-0 from collapsing to one character column beside date controls */}
-      <div className="mb-3 sm:mb-4 flex min-w-0 flex-col gap-3 sm:gap-4 lg:flex-row lg:flex-wrap lg:items-start lg:justify-between lg:gap-4">
-        <div className="flex w-full min-w-0 flex-1 items-start gap-2 sm:gap-3">
-          <span className="mt-0.5 flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm text-sm sm:text-base">
-            {icon}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-base sm:text-lg font-bold tracking-tight text-neutral-900 md:text-xl">{title}</h2>
-            {description ? (
-              <p className="mt-1 max-w-full text-pretty text-xs leading-relaxed text-neutral-500 sm:text-sm sm:leading-6">
-                {description}
-              </p>
-            ) : null}
-          </div>
-        </div>
-        {action ? (
-          <div className="w-full shrink-0 lg:w-auto lg:min-w-0 lg:max-w-full">{action}</div>
-        ) : null}
-      </div>
-      <div className="h-[calc(100%-4rem)] sm:h-[calc(100%-5.5rem)] min-h-[280px] sm:min-h-[17.5rem]">{children}</div>
-    </div>
-  )
-}
 
-function StatCard({ title, value, icon, onClick, isActive, accent = 'primary', subtitle }: {
-  title: string
-  value: string
-  icon: string
-  onClick?: () => void
-  isActive?: boolean
-  accent?: 'primary' | 'success' | 'warning' | 'error' | 'purple'
-  subtitle?: string
-}) {
-  const accentStyles: Record<string, { iconColor: string; valueColor: string; bg: string; ring: string; surface: string }> = {
-    primary: { iconColor: 'text-primary', valueColor: 'text-primary', bg: 'bg-primary/10', ring: 'ring-primary/15', surface: 'from-primary/10 via-white to-white' },
-    success: { iconColor: 'text-success', valueColor: 'text-success', bg: 'bg-success/10', ring: 'ring-success/15', surface: 'from-success/10 via-white to-white' },
-    warning: { iconColor: 'text-warning', valueColor: 'text-warning', bg: 'bg-warning/10', ring: 'ring-warning/15', surface: 'from-warning/10 via-white to-white' },
-    error: { iconColor: 'text-error', valueColor: 'text-error', bg: 'bg-error/10', ring: 'ring-error/15', surface: 'from-error/10 via-white to-white' },
-    purple: { iconColor: 'text-purple-600', valueColor: 'text-purple-600', bg: 'bg-purple-100', ring: 'ring-purple-200', surface: 'from-purple-100 via-white to-white' },
-  }
-  const s = accentStyles[accent] || accentStyles.primary
-  const isImageIcon = icon.startsWith('/') || icon.includes('.svg') || icon.includes('.png') || icon.includes('.jpg')
-
-  return (
-    <div
-      className={`group relative overflow-hidden rounded-xl sm:rounded-2xl border border-neutral-200/80 bg-gradient-to-br ${s.surface} p-3 sm:p-4 sm:rounded-[1.625rem] sm:p-5 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.05)] ring-1 ${s.ring} transition-all duration-200 ${
-        isActive
-          ? 'border-primary shadow-[0_24px_55px_rgba(37,99,235,0.16)]'
-          : onClick
-            ? 'cursor-pointer hover:-translate-y-1 hover:shadow-[0_24px_55px_rgba(15,23,42,0.1)] hover:border-neutral-300'
-            : ''
-      }`}
-      onClick={onClick}
-    >
-      <div className="mb-4 sm:mb-6 flex items-start justify-between gap-3 sm:gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.28em] text-neutral-400 truncate">{title}</p>
-          {subtitle && <p className="mt-2 sm:mt-3 text-xs sm:text-sm font-medium leading-5 sm:leading-6 text-neutral-500 break-words line-clamp-2">{subtitle}</p>}
-        </div>
-        <div className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-2xl ${s.bg} flex-shrink-0`}>
-          {isImageIcon ? (
-            <img src={icon.startsWith('/') ? icon : `/${icon}`} alt={title} className="w-4 h-4 sm:w-5 sm:h-5 object-contain" />
-          ) : (
-            <i className={`${icon} text-base sm:text-lg ${s.iconColor}`}></i>
-          )}
-        </div>
-      </div>
-      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-4">
-        <p className={`text-xl sm:text-2xl font-black leading-none tracking-tight md:text-3xl lg:text-4xl ${s.valueColor}`}>{value}</p>
-        <span className="rounded-full bg-white/80 px-2.5 sm:px-3 py-1 text-[0.625rem] sm:text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-neutral-400 shadow-sm whitespace-nowrap">
-          Live
-        </span>
-      </div>
-    </div>
-  )
-}
-
-function TeamPerformanceCards({ members, navigate }: {
-  members: Array<{ id: string; name: string; email: string; role: string; status: string; profile_image?: string | null; performance?: TeamMemberWithPerformance['performance'] }>
-  navigate?: (path: string) => void
-}) {
-  const visibleMembers = members.filter((member) => member.role === 'manager' || member.role === 'agent').slice(0, 4)
-
-  if (visibleMembers.length === 0) {
-    return null
-  }
-
-  return (
-    <div className="mb-8 rounded-[28px] border border-neutral-200/80 bg-white/90 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-neutral-900">Team Performance</h2>
-          <p className="mt-1 max-w-2xl text-xs sm:text-sm leading-relaxed text-neutral-500">
-            High-visibility cards for managers and agents who are currently driving the pipeline.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate?.('/my-organization')}
-          className="min-h-[44px] shrink-0 self-start rounded-full border border-success/30 bg-white px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-success shadow-sm transition-colors hover:bg-success/5 whitespace-nowrap"
-        >
-          View All Members
-        </button>
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {visibleMembers.map((member) => (
-          <div
-            key={member.id}
-            onClick={() => navigate?.('/my-organization')}
-            className="relative flex min-h-[200px] sm:min-h-[220px] cursor-pointer flex-col rounded-[20px] sm:rounded-[24px] border border-neutral-200 bg-[linear-gradient(180deg,_#ffffff,_#f9fafb)] p-4 sm:p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(15,23,42,0.1)]"
-          >
-            <span
-              className={`absolute right-3 sm:right-4 top-3 sm:top-4 max-w-[45%] truncate rounded-full px-2 sm:px-2.5 py-1 text-center text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.18em] ${member.status === 'active' ? 'bg-success/10 text-success' : 'bg-neutral-100 text-neutral-500'}`}
-              title={member.status}
-            >
-              {member.status}
-            </span>
-            <div className="mb-3 sm:mb-4 flex gap-2 sm:gap-3 pr-[4.5rem]">
-              <div className="shrink-0">
-                <Avatar name={member.name} imageSrc={member.profile_image || undefined} size="md" className="w-9 h-9 sm:w-11 sm:h-11" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 break-words text-sm sm:text-base font-bold leading-snug text-neutral-900" title={member.name}>
-                  {member.name}
-                </p>
-                <p
-                  className="mt-1 line-clamp-1 break-all text-[11px] sm:text-xs leading-snug text-neutral-500"
-                  title={member.email}
-                >
-                  {member.email}
-                </p>
-              </div>
-            </div>
-            <div className="mb-3 sm:mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl sm:rounded-2xl bg-neutral-50 px-2 sm:px-3 py-2">
-              <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">Role</span>
-              <span className="text-xs sm:text-sm font-semibold text-neutral-800">{formatRoleLabel(member.role as CrmUserProfile['role'])}</span>
-            </div>
-            <div className="mt-auto grid grid-cols-2 gap-2 sm:gap-3">
-              <div className="rounded-xl sm:rounded-2xl bg-success/10 px-2 sm:px-3 py-2 sm:py-3">
-                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-success/70">Leads</p>
-                <p className="mt-1 sm:mt-2 text-lg sm:text-xl font-black tracking-tight text-success">{member.performance?.totalLeads?.toLocaleString() ?? '0'}</p>
-              </div>
-              <div className="rounded-xl sm:rounded-2xl bg-neutral-100 px-2 sm:px-3 py-2 sm:py-3">
-                <p className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Conversion</p>
-                <p className="mt-1 sm:mt-2 text-lg sm:text-xl font-black tracking-tight text-neutral-900">{member.performance?.conversionRate != null ? `${member.performance.conversionRate}%` : '0%'}</p>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 const renderPipelineLegend = ({ payload }: LegendContentProps) => {
   if (!payload || payload.length === 0) {
@@ -856,39 +653,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
             />
             <Legend content={renderPipelineLegend} />
 
-            {userRole === 'agent' ? (
-              <>
-                <Bar
-                  dataKey="notContacted"
-                  stroke={pipelineColors.sage}
-                  fill={pipelineColors.sage}
-                  name="Not Contacted"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="contacted"
-                  stroke={pipelineColors.emerald}
-                  fill={pipelineColors.emerald}
-                  name="Contacted"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="qualified"
-                  stroke={pipelineColors.green}
-                  fill={pipelineColors.green}
-                  name="Qualified"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="other"
-                  stroke={pipelineColors.teal}
-                  fill={pipelineColors.teal}
-                  name="Other"
-                  radius={[4, 4, 0, 0]}
-                />
-              </>
-            ) : (
-              <>
+                
                 {userRole !== 'manager' && (
                   <Bar
                     dataKey="managers"
@@ -1022,7 +787,7 @@ export function TeamMembersList({ members, navigate }: {
 
         return (
           <div key={manager.id} className="bg-background-secondary rounded-lg border-2 border-neutral-200 hover:border-primary transition-colors duration-200 overflow-hidden">
-            {/* Manager Card */}
+            
             <div
               className="bg-gradient-to-r from-primary/10 to-primary/5 p-5 border-b border-neutral-200 cursor-pointer hover:from-primary/15 hover:to-primary/10 transition-all duration-200 group"
               onClick={() => handleManagerClick()}
@@ -1064,7 +829,7 @@ export function TeamMembersList({ members, navigate }: {
               </div>
             </div>
 
-            {/* Agents under this manager */}
+            
             {!isCollapsed && hasAgents && (
               <div className="p-4 space-y-2 bg-neutral-50/50">
                 <div className="flex items-center mb-3">
@@ -1102,7 +867,7 @@ export function TeamMembersList({ members, navigate }: {
                       </div>
                       <ChevronRight className="w-4 h-4 text-neutral-300 group-hover:text-primary transition-colors duration-200" />
                     </div>
-                    {/* Connect line */}
+                    
                     {index < agentsByManager[manager.id].length - 1 && (
                       <div className="absolute left-8 bottom-0 w-0.5 h-3 bg-neutral-200"></div>
                     )}
@@ -1111,7 +876,7 @@ export function TeamMembersList({ members, navigate }: {
               </div>
             )}
 
-            {/* No agents message */}
+            
             {!isCollapsed && (!agentsByManager[manager.id] || agentsByManager[manager.id].length === 0) && (
               <div className="p-6">
                 <div className="text-center py-3 text-sm text-neutral-400">
@@ -1409,7 +1174,7 @@ function getMetricsCards({
   metrics: DashboardMetrics;
   navigate: (path: string) => void;
   managerTeamMembers?: TeamMemberWithPerformance[];
-  teamMembers?: UserRow[];
+  teamMembers?: CrmUserProfile[];
   activeCard?: string | null;
   setActiveCard?: (card: string | null) => void;
   agentCount?: number;
@@ -1531,6 +1296,7 @@ function getMetricsCards({
             accent="warning"
             subtitle="Action needed"
             onClick={() => {
+              sessionStorage.removeItem('activitiesLeadId')
               setActiveCard?.('tasks')
               navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
@@ -1672,7 +1438,7 @@ function getMetricsCards({
 
 function getRoleSpecificSections(
   userRole: string | null | undefined,
-  teamMembers: UserRow[] | undefined,
+  teamMembers: CrmUserProfile[] | undefined,
   recentLeads: LeadRow[] | undefined,
   recentTasks?: DashboardTask[] | undefined,
   pipelineStages?: PipelineStage[] | undefined,
@@ -1699,8 +1465,24 @@ function getRoleSpecificSections(
     case 'organization':
       return (
         <>
-          {/* Team Performance for Organization */}
-          {teamMembers && teamMembers.length > 0 && <TeamPerformanceCards members={teamMembers as UserRow[]} navigate={navigate} />}
+          
+          {teamMembers && teamMembers.length > 0 && (
+            <div className="mb-8">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+                <div className="mb-6">
+                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                    Team Overview
+                  </h2>
+                </div>
+                <div className="p-6">
+                  <TeamMembersList members={teamMembers} navigate={navigate} />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Recent Leads and Empty Container Row */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
@@ -1965,7 +1747,7 @@ function getRoleSpecificSections(
 
           {/* Manager-specific sections grid */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
-            {/* Pipeline Overview */}
+            
             {pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
               <div className="h-full min-w-0">
                   <DashboardPanel
@@ -1986,7 +1768,7 @@ function getRoleSpecificSections(
               </div>
             )}
 
-            {/* Missed Call Notifications */}
+            
             <div className="h-full min-w-0">
                 <div className="rounded-[28px] border border-neutral-200/80 bg-white/90 p-1 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
                   <MissedCallNotifications />
@@ -1994,12 +1776,7 @@ function getRoleSpecificSections(
             </div>
           </div>
 
-            {managerTeamMembers && managerTeamMembers.length > 0 && (
-              <TeamPerformanceCards members={managerTeamMembers} navigate={navigate} />
-            )}
-
-
-          {/* Recent Leads for Manager */}
+          
           {recentLeads && recentLeads.length > 0 && (
             <SectionCard
               className="mb-8"
@@ -2516,3 +2293,4 @@ function QuickActionsPanel() {
     </div>
   )
 }
+

@@ -93,7 +93,6 @@ class XAdsAPI {
     return `https://twitter.com/i/oauth2/authorize?${params.toString()}`;
   }
 
-
   // Replace your current exchangeCodeForTokens with this version (calls backend proxy)
   async exchangeCodeForTokens(code: string): Promise<{
     access_token: string;
@@ -133,9 +132,6 @@ class XAdsAPI {
     const tokens = await response.json();
     return tokens;
   }
-
-
-
 
   /**
    * Get X Ads accounts for the authenticated user

@@ -7,9 +7,9 @@ import { supabase } from '../lib/supabase'
  * Handles all types of notifications: lead assignments, new leads, bulk imports, etc.
  */
 
-// ============================================================================
+//                     ======
 // TYPES AND INTERFACES
-// ============================================================================
+//                     ======
 
 export interface LeadAssignmentData {
   leadId: string
@@ -109,9 +109,9 @@ export interface UnitNotificationData {
   status: 'hold' | 'registry'
 }
 
-// ============================================================================
+//                     ======
 // HELPERS
-// ============================================================================
+//                     ======
 
 /**
  * Internal helper to find all relevant recipients for an organization event
@@ -120,8 +120,8 @@ export interface UnitNotificationData {
 async function getOrganizationStakeholders(organizationId: string): Promise<string[]> {
   try {
     const [managersRes, adminsRes] = await Promise.all([
-      supabase.from('users').select('id').eq('organization_id', organizationId).eq('role', 'manager').eq('is_active', true),
-      supabase.from('users').select('id').eq('role', 'administrator').eq('is_active', true)
+      supabase.from('users').select('id').eq('organization_id', organizationId).eq('role', 'manager').eq('status', 'active'),
+      supabase.from('users').select('id').eq('role', 'administrator').eq('status', 'active')
     ])
 
     const recipients = new Set<string>([organizationId])
@@ -148,7 +148,7 @@ async function getOrganizationStakeholders(organizationId: string): Promise<stri
 async function getAgentStakeholders(agentId: string, organizationId: string): Promise<string[]> {
   try {
     const { data: agent } = await supabase.from('users').select('parent_id').eq('id', agentId).single()
-    const { data: admins } = await supabase.from('users').select('id').eq('role', 'administrator').eq('is_active', true)
+    const { data: admins } = await supabase.from('users').select('id').eq('role', 'administrator').eq('status', 'active')
     
     const recipients = new Set<string>([agentId, organizationId])
     
@@ -167,9 +167,9 @@ async function getAgentStakeholders(agentId: string, organizationId: string): Pr
   }
 }
 
-// ============================================================================
+//                     ======
 // LEAD ASSIGNMENT NOTIFICATIONS
-// ============================================================================
+//                     ======
 
 /**
  * Send notification to the user who was assigned a lead
@@ -196,7 +196,6 @@ export async function notifyLeadAssignment(assignmentData: LeadAssignmentData): 
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Lead assignment notification sent to ${assignmentData.assignedToUserName}`)
   } catch (error) {
     console.error('❌ Failed to send lead assignment notification:', error)
   }
@@ -231,7 +230,6 @@ export async function notifyOrganizationLeadAssignment(assignmentData: LeadAssig
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Organization notification sent for lead assignment to ${assignmentData.assignedToUserName}`)
   } catch (error) {
     console.error('❌ Failed to send organization lead assignment notification:', error)
   }
@@ -291,15 +289,14 @@ export async function notifyBulkAssignment(data: BulkAssignmentData): Promise<vo
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Bulk assignment notification sent to ${data.userName}`)
   } catch (error) {
     console.error('❌ Failed to send bulk assignment notification:', error)
   }
 }
 
-// ============================================================================
+//                     ======
 // NEW LEAD NOTIFICATIONS
-// ============================================================================
+//                     ======
 
 /**
  * Send notification to organization, managers, and admins when they receive a new lead
@@ -405,9 +402,9 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncData): Pr
   }
 }
 
-// ============================================================================
+//                     ======
 // USER MANAGEMENT NOTIFICATIONS
-// ============================================================================
+//                     ======
 
 /**
  * Send notification to organization when a new user is created
@@ -438,7 +435,6 @@ export async function notifyUserCreation(userData: UserCreationData): Promise<vo
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ User creation notification sent to organization: ${userData.organizationName || userData.organizationId}`)
   } catch (error) {
     console.error('❌ Failed to send user creation notification:', error)
   }
@@ -473,7 +469,6 @@ export async function notifyUserApproval(approvalData: UserApprovalData): Promis
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ User approval notification sent to organization: ${approvalData.organizationName || approvalData.organizationId}`)
   } catch (error) {
     console.error('❌ Failed to send user approval notification:', error)
   }
@@ -503,15 +498,14 @@ export async function notifyNewUserWelcome(userData: UserCreationData): Promise<
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Welcome notification sent to new user: ${userData.userName}`)
   } catch (error) {
     console.error('❌ Failed to send welcome notification:', error)
   }
 }
 
-// ============================================================================
+//                     ======
 // CONVENIENCE FUNCTIONS
-// ============================================================================
+//                     ======
 
 export async function sendNewLeadNotification(leadData: NewLeadData): Promise<void> {
   await notifyNewLeadToOrganization(leadData)
@@ -536,9 +530,9 @@ export async function sendUserApprovalNotification(approvalData: UserApprovalDat
   await notifyUserApproval(approvalData)
 }
 
-// ============================================================================
+//                     ======
 // ORGANIZATION WELCOME NOTIFICATIONS
-// ============================================================================
+//                     ======
 
 export async function notifyOrganizationWelcome(welcomeData: OrganizationWelcomeData): Promise<void> {
   try {
@@ -561,7 +555,6 @@ export async function notifyOrganizationWelcome(welcomeData: OrganizationWelcome
     }
 
     await NotificationService.createNotification(notificationRequest)
-    console.log(`✅ Organization welcome notification sent to: ${welcomeData.organizationName}`)
   } catch (error) {
     console.error('❌ Failed to send organization welcome notification:', error)
   }
@@ -571,9 +564,9 @@ export async function sendOrganizationWelcomeNotification(welcomeData: Organizat
   await notifyOrganizationWelcome(welcomeData)
 }
 
-// ============================================================================
+//                     ======
 // DEAL AND UNIT NOTIFICATIONS
-// ============================================================================
+//                     ======
 
 /**
  * Notify stakeholders when a lead is converted to a deal

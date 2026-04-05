@@ -1,14 +1,18 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
+import type { Database } from '../../../supabase/types/database.types'
+
+type SubscriptionPlanInsert = Database['public']['Tables']['subscription_plans']['Insert']
+type SubscriptionPlanUpdate = Database['public']['Tables']['subscription_plans']['Update']
 
 interface Plan {
   id: string
   plan_name: string
-  price: number
+  price: number | null
   max_active_listings: number
   duration_days: number
-  status: 'active' | 'inactive'
+  status: string
 }
 
 export default function PlanManagement() {
@@ -42,7 +46,7 @@ export default function PlanManagement() {
     if (error) {
       console.error('Error fetching plans:', error)
     } else {
-      setPlans(data || [])
+      setPlans((data || []) as Plan[])
       
       // Fetch stats
       const { data: subs, error: subsError } = await supabase
@@ -68,17 +72,31 @@ export default function PlanManagement() {
 
     try {
       if (editingPlan) {
+        const updatePayload: SubscriptionPlanUpdate = {
+          plan_name: formData.plan_name,
+          price: formData.price,
+          max_active_listings: formData.max_active_listings,
+          duration_days: formData.duration_days,
+          status: formData.status
+        }
         const { error } = await supabase
           .from('subscription_plans')
-          .update(formData)
+          .update(updatePayload)
           .eq('id', editingPlan.id)
         
         if (error) throw error
         Swal.fire('Updated!', 'Plan updated successfully', 'success')
       } else {
+        const insertPayload: SubscriptionPlanInsert = {
+          plan_name: formData.plan_name || '',
+          price: formData.price ?? 0,
+          max_active_listings: formData.max_active_listings ?? 1,
+          duration_days: formData.duration_days ?? 30,
+          status: formData.status || 'active'
+        }
         const { error } = await supabase
           .from('subscription_plans')
-          .insert([formData])
+          .insert([insertPayload])
         
         if (error) throw error
         Swal.fire('Created!', 'Plan created successfully', 'success')
@@ -308,7 +326,7 @@ export default function PlanManagement() {
                   <input
                     type="number"
                     required
-                    value={formData.price}
+                    value={formData.price ?? ''}
                     onChange={e => setFormData({ ...formData, price: Number(e.target.value) })}
                     className="w-full px-4 py-2.5 border border-neutral-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                   />

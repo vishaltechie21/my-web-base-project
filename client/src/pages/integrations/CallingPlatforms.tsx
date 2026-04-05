@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 
 interface CallingPlatformConfig {
   id: string;
@@ -24,22 +24,35 @@ export default function CallingPlatforms() {
   useEffect(() => {
     const loadConfigurations = async () => {
       try {
+        const organizationId = user?.id;
+        if (!organizationId) {
+          setLoading(false);
+          return;
+        }
+
         // Load Tata Tele Config
         const { data: tataData, error: tataError } = await supabase
           .from('organization_tata_tele_config')
           .select('*')
-          .eq('organization_id', user?.id)
+          .eq('organization_id', organizationId)
           .eq('calling_platform', 'tata_tele')
           .maybeSingle();
 
         if (tataError && tataError.code !== 'PGRST116') throw tataError;
-        setTataTeleConfig(tataData || null);
+        setTataTeleConfig(tataData ? {
+          id: tataData.id,
+          organization_id: tataData.organization_id,
+          smartflo_account_id: tataData.smartflo_account_id || '',
+          smartflo_phone_number: tataData.smartflo_phone_number || '',
+          is_active: !!tataData.is_active,
+          created_at: tataData.created_at || ''
+        } : null);
 
         // Load Caller Desk Config
         const { data: callerData, error: callerError } = await supabase
           .from('organization_tata_tele_config')
           .select('*')
-          .eq('organization_id', user?.id)
+          .eq('organization_id', organizationId)
           .eq('calling_platform', 'callerdesk')
           .maybeSingle();
 
@@ -49,7 +62,14 @@ export default function CallingPlatforms() {
                  console.error('Error loading CallerDesk config:', callerError);
              }
         }
-        setCallerDeskConfig(callerData || null);
+        setCallerDeskConfig(callerData ? {
+          id: callerData.id,
+          organization_id: callerData.organization_id,
+          smartflo_account_id: callerData.smartflo_account_id || '',
+          smartflo_phone_number: callerData.smartflo_phone_number || '',
+          is_active: !!callerData.is_active,
+          created_at: callerData.created_at || ''
+        } : null);
 
       } catch (err) {
         console.error('Error loading configurations:', err);
@@ -90,21 +110,17 @@ export default function CallingPlatforms() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-phone text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Calling Platforms</h1>
-              <p className="text-neutral-600 text-lg">
-                Integrate and manage your calling platforms for seamless communication
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-phone text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Calling Platforms</h1>
         </div>
+        <p className="text-neutral-600 text-lg mb-6">
+          Integrate and manage your calling platforms for seamless communication
+        </p>
 
         {error && (
           <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
@@ -116,12 +132,12 @@ export default function CallingPlatforms() {
         )}
       </div>
 
-      {/* Available Calling Platforms */}
+      
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Available Calling Platforms</h2>
         
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Tata Tele Card */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -178,7 +194,7 @@ export default function CallingPlatforms() {
             )}
           </div>
 
-          {/* Caller Desk Card */}
+          
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -235,7 +251,7 @@ export default function CallingPlatforms() {
             )}
           </div>
 
-          {/* VoIP Platform (Coming Soon) */}
+          
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
@@ -275,7 +291,7 @@ export default function CallingPlatforms() {
         </div>
       </div>
 
-      {/* Current Configuration Status */}
+      
       <div className="grid grid-cols-1 gap-8">
         {tataTeleConfig && (
           <div>
@@ -374,3 +390,4 @@ export default function CallingPlatforms() {
     </div>
   );
 }
+

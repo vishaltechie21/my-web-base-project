@@ -86,4 +86,3 @@ export const getPlotTooltipContent = (
   return content
 }
 
-

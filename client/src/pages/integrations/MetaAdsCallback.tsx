@@ -1,12 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-/* ============================
-   Meta Ads OAuth Callback Page
-   ✅ SECURE: All OAuth processing happens on backend
-   Frontend just displays success/error from backend redirect
-============================ */
-
 export default function MetaAdsCallback() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -16,22 +10,13 @@ export default function MetaAdsCallback() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    /* ============================
-       Handle Backend OAuth Callback Result
-       Backend has already:
-       1. ✅ Exchanged code for user token
-       2. ✅ Verified permissions
-       3. ✅ Fetched pages
-       4. ✅ Stored page access tokens
-    ============================ */
-    const handleBackendCallback = async () => {
+        const handleBackendCallback = async () => {
       try {
         // 1. Check if this is a direct redirect from Meta (contains 'code')
         const code = searchParams.get('code');
         const state = searchParams.get('state'); // This is our organizationId
 
         if (code && state) {
-          console.log('📦 Received code from Meta, forwarding to backend...');
 
           // Use VITE_BACKEND_URL if available, otherwise assume backend is on the same origin (production behavior)
           const backendBaseUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
@@ -81,10 +66,7 @@ export default function MetaAdsCallback() {
     handleBackendCallback();
   }, [searchParams, navigate]);
 
-  /* ============================
-     UI STATES
-  ============================ */
-
+  
   if (status === 'loading') {
     return (
       <div className="min-h-screen bg-theme flex items-center justify-center">

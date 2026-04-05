@@ -1,11 +1,30 @@
-import { supabase } from '../../../supabase/lib/supabase'
-import type { CrmUserProfile } from '../types/user'
-import type { Database } from '../../../supabase/types/database.types'
-import { formatDistanceToNow, parseISO } from 'date-fns'
-import { formatDate } from '../utils/dateFormat'
+import { supabase } from '../config/database.js';
+import { formatDistanceToNow, parseISO } from 'date-fns';
 
-type LeadRow = Database['public']['Tables']['leads']['Row']
-type UserRow = Database['public']['Tables']['users']['Row']
+/** User context loaded from DB by the controller (do not trust headers alone). */
+export interface DashboardActor {
+  organization_id: string;
+  id: string;
+  role: string;
+}
+
+const DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+
+function formatDate(value: string | number | Date | null | undefined): string {
+  if (!value) return '--/--/----';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '--/--/----';
+  return DATE_FORMATTER.format(date);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type LeadRow = any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type UserRow = any;
 
 export interface DashboardMetrics {
   leads: {
@@ -110,23 +129,19 @@ export interface DashboardData {
 }
 
 /**
- * Dashboard service for role-based data aggregation
+ * CRM dashboard aggregation (server-side Supabase service role + explicit scoping).
  */
-export class DashboardService {
-  private user: CrmUserProfile | null
+export class CrmDashboardService {
+  private user: DashboardActor;
 
-  constructor(user: CrmUserProfile | null) {
-    this.user = user
+  constructor(user: DashboardActor) {
+    this.user = user;
   }
 
   /**
    * Get dashboard data based on user role and permissions
    */
   async getDashboardData(): Promise<DashboardData> {
-    if (!this.user) {
-      throw new Error('User not authenticated')
-    }
-
     // For managers, get leads with agent info, otherwise get regular leads
     const recentLeadsPromise = this.user.role === 'manager'
       ? this.getRecentLeadsWithAgentInfo()
@@ -144,17 +159,28 @@ export class DashboardService {
       this.getPipelineAnalytics()
     ])
 
-    return {
+    const result: DashboardData = {
       metrics,
       pipelineStages,
       recentTasks,
       recentLeads,
-      teamMembers,
-      systemAnalytics,
-      systemActivity,
-      leadActivities,
-      pipelineAnalytics
+    };
+    if (teamMembers !== undefined) {
+      result.teamMembers = teamMembers;
     }
+    if (systemAnalytics !== undefined) {
+      result.systemAnalytics = systemAnalytics;
+    }
+    if (systemActivity !== undefined) {
+      result.systemActivity = systemActivity;
+    }
+    if (leadActivities !== undefined) {
+      result.leadActivities = leadActivities;
+    }
+    if (pipelineAnalytics !== undefined) {
+      result.pipelineAnalytics = pipelineAnalytics;
+    }
+    return result;
   }
 
   /**
@@ -330,12 +356,6 @@ export class DashboardService {
     const { count: totalLeads, error: countError } = await countQuery
 
     // Debug logging to verify count query result
-    console.log('🔍 Dashboard Lead Count Debug:', {
-      role: this.user?.role,
-      organizationId: this.user?.id,
-      countFromQuery: totalLeads,
-      countError: countError
-    })
 
     // Also get leads data for other calculations (deals, revenue, etc.)
     const leadsQuery = await this.buildLeadsQuery()
@@ -365,12 +385,6 @@ export class DashboardService {
     const allTimeLeads = totalLeads !== null && totalLeads !== undefined
       ? totalLeads
       : (leads.length || 0)
-
-    if (totalLeads === null || totalLeads === undefined) {
-      console.warn('⚠️ Lead count query returned null/undefined, using data query length:', leads.length)
-    }
-
-    console.log('✅ Final all-time lead count being used:', allTimeLeads)
 
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
@@ -462,10 +476,7 @@ export class DashboardService {
     }).length || 0)
 
     if (totalDeals === null || totalDeals === undefined) {
-      console.warn('⚠️ Deal count query returned null/undefined, using data query filter length')
     }
-
-    console.log('✅ Final deal count being used:', deals)
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -565,12 +576,6 @@ export class DashboardService {
       .or('is_deal.is.null,is_deal.eq.false')
 
     // Debug logging to verify count query result
-    console.log('🔍 Manager Dashboard Lead Count Debug:', {
-      managerId: this.user?.id,
-      agentIds: agentIds.length,
-      countFromQuery: totalLeads,
-      countError: countError
-    })
 
     if (countError) {
       console.error('Error fetching lead count:', countError)
@@ -601,12 +606,6 @@ export class DashboardService {
     const allTimeLeads = totalLeads !== null && totalLeads !== undefined
       ? totalLeads
       : (leads.length || 0)
-
-    if (totalLeads === null || totalLeads === undefined) {
-      console.warn('⚠️ Manager Lead count query returned null/undefined, using data query length:', leads.length)
-    }
-
-    console.log('✅ Manager Final all-time lead count being used:', allTimeLeads)
 
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
@@ -646,12 +645,6 @@ export class DashboardService {
       const createdAt = new Date(lead.created_at)
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
     }).length || 0)
-
-    if (totalDeals === null || totalDeals === undefined) {
-      console.warn('⚠️ Manager Deal count query returned null/undefined, using data query filter length')
-    }
-
-    console.log('✅ Manager Final deal count being used:', deals)
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -736,11 +729,6 @@ export class DashboardService {
       .or('is_deal.is.null,is_deal.eq.false')
 
     // Debug logging to verify count query result
-    console.log('🔍 Agent Dashboard Lead Count Debug:', {
-      agentId: this.user?.id,
-      countFromQuery: totalLeads,
-      countError: countError
-    })
 
     if (countError) {
       console.error('Error fetching lead count:', countError)
@@ -769,12 +757,6 @@ export class DashboardService {
     const allTimeLeads = totalLeads !== null && totalLeads !== undefined
       ? totalLeads
       : (leads.length || 0)
-
-    if (totalLeads === null || totalLeads === undefined) {
-      console.warn('⚠️ Agent Lead count query returned null/undefined, using data query length:', leads.length)
-    }
-
-    console.log('✅ Agent Final all-time lead count being used:', allTimeLeads)
 
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
@@ -816,10 +798,7 @@ export class DashboardService {
     }).length || 0)
 
     if (totalDeals === null || totalDeals === undefined) {
-      console.warn('⚠️ Agent Deal count query returned null/undefined, using data query filter length')
     }
-
-    console.log('✅ Agent Final deal count being used:', deals)
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -1654,9 +1633,3 @@ export class DashboardService {
   }
 }
 
-/**
- * Hook to use dashboard service
- */
-export function useDashboardService(user: CrmUserProfile | null) {
-  return new DashboardService(user)
-}

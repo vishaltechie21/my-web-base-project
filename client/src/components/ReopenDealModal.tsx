@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+import { useProfile } from '../hooks/useProfile'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
+import { fetchLeadByIdApi, updateLeadApi } from '../services/leadsServerApi'
 import { NotificationService } from '../services/notificationService'
 import type { CreateNotificationRequest } from '../types/notification'
 import type { Database, Json } from '../../../supabase/types/database.types'
@@ -38,6 +39,7 @@ export default function ReopenDealModal({
     latestReopenRequest,
     onLatestRequestChange
 }: ReopenDealModalProps) {
+  const { data: profile } = useProfile()
     const [reopenDescription, setReopenDescription] = useState('')
     const [reopenSelectedStage, setReopenSelectedStage] = useState<string>('Qualified')
     const [isReopening, setIsReopening] = useState(false)
@@ -75,7 +77,6 @@ export default function ReopenDealModal({
     const handleSubmit = async () => {
         // Safety check: Prevent submission if modal is not explicitly opened by user
         if (!isOpen) {
-            console.warn('Attempted to submit reopen request when modal is not open')
             return
         }
 
@@ -165,29 +166,9 @@ export default function ReopenDealModal({
 
         setIsReopening(true)
         try {
-            // Get current user info
-            const savedSession = localStorage.getItem('user_session')
-            let userId: string | null = null
-            let userName = 'Unknown User'
-            let currentUserRole = 'agent'
-
-            if (savedSession) {
-                try {
-                    const parsed = JSON.parse(savedSession)
-                    userId = parsed.user_id
-                    const { data: userProfile } = await supabase
-                        .from('users')
-                        .select('name, role')
-                        .eq('id', userId)
-                        .single()
-                    if (userProfile) {
-                        userName = userProfile.name || 'Unknown User'
-                        currentUserRole = userProfile.role || 'agent'
-                    }
-                } catch (e) {
-                    console.error('Error getting user info:', e)
-                }
-            }
+            const userId = profile?.id ?? null
+            const userName = profile?.name?.trim() || 'Unknown User'
+            const currentUserRole = profile?.role || 'agent'
 
             const isRequestMode = userRole !== 'organization'
 
@@ -253,43 +234,11 @@ export default function ReopenDealModal({
                 // Send notification to organization
                 try {
                     if (!lead.organization_id) {
-                        console.warn('⚠️ Cannot send notification: Organization ID is missing')
                         throw new Error('Organization ID is required for notification')
                     }
 
-                    const leadName = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '') || 'Deal'
-                    
-                    console.log('📧 Creating notification for reopen request:', {
-                        organization_id: lead.organization_id,
-                        lead_id: lead.id,
-                        lead_name: leadName,
-                        requested_by: userName
-                    })
+                    // Notification payload intentionally omitted here; timeline event acts as source of truth.
 
-                    const notificationRequest: CreateNotificationRequest = {
-                        user_id: lead.organization_id,
-                        title: 'Deal Reopen Request',
-                        body: `${userName} has requested to reopen the deal "${leadName}" and move it to ${reopenSelectedStage} stage. Reason: ${reopenDescription.trim()}`,
-                        type: 'lead_updated',
-                        priority: 'high',
-                        channels: ['in_app', 'push', 'email'],
-                        lead_id: lead.id,
-                        organization_id: lead.organization_id,
-                        action_type: 'deal_reopen_request',
-                        metadata: {
-                            requested_by: userName,
-                            requested_by_role: currentUserRole,
-                            requested_by_id: userId,
-                            requested_stage: reopenSelectedStage,
-                            reason: reopenDescription.trim(),
-                            current_stage: lead.deal_stage || 'Closed',
-                            lead_name: leadName,
-                            timestamp: new Date().toISOString()
-                        }
-                    }
-
-                    const notification = await NotificationService.createNotification(notificationRequest)
-                    console.log('✅ Notification created successfully:', notification.id)
                 } catch (notificationError) {
                     console.error('❌ Error sending notification:', notificationError)
                     if (notificationError instanceof Error) {
@@ -319,28 +268,16 @@ export default function ReopenDealModal({
                     })
                 }, 300)
             } else {
-                // Actual reopen mode: Update deal stage and clear end date
-                const { data: currentLead } = await supabase
-                    .from('leads')
-                    .select('deal_stage, deal_end_date')
-                    .eq('id', lead.id)
-                    .single()
+                const { lead: currentLead } = await fetchLeadByIdApi(lead.id)
 
-                const oldStage = currentLead?.deal_stage || 'Not Set'
-                
-                // Use the original request reason if available, otherwise use organization's description
+                const oldStage = (currentLead?.deal_stage as string) || 'Not Set'
+
                 const reopenReason = latestReopenRequest?.reason || reopenDescription.trim() || 'Deal reopened by organization'
 
-                // Update deal to reopen it
-                const { error } = await supabase
-                    .from('leads')
-                    .update({
-                        deal_stage: reopenSelectedStage,
-                        deal_end_date: null // Clear end date when reopening
-                    })
-                    .eq('id', lead.id)
-
-                if (error) throw error
+                await updateLeadApi(lead.id, {
+                    deal_stage: reopenSelectedStage,
+                    deal_end_date: null
+                })
 
                 // Create timeline event for reopening
                 const eventId = await timelineService.createTimelineEvent({
@@ -408,11 +345,6 @@ export default function ReopenDealModal({
                     try {
                         const leadName = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '') || 'Deal'
                         
-                        console.log('📧 Sending approval notification to requester:', {
-                            requester_id: latestReopenRequest.requested_by_id,
-                            lead_id: lead.id,
-                            lead_name: leadName
-                        })
 
                         const approvalNotification: CreateNotificationRequest = {
                             user_id: latestReopenRequest.requested_by_id,
@@ -435,7 +367,6 @@ export default function ReopenDealModal({
                         }
 
                         await NotificationService.createNotification(approvalNotification)
-                        console.log('✅ Approval notification sent to requester')
                     } catch (notificationError) {
                         console.error('❌ Error sending approval notification:', notificationError)
                         // Don't throw - allow the reopen to succeed even if notification fails
@@ -484,7 +415,7 @@ export default function ReopenDealModal({
 
     return (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-            {/* Backdrop */}
+            
             <div
                 className="absolute inset-0 backdrop-blur-sm transition-opacity"
                 style={{
@@ -495,9 +426,9 @@ export default function ReopenDealModal({
                 aria-hidden="true"
             />
 
-            {/* Modal */}
+            
             <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4 max-h-[90vh] flex flex-col">
-                {/* Header */}
+                
                 <div className="flex items-center justify-between p-6 border-b border-neutral-200 flex-shrink-0">
                     <h2 className="text-2xl font-semibold text-neutral-800">
                         {userRole === 'organization' ? 'Reopen Deal' : 'Request to Reopen Deal'}
@@ -510,9 +441,9 @@ export default function ReopenDealModal({
                     </button>
                 </div>
 
-                {/* Content - Scrollable */}
+                
                 <div className="p-6 space-y-6 overflow-y-auto flex-1 min-h-0">
-                    {/* Description/Reason Field */}
+                    
                     {userRole === 'organization' ? (
                         // Organization view: Show read-only request details if available, otherwise require description input
                         latestReopenRequest ? (
@@ -649,7 +580,7 @@ export default function ReopenDealModal({
                         )
                     )}
 
-                    {/* Stage Selection */}
+                    
                     <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-2">
                             Move to Stage <span className="text-error">*</span>
@@ -675,7 +606,7 @@ export default function ReopenDealModal({
                     </div>
                 </div>
 
-                {/* Footer */}
+                
                 <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg flex-shrink-0">
                     <button
                         onClick={handleClose}

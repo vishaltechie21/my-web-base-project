@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
@@ -72,14 +72,25 @@ export default function MetaWebhookConfig() {
   const loadConfigs = useCallback(async () => {
     try {
       setLoading(true);
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) {
+        setConfigs([]);
+        setLoading(false);
+        return;
+      }
       const { data, error } = await supabase
         .from('meta_webhook_config')
         .select('*')
-        .eq('organization_id', user?.organization_id || user?.id)
+        .eq('organization_id', organizationId)
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-      setConfigs(data || []);
+      setConfigs((data || []).map((row) => ({
+        ...row,
+        organization_id: row.organization_id || organizationId,
+        created_at: row.created_at || undefined,
+        updated_at: row.updated_at || undefined
+      })));
     } catch (err) {
       console.error('Error loading Meta webhook configs:', err);
       setError('Failed to load Meta webhook configurations');
@@ -92,13 +103,11 @@ export default function MetaWebhookConfig() {
   const loadFormsAndRules = useCallback(async () => {
     const orgId = user?.organization_id || user?.id;
     if (!orgId) {
-      console.log('⚠️ No organization ID available');
       return;
     }
 
     try {
       setLoadingForms(true);
-      console.log('🔄 Loading forms for organization:', orgId);
 
       // Ensure default rules exist before loading
       if (user?.role === 'organization') {
@@ -126,22 +135,16 @@ export default function MetaWebhookConfig() {
         throw formsRes.error;
       }
 
-      console.log('📋 Forms loaded:', formsRes.data?.length || 0);
-      console.log('📋 Rules from RuleManagementService:', rulesList?.length || 0);
-      console.log('📋 All rules from DB:', rulesCheckRes.data?.length || 0);
-
       // Use rules from direct DB query - this includes all rules regardless of agents
       // RuleManagementService only returns rules with agents, so use the direct query
       // Filter to only include active rules for the dropdown
-      const allRules = (rulesCheckRes.data || rulesList || []).filter((r: { is_active?: boolean }) => r.is_active !== false);
-
-      console.log('📋 Using rules:', allRules?.length || 0);
+      const allRules = (rulesCheckRes.data || rulesList || []).filter((r) => r.is_active !== false);
 
       // Map assignment rules to forms using the assignment_rule column
       // Include all rules in the map (even inactive ones) so we can show existing assignments
       const allRulesForMap = rulesCheckRes.data || rulesList || [];
       const rulesMap = new Map(allRulesForMap.map((r: { id: string; rule_name?: string; name?: string }) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
-      const formsWithRules = (formsRes.data || []).map((f: { id: string; form_id: string; form_name: string; assignment_rule?: string }) => {
+      const formsWithRules = (formsRes.data || []).map((f: { id: string; form_id: string; form_name: string; assignment_rule: string | null }) => {
         const ruleId = f.assignment_rule || null;
         return {
           id: f.id,
@@ -158,7 +161,6 @@ export default function MetaWebhookConfig() {
         id: r.id,
         rule_name: r.rule_name || r.name || 'Unnamed Rule'
       }));
-      console.log('📋 Mapped rules:', mappedRules);
       setRules(mappedRules);
     } catch (err) {
       console.error('❌ Error loading forms and rules:', err);
@@ -188,21 +190,11 @@ export default function MetaWebhookConfig() {
       const url = `${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`;
       const requestBody = { rule_id: ruleId };
 
-      console.log('🔄 Updating assignment rule:', {
-        url,
-        formId,
-        ruleId,
-        requestBody,
-        apiBaseUrl: API_BASE_URL
-      });
-
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody)
       });
-
-      console.log('📡 Response status:', res.status, res.statusText);
 
       if (!res.ok) {
         const errorText = await res.text();
@@ -218,8 +210,8 @@ export default function MetaWebhookConfig() {
         throw new Error(errorData.error || errorData.message || `Failed to update rule: ${res.status} ${res.statusText}`);
       }
 
-      const responseData = await res.json();
-      console.log('✅ Assignment rule update success:', responseData);
+      // Response successful - database updated and forms reloaded
+      // Final response data not used, relying on loadFormsAndRules() to refresh state
 
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();
@@ -249,13 +241,6 @@ export default function MetaWebhookConfig() {
       // Use the first config to sync forms
       const config = configs[0];
 
-      console.log('🔄 Syncing forms from Meta...', {
-        organization_id: orgId,
-        meta_config_id: config.id,
-        page_id: config.page_id,
-        platform: 'facebook'
-      });
-
       const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/fetch-from-meta`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -281,7 +266,6 @@ export default function MetaWebhookConfig() {
       }
 
       const data = await res.json();
-      console.log('✅ Sync response:', data);
 
       if (data.fetched === 0) {
         setSuccess('No forms found on Meta. Make sure you have active lead forms on your Meta page.');
@@ -435,6 +419,9 @@ export default function MetaWebhookConfig() {
       setSuccess(null);
 
       if (editingConfig) {
+        if (!editingConfig.id) {
+          throw new Error('Missing configuration id');
+        }
         // Update existing config
         const { error } = await supabase
           .from('meta_webhook_config')
@@ -529,26 +516,22 @@ export default function MetaWebhookConfig() {
 
   return (
     <div className="mx-auto w-full max-w-4xl">
-      {/* Header */}
+      
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-2">
           <div className="flex items-center">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fab fa-meta text-white text-xl"></i>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Meta Assignment Rules</h1>
-              <p className="text-neutral-600 text-lg">
-                Configure automated lead assignment rules for your Meta Ads forms
-              </p>
-            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">Meta Assignment Rules</h1>
           </div>
-
-
         </div>
+        <p className="text-neutral-600 text-lg">
+          Configure automated lead assignment rules for your Meta Ads forms
+        </p>
       </div>
 
-      {/* Webhook Configuration Details */}
+      
       <div className="bg-white rounded-lg shadow-lg p-6 mb-8 border border-neutral-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-neutral-800">App Configuration</h3>
@@ -740,7 +723,7 @@ export default function MetaWebhookConfig() {
         </div>
       </div>
 
-      {/* Error Message */}
+      
       {error && (
         <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
           <div className="flex">
@@ -763,7 +746,7 @@ export default function MetaWebhookConfig() {
         </div>
       )}
 
-      {/* Success Message */}
+      
       {success && (
         <div className="mb-6 p-4 bg-success-light border border-success-light rounded-lg">
           <div className="flex">
@@ -786,9 +769,7 @@ export default function MetaWebhookConfig() {
         </div>
       )}
 
-
-
-      {/* Add/Edit Form */}
+      
       {showAddForm && (
         <div className="bg-white rounded-lg shadow-lg p-8">
           <div className="mb-6">
@@ -1062,3 +1043,4 @@ export default function MetaWebhookConfig() {
     </div>
   );
 }
+

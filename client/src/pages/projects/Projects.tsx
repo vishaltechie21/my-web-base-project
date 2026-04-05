@@ -187,7 +187,7 @@ export default function Projects() {
     return (
       <div className="mx-auto w-full max-w-7xl">
         <div className="animate-pulse">
-          {/* Header Skeleton */}
+          
           <div className="mb-10">
             <div className="flex items-center mb-4">
               <div className="w-12 h-12 bg-neutral-200 rounded-xl mr-5"></div>
@@ -198,7 +198,7 @@ export default function Projects() {
             </div>
           </div>
 
-          {/* Metrics Grid Skeleton */}
+          
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-12">
             {[...Array(6)].map((_, i) => (
               <div key={i} className="bg-white p-6 rounded-2xl border border-neutral-100 h-44 flex flex-col justify-between">
@@ -211,15 +211,15 @@ export default function Projects() {
             ))}
           </div>
 
-          {/* Cards Skeleton */}
+          
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 xl:grid-cols-2">
             {[...Array(2)].map((_, i) => (
               <div key={i} className="bg-white rounded-2xl border border-neutral-100 flex flex-col md:flex-row overflow-hidden shadow-sm h-72 md:h-64">
-                {/* Left Side Skeleton */}
+                
                 <div className="w-full md:w-56 bg-neutral-50 flex items-center justify-center border-b md:border-b-0 md:border-r border-neutral-100 shrink-0">
                   <div className="w-32 h-32 bg-white rounded-2xl shadow-inner"></div>
                 </div>
-                {/* Right Side Skeleton */}
+                
                 <div className="flex-1 p-8 flex flex-col justify-between">
                   <div>
                     <div className="flex justify-between items-start mb-4">
@@ -258,9 +258,9 @@ export default function Projects() {
   if (error && projects.length === 0) {
     return (
       <div className="mx-auto w-full max-w-7xl">
-        {/* Header Section */}
+        
         <div className="mb-8">
-          <div className="flex items-center mb-4">
+          <div className="flex items-center mb-2">
             <button
               type="button"
               onClick={handleBack}
@@ -269,17 +269,19 @@ export default function Projects() {
             >
               <i className="fas fa-arrow-left text-xl"></i>
             </button>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-warehouse text-white text-xl"></i>
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-warehouse text-white text-xl"></i>
+              </div>
+              <h1 className="text-4xl font-bold text-neutral-800">Your Projects</h1>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Your Projects</h1>
-              <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
-            </div>
+          </div>
+          <div className="ml-14 pl-2">
+            <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
           </div>
         </div>
 
-        {/* Error Message */}
+        
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <div className="flex items-center">
             <div className="flex-shrink-0">
@@ -297,9 +299,9 @@ export default function Projects() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
+      
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-2">
           <div className="flex items-center">
             <button
               type="button"
@@ -309,12 +311,11 @@ export default function Projects() {
             >
               <i className="fas fa-arrow-left text-xl"></i>
             </button>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-warehouse text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Your Projects</h1>
-              <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-warehouse text-white text-xl"></i>
+              </div>
+              <h1 className="text-4xl font-bold text-neutral-800">Your Projects</h1>
             </div>
           </div>
           {profile?.role === 'organization' && (
@@ -327,9 +328,12 @@ export default function Projects() {
             </button>
           )}
         </div>
+        <div className="ml-14 pl-2">
+          <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
+        </div>
       </div>
 
-      {/* Metrics Grid */}
+      
       {metrics && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-10">
           {Object.entries(metrics).map(([key, metric], index) => {
@@ -385,7 +389,7 @@ export default function Projects() {
         </div>
       )}
 
-      {/* Error Message */}
+      
       {error && (
         <div className="mb-6 bg-error-light border border-error-light rounded-lg p-4">
           <div className="flex items-center">
@@ -398,7 +402,7 @@ export default function Projects() {
         </div>
       )}
 
-      {/* Empty State */}
+      
       {!loading && projects.length === 0 && (
         <div className="bg-background-secondary p-12 rounded-lg shadow-lg border text-center">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-neutral-100 rounded-full mb-6">
@@ -420,7 +424,7 @@ export default function Projects() {
         </div>
       )}
 
-      {/* Projects Grid */}
+      
       {!loading && projects.length > 0 && (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 xl:grid-cols-2">
           {projects.map((project) => (
@@ -429,7 +433,7 @@ export default function Projects() {
               onClick={() => handleProjectClick(project.id)}
               className="bg-white rounded-2xl shadow-xl border border-neutral-100 cursor-pointer hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 overflow-hidden flex flex-col md:flex-row group"
             >
-              {/* Left Side: Logo/Visual (V-Card Style) */}
+              
               <div className="w-full md:w-56 bg-white flex items-center justify-center border-b md:border-b-0 md:border-r border-neutral-100 shrink-0 overflow-hidden relative group">
                 {project.logo_url ? (
                   <img src={project.logo_url} alt={project.name} className="w-full h-full object-contain p-4 group-hover:scale-110 transition-transform duration-500" />
@@ -438,11 +442,11 @@ export default function Projects() {
                     <i className="fas fa-warehouse text-primary text-5xl opacity-40 group-hover:scale-110 transition-transform duration-500"></i>
                   </div>
                 )}
-                {/* Visual Accent */}
+                
                 <div className="absolute top-0 left-0 w-1.5 h-full bg-primary opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
               </div>
 
-              {/* Right Side: Info */}
+              
               <div className="flex-1 p-6 flex flex-col justify-between">
                 <div>
                   <div className="flex justify-between items-start mb-2">
@@ -476,7 +480,7 @@ export default function Projects() {
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center justify-between">
-                  {/* Assigned Agents section handled below in the original file, but we'll integrate it here for the V-Card look */}
+                  
                   <div 
                     className="flex -space-x-2 cursor-pointer hover:scale-105 transition-transform duration-200"
                     onClick={(e) => handleShowAgents(project, e)}
@@ -513,19 +517,7 @@ export default function Projects() {
                 <div className="mt-4 pt-4 border-t border-neutral-200">
                   <div className="flex items-center justify-between text-xs text-neutral-500">
                     <span>Created {formatDate(project.created_at)}</span>
-                    {/* <div className="flex items-center gap-3">
-                      {profile?.role === 'organization' && (
-                        <button
-                          type="button"
-                          onClick={(event) => handleDeleteProject(project, event)}
-                          className="text-error hover:text-error-dark cursor-pointer flex items-center gap-1"
-                        >
-                          <i className="fas fa-trash"></i>
-                          <span>Delete</span>
-                        </button>
-                      )}
-                      <i className="fas fa-chevron-right text-neutral-400"></i>
-                    </div> */}
+                    
                   </div>
                 </div>
               </div>

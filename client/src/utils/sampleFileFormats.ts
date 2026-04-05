@@ -1,7 +1,3 @@
-/**
- * Utility functions for managing custom sample file formats in localStorage
- */
-
 export interface SampleFileData {
   id: string
   name: string

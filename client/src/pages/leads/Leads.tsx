@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
-import { supabase } from '../../../../supabase/lib/supabase'
-import type { Database } from '../../../../supabase/types/database.types'
+import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
@@ -14,11 +13,23 @@ import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
+import {
+  bulkAssignLeadsApi,
+  bulkDeleteLeadsApi,
+  fetchAgentForLeadsView,
+  fetchAssignableUsersForLeads,
+  fetchLeadsFilteredCount,
+  fetchLeadsPageList,
+  fetchLeadsStatusCounts,
+  fetchLeadsTotalCount,
+  fetchUserForAssignment,
+  updateLeadApi
+} from '../../services/leadsServerApi'
 import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../utils/pagination'
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
-import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
+import { StatCard } from '../../components/StatCard'
 import TaskWidget from '../../components/TaskWidget'
 import Loader from '../../components/Loader'
 import { CustomSelect } from '../../components/ui/CustomSelect'
@@ -74,7 +85,6 @@ import {
   Handshake,
   UserCog
 } from 'lucide-react'
-
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -151,7 +161,6 @@ export default function Leads() {
   const [showExportModal, setShowExportModal] = useState(false)
   const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
-
 
   const normalizeLeadSourceLabel = (value: string) => {
     return value === 'Housing.com' ? 'Housing' : value
@@ -230,166 +239,45 @@ export default function Leads() {
 
         // Check if we're viewing a specific agent's leads
         if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
-          // Fetch agent details
-          const agentQuery = supabase
-            .from('users')
-            .select('id, name, email, role')
-            .eq('id', agentId)
-
-          if (profile.role === 'organization') {
-            agentQuery.eq('organization_id', profile.id)
-          }
-
-          if (profile.role === 'manager') {
-            agentQuery.eq('parent_id', profile.id)
-            agentQuery.eq('role', 'agent')
-          }
-
-          const { data: agentData, error: agentError } = await agentQuery.single()
-
-          if (agentError || !agentData) {
+          try {
+            const agentData = await fetchAgentForLeadsView(agentId)
+            if (!agentData) {
+              if (isMounted) {
+                setError('Agent not found')
+                setRows([])
+              }
+              return
+            }
             if (isMounted) {
-              setError('Agent not found')
-              setRows([])
-              setLoading(false)
+              setSelectedAgent(agentData)
+              setViewMode('agent')
             }
-            return
-          }
-
-          if (isMounted) {
-            setSelectedAgent(agentData)
-            setViewMode('agent')
-          }
-
-          // Fetch leads for this specific agent (include deals) - fetch in chunks to bypass 1000 limit
-          const allLeads: LeadRow[] = []
-          let offset = 0
-          const chunkSize = 1000
-          let hasMore = true
-          let fetchError: Error | null = null
-
-          while (hasMore && isMounted && !fetchError) {
-            const { data, error } = await supabase
-              .from('leads')
-              .select(`
-              *,
-              organization:users!leads_organization_id_fkey(name, email),
-              assigned_user:users!leads_assigned_to_fkey(name, email)
-            `)
-              .eq('assigned_to', agentId)
-              .order('created_at', { ascending: false })
-              .range(offset, offset + chunkSize - 1)
-
-            if (error) {
-              fetchError = error
-              break
-            }
-
-            if (data && data.length > 0) {
-              allLeads.push(...data)
-              offset += chunkSize
-              hasMore = data.length === chunkSize
-            } else {
-              hasMore = false
-            }
-          }
-
-          if (!isMounted) return
-          if (fetchError) {
-            setError(fetchError instanceof Error ? fetchError.message : String(fetchError))
+            const { leads: allLeads } = await fetchLeadsPageList(agentId)
+            if (!isMounted) return
+            setRows(allLeads as LeadRow[])
+            setError(null)
+          } catch (e) {
+            if (!isMounted) return
+            setError(e instanceof Error ? e.message : String(e))
             setRows([])
-          } else {
-            setRows(allLeads)
           }
         } else {
-          // Original logic for all leads
           if (isMounted) {
             setViewMode('all')
             setSelectedAgent(null)
           }
-
-          // Administrators can see all leads (no additional filter)
-
-          // Fetch all leads in chunks to bypass 1000 limit restriction
-          const allLeads: LeadRow[] = []
-          let offset = 0
-          const chunkSize = 1000
-          let hasMore = true
-          let fetchError: Error | null = null
-
-          // Get manager agents once if needed (for manager role)
-          let managerAgentIds: string[] = []
-          if (profile?.role === 'manager') {
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', profile.id)
-              .eq('role', 'agent')
-
-            if (agentsError) {
-              fetchError = agentsError
-              hasMore = false
-            } else {
-              managerAgentIds = managerAgents?.map(agent => agent.id) || []
-            }
-          }
-
-          while (hasMore && isMounted && !fetchError) {
-            // Rebuild query for each chunk to ensure filters are applied
-            let chunkQuery = supabase
-              .from('leads')
-              .select(`
-              *,
-              organization:users!leads_organization_id_fkey(name, email),
-              assigned_user:users!leads_assigned_to_fkey(name, email)
-            `)
-              .order('created_at', { ascending: false })
-
-            // Reapply role-based filtering
-            if (profile?.role === 'organization') {
-              chunkQuery = chunkQuery.eq('organization_id', profile.id)
-            } else if (profile?.role === 'manager') {
-              const allowedAssignees = [profile.id, ...managerAgentIds]
-              chunkQuery = chunkQuery.in('assigned_to', allowedAssignees)
-            } else if (profile?.role === 'agent') {
-              chunkQuery = chunkQuery.eq('assigned_to', profile.id)
-            }
-
-            const { data, error } = await chunkQuery.range(offset, offset + chunkSize - 1)
-
-            if (error) {
-              fetchError = error
-              break
-            }
-
-            if (data && data.length > 0) {
-              allLeads.push(...data)
-              offset += chunkSize
-              hasMore = data.length === chunkSize
-            } else {
-              hasMore = false
-            }
-          }
-
-          if (!isMounted) return
-          if (fetchError) {
-            setError(fetchError instanceof Error ? fetchError.message : String(fetchError))
-            setRows([])
-          } else {
-            setRows(allLeads)
-          }
-
-          // Fetch organizations for filter (only for administrators)
-          if (profile?.role === 'administrator' && isMounted) {
-            const { data: orgData, error: orgError } = await supabase
-              .from('users')
-              .select('id, name')
-              .eq('role', 'organization')
-              .order('name')
-
-            if (!orgError && orgData) {
+          try {
+            const { leads: allLeads, organizations: orgData } = await fetchLeadsPageList(null)
+            if (!isMounted) return
+            setRows(allLeads as LeadRow[])
+            setError(null)
+            if (profile?.role === 'administrator' && orgData?.length) {
               setOrganizations(orgData)
             }
+          } catch (e) {
+            if (!isMounted) return
+            setError(e instanceof Error ? e.message : String(e))
+            setRows([])
           }
         }
 
@@ -408,28 +296,17 @@ export default function Leads() {
 
       setLoadingUsers(true)
       try {
-        let query = supabase
-          .from('users')
-          .select('id, name, email, role, organization_id')
-          .eq('status', 'active')
-          .order('name')
-
-        if (profile.role === 'organization') {
-          query = query.in('role', ['agent', 'independent_agent', 'channel_partner']).eq('organization_id', profile.id)
-        } else if (profile.role === 'manager') {
-          query = query.eq('parent_id', profile.id).eq('role', 'agent')
-        } else if (profile.role === 'channel_partner') {
-          query = query.eq('parent_id', profile.id).eq('role', 'agent')
-        } else if (profile.role === 'administrator') {
-          query = query.in('role', ['agent', 'independent_agent', 'channel_partner'])
-        } else {
+        if (
+          profile.role !== 'organization' &&
+          profile.role !== 'manager' &&
+          profile.role !== 'channel_partner' &&
+          profile.role !== 'administrator'
+        ) {
           setAssignableUsers([])
           setLoadingUsers(false)
           return
         }
-
-        const { data, error } = await query
-        if (error) throw error
+        const data = await fetchAssignableUsersForLeads(null)
         setAssignableUsers(data || [])
       } catch (error) {
         console.error('Error fetching assignable users:', error)
@@ -452,48 +329,11 @@ export default function Leads() {
         }
 
         try {
-          let query = supabase
-            .from('leads')
-            .select('id', { count: 'exact', head: true })
-            // Exclude deals from lead count (only count leads where is_deal is false or null)
-            .or('is_deal.is.null,is_deal.eq.false')
-
-          // Check if we're viewing a specific agent's leads
-          if (agentId && profile.role === 'organization') {
-            query = query.eq('assigned_to', agentId)
-          } else {
-            // Apply role-based filtering for lead visibility
-            if (profile.role === 'organization') {
-              query = query.eq('organization_id', profile.id)
-            } else if (profile.role === 'manager') {
-              // Managers can only see leads assigned to their agents
-              const { data: managerAgents, error: agentsError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', profile.id)
-                .eq('role', 'agent')
-
-              if (agentsError) throw agentsError
-
-              const agentIds = managerAgents?.map(agent => agent.id) || []
-              const allowedAssignees = [profile.id, ...agentIds]
-              query = query.in('assigned_to', allowedAssignees)
-            } else if (profile.role === 'agent' || profile.role === 'independent_agent' || profile.role === 'channel_partner') {
-              // Agents and partners can only see leads assigned to them
-              query = query.eq('assigned_to', profile.id)
-            }
-            // Administrators can see all leads (no additional filter)
-          }
-
-          const { count, error } = await query
-
+          const count = await fetchLeadsTotalCount(
+            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+          )
           if (!isMounted) return
-          if (error) {
-            console.error('Error fetching total leads count:', error)
-            setTotalLeadsCount(0)
-          } else {
-            setTotalLeadsCount(count || 0)
-          }
+          setTotalLeadsCount(count)
         } catch (error) {
           console.error('Error fetching total leads count:', error)
           if (isMounted) {
@@ -516,89 +356,13 @@ export default function Leads() {
         }
 
         try {
-          // Build base query for non-deal leads
-          const buildCountQuery = () => {
-            let query = supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .or('is_deal.is.null,is_deal.eq.false')
-
-            // Apply role-based filtering
-            if (agentId && profile.role === 'organization') {
-              query = query.eq('assigned_to', agentId)
-            } else {
-              if (profile.role === 'organization') {
-                query = query.eq('organization_id', profile.id)
-              } else if (profile.role === 'manager') {
-                // Will be handled separately for manager role
-              } else if (profile.role === 'agent' || profile.role === 'independent_agent' || profile.role === 'channel_partner') {
-                query = query.eq('assigned_to', profile.id)
-              }
-            }
-            return query
-          }
-
-          // For manager role, get agent IDs first
-          let managerAgentIds: string[] = []
-          if (profile.role === 'manager') {
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', profile.id)
-              .eq('role', 'agent')
-
-            if (agentsError) throw agentsError
-            managerAgentIds = managerAgents?.map(agent => agent.id) || []
-          }
-
-          // Build queries for each status
-          const buildStatusQuery = (statusFilter: string | null) => {
-            let query = buildCountQuery()
-
-            if (profile.role === 'manager') {
-              const allowedAssignees = [profile.id, ...managerAgentIds]
-              query = query.in('assigned_to', allowedAssignees)
-            }
-
-            if (statusFilter === 'Not Contacted') {
-              query = query.eq('status', 'Not Contacted')
-            } else if (statusFilter === 'Contacted') {
-              query = query.eq('status', 'Contacted')
-            } else {
-              // Other statuses: exclude 'Not Contacted' and 'Contacted'
-              query = query.or('status.is.null,status.neq.Not Contacted')
-                .or('status.is.null,status.neq.Contacted')
-            }
-
-            return query
-          }
-
-          // Fetch counts for each status in parallel
-          const [notContactedResult, contactedResult, otherResult] = await Promise.all([
-            buildStatusQuery('Not Contacted'),
-            buildStatusQuery('Contacted'),
-            buildStatusQuery('Other')
-          ])
-
+          const counts = await fetchLeadsStatusCounts(
+            agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null
+          )
           if (!isMounted) return
-
-          if (notContactedResult.error) {
-            console.error('Error fetching not contacted count:', notContactedResult.error)
-          } else {
-            setNotContactedCount(notContactedResult.count || 0)
-          }
-
-          if (contactedResult.error) {
-            console.error('Error fetching contacted count:', contactedResult.error)
-          } else {
-            setContactedCount(contactedResult.count || 0)
-          }
-
-          if (otherResult.error) {
-            console.error('Error fetching other count:', otherResult.error)
-          } else {
-            setOtherLeadCount(otherResult.count || 0)
-          }
+          setNotContactedCount(counts.notContacted)
+          setContactedCount(counts.contacted)
+          setOtherLeadCount(counts.other)
         } catch (error) {
           console.error('Error fetching status counts:', error)
           if (isMounted) {
@@ -629,115 +393,14 @@ export default function Leads() {
         }
 
         try {
-          let query = supabase
-            .from('leads')
-            .select('id', { count: 'exact', head: true })
-
-          // Apply role-based filtering
-          if (agentId && profile.role === 'organization') {
-            query = query.eq('assigned_to', agentId)
-          } else {
-            if (profile.role === 'organization') {
-              query = query.eq('organization_id', profile.id)
-            } else if (profile.role === 'manager') {
-              const { data: managerAgents, error: agentsError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', profile.id)
-                .eq('role', 'agent')
-
-              if (agentsError) throw agentsError
-
-              const agentIds = managerAgents?.map(agent => agent.id) || []
-              const allowedAssignees = [profile.id, ...agentIds]
-              query = query.in('assigned_to', allowedAssignees)
-            } else if (profile.role === 'agent' || profile.role === 'independent_agent' || profile.role === 'channel_partner') {
-              query = query.eq('assigned_to', profile.id)
-            }
-          }
-
-          // Apply status filter
-          if (statusFilter === 'deals') {
-            query = query.eq('is_deal', true)
-          } else if (statusFilter !== 'all' && statusFilter !== '') {
-            if (statusFilter === 'Other') {
-              query = query.or('is_deal.is.null,is_deal.eq.false')
-                .or('status.is.null,status.neq.Not Contacted')
-                .or('status.is.null,status.neq.Contacted')
-            } else {
-              query = query.eq('status', statusFilter)
-                .or('is_deal.is.null,is_deal.eq.false')
-            }
-          } else {
-            query = query.or('is_deal.is.null,is_deal.eq.false')
-          }
-
-          // Apply organization filter
-          if (organizationFilter !== 'all') {
-            query = query.eq('organization_id', organizationFilter)
-          }
-
-          // Apply lead source filter
-          if (leadSourceFilter !== 'all') {
-            if (leadSourceFilter === 'Website') {
-              query = query.eq('ad_platform', 'website')
-            } else if (leadSourceFilter === 'Google') {
-              query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
-                .not('lead_source', 'ilike', '%facebook%')
-                .not('lead_source', 'ilike', '%meta%')
-            } else if (leadSourceFilter === 'Meta') {
-              query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
-            } else if (leadSourceFilter === 'Manual Entry') {
-              query = query.or('lead_source.ilike.%chat%,lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
-            } else if (leadSourceFilter === 'Excel Import') {
-              query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
-            } else if (leadSourceFilter === 'Other') {
-              // Other excludes all main categories, manual entry, and excel import
-              query = query.neq('ad_platform', 'website')
-              query = query.not('lead_source', 'eq', 'Google')
-              query = query.not('lead_source', 'eq', 'Meta')
-              query = query.not('lead_source', 'ilike', '%ivr%')
-              query = query.not('lead_source', 'ilike', '%inbound%')
-              query = query.not('lead_source', 'ilike', '%housing%')
-              // Exclude Manual Entry
-              query = query.not('lead_source', 'ilike', '%manual%')
-              query = query.not('lead_source', 'eq', 'Manual Entry')
-              query = query.not('lead_source', 'eq', 'Cold Call')
-              query = query.not('lead_source', 'eq', 'External Referral')
-              query = query.not('lead_source', 'eq', 'Web Research')
-              query = query.not('lead_source', 'ilike', '%chat%')
-              // Exclude Excel Import
-              query = query.not('lead_source', 'ilike', '%excel import%')
-              query = query.not('lead_source', 'ilike', '%import%')
-              query = query.not('lead_source', 'ilike', '%excel%')
-              query = query.not('lead_source', 'ilike', '%csv%')
-              query = query.not('lead_source', 'ilike', '%upload%')
-            } else if (leadSourceFilter === 'Tata Tele') {
-              // Match Inbound/IVR but EXCLUDE CallerDesk leads
-              query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
-              query = query.not('description', 'ilike', '%callerdesk%')
-              query = query.not('lead_source', 'ilike', '%callerdesk%')
-            } else if (leadSourceFilter === 'CallerDesk') {
-              query = query.or('lead_source.ilike.%callerdesk%,description.ilike.%callerdesk%')
-            } else if (leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') {
-              query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
-              // Exclude Website leads to avoid double counting (matching counting logic)
-              query = query.neq('ad_platform', 'website')
-            }
-          }
-
-          // Note: Search term and advanced filters are client-side only, so we can't count them server-side
-          // We'll use the count query result and let client-side filtering handle the rest for display
-
-          const { count, error } = await query
-
+          const count = await fetchLeadsFilteredCount({
+            agentId: agentId && (profile.role === 'organization' || profile.role === 'manager') ? agentId : null,
+            statusFilter: statusFilter === 'all' ? '' : statusFilter,
+            organizationFilter,
+            leadSourceFilter
+          })
           if (!isMounted) return
-          if (error) {
-            console.error('Error fetching filtered count:', error)
-            setFilteredCount(0)
-          } else {
-            setFilteredCount(count || 0)
-          }
+          setFilteredCount(count)
         } catch (error) {
           console.error('Error fetching filtered count:', error)
           if (isMounted) {
@@ -893,7 +556,6 @@ export default function Leads() {
     setCurrentPage(1)
   }
 
-
   useEffect(() => {
     if (hasAppliedUrlFilters.current) {
       return
@@ -931,7 +593,6 @@ export default function Leads() {
           : statusFilter === 'Other'
             ? (row.is_deal === null || row.is_deal === false) && row.status !== 'Not Contacted' && row.status !== 'Contacted'
             : (row.status === statusFilter && (row.is_deal === null || row.is_deal === false)) // For other status filters, only match leads (not deals)
-
 
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
@@ -1320,7 +981,6 @@ export default function Leads() {
     }
   }
 
-
   // Pagination calculations
   // Use real count from database when no filters are applied, otherwise use filtered count
   const hasActiveFilters = searchTerm || (statusFilter !== 'all' && statusFilter !== '') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || (zohoFilters && zohoFilters.fieldFilters && zohoFilters.fieldFilters.some((f: FieldFilter) => {
@@ -1519,16 +1179,6 @@ export default function Leads() {
       return
     }
 
-    console.log('Starting lead assignment:', {
-      leadId: assigningLead.id,
-      userId,
-      userName,
-      profile: profile?.role,
-      organizationId: profile?.organization_id,
-      currentUserId: profile?.id,
-      authUser: await supabase.auth.getUser()
-    })
-
     try {
       // STEP 1: Check for duplicate assignment
       if (assigningLead.assigned_to === userId) {
@@ -1550,32 +1200,19 @@ export default function Leads() {
       // First try to find in assignableUsers to avoid extra query
       let userData = assignableUsers.find(u => u.id === userId)
 
-      // If not found in assignableUsers, fetch from database
+      // If not found in assignableUsers, fetch via API (permission-checked server-side)
       if (!userData) {
-        const { data: fetchedUserData, error: userError } = await supabase
-          .from('users')
-          .select('id, name, email, role, organization_id')
-          .eq('id', userId)
-          .single()
-
-        if (userError) {
-          console.error('Error fetching user data:', userError)
-          throw userError
+        try {
+          userData = await fetchUserForAssignment(userId)
+        } catch (e) {
+          console.error('Error fetching user data:', e)
+          throw e
         }
-
-        userData = fetchedUserData
       }
 
       if (profile?.role === 'manager' || profile?.role === 'channel_partner') {
-        const { data: managedAgent, error: managedAgentError } = await supabase
-          .from('users')
-          .select('id')
-          .eq('id', userId)
-          .eq('parent_id', profile.id)
-          .eq('role', 'agent')
-          .single()
-
-        if (managedAgentError || !managedAgent) {
+        const managedOk = assignableUsers.some(u => u.id === userId)
+        if (!managedOk) {
           await Swal.fire({
             title: 'Permission Denied',
             text: 'You can only assign leads to agents under your management.',
@@ -1587,15 +1224,6 @@ export default function Leads() {
           return
         }
       }
-
-      console.log('User data fetched:', userData)
-
-      console.log('Updating lead with:', {
-        leadId: assigningLead.id,
-        assignedTo: userId,
-        userIdType: typeof userId,
-        userIdLength: userId?.length
-      })
 
       // Validate UUID format
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -1614,17 +1242,7 @@ export default function Leads() {
         updateData.organization_id = profile.id
       }
 
-      const { error } = await supabase
-        .from('leads')
-        .update(updateData)
-        .eq('id', assigningLead.id)
-
-      if (error) {
-        console.error('Error updating lead:', error)
-        throw error
-      }
-
-      console.log('Lead updated successfully')
+      await updateLeadApi(assigningLead.id, updateData as Record<string, unknown>)
 
       // Update local state immediately with assigned user information
       setRows(prevRows =>
@@ -1667,8 +1285,6 @@ export default function Leads() {
         console.error('Error recording assignment timeline event:', timelineError)
       }
 
-      console.log('Local state updated, closing modal')
-
       // Close modal first for immediate feedback
       setShowAssignModal(false)
       setAssigningLead(null)
@@ -1704,8 +1320,6 @@ export default function Leads() {
     } catch (error) {
       console.error('Error assigning lead:', error)
 
-      console.log('Assignment failed, closing modal')
-
       // Close modal even on error
       setShowAssignModal(false)
       setAssigningLead(null)
@@ -1717,8 +1331,6 @@ export default function Leads() {
       })
     }
   }
-
-
 
   // Open bulk assign modal (validate selection first)
   const handleOpenBulkAssignModal = () => {
@@ -1763,22 +1375,9 @@ export default function Leads() {
     try {
       const leadIds = Array.from(selectedLeads)
 
-      // Double-check no selected lead has been assigned in the meantime
-      const { data: checkData, error: checkError } = await supabase
-        .from('leads')
-        .select('id, assigned_to, organization_id, full_name')
-        .in('id', leadIds)
+      const checkData = rows.filter(r => selectedLeads.has(r.id))
 
-      if (checkError) throw checkError
-      // allow reassignment; we'll create appropriate timeline events later
-
-      // Update selected leads in one call
-      const { error } = await supabase
-        .from('leads')
-        .update({ assigned_to: userId })
-        .in('id', leadIds)
-
-      if (error) throw error
+      await bulkAssignLeadsApi(leadIds, userId)
 
       // Update local state immediately
       setRows(prev => prev.map(r => selectedLeads.has(r.id) ? { ...r, assigned_to: userId, assigned_user: { name: userName, email: r.assigned_user?.email ?? '' } } : r))
@@ -1902,51 +1501,14 @@ export default function Leads() {
       try {
         setLoading(true)
         const leadsToDelete = Array.from(selectedLeads)
+        const deletedCount = leadsToDelete.length
 
-        // 1. Delete call logs for all selected leads
-        const { error: callLogsError } = await supabase
-          .from('call_logs')
-          .delete()
-          .in('lead_id', leadsToDelete)
-
-        if (callLogsError) {
-          console.error('Error deleting call logs:', callLogsError)
-          throw new Error('Failed to delete related call logs')
-        }
-
-        // 2. Delete timeline events for all selected leads
-        const { error: timelineError } = await supabase
-          .from('timeline_events')
-          .delete()
-          .in('lead_id', leadsToDelete)
-
-        if (timelineError) {
-          console.error('Error deleting timeline events:', timelineError)
-          throw new Error('Failed to delete related timeline events')
-        }
-
-        // 3. Delete tasks
-        const { error: tasksError } = await supabase
-          .from('tasks')
-          .delete()
-          .in('lead_id', leadsToDelete)
-
-        if (tasksError) {
-          console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
-        }
-
-        // 4. Finally delete the leads
-        const { error } = await supabase
-          .from('leads')
-          .delete()
-          .in('id', leadsToDelete)
-
-        if (error) throw error
+        await bulkDeleteLeadsApi(leadsToDelete)
 
         // Update local state by removing deleted leads
         setRows(prevRows => prevRows.filter(row => !selectedLeads.has(row.id)))
         setSelectedLeads(new Set())
-        setTotalLeadsCount(prev => Math.max(0, prev - selectedLeads.size))
+        setTotalLeadsCount(prev => Math.max(0, prev - deletedCount))
 
         await Swal.fire(
           'Deleted!',
@@ -2247,43 +1809,35 @@ export default function Leads() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar: full-screen overlay on mobile/tablet, inline on lg+ */}
-      {showZohoFilters && (
-        <div className="fixed inset-0 z-40 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:shrink-0">
-          <div
-            className="absolute inset-0 bg-black/30 lg:hidden"
-            onClick={() => setShowZohoFilters(false)}
-            aria-hidden="true"
-          />
-          <div className="absolute left-0 top-0 bottom-0 w-full max-w-[20rem] bg-white border-r border-neutral-200 shadow-2xl overflow-hidden lg:relative lg:left-auto lg:top-auto lg:bottom-auto lg:max-w-none lg:w-80 lg:shadow-lg lg:rounded-lg lg:mr-5">
-            <ZohoStyleFilterPanel
-              ref={zohoFilterPanelRef}
-              entityType="leads"
-              userRole={profile?.role || 'agent'}
-              userId={profile?.id || ''}
-              organizationId={profile?.organization_id || undefined}
-              onApplyFilters={handleApplyZohoFilters}
-              onClearFilters={handleClearZohoFilters}
-              activeFilterCount={activeZohoFiltersCount}
-              onClose={() => setShowZohoFilters(false)}
-            />
-          </div>
-        </div>
-      )}
+      
+      <div
+        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? 'w-80 mr-5 opacity-100' : 'w-0 mr-0 opacity-0'}`}
+      >
+        <ZohoStyleFilterPanel
+          ref={zohoFilterPanelRef}
+          entityType="leads"
+          userRole={profile?.role || 'agent'}
+          userId={profile?.id || ''}
+          organizationId={profile?.organization_id || undefined}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          onClose={() => setShowZohoFilters(false)}
+        />
+      </div>
 
-      {/* Field Selection Modal */}
+      
       <FieldSelectionModal
         isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}        onExport={handlePerformExport}
+        onClose={() => setShowExportModal(false)} onExport={handlePerformExport}
         availableFields={LEAD_EXPORT_FIELDS}
         title="Export Leads"
       />
       <TaskWidget user={profile ?? null} />
 
-
-      {/* Main Content */}
+      
       <div className="flex-1 min-w-0">
-        {/* Permission Check */}
+        
         {profileLoading ? (
           <div className="flex items-center justify-center min-h-[320px]">
             <Loader embedded />
@@ -2316,47 +1870,45 @@ export default function Leads() {
             </div>
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-7xl px-3 sm:px-4 lg:px-6">
-            {/* Header */}
-            <div className="mb-5 rounded-[24px] border border-[#cfe5d2] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.22),_transparent_36%),linear-gradient(135deg,_#edf9ef,_#f8fdf9_58%,_#eef4ef)] p-3 shadow-[0_14px_38px_rgba(15,23,42,0.08)] sm:p-4 lg:p-5">
-              <div className="mb-4 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                <div className="flex items-center">
-                  {viewMode === 'agent' && (
-                    <button
-                      onClick={() => navigate(-1)}
-                      className="mr-3 flex min-h-[42px] min-w-[42px] items-center justify-center rounded-xl border border-[#d8ead9] bg-white/85 p-2.5 text-neutral-600 shadow-sm transition-colors duration-200 hover:bg-white hover:text-success cursor-pointer"
-                    >
-                      <ArrowLeft className="w-5 h-5" />
-                    </button>
-                  )}
-                  <div className="mr-3 flex h-12 w-12 items-center justify-center rounded-xl bg-success text-white shadow-[0_12px_24px_rgba(22,163,74,0.24)] flex-shrink-0">
-                    <Users className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#bbf7d0] bg-white/80 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-success shadow-sm">
-                      <Leaf className="w-3 h-3" />
-                      Lead Workspace
-                    </span>
-                    <h1 className="mb-1 text-3xl font-black tracking-tight text-neutral-900 sm:text-[2rem]">
+          <div className="mx-auto w-full max-w-7xl">
+            
+            <div className="mb-8">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex flex-col">
+                  <div className="flex items-center">
+                    {viewMode === 'agent' && (
+                      <button
+                        onClick={() => navigate(-1)}
+                        className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                      >
+                        <i className="fas fa-arrow-left text-xl"></i>
+                      </button>
+                    )}
+                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                      <i className="fas fa-users text-white text-xl"></i>
+                    </div>
+                    <h1 className="text-4xl font-bold text-neutral-800">
                       {viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
                         profile?.role === 'organization' ? 'Leads Management' :
                           profile?.role === 'manager' ? 'Agent Leads Overview' :
                             profile?.role === 'agent' ? 'My Assigned Leads' :
                               'Leads Management'}
                     </h1>
-                    <p className="max-w-2xl text-sm leading-5 text-neutral-600">
-                      {viewMode === 'agent' ? `Viewing all leads assigned to ${selectedAgent?.name}` :
-                        profile?.role === 'organization' ? "View and manage all your organization's leads" :
-                          profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
-                            profile?.role === 'agent' ? 'View and work on your assigned leads' :
-                              'View and manage all leads'}
-                    </p>
                   </div>
+                  <p className="text-neutral-600 text-lg mt-2">
+                    {viewMode === 'agent' ? `Viewing all leads assigned to  ${selectedAgent?.name}` :
+                      profile?.role === 'organization' ? "View and manage all your organization's leads" :
+                        profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
+                          profile?.role === 'agent' ? 'View and work on your assigned leads' :
+                            'View and manage all leads'}
+                  </p>
                 </div>
 
                 {/* Action buttons */}
                 <div className="flex flex-wrap items-center gap-3 xl:justify-end">
                   {/* Refresh Housing.com Leads Button */}
+<div className="flex items-center gap-3">
+                  
                   {(profile?.role === 'organization' || profile?.role === 'administrator') && (
                     <button
                       onClick={handleRefreshHousingLeads}
@@ -2378,85 +1930,103 @@ export default function Leads() {
                     </button>
                   )}
 
+                  
+                  <div className="relative">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <input
+                      type="text"
+                      placeholder="Search leads by name, email, phone, or description..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                    />
+                  </div>
+
+                  <div className="relative group">
+                    <button
+                      type="button"
+                      data-filter-toggle="true"
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                      }}
+                      onMouseUp={(e) => {
+                        e.stopPropagation();
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
+                        setShowZohoFilters(!showZohoFilters);
+                      }}
+                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
+                        ? 'bg-white text-primary border-2 border-primary shadow-md'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
+                        } relative`}
+                    >
+                      <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                      <span data-filter-toggle="true">
+                        {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
+                      </span>
+                      {activeZohoFiltersCount > 0 && (
+                        <span
+                          data-filter-toggle="true"
+                          className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
+                          {activeZohoFiltersCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <NavbarActionsPortal className="flex-nowrap">
-                <NavbarSearch 
-                  value={searchTerm}
-                  onChange={setSearchTerm}
-                  placeholder="Search leads by name, email, phone..."
-                />
-                <NavbarFilterButton 
-                  showFilters={showZohoFilters}
-                  setShowFilters={setShowZohoFilters}
-                  activeFilterCount={activeZohoFiltersCount}
-                  disabled={activeZohoFiltersCount > 0}
-                />
-              </NavbarActionsPortal>
-
-              {/* Stats Cards - Show for all roles including administrators */}
-              <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 {/* Total Leads */}
-                <MetricCard
+                <StatCard
                   title={profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' : profile?.role === 'manager' ? 'Agent Leads' : 'Total Leads'}
                   value={totalLeadsCount}
-                  icon={<BarChart className="w-5 h-5" />}
+                  icon="fas fa-chart-bar"
+                  color="primary"
                   isActive={statusFilter === 'all'}
                   onClick={() => setStatusFilter('all')}
-                  className="p-3 rounded-[14px]"
                 />
 
                 {/* Contacted Leads */}
-                <MetricCard
+                <StatCard
                   title="Contacted Leads"
                   value={contactedCount}
-                  icon={<Phone className="w-5 h-5" />}
+                  icon="fas fa-phone"
+                  color="success"
                   isActive={statusFilter === 'Contacted'}
                   onClick={() => setStatusFilter('Contacted')}
-                  className="p-3 rounded-[14px]"
                 />
 
                 {/* Non Contacted Leads */}
-                <MetricCard
+                <StatCard
                   title="Non Contacted Leads"
                   value={notContactedCount}
-                  icon={<Clock className="w-5 h-5" />}
+                  icon="fas fa-user-clock"
+                  color="warning"
                   isActive={statusFilter === 'Not Contacted'}
                   onClick={() => setStatusFilter('Not Contacted')}
-                  className="p-3 rounded-[14px]"
                 />
 
                 {/* Other Lead */}
-                <MetricCard
+                <StatCard
                   title="Other Lead"
                   value={otherLeadCount}
-                  icon={<MoreHorizontal className="w-5 h-5" />}
+                  icon="fas fa-ellipsis-h"
+                  color="error"
                   isActive={statusFilter === 'Other'}
                   onClick={() => setStatusFilter('Other')}
-                  className="p-3 rounded-[14px]"
                 />
               </div>
 
-              {/* Top bulk action bar removed - actions are shown near the table */}
+              
 
+              
+              
 
-              {/* Advanced Filters Panel - Commented Out */}
-              {/* {showAdvancedFilters && (
-          <AdvancedFilterPanel
-            userRole={profile?.role || 'agent'}
-            userId={profile?.id || ''}
-            organizationId={profile?.organization_id || undefined}
-            onApplyFilters={handleApplyAdvancedFilters}
-            onClearFilters={handleClearAdvancedFilters}
-            onExportResults={handleExportFilteredResults}
-            activeFilters={advancedFilters}
-            isLoading={isApplyingFilters}
-          />
-        )} */}
-
-              {/* Lead Source Statistics */}
-              <SectionCard className="mb-5 border-[#cfe5d2] bg-[linear-gradient(180deg,_#f3fbf4,_#f9fdf9)]" contentClassName="p-4">
+              
+              <div className="mb-8">
                 <LeadSourceStats
                   organizationId={profile?.organization_id || undefined}
                   agentId={viewMode === 'agent' ? selectedAgent?.id : undefined}
@@ -2466,7 +2036,7 @@ export default function Leads() {
                 />
               </SectionCard>
 
-              {/* Results Summary */}
+              
               {shouldShowFilterBar && (
                 <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -2494,7 +2064,7 @@ export default function Leads() {
                         </div>
                       </div>
 
-                      {/* Detailed Filter Information */}
+                      
                       {activeFilterDetails.length > 0 && (
                         <div className="ml-11 mt-2 space-y-2">
                           {activeFilterDetails.map((filter) => (
@@ -2575,9 +2145,9 @@ export default function Leads() {
               )}
             </div>
 
-            {/* Table Container with Loading Overlay */}
+            
 
-            {/* Duplicate Bulk Action Bar (show near table as well) */}
+            
             {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
               <div className="mb-6">
                 <div
@@ -2588,7 +2158,7 @@ export default function Leads() {
         shadow-lg border border-primary-dark
       "
                 >
-                  {/* Left: Selected Info */}
+                  
                   <div className="flex items-center gap-3 text-white">
                     <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
                       <CheckSquare className="w-5 h-5 text-white" />
@@ -2598,9 +2168,9 @@ export default function Leads() {
                     </span>
                   </div>
 
-                  {/* Right: Actions */}
+                  
                   <div className="flex items-center gap-3 flex-wrap justify-end">
-                    {/* Clear Selection */}
+                    
                     <button
                       onClick={() => {
                         setSelectedLeads(new Set())
@@ -2619,7 +2189,7 @@ export default function Leads() {
                       Clear Selection
                     </button>
 
-                    {/* Bulk Assign (Admin only) */}
+                    
                     {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleOpenBulkAssignModal}
@@ -2631,7 +2201,7 @@ export default function Leads() {
                       </button>
                     )}
 
-                    {/* Delete Selected */}
+                    
                     {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleBulkDelete}
@@ -2653,7 +2223,7 @@ export default function Leads() {
               </div>
             )}
             <div className="relative">
-              {/* Loading Overlay */}
+              
               {isPaginating && (
                 <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center rounded-lg">
                   <div className="flex items-center gap-3 text-primary">
@@ -2663,121 +2233,8 @@ export default function Leads() {
                 </div>
               )}
 
-              {/* Table */}
-              <SectionCard
-                title="Recent Leads"
-                subtitle={totalItems === 0 ? 'View 0 of total 0 items' : `View ${startIndex + 1}-${Math.min(endIndex, totalItems)} of total ${totalItems} items`}
-                icon={<List className="w-5 h-5 text-success" />}
-                contentClassName="p-0 overflow-hidden table-wrapper"
-                action={
-                  <div className="flex flex-row items-center">
-                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
-                      <div className="relative flex items-center mr-3">
-                        <div className="relative">
-                          <button
-                            onClick={() => {
-                              if (isSelectionMode) {
-                                setIsSelectionMode(false);
-                                setSelectedLeads(new Set());
-                              } else {
-                                setShowSelectionDropdown(!showSelectionDropdown);
-                              }
-                            }}
-                            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
-                              ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
-                              : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
-                              }`}
-                            title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
-                          >
-                            {isSelectionMode ? <CheckCheck className="w-4 h-4" /> : <ListChecks className="w-4 h-4" />}
-                            <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
-                            {selectedLeads.size > 0 && (
-                              <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
-                                {selectedLeads.size}
-                              </span>
-                            )}
-                            {!isSelectionMode && <ChevronDown className={`w-3.5 h-3.5 ml-1 transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`} />}
-                          </button>
-                          {showSelectionDropdown && !isSelectionMode && (
-                            <>
-                              <div
-                                className="fixed inset-0 z-20"
-                                onClick={() => setShowSelectionDropdown(false)}
-                              ></div>
-                              <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
-                                <button
-                                  onClick={() => {
-                                    setIsSelectionMode(true);
-                                    handleSelectAllLeads();
-                                    setShowSelectionDropdown(false);
-                                  }}
-                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
-                                >
-                                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                                    <CheckCheck className="w-4 h-4" />
-                                  </div>
-                                  <div>
-                                    <div className="font-bold">Select all on page</div>
-                                    <div className="text-[10px] text-neutral-500">Select current page leads</div>
-                                  </div>
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setIsSelectionMode(true);
-                                    setShowSelectionDropdown(false);
-                                  }}
-                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
-                                >
-                                  <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
-                                    <MousePointer2 className="w-4 h-4" />
-                                  </div>
-                                  <div>
-                                    <div className="font-bold">Manual selection</div>
-                                    <div className="text-[10px] text-neutral-500">Select one by one</div>
-                                  </div>
-                                </button>
-                              </div>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl border border-primary/5">
-                      <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
-                        <Layers className="w-4 h-4 text-primary/70" />
-                        Show:
-                      </label>
-                      <CustomSelect
-                        value={itemsPerPage}
-                        onChange={(val) => {
-                          const nextValue = Number(val);
-                          setItemsPerPage(nextValue);
-                          try {
-                            if (typeof window !== 'undefined') {
-                              localStorage.setItem(LEADS_ITEMS_PER_PAGE_STORAGE_KEY, String(nextValue));
-                            }
-                          } catch {
-                            // ignore
-                          }
-                          const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue);
-                          if (nextSearchParams.toString() !== searchParams.toString()) {
-                            setSearchParams(nextSearchParams, { replace: true });
-                          }
-                          handlePageChange(1);
-                        }}
-                        disabled={isPaginating}
-                        options={[
-                          { value: 10, label: '10 items' },
-                          { value: 20, label: '20 items' },
-                          { value: 50, label: '50 items' },
-                          { value: 100, label: '100 items' },
-                        ]}
-                        className="w-32"
-                      />
-                    </div>
-                  </div>
-                }
-              >
+              
+              <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
                 {loading ? (
                   <div className="p-12 text-center">
                     <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
@@ -2811,15 +2268,142 @@ export default function Leads() {
                   </div>
                 ) : (
                   <>
-                    <div className="relative min-w-0 overflow-x-auto">
+                    
+                    <div className="px-6 py-4 border-b border-neutral-200">
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <h2 className="text-lg font-semibold text-neutral-900">Recent Leads</h2>
+                          <p className="text-sm text-neutral-500 mt-1">
+                            {totalItems === 0 ? (
+                              'View 0 of total 0 items'
+                            ) : (
+                              `View ${startIndex + 1}-${Math.min(endIndex, totalItems)} of total ${totalItems} items`
+                            )}
+                          </p>
+                        </div>
+
+                        <div className='flex flex-row items-center '>
+
+                          {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                            <div className="relative flex items-center mr-3">
+                              <div className="relative">
+                                <button
+                                  onClick={() => {
+                                    if (isSelectionMode) {
+                                      setIsSelectionMode(false);
+                                      setSelectedLeads(new Set());
+                                    } else {
+                                      setShowSelectionDropdown(!showSelectionDropdown);
+                                    }
+                                  }}
+                                  className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
+                                    ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
+                                    : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
+                                    }`}
+                                  title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
+                                >
+                                  <i className={`fas ${isSelectionMode ? 'fa-check-double' : 'fa-list-check'} text-sm`}></i>
+                                  <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
+
+                                  {selectedLeads.size > 0 && (
+                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                                      {selectedLeads.size}
+                                    </span>
+                                  )}
+                                  {!isSelectionMode && <i className={`fas fa-chevron-down ml-1 text-[10px] transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`}></i>}
+                                </button>
+
+                                {showSelectionDropdown && !isSelectionMode && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-20"
+                                      onClick={() => setShowSelectionDropdown(false)}
+                                    ></div>
+                                    <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                                      <button
+                                        onClick={() => {
+                                          setIsSelectionMode(true);
+                                          handleSelectAllLeads(); // This will select all on current page
+                                          setShowSelectionDropdown(false);
+                                        }}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                      >
+                                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                          <i className="fas fa-check-double text-xs"></i>
+                                        </div>
+                                        <div>
+                                          <div className="font-bold">Select all on page</div>
+                                          <div className="text-[10px] text-neutral-500">Select current page leads</div>
+                                        </div>
+                                      </button>
+                                      <button
+                                        onClick={() => {
+                                          setIsSelectionMode(true);
+                                          setShowSelectionDropdown(false);
+                                        }}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                      >
+                                        <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
+                                          <i className="fas fa-mouse-pointer text-xs"></i>
+                                        </div>
+                                        <div>
+                                          <div className="font-bold">Manual selection</div>
+                                          <div className="text-[10px] text-neutral-500">Select one by one</div>
+                                        </div>
+                                      </button>
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl border border-primary/5">
+                            <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
+                              <i className="fas fa-layer-group text-primary/70"></i>
+                              Show:
+                            </label>
+                            <CustomSelect
+                              value={itemsPerPage}
+                              onChange={(val) => {
+                                const nextValue = Number(val)
+                                setItemsPerPage(nextValue)
+                                try {
+                                  if (typeof window !== 'undefined') {
+                                    localStorage.setItem(LEADS_ITEMS_PER_PAGE_STORAGE_KEY, String(nextValue))
+                                  }
+                                } catch {
+                                  // ignore
+                                }
+                                const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                                if (nextSearchParams.toString() !== searchParams.toString()) {
+                                  setSearchParams(nextSearchParams, { replace: true })
+                                }
+                                handlePageChange(1)
+                              }}
+                              disabled={isPaginating}
+                              options={[
+                                { value: 10, label: '10 items' },
+                                { value: 20, label: '20 items' },
+                                { value: 50, label: '50 items' },
+                                { value: 100, label: '100 items' },
+                              ]}
+                              className="w-32"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    
+                    <div className="overflow-x-auto relative">
                       <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
                         <thead className="bg-neutral-50">
                           <tr>
                             {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                               <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-16">
 
-
-                                {/* Checkbox - Show when selection mode is active */}
+                                
                                 {isSelectionMode && (
                                   <input
                                     type="checkbox"
@@ -3013,10 +2597,10 @@ export default function Leads() {
                               )}
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
-                                  {/* Only organizations, administrators, and managers can assign leads */}
+                                  
                                   {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
                                     <div className="flex flex-col items-center space-y-3">
-                                      {/* Show assignment status */}
+                                      
                                       {row.assigned_user ? (
                                         <>
                                           <span className="bg-success-light text-success-dark px-3 py-2 rounded-lg text-xs font-semibold flex items-center">
@@ -3052,7 +2636,7 @@ export default function Leads() {
                                       )}
                                     </div>
                                   )}
-                                  {/* Show assigned user info for roles without assign permissions */}
+                                  
                                   {profile?.role !== 'organization' && profile?.role !== 'manager' && profile?.role !== 'administrator' && row.assigned_user && (
                                     <div className="text-sm text-neutral-600">
                                       <UserCheck className="w-4 h-4 text-success mr-1.5" />
@@ -3067,8 +2651,8 @@ export default function Leads() {
                       </table>
                     </div>
 
-                      {/* Pagination Controls */}
-                      {totalItems > 0 && (
+                    
+                    {totalItems > 0 && (
                       <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-2">
@@ -3122,7 +2706,7 @@ export default function Leads() {
               </SectionCard>
             </div>
 
-            {/* Assign Lead Modal */}
+            
             {showAssignModal && assigningLead && (
               <AssignLeadModal
                 lead={assigningLead}
@@ -3130,16 +2714,14 @@ export default function Leads() {
                 currentUserRole={profile?.role || 'agent'}
                 loadingUsers={loadingUsers}
                 onClose={() => {
-                  console.log('Modal close button clicked')
                   setShowAssignModal(false)
                   setAssigningLead(null)
-                  console.log('Modal closed - showAssignModal:', false, 'assigningLead:', null)
                 }}
                 onAssign={handleAssignLeadToUser}
               />
             )}
 
-            {/* Bulk Assign Modal (for selected leads) */}
+            
             {showBulkAssignModal && selectedLeadRows.length > 0 && (
               <BulkAssignModal
                 leads={selectedLeadRows}
@@ -3153,11 +2735,10 @@ export default function Leads() {
           </div>
         )}
       </div>
-      {/* End Main Content */}
+      
     </div>
   )
 }
-
 
 // Assign Lead Modal Component
 function AssignLeadModal({
@@ -3199,11 +2780,9 @@ function AssignLeadModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    console.log('Form submitted with selectedUserId:', selectedUserId)
     if (!selectedUserId) return
 
     const selectedUser = filteredAssignableUsers.find(user => user.id === selectedUserId)
-    console.log('Selected user:', selectedUser)
     if (selectedUser?.role === 'channel_partner' && !(currentUserRole === 'administrator' || currentUserRole === 'organization')) {
       void Swal.fire({
         title: 'Not Allowed',
@@ -3215,7 +2794,6 @@ function AssignLeadModal({
       return
     }
     if (selectedUser) {
-      console.log('Calling onAssign with:', selectedUserId, selectedUser.name)
       onAssign(selectedUserId, selectedUser.name)
       // Reset the form after assignment
       setSelectedUserId('')
@@ -3224,7 +2802,7 @@ function AssignLeadModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -3235,8 +2813,8 @@ function AssignLeadModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
-      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 sm:mx-6">
+      
+      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
         <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
           <div className="flex items-center">
             <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
@@ -3293,7 +2871,7 @@ function AssignLeadModal({
             )}
           </div>
 
-          {/* Form Actions */}
+          
           <div className="flex items-center justify-end space-x-3 pt-4 border-t border-neutral-200">
             <button
               type="button"

@@ -442,7 +442,7 @@ useEffect(() => {
   )
 
   useEffect(() => {
-    const timers: NodeJS.Timeout[] = []
+    const timers: Array<ReturnType<typeof setTimeout>> = []
     
     managersWithEmails.forEach(manager => {
       const email = manager.email.trim().toLowerCase()
@@ -492,7 +492,7 @@ useEffect(() => {
   )
 
   useEffect(() => {
-    const timers: NodeJS.Timeout[] = []
+    const timers: Array<ReturnType<typeof setTimeout>> = []
     
     agentsWithEmails.forEach(agent => {
       const email = agent.email.trim().toLowerCase()
@@ -729,7 +729,6 @@ useEffect(() => {
         // Initialize default assignment rules for the new organization
         try {
           await DefaultRulesService.initializeDefaultRules(organizationId)
-          console.log(`✅ Default rules initialized for organization: ${organization.name}`)
         } catch (rulesError) {
           console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
           // Don't throw - organization creation was successful
@@ -745,7 +744,6 @@ useEffect(() => {
             organizationId,
             organization.leadStatuses
           )
-          console.log(`✅ Lead statuses saved for organization: ${organization.name}`)
         }
       } catch (statusError) {
         console.error('❌ Lead statuses save failed but organization creation succeeded:', statusError)
@@ -853,7 +851,7 @@ useEffect(() => {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
+      
       <div className="mb-8">
         <div className="flex items-center space-x-4">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-primary shadow-lg">
@@ -866,7 +864,7 @@ useEffect(() => {
         </div>
       </div>
 
-      {/* Progress Steps */}
+      
       <div className="mb-8">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -886,7 +884,7 @@ useEffect(() => {
         </div>
       </div>
 
-      {/* Error/Success Messages */}
+      
       {responseMsg && (
         <div className={`mb-6 rounded-xl border p-4 shadow-sm ${responseMsg.type === 'success'
             ? 'border-success-light bg-success-light'
@@ -913,7 +911,7 @@ useEffect(() => {
         </div>
       )}
 
-      {/* Success Summary */}
+      
       {createdSummary && (
         <div className="mb-6 rounded-xl border border-success-light bg-success-light p-6 shadow-sm">
           <div className="flex items-center mb-4">
@@ -949,7 +947,7 @@ useEffect(() => {
         </div>
       )}
 
-      {/* Step Content */}
+      
       <div className="rounded-2xl bg-white p-8 shadow-lg ring-1 ring-neutral-200">
         {step === 1 && (
           <div>
@@ -1304,7 +1302,7 @@ useEffect(() => {
                 </div>
               ))}
 
-              {/* HRMS permissions grouped like Status when HRMS feature is enabled */}
+              
               <div className="mt-2 group">
                 <label className={`flex items-start space-x-4 p-4 rounded-xl border transition-all duration-200 ${hrmsFeatureSelected ? 'border-neutral-200 hover:border-primary-300 hover:bg-primary-100 cursor-pointer' : 'border-neutral-200 bg-neutral-50'}`}>
                   <div className="flex-shrink-0 mt-1">
@@ -1364,7 +1362,7 @@ useEffect(() => {
                       </label>
                     </div>
 
-                    {/* Combined Employee Permission */}
+                    
                     <div className="mb-4">
                       <label className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                         <input
@@ -1392,7 +1390,7 @@ useEffect(() => {
                       </label>
                     </div>
 
-                    {/* Combined Boarding Permission */}
+                    
                     <div className="mb-4">
                       <label className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                         <input
@@ -1472,7 +1470,7 @@ useEffect(() => {
               </div>
             </div>
 
-            {/* Lead Status Configuration - Collapsible Checkbox */}
+            
             <div className="mt-6">
               <div className="group">
                 <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
@@ -1515,7 +1513,7 @@ useEffect(() => {
                 </label>
               </div>
 
-              {/* Expanded Status Options - Single Column with Scroll */}
+              
               {showStatusOptions && (
                 <div className="mt-4 ml-9 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
                   <div className="mb-3">
@@ -2101,7 +2099,6 @@ function StepIndicator({ step, currentStep, label, icon, IconComponent }: { step
   )
 }
 
-
 function PlannedUsersEditor({
   subId,
   existing,
@@ -2215,14 +2212,7 @@ function PlannedUsersEditor({
             <div className="text-xs text-neutral-500">Minimum 1 agent required for every manager</div>
           </div>
         </div>
-        {/* <button
-          type="button"
-          className="px-3 py-2 bg-primary text-white text-sm font-semibold rounded-lg hover:bg-primary-dark transition-colors duration-200"
-          onClick={addUserRow}
-        >
-          <i className="fas fa-plus mr-1"></i>
-          Add User
-        </button> */}
+        
       </div>
 
       {(existing ?? []).length === 0 ? (
@@ -2469,5 +2459,4 @@ function PlannedUsersEditor({
     </div>
   )
 }
-
 

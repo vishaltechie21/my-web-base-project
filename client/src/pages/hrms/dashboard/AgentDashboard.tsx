@@ -7,7 +7,7 @@ import { StatCard } from './components/StatCard'
 import { useProfile } from '../../../hooks/useProfile'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
-import { SectionCard } from '../../../components/ui/SectionCard'
+import { StatCard } from '../../../components/StatCard'
 
 function SectionWrapper({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
   return (
@@ -76,16 +76,15 @@ export default function AgentDashboard() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8 flex items-center">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-user text-white text-xl"></i>
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-user text-white text-xl"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">My HRMS Dashboard</h1>
         </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">My HRMS Dashboard</h1>
-          <p className="text-neutral-600 text-lg">Daily attendance, leaves, tasks, and documents</p>
-        </div>
+        <p className="text-neutral-600 text-lg">Daily attendance, leaves, tasks, and documents</p>
       </div>
-
 
       {profile && <NoticeBoard profile={profile} />}
 
@@ -100,28 +99,26 @@ export default function AgentDashboard() {
 
       <SectionWrapper title="My Attendance Today" icon="fas fa-calendar-check">
         {data.attendanceToday ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-2">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <StatCard
-              title="Today's Status"
-              value={data.attendanceToday.status}
-              icon="fas fa-check-circle"
-              variant="success"
+              title="Status"
+              value={<span className="capitalize">{data.attendanceToday.status}</span>}
+              icon="fas fa-info-circle"
+              color={data.attendanceToday.status === 'present' ? 'success' : 'warning'}
               onClick={() => navigate('/hrms/attendance')}
             />
             <StatCard
-              title="Check-in Time"
-              value={new Date(data.attendanceToday.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              title="Check-in"
+              value={new Date(data.attendanceToday.check_in_time).toLocaleTimeString()}
               icon="fas fa-sign-in-alt"
-              variant="primary"
+              color="primary"
               onClick={() => navigate('/hrms/attendance')}
             />
             <StatCard
-              title="Check-out Time"
-              value={data.attendanceToday.check_out_time
-                ? new Date(data.attendanceToday.check_out_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                : 'Pending'}
+              title="Check-out"
+              value={data.attendanceToday.check_out_time ? new Date(data.attendanceToday.check_out_time).toLocaleTimeString() : 'Pending'}
               icon="fas fa-sign-out-alt"
-              variant="warning"
+              color={data.attendanceToday.check_out_time ? 'primary' : 'warning'}
               onClick={() => navigate('/hrms/attendance')}
             />
           </div>
@@ -139,26 +136,26 @@ export default function AgentDashboard() {
       </SectionWrapper>
 
       <SectionWrapper title="My Leave Balance Summary" icon="fas fa-umbrella-beach">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
           <StatCard
             title="Available Days"
             value={leaveSummary.totalAvailable.toFixed(1)}
-            icon="fas fa-check-double"
-            variant="success"
+            icon="fas fa-calendar-plus"
+            color="success"
             onClick={() => navigate('/hrms/leaves')}
           />
           <StatCard
             title="Used Days"
             value={leaveSummary.totalUsed.toFixed(1)}
-            icon="fas fa-calendar-check"
-            variant="primary"
+            icon="fas fa-calendar-minus"
+            color="primary"
             onClick={() => navigate('/hrms/leaves')}
           />
           <StatCard
             title="Leave Types"
-            value={data.leaveBalances.length}
+            value={data.leaveBalances.length.toString()}
             icon="fas fa-list-ul"
-            variant="info"
+            color="info"
             onClick={() => navigate('/hrms/leaves')}
           />
         </div>
@@ -343,5 +340,4 @@ export default function AgentDashboard() {
     </div>
   )
 }
-
 

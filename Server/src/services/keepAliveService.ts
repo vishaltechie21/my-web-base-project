@@ -17,6 +17,7 @@ export class KeepAliveService {
    */
   static start(): void {
     if (this.intervalId) {
+  
       debugLog('🔄 Keep-alive service already running');
       return;
     }
@@ -25,6 +26,11 @@ export class KeepAliveService {
     debugLog(`📍 Target URL: ${this.RENDER_URL}`);
     debugLog(`⏰ Interval: ${this.KEEP_ALIVE_INTERVAL / 1000} seconds`);
 
+  
+      return;
+    }
+
+ 
     this.intervalId = setInterval(async () => {
       try {
         await this.pingServer();
@@ -48,7 +54,10 @@ export class KeepAliveService {
     if (this.intervalId) {
       clearInterval(this.intervalId);
       this.intervalId = null;
+  
       debugLog('🛑 Keep-alive service stopped');
+  
+ 
     }
   }
 
@@ -61,6 +70,7 @@ export class KeepAliveService {
         timeout: 10000 // 10 second timeout
       });
 
+  
       debugLog('✅ Keep-alive ping successful:', response.status);
     } catch (error: unknown) {
       if ((error as { code?: string }).code === 'ECONNREFUSED' || (error as { code?: string }).code === 'ETIMEDOUT') {
@@ -71,6 +81,11 @@ export class KeepAliveService {
         if (VERBOSE_SERVER_LOGS) {
           console.error('❌ Keep-alive ping error:', (error as { message?: string }).message);
         }
+  
+    } catch (error: unknown) {
+      if ((error as { code?: string }).code === 'ECONNREFUSED' || (error as { code?: string }).code === 'ETIMEDOUT') {
+      } else if ((error as { response?: { status?: number } }).response?.status === 502) {
+ 
       }
     }
   }

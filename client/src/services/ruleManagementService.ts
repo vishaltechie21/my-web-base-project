@@ -1,4 +1,4 @@
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import type { AssignmentMethod, AssignmentRule, AssignmentLead, ManagerAgentPerformance } from '../types/assignment';
 import type { CrmUserProfile } from '../types/user';
 import { ProjectAgentService } from './projectAgentService';
@@ -96,7 +96,14 @@ export class RuleManagementService {
         }
       }
 
-      return newRule;
+      return {
+        ...newRule,
+        is_default: !!newRule.is_default,
+        is_active: !!newRule.is_active,
+        description: newRule.description || '',
+        assignment_method: newRule.assignment_method as AssignmentMethod,
+        assignment_rule_agents: []
+      } as AssignmentRule;
     } catch (error) {
       console.error('Error in createCustomRule:', error);
       throw error;
@@ -516,7 +523,7 @@ export class RuleManagementService {
       const { data, error } = await supabase
         .from('leads')
         .select('*')
-        .in('agent_id', agentIds);
+        .in('assigned_to', agentIds);
 
       if (error) {
         console.error('Error getting leads for manager:', error);
@@ -541,7 +548,7 @@ export class RuleManagementService {
 
       const { data, error } = await supabase
         .from('leads')
-        .select('agent_id')
+        .select('assigned_to')
         .eq('id', leadId)
         .single();
 
@@ -549,7 +556,7 @@ export class RuleManagementService {
         return false;
       }
 
-      return agentIds.includes(data.agent_id);
+      return agentIds.includes((data as unknown as { agent_id: string }).agent_id);
     } catch (error) {
       console.error('Error in canManagerSeeLead:', error);
       return false;
@@ -575,7 +582,7 @@ export class RuleManagementService {
       const { data: leads, error } = await supabase
         .from('leads')
         .select('status, project_interested')
-        .in('agent_id', agentIds);
+        .in('assigned_to', agentIds);
 
       if (error) {
         console.error('Error getting manager agent performance:', error);

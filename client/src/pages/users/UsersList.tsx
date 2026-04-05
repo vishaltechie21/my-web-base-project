@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
+import { normalizeRole } from '../../types/user'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../../components/Loader'
 import { SectionCard } from '../../components/ui/SectionCard'
@@ -40,7 +41,7 @@ export default function UsersList() {
       const { data: managersAndAgents, error: usersError } = await supabase
         .from('users')
         .select('*')
-        .in('role', ['manager', 'agent'])
+        .in('role', ['manager', 'agent', 'sub_admin', 'user'])
         .order('name')
 
       if (usersError) throw usersError
@@ -78,7 +79,8 @@ export default function UsersList() {
 
       // Map users with organization names
       const usersWithOrg: UserWithOrganization[] = managersAndAgents.map((user) => ({
-        ...user,
+        ...(user as unknown as UserWithOrganization),
+        role: normalizeRole(user.role),
         organization_name: user.organization_id
           ? organizationMap[user.organization_id] || 'Unknown Organization'
           : null
@@ -124,26 +126,28 @@ export default function UsersList() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
+      
       <div className="mb-8">
-        <div className="flex items-center mb-4">
+        <div className="flex items-center mb-2">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-users text-white text-xl"></i>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Users</h1>
-            <p className="text-neutral-600 text-lg">
-              View all Managers and Agents across all Organizations
-            </p>
-          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Users</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          View all Managers and Agents across all Organizations
+        </p>
       </div>
 
-      {/* Table Section */}
-      <SectionCard
-        title="All Managers and Agents"
-        icon="fas fa-list"
-      >
+      
+      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+            <i className="fas fa-list mr-2 text-neutral-600"></i>
+            All Managers and Agents
+          </h2>
+        </div>
+
         {users.length === 0 ? (
           <div className="text-center py-12">
             <i className="fas fa-users text-neutral-400 text-4xl mb-4"></i>
@@ -225,4 +229,5 @@ export default function UsersList() {
     </div>
   )
 }
+
 

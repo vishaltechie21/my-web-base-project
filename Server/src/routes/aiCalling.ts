@@ -4,7 +4,6 @@ import { aiCallingController } from '../controllers/aiCallingController.js';
 const router = express.Router();
 
 router.get('/test', (_req, res) => {
-  console.log('[aiCalling] Test endpoint hit');
   res.json({ success: true, message: 'AI Calling route is working (CallerDesk SIP)' });
 });
 

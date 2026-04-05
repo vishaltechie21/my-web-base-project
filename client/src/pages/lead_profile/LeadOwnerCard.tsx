@@ -17,7 +17,42 @@ export default function LeadOwnerCard({
     areTopActionsTemporarilyDisabled
 }: LeadOwnerCardProps) {
     if (!assignedUser || !assignedUser.name) {
-        return null
+        // If the user has permission to reassign, show an unassigned card instead of null
+        const canAssign = profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator'
+        
+        if (!canAssign) return null
+
+        return (
+            <div className="relative overflow-hidden rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 shadow-sm mb-6 p-6">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-4">
+                        <div className="w-14 h-14 bg-neutral-200 rounded-full flex items-center justify-center border-2 border-neutral-300">
+                            <i className="fas fa-user-slash text-neutral-400 text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 className="text-xl font-bold text-neutral-600">
+                                Unassigned
+                                <span className="text-base font-medium ml-2 opacity-70">(No Owner)</span>
+                            </h3>
+                            <p className="text-sm text-neutral-500">Assign an agent to manage this lead</p>
+                        </div>
+                    </div>
+                    <button
+                        onClick={() => {
+                            if (shouldBlockTopAction()) return
+                            onOpenReassignModal()
+                        }}
+                        disabled={areTopActionsTemporarilyDisabled}
+                        className={`px-4 py-2 bg-primary text-white rounded-xl font-semibold shadow-md hover:shadow-lg transition-all ${
+                            areTopActionsTemporarilyDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-primary-dark active:scale-95'
+                        }`}
+                    >
+                        <i className="fas fa-user-plus mr-2"></i>
+                        Assign Agent
+                    </button>
+                </div>
+            </div>
+        )
     }
 
     return (

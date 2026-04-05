@@ -41,7 +41,6 @@ export class FacebookScheduledService {
       if (!this.currentConfig) {
         throw new Error(`No Meta configuration found for organization ${this.organizationId}`);
       }
-      console.log(`✅ Loaded Meta configuration for scheduler - organization ${this.organizationId}`);
     } catch (error) {
       console.error('❌ Failed to load Meta configuration for scheduler:', error);
       throw error;
@@ -99,7 +98,6 @@ export class FacebookScheduledService {
       clearInterval(this.timerInterval);
       this.timerInterval = null;
     }
-    console.log('\n');
   }
 
   // Fetch leadgen forms data
@@ -107,7 +105,6 @@ export class FacebookScheduledService {
     try {
       // Check if leads service is running to avoid conflicts
       if (this.leadsService && this.leadsService.isRunning) {
-        console.log('\n⏸️  Skipping scheduled call - Leads fetching is active');
         
         // Emit scheduler skipped event
         this.emitUpdate('scheduler-skipped', {
@@ -132,13 +129,6 @@ export class FacebookScheduledService {
       };
 
       const timestamp = new Date().toISOString();
-      console.log('\n' + '='.repeat(80));
-      console.log(`🕐 SCHEDULED FACEBOOK API CALL #${this.callCount} - ${timestamp}`);
-      console.log('='.repeat(80));
-      console.log('📡 URL:', url);
-      console.log('🔑 Access Token:', this.getPageAccessToken().substring(0, 20) + '...');
-      console.log('📋 Fields:', params.fields);
-      console.log('');
 
       // Emit scheduler call started event
       this.emitUpdate('scheduler-call-started', {
@@ -149,25 +139,15 @@ export class FacebookScheduledService {
 
       const response = await axios.get(url, { params });
       
-      console.log('✅ SUCCESS - Facebook API Response:');
-      console.log('📊 Status Code:', response.status);
-      console.log('📄 Response Data:');
-      console.log(JSON.stringify(response.data, null, 2));
       
       // Log form details
       if (response.data.data && response.data.data.length > 0) {
-        console.log('\n📋 LEADGEN FORMS SUMMARY:');
         response.data.data.forEach((form: Record<string, unknown>, index: number): void => {
           const formData = form as { name: string; id: string; status: string };
-          console.log(`   ${index + 1}. ${formData.name} (ID: ${formData.id}) - Status: ${formData.status}`);
         });
-        console.log(`   Total Forms: ${response.data.data.length}`);
       } else {
-        console.log('\n⚠️  No leadgen forms found');
       }
       
-      console.log('='.repeat(80));
-      console.log('✅ API CALL COMPLETED SUCCESSFULLY\n');
       
       // Emit scheduler call completed event
       this.emitUpdate('scheduler-call-completed', {
@@ -191,14 +171,9 @@ export class FacebookScheduledService {
       const errorMessage = ((err as unknown) as { message?: string }).message;
       const errorData = errorResponse?.data || errorMessage || 'Unknown error';
       
-      console.log('\n' + '='.repeat(80));
-      console.log(`❌ SCHEDULED FACEBOOK API ERROR - ${timestamp}`);
-      console.log('='.repeat(80));
       console.error('🚨 Error Details:', errorData);
       console.error('📊 Error Status:', errorResponse?.status);
       console.error('🔗 Error URL:', errorResponse?.url);
-      console.log('='.repeat(80));
-      console.log('❌ API CALL FAILED\n');
       
       // Emit scheduler call error event
       this.emitUpdate('scheduler-call-error', {
@@ -221,15 +196,8 @@ export class FacebookScheduledService {
   // Start the scheduled job (every 1 minute)
   startScheduledCalls(): void {
     if (this.isRunning) {
-      console.log('⚠️  Scheduled Facebook API calls are already running!');
       return;
     }
-
-    console.log('\n🚀 STARTING SCHEDULED FACEBOOK API CALLS');
-    console.log('⏰ Schedule: Every 1 minute');
-    console.log('📡 Endpoint: Facebook Leadgen Forms API');
-    console.log('🔄 Status: ACTIVE');
-    console.log('📊 Timer: Starting countdown...\n');
 
     // Emit scheduler started event
     this.emitUpdate('scheduler-started', {
@@ -252,14 +220,12 @@ export class FacebookScheduledService {
     this.isRunning = true;
     
     // Run immediately once
-    console.log('🔄 Running initial API call...');
     this.fetchLeadgenForms();
   }
 
   // Stop the scheduled job
   stopScheduledCalls(): void {
     if (!this.isRunning) {
-      console.log('⚠️  No scheduled Facebook API calls are running!');
       return;
     }
 
@@ -272,8 +238,6 @@ export class FacebookScheduledService {
     this.stopTimer();
 
     this.isRunning = false;
-    console.log('🛑 SCHEDULED FACEBOOK API CALLS STOPPED');
-    console.log(`📊 Total calls made: ${this.callCount}`);
     
     // Emit scheduler stopped event
     this.emitUpdate('scheduler-stopped', {

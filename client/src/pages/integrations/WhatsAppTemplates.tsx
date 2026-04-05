@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import Swal from 'sweetalert2';
 import { whatsappService } from '../../services/whatsappService';
 import type { WhatsAppTemplate } from '../../services/whatsappService';
+import { StatCard } from '../../components/StatCard';
 
 interface CreateTemplateModalProps {
   isOpen: boolean;
@@ -51,19 +52,19 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
 
   const modalContent = (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Background overlay */}
+      
       <div
         className="fixed inset-0 bg-black/30 backdrop-blur-sm transition-all duration-300"
         onClick={handleCancel}
       />
 
-      {/* Modal container */}
+      
       <div className="flex min-h-full items-center justify-center p-4">
         <div
           className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 border border-neutral-200 max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Header */}
+          
           <div className="flex items-center justify-between p-6 border-b border-neutral-200 sticky top-0 bg-white z-10">
             <div>
               <h2 className="text-2xl font-semibold text-neutral-800">Create WhatsApp Template</h2>
@@ -77,12 +78,12 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
             </button>
           </div>
 
-          {/* Content */}
+          
           <form onSubmit={handleSubmit}>
             <div className="p-6 space-y-6">
-              {/* Two Column Layout */}
+              
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Template Name */}
+                
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Template Name <span className="text-error">*</span>
@@ -98,7 +99,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                   <p className="text-xs text-neutral-500 mt-1">Lowercase with underscores only.</p>
                 </div>
 
-                {/* Language */}
+                
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Language <span className="text-error">*</span>
@@ -117,7 +118,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                   </select>
                 </div>
 
-                {/* Category */}
+                
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Category <span className="text-error">*</span>
@@ -135,7 +136,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 </div>
               </div>
 
-              {/* Header (optional) */}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Header <span className="text-neutral-500 text-xs">(optional)</span>
@@ -149,7 +150,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 />
               </div>
 
-              {/* Body (required) */}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Body <span className="text-error">*</span>
@@ -164,7 +165,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 />
               </div>
 
-              {/* Body Example Params */}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Body Example Params (comma separated)
@@ -178,7 +179,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 />
               </div>
 
-              {/* Footer (optional) */}
+              
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Footer <span className="text-neutral-500 text-xs">(optional)</span>
@@ -192,7 +193,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
                 />
               </div>
 
-              {/* Info Message */}
+              
               <div className="bg-info-light border border-info/20 rounded-lg p-4">
                 <p className="text-sm text-neutral-700">
                   Meta will review the template. Status will update once approved or rejected.
@@ -200,7 +201,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
               </div>
             </div>
 
-            {/* Footer Actions */}
+            
             <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex gap-3 justify-end">
               <button
                 type="button"
@@ -279,24 +280,20 @@ export default function WhatsAppTemplates() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Page Title */}
+      
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fab fa-whatsapp text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">WhatsApp Templates</h1>
-              <p className="text-neutral-600 text-lg">
-                View all your approved templates from Meta.
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fab fa-whatsapp text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">WhatsApp Templates</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          View all your approved templates from Meta.
+        </p>
       </div>
 
-      {/* Action Buttons */}
+      
       <div className="flex justify-end gap-1 mb-8">
         <button
           onClick={() => setShowCreateModal(true)}
@@ -307,58 +304,38 @@ export default function WhatsAppTemplates() {
         </button>
       </div>
 
-      {/* Summary Cards */}
+      
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 mb-8">
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Total Templates</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.total}</p>
-            </div>
-            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-file-alt text-primary text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Total Templates"
+          value={templateStats.total.toString()}
+          icon="fas fa-file-alt"
+          color="primary"
+        />
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Approved</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.approved}</p>
-            </div>
-            <div className="w-12 h-12 bg-success/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-check-circle text-success text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Approved"
+          value={templateStats.approved.toString()}
+          icon="fas fa-check-circle"
+          color="success"
+        />
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Pending</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.pending}</p>
-            </div>
-            <div className="w-12 h-12 bg-warning/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-clock text-warning text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Pending"
+          value={templateStats.pending.toString()}
+          icon="fas fa-clock"
+          color="warning"
+        />
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Rejected</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.rejected}</p>
-            </div>
-            <div className="w-12 h-12 bg-error/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-times-circle text-error text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Rejected"
+          value={templateStats.rejected.toString()}
+          icon="fas fa-times-circle"
+          color="error"
+        />
       </div>
 
-      {/* Filters */}
+      
       <div className="flex gap-4 mb-6">
         <div className="flex-1">
           <label className="block text-sm font-medium text-neutral-700 mb-2">Status</label>
@@ -388,7 +365,7 @@ export default function WhatsAppTemplates() {
         </div>
       </div>
 
-      {/* Templates Info */}
+      
       <div className="mb-6 flex justify-between items-center">
         <p className="text-neutral-600">Showing {filteredTemplates.length} of {templates.length} templates</p>
         <button
@@ -452,8 +429,8 @@ export default function WhatsAppTemplates() {
                   </div>
                 </div>
                 <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${template.status === 'APPROVED' ? 'bg-success/10 text-success' :
-                    template.status === 'PENDING' ? 'bg-warning/10 text-warning' :
-                      'bg-error/10 text-error'
+                  template.status === 'PENDING' ? 'bg-warning/10 text-warning' :
+                    'bg-error/10 text-error'
                   }`}>
                   {template.status}
                 </span>
@@ -478,7 +455,7 @@ export default function WhatsAppTemplates() {
         </div>
       )}
 
-      {/* Create Template Modal */}
+      
       <CreateTemplateModal
         isOpen={showCreateModal}
         onClose={() => setShowCreateModal(false)}

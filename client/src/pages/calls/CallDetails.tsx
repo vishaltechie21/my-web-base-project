@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { supabase } from '../../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { formatDateTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
@@ -104,7 +104,6 @@ interface AnsweredAgent {
   agent_number?: string;
 }
 
-
 export default function CallDetails() {
   const { callId } = useParams<{ callId: string }>();
   const navigate = useNavigate();
@@ -114,6 +113,7 @@ export default function CallDetails() {
   const [error, setError] = useState<string | null>(null);
   const [description, setDescription] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
+  const [audioDuration, setAudioDuration] = useState<number | null>(null);
 
   const loadCallDetails = useCallback(async () => {
     try {
@@ -248,7 +248,12 @@ export default function CallDetails() {
         }
       }
 
-      setCallDetails({ ...callData, users: mappedUser } as CallDetails);
+      setCallDetails({
+        ...callData,
+        users: mappedUser,
+        agent_number: null,
+        updated_at: callData.created_at || new Date().toISOString()
+      } as CallDetails);
       setDescription(callData.description || '');
     } catch (err) {
       console.error('Error loading call details:', err);
@@ -285,7 +290,6 @@ export default function CallDetails() {
           for (const event of events) {
             const metadata = event.metadata as Record<string, unknown>;
             if (metadata && typeof metadata.new_description === 'string' && metadata.new_description) {
-              console.log('Found description in timeline event:', metadata.new_description);
               setDescription(metadata.new_description);
 
               // Optional: You could auto-save this to the call log if desired, 
@@ -305,7 +309,6 @@ export default function CallDetails() {
       void fetchDescriptionFromTimeline();
     }
   }, [callDetails, description]);
-
 
   const getAnsweredAgentId = (
     value: string | null | undefined
@@ -332,7 +335,7 @@ export default function CallDetails() {
 
   const formatDuration = (seconds: number, call?: CallDetails | null): string => {
     let effectiveSeconds = seconds;
-    
+
     // If duration is 0 but we have start and end times, calculate it
     if (effectiveSeconds === 0 && call?.call_start_time && call?.call_end_time) {
       const start = new Date(call.call_start_time).getTime();
@@ -472,7 +475,6 @@ export default function CallDetails() {
     return String(value);
   };
 
-
   const getStatusColor = (status: string): string => {
     switch (status.toLowerCase()) {
       case 'answered':
@@ -544,36 +546,28 @@ export default function CallDetails() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center">
-            <button
-              onClick={() => navigate(-1)}
-              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer flex items-center"
-            >
-              <ArrowLeft className="w-6 h-6" />
-            </button>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <Phone className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Details</h1>
-              <p className="text-neutral-600 text-lg">
-                Detailed information about {callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}
-              </p>
-            </div>
+      <div>
+        <div className="flex items-center mb-2">
+          <button
+            onClick={() => navigate(-1)}
+            className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+          >
+            <i className="fas fa-arrow-left text-xl"></i>
+          </button>
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-phone text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Call Details</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          Detailed information about {callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}
+        </p>
       </div>
 
-      {/* Call Information Card */}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
 
-
-
         <div className="flex items-center justify-between mb-6">
-
-
 
           <h2 className="text-2xl font-bold text-neutral-800">Call Information</h2>
           <div className={`flex items-center px-3 py-1 rounded-full ${getStatusColor(callDetails.call_status)}`}>
@@ -585,19 +579,12 @@ export default function CallDetails() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Call Details */}
+          
           <div className="space-y-4">
-
-
-
 
             <div>
 
             </div>
-
-
-
-
 
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1 flex items-center">
@@ -629,11 +616,12 @@ export default function CallDetails() {
                 Call Duration
               </label>
               <p className="text-lg text-neutral-800">
-                {formatDuration(callDetails.call_duration, callDetails)}
-                {callDetails.call_duration === 0 && callDetails.call_end_time && (
-                  <span className="text-xs text-neutral-500 ml-2">
-                    (no duration data from Tata Tele)
-                  </span>
+                {!callDetails.recording_url ? (
+                  <span className="text-neutral-500">N/A</span>
+                ) : audioDuration !== null ? (
+                  formatDuration(Math.floor(audioDuration))
+                ) : (
+                  <span className="text-sm text-neutral-500 italic">Calculating...</span>
                 )}
               </p>
             </div>
@@ -687,7 +675,7 @@ export default function CallDetails() {
             )}
           </div>
 
-          {/* Timing Information */}
+          
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
@@ -753,12 +741,13 @@ export default function CallDetails() {
               <div className="text-lg text-neutral-800">
                 {callDetails.recording_url ? (
                   <div className="space-y-3">
-                    {/* Embedded Audio Player */}
+                    
                     <audio
                       controls
                       src={callDetails.recording_url}
                       className="w-full max-w-md"
                       preload="metadata"
+                      onLoadedMetadata={(e) => setAudioDuration(e.currentTarget.duration)}
                     >
                       Your browser does not support the audio element.
                     </audio>
@@ -772,7 +761,7 @@ export default function CallDetails() {
         </div>
       </div>
 
-      {/* Lead Information */}
+      
       {(callDetails.leads || callDetails.webhook_metadata?.campaign_name || callDetails.webhook_metadata?.campaign_id || callDetails.webhook_metadata?.broadcast_lead_fields) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6 flex items-center">
@@ -823,7 +812,7 @@ export default function CallDetails() {
         </div>
       )}
 
-      {/* Agent Information */}
+      
       {(callDetails.users || callDetails.tata_agent_name || callDetails.agent_number || callDetails.agent_id || callDetails.webhook_metadata?.answered_agent || callDetails.webhook_metadata?.missed_agent) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
@@ -876,7 +865,7 @@ export default function CallDetails() {
         </div>
       )}
 
-      {/* Call Outcome */}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
         <h2 className="text-2xl font-bold text-neutral-800 mb-6">
           <i className="fas fa-clipboard-check text-primary mr-2"></i>
@@ -951,8 +940,7 @@ export default function CallDetails() {
         </div>
       </div>
 
-
-      {/* Call Description */}
+      
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
         <h2 className="text-2xl font-bold text-neutral-800 mb-6 flex items-center justify-between">
           <div className="flex items-center">
@@ -964,6 +952,7 @@ export default function CallDetails() {
               onClick={async () => {
                 try {
                   setIsSaving(true);
+                  if (!callId) return;
                   const { error: updateError } = await supabase
                     .from('call_logs')
                     .update({ description })
@@ -1021,25 +1010,11 @@ export default function CallDetails() {
         </div>
       </div>
 
-      {/* Raw Webhook JSON for Verification */}
-      {/* comment by anish */}
-      {/* {callDetails.webhook_metadata && (
-        <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-          <details className="group">
-            <summary className="cursor-pointer text-lg font-semibold text-neutral-700 hover:text-primary transition-colors flex items-center">
-              <i className="fas fa-code text-primary mr-2"></i>
-              View Raw Webhook JSON (Verification)
-              <i className="fas fa-chevron-down ml-2 group-open:rotate-180 transition-transform"></i>
-            </summary>
-            <div className="mt-4 bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-              <pre className="text-xs font-mono text-neutral-700 overflow-x-auto">
-                {JSON.stringify(callDetails.webhook_metadata, null, 2)}
-              </pre>
-            </div>
-          </details>
-        </div>
-      )} */}
+      
+      
+      
     </div>
   );
 }
+
 

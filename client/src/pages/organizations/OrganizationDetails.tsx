@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
-import { AI_AGENT_TYPE, getAgentType, type CrmUserProfile } from '../../types/user'
+import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
@@ -71,6 +71,11 @@ export default function OrganizationDetails() {
   const [showStatusModal, setShowStatusModal] = useState(false)
 
   const fetchOrganizationDetails = useCallback(async () => {
+    if (!id) {
+      setError('Organization id is missing')
+      return
+    }
+
     try {
       setLoading(true)
       setError(null)
@@ -86,30 +91,30 @@ export default function OrganizationDetails() {
       if (orgError) throw orgError
       if (!orgData) throw new Error('Organization not found')
 
-      setOrganization(orgData)
+      setOrganization(mapToCrmUserProfile(orgData))
 
       // Fetch managers
-      const { data: managerData, error: managerError } = await supabase
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: managerData, error: managerError } = await (supabase as any)
         .from('users')
         .select('*')
         .eq('organization_id', id)
         .eq('role', 'manager')
 
       if (managerError) throw managerError
-      setManagers(managerData || [])
+      setManagers((managerData || []).map(mapToCrmUserProfile).filter((m: CrmUserProfile | null): m is CrmUserProfile => m !== null))
 
       // Fetch all agents for this organization using organization_id instead of parent_id
       // This ensures we get ALL agents in the organization, regardless of manager assignment
-      const { data: agentData, error: agentError } = await supabase
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: agentData, error: agentError } = await (supabase as any)
         .from('users')
         .select('*')
         .eq('organization_id', id)
         .eq('role', 'agent')
 
       if (agentError) throw agentError
-      setAllOrganizationAgents(agentData || [])
-
-      console.log('Fetched organization agents:', agentData?.length || 0, agentData)
+      setAllOrganizationAgents((agentData || []).map(mapToCrmUserProfile).filter((a: CrmUserProfile | null): a is CrmUserProfile => a !== null))
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -142,10 +147,11 @@ export default function OrganizationDetails() {
         .eq('role', 'agent')
 
       if (agentError) throw agentError
-      setAgents(agentData || [])
+      const mappedAgents = (agentData || []).map(mapToCrmUserProfile).filter((a: CrmUserProfile | null): a is CrmUserProfile => a !== null)
+      setAgents(mappedAgents)
 
       // Fetch lead counts for each agent
-      await fetchAgentLeadCounts(agentData || [])
+      await fetchAgentLeadCounts(mappedAgents)
     } catch (err) {
       console.error('Error fetching agents:', err)
       setError(err instanceof Error ? err.message : 'Failed to fetch agents')
@@ -337,8 +343,6 @@ export default function OrganizationDetails() {
         throw new Error('Organization context is missing')
       }
 
-      console.log('Fetching leads for organization:', organization.id)
-
       // Fetch available leads scoped to this organization
       const { data: leadsData, error: leadsError } = await supabase
         .from('leads')
@@ -346,9 +350,6 @@ export default function OrganizationDetails() {
         .is('assigned_to', null) // Only unassigned leads
         .eq('organization_id', organization.id)
         .limit(20)
-
-      console.log('Unassigned leads:', leadsData)
-      console.log('Leads error:', leadsError)
 
       if (leadsError) throw leadsError
       setLeads(leadsData || [])
@@ -362,7 +363,6 @@ export default function OrganizationDetails() {
     if (!selectedAgent) return
 
     try {
-      console.log('Assigning lead:', leadId, 'to agent:', selectedAgent.id)
 
       // STEP 1: Get the lead details and check for duplicate assignment
       const { data: leadData, error: leadError } = await supabase
@@ -394,8 +394,6 @@ export default function OrganizationDetails() {
         .from('leads')
         .update({ assigned_to: selectedAgent.id })
         .eq('id', leadId)
-
-      console.log('Assignment result:', error)
 
       if (error) throw error
 
@@ -475,7 +473,6 @@ export default function OrganizationDetails() {
         agent_type: agentData.agent_type || 'human'
       })
 
-
       if (!result.success || !result.agent) {
         throw new Error(result.error || 'Failed to create agent')
       }
@@ -532,7 +529,7 @@ export default function OrganizationDetails() {
       // If manager has agents, show reassignment modal
       if (hasAgents) {
         setManagerToDelete(manager)
-        setAgentsToReassign(agentsData)
+        setAgentsToReassign((agentsData || []).map(mapToCrmUserProfile).filter((a: CrmUserProfile | null): a is CrmUserProfile => a !== null))
         setShowReassignManagerModal(true)
         return
       }
@@ -840,7 +837,11 @@ export default function OrganizationDetails() {
         const filteredAgents = (agentsData || []).filter(
           agent => agent.id !== agentToDelete?.id
         )
-        setAvailableAgentsForReassign(filteredAgents)
+        setAvailableAgentsForReassign(
+          (filteredAgents || [])
+            .map(mapToCrmUserProfile)
+            .filter((a): a is CrmUserProfile => a !== null)
+        )
       } catch (err) {
         console.error('Error loading manager agents:', err)
         setAvailableAgentsForReassign([])
@@ -971,7 +972,7 @@ export default function OrganizationDetails() {
     setShowEditManagerModal(true)
   }
 
-  const handleUpdateManager = async (managerData: { name: string; email: string; status: string }) => {
+  const handleUpdateManager = async (managerData: { name: string; email: string; status: 'active' | 'inactive' | 'suspended' }) => {
     if (!selectedManagerForEdit) return
 
     try {
@@ -1015,24 +1016,15 @@ export default function OrganizationDetails() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean, preferences?: Record<string, unknown>, callerdesk_member_id?: string | null, callerdesk_extension?: string | null }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: 'active' | 'inactive' | 'suspended'; phone?: string; is_available_for_calls?: boolean, preferences?: Record<string, unknown>, callerdesk_member_id?: string | null, callerdesk_extension?: string | null }) => {
     if (!selectedAgentForEdit) return
 
     try {
-      const updateData: Partial<{
-        name: string
-        email: string
-        status: string
-        phone?: string
-        is_available_for_calls?: boolean
-        preferences?: Record<string, unknown>
-        callerdesk_member_id?: string | null
-        callerdesk_extension?: string | null
-      }> = {
+      const updateData: Record<string, unknown> = {
         name: agentData.name,
         email: agentData.email,
         status: agentData.status,
-        callerdesk_member_id: agentData.callerdesk_member_id,
+        callerdesk_member_id: agentData.callerdesk_member_id ? parseInt(agentData.callerdesk_member_id, 10) : null,
         callerdesk_extension: agentData.callerdesk_extension
       };
 
@@ -1051,7 +1043,8 @@ export default function OrganizationDetails() {
         updateData.preferences = agentData.preferences;
       }
 
-      const { error } = await supabase
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { error } = await (supabase as any)
         .from('users')
         .update(updateData)
         .eq('id', selectedAgentForEdit.id)
@@ -1111,9 +1104,9 @@ export default function OrganizationDetails() {
   const createdDate = formatDate(organization.created_at)
 
   return (
-    <div className="min-h-screen bg-neutral-100/80">
-      {/* Header */}
-      <div className="bg-white/95 shadow-[0_8px_24px_rgba(15,23,42,0.08)]">
+    <div className="min-h-screen bg-neutral-100">
+      
+      <div className="bg-white shadow-sm border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center space-x-4">
@@ -1147,9 +1140,9 @@ export default function OrganizationDetails() {
         </div>
       </div>
 
-      {/* Main Content */}
+      
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Stats Cards */}
+        
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <div className="bg-white/95 rounded-2xl p-6 cursor-pointer shadow-[0_12px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_36px_rgba(5,118,66,0.16)] transition-all duration-200">
             <div className="flex items-center">
@@ -1188,7 +1181,7 @@ export default function OrganizationDetails() {
           </div>
         </div>
 
-        {/* Managers Section */}
+        
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-[1.1rem] font-bold tracking-tight text-neutral-900">
@@ -1217,7 +1210,7 @@ export default function OrganizationDetails() {
               {managers.map((manager) => (
                 <div key={manager.id} className="bg-white rounded-2xl shadow-[0_12px_30px_rgba(15,23,42,0.10)] hover:shadow-[0_18px_36px_rgba(5,118,66,0.16)] transition-all duration-200">
                   <div className="p-6">
-                    {/* Header */}
+                    
                     <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-center space-x-3 min-w-0">
                         <div className="w-12 h-12 bg-primary/85 rounded-full flex items-center justify-center">
@@ -1240,7 +1233,7 @@ export default function OrganizationDetails() {
                       </span>
                     </div>
 
-                    {/* Stats */}
+                    
                     <div className="mb-4">
                       <div className="text-center p-3 bg-neutral-100 rounded-xl">
                         <div className="text-lg font-bold text-neutral-800">
@@ -1250,7 +1243,7 @@ export default function OrganizationDetails() {
                       </div>
                     </div>
 
-                    {/* Actions */}
+                    
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => handleViewAgents(manager)}
@@ -1294,7 +1287,7 @@ export default function OrganizationDetails() {
           )}
         </div>
 
-        {/* Agents Section - Only show when a manager is selected */}
+        
         {showAgents && selectedManager && (
           <div className="mb-8">
             <div className="flex items-center justify-between mb-6">
@@ -1331,7 +1324,7 @@ export default function OrganizationDetails() {
                       <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary via-info to-primary"></div>
                     )}
                     <div className="p-6">
-                      {/* Header */}
+                      
                       <div className="flex items-start justify-between gap-3 mb-4">
                         <div className="flex items-center space-x-3 min-w-0">
                           <div className={`w-12 h-12 rounded-full flex items-center justify-center ${isAIAgent ? 'bg-gradient-to-br from-primary to-info text-white shadow-lg shadow-primary/20' : 'bg-success'}`}>
@@ -1363,7 +1356,7 @@ export default function OrganizationDetails() {
                         </span>
                       </div>
 
-                      {/* Stats */}
+                      
                       <div className="mb-4">
                         <div className={`text-center p-3 rounded-lg border ${isAIAgent ? 'bg-primary/5 border-primary/10' : 'bg-neutral-50 border-neutral-200'}`}>
                           <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
@@ -1371,7 +1364,7 @@ export default function OrganizationDetails() {
                         </div>
                       </div>
 
-                      {/* Actions */}
+                      
                       <div className="flex flex-wrap gap-2">
                         <button
                           onClick={() => handleEditAgent(agent)}
@@ -1380,7 +1373,7 @@ export default function OrganizationDetails() {
                           <i className="fas fa-edit mr-1"></i>
                           Edit
                         </button>
-                        {/* Hide Assign Lead button for administrators */}
+                        
                         {profile?.role !== 'administrator' && (
                           <button
                             onClick={() => handleAssignLead(agent)}
@@ -1407,13 +1400,13 @@ export default function OrganizationDetails() {
           </div>
         )}
 
-        {/* Footer */}
+        
         <div className="mt-8 text-center text-sm text-neutral-500">
           Organization created on {createdDate}
         </div>
       </div>
 
-      {/* Add Manager Modal */}
+      
       {showAddManagerModal && (
         <AddManagerModal
           onClose={() => setShowAddManagerModal(false)}
@@ -1421,7 +1414,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {/* Add Agent Modal */}
+      
       {showAddAgentModal && selectedManagerForAgent && (
         <AddAgentModal
           manager={selectedManagerForAgent}
@@ -1461,7 +1454,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {/* Edit Manager Modal */}
+      
       {showEditManagerModal && selectedManagerForEdit && (
         <EditManagerModal
           manager={selectedManagerForEdit}
@@ -1473,7 +1466,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {/* Edit Agent Modal */}
+      
       {showEditAgentModal && selectedAgentForEdit && (
         <EditAgentModal
           agent={selectedAgentForEdit}
@@ -1485,7 +1478,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {/* Lead Assignment Modal */}
+      
       {showLeadAssignmentModal && selectedAgent && (
         <LeadAssignmentModal
           user={selectedAgent}
@@ -1499,7 +1492,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {/* Reassign Manager Agents Modal */}
+      
       {showReassignManagerModal && managerToDelete && (
         <ReassignManagerAgentsModal
           manager={managerToDelete}
@@ -1517,7 +1510,7 @@ export default function OrganizationDetails() {
         />
       )}
 
-      {/* Reassign Agent Leads Modal */}
+      
       {showReassignAgentLeadsModal && agentToDelete && (
         <ReassignAgentLeadsModal
           agent={agentToDelete}
@@ -1557,9 +1550,13 @@ function EditManagerModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string }) => void
+  onUpdate: (data: { name: string; email: string; status: 'active' | 'inactive' | 'suspended' }) => void
 }) {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string;
+    email: string;
+    status: 'active' | 'inactive' | 'suspended';
+  }>({
     name: manager.name,
     email: manager.email,
     status: manager.status
@@ -1579,21 +1576,21 @@ function EditManagerModal({
     }
   }
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: keyof typeof formData, value: unknown) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     if (field === 'name') {
-      const error = validateNameInput(value)
+      const error = validateNameInput(value as string)
       setManagerNameError(error)
     }
     if (field === 'email') {
-      const error = validateInputLength(value, 'email')
+      const error = validateInputLength(value as string, 'email')
       setManagerEmailError(error)
     }
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1604,9 +1601,9 @@ function EditManagerModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
-        {/* Header */}
+      
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
+        
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Manager</h2>
@@ -1619,7 +1616,7 @@ function EditManagerModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -1671,8 +1668,8 @@ function EditManagerModal({
             </label>
             <select
               value={formData.status}
-              onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
+              onChange={(e) => handleInputChange("status", e.target.value as 'active' | 'inactive' | 'suspended')}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -1681,7 +1678,7 @@ function EditManagerModal({
 
           <OrganizationPasswordReset organization={manager} />
 
-          {/* Footer */}
+          
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
@@ -1712,7 +1709,7 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
+  onUpdate: (data: { name: string; email: string; status: 'active' | 'inactive' | 'suspended'; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
 }) {
   const isAiAgent = agent.agent_type === 'ai' || agent.profile_type === 'ai_agent'
   const existingPrefs = (agent.preferences as Record<string, unknown> | null) || null
@@ -1720,7 +1717,17 @@ function EditAgentModal({
   const existingAiProvider: 'vobiz' | 'callerdesk' =
     existingAiProviderRaw === 'callerdesk' ? 'callerdesk' : 'vobiz'
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string;
+    email: string;
+    status: 'active' | 'inactive' | 'suspended';
+    phone: string;
+    is_available_for_calls: boolean;
+    is_available_for_callerdesk: boolean;
+    ai_calling_provider: 'vobiz' | 'callerdesk';
+    callerdesk_member_id: string;
+    callerdesk_extension: string;
+  }>({
     name: agent.name,
     email: agent.email,
     status: agent.status,
@@ -1728,7 +1735,7 @@ function EditAgentModal({
     is_available_for_calls: agent.is_available_for_calls || false,
     is_available_for_callerdesk: Boolean((agent.preferences as Record<string, unknown> | null)?.is_available_for_callerdesk) || false,
     ai_calling_provider: existingAiProvider,
-    callerdesk_member_id: agent.callerdesk_member_id || '',
+    callerdesk_member_id: agent.callerdesk_member_id ? String(agent.callerdesk_member_id) : '',
     callerdesk_extension: (agent as CrmUserProfile).callerdesk_extension || ''
   })
   const [loading, setLoading] = useState(false)
@@ -1751,28 +1758,28 @@ function EditAgentModal({
           is_available_for_callerdesk: formData.is_available_for_callerdesk,
           ...(isAiAgent ? { ai_calling_provider: formData.ai_calling_provider } : {})
         },
-        callerdesk_member_id: formData.callerdesk_member_id || null
+        callerdesk_member_id: (formData.callerdesk_member_id as string | null) || null,
       })
     } finally {
       setLoading(false)
     }
   }
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: keyof typeof formData, value: unknown) => {
     setFormData(prev => ({ ...prev, [field]: value }))
     if (field === 'name') {
-      const error = validateNameInput(value)
+      const error = validateNameInput(value as string)
       setAgentNameError(error)
     }
     if (field === 'email') {
-      const error = validateInputLength(value, 'email')
+      const error = validateInputLength(value as string, 'email')
       setAgentEmailError(error)
     }
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1783,9 +1790,9 @@ function EditAgentModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
-        {/* Header */}
+      
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
+        
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Edit Agent</h2>
@@ -1798,7 +1805,7 @@ function EditAgentModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           {isAiAgent && (
             <div>
@@ -1868,8 +1875,8 @@ function EditAgentModal({
             </label>
             <select
               value={formData.status}
-              onChange={(e) => handleInputChange("status", e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-neutral-50 focus:outline-none focus:ring-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)]"
+              onChange={(e) => handleInputChange("status", e.target.value as 'active' | 'inactive' | 'suspended')}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
             >
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -1958,7 +1965,7 @@ function EditAgentModal({
 
           <OrganizationPasswordReset organization={agent} />
 
-          {/* Footer */}
+          
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
@@ -2033,7 +2040,7 @@ function AddAgentModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2044,9 +2051,9 @@ function AddAgentModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
-        {/* Header */}
+      
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] flex flex-col transform transition-all">
+        
         <div className="bg-gradient-primary px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
@@ -2062,7 +2069,7 @@ function AddAgentModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-2">
@@ -2195,7 +2202,7 @@ function AddAgentModal({
           </div>
           )}
 
-          {/* Footer */}
+          
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
               type="button"
@@ -2344,7 +2351,7 @@ function AddManagerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2355,9 +2362,9 @@ function AddManagerModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-md w-full transform transition-all">
-        {/* Header */}
+      
+      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
+        
         <div className="bg-gradient-success px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Add Manager</h2>
@@ -2370,7 +2377,7 @@ function AddManagerModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <form onSubmit={handleSubmit} className="flex flex-col max-h-[80vh]">
           <div className="p-6 space-y-4 overflow-y-auto">
             <div>
@@ -2542,7 +2549,7 @@ function AddManagerModal({
             </div>
           </div>
 
-          {/* Footer */}
+          
           <div className="flex items-center justify-end space-x-3 px-6 py-4 border-t border-neutral-200">
             <button
               type="button"
@@ -2579,8 +2586,8 @@ function LeadAssignmentModal({
 }) {
   return (
     <div className="fixed inset-0 bg-neutral-900 bg-opacity-75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header */}
+      <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+        
         <div className="bg-gradient-warning px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
@@ -2596,7 +2603,7 @@ function LeadAssignmentModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           {leads.length === 0 ? (
             <div className="text-center py-12">
@@ -2627,7 +2634,7 @@ function LeadAssignmentModal({
           )}
         </div>
 
-        {/* Footer */}
+        
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end flex-shrink-0">
           <button
             onClick={onClose}
@@ -2661,7 +2668,7 @@ function ReassignManagerAgentsModal({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2672,9 +2679,9 @@ function ReassignManagerAgentsModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-2xl w-full max-h-[90vh] overflow-hidden">
-        {/* Header */}
+      
+      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
+        
         <div className="bg-gradient-warning px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
@@ -2690,7 +2697,7 @@ function ReassignManagerAgentsModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <div className="p-6 overflow-y-auto max-h-[70vh]">
           <div className="mb-6">
             <p className="text-neutral-700 mb-4">
@@ -2698,7 +2705,7 @@ function ReassignManagerAgentsModal({
               You must reassign these agents to another manager before deleting. Leads assigned to these agents will move with them.
             </p>
 
-            {/* Agents List */}
+            
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-users mr-2 text-primary"></i>
@@ -2721,7 +2728,7 @@ function ReassignManagerAgentsModal({
               </div>
             </div>
 
-            {/* Manager Selection */}
+            
             <div>
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-user-tie mr-2 text-success"></i>
@@ -2754,7 +2761,7 @@ function ReassignManagerAgentsModal({
           </div>
         </div>
 
-        {/* Footer */}
+        
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
@@ -2818,7 +2825,7 @@ function ReassignAgentLeadsModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
+      
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2829,9 +2836,9 @@ function ReassignAgentLeadsModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
-      <div className="relative bg-white rounded-2xl shadow-[0_20px_44px_rgba(15,23,42,0.18)] max-w-4xl w-full max-h-[90vh] overflow-hidden">
-        {/* Header */}
+      
+      <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
+        
         <div className="bg-gradient-warning px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
@@ -2847,7 +2854,7 @@ function ReassignAgentLeadsModal({
           </div>
         </div>
 
-        {/* Content */}
+        
         <div className="p-6 overflow-y-auto max-h-[70vh]">
           <div className="mb-6">
             <p className="text-neutral-700 mb-4">
@@ -2855,7 +2862,7 @@ function ReassignAgentLeadsModal({
               You must reassign these leads to agents under a manager before deleting. Select a manager and choose how to distribute the leads.
             </p>
 
-            {/* Leads List */}
+            
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-list mr-2 text-primary"></i>
@@ -2880,7 +2887,7 @@ function ReassignAgentLeadsModal({
               </div>
             </div>
 
-            {/* Manager Selection */}
+            
             <div className="mb-6">
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-user-tie mr-2 text-success"></i>
@@ -2911,7 +2918,7 @@ function ReassignAgentLeadsModal({
               )}
             </div>
 
-            {/* Assignment Type Selection */}
+            
             {selectedManager && availableAgents.length > 0 && (
               <div className="mb-6">
                 <h3 className="text-sm font-semibold text-neutral-700 mb-3">
@@ -2954,7 +2961,7 @@ function ReassignAgentLeadsModal({
               </div>
             )}
 
-            {/* Agent Selection for Specific Assignment */}
+            
             {assignmentType === 'specific' && selectedManager && availableAgents.length > 0 && (
               <div className="mb-6">
                 <h3 className="text-sm font-semibold text-neutral-700 mb-3">
@@ -2985,7 +2992,7 @@ function ReassignAgentLeadsModal({
               </div>
             )}
 
-            {/* Assignment Method Selection (only show if all agents selected) */}
+            
             {assignmentType === 'all' && selectedManager && availableAgents.length > 0 && (
               <div>
                 <h3 className="text-sm font-semibold text-neutral-700 mb-3">
@@ -3030,7 +3037,7 @@ function ReassignAgentLeadsModal({
           </div>
         </div>
 
-        {/* Footer */}
+        
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
@@ -3051,3 +3058,4 @@ function ReassignAgentLeadsModal({
     </div>
   )
 }
+

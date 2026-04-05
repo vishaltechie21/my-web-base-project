@@ -6,16 +6,18 @@ import {
   isSupported,
   type Messaging,
 } from "firebase/messaging";
-import { supabase } from "../../../supabase/lib/supabase";
+import { supabase } from "../lib/supabase";
+import { getRuntimePublicConfig } from "../config/runtimeConfig";
+
+const runtimeConfig = getRuntimePublicConfig()?.firebase;
 
 const firebaseConfig: FirebaseOptions = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || `${import.meta.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
+  apiKey: runtimeConfig?.apiKey || import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: runtimeConfig?.authDomain || import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: runtimeConfig?.projectId || import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: runtimeConfig?.storageBucket || import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || `${runtimeConfig?.projectId || import.meta.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`,
+  messagingSenderId: runtimeConfig?.messagingSenderId || import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: runtimeConfig?.appId || import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
 const app = initializeApp(firebaseConfig);
@@ -45,8 +47,7 @@ async function ensureMessagingInitialized(): Promise<void> {
   try {
     messaging = getMessaging(app);
 
-    onMessage(messaging, (payload) => {
-      console.log("📱 Foreground message received:", payload);
+    onMessage(messaging, (_payload) => {
       // You can show in-app notifications here
     });
   } catch (error) {
@@ -58,7 +59,6 @@ async function ensureMessagingInitialized(): Promise<void> {
 
 export async function requestNotificationPermission(userId: string) {
   try {
-    console.log("🔧 Starting notification permission request for:", userId);
 
     await ensureMessagingInitialized();
 
@@ -73,8 +73,6 @@ export async function requestNotificationPermission(userId: string) {
       return null;
     }
 
-    console.log("🔧 Firebase messaging is supported");
-
     if ("serviceWorker" in navigator) {
       const registration = await navigator.serviceWorker.getRegistration(
         "/firebase-messaging-sw.js",
@@ -83,37 +81,25 @@ export async function requestNotificationPermission(userId: string) {
         console.error("❌ Service worker not registered");
         return null;
       }
-      console.log("🔧 Service worker registered:", registration.scope);
     }
 
     const permission = await Notification.requestPermission();
-    console.log("🔧 Permission result:", permission);
 
     if (permission === "granted") {
-      console.log("🔧 Requesting FCM token...");
 
       const token = await getToken(messaging, {
         vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY || import.meta.env.VITE_VAPID_KEY,
       });
 
-      console.log(
-        "🔧 FCM Token received:",
-        token ? `${token.substring(0, 20)}...` : "null",
-      );
-
       if (token) {
-        console.log("🔧 Saving token to database...");
         const result = await saveTokenToDatabase(userId, token);
         if (result.success) {
-          console.log("✅ FCM token saved successfully 👉 " + token);
           return token;
         }
         console.error("❌ Failed to save FCM token:", result.error);
       } else {
         console.error("❌ No FCM token received");
       }
-    } else {
-      console.warn("❌ Notification permission denied");
     }
   } catch (error) {
     console.error("❌ Error in notification permission:", error);
@@ -126,7 +112,6 @@ export async function requestNotificationPermission(userId: string) {
 
 async function saveTokenToDatabase(userId: string, token: string) {
   try {
-    console.log("🔧 Attempting to save token for user:", userId);
 
     // Store FCM token directly in users table (using existing fcm_token column)
     const { data, error } = await supabase
@@ -146,10 +131,10 @@ async function saveTokenToDatabase(userId: string, token: string) {
       return { success: false, error };
     }
 
-    console.log("✅ Token saved to users table successfully:", data);
     return { success: true, data };
   } catch (err) {
     console.error("❌ Exception saving token:", err);
     return { success: false, error: err };
   }
 }
+

@@ -1,6 +1,12 @@
-import { supabase } from '../../../supabase/lib/supabase'
-import type { CrmUserProfile } from '../types/user'
-import { startOfDay, endOfDay, subDays, format, parseISO } from 'date-fns'
+import { supabase } from '../config/database.js';
+import { endOfDay, format, startOfDay, subDays, parseISO } from 'date-fns';
+
+/** Loaded from DB — organization users use id as org scope (matches client). */
+export interface InventoryDashboardActor {
+  id: string;
+  role: string;
+  organization_id: string | null;
+}
 
 export interface InventoryMetric {
     label: string
@@ -64,16 +70,15 @@ interface RecentAction {
     }
 }
 
-class InventoryDashboardService {
-    private user: CrmUserProfile | null
+export class InventoryDashboardBackendService {
+    private user: InventoryDashboardActor
     private _tempEventDates: Map<string, string> | null = null
 
-    constructor(user: CrmUserProfile | null) {
+    constructor(user: InventoryDashboardActor) {
         this.user = user
     }
 
     private getOrganizationId(): string | null {
-        if (!this.user) return null
         if (this.user.role === 'administrator') return null
         if (this.user.role === 'organization') return this.user.id
         return this.user.organization_id
@@ -241,7 +246,7 @@ class InventoryDashboardService {
         touchedPlotIds.forEach(id => {
             const status = plotStatusMap.get(id)
             if (status && status in periodCounts) {
-                periodCounts[status]++
+                periodCounts[status] = (periodCounts[status] || 0) + 1;
             }
         })
 
@@ -290,11 +295,11 @@ class InventoryDashboardService {
 
         // 4. Status Distribution for Pie Chart (Hold and Strong Hold separate)
         const statusDistribution = [
-            { name: 'Available', value: statusCounts['available'], color: '#10b981' },
-            { name: 'Hold', value: statusCounts['hold'], color: '#f59e0b' },
-            { name: 'Strong Hold', value: statusCounts['strong_hold'], color: '#a855f7' },
-            { name: 'Booked', value: statusCounts['sold'], color: '#3b82f6' },
-            { name: 'Registered', value: statusCounts['registry'], color: '#ef4444' }
+            { name: 'Available', value: statusCounts['available'] || 0, color: '#10b981' },
+            { name: 'Hold', value: statusCounts['hold'] || 0, color: '#f59e0b' },
+            { name: 'Strong Hold', value: statusCounts['strong_hold'] || 0, color: '#a855f7' },
+            { name: 'Booked', value: statusCounts['sold'] || 0, color: '#3b82f6' },
+            { name: 'Registered', value: statusCounts['registry'] || 0, color: '#ef4444' }
         ]
 
         // 5. Calculate Metrics
@@ -322,43 +327,43 @@ class InventoryDashboardService {
             metrics: {
                 totalUnits: {
                     label: 'Total Unit',
-                    value: (statusCounts.available + statusCounts.hold + statusCounts.strong_hold + statusCounts.sold + statusCounts.registry),
-                    periodValue: (periodCounts.available + periodCounts.hold + periodCounts.strong_hold + periodCounts.sold + periodCounts.registry),
+                    value: ((statusCounts.available || 0) + (statusCounts.hold || 0) + (statusCounts.strong_hold || 0) + (statusCounts.sold || 0) + (statusCounts.registry || 0)),
+                    periodValue: ((periodCounts.available || 0) + (periodCounts.hold || 0) + (periodCounts.strong_hold || 0) + (periodCounts.sold || 0) + (periodCounts.registry || 0)),
                     trend: 0,
                     trendDirection: 'neutral'
                 },
                 availableUnits: { 
                     label: 'Total Available Unit', 
-                    value: statusCounts.available, 
-                    periodValue: periodCounts.available,
+                    value: statusCounts.available || 0, 
+                    periodValue: periodCounts.available || 0,
                     trend: 0, 
                     trendDirection: 'neutral' 
                 },
                 bookedUnits: { 
                     label: 'Total Booked Unit', 
-                    value: statusCounts.sold, 
-                    periodValue: periodCounts.sold,
+                    value: statusCounts.sold || 0, 
+                    periodValue: periodCounts.sold || 0,
                     trend: 0, 
                     trendDirection: 'neutral' 
                 },
                 holdUnits: { 
                     label: 'Total On Hold Unit', 
-                    value: statusCounts.hold, 
-                    periodValue: periodCounts.hold,
+                    value: statusCounts.hold || 0, 
+                    periodValue: periodCounts.hold || 0,
                     trend: 0, 
                     trendDirection: 'neutral' 
                 },
                 strongHoldUnits: { 
                     label: 'Total Strong Hold Unit', 
-                    value: statusCounts.strong_hold, 
-                    periodValue: periodCounts.strong_hold,
+                    value: statusCounts.strong_hold || 0, 
+                    periodValue: periodCounts.strong_hold || 0,
                     trend: 0, 
                     trendDirection: 'neutral' 
                 },
                 soldUnits: { 
                     label: 'Total Registered Unit', 
-                    value: statusCounts.registry, 
-                    periodValue: periodCounts.registry,
+                    value: statusCounts.registry || 0, 
+                    periodValue: periodCounts.registry || 0,
                     trend: 0, 
                     trendDirection: 'neutral' 
                 }
@@ -516,4 +521,3 @@ class InventoryDashboardService {
     }
 }
 
-export const inventoryDashboardService = (user: CrmUserProfile | null) => new InventoryDashboardService(user)

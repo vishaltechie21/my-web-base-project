@@ -4,7 +4,7 @@ import { HrmsDashboardService, type HrDashboardStats } from '../../../services/h
 import { StatCard } from './components/StatCard'
 import Loader from '../../../components/Loader'
 import { useProfile } from '../../../hooks/useProfile'
-import { supabase } from '../../../../../supabase/lib/supabase'
+
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
 import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
@@ -44,17 +44,13 @@ export default function HrDashboard() {
       }
 
       try {
-        // Load assigned employee IDs for HR
+        // Load assigned employee IDs for HR (server-validated)
         if (profile?.id && profile.role === 'hr') {
-          const { data: employees, error: empError } = await supabase
-            .from('users')
-            .select('id')
-            .eq('hr_manager_id', profile.id)
-            .in('role', ['manager', 'agent', 'other'])
-            .eq('status', 'active')
-
-          if (!empError && employees) {
-            setAssignedEmployeeIds(employees.map((e) => e.id))
+          try {
+            const ids = await HrmsDashboardService.getHrAssignedEmployeeIds()
+            setAssignedEmployeeIds(ids)
+          } catch {
+            setAssignedEmployeeIds([])
           }
         }
 
@@ -100,16 +96,14 @@ export default function HrDashboard() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-user-tie text-white text-xl"></i>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">HR Dashboard</h1>
-            <p className="text-neutral-600 text-lg">Monitor only the employees assigned to you</p>
-          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">HR Dashboard</h1>
         </div>
+        <p className="text-neutral-600 text-lg">Monitor only the employees assigned to you</p>
       </div>
 
       {profile && <NoticeBoard profile={profile} />}
@@ -192,5 +186,4 @@ export default function HrDashboard() {
     </div>
   )
 }
-
 

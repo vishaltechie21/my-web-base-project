@@ -1,26 +1,16 @@
 import './src/config/env.js';
-
-// Temporary check for CallerDesk environment variables
-console.log("🔍 CallerDesk Environment Variables Check:");
-console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
-console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
-console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
-console.log("Env mode:", process.env.NODE_ENV || "development");
-// AI Calling (CallerDesk SIP + OpenAI) – set in .env on server (dev or prod)
-console.log("🔍 AI Calling env (server must have these):");
-console.log("  CALLERDESK_AI_API_KEY:", process.env.CALLERDESK_AI_API_KEY ? "Set ✅" : "Missing ❌");
-console.log("  CALLERDESK_AI_DESKPHONE:", process.env.CALLERDESK_AI_DESKPHONE ? "Set ✅" : "Missing ❌");
-console.log("  CALLERDESK_AI_AGENT_NUMBER:", process.env.CALLERDESK_AI_AGENT_NUMBER ? "Set ✅" : "Missing ❌");
-console.log("  SIP_USERNAME:", process.env.SIP_USERNAME ? "Set ✅" : "Missing ❌");
-console.log("  SIP_SERVER_HOST:", process.env.SIP_SERVER_HOST ? "Set ✅" : "Missing ❌");
-
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import http from 'http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
+
+// Debug logger - use instead of console.log for consistent output
+const debugLog = (...args: unknown[]): void => {
+  if (process.env.NODE_ENV !== 'production') {
+    console.log('[DEBUG]', ...args);
+  }
+};
 import { KeepAliveService } from './src/services/keepAliveService.js';
 
 // Domain-based route routers
@@ -48,7 +38,8 @@ import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
 import path from 'path';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
-import userRoutes from './src/routes/users.js';
+import allUserRoutes from './src/routes/users.js';
+import sessionContextRoutes from './src/routes/sessionContext.js';
 import payrollRoutes from './src/routes/payroll.js';
 import biometricRoutes from './src/routes/biometric.js';
 import hrRoutes from './src/routes/hr.js';
@@ -66,6 +57,28 @@ import feedbackRoutes from './src/routes/feedback.js';
 import uploadRoutes from './src/routes/upload.js';
 import propertiesRoutes from './src/routes/properties.js';
 import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
+import leadsRoutes from './src/routes/leads.js';
+import filterOptionsRoutes from './src/routes/filterOptions.js';
+import organizationLeadStatusRoutes from './src/routes/organizationLeadStatus.js';
+import crmDashboardRoutes from './src/routes/crmDashboard.js';
+import inventoryDashboardRoutes from './src/routes/inventoryDashboard.js';
+import projectsRoutes from './src/routes/projects.js';
+import leavesRoutes from './src/routes/leaves.js';
+import attendanceRoutes from './src/routes/attendance.js';
+import authRoutes from './src/routes/auth.js';
+import dealsBoardRoutes from './src/routes/dealsBoard.js';
+import timelineWriteRoutes from './src/routes/timelineWrite.js';
+import quotationsRoutes from './src/routes/quotations.js';
+import crmSalesRoutes from './src/routes/crmSales.js';
+import dealInventoryReadRoutes from './src/routes/dealInventoryRead.js';
+import unitReleaseRequestRoutes from './src/routes/unitReleaseRequest.js';
+import hrmsDocumentRoutes from './src/routes/hrmsDocument.js';
+import employeeTimelineRoutes from './src/routes/employeeTimeline.js';
+import noticeRoutes from './src/routes/notice.js';
+import hrmsTaskRoutes from './src/routes/hrmsTask.js';
+import singularUserRoutes from './src/routes/user.js';
+import plotRoutes from './src/routes/plots.js';
+import callLogRoutes from './src/routes/callLogs.js';
 import paymentRoutes from './src/routes/payments.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
 import { NotificationSocketService } from './src/services/notificationSocketService.js';
@@ -82,12 +95,6 @@ server.on('upgrade', (request, _socket) => {
     const rawUrl = request.url || '/';
     const url = new URL(rawUrl, 'http://localhost');
     if (url.pathname === '/api/ai-calling/vobiz-stream') {
-      console.log('[AI Call] Upgrade request received for VOBIZ stream', {
-        host: request.headers.host,
-        upgrade: request.headers.upgrade,
-        connection: request.headers.connection,
-        forwardedProto: request.headers['x-forwarded-proto'],
-      });
     }
   } catch (error) {
     console.error('[AI Call] Failed to inspect upgrade request:', error);
@@ -127,16 +134,23 @@ io.on('connection', (socket: Socket) => {
 
 app.use(cors());
 
+  
 // Global logger to track incoming requests
 app.use((req, res, next) => {
   debugLog(`[Server] Incoming ${req.method} request to: ${req.url}`);
     next();
+  
+// Optional global request logger
+app.use((req, _res, next) => {
+  debugLog(`[Server] Incoming ${req.method} request to: ${req.url}`);
+  next();
+ 
 });
 
 // JSON body parser - MUST be before routes
 app.use(express.json({
   limit: '10mb',
-  verify: (req, _res, buf) => {
+  verify: (req: Request, _res: Response, buf: Buffer) => {
     (req as { rawBody?: Buffer }).rawBody = buf;
   }
 }));
@@ -163,12 +177,15 @@ app.use('/callerdesk/webhook', (req, res, next) => {
 // Debug middleware for all webhook requests
 app.use((req, res, next) => {
   if (req.path.includes('webhook')) {
+  
     debugLog(`🌐 [Incoming Request] ${req.method} ${req.path}`);
     debugLog('🔍 Headers:', JSON.stringify({
       'user-agent': req.headers['user-agent'],
       'x-hub-signature-256': req.headers['x-hub-signature-256'] ? 'Present' : 'Missing',
       'host': req.headers['host']
     }));
+  
+ 
   }
   next();
 });
@@ -180,6 +197,27 @@ app.get('/health', (req, res) => {
     service: 'Maxpine CRM Backend',
     timestamp: new Date().toISOString(),
     uptime: process.uptime()
+  });
+});
+
+app.get('/api/public-config', (_req, res) => {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.ERP_SUPABASE_URL || null;
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || null;
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      supabaseUrl,
+      supabaseAnonKey,
+      firebase: {
+        apiKey: process.env.FIREBASE_API_KEY || process.env.VITE_FIREBASE_API_KEY || null,
+        authDomain: process.env.FIREBASE_AUTH_DOMAIN || process.env.VITE_FIREBASE_AUTH_DOMAIN || null,
+        projectId: process.env.FIREBASE_PROJECT_ID || process.env.VITE_FIREBASE_PROJECT_ID || null,
+        storageBucket: process.env.FIREBASE_STORAGE_BUCKET || process.env.VITE_FIREBASE_STORAGE_BUCKET || null,
+        messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID || process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || null,
+        appId: process.env.FIREBASE_APP_ID || process.env.VITE_FIREBASE_APP_ID || null,
+      }
+    }
   });
 });
 
@@ -242,7 +280,7 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
   try {
     const { token } = req.params;
 
-    // Validate that we have a body
+    // Validate that we have a body (express.json may leave body empty for some requests)
     if (req.body === undefined || req.body === null) {
       req.body = {};
     }
@@ -368,7 +406,9 @@ app.use('/api/meta-forms', metaFormsRoutes);
 app.use('/api/integrations/meta', metaOAuthRoutes); // Meta OAuth callback route
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
-app.use('/api/users', userRoutes);
+app.use('/api/users', allUserRoutes);
+app.use('/api/users', singularUserRoutes);
+app.use('/api/session-context', sessionContextRoutes);
 app.use('/api/hr', hrRoutes);
 app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
 app.use('/api/performance', performanceRoutes);
@@ -381,15 +421,34 @@ app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/properties', propertiesRoutes);
+app.use('/api/leads', leadsRoutes);
+app.use('/api/deals', dealsBoardRoutes);
+app.use('/api/timeline', timelineWriteRoutes);
+app.use('/api/quotations', quotationsRoutes);
+app.use('/api/crm-sales', crmSalesRoutes);
+app.use('/api/deal-inventory', dealInventoryReadRoutes);
+app.use('/api/unit-release-requests', unitReleaseRequestRoutes);
+app.use('/api/filter-options', filterOptionsRoutes);
+app.use('/api/organization-lead-statuses', organizationLeadStatusRoutes);
+app.use('/api/crm/dashboard', crmDashboardRoutes);
+app.use('/api/crm/inventory', inventoryDashboardRoutes);
+app.use('/api/projects', projectsRoutes);
+app.use('/api/leaves', leavesRoutes);
+app.use('/api/attendance', attendanceRoutes);
+app.use('/api/auth', authRoutes);
 app.use('/api/payments', paymentRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
-console.log('[AI Calling] Routes registered at /api/ai-calling (CallerDesk SIP + OpenAI Realtime)');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
+app.use('/', hrmsDocumentRoutes);
+app.use('/', employeeTimelineRoutes);
+app.use('/', noticeRoutes);
+app.use('/', hrmsTaskRoutes);
+app.use('/api/call-logs', callLogRoutes);
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token
@@ -746,21 +805,12 @@ app.use((err: unknown, req: express.Request, res: express.Response, _next: expre
 
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
-  // Get production URL from environment or use default
-  const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://crm.maxpinetechnology.com';
   const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
 
   console.log(`🚀 Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
   console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
-  console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
-  console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
-  console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
-  console.log(`🌐 Production Webhook URL: ${PRODUCTION_URL}/callerdesk/webhook/${INTEGRATION_KEY}`);
-  console.log(`🌐 Production Webhook URL (Integration Key): ${PRODUCTION_URL}/webhooks/callerdesk/${INTEGRATION_KEY}`);
-  console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
-  console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
-  console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+ 
 
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);
@@ -773,7 +823,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize SIP service for AI calling
   if (sipService.isConfigured()) {
     sipService.register().then(() => {
-      console.log('[SIP] SIP service registered for AI calling via CallerDesk Asterisk');
       sipService.onIncomingCall((session) => {
         aiCallingService.handleSipCall(session).catch((err) => {
           console.error('[SIP] Error handling incoming SIP call:', err);
@@ -796,8 +845,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Auto-start AI calls when a lead gets assigned to an AI agent
   aiLeadAssignmentWatcher.start();
-
-
 
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
@@ -841,7 +888,10 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
         await facebookLeads.setOrganization(config.organization_id);
       }
     } else {
+  
       debugLog('ℹ️  No Meta webhook configurations found in database');
+  
+ 
     }
   } catch (error) {
     // Only log if it's not a connection error (those are handled in the service)
@@ -853,7 +903,10 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
 
 // Socket.IO connection handling
 io.on('connection', async (socket: Socket) => {
+  
   debugLog(`Client connected: ${socket.id} (Total: ${io.engine.clientsCount})`);
+  
+ 
 
   // Try to load Meta configuration from database (only if not already loaded)
   // Skip loading on every connection to avoid repeated errors
@@ -966,19 +1019,23 @@ io.on('connection', async (socket: Socket) => {
   });
 
   socket.on('disconnect', (reason: string) => {
+  
     debugLog(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
+  
+ 
   });
 });
 
 // Handle Socket.IO connection errors
 io.on('connection_error', (err: Error) => {
+  
   console.error('Socket.IO connection error:', err.message);
+  
+ 
 });
-
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
-  console.log('SIGTERM received, shutting down gracefully...');
   sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {
@@ -988,7 +1045,6 @@ process.on('SIGTERM', () => {
 });
 
 process.on('SIGINT', () => {
-  console.log('SIGINT received, shutting down gracefully...');
   sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {

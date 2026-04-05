@@ -4,7 +4,7 @@ import { AttendanceService } from '../../services/attendanceService'
 import type { AttendanceStatus } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 
 interface ManualFormState {
   employee_id: string
@@ -56,7 +56,7 @@ export default function ManualAttendance() {
           throw queryError
         }
 
-        const list = (data || []) as CrmUserProfile[]
+        const list = (data || []) as unknown as CrmUserProfile[]
         if (profile && !list.find(e => e.id === profile.id)) {
           list.unshift(profile)
         }
@@ -210,16 +210,16 @@ export default function ManualAttendance() {
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
       {/* Header */}
-      <div className="mb-8 flex items-center">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-edit text-white text-xl"></i>
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-edit text-white text-xl"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Manual Attendance</h1>
         </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manual Attendance</h1>
-          <p className="text-neutral-600 text-lg">
-            Mark attendance for your assigned employees.
-          </p>
-        </div>
+        <p className="text-neutral-600 text-lg">
+          Mark attendance for your assigned employees.
+        </p>
       </div>
 
       {error && (
@@ -244,7 +244,7 @@ export default function ManualAttendance() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Form Section - Takes 2 columns */}
+            
             <form onSubmit={handleSubmit} className="space-y-6 lg:col-span-2">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -363,7 +363,7 @@ export default function ManualAttendance() {
               </div>
             </form>
 
-            {/* Information Panel - Takes 1 column */}
+            
             <div className="lg:col-span-1">
               <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 h-full">
                 <h3 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">

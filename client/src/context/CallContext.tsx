@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import { aiCallingAPI } from '../lib/ai-calling-api';
@@ -10,6 +10,7 @@ import type { AICallInitiateResponse } from '../lib/ai-calling-api';
 import type { InitiateCallResponse as CallerDeskInitiateResponse } from '../lib/callerdesk-api';
 import Swal from 'sweetalert2';
 import { CallContext, type CallStatus, type ActiveCall } from './CallContextDef';
+import { API_BASE_URL, getAuthHeaders } from '../api';
 
 export function CallProvider({ children }: { children: ReactNode }) {
     const { data: user } = useProfile();
@@ -110,7 +111,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
             // AI calls have their own lifecycle; don't let generic socket events override them.
             if (currentCall?.platform === 'ai_agent') return;
 
-            console.log('Context received status update:', detail);
 
             // Ensure we have call context logic
             const activeCall = await fetchLeadInfoIfNeeded(detail.leadId);
@@ -216,7 +216,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
         };
     }, [currentCall]);
 
-
     const initiateCall = useCallback(async ({
         leadId,
         phoneNumber,
@@ -237,7 +236,6 @@ export function CallProvider({ children }: { children: ReactNode }) {
             return;
         }
 
-        console.log('CallContext initiateCall:', { leadId, phoneNumber, platform, aiProvider: aiProvider || null });
 
         // Set immediate optimistic state
         setCurrentCall({
@@ -301,7 +299,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                 };
 
                 // ... inside initiateCall ...
-                let memberId = user.callerdesk_member_id;
+                let memberId: string | number | null | undefined = user.callerdesk_member_id;
                 // Auto-match if missing memberId
                 if (!memberId) {
                     const members = await callerdeskAPI.getMembers(cdConfig.smartflo_api_key);
@@ -309,7 +307,18 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     const matched = members.find(m => m.agent_phone && normalizeForCallerDesk(m.agent_phone) === normalizedUserPhone);
                     if (matched) {
                         memberId = matched.agent_id;
-                        await supabase.from('users').update({ callerdesk_member_id: memberId }).eq('id', user.id);
+                                try {
+          const response = await fetch(`${API_BASE_URL}/api/users/callerdesk-member-id`, {
+            method: 'PUT',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ memberId: matched.agent_id })
+          });
+          if (!response.ok) {
+            console.error('Failed to update CallerDesk Member ID on the server');
+          }
+        } catch (apiError) {
+          console.error('API error updating CallerDesk Member ID:', apiError);
+        }
                     } else {
                         throw new Error('CallerDesk member not found for your phone number');
                     }
@@ -322,7 +331,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     agentId: user.id,
                     apiKey: cdConfig.smartflo_api_key,
                     accountPhoneNumber: cdConfig.smartflo_phone_number,
-                    memberId,
+                    memberId: memberId?.toString(),
                     customerNumber: normalizeForCallerDesk(phoneNumber)
                 });
             }
