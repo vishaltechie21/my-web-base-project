@@ -3,6 +3,7 @@ import { formatDistanceToNow, parseISO } from 'date-fns';
 
 /** User context loaded from DB by the controller (do not trust headers alone). */
 export interface DashboardActor {
+  organization_id: string;
   id: string;
   role: string;
 }
@@ -47,6 +48,11 @@ export interface DashboardMetrics {
     trendDirection: 'up' | 'down' | 'neutral'
   }
   activities: { // Note: Now tracks unique tasks specifically, deduplicating task creation/update events
+    total: number
+    trend: number
+    trendDirection: 'up' | 'down' | 'neutral'
+  }
+  projects?: {
     total: number
     trend: number
     trendDirection: 'up' | 'down' | 'neutral'
@@ -224,7 +230,7 @@ export class CrmDashboardService {
 
     // Use count queries to get real totals (not limited to 1000)
     // For administrator: count all leads excluding deals, and all deals
-    const [totalLeadsResult, totalDealsResult, totalOrgsResult, totalManagersResult, totalAgentsResult] = await Promise.all([
+    const [totalLeadsResult, totalDealsResult, totalOrgsResult, totalManagersResult, totalAgentsResult, totalProjectsResult] = await Promise.all([
       // Count leads excluding deals (is_deal is null or false)
       supabase.from('leads').select('id', { count: 'exact', head: true })
         .or('is_deal.is.null,is_deal.eq.false'),
@@ -233,7 +239,8 @@ export class CrmDashboardService {
         .eq('is_deal', true),
       supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'organization'),
       supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'manager'),
-      supabase.from('users').select('id', { count: 'exact', head: true }).in('role', ['agent', 'independent_agent', 'channel_partner'])
+      supabase.from('users').select('id', { count: 'exact', head: true }).in('role', ['agent', 'independent_agent', 'channel_partner']),
+      supabase.from('projects').select('id', { count: 'exact', head: true }).or('is_hidden.is.null,is_hidden.eq.false')
     ])
 
     const totalLeads = totalLeadsResult.count || 0
@@ -241,9 +248,10 @@ export class CrmDashboardService {
     const totalOrgs = totalOrgsResult.count || 0
     const totalManagers = totalManagersResult.count || 0
     const totalAgents = totalAgentsResult.count || 0
+    const totalProjects = totalProjectsResult.count || 0
 
     // Get last month counts using count queries with date filters
-    const [lastMonthLeadsResult, lastMonthDealsResult, lastMonthOrgsResult, lastMonthManagersResult, lastMonthAgentsResult] = await Promise.all([
+    const [lastMonthLeadsResult, lastMonthDealsResult, lastMonthOrgsResult, lastMonthManagersResult, lastMonthAgentsResult, lastMonthProjectsResult] = await Promise.all([
       // Count last month leads excluding deals
       supabase.from('leads')
         .select('id', { count: 'exact', head: true })
@@ -270,6 +278,11 @@ export class CrmDashboardService {
         .select('id', { count: 'exact', head: true })
         .in('role', ['agent', 'independent_agent', 'channel_partner'])
         .gte('created_at', lastMonthStartISO)
+        .lte('created_at', lastMonthEndISO),
+      supabase.from('projects')
+        .select('id', { count: 'exact', head: true })
+        .or('is_hidden.is.null,is_hidden.eq.false')
+        .gte('created_at', lastMonthStartISO)
         .lte('created_at', lastMonthEndISO)
     ])
 
@@ -278,6 +291,7 @@ export class CrmDashboardService {
     const lastMonthOrgs = lastMonthOrgsResult.count || 0
     const lastMonthManagers = lastMonthManagersResult.count || 0
     const lastMonthAgents = lastMonthAgentsResult.count || 0
+    const lastMonthProjects = lastMonthProjectsResult.count || 0
 
     // Log errors if any
     if (totalLeadsResult.error) console.error('Error fetching total leads count:', totalLeadsResult.error)
@@ -285,18 +299,21 @@ export class CrmDashboardService {
     if (totalOrgsResult.error) console.error('Error fetching total organizations count:', totalOrgsResult.error)
     if (totalManagersResult.error) console.error('Error fetching total managers count:', totalManagersResult.error)
     if (totalAgentsResult.error) console.error('Error fetching total agents count:', totalAgentsResult.error)
+    if (totalProjectsResult.error) console.error('Error fetching total projects count:', totalProjectsResult.error)
     if (lastMonthLeadsResult.error) console.error('Error fetching last month leads count:', lastMonthLeadsResult.error)
     if (lastMonthDealsResult.error) console.error('Error fetching last month deals count:', lastMonthDealsResult.error)
     if (lastMonthOrgsResult.error) console.error('Error fetching last month organizations count:', lastMonthOrgsResult.error)
     if (lastMonthManagersResult.error) console.error('Error fetching last month managers count:', lastMonthManagersResult.error)
     if (lastMonthAgentsResult.error) console.error('Error fetching last month agents count:', lastMonthAgentsResult.error)
+    if (lastMonthProjectsResult.error) console.error('Error fetching last month projects count:', lastMonthProjectsResult.error)
 
     return {
       leads: this.calculateTrend(totalLeads, lastMonthLeads),
       deals: this.calculateTrend(totalDeals, lastMonthDeals),
       organizations: this.calculateTrend(totalOrgs, lastMonthOrgs),
       revenue: this.calculateTrend(totalManagers, lastMonthManagers),
-      activities: this.calculateTrend(totalAgents, lastMonthAgents)
+      activities: this.calculateTrend(totalAgents, lastMonthAgents),
+      projects: this.calculateTrend(totalProjects, lastMonthProjects)
     }
   }
 
@@ -503,11 +520,27 @@ export class CrmDashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length || 0
 
+    // Get project counts for organization
+    const { count: totalProjects } = await supabase
+      .from('projects')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', this.user?.id)
+      .or('is_hidden.is.null,is_hidden.eq.false')
+
+    const { count: lastMonthProjects } = await supabase
+      .from('projects')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', this.user?.id)
+      .or('is_hidden.is.null,is_hidden.eq.false')
+      .gte('created_at', lastMonthStartISO)
+      .lte('created_at', lastMonthEndISO)
+
     return {
       leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
-      activities: this.calculateTrend(activities, lastMonthActivities)
+      activities: this.calculateTrend(activities, lastMonthActivities),
+      projects: this.calculateTrend(totalProjects || 0, lastMonthProjects || 0)
     }
   }
 
@@ -656,11 +689,30 @@ export class CrmDashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length || 0
 
+    // Get project counts for manager's organization
+    const organizationId = this.user?.organization_id || this.user?.id
+
+    // Get project counts for manager's organization
+    const { count: totalProjects } = await supabase
+      .from('projects')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+      .or('is_hidden.is.null,is_hidden.eq.false')
+
+    const { count: lastMonthProjects } = await supabase
+      .from('projects')
+      .select('id', { count: 'exact', head: true })
+      .eq('organization_id', organizationId)
+      .or('is_hidden.is.null,is_hidden.eq.false')
+      .gte('created_at', lastMonthStartISO)
+      .lte('created_at', lastMonthEndISO)
+
     return {
       leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
-      activities: this.calculateTrend(activities, lastMonthActivities)
+      activities: this.calculateTrend(activities, lastMonthActivities),
+      projects: this.calculateTrend(totalProjects || 0, lastMonthProjects || 0)
     }
   }
 
@@ -791,11 +843,27 @@ export class CrmDashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length || 0
 
+    // Get assigned project counts for agent
+    const { count: totalProjects } = await supabase
+      .from('project_agents')
+      .select('id', { count: 'exact', head: true })
+      .eq('agent_id', this.user?.id)
+      .eq('is_active', true)
+
+    const { count: lastMonthProjects } = await supabase
+      .from('project_agents')
+      .select('id', { count: 'exact', head: true })
+      .eq('agent_id', this.user?.id)
+      .eq('is_active', true)
+      .gte('created_at', lastMonthStartISO)
+      .lte('created_at', lastMonthEndISO)
+
     return {
       leads: this.calculateTrend(allTimeLeads, lastMonthTotalLeads),
       deals: this.calculateTrend(deals, lastMonthDeals),
       revenue: this.calculateTrend(estimatedRevenue, lastMonthRevenue),
-      activities: this.calculateTrend(activities, lastMonthActivities)
+      activities: this.calculateTrend(activities, lastMonthActivities),
+      projects: this.calculateTrend(totalProjects || 0, lastMonthProjects || 0)
     }
   }
 
@@ -1101,7 +1169,8 @@ export class CrmDashboardService {
       leads: { total: 0, trend: 0, trendDirection: 'neutral' },
       deals: { total: 0, trend: 0, trendDirection: 'neutral' },
       revenue: { total: 0, trend: 0, trendDirection: 'neutral' },
-      activities: { total: 0, trend: 0, trendDirection: 'neutral' }
+      activities: { total: 0, trend: 0, trendDirection: 'neutral' },
+      projects: { total: 0, trend: 0, trendDirection: 'neutral' }
     }
   }
 

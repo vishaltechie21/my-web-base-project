@@ -88,17 +88,40 @@ export class InventoryDashboardBackendService {
         if (!this.user) throw new Error('User not authenticated')
 
         const isAdministrator = this.user.role === 'administrator'
+        const isAgent = this.user.role === 'agent'
         const organization_id = this.getOrganizationId()
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
 
+        // If user is an agent, we need to find their assigned projects first
+        let assignedProjectIds: string[] | null = null
+        if (isAgent) {
+            const { data: assignments, error: assignmentsError } = await supabase
+                .from('project_agents')
+                .select('project_id')
+                .eq('agent_id', this.user.id)
+                .eq('is_active', true)
+
+            if (assignmentsError) {
+                console.error('Error fetching agent project assignments:', assignmentsError)
+                throw assignmentsError
+            }
+            assignedProjectIds = (assignments || []).map(a => a.project_id)
+            if (assignedProjectIds.length === 0) return []
+        }
+
         let query = supabase
             .from('projects')
             .select('id, name')
+            .or('is_hidden.is.null,is_hidden.eq.false')
             .order('name', { ascending: true })
 
         if (!isAdministrator) {
             query = query.eq('organization_id', organization_id)
+        }
+
+        if (isAgent && assignedProjectIds) {
+            query = query.in('id', assignedProjectIds)
         }
 
         const { data, error } = await query
@@ -111,6 +134,7 @@ export class InventoryDashboardBackendService {
         if (!this.user) throw new Error('User not authenticated')
 
         const isAdministrator = this.user.role === 'administrator'
+        const isAgent = this.user.role === 'agent'
         const organization_id = this.getOrganizationId()
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
@@ -119,13 +143,26 @@ export class InventoryDashboardBackendService {
         const startDate = subDays(startOfDay(now), days)
         const endDate = endOfDay(now)
 
-        // 1. Fetch ALL project IDs for the organization (to calculate global total)
+        // 1. Fetch ALL relevant project IDs for the organization
         let projectsQuery = supabase
             .from('projects')
             .select('id')
+            .or('is_hidden.is.null,is_hidden.eq.false')
 
         if (!isAdministrator) {
             projectsQuery = projectsQuery.eq('organization_id', organization_id)
+        }
+
+        if (isAgent) {
+            const { data: assignments } = await supabase
+                .from('project_agents')
+                .select('project_id')
+                .eq('agent_id', this.user.id)
+                .eq('is_active', true)
+            
+            const assignedIds = (assignments || []).map(a => a.project_id)
+            if (assignedIds.length === 0) return this.getEmptyDashboardData()
+            projectsQuery = projectsQuery.in('id', assignedIds)
         }
 
         const { data: allProjectData, error: allProjectsError } = await projectsQuery

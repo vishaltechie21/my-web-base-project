@@ -77,7 +77,7 @@ export class LeadsService {
   }
 
   static async getLeadById(id: string, userRole: string, userId: string, organizationId?: string | null) {
-    const { data: lead, error } = await supabase.from('leads').select('*').eq('id', id).single();
+    const { data: lead, error } = await supabase.from('leads').select('*').eq('id', id).maybeSingle();
     if (error) throw error;
     if (!lead) throw new Error('Lead not found');
 
