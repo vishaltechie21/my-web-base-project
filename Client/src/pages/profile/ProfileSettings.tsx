@@ -404,7 +404,7 @@ export default function ProfileSettings() {
       }
 
       // Verify the current password
-      const isCurrentPasswordValid = await verifyPassword(securityData.currentPassword, userData.password_hash)
+      const isCurrentPasswordValid = await verifyPassword(securityData.currentPassword, userData.password_hash ?? '')
 
       if (!isCurrentPasswordValid) {
         await Swal.fire({

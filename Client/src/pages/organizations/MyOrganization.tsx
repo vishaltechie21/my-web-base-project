@@ -1461,7 +1461,7 @@ export default function MyOrganization() {
                   {!showAgents
                     ? `Managers (${managers.length})`
                     : selectedManager
-                      ? `Agents under ${selectedManager.name} (${agents.length})`
+                      ? `Agents under ${selectedManager?.name} (${agents.length})`
                       : `All Agents (${agents.length})`}
                 </h2>
 
@@ -1681,12 +1681,12 @@ export default function MyOrganization() {
                   <div>
                     <h2 className="text-lg font-semibold text-neutral-800">
                       {selectedManager
-                        ? `Agents under ${selectedManager.name} (${agents.length})`
+                        ? `Agents under ${selectedManager?.name} (${agents.length})`
                         : `All Agents (${agents.length})`
                       }
                     </h2>
                     {selectedManager && (
-                      <p className="text-sm text-neutral-500">{selectedManager.email}</p>
+                      <p className="text-sm text-neutral-500">{selectedManager?.email}</p>
                     )}
                   </div>
                 </div>
