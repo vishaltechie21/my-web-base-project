@@ -330,8 +330,6 @@ export default function Dashboard() {
             <i className="fas fa-chart-line text-white text-xl"></i>
           </div>
 
-          <h1 className="text-4xl font-bold text-neutral-800">Dashboard</h1>
-
           <div className="flex-1">
             <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
               <div>
@@ -359,7 +357,7 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
-        <p className="text-neutral-600 text-lg">
+        {/* <p className="text-neutral-600 text-lg">
           Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
           {metrics && (
             <span className="ml-4 text-neutral-500">
@@ -368,7 +366,7 @@ export default function Dashboard() {
               {' '}| Remaining Lead: <span className="font-semibold text-neutral-700">{metrics.leads.total.toLocaleString()}</span>
             </span>
           )}
-        </p>
+        </p> */}
       </div>
 
       

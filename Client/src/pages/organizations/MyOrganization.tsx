@@ -1491,10 +1491,6 @@ export default function MyOrganization() {
                   </button>
                 </div>
               </div>
-<<<<<<< HEAD:Client/src/pages/organizations/MyOrganization.tsx
-
-=======
->>>>>>> bf88af945ebad2fa4838b38e1dca247535167eb0:src/pages/organizations/MyOrganization.tsx
             </div>
             <p className="text-neutral-600 text-lg whitespace-nowrap">
               Welcome back , <span className="font-medium">{organization.name}</span> - Organization

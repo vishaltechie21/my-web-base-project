@@ -525,10 +525,6 @@ export default function MetaWebhookConfig() {
             </div>
             <h1 className="text-4xl font-bold text-neutral-800">Meta Assignment Rules</h1>
           </div>
-<<<<<<< HEAD:Client/src/pages/integrations/MetaWebhookConfig.tsx
-
-=======
->>>>>>> bf88af945ebad2fa4838b38e1dca247535167eb0:src/pages/integrations/MetaWebhookConfig.tsx
         </div>
         <p className="text-neutral-600 text-lg">
           Configure automated lead assignment rules for your Meta Ads forms
