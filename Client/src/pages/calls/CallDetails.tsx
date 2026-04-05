@@ -313,7 +313,7 @@ export default function CallDetails() {
 
   const formatDuration = (seconds: number, call?: CallDetails | null): string => {
     let effectiveSeconds = seconds;
-    
+
     // If duration is 0 but we have start and end times, calculate it
     if (effectiveSeconds === 0 && call?.call_start_time && call?.call_end_time) {
       const start = new Date(call.call_start_time).getTime();
@@ -523,27 +523,23 @@ export default function CallDetails() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center">
-            <button
-              onClick={() => navigate(-1)}
-              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-            >
-              <i className="fas fa-arrow-left text-xl"></i>
-            </button>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-phone text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Details</h1>
-              <p className="text-neutral-600 text-lg">
-                Detailed information about {callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}
-              </p>
-            </div>
+      {/* Header */}
+      <div>
+        <div className="flex items-center mb-2">
+          <button
+            onClick={() => navigate(-1)}
+            className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+          >
+            <i className="fas fa-arrow-left text-xl"></i>
+          </button>
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-phone text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Call Details</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          Detailed information about {callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}
+        </p>
       </div>
 
       

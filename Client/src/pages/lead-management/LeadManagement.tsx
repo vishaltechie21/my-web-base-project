@@ -6,6 +6,7 @@ import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '../../types/assignment';
 import Swal from 'sweetalert2';
+import { StatCard } from '../../components/StatCard';
 
 const ASSIGNMENT_METHOD_META: Record<
   AssignmentMethod | 'performance_based' | 'custom',
@@ -53,7 +54,7 @@ export default function LeadManagement() {
 
   const fetchRules = useCallback(async () => {
     if (!profile?.organization_id) return;
-    
+
     try {
       setLoading(true);
       setError(null);
@@ -112,7 +113,7 @@ export default function LeadManagement() {
       try {
         await RuleManagementService.deleteCustomRule(rule.id);
         await fetchRules();
-        
+
         await Swal.fire({
           title: 'Deleted!',
           text: `Rule "${rule.rule_name}" has been deleted.`,
@@ -136,10 +137,10 @@ export default function LeadManagement() {
     if (!searchTerm.trim()) return true;
 
     const searchLower = searchTerm.toLowerCase();
-    
+
     // Search by rule name
     if (rule.rule_name.toLowerCase().includes(searchLower)) return true;
-    
+
     // Search by algorithm name
     const algorithmNames: { [key: string]: string } = {
       'round_robin': 'Round Robin',
@@ -149,9 +150,9 @@ export default function LeadManagement() {
     };
     const algorithmName = algorithmNames[rule.assignment_method] || rule.assignment_method;
     if (algorithmName.toLowerCase().includes(searchLower)) return true;
-    
+
     // Search by agent ID or agent name
-    return rule.assignment_rule_agents.some(agent => 
+    return rule.assignment_rule_agents.some(agent =>
       agent.agent_id.toLowerCase().includes(searchLower) ||
       agent.users?.name?.toLowerCase().includes(searchLower)
     );
@@ -193,107 +194,71 @@ export default function LeadManagement() {
     <div className="mx-auto w-full max-w-7xl">
       
       <div className="mb-6 sm:mb-8">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
-          <div className="flex items-center space-x-3 sm:space-x-4">
-            <div className="flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-primary shadow-lg">
-              <i className="fas fa-sitemap text-lg sm:text-2xl text-white"></i>
-            </div>
-            <div className="flex-1 min-w-0">
+        <div className="flex flex-col space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
+            <div className="flex items-center space-x-3 sm:space-x-4">
+              <div className="flex h-12 w-12 sm:h-16 sm:w-16 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-primary shadow-lg">
+                <i className="fas fa-sitemap text-lg sm:text-2xl text-white"></i>
+              </div>
               <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">Lead Rules</h1>
-              <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage lead rules for automatic lead distribution</p>
+            </div>
+            <div className="flex items-center space-x-2 sm:space-x-3">
+              {/* searchbar for the rules  */}
+              <div className="relative">
+                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                <input
+                  type="text"
+                  placeholder="Search by rule, algorithm, agent..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                />
+              </div>
+              {UI_TERMINOLOGY.SHOW_CREATE_RULE_BUTTON && (
+                <button
+                  onClick={handleCreateRule}
+                  className="inline-flex items-center px-4 py-2 bg-gradient-primary text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
+                >
+                  <i className="fas fa-plus mr-2"></i>
+                  Create Rule
+                </button>
+              )}
             </div>
           </div>
-          <div className="flex items-center space-x-2 sm:space-x-3">
-            
-            <div className="relative">
-              <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-              <input
-                type="text"
-                placeholder="Search by rule, algorithm, agent..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-              />
-            </div>
-            {UI_TERMINOLOGY.SHOW_CREATE_RULE_BUTTON && (
-              <button
-                onClick={handleCreateRule}
-                className="inline-flex items-center px-4 py-2 bg-gradient-primary text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
-              >
-                <i className="fas fa-plus mr-2"></i>
-                Create Rule
-              </button>
-            )}
-          </div>
+          <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage lead rules for automatic lead distribution</p>
         </div>
       </div>
 
       
       <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-success-light">
-              <i className="fas fa-check-circle text-lg sm:text-xl text-success"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Active Rules</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {rules.filter(rule => rule.is_active).length}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
-              <i className="fas fa-users text-lg sm:text-xl text-primary"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Total Agents</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {(() => {
-                  // Collect all unique agent IDs from all rules
-                  const uniqueAgentIds = new Set<string>();
-                  rules.forEach(rule => {
-                    rule.assignment_rule_agents.forEach(agent => {
-                      uniqueAgentIds.add(agent.agent_id);
-                    });
-                  });
-                  return uniqueAgentIds.size;
-                })()}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-warning-light">
-              <i className="fas fa-cog text-lg sm:text-xl text-warning"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Default Rules</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {rules.filter(rule => rule.is_default).length}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
-              <i className="fas fa-plus-circle text-lg sm:text-xl text-primary"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Custom Rules</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {rules.filter(rule => !rule.is_default).length}
-              </div>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Active Rules"
+          value={rules.filter(rule => rule.is_active).length}
+          icon="fas fa-check-circle"
+        />
+        <StatCard
+          title="Total Agents"
+          value={(() => {
+            const uniqueAgentIds = new Set<string>();
+            rules.forEach(rule => {
+              rule.assignment_rule_agents.forEach(agent => {
+                uniqueAgentIds.add(agent.agent_id);
+              });
+            });
+            return uniqueAgentIds.size;
+          })()}
+          icon="fas fa-users"
+        />
+        <StatCard
+          title="Default Rules"
+          value={rules.filter(rule => rule.is_default).length}
+          icon="fas fa-cog"
+        />
+        <StatCard
+          title="Custom Rules"
+          value={rules.filter(rule => !rule.is_default).length}
+          icon="fas fa-plus-circle"
+        />
       </div>
 
       
@@ -306,7 +271,7 @@ export default function LeadManagement() {
             {searchTerm ? 'No Rules Found' : 'No Assignment Rules Yet'}
           </h3>
           <p className="text-neutral-600 mb-6 max-w-md mx-auto">
-            {searchTerm 
+            {searchTerm
               ? `No rules match your search "${searchTerm}". Try adjusting your search criteria.`
               : 'Create your first assignment rule to automatically distribute leads to your team members.'
             }
@@ -341,19 +306,19 @@ export default function LeadManagement() {
 // funcation for the agent btn 
 
 // Rule Card Component
-function RuleCard({ 
-  rule, 
-  onEdit, 
-  onDelete 
-}: { 
-  rule: AssignmentRule; 
-  onEdit: () => void; 
-  onDelete: () => void; 
+function RuleCard({
+  rule,
+  onEdit,
+  onDelete
+}: {
+  rule: AssignmentRule;
+  onEdit: () => void;
+  onDelete: () => void;
 }) {
   // Add state for expanded groups
-   const [expandedGroups, setExpandedGroups] = useState<{[key: string]: boolean}>({});
+  const [expandedGroups, setExpandedGroups] = useState<{ [key: string]: boolean }>({});
 
-    // Add toggle function
+  // Add toggle function
   const toggleGroup = (key: string) => {
     setExpandedGroups((prev) => ({
       ...prev,
@@ -367,9 +332,8 @@ function RuleCard({
       <div className="p-6 border-b border-neutral-100">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-              rule.is_default ? 'bg-warning-light' : 'bg-primary-100'
-            }`}>
+            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${rule.is_default ? 'bg-warning-light' : 'bg-primary-100'
+              }`}>
               <i className={`fas ${rule.is_default ? 'fa-cog text-warning' : 'fa-sitemap text-primary'}`}></i>
             </div>
             <div>
@@ -377,11 +341,10 @@ function RuleCard({
               <p className="text-sm text-neutral-500">{rule.description}</p>
             </div>
           </div>
-          <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide shadow-sm border ${
-            rule.is_default
+          <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide shadow-sm border ${rule.is_default
               ? 'bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 border-amber-200'
               : 'bg-gradient-primary text-white border-blue-600 shadow-lg'
-          }`}>
+            }`}>
             {rule.is_default ? 'Default' : 'Custom'}
           </span>
         </div>
@@ -400,12 +363,12 @@ function RuleCard({
               return uniqueAgentIds.size;
             })()})
           </h4>
-          
-          
+
+          {/* Group agents by manager */}
           <div className="space-y-3">
             {(() => {
               const agents = rule.assignment_rule_agents || [];
-              
+
               // Show message if no agents
               if (agents.length === 0) {
                 return (
@@ -415,10 +378,10 @@ function RuleCard({
                   </div>
                 );
               }
-              
+
               // Group agents by their manager
               const agentGroups = new Map<string, { managerName: string; agents: AssignmentRule['assignment_rule_agents']; uniqueAgentIds: Set<string> }>();
-              
+
               agents.forEach(agent => {
                 const groupKey = 'individual';
                 if (!agentGroups.has(groupKey)) {
@@ -432,11 +395,11 @@ function RuleCard({
               });
 
               const groups = Array.from(agentGroups.entries());
-              
+
               if (groups.length === 0) {
                 return null;
               }
-              
+
               return groups.map(([key, group]) => {
                 const isExpanded = expandedGroups[key];
                 const visibleAgents = isExpanded ? group.agents : group.agents.slice(0, 5);
@@ -454,8 +417,8 @@ function RuleCard({
                     
                     <div className="grid grid-cols-5 gap-2">
                       {visibleAgents.map((agent) => (
-                        <div 
-                          key={agent.id} 
+                        <div
+                          key={agent.id}
                           className="h-8 px-1.5 py-1 bg-white text-neutral-700 text-xs rounded border border-neutral-300 flex items-center justify-center overflow-hidden shadow-sm min-w-0"
                           title={agent.users?.name || 'Unknown Agent'}
                         >

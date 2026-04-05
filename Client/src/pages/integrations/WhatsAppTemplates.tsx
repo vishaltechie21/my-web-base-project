@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import Swal from 'sweetalert2';
 import { whatsappService } from '../../services/whatsappService';
 import type { WhatsAppTemplate } from '../../services/whatsappService';
+import { StatCard } from '../../components/StatCard';
 
 interface CreateTemplateModalProps {
   isOpen: boolean;
@@ -281,19 +282,15 @@ export default function WhatsAppTemplates() {
     <div className="mx-auto w-full max-w-7xl">
       
       <div className="mb-8">
-        <div className="flex items-center mb-6">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fab fa-whatsapp text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">WhatsApp Templates</h1>
-              <p className="text-neutral-600 text-lg">
-                View all your approved templates from Meta.
-              </p>
-            </div>
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fab fa-whatsapp text-white text-xl"></i>
           </div>
+          <h1 className="text-4xl font-bold text-neutral-800">WhatsApp Templates</h1>
         </div>
+        <p className="text-neutral-600 text-lg">
+          View all your approved templates from Meta.
+        </p>
       </div>
 
       
@@ -309,53 +306,33 @@ export default function WhatsAppTemplates() {
 
       
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 mb-8">
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Total Templates</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.total}</p>
-            </div>
-            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-file-alt text-primary text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Total Templates"
+          value={templateStats.total.toString()}
+          icon="fas fa-file-alt"
+          color="primary"
+        />
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Approved</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.approved}</p>
-            </div>
-            <div className="w-12 h-12 bg-success/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-check-circle text-success text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Approved"
+          value={templateStats.approved.toString()}
+          icon="fas fa-check-circle"
+          color="success"
+        />
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Pending</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.pending}</p>
-            </div>
-            <div className="w-12 h-12 bg-warning/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-clock text-warning text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Pending"
+          value={templateStats.pending.toString()}
+          icon="fas fa-clock"
+          color="warning"
+        />
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Rejected</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.rejected}</p>
-            </div>
-            <div className="w-12 h-12 bg-error/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-times-circle text-error text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Rejected"
+          value={templateStats.rejected.toString()}
+          icon="fas fa-times-circle"
+          color="error"
+        />
       </div>
 
       
@@ -452,8 +429,8 @@ export default function WhatsAppTemplates() {
                   </div>
                 </div>
                 <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${template.status === 'APPROVED' ? 'bg-success/10 text-success' :
-                    template.status === 'PENDING' ? 'bg-warning/10 text-warning' :
-                      'bg-error/10 text-error'
+                  template.status === 'PENDING' ? 'bg-warning/10 text-warning' :
+                    'bg-error/10 text-error'
                   }`}>
                   {template.status}
                 </span>

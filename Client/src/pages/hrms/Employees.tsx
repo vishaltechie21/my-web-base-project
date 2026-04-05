@@ -9,6 +9,7 @@ import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndica
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import { StatCard } from '../../components/StatCard'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -373,26 +374,28 @@ export default function Employees() {
           <div className="w-full flex flex-col p-6">
             
             <div className="mb-6 flex-shrink-0">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                    <i className="fas fa-users text-white text-xl"></i>
-                  </div>
-                  <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Employees</h1>
-                    <p className="text-neutral-600 text-lg">
-                      {profile?.role === 'hr'
-                        ? 'View employees assigned to you'
-                        : profile?.role === 'manager'
-                          ? 'View your team members'
-                          : 'Manage your organization\'s employees'}
-                    </p>
+              <div className="flex items-center justify-between mb-2">
+                <div>
+                  <div className="flex items-center mb-2">
+                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                      <i className="fas fa-users text-white text-xl"></i>
+                    </div>
+                    <h1 className="text-4xl font-bold text-neutral-800">Employees</h1>
                   </div>
                 </div>
 
-                
                 <div className="flex items-center gap-3">
-                  
+                  {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+                    <button
+                      onClick={() => navigate('/hrms/employees/new')}
+                      className="bg-primary text-white px-6 py-2.5 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg mr-2"
+                    >
+                      <i className="fas fa-plus"></i>
+                      <span>Add Employee</span>
+                    </button>
+                  )}
+
+                  {/* Search Bar */}
                   <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                     <input
@@ -427,6 +430,13 @@ export default function Employees() {
                   </button>
                 </div>
               </div>
+              <p className="text-neutral-600 text-lg">
+                {profile?.role === 'hr'
+                  ? 'View employees assigned to you'
+                  : profile?.role === 'manager'
+                    ? 'View your team members'
+                    : 'Manage your organization\'s employees'}
+              </p>
             </div>
 
             
@@ -443,115 +453,61 @@ export default function Employees() {
 
             
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-              
-              <div
+              <StatCard
+                title="Total Employees"
+                value={roleCounts.total}
+                icon="fas fa-users"
+                color="primary"
+                isActive={selectedRoleFilter === 'all'}
                 onClick={() => {
                   setSelectedRoleFilter('all')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'all'
-                  ? 'border-primary shadow-xl scale-105'
-                  : 'border-transparent hover:border-primary/30 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">Total Employees</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.total}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-users text-black text-xl"></i>
-                  </div>
-                </div>
-              </div>
-
-              
-              <div
+              />
+              <StatCard
+                title="Managers"
+                value={roleCounts.manager}
+                icon="fas fa-user-tie"
+                color="info"
+                isActive={selectedRoleFilter === 'manager'}
                 onClick={() => {
                   setSelectedRoleFilter('manager')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'manager'
-                  ? 'border-blue-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-blue-300 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">Managers</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.manager}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-user-tie text-black text-xl"></i>
-                  </div>
-                </div>
-              </div>
-
-              
-              <div
+              />
+              <StatCard
+                title="Agents"
+                value={roleCounts.agent}
+                icon="fas fa-user-tie"
+                color="success"
+                isActive={selectedRoleFilter === 'agent'}
                 onClick={() => {
                   setSelectedRoleFilter('agent')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'agent'
-                  ? 'border-green-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-green-300 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">Agents</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.agent}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-user-tie text-black text-xl"></i>
-                  </div>
-                </div>
-              </div>
-
-              
-              <div
+              />
+              <StatCard
+                title="HR"
+                value={roleCounts.hr}
+                icon="fas fa-user-shield"
+                color="primary"
+                isActive={selectedRoleFilter === 'hr'}
                 onClick={() => {
                   setSelectedRoleFilter('hr')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'hr'
-                  ? 'border-purple-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-purple-300 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">HR</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.hr}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-user-shield text-black text-xl"></i>
-                  </div>
-                </div>
-              </div>
-
-              
-              <div
+              />
+              <StatCard
+                title="Others"
+                value={roleCounts.other}
+                icon="fas fa-user-circle"
+                color="warning"
+                isActive={selectedRoleFilter === 'other'}
                 onClick={() => {
                   setSelectedRoleFilter('other')
                   setCurrentPage(1)
                 }}
-                className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedRoleFilter === 'other'
-                  ? 'border-orange-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-orange-300 hover:shadow-xl'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-black mb-1">Others</p>
-                    <p className="text-3xl font-bold text-black cursor-pointer">{roleCounts.other}</p>
-                  </div>
-                  <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-user-circle text-black text-xl"></i>
-                  </div>
-                </div>
-              </div>
+              />
             </div>
 
             

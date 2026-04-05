@@ -16,6 +16,7 @@ import OrganizationPasswordReset from '../../components/organizations/Organizati
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
+import { StatCard } from '../../components/StatCard'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 import TaskWidget from '../../components/TaskWidget'
@@ -38,26 +39,7 @@ const readFileAsDataUrl = (file: File): Promise<string> => {
   })
 }
 
-function StatCard({ title, value, icon, isDate = false }: {
-  title: string
-  value: string
-  icon: string
-  isDate?: boolean
-}) {
-  return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <i className={`${icon} text-xl text-primary`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p className={`${isDate ? 'text-sm font-medium text-neutral-700' : 'text-2xl font-bold text-neutral-900'}`}>{value}</p>
-        </div>
-      </div>
-    </div>
-  )
-}
+
 
 export default function MyOrganization() {
   const navigate = useNavigate()
@@ -1467,18 +1449,15 @@ export default function MyOrganization() {
         <div className="mx-auto w-full max-w-7xl">
           
           <div className="mb-8">
-            <div className="flex items-center mb-4">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-building text-white text-xl"></i>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                  <i className="fas fa-building text-white text-xl"></i>
+                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">{organization.name}</h1>
               </div>
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2 whitespace-nowrap">{organization.name}</h1>
-                <p className="text-neutral-600 text-lg">
-                  Welcome back , <span className="font-medium">{organization.name}</span> - Organization
-                </p>
-              </div>
-              <div className="flex items-center justify-end w-full ml-10 gap-4">
-                <h2 className="text-lg font-semibold text-neutral-800">
+              <div className="flex items-center gap-4">
+                <h2 className="text-lg font-semibold text-neutral-800 hidden md:block">
                   {!showAgents
                     ? `Managers (${managers.length})`
                     : selectedManager
@@ -1512,8 +1491,14 @@ export default function MyOrganization() {
                   </button>
                 </div>
               </div>
+<<<<<<< HEAD:Client/src/pages/organizations/MyOrganization.tsx
 
+=======
+>>>>>>> bf88af945ebad2fa4838b38e1dca247535167eb0:src/pages/organizations/MyOrganization.tsx
             </div>
+            <p className="text-neutral-600 text-lg whitespace-nowrap">
+              Welcome back , <span className="font-medium">{organization.name}</span> - Organization
+            </p>
           </div>
 
           
@@ -1719,133 +1704,134 @@ export default function MyOrganization() {
                       const resolvedAgentType = getAgentType(agent)
                       const isAIAgent = resolvedAgentType === AI_AGENT_TYPE
                       return (
-                    <div
-                      key={agent.id}
-                      className={`relative overflow-hidden bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group ${isAIAgent ? 'border-primary/40 ring-2 ring-primary/10 bg-gradient-to-br from-primary/5 via-white to-info/5' : ''}`}
-                      onClick={() => navigate(`/leads/agent/${agent.id}`)}
-                    >
-                      {isAIAgent && (
-                        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary via-info to-primary"></div>
-                      )}
-                      <div className="p-6">
-                        
-                        <div className="flex items-start justify-between gap-3 mb-4">
-                          <div className="flex items-center space-x-3 min-w-0">
-                            <div className={`w-12 h-12 rounded-full flex items-center justify-center ${isAIAgent ? 'bg-gradient-to-br from-primary to-info text-white shadow-lg shadow-primary/20' : 'bg-success-light'}`}>
-                              {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className={`fas ${isAIAgent ? 'fa-robot text-white' : 'fa-user text-success'} text-lg`}></i>}
-                            </div>
-                            <div className="min-w-0">
-                              <h3 className="font-semibold text-neutral-800 truncate" title={agent.name}>{agent.name}</h3>
-                              <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
-                              <div className="mt-1">
-                                <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-semibold ${isAIAgent
-                                  ? 'bg-primary text-white shadow-sm'
-                                  : 'bg-neutral-100 text-neutral-600'
-                                  }`}>
-                                  <i className={`fas ${isAIAgent ? 'fa-robot' : 'fa-user'} mr-1`}></i>
-                                  {isAIAgent ? 'AI Agent' : 'Human Agent'}
-                                </span>
+                        <div
+                          key={agent.id}
+                          className={`relative overflow-hidden bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group ${isAIAgent ? 'border-primary/40 ring-2 ring-primary/10 bg-gradient-to-br from-primary/5 via-white to-info/5' : ''}`}
+                          onClick={() => navigate(`/leads/agent/${agent.id}`)}
+                        >
+                          {isAIAgent && (
+                            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary via-info to-primary"></div>
+                          )}
+                          <div className="p-6">
+                            {/* Header */}
+                            <div className="flex items-start justify-between gap-3 mb-4">
+                              <div className="flex items-center space-x-3 min-w-0">
+                                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${isAIAgent ? 'bg-gradient-to-br from-primary to-info text-white shadow-lg shadow-primary/20' : 'bg-success-light'}`}>
+                                  {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className={`fas ${isAIAgent ? 'fa-robot text-white' : 'fa-user text-success'} text-lg`}></i>}
+                                </div>
+                                <div className="min-w-0">
+                                  <h3 className="font-semibold text-neutral-800 truncate" title={agent.name}>{agent.name}</h3>
+                                  <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
+                                  <div className="mt-1">
+                                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-semibold ${isAIAgent
+                                      ? 'bg-primary text-white shadow-sm'
+                                      : 'bg-neutral-100 text-neutral-600'
+                                      }`}>
+                                      <i className={`fas ${isAIAgent ? 'fa-robot' : 'fa-user'} mr-1`}></i>
+                                      {isAIAgent ? 'AI Agent' : 'Human Agent'}
+                                    </span>
+                                  </div>
+                                  {agent.parent_id && (() => {
+                                    const manager = managers.find(m => m.id === agent.parent_id);
+                                    return manager ? (
+                                      <p className="text-xs text-neutral-400 truncate" title={`Manager: ${manager.email}`}>
+                                        <i className="fas fa-user-tie mr-1"></i>
+                                        {manager.email}
+                                      </p>
+                                    ) : null;
+                                  })()}
+                                  {agent.department && (
+                                    <p className="text-xs text-neutral-400 truncate" title={`Department: ${agent.department}`}>
+                                      <i className="fas fa-building mr-1"></i>
+                                      {agent.department}
+                                    </p>
+                                  )}
+                                </div>
+
                               </div>
-                              {agent.parent_id && (() => {
-                                const manager = managers.find(m => m.id === agent.parent_id);
-                                return manager ? (
-                                  <p className="text-xs text-neutral-400 truncate" title={`Manager: ${manager.email}`}>
-                                    <i className="fas fa-user-tie mr-1"></i>
-                                    {manager.email}
-                                  </p>
-                                ) : null;
-                              })()}
-                              {agent.department && (
-                                <p className="text-xs text-neutral-400 truncate" title={`Department: ${agent.department}`}>
-                                  <i className="fas fa-building mr-1"></i>
-                                  {agent.department}
-                                </p>
+                              <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
+                                ? 'bg-success-light text-success'
+                                : 'bg-error-light text-error'
+                                }`}>
+                                {agent.status}
+                              </span>
+                            </div>
+
+                            {/* Stats */}
+                            <div className="mb-4">
+                              <div className={`text-center p-3 rounded-lg ${isAIAgent ? 'bg-primary/5 border border-primary/10' : 'bg-neutral-100'}`}>
+                                <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
+                                <div className="text-sm text-neutral-500">Leads</div>
+                              </div>
+                            </div>
+
+                            {/* Click hint */}
+                            <div className="mb-4 text-center">
+                              <div className={`inline-flex items-center text-sm transition-colors duration-200 ${isAIAgent ? 'text-primary-dark' : 'text-primary group-hover:text-primary-dark'}`}>
+                                <i className={`fas ${isAIAgent ? 'fa-sparkles' : 'fa-eye'} mr-2`}></i>
+                                <span className="font-medium">Click to view leads</span>
+                                <i className="fas fa-arrow-right ml-2"></i>
+                              </div>
+                            </div>
+
+                            {/* Actions */}
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleEditAgent(agent)
+                                }}
+                                className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+                              >
+                                <i className="fas fa-edit mr-1"></i>
+                                Edit
+                              </button>
+                              {/* Hide Assign Lead button for administrators */}
+                              {profile?.role !== 'administrator' && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleAssignLead(agent)
+                                  }}
+                                  className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
+                                >
+                                  <i className="fas fa-tasks mr-1"></i>
+                                  Assign Lead
+                                </button>
                               )}
+
+                              {(profile?.role === 'organization' || hasPermissionSync('transfer_agents')) && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    const parentManager = managers.find(m => m.id === agent.parent_id) || null
+                                    setSelectedAgentForTransfer(agent)
+                                    setSelectedManagerForTransfer(parentManager)
+
+                                    setShowTransferAgentsModal(true)
+                                  }}
+                                  className="flex-1 px-3 py-2 text-xs font-medium text-info bg-info-light rounded-md hover:bg-info-light/80 transition-colors cursor-pointer"
+                                >
+                                  <i className="fas fa-exchange-alt mr-1"></i>
+                                  Transfer
+                                </button>
+                              )}
+
+                              {hasPermissionSync('delete_agents') && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDeleteAgent(agent)
+                                  }}
+                                  className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
+                                >
+                                  <i className="fas fa-trash"></i>
+                                </button>
+                              )}
+
                             </div>
                           </div>
-                          <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
-                            ? 'bg-success-light text-success'
-                            : 'bg-error-light text-error'
-                            }`}>
-                            {agent.status}
-                          </span>
                         </div>
-
-                        
-                        <div className="mb-4">
-                          <div className={`text-center p-3 rounded-lg ${isAIAgent ? 'bg-primary/5 border border-primary/10' : 'bg-neutral-100'}`}>
-                            <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
-                            <div className="text-sm text-neutral-500">Leads</div>
-                          </div>
-                        </div>
-
-                        
-                        <div className="mb-4 text-center">
-                          <div className={`inline-flex items-center text-sm transition-colors duration-200 ${isAIAgent ? 'text-primary-dark' : 'text-primary group-hover:text-primary-dark'}`}>
-                            <i className={`fas ${isAIAgent ? 'fa-sparkles' : 'fa-eye'} mr-2`}></i>
-                            <span className="font-medium">Click to view leads</span>
-                            <i className="fas fa-arrow-right ml-2"></i>
-                          </div>
-                        </div>
-
-                        
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleEditAgent(agent)
-                            }}
-                            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
-                          >
-                            <i className="fas fa-edit mr-1"></i>
-                            Edit
-                          </button>
-                          
-                          {profile?.role !== 'administrator' && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleAssignLead(agent)
-                              }}
-                              className="flex-1 px-3 py-2 text-xs font-medium text-warning bg-warning-light rounded-md hover:bg-warning-light/80 transition-colors cursor-pointer"
-                            >
-                              <i className="fas fa-tasks mr-1"></i>
-                              Assign Lead
-                            </button>
-                          )}
-
-                          {(profile?.role === 'organization' || hasPermissionSync('transfer_agents')) && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                const parentManager = managers.find(m => m.id === agent.parent_id) || null
-                                setSelectedAgentForTransfer(agent)
-                                setSelectedManagerForTransfer(parentManager)
-
-                                setShowTransferAgentsModal(true)
-                              }}
-                              className="flex-1 px-3 py-2 text-xs font-medium text-info bg-info-light rounded-md hover:bg-info-light/80 transition-colors cursor-pointer"
-                            >
-                              <i className="fas fa-exchange-alt mr-1"></i>
-                              Transfer
-                            </button>
-                          )}
-
-                          {hasPermissionSync('delete_agents') && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleDeleteAgent(agent)
-                              }}
-                              className="px-3 py-2 text-error hover:bg-error-light rounded-md transition-colors cursor-pointer"
-                            >
-                              <i className="fas fa-trash"></i>
-                            </button>
-                          )}
-
-                        </div>
-                      </div>
-                    </div>
                       )
                     })()
                   ))}
@@ -3021,78 +3007,78 @@ function AddAgentModal({
           </div>
 
           {formData.agent_type === 'human' && (
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Mobile Number
-            </label>
-            <div className="flex rounded-lg shadow-sm">
-              <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                +91
-              </span>
-              <input
-                type="tel"
-                value={extractPhoneDigits(formData.phone)}
-                onChange={handlePhoneChange}
-                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 ${errors.phone
-                  ? 'border-error focus:ring-error focus:border-error'
-                  : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                  }`}
-                placeholder="9876543210"
-                maxLength={10}
-                required
-              />
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Mobile Number
+              </label>
+              <div className="flex rounded-lg shadow-sm">
+                <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                  +91
+                </span>
+                <input
+                  type="tel"
+                  value={extractPhoneDigits(formData.phone)}
+                  onChange={handlePhoneChange}
+                  className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 ${errors.phone
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    }`}
+                  placeholder="9876543210"
+                  maxLength={10}
+                  required
+                />
+              </div>
+              <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
+              {errors.phone && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {errors.phone}
+                </p>
+              )}
             </div>
-            <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
-            {errors.phone && (
-              <p className="mt-1 text-xs text-error" role="alert">
-                {errors.phone}
-              </p>
-            )}
-          </div>
           )}
 
           {formData.agent_type === 'human' && (
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Member ID (CallerDesk)
-              </label>
-              <input
-                type="text"
-                value={formData.callerdesk_member_id}
-                onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_member_id: e.target.value }))}
-                placeholder="e.g. 12345"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">
+                  Member ID (CallerDesk)
+                </label>
+                <input
+                  type="text"
+                  value={formData.callerdesk_member_id}
+                  onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_member_id: e.target.value }))}
+                  placeholder="e.g. 12345"
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">
+                  Extension (CallerDesk)
+                </label>
+                <input
+                  type="text"
+                  value={formData.callerdesk_extension}
+                  onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_extension: e.target.value }))}
+                  placeholder="e.g. *101"
+                  className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Extension (CallerDesk)
-              </label>
-              <input
-                type="text"
-                value={formData.callerdesk_extension}
-                onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_extension: e.target.value }))}
-                placeholder="e.g. *101"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-            </div>
-          </div>
           )}
 
           {formData.agent_type === 'human' && (
-          <div className="flex items-center space-x-2">
-            <input
-              type="checkbox"
-              id="can_call"
-              checked={formData.can_call}
-              onChange={(e) => handleCheckboxChange('can_call', e.target.checked)}
-              className="h-4 w-4 bg-white border-neutral-300 rounded text-primary focus:ring-primary"
-            />
-            <label htmlFor="can_call" className="text-sm text-neutral-700 select-none cursor-pointer">
-              Available for Calls
-            </label>
-          </div>
+            <div className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id="can_call"
+                checked={formData.can_call}
+                onChange={(e) => handleCheckboxChange('can_call', e.target.checked)}
+                className="h-4 w-4 bg-white border-neutral-300 rounded text-primary focus:ring-primary"
+              />
+              <label htmlFor="can_call" className="text-sm text-neutral-700 select-none cursor-pointer">
+                Available for Calls
+              </label>
+            </div>
           )}
 
           <div>

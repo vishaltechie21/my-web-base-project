@@ -209,17 +209,17 @@ export default function ManualAttendance() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      
-      <div className="mb-8 flex items-center">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-edit text-white text-xl"></i>
+      {/* Header */}
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-edit text-white text-xl"></i>
+          </div>
+          <h1 className="text-4xl font-bold text-neutral-800">Manual Attendance</h1>
         </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manual Attendance</h1>
-          <p className="text-neutral-600 text-lg">
-            Mark attendance for your assigned employees.
-          </p>
-        </div>
+        <p className="text-neutral-600 text-lg">
+          Mark attendance for your assigned employees.
+        </p>
       </div>
 
       {error && (

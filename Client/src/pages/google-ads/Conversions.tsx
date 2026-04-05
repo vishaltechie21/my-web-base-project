@@ -21,21 +21,21 @@ export default function GoogleAdsConversions() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <div className="flex items-center justify-between mb-8">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-trophy text-white text-xl"></i>
+      <div className="flex flex-col mb-8">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-trophy text-white text-xl"></i>
+            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">Conversions</h1>
           </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Conversions</h1>
-            <p className="text-neutral-600 text-lg">Track your conversion actions</p>
-          </div>
+          <GoogleAdsSyncIndicator
+            lastSyncedAt={null}
+            onSync={handleSync}
+            syncing={syncing}
+          />
         </div>
-        <GoogleAdsSyncIndicator
-          lastSyncedAt={null}
-          onSync={handleSync}
-          syncing={syncing}
-        />
+        <p className="text-neutral-600 text-lg">Track your conversion actions</p>
       </div>
 
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6">

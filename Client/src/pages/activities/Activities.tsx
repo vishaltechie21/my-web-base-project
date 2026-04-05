@@ -924,7 +924,7 @@ export default function Activities() {
       <div className="mx-auto w-full max-w-7xl">
         
         <div className="mb-8">
-          <div className="flex items-center mb-4">
+          <div className="flex items-center mb-2">
             <button
               onClick={() => {
                 void handleBackWithGuard();
@@ -941,13 +941,11 @@ export default function Activities() {
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className={`${taskTypeIcon} text-white text-xl`}></i>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-                {selectedTask.task_metadata.task_subject}
-              </h1>
-              <p className="text-neutral-600 text-lg">{taskTypeDisplay} Task</p>
-            </div>
+            <h1 className="text-4xl font-bold text-neutral-800">
+              {selectedTask.task_metadata.task_subject}
+            </h1>
           </div>
+          <p className="text-neutral-600 text-lg">{taskTypeDisplay} Task</p>
         </div>
 
         
@@ -1014,28 +1012,28 @@ export default function Activities() {
           <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
             <div className="p-6 border-b border-neutral-200">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  {leadId && (
-                    <button
-                      onClick={handleBackClick}
-                      className="mr-1 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
-                    >
-                      <i className="fas fa-arrow-left text-xl"></i>
-                    </button>
-                  )}
-                  <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
-                    <i className="fas fa-tasks text-white text-xl"></i>
-                  </div>
-                  <div>
+                <div>
+                  <div className="flex items-center gap-3 mb-2">
+                    {leadId && (
+                      <button
+                        onClick={handleBackClick}
+                        className="mr-1 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
+                      >
+                        <i className="fas fa-arrow-left text-xl"></i>
+                      </button>
+                    )}
+                    <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
+                      <i className="fas fa-tasks text-white text-xl"></i>
+                    </div>
                     <h1 className="text-2xl font-bold text-neutral-900">
                       {isClosedTasksPage ? "Closed Tasks" : "Open Tasks"}
                     </h1>
-                    <p className="text-neutral-600 mt-1">
-                      {isClosedTasksPage
-                        ? "View and manage completed tasks"
-                        : "View and manage open task activities"}
-                    </p>
                   </div>
+                  <p className="text-neutral-600">
+                    {isClosedTasksPage
+                      ? "View and manage completed tasks"
+                      : "View and manage open task activities"}
+                  </p>
                 </div>
                 <div className="flex items-center gap-3">
                   
@@ -1068,8 +1066,8 @@ export default function Activities() {
                         setShowZohoFilters(!showZohoFilters);
                       }}
                       className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                          ? 'bg-white text-primary border-2 border-primary shadow-md'
-                          : 'bg-primary text-white border-2 border-primary hover:bg-primary-50 hover:text-primary shadow-sm hover:shadow'
+                        ? 'bg-white text-primary border-2 border-primary shadow-md'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-50 hover:text-primary shadow-sm hover:shadow'
                         } relative`}
                     >
                       <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
@@ -1091,108 +1089,108 @@ export default function Activities() {
 
             {}
             {hasActiveFilters && (
-                <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                    <div className="flex-1">
-                      <div className="flex items-center mb-2">
-                        <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
-                          <i className="fas fa-filter text-white text-base"></i>
-                        </div>
-                        <div className="flex-1">
-                          <span className="text-primary font-bold text-base block mb-0.5">
-                            Filters Active
-                            {activeFilterNames.length > 0 &&
-                              `: ${activeFilterNames.join(", ")}`}
-                          </span>
-                          <span className="text-primary font-semibold text-sm">
-                            Showing {filteredTasks.length} of {tasks.length} {filter !== "all" ? activeFilterNames.join(", ") : "total"} tasks (30 Days)
-                          </span>
-                        </div>
+              <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex-1">
+                    <div className="flex items-center mb-2">
+                      <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
+                        <i className="fas fa-filter text-white text-base"></i>
                       </div>
+                      <div className="flex-1">
+                        <span className="text-primary font-bold text-base block mb-0.5">
+                          Filters Active
+                          {activeFilterNames.length > 0 &&
+                            `: ${activeFilterNames.join(", ")}`}
+                        </span>
+                        <span className="text-primary font-semibold text-sm">
+                          Showing {filteredTasks.length} of {tasks.length} {filter !== "all" ? activeFilterNames.join(", ") : "total"} tasks (30 Days)
+                        </span>
+                      </div>
+                    </div>
 
-                      
-                      {activeFilterDetails.length > 0 && (
-                        <div className="ml-11 mt-2 space-y-2">
-                          {activeFilterDetails.map((filter, index) => (
-                            <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
-                              <div className="flex items-start gap-2">
-                                <span className="text-primary font-semibold text-xs flex-shrink-0">
-                                  {filter.name}
-                                  {filter.operator && (
-                                    <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === "include"
-                                      ? "bg-success/20 text-success-dark"
-                                      : "bg-error/20 text-error-dark"
-                                      }`}>
-                                      {filter.operator === "include" ? "Include" : "Exclude"}
-                                    </span>
-                                  )}
-                                </span>
-                                {filter.subFilters && filter.subFilters.length > 0 && (
-                                  <div className="flex flex-wrap gap-1.5 flex-1">
-                                    {filter.subFilters.map((subFilter, subIndex) => (
-                                      <span
-                                        key={subIndex}
-                                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
-                                      >
-                                        {subFilter}
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            const raw =
-                                              filter.rawSubFilters?.[subIndex];
-                                            handleRemoveSingleFilter(
-                                              filter,
-                                              raw
-                                            );
-                                          }}
-                                          className="ml-1.5 text-primary/70 hover:text-primary transition-colors duration-200"
-                                        >
-                                          <i className="fas fa-times text-[10px]"></i>
-                                        </button>
-                                      </span>
-                                    ))}
-                                  </div>
+                    {/* Detailed Filter Information */}
+                    {activeFilterDetails.length > 0 && (
+                      <div className="ml-11 mt-2 space-y-2">
+                        {activeFilterDetails.map((filter, index) => (
+                          <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                            <div className="flex items-start gap-2">
+                              <span className="text-primary font-semibold text-xs flex-shrink-0">
+                                {filter.name}
+                                {filter.operator && (
+                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === "include"
+                                    ? "bg-success/20 text-success-dark"
+                                    : "bg-error/20 text-error-dark"
+                                    }`}>
+                                    {filter.operator === "include" ? "Include" : "Exclude"}
+                                  </span>
                                 )}
-                              </div>
+                              </span>
+                              {filter.subFilters && filter.subFilters.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 flex-1">
+                                  {filter.subFilters.map((subFilter, subIndex) => (
+                                    <span
+                                      key={subIndex}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                    >
+                                      {subFilter}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          const raw =
+                                            filter.rawSubFilters?.[subIndex];
+                                          handleRemoveSingleFilter(
+                                            filter,
+                                            raw
+                                          );
+                                        }}
+                                        className="ml-1.5 text-primary/70 hover:text-primary transition-colors duration-200"
+                                      >
+                                        <i className="fas fa-times text-[10px]"></i>
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
                             </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center space-x-2 sm:ml-4">
-                      <button
-                        onClick={() => handleExportFilteredResults("csv")}
-                        className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                      >
-                        <i className="fas fa-download mr-1"></i>
-                        Export Results
-                      </button>
-                      <button
-                        data-filter-toggle="true"
-                        onMouseDown={(e) => e.stopPropagation()}
-                        onMouseUp={(e) => e.stopPropagation()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowZohoFilters(true);
-                        }}
-                        className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
-                      >
-                        <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
-                        <span data-filter-toggle="true">Edit Filters</span>
-                      </button>
-                      <button
-                        onClick={handleClearAllFilters}
-                        className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
-                      >
-                        <i className="fas fa-times mr-1"></i>
-                        Clear Filters
-                      </button>
-                    </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center space-x-2 sm:ml-4">
+                    <button
+                      onClick={() => handleExportFilteredResults("csv")}
+                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                    >
+                      <i className="fas fa-download mr-1"></i>
+                      Export Results
+                    </button>
+                    <button
+                      data-filter-toggle="true"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onMouseUp={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowZohoFilters(true);
+                      }}
+                      className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                    >
+                      <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                      <span data-filter-toggle="true">Edit Filters</span>
+                    </button>
+                    <button
+                      onClick={handleClearAllFilters}
+                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                    >
+                      <i className="fas fa-times mr-1"></i>
+                      Clear Filters
+                    </button>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
             
             <div className="px-6 py-4 border-b border-neutral-200">

@@ -8,6 +8,7 @@ import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from 
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
+import StatCard from '../../components/StatCard';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 import { formatDate, formatCallTime } from '../../utils/timeFormat';
 import {
@@ -715,17 +716,12 @@ export default function MissedCalls() {
         <div className="mx-auto w-full max-w-7xl">
           
           <div className="mb-8">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between mb-2">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-error rounded-xl flex items-center justify-center mr-4 shadow-lg">
                   <i className="fas fa-phone-slash text-white text-xl"></i>
                 </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Missed Calls</h1>
-                  <p className="text-neutral-600 text-lg">
-                    View and manage all missed calls
-                  </p>
-                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">Missed Calls</h1>
               </div>
 
               
@@ -749,8 +745,8 @@ export default function MissedCalls() {
                       setShowZohoFilters(!showZohoFilters);
                     }}
                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                        ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
+                      ? 'bg-white text-primary border-2 border-primary shadow-md'
+                      : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
                       } relative`}
                   >
                     <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
@@ -768,6 +764,9 @@ export default function MissedCalls() {
                 </div>
               </div>
             </div>
+            <p className="text-neutral-600 text-lg">
+              View and manage all missed calls
+            </p>
 
             {error && (
               <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
@@ -915,22 +914,12 @@ export default function MissedCalls() {
 
           
           <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-phone-slash text-xl text-error"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">
-                    
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Missed Calls (All Time)
-                  </p>
-                  <p className="text-2xl font-bold text-neutral-900">
-                    {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
-                  </p>
-                </div>
-              </div>
-            </div>
+            <StatCard
+              title={`${activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Missed Calls (All Time)`}
+              value={activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
+              icon="fas fa-phone-slash"
+              color="error"
+            />
           </div>
 
           <div className="grid grid-cols-1 gap-8">

@@ -22,6 +22,7 @@ import {
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
 import TaskWidget from './TaskWidget';
+import StatCard from './StatCard';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -1322,17 +1323,17 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         <div className="mx-auto w-full max-w-7xl">
           
           <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-phone text-white text-xl"></i>
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center mb-2">
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                    <i className="fas fa-phone text-white text-xl"></i>
+                  </div>
+                  <h1 className="text-4xl font-bold text-neutral-800">Call Management</h1>
                 </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Management</h1>
-                  <p className="text-neutral-600 text-lg">
-                    Manage inbound and outbound calls with your telephony integration
-                  </p>
-                </div>
+                <p className="text-neutral-600 text-lg">
+                  Manage inbound and outbound calls with your telephony integration
+                </p>
               </div>
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2">
@@ -1361,8 +1362,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       setShowZohoFilters(!showZohoFilters);
                     }}
                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                        ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
+                      ? 'bg-white text-primary border-2 border-primary shadow-md'
+                      : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
                       } relative`}
                   >
                     <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
@@ -1509,116 +1510,84 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           <div
             className="flex overflow-x-auto pb-4 gap-6 mb-8 scrollbar-hide snap-x snap-mandatory"
           >
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'total-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('total-calls');
-                setShowAvailableAgents(false);
-                // Show all calls - reset status filter and platform filter
-                handleFilterChange('callStatus', 'all');
-                // We should also clear platform filter if it was set via card
-                if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
-                  const newZohoFilters = { ...zohoFilters };
-                  newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
-                  handleApplyZohoFilters(newZohoFilters);
-                }
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-phone text-xl text-primary"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Total Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.totalCalls}</p>
-                </div>
-              </div>
+            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
+              <StatCard
+                title="Total Calls"
+                value={stats.totalCalls.toString()}
+                icon="fas fa-phone"
+                color="primary"
+                isActive={activeCard === 'total-calls'}
+                onClick={() => {
+                  setActiveCard('total-calls');
+                  setShowAvailableAgents(false);
+                  handleFilterChange('callStatus', 'all');
+                  if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
+                    const newZohoFilters = { ...zohoFilters };
+                    newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
+                    handleApplyZohoFilters(newZohoFilters);
+                  }
+                }}
+              />
             </div>
 
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'other-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('other-calls');
-                setShowAvailableAgents(false);
-                // Filter list to show all non-completed/non-missed calls
-                handleFilterChange('callStatus', 'other');
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-play-circle text-xl text-warning"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Other Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.otherCalls}</p>
-                </div>
-              </div>
+            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
+              <StatCard
+                title="Other Calls"
+                value={stats.otherCalls.toString()}
+                icon="fas fa-play-circle"
+                color="warning"
+                isActive={activeCard === 'other-calls'}
+                onClick={() => {
+                  setActiveCard('other-calls');
+                  setShowAvailableAgents(false);
+                  handleFilterChange('callStatus', 'other');
+                }}
+              />
             </div>
 
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'missed-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('missed-calls');
-                setShowAvailableAgents(false);
-                handleFilterChange('callStatus', 'missed');
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-times-circle text-xl text-error"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
-                </div>
-              </div>
+            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
+              <StatCard
+                title="Missed Calls"
+                value={stats.missedCalls.toString()}
+                icon="fas fa-times-circle"
+                color="error"
+                isActive={activeCard === 'missed-calls'}
+                onClick={() => {
+                  setActiveCard('missed-calls');
+                  setShowAvailableAgents(false);
+                  handleFilterChange('callStatus', 'missed');
+                }}
+              />
             </div>
 
             {user?.role !== 'agent' && (
-              <div
-                className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'available-agents'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
-                  }`}
-                onClick={() => {
-                  setActiveCard('available-agents');
-                  const nextShow = !showAvailableAgents;
-                  setShowAvailableAgents(nextShow);
-                  if (nextShow) {
-                    handleClearZohoFilters();
-                    setFilters(prev => ({
-                      ...prev,
-                      callType: 'all',
-                      callStatus: 'all',
-                      agentId: '',
-                      leadId: '',
-                      searchTerm: ''
-                    }));
-                    setCurrentPage(1);
-                  }
-                }}
-              >
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
-                    <i className="fas fa-users text-xl text-info"></i>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-neutral-600">Available Agents</p>
-                    <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
-                  </div>
-                </div>
+              <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
+                <StatCard
+                  title="Available Agents"
+                  value={stats.availableAgents.toString()}
+                  icon="fas fa-users"
+                  color="info"
+                  isActive={activeCard === 'available-agents'}
+                  onClick={() => {
+                    setActiveCard('available-agents');
+                    const nextShow = !showAvailableAgents;
+                    setShowAvailableAgents(nextShow);
+                    if (nextShow) {
+                      handleClearZohoFilters();
+                      setFilters(prev => ({
+                        ...prev,
+                        callType: 'all',
+                        callStatus: 'all',
+                        agentId: '',
+                        leadId: '',
+                        searchTerm: ''
+                      }));
+                      setCurrentPage(1);
+                    }
+                  }}
+                />
               </div>
             )}
-
           </div>
 
           
@@ -2042,7 +2011,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               }}
             />
           )}
-      <TaskWidget user={user ?? null} />
+          <TaskWidget user={user ?? null} />
         </div>
       </div>
       

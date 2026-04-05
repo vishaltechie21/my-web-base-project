@@ -260,7 +260,7 @@ export default function Projects() {
       <div className="mx-auto w-full max-w-7xl">
         
         <div className="mb-8">
-          <div className="flex items-center mb-4">
+          <div className="flex items-center mb-2">
             <button
               type="button"
               onClick={handleBack}
@@ -269,13 +269,15 @@ export default function Projects() {
             >
               <i className="fas fa-arrow-left text-xl"></i>
             </button>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-warehouse text-white text-xl"></i>
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-warehouse text-white text-xl"></i>
+              </div>
+              <h1 className="text-4xl font-bold text-neutral-800">Your Projects</h1>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Your Projects</h1>
-              <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
-            </div>
+          </div>
+          <div className="ml-14 pl-2">
+            <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
           </div>
         </div>
 
@@ -299,7 +301,7 @@ export default function Projects() {
     <div className="mx-auto w-full max-w-7xl">
       
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-2">
           <div className="flex items-center">
             <button
               type="button"
@@ -309,12 +311,11 @@ export default function Projects() {
             >
               <i className="fas fa-arrow-left text-xl"></i>
             </button>
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-warehouse text-white text-xl"></i>
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Your Projects</h1>
-              <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-warehouse text-white text-xl"></i>
+              </div>
+              <h1 className="text-4xl font-bold text-neutral-800">Your Projects</h1>
             </div>
           </div>
           {profile?.role === 'organization' && (
@@ -326,6 +327,9 @@ export default function Projects() {
               <span>Add Project</span>
             </button>
           )}
+        </div>
+        <div className="ml-14 pl-2">
+          <p className="text-neutral-600 text-lg">Manage your real estate projects and plot inventory</p>
         </div>
       </div>
 

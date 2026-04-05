@@ -236,11 +236,13 @@ export default function OverdueUnits() {
     return (
         <div className="p-6">
             <div className="mb-6">
-                <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                    <i className="fas fa-clock text-error"></i>
-                    Overdue Units
-                </h1>
-                <p className="text-gray-500">Manage units that have exceeded their hold period.</p>
+                <div className="flex items-center mb-2">
+                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                        <i className="fas fa-clock text-white text-xl"></i>
+                    </div>
+                    <h1 className="text-4xl font-bold text-neutral-800">Overdue Units</h1>
+                </div>
+                <p className="text-neutral-600 text-lg">Manage units that have exceeded their hold period.</p>
             </div>
 
             {loading ? (

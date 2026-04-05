@@ -129,16 +129,16 @@ export default function CreateFeedback() {
             Back to Feedback List
           </button>
 
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg text-white">
-              <i className="fas fa-pen-nib text-xl"></i>
+          <div>
+            <div className="flex items-center mb-2">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg text-white">
+                <i className="fas fa-pen-nib text-xl"></i>
+              </div>
+              <h1 className="text-4xl font-bold text-neutral-800">Submit Feedback</h1>
             </div>
-            <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Submit Feedback</h1>
-              <p className="text-neutral-600 text-lg">
-                Share your thoughts, report issues, or send suggestions to the team.
-              </p>
-            </div>
+            <p className="text-neutral-600 text-lg">
+              Share your thoughts, report issues, or send suggestions to the team.
+            </p>
           </div>
         </div>
 

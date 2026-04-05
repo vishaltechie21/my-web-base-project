@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
-import type { CrmUserProfile } from "../../../types/user";
+import { StatCard } from '../../../components/StatCard';
+import type { CrmUserProfile, CrmRole } from "../../../types/user";
 
 export interface Department {
   id: string;
@@ -28,7 +29,6 @@ export default function Departments() {
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [showViewMembersModal, setShowViewMembersModal] = useState(false);
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
-
   // =========================
   // FETCH DATA
   // =========================
@@ -202,23 +202,19 @@ export default function Departments() {
         <div className="mx-auto w-full max-w-7xl">
           {/* ================= HEADER ================= */}
           <div className="mb-8">
-            <div className="flex items-center mb-4">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-sitemap text-white text-xl"></i>
-              </div>
-
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                  <i className="fas fa-sitemap text-white text-xl"></i>
+                </div>
+                <h1 className="text-4xl font-bold text-neutral-800">
                   Department Management
                 </h1>
-                <p className="text-neutral-600 text-lg">
-                  Manage departments, members & capacity
-                </p>
               </div>
 
-              {/* SEARCH */}
-              <div className="flex items-center justify-end w-full ml-10 gap-4">
-                <h2 className="text-lg font-semibold text-neutral-800">
+              {/* SEARCH & ACTIONS */}
+              <div className="flex items-center gap-4">
+                <h2 className="text-lg font-semibold text-neutral-800 hidden md:block">
                   Departments ({departments.length})
                 </h2>
 
@@ -235,13 +231,16 @@ export default function Departments() {
 
                 <button
                   onClick={() => setShowAddModal(true)}
-                  className="px-4 py-2 bg-success text-white rounded-md hover:bg-success-dark"
+                  className="px-4 py-2 bg-success text-white rounded-md hover:bg-success-dark transition-colors"
                 >
                   <i className="fas fa-plus mr-2"></i>
                   Add Department
                 </button>
               </div>
             </div>
+            <p className="text-neutral-600 text-lg">
+              Manage departments, members & capacity
+            </p>
           </div>
 
           {/* ================= STATS ================= */}
@@ -416,36 +415,7 @@ export default function Departments() {
   );
 }
 
-//stat card modal
-function StatCard({
-  title,
-  value,
-  icon,
-  isDate = false,
-}: {
-  title: string;
-  value: string;
-  icon: string;
-  isDate?: boolean;
-}) {
-  return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <i className={`${icon} text-xl text-primary`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p
-            className={`${isDate ? "text-sm font-medium text-neutral-700" : "text-2xl font-bold text-neutral-900"}`}
-          >
-            {value}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
+
 
 //add department modal
 

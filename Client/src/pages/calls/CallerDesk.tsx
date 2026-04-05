@@ -8,6 +8,7 @@ import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
+import StatCard from '../../components/StatCard';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
 import { formatCallTime } from '../../utils/timeFormat';
@@ -755,57 +756,60 @@ export default function CallerDeskPage() {
                         </div>
                     )}
 
-                    
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-                        <div className="flex items-center">
-                            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                                <i className="fas fa-headset text-white text-xl"></i>
-                            </div>
-                            <div>
-                                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Caller Desk</h1>
-                                <p className="text-neutral-600 text-lg">
-                                    View and manage all Caller Desk calls
-                                </p>
-                            </div>
-                        </div>
+                    {/* Header */}
+                    <div className="mb-8">
+                        <div className="flex flex-col gap-2">
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                                <div className="flex items-center">
+                                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                                        <i className="fas fa-headset text-white text-xl"></i>
+                                    </div>
+                                    <h1 className="text-4xl font-bold text-neutral-800">Caller Desk</h1>
+                                </div>
 
-                        <div className="flex items-center space-x-3">
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    placeholder="Search by phone..."
-                                    value={searchInput}
-                                    onChange={(e) => setSearchInput(e.target.value)}
-                                    className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent w-full md:w-64 transition-all duration-200"
-                                />
-                                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                            </div>
+                                <div className="flex items-center space-x-3">
+                                    <div className="relative">
+                                        <input
+                                            type="text"
+                                            placeholder="Search by phone..."
+                                            value={searchInput}
+                                            onChange={(e) => setSearchInput(e.target.value)}
+                                            className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent w-full md:w-64 transition-all duration-200"
+                                        />
+                                        <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                                    </div>
 
-                            <div className="relative group">
-                                <button
-                                    data-filter-toggle="true"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setShowZohoFilters(!showZohoFilters);
-                                    }}
-                                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                                            ? 'bg-primary text-white border-2 border-primary shadow-md'
-                                            : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
-                                        } relative`}
-                                >
-                                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
-                                    <span data-filter-toggle="true">
-                                        {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                                    </span>
-                                    {activeZohoFiltersCount > 0 && (
-                                        <span
+                                    <div className="relative group">
+                                        <button
                                             data-filter-toggle="true"
-                                            className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
-                                            {activeZohoFiltersCount}
-                                        </span>
-                                    )}
-                                </button>
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setShowZohoFilters(!showZohoFilters);
+                                            }}
+                                            className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
+                                                ? 'bg-primary text-white border-2 border-primary shadow-md'
+                                                : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
+                                                } relative`}
+                                        >
+                                            <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
+                                            <span data-filter-toggle="true">
+                                                {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
+                                            </span>
+                                            {activeZohoFiltersCount > 0 && (
+                                                <span
+                                                    data-filter-toggle="true"
+                                                    className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
+                                                    {activeZohoFiltersCount}
+                                                </span>
+                                            )}
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
+
+                            <p className="text-neutral-600 text-lg">
+                                View and manage all Caller Desk calls
+                            </p>
                         </div>
                     </div>
 
@@ -888,8 +892,8 @@ export default function CallerDeskPage() {
                                         onMouseDown={(e) => e.stopPropagation()}
                                         onMouseUp={(e) => e.stopPropagation()}
                                         onClick={(e) => {
-                                          e.stopPropagation();
-                                          setShowZohoFilters(true);
+                                            e.stopPropagation();
+                                            setShowZohoFilters(true);
                                         }}
                                         className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
                                     >
@@ -957,21 +961,12 @@ export default function CallerDeskPage() {
 
                     
                     <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
-                        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                            <div className="flex items-center">
-                                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                                    <i className="fas fa-headset text-xl text-primary"></i>
-                                </div>
-                                <div>
-                                    <p className="text-sm font-medium text-neutral-600">
-                                        {activeStatusTab === 'all' ? 'Total' : activeStatusTab === 'completed' ? 'Completed' : 'Missed'} Caller Desk Calls (All Time)
-                                    </p>
-                                    <p className="text-2xl font-bold text-neutral-900">
-                                        {activeStatusTab === 'all' ? statusStats.all : activeStatusTab === 'completed' ? statusStats.completed : statusStats.missed}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
+                        <StatCard
+                            title={`${activeStatusTab === 'all' ? 'Total' : activeStatusTab === 'completed' ? 'Completed' : 'Missed'} Caller Desk Calls (All Time)`}
+                            value={activeStatusTab === 'all' ? statusStats.all : activeStatusTab === 'completed' ? statusStats.completed : statusStats.missed}
+                            icon="fas fa-headset"
+                            color="primary"
+                        />
                     </div>
 
                     <div className="grid grid-cols-1 gap-8">
@@ -1237,4 +1232,3 @@ export default function CallerDeskPage() {
         </div>
     );
 }
-
