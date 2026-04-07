@@ -9,6 +9,8 @@ export function getRolePrefix(role: CrmUserProfile['role'] | undefined | null): 
       return '/agent'
     case 'manager':
       return '/manager'
+    case 'channel_partner':
+      return '/channel-partner'
     case 'organization':
       return '/organization'
     case 'administrator':
@@ -103,18 +105,21 @@ export function getRoleBasedRoute(
     '/dashboard': {
       agent: '/agent/dashboard',
       manager: '/manager/dashboard',
+      channel_partner: '/channel-partner/dashboard',
       organization: '/organization/dashboard',
       administrator: '/superadmin/dashboard',
     },
     '/leads': {
       agent: '/agent/leads',
       manager: '/manager/leads',
+      channel_partner: '/channel-partner/leads',
       organization: '/organization/leads',
       administrator: '/superadmin/leads',
     },
     '/leads/create-leads': {
       agent: '/agent/leads/create',
       manager: '/manager/leads/create',
+      channel_partner: '/channel-partner/leads/create',
       organization: '/organization/leads/create',
     },
     '/leads/import': {
@@ -130,44 +135,64 @@ export function getRoleBasedRoute(
     '/deals': {
       agent: '/agent/deals',
       manager: '/manager/deals',
+      channel_partner: '/channel-partner/deals',
       organization: '/organization/deals',
       administrator: '/superadmin/deals',
     },
     '/deals/won': {
       agent: '/agent/deals/won',
       manager: '/manager/deals/won',
+      channel_partner: '/channel-partner/deals/won',
       organization: '/organization/deals/won',
       administrator: '/superadmin/deals/won',
     },
     '/deals/lost': {
       agent: '/agent/deals/lost',
       manager: '/manager/deals/lost',
+      channel_partner: '/channel-partner/deals/lost',
       organization: '/organization/deals/lost',
       administrator: '/superadmin/deals/lost',
     },
     '/deals/reopen': {
       agent: '/agent/deals/reopen-requests',
       manager: '/manager/deals/reopen-requests',
+      channel_partner: '/channel-partner/deals/reopen-requests',
       organization: '/organization/deals/reopen',
       administrator: '/superadmin/deals/reopen',
     },
     '/deals/unit-release-requests': {
       agent: '/agent/deals/unit-release-requests',
       manager: '/manager/inventory/unit-release-requests',
+      channel_partner: '/channel-partner/deals/unit-release-requests',
     },
     '/calls': {
       agent: '/agent/calls/history',
       manager: '/manager/calls/history',
+      channel_partner: '/channel-partner/calls/history',
       organization: '/organization/calls',
+    },
+    '/calls/completed': {
+      agent: '/agent/calls/completed',
+      manager: '/manager/calls/completed',
+      channel_partner: '/channel-partner/calls/completed',
+      organization: '/organization/calls/completed',
+    },
+    '/calls/missed': {
+      agent: '/agent/calls/missed',
+      manager: '/manager/calls/missed',
+      channel_partner: '/channel-partner/calls/missed',
+      organization: '/organization/calls/missed',
     },
     '/activities': {
       agent: '/agent/tasks/open',
       manager: '/manager/tasks/open',
+      channel_partner: '/channel-partner/tasks/open',
       organization: '/organization/tasks/open',
     },
     '/activities/closed': {
       agent: '/agent/tasks/closed',
       manager: '/manager/tasks/closed',
+      channel_partner: '/channel-partner/tasks/closed',
       organization: '/organization/tasks/closed',
     },
     '/my-organization': {
@@ -186,6 +211,7 @@ export function getRoleBasedRoute(
     '/inventory/overdue-units': {
       agent: '/agent/inventory/overdue-units',
       manager: '/manager/inventory/overdue-units',
+      channel_partner: '/channel-partner/inventory/overdue-units',
       organization: '/organization/inventory/overdue-units',
       administrator: '/superadmin/inventory/overdue-units',
     },

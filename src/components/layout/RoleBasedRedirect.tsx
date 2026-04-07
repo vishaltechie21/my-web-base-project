@@ -13,6 +13,7 @@ export function RoleBasedRedirect() {
   const pathname = location.pathname
   if (pathname.startsWith('/agent/') || 
       pathname.startsWith('/manager/') || 
+      pathname.startsWith('/channel-partner/') ||
       pathname.startsWith('/organization/') || 
       pathname.startsWith('/superadmin/')) {
     // Already a role-based route, redirect to dashboard instead
