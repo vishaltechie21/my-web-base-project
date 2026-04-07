@@ -34,6 +34,7 @@ import fcmPushRoutes from './src/routes/fcmPush.js';
 import facebookLeadAdsRoutes from './src/routes/facebookLeadAds.js';
 import metaFormsRoutes from './src/routes/metaForms.js';
 import metaOAuthRoutes from './src/routes/metaOAuth.js';
+import googleAuthRoutes from './src/routes/googleAuth.js';
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
 import { WhatsAppWebhook } from './src/webhook/whatsappWebhook.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
@@ -111,7 +112,7 @@ const io = new SocketIOServer(server, {
 // Configure Socket.IO rooms for targeted notifications
 io.on('connection', (socket: Socket) => {
   const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
-  
+
   if (userId && typeof userId === 'string') {
     socket.join(`user:${userId}`);
     console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
@@ -130,8 +131,8 @@ app.use(cors());
 
 // Global logger to track incoming requests
 app.use((req, res, next) => {
-    console.log(`[Server] Incoming ${req.method} request to: ${req.url}`);
-    next();
+  console.log(`[Server] Incoming ${req.method} request to: ${req.url}`);
+  next();
 });
 
 // JSON body parser - MUST be before routes
@@ -367,6 +368,7 @@ app.use('/api/fcm', fcmPushRoutes);
 app.use('/api/facebook-leads', facebookLeadAdsRoutes);
 app.use('/api/meta-forms', metaFormsRoutes);
 app.use('/api/integrations/meta', metaOAuthRoutes); // Meta OAuth callback route
+app.use('/api/auth/google', googleAuthRoutes); // Google Authentication routes
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/users', userRoutes);
