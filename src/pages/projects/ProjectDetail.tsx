@@ -324,6 +324,19 @@ export default function ProjectDetail() {
     if (id && profile && !profileLoading) {
       void fetchProject()
     }
+
+    // Listen for socket-triggered inventory updates
+    const handleInventoryUpdate = (event: Event) => {
+      // Only refresh if it's for same project
+      const customEvent = event as CustomEvent<{ projectId: string }>
+      if (customEvent.detail?.projectId === id) {
+        console.log('🔄 Project inventory updated elsewhere, refreshing view...');
+        void fetchProject();
+      }
+    };
+
+    window.addEventListener('inventoryUpdated', handleInventoryUpdate);
+    return () => window.removeEventListener('inventoryUpdated', handleInventoryUpdate);
   }, [id, profile, profileLoading, fetchProject])
 
   // Use quotation holds hook (after fetchProject is defined)
@@ -1031,8 +1044,12 @@ export default function ProjectDetail() {
                 >
                   <i className="fas fa-arrow-left text-xl"></i>
                 </button>
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-warehouse text-white text-xl"></i>
+                <div className={`w-12 h-12 ${project.logo_url ? 'bg-white shadow-sm' : 'bg-primary'} rounded-xl flex items-center justify-center mr-4 shadow-lg overflow-hidden border border-neutral-100`}>
+                  {project.logo_url ? (
+                    <img src={project.logo_url} alt={project.name} className="w-full h-full object-contain" />
+                  ) : (
+                    <i className="fas fa-warehouse text-white text-xl"></i>
+                  )}
                 </div>
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
@@ -1174,7 +1191,7 @@ export default function ProjectDetail() {
                       Filters Active: {activeInventoryFiltersLabel}
                     </span>
                     <span className="text-primary font-semibold text-sm">
-                      Showing {filteredPlots.length} of {totalSlotsForView} units
+                      Showing {filteredPlots.length} of {totalSlotsForView} units (30 Days)
                     </span>
                   </div>
                 </div>

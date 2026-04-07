@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 
 
 import {
@@ -70,6 +70,8 @@ export default function Activities() {
 
   const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
 
   // Initialize filter from sessionStorage
   const [filter, setFilter] = useState<string>(() => {
@@ -154,7 +156,19 @@ export default function Activities() {
 
   // Unified back handler for task detail
   const handleBack = () => {
-    navigate(-1);
+    const historyIndex = (window.history.state as { idx?: number } | null)?.idx;
+    if (typeof historyIndex === "number" && historyIndex > 0) {
+      navigate(-1);
+      return;
+    }
+
+    // Fallback for direct-opened task detail URLs with no in-app history
+    if (leadId) {
+      navigate(`/leads/profile/${leadId}`);
+      return;
+    }
+
+    navigate(isClosedTasksPage ? "/activities/closed" : "/activities");
   };
 
   const handleBackWithGuard = async () => {
@@ -287,7 +301,12 @@ export default function Activities() {
     if (!user) return;
 
     try {
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter/tab changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
 
       // Determine task type filter
       let taskType: TaskType | undefined;
@@ -311,6 +330,8 @@ export default function Activities() {
       console.error("Error loading tasks:", error);
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user, filter, leadId, taskStatus]);
 
@@ -698,11 +719,11 @@ export default function Activities() {
         rawValue,
       });
 
-      try {
-        // Updated to use sessionStorage for zohoFilters persistence handled by useEffect
-        // No explicit storage save needed here anymore as state change triggers useEffect
-      } catch (error) {
-        console.error("Failed to update saved filters:", error);
+      // Sync to Zoho filter storage so sidebar also stays updated
+      if (next) {
+        localStorage.setItem(`filters-${entityTypeForFilters}`, JSON.stringify({ fieldFilters: next.fieldFilters }));
+      } else {
+        localStorage.removeItem(`filters-${entityTypeForFilters}`);
       }
 
       return next;
@@ -725,6 +746,7 @@ export default function Activities() {
 
   const handleClearAllFilters = () => {
     handleClearZohoFilters();
+    setFilter("all");
   };
 
   useFilterClearGuard({
@@ -969,34 +991,31 @@ export default function Activities() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Filter Sidebar */}
-      {showZohoFilters && (
-        <div
-          className={`${isFilterCollapsed && !isFilterHovered ? "w-20" : "w-80"
-            } flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
-        >
-          <ZohoStyleFilterPanel
-            entityType={
-              entityTypeForFilters as
-              | "activities"
-              | "activities-closed"
-              | "leads"
-              | "calls"
-              | "deals"
-            }
-            userRole={user?.role || "agent"}
-            userId={user?.id || ""}
-            organizationId={user?.organization_id || undefined}
-            onApplyFilters={handleApplyZohoFilters}
-            onClearFilters={handleClearZohoFilters}
-            activeFilterCount={activeZohoFiltersCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
-            onClose={() => setShowZohoFilters(false)}
-          />
-        </div>
-      )}
+      {/* Filter Sidebar - Slider behavior */}
+      <div
+        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? (isFilterCollapsed && !isFilterHovered ? "w-20 mr-5 opacity-100" : "w-80 mr-5 opacity-100") : "w-0 mr-0 opacity-0"}`}
+        onMouseEnter={() => setIsFilterHovered(true)}
+        onMouseLeave={() => setIsFilterHovered(false)}
+      >
+        <ZohoStyleFilterPanel
+          entityType={
+            entityTypeForFilters as
+            | "activities"
+            | "activities-closed"
+            | "leads"
+            | "calls"
+            | "deals"
+          }
+          userRole={user?.role || "agent"}
+          userId={user?.id || ""}
+          organizationId={user?.organization_id || undefined}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          isCollapsed={isFilterCollapsed && !isFilterHovered}
+          onClose={() => setShowZohoFilters(false)}
+        />
+      </div>
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto">
@@ -1053,59 +1072,49 @@ export default function Activities() {
                   <div className="relative group">
                     <button
                       data-filter-toggle="true"
-                      disabled={activeZohoFiltersCount > 0}
                       onClick={(e) => {
                         e.stopPropagation();
                         setShowZohoFilters(!showZohoFilters);
                       }}
-                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
-                        ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
-                        : showZohoFilters
+                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                           ? 'bg-white text-primary border-2 border-primary shadow-md'
-                          : 'bg-primary text-white border-2 border-primary hover:bg-primary-50'
+                          : 'bg-primary text-white border-2 border-primary hover:bg-primary-50 hover:text-primary shadow-sm hover:shadow'
                         } relative`}
                     >
-                      <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                      <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
                       <span data-filter-toggle="true">
                         {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                       </span>
                       {activeZohoFiltersCount > 0 && (
                         <span
                           data-filter-toggle="true"
-                          className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                          className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
                           {activeZohoFiltersCount}
                         </span>
                       )}
                     </button>
-                    {activeZohoFiltersCount > 0 && (
-                      <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
-                        Remove the filter
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Results Summary */}
-            {(filteredTasks.length !== tasks.length ||
-              activeZohoFiltersCount > 0 ||
-              debouncedSearchTerm.trim()) && (
-                <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+            {hasActiveFilters && (
+                <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div className="flex-1">
                       <div className="flex items-center mb-2">
-                        <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                          <i className="fas fa-filter text-white text-sm"></i>
+                        <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
+                          <i className="fas fa-filter text-white text-base"></i>
                         </div>
                         <div className="flex-1">
-                          <span className="text-primary font-semibold text-sm block">
+                          <span className="text-primary font-bold text-base block mb-0.5">
                             Filters Active
                             {activeFilterNames.length > 0 &&
                               `: ${activeFilterNames.join(", ")}`}
                           </span>
-                          <span className="text-primary font-medium text-sm">
-                            Showing {filteredTasks.length} of {tasks.length} tasks
+                          <span className="text-primary font-semibold text-sm">
+                            Showing {filteredTasks.length} of {tasks.length} {filter !== "all" ? activeFilterNames.join(", ") : "total"} tasks (30 Days)
                           </span>
                         </div>
                       </div>
@@ -1170,6 +1179,19 @@ export default function Activities() {
                         Export Results
                       </button>
                       <button
+                        data-filter-toggle="true"
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onMouseUp={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowZohoFilters(true);
+                        }}
+                        className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                      >
+                        <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                        <span data-filter-toggle="true">Edit Filters</span>
+                      </button>
+                      <button
                         onClick={handleClearAllFilters}
                         className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                       >
@@ -1210,7 +1232,15 @@ export default function Activities() {
             </div>
 
             {/* Tasks List */}
-            <div className="p-6">
+            <div className="p-6 relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading tasks...
+                  </div>
+                </div>
+              )}
               {filteredTasks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
                   <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">

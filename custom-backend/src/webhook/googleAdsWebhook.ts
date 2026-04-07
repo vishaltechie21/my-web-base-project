@@ -306,6 +306,23 @@ export class GoogleAdsWebhook {
           }
 
           console.log('✅ Successfully inserted lead:', data.id);
+
+          // Send notification for new lead creation
+          if (organizationId) {
+            const leadName = data.full_name || `${data.first_name || ''} ${data.last_name || ''}`.trim() || 'Unknown Lead';
+            
+            await notifyNewLeadToOrganization({
+              leadId: data.id,
+              leadName: leadName,
+              leadSource: data.lead_source || 'Google Ads Webhook',
+              organizationId: organizationId,
+              organizationName: 'Google Ads Organization',
+              leadEmail: data.email,
+              leadPhone: data.phone,
+              leadCompany: data.company
+            }).catch(err => console.error('❌ Failed to send notification:', err));
+          }
+
           processedLeads.push({
             id: data.id,
             email: data.email,

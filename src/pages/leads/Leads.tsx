@@ -18,6 +18,8 @@ import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../ut
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+import TaskWidget from '../../components/TaskWidget'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
@@ -52,9 +54,14 @@ export default function Leads() {
   const [assignableUsers, setAssignableUsers] = useState<{ id: string, name: string, email: string, role: string, organization_id: string | null }[]>([])
   const [loadingUsers, setLoadingUsers] = useState(false)
 
+  // Bulk assign modal state
+  const [showBulkAssignModal, setShowBulkAssignModal] = useState(false)
+  const [bulkAssigning, setBulkAssigning] = useState(false)
+
   // Bulk selection state
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set())
   const [isSelectionMode, setIsSelectionMode] = useState(false)
+  const [showSelectionDropdown, setShowSelectionDropdown] = useState(false)
 
   // Agent-specific state
   const [viewMode, setViewMode] = useState<'all' | 'agent'>('all')
@@ -828,6 +835,7 @@ export default function Leads() {
 
   const handleClearZohoFilters = () => {
     setZohoFilters(null)
+    localStorage.removeItem('filters-leads')
     setCurrentPage(1)
   }
 
@@ -1658,6 +1666,134 @@ export default function Leads() {
 
 
 
+  // Open bulk assign modal (validate selection first)
+  const handleOpenBulkAssignModal = () => {
+    if (selectedLeads.size === 0) return
+    const selectedRowsForAssign = rows.filter(r => selectedLeads.has(r.id))
+
+    // prevent junk/unqualified
+    if (selectedRowsForAssign.some(r => r.status === 'Junk Lead' || r.status === 'Unqualified')) {
+      Swal.fire({
+        title: 'Cannot Assign',
+        text: 'One or more selected leads are marked as Junk or Unqualified and cannot be assigned.',
+        icon: 'warning',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (selectedRowsForAssign.some(r => r.assigned_to)) {
+      Swal.fire({
+        title: 'Some leads already assigned',
+        text: 'One or more selected leads are already assigned. Proceeding will reassign them to the chosen user. Do you want to continue?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, reassign',
+        cancelButtonText: 'Cancel'
+      }).then(result => {
+        if (result.isConfirmed) {
+          setShowBulkAssignModal(true)
+        }
+      })
+      return
+    }
+
+    setShowBulkAssignModal(true)
+  }
+
+  // Perform bulk assignment to a single user for all selected leads
+  const handleBulkAssignToUser = async (userId: string, userName: string) => {
+    if (selectedLeads.size === 0) return
+    setBulkAssigning(true)
+
+    try {
+      const leadIds = Array.from(selectedLeads)
+
+      // Double-check no selected lead has been assigned in the meantime
+      const { data: checkData, error: checkError } = await supabase
+        .from('leads')
+        .select('id, assigned_to, organization_id, full_name')
+        .in('id', leadIds)
+
+      if (checkError) throw checkError
+      // allow reassignment; we'll create appropriate timeline events later
+
+      // Update selected leads in one call
+      const { error } = await supabase
+        .from('leads')
+        .update({ assigned_to: userId })
+        .in('id', leadIds)
+
+      if (error) throw error
+
+      // Update local state immediately
+      setRows(prev => prev.map(r => selectedLeads.has(r.id) ? { ...r, assigned_to: userId, assigned_user: { name: userName, email: r.assigned_user?.email ?? '' } } : r))
+
+      // Create timeline event + notifications for each lead (do not block UI)
+      const createTasks = (checkData || []).map(async (lead: LeadRow | { id: string; full_name?: string | null; organization_id?: string | null; assigned_to?: string | null }) => {
+        try {
+          const wasAssigned = Boolean(lead.assigned_to)
+          const eventSubtype = wasAssigned ? 'lead_reassigned' : 'lead_assigned'
+          const previousAgentId = lead.assigned_to || ''
+
+          await createAutoTimelineEvent({
+            leadId: lead.id,
+            eventType: 'assignment',
+            eventSubtype,
+            title: wasAssigned ? 'Lead Reassigned' : 'Lead Assigned',
+            description: wasAssigned
+              ? `Lead reassigned from "${previousAgentId}" to "${userName}" by ${profile?.name || 'System'}`
+              : `Lead assigned to "${userName}" by ${profile?.name || 'System'}`,
+            metadata: {
+              old_agent: '',
+              old_agent_id: previousAgentId || '',
+              new_agent: userName,
+              new_agent_id: userId,
+              assigned_by: profile?.name || ''
+            }
+          })
+
+          // Send assignment notification (best-effort)
+          await sendLeadAssignmentNotifications({
+            leadId: lead.id,
+            leadName: lead.full_name || 'Unknown Lead',
+            assignedToUserId: userId,
+            assignedToUserName: userName,
+            assignedToUserRole: 'agent',
+            assignedByUserId: profile?.id || '',
+            assignedByUserName: profile?.name || '',
+            organizationId: lead.organization_id || undefined
+          })
+        } catch (err) {
+          console.error('Bulk assignment post-update task failed for lead', lead.id, err)
+        }
+      })
+
+      await Promise.allSettled(createTasks)
+
+      // Clear selection and close modal
+      setSelectedLeads(new Set())
+      setShowBulkAssignModal(false)
+
+      await Swal.fire({
+        title: 'Assigned',
+        text: `${leadIds.length} lead${leadIds.length !== 1 ? 's' : ''} assigned to ${userName}`,
+        icon: 'success',
+        timer: 1800,
+        showConfirmButton: false
+      })
+    } catch (error) {
+      console.error('Bulk assign failed:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to assign selected leads',
+        icon: 'error'
+      })
+    } finally {
+      setBulkAssigning(false)
+    }
+  }
+
   const handleSelectLead = (leadId: string) => {
     setSelectedLeads(prev => {
       const newSet = new Set(prev);
@@ -1696,7 +1832,7 @@ export default function Leads() {
 
   const handleBulkDelete = async () => {
     if (selectedLeads.size === 0) return
-    if (profile?.role !== 'administrator') return
+    if (!(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager')) return
 
     const result = await Swal.fire({
       title: 'Delete Selected Leads?',
@@ -1990,6 +2126,12 @@ export default function Leads() {
     return activeFilterDetails.map(f => f.name)
   }, [activeFilterDetails])
 
+  // Selection-derived helpers (used for bulk-assign validation)
+  const selectedLeadRows = rows.filter(r => selectedLeads.has(r.id))
+  // Allow bulk assign/reassign as long as there is at least one lead selected
+  const canBulkAssign = selectedLeads.size > 0
+  const bulkAssignDisabledReason = selectedLeads.size === 0 ? 'No leads selected' : ''
+
   const getLeadSourceFilterFromZoho = (fieldFilters: FieldFilter[]): string => {
     const leadSourceZohoFilter = fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
     if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length > 0) {
@@ -2034,6 +2176,13 @@ export default function Leads() {
         rawValue
       })
 
+      // Sync to Zoho filter storage so sidebar also stays updated
+      if (next) {
+        localStorage.setItem('filters-leads', JSON.stringify({ fieldFilters: next.fieldFilters }))
+      } else {
+        localStorage.removeItem('filters-leads')
+      }
+
       if (filter.zohoFilterId === 'lead_source') {
         setLeadSourceFilter(getLeadSourceFilterFromZoho(next?.fieldFilters ?? []))
       }
@@ -2044,34 +2193,31 @@ export default function Leads() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar */}
-      {showZohoFilters && (
-        <div
-          className={`${'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-        >
-          <ZohoStyleFilterPanel
-            ref={zohoFilterPanelRef}
-            entityType="leads"
-            userRole={profile?.role || 'agent'}
-            userId={profile?.id || ''}
-            organizationId={profile?.organization_id || undefined}
-            onApplyFilters={handleApplyZohoFilters}
-            onClearFilters={handleClearZohoFilters}
-            activeFilterCount={activeZohoFiltersCount}
-            onClose={() => setShowZohoFilters(false)}
-          />
-
-        </div>
-      )}
+      {/* Filter Sidebar - Slider behavior */}
+      <div
+        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? 'w-80 mr-5 opacity-100' : 'w-0 mr-0 opacity-0'}`}
+      >
+        <ZohoStyleFilterPanel
+          ref={zohoFilterPanelRef}
+          entityType="leads"
+          userRole={profile?.role || 'agent'}
+          userId={profile?.id || ''}
+          organizationId={profile?.organization_id || undefined}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          onClose={() => setShowZohoFilters(false)}
+        />
+      </div>
 
       {/* Field Selection Modal */}
       <FieldSelectionModal
         isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        onExport={handlePerformExport}
+        onClose={() => setShowExportModal(false)}        onExport={handlePerformExport}
         availableFields={LEAD_EXPORT_FIELDS}
         title="Export Leads"
       />
+      <TaskWidget user={profile ?? null} />
 
 
       {/* Main Content */}
@@ -2189,7 +2335,6 @@ export default function Leads() {
                     <button
                       type="button"
                       data-filter-toggle="true"
-                      disabled={activeZohoFiltersCount > 0}
                       onMouseDown={(e) => {
                         e.stopPropagation();
                       }}
@@ -2200,30 +2345,23 @@ export default function Leads() {
                         e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                         setShowZohoFilters(!showZohoFilters);
                       }}
-                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
-                        ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
-                        : showZohoFilters
+                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                           ? 'bg-white text-primary border-2 border-primary shadow-md'
-                          : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                          : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
                         } relative`}
                     >
-                      <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                      <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
                       <span data-filter-toggle="true">
                         {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                       </span>
                       {activeZohoFiltersCount > 0 && (
                         <span
                           data-filter-toggle="true"
-                          className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                          className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
                           {activeZohoFiltersCount}
                         </span>
                       )}
                     </button>
-                    {activeZohoFiltersCount > 0 && (
-                      <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
-                        Remove the filter
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
@@ -2313,69 +2451,7 @@ export default function Leads() {
                 </div>
               </div>
 
-              {/* Bulk Action Bar */}
-              {selectedLeads.size > 0 && profile?.role === 'administrator' && (
-                <div className="mb-6">
-                  <div
-                    className="
-        flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4
-        rounded-xl px-6 py-4
-        bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1]
-        shadow-lg border border-[#3a67b1]
-      "
-                  >
-                    {/* Left: Selected Info */}
-                    <div className="flex items-center gap-3 text-white">
-                      <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
-                        <i className="fas fa-check-square text-white"></i>
-                      </div>
-                      <span className="font-semibold text-sm sm:text-base">
-                        {selectedLeads.size} lead{selectedLeads.size !== 1 ? 's' : ''} selected
-                      </span>
-                    </div>
-
-                    {/* Right: Actions */}
-                    <div className="flex items-center gap-3 flex-wrap justify-end">
-                      {/* Clear Selection */}
-                      <button
-                        onClick={() => {
-                          setSelectedLeads(new Set())
-                          setIsSelectionMode(false)
-                        }}
-                        className="
-            inline-flex items-center gap-2
-            bg-yellow-400 hover:bg-yellow-500
-            text-white text-sm font-semibold
-            px-4 py-2 rounded-lg
-            transition-all duration-200
-            shadow-sm hover:shadow-md
-          "
-                      >
-                        <i className="fas fa-undo-alt text-xs"></i>
-                        Clear Selection
-                      </button>
-
-                      {/* Delete Selected (Admin only) */}
-                      {profile?.role === 'administrator' && (
-                        <button
-                          onClick={handleBulkDelete}
-                          className="
-              inline-flex items-center gap-2
-              bg-red-600 hover:bg-red-700
-              text-white text-sm font-semibold
-              px-4 py-2 rounded-lg
-              transition-all duration-200
-              shadow-sm hover:shadow-md
-            "
-                        >
-                          <i className="fas fa-trash-alt text-sm"></i>
-                          Delete Selected
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
+              {/* Top bulk action bar removed - actions are shown near the table */}
 
 
               {/* Advanced Filters Panel - Commented Out */}
@@ -2419,7 +2495,7 @@ export default function Leads() {
                           <span className="text-primary font-semibold text-sm">
                             {leadSourceSummary ? (
                               <>
-                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source
+                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source (30 Days)
                                 {displayCountCapped !== totalLeadsCount && (
                                   <> (filtered from {totalLeadsCount} total leads)</>
                                 )}
@@ -2487,6 +2563,19 @@ export default function Leads() {
                         Export Results
                       </button>
                       <button
+                        data-filter-toggle="true"
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onMouseUp={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowZohoFilters(true);
+                        }}
+                        className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                      >
+                        <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                        <span data-filter-toggle="true">Edit Filters</span>
+                      </button>
+                      <button
                         onClick={handleClearAdvancedFilters}
                         className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                       >
@@ -2500,6 +2589,62 @@ export default function Leads() {
             </div>
 
             {/* Table Container with Loading Overlay */}
+
+            {/* Duplicate Bulk Action Bar (show near table as well) */}
+            {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+              <div className="mb-6">
+                <div
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl px-6 py-4 bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1] shadow-lg border border-[#3a67b1]"
+                >
+                  {/* Left: Selected Info */}
+                  <div className="flex items-center gap-3 text-white">
+                    <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
+                      <i className="fas fa-check-square text-white"></i>
+                    </div>
+                    <span className="font-semibold text-sm sm:text-base">
+                      {selectedLeads.size} lead{selectedLeads.size !== 1 ? 's' : ''} selected
+                    </span>
+                  </div>
+
+                  {/* Right: Actions */}
+                  <div className="flex items-center gap-3 flex-wrap justify-end">
+                    {/* Clear Selection */}
+                    <button
+                      onClick={() => {
+                        setSelectedLeads(new Set())
+                        setIsSelectionMode(false)
+                      }}
+                      className="inline-flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
+                    >
+                      <i className="fas fa-undo-alt text-xs"></i>
+                      Clear Selection
+                    </button>
+
+                    {/* Bulk Assign (Admin only) */}
+                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                      <button
+                        onClick={handleOpenBulkAssignModal}
+                        disabled={!canBulkAssign}
+                        title={bulkAssignDisabledReason || 'Bulk assign selected leads'}
+                        className={`inline-flex items-center gap-2 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md ${canBulkAssign ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-emerald-300 cursor-not-allowed'}`}>
+                        <i className="fas fa-user-plus text-sm"></i>
+                        Bulk Assign
+                      </button>
+                    )}
+
+                    {/* Delete Selected */}
+                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                      <button
+                        onClick={handleBulkDelete}
+                        className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md">
+                        <i className="fas fa-trash-alt text-sm"></i>
+                        Delete Selected
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="relative">
               {/* Loading Overlay */}
               {isPaginating && (
@@ -2561,90 +2706,88 @@ export default function Leads() {
                         </div>
 
                         <div className='flex flex-row items-center '>
-
-                          {profile?.role === 'administrator' && (
-                            <div className="relative flex items-center border border-gray-300 rounded-md">
-                              {/* Select Toggle Button */}
-                              <button
-                                onClick={() => setIsSelectionMode(!isSelectionMode)}
-                                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${isSelectionMode
-                                  ? 'bg-primary/10 text-primary'
-                                  : 'bg-white text-neutral-700 hover:bg-neutral-50'
-                                  }
-    `}
-                                title="Select rows"
-                              >
-                                {/* Square checkbox icon (like screenshot) */}
-                                <span
-                                  className={`inline-flex items-center justify-center w-4 h-4 rounded-sm border ${isSelectionMode
-                                    ? 'bg-primary border-primary'
-                                    : 'border-neutral-400'
+                          {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                            <div className="relative flex items-center mr-3">
+                              <div className="relative">
+                                <button
+                                  onClick={() => {
+                                    if (isSelectionMode) {
+                                      setIsSelectionMode(false);
+                                      setSelectedLeads(new Set());
+                                    } else {
+                                      setShowSelectionDropdown(!showSelectionDropdown);
                                     }
-      `}
+                                  }}
+                                  className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
+                                    ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
+                                    : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
+                                    }`}
+                                  title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
                                 >
-                                  {isSelectionMode && (
-                                    <i className="fas fa-check text-white text-[10px]" />
-                                  )}
-                                </span>
-
-                                <span>Select</span>
-
-                                {/* Selected count */}
-                                {selectedLeads.size > 0 && (
-                                  <span className="ml-1 text-xs font-semibold text-primary">
-                                    ({selectedLeads.size})
-                                  </span>
-                                )}
-                              </button>
-
-                              {/* Dropdown */}
-                              {isSelectionMode && (
-                                <div
-                                  className="absolute left-0 top-full mt-1 w-56 bg-white border border-neutral-200 rounded-md shadow-lg z-50"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  <button
-                                    onClick={() => {
-                                      const pageIds = paginatedRows.map(row => row.id)
-                                      setSelectedLeads(prev => new Set([...prev, ...pageIds]))
-                                    }}
-                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/10"
-                                  >
-                                    <i className="fas fa-check-circle text-success" />
-                                    Select all on page
-                                  </button>
-
-                                  <button
-                                    onClick={() => {
-                                      setSelectedLeads(new Set())
-                                      setIsSelectionMode(false)
-                                    }}
-                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error/10 border-t border-neutral-200"
-                                  >
-                                    <i className="fas fa-times-circle" />
-                                    Clear selection
-                                  </button>
+                                  <i className={`fas ${isSelectionMode ? 'fa-check-double' : 'fa-list-check'} text-sm`}></i>
+                                  <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
 
                                   {selectedLeads.size > 0 && (
-                                    <div className="px-4 py-2 text-xs text-neutral-500 border-t bg-neutral-50">
-                                      Selection active
-                                    </div>
+                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                                      {selectedLeads.size}
+                                    </span>
                                   )}
-                                </div>
-                              )}
+                                  {!isSelectionMode && <i className={`fas fa-chevron-down ml-1 text-[10px] transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`}></i>}
+                                </button>
+
+                                {showSelectionDropdown && !isSelectionMode && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-20"
+                                      onClick={() => setShowSelectionDropdown(false)}
+                                    ></div>
+                                    <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                                      <button
+                                        onClick={() => {
+                                          setIsSelectionMode(true);
+                                          handleSelectAllLeads(); // This will select all on current page
+                                          setShowSelectionDropdown(false);
+                                        }}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                      >
+                                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                          <i className="fas fa-check-double text-xs"></i>
+                                        </div>
+                                        <div>
+                                          <div className="font-bold">Select all on page</div>
+                                          <div className="text-[10px] text-neutral-500">Select current page leads</div>
+                                        </div>
+                                      </button>
+                                      <button
+                                        onClick={() => {
+                                          setIsSelectionMode(true);
+                                          setShowSelectionDropdown(false);
+                                        }}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                      >
+                                        <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
+                                          <i className="fas fa-mouse-pointer text-xs"></i>
+                                        </div>
+                                        <div>
+                                          <div className="font-bold">Manual selection</div>
+                                          <div className="text-[10px] text-neutral-500">Select one by one</div>
+                                        </div>
+                                      </button>
+                                    </div>
+                                  </>
+                                )}
+                              </div>
                             </div>
                           )}
-
-
-                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                            <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                              <i className="fas fa-list-ul text-primary"></i>
+                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl">
+                            <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
+                              <i className="fas fa-layer-group text-primary/70"></i>
                               Show:
                             </label>
-                            <select
+                            <CustomSelect
                               value={itemsPerPage}
-                              onChange={(e) => {
-                                const nextValue = Number(e.target.value)
+                              onChange={(val) => {
+                                const nextValue = Number(val)
                                 setItemsPerPage(nextValue)
                                 try {
                                   if (typeof window !== 'undefined') {
@@ -2660,13 +2803,14 @@ export default function Leads() {
                                 handlePageChange(1)
                               }}
                               disabled={isPaginating}
-                              className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              <option value={10}>10 items</option>
-                              <option value={20}>20 items</option>
-                              <option value={50}>50 items</option>
-                              <option value={100}>100 items</option>
-                            </select>
+                              options={[
+                                { value: 10, label: '10 items' },
+                                { value: 20, label: '20 items' },
+                                { value: 50, label: '50 items' },
+                                { value: 100, label: '100 items' },
+                              ]}
+                              className="w-32"
+                            />
                           </div>
                         </div>
                       </div>
@@ -2677,7 +2821,7 @@ export default function Leads() {
                       <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
                         <thead className="bg-neutral-50">
                           <tr>
-                            {profile?.role === 'administrator' && (
+                            {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                               <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-16">
 
 
@@ -2754,7 +2898,7 @@ export default function Leads() {
                               className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
                               onClick={() => handleRowClick(row.id)}
                             >
-                              {profile?.role === 'administrator' && isSelectionMode && (
+                              {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && isSelectionMode && (
                                 <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                   <input
                                     type="checkbox"
@@ -2764,7 +2908,7 @@ export default function Leads() {
                                   />
                                 </td>
                               )}
-                              {profile?.role === 'administrator' && !isSelectionMode && (
+                              {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && !isSelectionMode && (
                                 <td className="px-3 py-4 whitespace-nowrap"></td>
                               )}
                               <td className="px-3 py-4 whitespace-nowrap">
@@ -2814,8 +2958,8 @@ export default function Leads() {
                                 </span>
                               </td>
                               <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px] max-w-[300px]">
-                                <div className="whitespace-normal break-words">
-                                  {row.description ?? '-'}
+                                <div className="w-full truncate" title={row.description ?? '-'}>
+                                  {row.description ? truncateText(row.description, 140) : '-'}
                                 </div>
                               </td>
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
@@ -2978,6 +3122,18 @@ export default function Leads() {
                 onAssign={handleAssignLeadToUser}
               />
             )}
+
+            {/* Bulk Assign Modal (for selected leads) */}
+            {showBulkAssignModal && selectedLeadRows.length > 0 && (
+              <BulkAssignModal
+                leads={selectedLeadRows}
+                assignableUsers={assignableUsers}
+                loadingUsers={loadingUsers}
+                isAssigning={bulkAssigning}
+                onClose={() => setShowBulkAssignModal(false)}
+                onAssign={handleBulkAssignToUser}
+              />
+            )}
           </div>
         )}
       </div>
@@ -3105,19 +3261,19 @@ function AssignLeadModal({
                 <p className="text-neutral-600">No agents available for assignment from this organization</p>
               </div>
             ) : (
-              <select
+              <CustomSelect
                 value={selectedUserId}
-                onChange={(e) => setSelectedUserId(e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              >
-                <option value="">Select a profile...</option>
-                {filteredAssignableUsers.map((user) => (
-                  <option key={user.id} value={user.id}>
-                    {user.name} ({user.email}) - {user.role === 'channel_partner' ? 'Channel Partner' : user.role === 'independent_agent' ? 'Independent Agent' : 'Agent'}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setSelectedUserId(String(val))}
+                options={[
+                  { value: '', label: 'Select a profile...' },
+                  ...filteredAssignableUsers.map((user) => ({
+                    value: user.id,
+                    label: `${user.name} (${user.email})`,
+                    icon: user.role === 'channel_partner' ? 'fas fa-handshake' : user.role === 'independent_agent' ? 'fas fa-user-tie' : 'fas fa-user'
+                  }))
+                ]}
+                className="w-full"
+              />
             )}
           </div>
 
@@ -3140,6 +3296,104 @@ function AssignLeadModal({
             </button>
           </div>
         </form>     </div>
+    </div>
+  )
+}
+// Bulk Assign Modal Component
+function BulkAssignModal({
+  leads,
+  assignableUsers,
+  loadingUsers,
+  isAssigning,
+  onClose,
+  onAssign
+}: {
+  leads: LeadRow[]
+  assignableUsers: { id: string, name: string, email: string, role: string, organization_id: string | null }[]
+  loadingUsers: boolean
+  isAssigning?: boolean
+  onClose: () => void
+  onAssign: (userId: string, userName: string) => void
+}) {
+  const [selectedUserId, setSelectedUserId] = useState('')
+
+  // If all selected leads belong to the same organization, show only agents from that org
+  const filteredAssignableUsers = useMemo(() => {
+    const orgIds = new Set(leads.map(l => l.organization_id || ''))
+    if (orgIds.size === 1) {
+      const orgId = Array.from(orgIds)[0]
+      if (orgId) {
+        return assignableUsers.filter(u => u.organization_id === orgId && u.role === 'agent')
+      }
+    }
+    // Fallback: show all agents available to the current user (admin sees all)
+    return assignableUsers.filter(u => u.role === 'agent')
+  }, [leads, assignableUsers])
+
+  // Stable key for leads id changes to satisfy exhaustive-deps
+  const leadIdsKey = useMemo(() => leads.map(l => l.id).join(','), [leads])
+
+  useEffect(() => {
+    setSelectedUserId('')
+  }, [leadIdsKey])
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedUserId) return
+    const u = filteredAssignableUsers.find(x => x.id === selectedUserId)
+    if (!u) return
+    onAssign(u.id, u.name)
+  }
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4">
+        <div className="flex items-center justify-between p-6 border-b border-neutral-200">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-emerald-600 text-white rounded-lg flex items-center justify-center">
+              <i className="fas fa-users"></i>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold">Bulk Assign {leads.length} lead{leads.length !== 1 ? 's' : ''}</h3>
+              <p className="text-sm text-neutral-500">Selected leads must be unassigned to proceed.</p>
+            </div>
+          </div>
+          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 p-2 rounded-lg"><i className="fas fa-times"></i></button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Assign to Agent *</label>
+            {loadingUsers ? (
+              <div className="p-3 border rounded-md text-center text-neutral-500">Loading agents...</div>
+            ) : filteredAssignableUsers.length === 0 ? (
+              <div className="p-3 border rounded-md text-center text-neutral-500">No agents available for the selected leads</div>
+            ) : (
+              <CustomSelect
+                value={selectedUserId}
+                onChange={(val) => setSelectedUserId(String(val))}
+                options={[
+                  { value: '', label: 'Select an agent...' },
+                  ...filteredAssignableUsers.map(u => ({
+                    value: u.id,
+                    label: `${u.name} (${u.email})${u.organization_id ? ` — ${u.organization_id}` : ''}`,
+                    icon: 'fas fa-user-plus'
+                  }))
+                ]}
+                className="w-full"
+              />
+            )}
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-4 border-t">
+            <button type="button" onClick={onClose} className="px-4 py-2 bg-neutral-100 rounded-md">Cancel</button>
+            <button type="submit" disabled={!selectedUserId || loadingUsers || isAssigning} className={`px-4 py-2 text-white rounded-md ${selectedUserId && !loadingUsers && !isAssigning ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-emerald-300 cursor-not-allowed'}`}>
+              {isAssigning ? (<><i className="fas fa-spinner fa-spin mr-2"></i>Assigning...</>) : (<><i className="fas fa-user-plus mr-2" />Assign {leads.length}</>)}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   )
 }

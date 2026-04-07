@@ -20,6 +20,9 @@ import {
 import OtpVerificationModal from './OtpVerificationModal'
 import { API_BASE_URL } from '../api'
 import { UI_TERMINOLOGY } from '../constants/terminology'
+import { notifyUnitEvent } from '../utils/notifications'
+import { supabase } from '../lib/supabase'
+
 
 interface PlotDetailsModalProps {
   isOpen: boolean
@@ -816,7 +819,26 @@ export default function PlotDetailsModal({
         }
 
         await ProjectService.updatePlot(plot.id, updateData, profile)
+        
+        // Notify stakeholders for Hold or Registry
+        if (formData.status === 'hold' || formData.status === 'registry') {
+          const { data: project } = await supabase
+            .from('projects')
+            .select('name')
+            .eq('id', projectId)
+            .single()
+
+          await notifyUnitEvent({
+            projectId,
+            projectName: project?.name || 'Unknown Project',
+            unitNumber: formData.plot_number.trim(),
+            organizationId: profile.organization_id || profile.id,
+            status: formData.status as 'hold' | 'registry'
+          })
+        }
+
         void Swal.fire({
+
           title: 'Success!',
           text: 'Unit details updated successfully.',
           icon: 'success',
@@ -845,7 +867,26 @@ export default function PlotDetailsModal({
         }
 
         await ProjectService.createPlot(projectId, createData, profile)
+
+        // Notify stakeholders for Hold or Registry
+        if (formData.status === 'hold' || formData.status === 'registry') {
+          const { data: project } = await supabase
+            .from('projects')
+            .select('name')
+            .eq('id', projectId)
+            .single()
+
+          await notifyUnitEvent({
+            projectId,
+            projectName: project?.name || 'Unknown Project',
+            unitNumber: formData.plot_number.trim(),
+            organizationId: profile.organization_id || profile.id,
+            status: formData.status as 'hold' | 'registry'
+          })
+        }
+
         void Swal.fire({
+
           title: 'Success!',
           text: 'Unit created successfully.',
           icon: 'success',
@@ -916,6 +957,34 @@ export default function PlotDetailsModal({
       setIsOtpVerifying(false)
     }
   }
+
+  const handleDelete = useCallback(async () => {
+    if (!plot || !profile) return
+
+    const result = await Swal.fire({
+      title: 'Delete Unit',
+      text: 'Are you sure you want to delete this unit? This will also re-order the grid to remove empty spaces. This action cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#ef4444'
+    })
+
+    if (result.isConfirmed) {
+      setSubmitting(true)
+      try {
+        await ProjectService.deletePlot(plot.id, profile)
+        void Swal.fire('Deleted!', 'Unit deleted and grid re-ordered.', 'success')
+        onSave()
+        onClose()
+      } catch (error) {
+        void Swal.fire('Error', error instanceof Error ? error.message : 'Failed to delete unit', 'error')
+      } finally {
+        setSubmitting(false)
+      }
+    }
+  }, [plot, profile, onSave, onClose])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1869,7 +1938,17 @@ export default function PlotDetailsModal({
                   Timeline
                 </button>
               )}
-              {/* Delete option removed */}
+              {plot && isAdministrator && UI_TERMINOLOGY.ENABLE_UNIT_DELETION && (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={submitting}
+                  className="px-4 py-2 bg-error text-white text-sm font-medium rounded-md hover:bg-error-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                >
+                  <i className="fas fa-trash-alt mr-2"></i>
+                  Delete
+                </button>
+              )}
             </div>
             <div className="flex items-center space-x-3">
               <button

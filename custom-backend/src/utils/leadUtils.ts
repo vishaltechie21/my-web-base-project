@@ -163,7 +163,7 @@ export class LeadTransformer {
       postal_code: address.postalCode,
       country: address.country,
       industry: null,
-      lead_source: 'Google Ads Webhook',
+      lead_source: 'Google Ads',
       status: 'Not Contacted',
       priority: 'Normal',
       web_page: null,
@@ -178,6 +178,9 @@ export class LeadTransformer {
       salutation: this.determineSalutation(firstName),
       organization_id: null,
       assigned_to: null,
+      ad_lead_id: lead.leadId,
+      ad_campaign_id: lead.campaignId?.toString(),
+      ad_platform: 'google_ads'
     };
 
     return this.cleanLeadData(leadData);

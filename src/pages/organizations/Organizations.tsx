@@ -9,6 +9,7 @@ import { sendUserCreationNotification } from '../../utils/notifications'
 
 import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import { UploadService } from '../../services/uploadService'
 import { hasPermission } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 import PasswordInput from '../../components/PasswordInput'
@@ -16,8 +17,6 @@ import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, valida
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 import LeadStatusManagement from '../../components/organizations/LeadStatusManagement'
 
-const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 
 const readFileAsDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -291,7 +290,7 @@ export default function Organizations() {
 
   // Create Agent - Using Backend API (secure password hashing on backend)
   const handleCreateUser = async (
-    userData: { name: string; email: string; password: string; phone?: string; profileImage?: string | null },
+    userData: { name: string; email: string; password: string; phone?: string; profileImage?: string | null; agent_type?: 'human' | 'ai' },
     managerId: string,
     organizationId: string
   ) => {
@@ -321,7 +320,8 @@ export default function Organizations() {
         phone: userData.phone || '',
         managerId,
         organizationId,
-        profileImage: userData.profileImage ?? undefined
+        profileImage: userData.profileImage ?? undefined,
+        agent_type: userData.agent_type || 'human'
       })
 
       if (!result.success || !result.agent) {
@@ -620,9 +620,9 @@ export default function Organizations() {
         </div>
       )}
 
-      {/* Organizations Grid */}
+      {/* Organizations List — full width rows */}
       {!fetching && !error && organizations.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="space-y-6">
           {organizations.map((org) => (
             <OrganizationBox
               key={org.id}
@@ -768,171 +768,138 @@ function OrganizationBox({
   const totalOrgUsers = managers.reduce((acc, m) => acc + (userCountBySub[m.id] ?? 0), 0)
 
   return (
-    <div className="bg-white rounded-lg border border-neutral-200 hover:shadow-lg transition-shadow duration-200">
-      {/* Header */}
-      <div className="p-6 border-b border-neutral-100">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${org.status === 'active' ? 'bg-success-light' : 'bg-error-light'
-              }`}>
-              <i className={`fas ${org.status === 'active' ? 'fa-check text-success' : 'fa-pause text-error'}`}></i>
-            </div>
-            <div>
-              <h3 className="font-semibold text-neutral-900">{org.name}</h3>
-              <p className="text-sm text-neutral-500">{org.email}</p>
-            </div>
-          </div>
-
+    <div className="w-full bg-white border border-neutral-100 rounded-xl shadow-sm overflow-hidden hover:shadow-md transform transition-transform duration-200 hover:-translate-y-1">
+      {/* Top strip with org name */}
+      <div className="px-6 py-3 bg-neutral-50 border-b border-neutral-100 flex items-center gap-4">
+        <div className={`w-12 h-12 rounded-md flex items-center justify-center ${org.status === 'active' ? 'bg-success-light' : 'bg-error-light'}`}>
+          <i className={`fas ${org.status === 'active' ? 'fa-check text-success' : 'fa-pause text-error'}`}></i>
         </div>
+        <div className="min-w-0">
+          <div className="text-base font-semibold text-neutral-800 truncate">{org.name}</div>
+          <div className="text-xs text-neutral-500 truncate">{org.email}</div>
+        </div>
+        <div className="ml-auto text-sm text-neutral-500">&nbsp;</div>
       </div>
 
-      {/* Content */}
+      {/* Main content */}
       <div className="p-6">
-        {/* Stats */}
-        <div className="grid grid-cols-3 gap-4 mb-6">
-          <div className="text-center">
-            <button
-              onClick={() => { void attemptNavigation(`/organizations/${org.id}`) }}
-              className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
-              title="View managers for this organization"
-            >
-              {managers.length}
-            </button>
-            <div className="text-sm text-neutral-500">Managers</div>
-          </div>
-          <div className="text-center">
-            <button
-              onClick={() => { void attemptNavigation(`/organizations/${org.id}`) }}
-              className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
-              title="View agents for this organization"
-            >
-              {totalOrgUsers}
-            </button>
-            <div className="text-sm text-neutral-500">Agents</div>
-          </div>
-          <div className="text-center">
-            <button
-              onClick={() => { void attemptNavigation(`/leads?organization=${org.id}`) }}
-              className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
-              title="View leads for this organization"
-            >
-              {leadsCount}
-            </button>
-            <div className="text-sm text-neutral-500">Total Leads</div>
-          </div>
-        </div>
+        <div className="max-w-4xl mx-auto">
+          {/* Big stats */}
+          <div className="grid grid-cols-3 gap-6 mb-6 text-center">
+            <div>
+              <button
+                onClick={() => { void attemptNavigation(`/organizations/${org.id}`) }}
+                className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
+                title="View managers for this organization"
+              >
+                {managers.length}
+              </button>
+              <div className="text-sm text-neutral-500 mt-2">Managers</div>
+            </div>
 
-        {/* Permissions */}
-        {org.permissions && (org.permissions as OrganizationPermission[]).length > 0 && (
-          <div className="mb-6">
-            <h4 className="text-sm font-medium text-neutral-700 mb-2">Permissions</h4>
-            <div className="flex flex-wrap gap-1">
-              {(org.permissions as OrganizationPermission[])
-                .slice(0, showAllPermissions ? undefined : 2)
-                .map((permission, index) => (
-                  <span key={index} className="px-2 py-1 bg-primary-100 text-primary-700 text-xs rounded">
+            <div>
+              <button
+                onClick={() => { void attemptNavigation(`/organizations/${org.id}`) }}
+                className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
+                title="View agents for this organization"
+              >
+                {totalOrgUsers}
+              </button>
+              <div className="text-sm text-neutral-500 mt-2">Agents</div>
+            </div>
+
+            <div>
+              <button
+                onClick={() => { void attemptNavigation(`/leads?organization=${org.id}`) }}
+                className="text-2xl font-bold text-neutral-900 hover:text-primary transition-colors cursor-pointer"
+                title="View leads for this organization"
+              >
+                {leadsCount}
+              </button>
+              <div className="text-sm text-neutral-500 mt-2">Total Leads</div>
+            </div>
+          </div>
+
+          {/* Permissions & Features */}
+          <div className="grid grid-cols-2 gap-8 items-start mb-6">
+            <div>
+              <h4 className="flex items-center justify-between text-sm font-semibold text-neutral-700 mb-3">
+                <span>Permissions</span>
+                <span className="text-xs text-neutral-400">{(org.permissions as OrganizationPermission[] || []).length} total</span>
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
+                {(org.permissions as OrganizationPermission[] || []).slice(0, showAllPermissions ? undefined : 6).map((permission, index) => (
+                  <span key={index} className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-neutral-700 bg-neutral-50 border border-neutral-200 rounded-full">
                     {permission.replace(/_/g, ' ')}
                   </span>
                 ))}
-              {(org.permissions as OrganizationPermission[]).length > 2 && !showAllPermissions && (
-                <button
-                  onClick={() => setShowAllPermissions(true)}
-                  className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
-                >
-                  +{(org.permissions as OrganizationPermission[]).length - 2} more
-                </button>
-              )}
-              {showAllPermissions && (org.permissions as OrganizationPermission[]).length > 2 && (
-                <button
-                  onClick={() => setShowAllPermissions(false)}
-                  className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
-                >
-                  Show less
-                </button>
-              )}
-            </div>
-          </div>
-        )}
 
-        {/* Features */}
-        {org.features && (org.features as CRMFeature[]).length > 0 && (
-          <div className="mb-6">
-            <h4 className="text-sm font-medium text-neutral-700 mb-2">Features</h4>
-            <div className="flex flex-wrap gap-1">
-              {(org.features as CRMFeature[])
-                .slice(0, showAllFeatures ? undefined : 2)
-                .map((feature, index) => (
-                  <span key={index} className="px-2 py-1 bg-success-light text-success-dark text-xs rounded">
+                {(org.permissions as OrganizationPermission[] || []).length > 6 && (
+                  <div className="mt-2 sm:col-span-2">
+                    {!showAllPermissions ? (
+                      <button onClick={() => setShowAllPermissions(true)} className="text-xs text-primary font-medium hover:underline">Show { (org.permissions as OrganizationPermission[]).length - 6 } more</button>
+                    ) : (
+                      <button onClick={() => setShowAllPermissions(false)} className="text-xs text-neutral-500 hover:underline">Show less</button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <h4 className="flex items-center justify-between text-sm font-semibold text-neutral-700 mb-3">
+                <span>Features</span>
+                <span className="text-xs text-neutral-400">{(org.features as CRMFeature[] || []).length} enabled</span>
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {(org.features as CRMFeature[] || []).slice(0, showAllFeatures ? undefined : 6).map((feature, index) => (
+                  <span key={index} className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-success bg-success-50 border border-success-100 rounded-full">
                     {feature.replace(/_/g, ' ')}
                   </span>
                 ))}
-              {(org.features as CRMFeature[]).length > 2 && !showAllFeatures && (
-                <button
-                  onClick={() => setShowAllFeatures(true)}
-                  className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
-                >
-                  +{(org.features as CRMFeature[]).length - 2} more
-                </button>
-              )}
-              {showAllFeatures && (org.features as CRMFeature[]).length > 2 && (
-                <button
-                  onClick={() => setShowAllFeatures(false)}
-                  className="px-2 py-1 bg-neutral-50 text-neutral-600 text-xs rounded hover:bg-neutral-100 transition-colors cursor-pointer"
-                >
-                  Show less
-                </button>
-              )}
+                {(org.features as CRMFeature[] || []).length > 6 && !showAllFeatures && (
+                  <button onClick={() => setShowAllFeatures(true)} className="text-xs text-primary font-medium hover:underline">Show { (org.features as CRMFeature[]).length - 6 } more</button>
+                )}
+                {showAllFeatures && (org.features as CRMFeature[] || []).length > 6 && (
+                  <button onClick={() => setShowAllFeatures(false)} className="text-xs text-neutral-500 hover:underline">Show less</button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-end justify-end">
+              {/* reserved for quick stats/actions or empty space for clean layout */}
             </div>
           </div>
-        )}
 
-        {/* Actions */}
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => onManagePermissions()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
-          >
-            <i className="fas fa-cog mr-1"></i>
-            Permissions
-          </button>
-          <button
-            onClick={() => onManageFeatures()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
-          >
-            <i className="fas fa-check-square mr-1"></i>
-            Features
-          </button>
-          <button
-            onClick={() => onEditOrganization()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
-          >
-            <i className="fas fa-edit mr-1"></i>
-            Edit
-          </button>
-        </div>
+          {/* Action buttons — prominent and evenly spaced */}
+          <div className="border-t border-neutral-100 pt-4 mt-4 grid grid-cols-3 gap-3">
+            <button onClick={() => onManagePermissions()} className="w-full px-4 py-2.5 text-sm font-semibold rounded-md text-primary bg-primary-100 hover:bg-primary-200 transition-colors">
+              <i className="fas fa-cog mr-2"></i>
+              Permissions
+            </button>
+            <button onClick={() => onManageFeatures()} className="w-full px-4 py-2.5 text-sm font-semibold rounded-md text-success bg-success-light hover:bg-success transition-colors">
+              <i className="fas fa-check-square mr-2"></i>
+              Features
+            </button>
+            <button onClick={() => onEditOrganization()} className="w-full px-4 py-2.5 text-sm font-semibold rounded-md text-primary bg-primary-100 hover:bg-primary-200 transition-colors">
+              <i className="fas fa-edit mr-2"></i>
+              Edit
+            </button>
 
-        <div className="flex flex-wrap gap-2 mt-2">
-          <button
-            onClick={() => onViewDetails()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
-          >
-            <i className="fas fa-eye mr-1"></i>
-            View Details
-          </button>
-          <button
-            onClick={() => { void attemptNavigation(`/projects?organization=${org.id}`) }}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
-          >
-            <i className="fas fa-warehouse mr-1"></i>
-            Inventory
-          </button>
-          <button
-            onClick={() => onManageStatuses()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
-          >
-            <i className="fas fa-tags mr-1"></i>
-            Lead Status
-          </button>
+            <button onClick={() => onViewDetails()} className="w-full px-4 py-2.5 text-sm font-semibold rounded-md text-primary bg-primary-100 hover:bg-primary-200 transition-colors">
+              <i className="fas fa-eye mr-2"></i>
+              View Details
+            </button>
+            <button onClick={() => { void attemptNavigation(`/projects?organization=${org.id}`) }} className="w-full px-4 py-2.5 text-sm font-semibold rounded-md text-success bg-success-light hover:bg-success transition-colors">
+              <i className="fas fa-warehouse mr-2"></i>
+              Inventory
+            </button>
+            <button onClick={() => onManageStatuses()} className="w-full px-4 py-2.5 text-sm font-semibold rounded-md text-primary bg-primary-100 hover:bg-primary-200 transition-colors">
+              <i className="fas fa-tags mr-2"></i>
+              Lead Status
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -945,6 +912,7 @@ type AgentFormState = {
   password: string
   phone?: string
   profileImage: string | null
+  _pendingFile?: File | null
 }
 
 // Create Manager Modal Component
@@ -967,14 +935,21 @@ function CreateManagerModal({
     organizationId: string
   ) => void
 }) {
-  const [formData, setFormData] = useState<{ name: string; email: string; password: string; profileImage: string | null }>({
+  const [formData, setFormData] = useState<{
+    name: string
+    email: string
+    password: string
+    profileImage: string | null
+    _pendingFile?: File | null
+  }>({
     name: '',
     email: '',
     password: '',
-    profileImage: null
+    profileImage: null,
+    _pendingFile: null
   })
   const [agents, setAgents] = useState<AgentFormState[]>([
-    { name: '', email: '', password: '', phone: '', profileImage: null }
+    { name: '', email: '', password: '', phone: '', profileImage: null, _pendingFile: null }
   ])
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -1014,13 +989,54 @@ function CreateManagerModal({
     setLoading(true)
 
     try {
+      // 1. Upload Manager Profile Image if pending
+      let managerImageUrl = formData.profileImage
+      if (formData._pendingFile) {
+        try {
+          managerImageUrl = await UploadService.uploadFile(formData._pendingFile, 'profile-photos')
+        } catch (error) {
+          console.error('Error uploading manager profile image:', error)
+          setFormError('Failed to upload manager profile image. Please try again.')
+          setLoading(false)
+          return
+        }
+      }
+
+      // 2. Upload Agent Profile Images if pending
+      const agentsWithUrls = await Promise.all(
+        agents.map(async (agent) => {
+          let agentImageUrl = agent.profileImage
+          if (agent._pendingFile) {
+            try {
+              agentImageUrl = await UploadService.uploadFile(agent._pendingFile, 'profile-photos')
+            } catch (error) {
+              console.error(`Error uploading agent image for ${agent.name}:`, error)
+              // We'll continue without the image for this agent if it fails, or we could fail the whole thing
+              // For now, let's keep the existing URL if any
+            }
+          }
+          
+          const { _pendingFile, ...restAgent } = agent
+          return {
+            ...restAgent,
+            name: restAgent.name.trim(),
+            email: restAgent.email.trim(),
+            password: restAgent.password.trim(),
+            phone: restAgent.phone || '',
+            profileImage: agentImageUrl ?? undefined
+          }
+        })
+      )
+
+      const finalAgents = agentsWithUrls.filter(agent => agent.name && agent.email)
+
       await onCreate(
         {
           name: formData.name.trim(),
           email: formData.email.trim(),
           password: formData.password,
-          profileImage: formData.profileImage ?? undefined,
-          agents: sanitizedAgents
+          profileImage: managerImageUrl ?? undefined,
+          agents: finalAgents
         },
         organization.id
       )
@@ -1047,19 +1063,14 @@ function CreateManagerModal({
 
   const handleProfileImageChange = async (file?: File) => {
     if (!file) {
-      setFormData(prev => ({ ...prev, profileImage: null }))
+      setFormData(prev => ({ ...prev, profileImage: null, _pendingFile: null }))
       setImageError(null)
-      return
-    }
-
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setImageError(PROFILE_IMAGE_LIMIT_ERROR)
       return
     }
 
     try {
       const dataUrl = await readFileAsDataUrl(file)
-      setFormData(prev => ({ ...prev, profileImage: dataUrl }))
+      setFormData(prev => ({ ...prev, profileImage: dataUrl, _pendingFile: file }))
       setImageError(null)
     } catch (error) {
       console.error('Error reading manager profile image:', error)
@@ -1094,14 +1105,9 @@ function CreateManagerModal({
     if (!file) {
       setAgents(prevAgents =>
         prevAgents.map((agent, agentIndex) =>
-          agentIndex === index ? { ...agent, profileImage: null } : agent
+          agentIndex === index ? { ...agent, profileImage: null, _pendingFile: null } : agent
         )
       )
-      return
-    }
-
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setFormError(PROFILE_IMAGE_LIMIT_ERROR)
       return
     }
 
@@ -1109,7 +1115,7 @@ function CreateManagerModal({
       const dataUrl = await readFileAsDataUrl(file)
       setAgents(prevAgents =>
         prevAgents.map((agent, agentIndex) =>
-          agentIndex === index ? { ...agent, profileImage: dataUrl } : agent
+          agentIndex === index ? { ...agent, profileImage: dataUrl, _pendingFile: file } : agent
         )
       )
       setFormError(null)
@@ -1120,7 +1126,7 @@ function CreateManagerModal({
   }
 
   const handleAddAgent = () => {
-    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', profileImage: null }])
+    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', profileImage: null, _pendingFile: null }])
   }
 
   const handleRemoveAgent = (index: number) => {
@@ -1545,13 +1551,24 @@ function CreateAgentModal({
   manager: CrmUserProfile
   organizationId: string
   onClose: () => void
-  onCreate: (data: { name: string; email: string; password: string; phone?: string; profileImage?: string | null }, managerId: string, organizationId: string) => void
+  onCreate: (data: { name: string; email: string; password: string; phone?: string; profileImage?: string | null; agent_type?: 'human' | 'ai' }, managerId: string, organizationId: string) => void
 }) {
-  const [formData, setFormData] = useState<{ name: string; email: string; password: string; profileImage: string | null }>({
+  const [formData, setFormData] = useState<{
+    name: string;
+    email: string;
+    password: string;
+    phone: string;
+    agent_type: 'human' | 'ai';
+    profileImage: string | null;
+    _pendingFile?: File | null;
+  }>({
     name: '',
     email: '',
     password: '',
-    profileImage: null
+    phone: '',
+    agent_type: 'human',
+    profileImage: null,
+    _pendingFile: null
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -1564,12 +1581,25 @@ function CreateAgentModal({
     setLoading(true)
 
     try {
+      // Upload Profil Image if pending
+      let profileImageUrl = formData.profileImage
+      if (formData._pendingFile) {
+        try {
+          profileImageUrl = await UploadService.uploadFile(formData._pendingFile, 'profile-photos')
+        } catch (error) {
+          console.error('Error uploading agent profile image:', error)
+          // Continue with original image or null
+        }
+      }
+
       await onCreate(
         {
           name: formData.name.trim(),
           email: formData.email.trim(),
           password: formData.password,
-          profileImage: formData.profileImage ?? undefined
+          phone: formData.agent_type === 'human' ? formData.phone.trim() : '',
+          agent_type: formData.agent_type,
+          profileImage: profileImageUrl ?? undefined
         },
         manager.id,
         organizationId
@@ -1597,19 +1627,14 @@ function CreateAgentModal({
 
   const handleProfileImageChange = async (file?: File) => {
     if (!file) {
-      setFormData(prev => ({ ...prev, profileImage: null }))
+      setFormData(prev => ({ ...prev, profileImage: null, _pendingFile: null }))
       setImageError(null)
-      return
-    }
-
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setImageError(PROFILE_IMAGE_LIMIT_ERROR)
       return
     }
 
     try {
       const dataUrl = await readFileAsDataUrl(file)
-      setFormData(prev => ({ ...prev, profileImage: dataUrl }))
+      setFormData(prev => ({ ...prev, profileImage: dataUrl, _pendingFile: file }))
       setImageError(null)
     } catch (error) {
       console.error('Error reading agent profile image:', error)
@@ -1674,6 +1699,36 @@ function CreateAgentModal({
 
         <form onSubmit={handleSubmit} className="p-3 sm:p-6">
           <div className="space-y-4 sm:space-y-6">
+            <div>
+              <label className="block text-sm font-semibold text-neutral-900 mb-2">
+                Agent Type
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, agent_type: 'human' }))}
+                  className={`rounded-xl border px-4 py-3 text-left transition-colors ${formData.agent_type === 'human'
+                    ? 'border-primary bg-primary/5 text-primary'
+                    : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                    }`}
+                >
+                  <div className="font-semibold">Human Agent</div>
+                  <div className="text-xs mt-1">Normal login and manual calling.</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, agent_type: 'ai', phone: '' }))}
+                  className={`rounded-xl border px-4 py-3 text-left transition-colors ${formData.agent_type === 'ai'
+                    ? 'border-primary bg-primary/5 text-primary'
+                    : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                    }`}
+                >
+                  <div className="font-semibold">AI Agent</div>
+                  <div className="text-xs mt-1">AI outbound calls use this agent name.</div>
+                </button>
+              </div>
+            </div>
+
             <div>
               <label htmlFor="agent-name" className="block text-sm font-semibold text-neutral-900 mb-2">
                 Agent Name
@@ -1758,6 +1813,23 @@ function CreateAgentModal({
                 Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
               </p>
             </div>
+
+            {formData.agent_type === 'human' && (
+              <div>
+                <label htmlFor="agent-phone" className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Mobile Number
+                </label>
+                <input
+                  type="tel"
+                  id="agent-phone"
+                  value={formData.phone}
+                  onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                  className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary"
+                  placeholder="+91XXXXXXXXXX"
+                  required={formData.agent_type === 'human'}
+                />
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-semibold text-neutral-900 mb-2">

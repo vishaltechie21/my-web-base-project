@@ -1,16 +1,15 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
-import { formatCallTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
-import { formatDate } from '../../utils/dateFormat';
+import { formatDate, formatCallTime } from '../../utils/timeFormat';
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
@@ -35,6 +34,13 @@ interface CallLog {
   notes: string | null;
   tata_agent_name: string | null;
   created_at: string;
+  users?: {
+    name: string;
+    phone?: string;
+  } | null;
+  leads?: {
+    phone: string;
+  } | null;
 }
 
 interface CallFilters {
@@ -55,6 +61,8 @@ export default function MissedCalls() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
 
@@ -134,7 +142,12 @@ export default function MissedCalls() {
 
   const loadMissedCalls = useCallback(async () => {
     try {
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter/tab changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
       setError(null);
 
       // Build base query with filters
@@ -142,7 +155,7 @@ export default function MissedCalls() {
 
       let query = supabase
         .from('call_logs')
-        .select('*', { count: 'exact' })
+        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
         .eq('organization_id', organizationId)
         .eq('call_status', 'missed');
 
@@ -285,6 +298,8 @@ export default function MissedCalls() {
       setError('Failed to load missed calls');
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
 
@@ -403,8 +418,8 @@ export default function MissedCalls() {
       const data = callLogs.map(call => ({
         'Call ID': call.smartflo_call_id || '',
         'Call Type': call.call_type || '',
-        'Caller Number': call.caller_number || '',
-        'Called Number': call.called_number || '',
+        'Caller Number': call.call_type === 'outbound' ? (call.users?.phone || call.tata_agent_name || 'Agent') : (call.leads?.phone || call.caller_number || ''),
+        'Called Number': call.call_type === 'outbound' ? (call.leads?.phone || call.caller_number || '') : (call.users?.phone || call.tata_agent_name || 'Agent'),
         'Call Status': call.call_status || '',
         'Duration': formatDuration(call.call_duration),
         'Start Time': call.call_start_time ? new Date(call.call_start_time).toLocaleString() : '',
@@ -612,12 +627,23 @@ export default function MissedCalls() {
     }
     if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return;
 
-    setZohoFilters(prev => removeSingleZohoFilterValue(prev, {
-      zohoFilterId: filter.zohoFilterId!,
-      zohoFilterType: filter.zohoFilterType!,
-      operator: filter.operator,
-      rawValue
-    }));
+    setZohoFilters(prev => {
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filter.zohoFilterId!,
+        zohoFilterType: filter.zohoFilterType!,
+        operator: filter.operator,
+        rawValue
+      });
+
+      // Sync to Zoho filter storage so sidebar also stays updated
+      if (next) {
+        localStorage.setItem(`filters-${entityTypeForFilters}`, JSON.stringify({ fieldFilters: next.fieldFilters }));
+      } else {
+        localStorage.removeItem(`filters-${entityTypeForFilters}`);
+      }
+
+      return next;
+    });
     setCurrentPage(1);
   };
 
@@ -651,25 +677,24 @@ export default function MissedCalls() {
   return (
     <div className="flex w-full h-full min-h-0 overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
-      {showZohoFilters && (
-        <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
-        >
-          <ZohoStyleFilterPanel
-            entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
-            userRole={user?.role || 'agent'}
-            userId={user?.id || ''}
-            organizationId={user?.organization_id || undefined}
-            onApplyFilters={handleApplyZohoFilters}
-            onClearFilters={handleClearZohoFilters}
-            activeFilterCount={activeZohoFiltersCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
-            onClose={() => setShowZohoFilters(false)}
-          />
-        </div>
-      )}
+      {/* Filter Sidebar - Slider behavior */}
+      <div
+        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
+        onMouseEnter={() => setIsFilterHovered(true)}
+        onMouseLeave={() => setIsFilterHovered(false)}
+      >
+        <ZohoStyleFilterPanel
+          entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
+          userRole={user?.role || 'agent'}
+          userId={user?.id || ''}
+          organizationId={user?.organization_id || undefined}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          isCollapsed={isFilterCollapsed && !isFilterHovered}
+          onClose={() => setShowZohoFilters(false)}
+        />
+      </div>
 
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto">
@@ -705,35 +730,27 @@ export default function MissedCalls() {
                 <div className="relative group">
                   <button
                     data-filter-toggle="true"
-                    disabled={activeZohoFiltersCount > 0}
                     onClick={(e) => {
                       e.stopPropagation();
                       setShowZohoFilters(!showZohoFilters);
                     }}
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
-                      ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
-                      : showZohoFilters
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                         ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
                       } relative`}
                   >
-                    <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
                     <span data-filter-toggle="true">
                       {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
                     {activeZohoFiltersCount > 0 && (
                       <span
                         data-filter-toggle="true"
-                        className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
                         {activeZohoFiltersCount}
                       </span>
                     )}
                   </button>
-                  {activeZohoFiltersCount > 0 && (
-                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
-                      Remove the filter
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -761,7 +778,7 @@ export default function MissedCalls() {
                           Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                         </span>
                         <span className="text-primary font-medium text-sm">
-                          Showing {totalCallsCount} missed calls
+                          Showing {totalCallsCount} missed calls (30 Days)
                         </span>
                       </div>
                     </div>
@@ -822,6 +839,19 @@ export default function MissedCalls() {
                       Export Results
                     </button>
                     <button
+                      data-filter-toggle="true"
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onMouseUp={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowZohoFilters(true);
+                      }}
+                      className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                    >
+                      <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                      <span data-filter-toggle="true">Edit Filters</span>
+                    </button>
+                    <button
                       onClick={handleClearAllFilters}
                       className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                     >
@@ -850,7 +880,7 @@ export default function MissedCalls() {
                       {platformStats.all}
                     </span>
                   </button>
-                  <button
+                  {/* <button
                     onClick={() => setActivePlatformTab('tata_tele')}
                     className={`${activePlatformTab === 'tata_tele'
                       ? 'border-primary text-primary'
@@ -862,7 +892,7 @@ export default function MissedCalls() {
                     <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'tata_tele' ? 'text-primary' : 'text-neutral-400'}`}>
                       {platformStats.tata_tele}
                     </span>
-                  </button>
+                  </button> */}
                   <button
                     onClick={() => setActivePlatformTab('callerdesk')}
                     className={`${activePlatformTab === 'callerdesk'
@@ -890,7 +920,8 @@ export default function MissedCalls() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Missed Calls (All Time)
+                    {/* {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Missed Calls (All Time) */}
+                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Missed Calls (All Time)
                   </p>
                   <p className="text-2xl font-bold text-neutral-900">
                     {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
@@ -902,12 +933,20 @@ export default function MissedCalls() {
 
           <div className="grid grid-cols-1 gap-8">
             {/* Calls List */}
-            <div>
+            <div className="relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading calls...
+                  </div>
+                </div>
+              )}
               <div className="bg-background-secondary rounded-lg shadow-lg border">
                 <div className="px-6 py-4 border-b border-neutral-200">
                   <div className="flex justify-between items-center">
                     <div>
-                      <h2 className="text-lg font-semibold text-neutral-900">Missed Calls</h2>
+                      <h2 className="text-lg font-semibold text-neutral-900">Missed Calls (30 Days)</h2>
                       <p className="text-sm text-neutral-500 mt-1">
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>
@@ -982,7 +1021,9 @@ export default function MissedCalls() {
                                 </div>
                                 <div>
                                   <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                    {call.caller_number}
+                                    {call.call_type === 'outbound'
+                                      ? (call.leads?.phone || call.caller_number)
+                                      : (call.leads?.phone || call.caller_number)}
                                   </div>
                                   <div className="text-xs text-neutral-400 mt-1 font-medium">
                                     {call.call_type === 'inbound' ? 'Incoming' : 'Outgoing'}
@@ -1009,7 +1050,7 @@ export default function MissedCalls() {
                               </span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-neutral-900">
-                              {call.tata_agent_name || 'Unassigned'}
+                              {call.users?.name || call.tata_agent_name || 'Unassigned'}
                             </td>
                             <td className="px-6 py-4 text-sm font-medium">
                               <button

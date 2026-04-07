@@ -1,0 +1,285 @@
+import { Router, Request, Response } from 'express';
+import { verifyGoogleIdToken } from '../services/googleAuthVerification.js';
+import { supabase } from '../config/database.js';
+
+const router = Router();
+
+/**
+ * POST /api/auth/google/verify
+ * Verify Google ID Token and login/signup user
+ */
+router.post('/verify', async (req: Request, res: Response) => {
+  try {
+    const { idToken, email, name, googleId, role } = req.body;
+
+    console.log('🔵 [Google Auth API] Received verification request');
+    console.log('📧 [Google Auth API] Email:', email);
+    console.log('👤 [Google Auth API] Name:', name);
+    console.log('🆔 [Google Auth API] Google ID:', googleId);
+    console.log('🔐 [Google Auth API] ID Token received:', !!idToken);
+    console.log('🔐 [Google Auth API] ID Token length:', idToken?.length);
+    console.log('🔐 [Google Auth API] ID Token (first 100 chars):', idToken?.substring(0, 100) + '...');
+    console.log('🔐 [Google Auth API] FULL ID TOKEN RECEIVED FROM FRONTEND:', idToken);
+    console.log('👥 [Google Auth API] Requested role:', role || 'default (buyer)');
+
+    if (!idToken || !email) {
+      console.error('❌ [Google Auth API] Missing required fields');
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields: idToken and email',
+      });
+    }
+
+    console.log('🔵 [Google Auth API] Step 1: Verifying token for:', email);
+
+    // Step 1: Verify the Google ID Token
+    const tokenInfo = await verifyGoogleIdToken(idToken);
+
+    console.log('✅ [Google Auth API] Step 1 Complete: Token verified');
+    console.log('📧 [Google Auth API] Token email:', tokenInfo.email);
+    console.log('👤 [Google Auth API] Token name:', tokenInfo.name);
+    console.log('🆔 [Google Auth API] Token sub (Google ID):', tokenInfo.sub || tokenInfo.user_id);
+
+    // Step 2: Verify email matches
+    if (tokenInfo.email !== email) {
+      console.error('❌ [Google Auth API] Email mismatch!');
+      console.error('   Expected:', email);
+      console.error('   Got:', tokenInfo.email);
+      return res.status(401).json({
+        success: false,
+        message: 'Email mismatch - security violation',
+      });
+    }
+
+    console.log('✅ [Google Auth API] Email verified');
+    console.log('✅ [Google Auth API] Token verified successfully');
+
+    // Step 3: Check if user exists in both tables
+    console.log('🔵 [Google Auth API] Step 2: Checking if user exists in database...');
+    let { data: users, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('email', email)
+      .limit(1);
+
+    let user;
+
+    if (users && users.length > 0) {
+      // User exists - login
+      user = users[0];
+      console.log('✅ [Google Auth API] User exists, logging in');
+      console.log('📊 [Google Auth API] User ID:', user.id);
+      console.log('📊 [Google Auth API] User role:', user.role);
+      console.log('📊 [Google Auth API] Current google_id:', user.google_id);
+      console.log('📊 [Google Auth API] Current email_verified:', user.email_verified);
+
+      // Update user with Google ID and email verification if missing
+      if (!user.google_id || !user.email_verified) {
+        console.log('🔄 [Google Auth API] Updating user with Google ID and email verification...');
+        const updateData: any = {};
+
+        if (!user.google_id) {
+          updateData.google_id = tokenInfo.sub || tokenInfo.user_id || googleId;
+        }
+
+        if (!user.email_verified) {
+          updateData.email_verified = tokenInfo.email_verified || true;
+        }
+
+        if (!user.auth_provider) {
+          updateData.auth_provider = 'google';
+        }
+
+        const { data: updatedUser, error: updateError } = await supabase
+          .from('users')
+          .update(updateData)
+          .eq('id', user.id)
+          .select()
+          .single();
+
+        if (updateError) {
+          console.error('❌ [Google Auth API] Error updating user:', updateError);
+        } else {
+          user = updatedUser;
+          console.log('✅ [Google Auth API] User updated successfully');
+          console.log('📊 [Google Auth API] New google_id:', user.google_id);
+          console.log('📊 [Google Auth API] New email_verified:', user.email_verified);
+        }
+      }
+    } else {
+      // User doesn't exist - create new user
+      console.log('🔵 [Google Auth API] Step 3: Creating new user...');
+
+      // Determine role - map to valid crm_role enum values based on signup form
+      let userRole = role || 'user'; // default to 'user'
+
+      // Map signup form roles to database enum values
+      const roleMapping: { [key: string]: string } = {
+        // Affiliate signup forms
+        'independent_agent': 'independent_agent',
+        'independentagent': 'independent_agent',
+        'channel_partner': 'channel_partner',
+        'channelpartner': 'channel_partner',
+
+        // Buyer/Seller forms - map to 'user'
+        'buyer': 'user',
+        'seller': 'user',
+        'owner': 'user',
+        'customer': 'user',
+        'client': 'user',
+
+        // Other common mappings
+        'agent': 'agent',
+        'manager': 'manager',
+        'admin': 'administrator',
+        'administrator': 'administrator',
+      };
+
+      // Convert to lowercase and check mapping
+      const roleLower = userRole.toLowerCase().replace(/[_\s-]/g, '');
+      if (roleMapping[roleLower]) {
+        userRole = roleMapping[roleLower];
+      } else if (roleMapping[userRole.toLowerCase()]) {
+        userRole = roleMapping[userRole.toLowerCase()];
+      }
+
+      // Validate role is in enum
+      const validRoles = ['administrator', 'agent', 'channel_partner', 'hr', 'independent_agent',
+        'manager', 'organization', 'other', 'sub_admin', 'super_admin', 'user'];
+
+      if (!validRoles.includes(userRole)) {
+        console.log('⚠️ [Google Auth API] Invalid role:', userRole, '- defaulting to "user"');
+        userRole = 'user';
+      }
+
+      console.log('📋 [Google Auth API] Table: users');
+      console.log('👥 [Google Auth API] Requested role:', role);
+      console.log('👥 [Google Auth API] Mapped role:', userRole);
+
+      const userData = {
+        email: tokenInfo.email,
+        name: tokenInfo.name || name || 'Google User',
+        google_id: tokenInfo.sub || tokenInfo.user_id || googleId,
+        email_verified: tokenInfo.email_verified || true,
+        auth_provider: 'google',
+        status: 'active',
+        // Set is_approved based on role - false for channel_partner and independent_agent
+        is_approved: (userRole === 'channel_partner' || userRole === 'independent_agent') ? false : true,
+        role: userRole,
+        password_hash: Math.random().toString(36).slice(-15),
+        created_at: new Date().toISOString(),
+      };
+
+      console.log('📝 [Google Auth API] Creating user with data:', {
+        email: userData.email,
+        name: userData.name,
+        google_id: userData.google_id,
+        email_verified: userData.email_verified,
+        role: userData.role,
+        is_approved: userData.is_approved,
+      });
+
+      const { data: newUser, error: createError } = await supabase
+        .from('users')
+        .insert([userData])
+        .select()
+        .single();
+
+      if (createError) {
+        console.error('❌ [Google Auth API] Error creating user:', createError);
+        console.error('❌ [Google Auth API] Error code:', createError.code);
+        console.error('❌ [Google Auth API] Error message:', createError.message);
+        console.error('❌ [Google Auth API] Error details:', JSON.stringify(createError, null, 2));
+
+        // Check for duplicate email
+        if (createError.code === '23505') {
+          console.error('❌ [Google Auth API] Duplicate email error');
+          return res.status(409).json({
+            success: false,
+            message: 'An account with this email already exists. Please login instead.',
+          });
+        }
+
+        return res.status(500).json({
+          success: false,
+          message: `Failed to create user account: ${createError.message}`,
+          error: createError.message,
+        });
+      }
+
+      user = newUser;
+      console.log('✅ [Google Auth API] User created successfully in users table');
+      console.log('📊 [Google Auth API] New User ID:', user.id);
+    }
+
+    // Step 4: Return success
+    console.log('✅ [Google Auth API] Step 4: Returning success response');
+    console.log('🎉 [Google Auth API] AUTHENTICATION COMPLETE');
+    console.log('📊 [Google Auth API] User approval status:', user.is_approved);
+
+    // Check if user needs approval
+    const needsApproval = (user.role === 'channel_partner' || user.role === 'independent_agent') && !user.is_approved;
+
+    return res.status(200).json({
+      success: true,
+      message: needsApproval
+        ? 'Account created successfully. Please wait for admin approval before logging in.'
+        : 'Authentication successful',
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        status: user.status,
+        is_approved: user.is_approved,
+        google_id: user.google_id,
+        permissions: user.permissions || null,
+        features: user.features || null,
+        parent_id: user.parent_id || null,
+        organization_id: user.organization_id || null,
+        organization_token: user.organization_token || null,
+        phone: user.phone || null,
+        created_at: user.created_at,
+        updated_at: user.updated_at,
+      },
+      verified: true,
+      needsApproval: needsApproval,
+    });
+  } catch (error) {
+    console.error('❌ [Google Auth API] AUTHENTICATION FAILED:', error);
+    console.error('❌ [Google Auth API] Error type:', error instanceof Error ? error.constructor.name : typeof error);
+    console.error('❌ [Google Auth API] Error message:', error instanceof Error ? error.message : String(error));
+
+    return res.status(401).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Authentication failed',
+    });
+  }
+});
+
+/**
+ * POST /api/auth/google/logout
+ * Logout user (optional - mainly for cleanup)
+ */
+router.post('/logout', async (req: Request, res: Response) => {
+  try {
+    const { userId } = req.body;
+
+    console.log('[Google Auth API] Logout for user:', userId);
+
+    // Add any cleanup logic here (e.g., invalidate tokens)
+
+    return res.status(200).json({
+      success: true,
+      message: 'Logout successful',
+    });
+  } catch (error) {
+    console.error('[Google Auth API] Logout error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Logout failed',
+    });
+  }
+});
+
+export default router;

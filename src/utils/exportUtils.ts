@@ -137,6 +137,24 @@ export class ExportUtils {
                 } else if (field.key === 'due_date') {
                     const taskMeta = item.task_metadata as Record<string, unknown> | undefined;
                     value = taskMeta?.due_date ? new Date(taskMeta.due_date as string).toLocaleString() : '';
+                } else if (field.key === 'caller_number') {
+                    const callType = item.call_type as string;
+                    const users = item.users as Record<string, string> | undefined;
+                    const leads = item.leads as Record<string, string> | undefined;
+                    if (callType === 'outbound') {
+                        value = users?.phone || item.tata_agent_name || 'Agent';
+                    } else {
+                        value = leads?.phone || item.caller_number || '';
+                    }
+                } else if (field.key === 'called_number') {
+                    const callType = item.call_type as string;
+                    const users = item.users as Record<string, string> | undefined;
+                    const leads = item.leads as Record<string, string> | undefined;
+                    if (callType === 'outbound') {
+                        value = leads?.phone || item.caller_number || '';
+                    } else {
+                        value = users?.phone || item.tata_agent_name || 'Agent';
+                    }
                 }
 
                 row[field.label] = value;

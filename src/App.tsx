@@ -30,14 +30,14 @@ import LeadManagement from './pages/lead-management/LeadManagement'
 import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
 import './App.css'
-import 'react-toastify/dist/ReactToastify.css'
-import { ToastContainer } from 'react-toastify'
+import { Toaster } from 'sonner'
 import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
 import CreateSampleFilePage from './pages/leads/CreateSampleFilePage'
 import MyTeam from './pages/manager/MyTeam'
 import UnitReleaseRequests from './pages/manager/UnitReleaseRequests'
 import ProfileSettings from './pages/profile/ProfileSettings'
+import ManageInventory from './pages/manager/ManageInventory'
 import HrmsProfileSettings from './pages/hrms/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import GoogleAdsDashboard from './pages/google-ads/Dashboard'
@@ -78,6 +78,8 @@ import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
 import CompletedCalls from './pages/calls/CompletedCalls'
+import TataTelePage from './pages/calls/TataTele'
+import CallerDeskPage from './pages/calls/CallerDesk'
 import Activities from './pages/activities/Activities'
 import PrivacyPolicy from './pages/auth/PrivacyPolicy'
 import TermsOfService from './pages/auth/TermsOfService'
@@ -87,6 +89,8 @@ import CreateProject from './pages/projects/CreateProject'
 import EditProject from './pages/projects/EditProject'
 import ProjectDetail from './pages/projects/ProjectDetail'
 import OverdueUnits from './pages/inventory/OverdueUnits'
+import InventoryDashboard from './pages/inventory/InventoryDashboard'
+import InventoryStatusDetails from './pages/inventory/InventoryStatusDetails'
 import HRMSDashboard from './pages/hrms/Dashboard'
 import Employees from './pages/hrms/Employees'
 import EmployeeProfile from './pages/hrms/EmployeeProfile'
@@ -109,6 +113,7 @@ import PayrollIntegration from './pages/hrms/PayrollIntegration'
 import BiometricIntegration from './pages/hrms/BiometricIntegration'
 import MyPerformance from './pages/hrms/performance/MyPerformance'
 import OrganizationAnalytics from './pages/hrms/performance/OrganizationAnalytics'
+import OrganizationAnalyticsCRM from './pages/organizations/Analytics'
 import OrganizationHrList from './pages/organizations/hr/HrList'
 import CreateHr from './pages/organizations/hr/CreateHr'
 import AssignHr from './pages/organizations/hr/AssignHr'
@@ -123,16 +128,27 @@ import LeaveBalance from './pages/hrms/leaves/LeaveBalance'
 import FeedbackList from './pages/feedback/FeedbackList'
 import CreateFeedback from './pages/feedback/CreateFeedback'
 import FeedbackDetail from './pages/feedback/FeedbackDetail'
+import PlanManagement from './pages/subscriptions/PlanManagement'
+import ClientSubscriptions from './pages/subscriptions/ClientSubscriptions'
+import PropertyAnalyticsDetail from './pages/organizations/PropertyAnalyticsDetail'
+import AnalyticsMetricDetail from './pages/organizations/AnalyticsMetricDetail'
+import AppraisalDashboard from './pages/hrms/AppraisalDashboard'
+import EmployeeAppraisalView from './pages/hrms/EmployeeAppraisalView'
+import PerformanceDashboard from './pages/performance/PerformanceDashboard'
+import CommunicationsTest from './pages/tools/CommunicationsTest'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
+
+
+import Departments from './pages/hrms/department/Departments'
 
 export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
-        <SocketProvider>
-          <CallProvider>
-            <AuthProvider>
+        <AuthProvider>
+          <SocketProvider>
+            <CallProvider>
               <PermissionProvider>
                 <FeatureProvider>
                   <FormProvider>
@@ -183,6 +199,11 @@ export default function App() {
                               <Deals />
                             </FeatureGuard>
                           } />
+                          <Route path="/deals/profile/:id" element={
+                            <FeatureGuard feature="deals">
+                              <LeadProfile />
+                            </FeatureGuard>
+                          } />
                           <Route path="/deals/won" element={
                             <FeatureGuard feature="deals">
                               <Deals />
@@ -218,6 +239,20 @@ export default function App() {
                                 <OrganizationAnalytics />
                               </RoleGuard>
                             </FeatureGuard>
+                          } />
+
+                          <Route path="/performance" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                              <FeatureGuard feature="tasks">
+                                <PerformanceDashboard />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+
+                          <Route path="/tools/notification" element={
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'manager']}>
+                              <CommunicationsTest />
+                            </RoleGuard>
                           } />
 
                           <Route path="/organizations" element={<Organizations />} />
@@ -530,6 +565,22 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+
+
+                          <Route path="/organization/calls/tata-tele" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
+                              <FeatureGuard feature="calling">
+                                <TataTelePage />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/calls/caller-desk" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
+                              <FeatureGuard feature="calling">
+                                <CallerDeskPage />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
                           <Route path="/activities" element={
                             <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                               <FeatureGuard feature="tasks">
@@ -579,6 +630,20 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          <Route path="/inventory/dashboard" element={
+                            <RoleGuard allowedRoles={['administrator', 'organization']}>
+                              <FeatureGuard feature="inventory_management">
+                                <InventoryDashboard />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/inventory/details" element={
+                            <RoleGuard allowedRoles={['administrator', 'organization']}>
+                              <FeatureGuard feature="inventory_management">
+                                <InventoryStatusDetails />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
                           <Route path="/projects" element={
                             <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent']}>
                               <FeatureGuard feature="inventory_management">
@@ -604,6 +669,25 @@ export default function App() {
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="inventory_management">
                                 <EditProject />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          {/* Subscription Management */}
+                          <Route path="/subscriptions/plans" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <PlanManagement />
+                            </RoleGuard>
+                          } />
+                          <Route path="/subscriptions/active" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <ClientSubscriptions />
+                            </RoleGuard>
+                          } />
+
+                          <Route path="/manager/manage-inventory" element={
+                            <RoleGuard allowedRoles={['manager']}>
+                              <FeatureGuard feature="inventory_management">
+                                <ManageInventory />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
@@ -717,6 +801,20 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent', 'other']}>
                                 <Tasks />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/appraisal" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <AppraisalDashboard />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/appraisal/:id" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <EmployeeAppraisalView />
                               </RoleGuard>
                             </FeatureGuard>
                           } />
@@ -850,6 +948,14 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
                                 <ManageNotices />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+
+                          <Route path="/hrms/department" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
+                                <Departments/>
                               </RoleGuard>
                             </FeatureGuard>
                           } />
@@ -1381,6 +1487,27 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          <Route path="/organization/analytics" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="analytics">
+                                <OrganizationAnalyticsCRM />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/analytics/property/:id" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="analytics">
+                                <PropertyAnalyticsDetail />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/analytics/metric/:type" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="analytics">
+                                <AnalyticsMetricDetail />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
 
                           {/* Role-based routes - Superadmin */}
                           <Route path="/superadmin/dashboard" element={
@@ -1470,6 +1597,22 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          
+                          <Route path="/superadmin/analytics" element={
+                            <RoleGuard allowedRoles={['administrator']}>
+                              <FeatureGuard feature="analytics">
+                                <OrganizationAnalyticsCRM />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+
+                          <Route path="/superadmin/inventory/dashboard" element={
+                            <RoleGuard allowedRoles={['administrator']}>
+                              <FeatureGuard feature="inventory_management">
+                                <InventoryDashboard />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
 
                           {/* Redirect old routes to role-based routes */}
                           <Route path="/dashboard" element={<RoleBasedRedirect />} />
@@ -1481,8 +1624,7 @@ export default function App() {
                           <Route path="/deals/reopen" element={<RoleBasedRedirect />} />
                           <Route path="/deals/unit-release-requests" element={<RoleBasedRedirect />} />
                           <Route path="/calls" element={<RoleBasedRedirect />} />
-                          <Route path="/calls/completed" element={<RoleBasedRedirect />} />
-                          <Route path="/calls/missed" element={<RoleBasedRedirect />} />
+
                           <Route path="/activities" element={<RoleBasedRedirect />} />
                           <Route path="/activities/closed" element={<RoleBasedRedirect />} />
                           <Route path="/my-organization" element={<RoleBasedRedirect />} />
@@ -1506,21 +1648,10 @@ export default function App() {
                   </FormProvider>
                 </FeatureProvider>
               </PermissionProvider>
-            </AuthProvider>
-            <ToastContainer
-              position="top-right"
-              autoClose={3000}
-              hideProgressBar={false}
-              newestOnTop
-              closeOnClick
-              rtl={false}
-              pauseOnFocusLoss
-              draggable
-              pauseOnHover
-              theme="colored"
-            />
-          </CallProvider>
-        </SocketProvider>
+              <Toaster position="top-right" richColors closeButton expand={false} offset={80} />
+            </CallProvider>
+          </SocketProvider>
+        </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>
   )

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
-import { formatCallTime } from '../../utils/timeFormat';
+import { formatDateTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import Swal from 'sweetalert2';
 
@@ -26,6 +26,7 @@ interface CallDetails {
   description: string | null;
   created_at: string;
   updated_at: string;
+  calling_platform?: 'tata_tele' | 'callerdesk' | null;
   tata_agent_name?: string | null;
   tata_agent_id?: string | null;
   tata_agent_number?: string | null;
@@ -203,7 +204,30 @@ export default function CallDetails() {
         return;
       }
 
-      setCallDetails(callData as CallDetails);
+      let mappedUser = callData.users;
+
+      // Attempt dynamic matching if agent_id isn't mapped but we have an agent name
+      if (!mappedUser && callData.tata_agent_name) {
+        const baseName = callData.tata_agent_name.replace(/-Extension/i, '').trim();
+        if (baseName) {
+          try {
+            const { data: matchedUsers } = await supabase
+              .from('users')
+              .select('id, name, phone')
+              .eq('organization_id', organizationId)
+              .ilike('name', `%${baseName}%`)
+              .limit(1);
+
+            if (matchedUsers && matchedUsers.length > 0) {
+              mappedUser = matchedUsers[0];
+            }
+          } catch (e) {
+            console.error('Could not match agent dynamically by name:', e);
+          }
+        }
+      }
+
+      setCallDetails({ ...callData, users: mappedUser } as CallDetails);
       setDescription(callData.description || '');
     } catch (err) {
       console.error('Error loading call details:', err);
@@ -285,10 +309,21 @@ export default function CallDetails() {
     }
   }, [callId, user, loadCallDetails]);
 
-  const formatDuration = (seconds: number): string => {
-    if (seconds === 0) return '0s';
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
+  const formatDuration = (seconds: number, call?: CallDetails | null): string => {
+    let effectiveSeconds = seconds;
+    
+    // If duration is 0 but we have start and end times, calculate it
+    if (effectiveSeconds === 0 && call?.call_start_time && call?.call_end_time) {
+      const start = new Date(call.call_start_time).getTime();
+      const end = new Date(call.call_end_time).getTime();
+      if (end > start) {
+        effectiveSeconds = Math.floor((end - start) / 1000);
+      }
+    }
+
+    if (effectiveSeconds === 0) return '0s';
+    const minutes = Math.floor(effectiveSeconds / 60);
+    const remainingSeconds = effectiveSeconds % 60;
 
     if (minutes > 0) {
       return `${minutes}m ${remainingSeconds}s`;
@@ -394,6 +429,19 @@ export default function CallDetails() {
     if (isPlaceholder(value)) {
       return 'N/A';
     }
+
+    // If value is a string that looks like an ISO timestamp, format it
+    if (typeof value === 'string' && (
+      /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/.test(value) ||
+      /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/.test(value)
+    )) {
+      try {
+        return formatDateTime(value);
+      } catch {
+        return value;
+      }
+    }
+
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
       return String(value);
     }
@@ -403,10 +451,6 @@ export default function CallDetails() {
     return String(value);
   };
 
-  const formatDateTime = (timestamp: string): string => {
-    const { date, time } = formatCallTime(timestamp);
-    return `${date} ${time}`;
-  };
 
   const getStatusColor = (status: string): string => {
     switch (status.toLowerCase()) {
@@ -494,7 +538,7 @@ export default function CallDetails() {
             <div>
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Details</h1>
               <p className="text-neutral-600 text-lg">
-                Detailed information about call ID: {callDetails.smartflo_call_id}
+                Detailed information about {callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}
               </p>
             </div>
           </div>
@@ -537,7 +581,11 @@ export default function CallDetails() {
                 <i className="fas fa-phone text-primary mr-2"></i>
                 Caller Number
               </label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.caller_number}</p>
+              <p className="text-lg font-mono text-neutral-800">
+                {callDetails.call_type === 'outbound'
+                  ? (callDetails.users?.phone || callDetails.tata_agent_number || callDetails.agent_number || callDetails.webhook_metadata?.answered_agent_number?.replace(/"/g, '') || 'N/A')
+                  : (callDetails.leads?.phone || callDetails.caller_number)}
+              </p>
             </div>
 
             <div>
@@ -545,7 +593,11 @@ export default function CallDetails() {
                 <i className="fas fa-phone-alt text-primary mr-2"></i>
                 Called Number
               </label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.called_number || 'N/A'}</p>
+              <p className="text-lg font-mono text-neutral-800">
+                {callDetails.call_type === 'outbound'
+                  ? (callDetails.leads?.phone || callDetails.caller_number || 'N/A')
+                  : (callDetails.users?.phone || callDetails.tata_agent_number || callDetails.agent_number || callDetails.called_number || 'N/A')}
+              </p>
             </div>
 
             <div>
@@ -554,7 +606,7 @@ export default function CallDetails() {
                 Call Duration
               </label>
               <p className="text-lg text-neutral-800">
-                {formatDuration(callDetails.call_duration)}
+                {formatDuration(callDetails.call_duration, callDetails)}
                 {callDetails.call_duration === 0 && callDetails.call_end_time && (
                   <span className="text-xs text-neutral-500 ml-2">
                     (no duration data from Tata Tele)
@@ -665,9 +717,9 @@ export default function CallDetails() {
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
                 <i className="fas fa-id-badge text-primary mr-2"></i>
-                Smartflo Call ID
+                {callDetails?.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}
               </label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.smartflo_call_id}</p>
+              <p className="text-lg font-mono text-neutral-800">{callDetails?.smartflo_call_id}</p>
             </div>
 
             <div>

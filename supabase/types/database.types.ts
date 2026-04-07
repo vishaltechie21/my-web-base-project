@@ -652,6 +652,152 @@ export type Database = {
           },
         ]
       }
+      chats: {
+        Row: {
+          buyer_id: string | null
+          created_at: string | null
+          id: string
+          property_id: string | null
+          seller_id: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          buyer_id?: string | null
+          created_at?: string | null
+          id?: string
+          property_id?: string | null
+          seller_id?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          buyer_id?: string | null
+          created_at?: string | null
+          id?: string
+          property_id?: string | null
+          seller_id?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chats_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          bank_account_number: string | null
+          bank_ifsc: string | null
+          budget: number | null
+          budget_range: string | null
+          business_documents: string | null
+          city: string | null
+          company_name: string | null
+          created_at: string | null
+          email: string
+          full_name: string
+          gst_number: string | null
+          id: string
+          is_approved: boolean | null
+          pan_number: string | null
+          password_hash: string
+          phone: string
+          preferred_city: string | null
+          profile_image: string | null
+          role: string
+          status: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          bank_account_number?: string | null
+          bank_ifsc?: string | null
+          budget?: number | null
+          budget_range?: string | null
+          business_documents?: string | null
+          city?: string | null
+          company_name?: string | null
+          created_at?: string | null
+          email: string
+          full_name: string
+          gst_number?: string | null
+          id: string
+          is_approved?: boolean | null
+          pan_number?: string | null
+          password_hash: string
+          phone: string
+          preferred_city?: string | null
+          profile_image?: string | null
+          role: string
+          status?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          bank_account_number?: string | null
+          bank_ifsc?: string | null
+          budget?: number | null
+          budget_range?: string | null
+          business_documents?: string | null
+          city?: string | null
+          company_name?: string | null
+          created_at?: string | null
+          email?: string
+          full_name?: string
+          gst_number?: string | null
+          id?: string
+          is_approved?: boolean | null
+          pan_number?: string | null
+          password_hash?: string
+          phone?: string
+          preferred_city?: string | null
+          profile_image?: string | null
+          role?: string
+          status?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
+      departments: {
+        Row: {
+          capacity: number | null
+          created_at: string | null
+          current_strength: number | null
+          department_type: string
+          description: string | null
+          id: string
+          is_active: boolean | null
+          name: string
+          role_category: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          capacity?: number | null
+          created_at?: string | null
+          current_strength?: number | null
+          department_type?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+          role_category?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          capacity?: number | null
+          created_at?: string | null
+          current_strength?: number | null
+          department_type?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+          role_category?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       employee_kpis: {
         Row: {
           achievement_percentage: number | null
@@ -940,11 +1086,14 @@ export type Database = {
           id: string
           is_anonymous: boolean | null
           messages: Json | null
+          metadata: Json | null
           organization_id: string
           priority: Database["public"]["Enums"]["feedback_priority"]
+          rating: number | null
           recipient_id: string | null
           recipient_type: Database["public"]["Enums"]["feedback_recipient_type"]
           sender_id: string
+          sender_type: string | null
           status: Database["public"]["Enums"]["feedback_status"]
           title: string
           type: Database["public"]["Enums"]["feedback_type"]
@@ -957,11 +1106,14 @@ export type Database = {
           id?: string
           is_anonymous?: boolean | null
           messages?: Json | null
+          metadata?: Json | null
           organization_id: string
           priority?: Database["public"]["Enums"]["feedback_priority"]
+          rating?: number | null
           recipient_id?: string | null
           recipient_type: Database["public"]["Enums"]["feedback_recipient_type"]
           sender_id: string
+          sender_type?: string | null
           status?: Database["public"]["Enums"]["feedback_status"]
           title: string
           type: Database["public"]["Enums"]["feedback_type"]
@@ -974,29 +1126,64 @@ export type Database = {
           id?: string
           is_anonymous?: boolean | null
           messages?: Json | null
+          metadata?: Json | null
           organization_id?: string
           priority?: Database["public"]["Enums"]["feedback_priority"]
+          rating?: number | null
           recipient_id?: string | null
           recipient_type?: Database["public"]["Enums"]["feedback_recipient_type"]
           sender_id?: string
+          sender_type?: string | null
           status?: Database["public"]["Enums"]["feedback_status"]
           title?: string
           type?: Database["public"]["Enums"]["feedback_type"]
           updated_at?: string | null
         }
+        Relationships: []
+      }
+      financial_transactions: {
+        Row: {
+          amount: number
+          created_at: string | null
+          description: string | null
+          id: string
+          property_id: string | null
+          related_person_id: string | null
+          status: string
+          transaction_date: string | null
+          type: string
+          user_id: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          property_id?: string | null
+          related_person_id?: string | null
+          status?: string
+          transaction_date?: string | null
+          type: string
+          user_id: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string | null
+          description?: string | null
+          id?: string
+          property_id?: string | null
+          related_person_id?: string | null
+          status?: string
+          transaction_date?: string | null
+          type?: string
+          user_id?: string
+        }
         Relationships: [
           {
-            foreignKeyName: "feedback_recipient_id_fkey"
-            columns: ["recipient_id"]
+            foreignKeyName: "financial_transactions_property_id_fkey"
+            columns: ["property_id"]
             isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "feedback_sender_id_fkey"
-            columns: ["sender_id"]
-            isOneToOne: false
-            referencedRelation: "users"
+            referencedRelation: "properties"
             referencedColumns: ["id"]
           },
         ]
@@ -2115,6 +2302,41 @@ export type Database = {
           },
         ]
       }
+      messages: {
+        Row: {
+          chat_id: string | null
+          content: string
+          created_at: string | null
+          id: string
+          is_read: boolean | null
+          sender_id: string | null
+        }
+        Insert: {
+          chat_id?: string | null
+          content: string
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          sender_id?: string | null
+        }
+        Update: {
+          chat_id?: string | null
+          content?: string
+          created_at?: string | null
+          id?: string
+          is_read?: boolean | null
+          sender_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "chats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meta_forms: {
         Row: {
           assignment_rule: string | null
@@ -2177,6 +2399,7 @@ export type Database = {
         Row: {
           app_id: string
           app_secret: string
+          assignment_rule: string | null
           created_at: string | null
           id: string
           last_refreshed_at: string | null
@@ -2185,10 +2408,14 @@ export type Database = {
           page_token: string
           updated_at: string | null
           user_access_token: string | null
+          whatsapp_access_token: string | null
+          whatsapp_phone_id: string | null
+          whatsapp_waba_id: string | null
         }
         Insert: {
           app_id: string
           app_secret: string
+          assignment_rule?: string | null
           created_at?: string | null
           id?: string
           last_refreshed_at?: string | null
@@ -2197,10 +2424,14 @@ export type Database = {
           page_token: string
           updated_at?: string | null
           user_access_token?: string | null
+          whatsapp_access_token?: string | null
+          whatsapp_phone_id?: string | null
+          whatsapp_waba_id?: string | null
         }
         Update: {
           app_id?: string
           app_secret?: string
+          assignment_rule?: string | null
           created_at?: string | null
           id?: string
           last_refreshed_at?: string | null
@@ -2209,8 +2440,18 @@ export type Database = {
           page_token?: string
           updated_at?: string | null
           user_access_token?: string | null
+          whatsapp_access_token?: string | null
+          whatsapp_phone_id?: string | null
+          whatsapp_waba_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "meta_webhook_config_assignment_rule_fkey"
+            columns: ["assignment_rule"]
+            isOneToOne: false
+            referencedRelation: "assignment_rules"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "meta_webhook_config_organization_id_fkey"
             columns: ["organization_id"]
@@ -2485,6 +2726,48 @@ export type Database = {
           },
         ]
       }
+      payout_settings: {
+        Row: {
+          account_holder: string | null
+          account_number: string | null
+          auto_payout: boolean | null
+          bank_name: string | null
+          created_at: string | null
+          ifsc_code: string | null
+          updated_at: string | null
+          upi_id: string | null
+          user_id: string
+          verification_status: string | null
+          verified_at: string | null
+        }
+        Insert: {
+          account_holder?: string | null
+          account_number?: string | null
+          auto_payout?: boolean | null
+          bank_name?: string | null
+          created_at?: string | null
+          ifsc_code?: string | null
+          updated_at?: string | null
+          upi_id?: string | null
+          user_id: string
+          verification_status?: string | null
+          verified_at?: string | null
+        }
+        Update: {
+          account_holder?: string | null
+          account_number?: string | null
+          auto_payout?: boolean | null
+          bank_name?: string | null
+          created_at?: string | null
+          ifsc_code?: string | null
+          updated_at?: string | null
+          upi_id?: string | null
+          user_id?: string
+          verification_status?: string | null
+          verified_at?: string | null
+        }
+        Relationships: []
+      }
       payroll_config: {
         Row: {
           api_endpoint: string
@@ -2730,6 +3013,7 @@ export type Database = {
           description: string | null
           id: string
           is_hidden: boolean | null
+          logo_url: string | null
           name: string
           number_of_plots: number
           organization_id: string
@@ -2741,6 +3025,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_hidden?: boolean | null
+          logo_url?: string | null
           name: string
           number_of_plots: number
           organization_id: string
@@ -2752,6 +3037,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_hidden?: boolean | null
+          logo_url?: string | null
           name?: string
           number_of_plots?: number
           organization_id?: string
@@ -2766,6 +3052,196 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+
+      properties: {
+        Row: {
+          admin_boost: number | null
+          agreement_duration: string | null
+          amenities: string[] | null
+          bathrooms: number | null
+          bedrooms: number | null
+          contact_number: string | null
+          contact_requests: number | null
+          created_at: string | null
+          description: string | null
+          facing: string | null
+          featured_expiry: string | null
+          featured_priority: number | null
+          floor_number: string | null
+          furnishing_status: string | null
+          id: string
+          images: string[] | null
+          incremental_terms_percent: number | null
+          is_featured: boolean | null
+          is_negotiable: boolean | null
+          land_length: string | null
+          land_width: string | null
+          landmark: string | null
+          latitude: number | null
+          lease_amount: number | null
+          lease_duration_years: number | null
+          lease_payment_period: string | null
+          listing_type: string
+          location: string
+          lock_in_period_months: number | null
+          longitude: number | null
+          maintenance_charges: number | null
+          maintenance_period: string | null
+          maintenance_responsibility: string | null
+          notice_period: string | null
+          parking: string | null
+          pincode: string | null
+          popularity_score: number | null
+          possession_date: string | null
+          possession_status: string | null
+          preferred_tenants: string[] | null
+          price: number
+          property_category: string
+          property_type: string | null
+          sale_notes: string | null
+          saves: number | null
+          security_deposit: number | null
+          size_sqft: number | null
+          sold_date: string | null
+          sold_price: number | null
+          sold_to_name: string | null
+          sold_to_phone: string | null
+          state: string | null
+          status: string | null
+          suitable_for: string | null
+          title: string
+          total_floors: string | null
+          updated_at: string | null
+          user_id: string | null
+          views: number | null
+          zoning_type: string | null
+        }
+        Insert: {
+          admin_boost?: number | null
+          agreement_duration?: string | null
+          amenities?: string[] | null
+          bathrooms?: number | null
+          bedrooms?: number | null
+          contact_number?: string | null
+          contact_requests?: number | null
+          created_at?: string | null
+          description?: string | null
+          facing?: string | null
+          featured_expiry?: string | null
+          featured_priority?: number | null
+          floor_number?: string | null
+          furnishing_status?: string | null
+          id?: string
+          images?: string[] | null
+          incremental_terms_percent?: number | null
+          is_featured?: boolean | null
+          is_negotiable?: boolean | null
+          land_length?: string | null
+          land_width?: string | null
+          landmark?: string | null
+          latitude?: number | null
+          lease_amount?: number | null
+          lease_duration_years?: number | null
+          lease_payment_period?: string | null
+          listing_type: string
+          location: string
+          lock_in_period_months?: number | null
+          longitude?: number | null
+          maintenance_charges?: number | null
+          maintenance_period?: string | null
+          maintenance_responsibility?: string | null
+          notice_period?: string | null
+          parking?: string | null
+          pincode?: string | null
+          popularity_score?: number | null
+          possession_date?: string | null
+          possession_status?: string | null
+          preferred_tenants?: string[] | null
+          price: number
+          property_category: string
+          property_type?: string | null
+          sale_notes?: string | null
+          saves?: number | null
+          security_deposit?: number | null
+          size_sqft?: number | null
+          sold_date?: string | null
+          sold_price?: number | null
+          sold_to_name?: string | null
+          sold_to_phone?: string | null
+          state?: string | null
+          status?: string | null
+          suitable_for?: string | null
+          title: string
+          total_floors?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          views?: number | null
+          zoning_type?: string | null
+        }
+        Update: {
+          admin_boost?: number | null
+          agreement_duration?: string | null
+          amenities?: string[] | null
+          bathrooms?: number | null
+          bedrooms?: number | null
+          contact_number?: string | null
+          contact_requests?: number | null
+          created_at?: string | null
+          description?: string | null
+          facing?: string | null
+          featured_expiry?: string | null
+          featured_priority?: number | null
+          floor_number?: string | null
+          furnishing_status?: string | null
+          id?: string
+          images?: string[] | null
+          incremental_terms_percent?: number | null
+          is_featured?: boolean | null
+          is_negotiable?: boolean | null
+          land_length?: string | null
+          land_width?: string | null
+          landmark?: string | null
+          latitude?: number | null
+          lease_amount?: number | null
+          lease_duration_years?: number | null
+          lease_payment_period?: string | null
+          listing_type?: string
+          location?: string
+          lock_in_period_months?: number | null
+          longitude?: number | null
+          maintenance_charges?: number | null
+          maintenance_period?: string | null
+          maintenance_responsibility?: string | null
+          notice_period?: string | null
+          parking?: string | null
+          pincode?: string | null
+          popularity_score?: number | null
+          possession_date?: string | null
+          possession_status?: string | null
+          preferred_tenants?: string[] | null
+          price?: number
+          property_category?: string
+          property_type?: string | null
+          sale_notes?: string | null
+          saves?: number | null
+          security_deposit?: number | null
+          size_sqft?: number | null
+          sold_date?: string | null
+          sold_price?: number | null
+          sold_to_name?: string | null
+          sold_to_phone?: string | null
+          state?: string | null
+          status?: string | null
+          suitable_for?: string | null
+          title?: string
+          total_floors?: string | null
+          updated_at?: string | null
+          user_id?: string | null
+          views?: number | null
+          zoning_type?: string | null
+        }
+        Relationships: []
       }
       quotation_items: {
         Row: {
@@ -2993,6 +3469,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      subscription_plans: {
+        Row: {
+          created_at: string | null
+          duration_days: number
+          features: Json | null
+          id: string
+          max_active_listings: number
+          plan_name: string
+          price: number | null
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          duration_days: number
+          features?: Json | null
+          id?: string
+          max_active_listings: number
+          plan_name: string
+          price?: number | null
+          status?: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          duration_days?: number
+          features?: Json | null
+          id?: string
+          max_active_listings?: number
+          plan_name?: string
+          price?: number | null
+          status?: string
+          updated_at?: string | null
+        }
+        Relationships: []
       }
       timeline_events: {
         Row: {
@@ -3303,13 +3815,65 @@ export type Database = {
           },
         ]
       }
+      user_subscriptions: {
+        Row: {
+          auto_renew: boolean | null
+          created_at: string | null
+          end_date: string | null
+          id: string
+          payment_reference: string | null
+          payment_status: string | null
+          plan_id: string | null
+          start_date: string | null
+          status: string
+          updated_at: string | null
+          user_id: string
+        }
+        Insert: {
+          auto_renew?: boolean | null
+          created_at?: string | null
+          end_date?: string | null
+          id?: string
+          payment_reference?: string | null
+          payment_status?: string | null
+          plan_id?: string | null
+          start_date?: string | null
+          status?: string
+          updated_at?: string | null
+          user_id: string
+        }
+        Update: {
+          auto_renew?: boolean | null
+          created_at?: string | null
+          end_date?: string | null
+          id?: string
+          payment_reference?: string | null
+          payment_status?: string | null
+          plan_id?: string | null
+          start_date?: string | null
+          status?: string
+          updated_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           aadhaar_number: string | null
           address: string | null
+          agent_type: string | null
           bank_account_number: string | null
           bank_ifsc: string | null
           biometric_id: string | null
+          callerdesk_extension: string | null
           callerdesk_member_id: number | null
           callerdesk_token: string | null
           city: string | null
@@ -3361,6 +3925,7 @@ export type Database = {
           source: string | null
           state: string | null
           status: Database["public"]["Enums"]["crm_user_status"]
+          tata_extension: string | null
           token_active: boolean | null
           updated_at: string
           user_agent: string | null
@@ -3368,9 +3933,11 @@ export type Database = {
         Insert: {
           aadhaar_number?: string | null
           address?: string | null
+          agent_type?: string | null
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
+          callerdesk_extension?: string | null
           callerdesk_member_id?: number | null
           callerdesk_token?: string | null
           city?: string | null
@@ -3424,6 +3991,7 @@ export type Database = {
           source?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
+          tata_extension?: string | null
           token_active?: boolean | null
           updated_at?: string
           user_agent?: string | null
@@ -3431,9 +3999,11 @@ export type Database = {
         Update: {
           aadhaar_number?: string | null
           address?: string | null
+          agent_type?: string | null
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
+          callerdesk_extension?: string | null
           callerdesk_member_id?: number | null
           callerdesk_token?: string | null
           city?: string | null
@@ -3487,6 +4057,7 @@ export type Database = {
           source?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
+          tata_extension?: string | null
           token_active?: boolean | null
           updated_at?: string
           user_agent?: string | null
@@ -3704,7 +4275,41 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      last_messages: {
+        Row: {
+          chat_id: string | null
+          content: string | null
+          created_at: string | null
+          id: string | null
+          is_read: boolean | null
+          sender_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "chats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      unread_message_counts: {
+        Row: {
+          chat_id: string | null
+          sender_id: string | null
+          unread_count: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "chats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       get_user_fcm_tokens: {

@@ -335,6 +335,28 @@ export default function ManageDocuments() {
         }
     }
 
+    const handleDownload = async (documentId: string) => {
+        if (!profile) return
+        try {
+            const documentService = new DocumentService(profile)
+            const dataUrl = await documentService.getDocumentDataUrl(documentId)
+
+            const a = window.document.createElement('a')
+            a.href = dataUrl
+            a.target = '_blank'
+            a.download = ''
+            a.click()
+        } catch (error) {
+            console.error('Error downloading document:', error)
+            await Swal.fire({
+                title: 'Download Failed',
+                text: error instanceof Error ? error.message : 'Failed to download document',
+                icon: 'error',
+                confirmButtonText: 'OK'
+            })
+        }
+    }
+
     const handlePreview = async (document: HRMSDocument) => {
         if (!profile) return
         try {
@@ -342,30 +364,42 @@ export default function ManageDocuments() {
             const dataUrl = await documentService.getDocumentDataUrl(document.id)
 
             // Check if it's an image or PDF
-            const isImage = document.mime_type.startsWith('image/')
-            const isPdf = document.mime_type === 'application/pdf'
+            const isImage = document.mime_type?.startsWith('image/')
+            const isPdf = document.mime_type?.includes('pdf')
 
             if (isImage || isPdf) {
                 // Open in modal for preview
                 await Swal.fire({
                     title: document.title,
                     html: isImage
-                        ? `<img src="${dataUrl}" alt="${document.title}" style="max-width: 100%; max-height: 70vh; object-fit: contain;" />`
-                        : `<iframe src="${dataUrl}" style="width: 100%; height: 70vh; border: none;"></iframe>`,
-                    width: '90%',
+                        ? `<div class="flex justify-center p-2 bg-neutral-100 rounded-lg overflow-hidden">
+                             <img src="${dataUrl}" alt="${document.title}" style="max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: 8px;" />
+                           </div>`
+                        : `<div class="w-full h-[75vh] rounded-lg overflow-hidden border border-neutral-200">
+                             <iframe src="${dataUrl}" style="width: 100%; height: 100%; border: none;"></iframe>
+                           </div>`,
+                    width: isPdf ? '90%' : 'auto',
                     showCloseButton: true,
                     showConfirmButton: false,
                     customClass: {
-                        popup: 'document-preview-modal'
+                        popup: 'document-preview-modal p-0 overflow-hidden'
                     }
                 })
             } else {
-                // For other file types, download instead
-                const a = window.document.createElement('a')
-                a.href = dataUrl
-                a.target = '_blank'
-                a.download = ''
-                a.click()
+                // For other file types, show a message instead of auto-downloading
+                await Swal.fire({
+                    title: 'Preview Not Supported',
+                    text: 'This file type cannot be previewed directly. Would you like to download it instead?',
+                    icon: 'info',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="fas fa-download mr-2"></i>Download',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#3b82f6'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        handleDownload(document.id)
+                    }
+                })
             }
         } catch (error) {
             console.error('Error previewing document:', error)
@@ -442,7 +476,7 @@ export default function ManageDocuments() {
     }
 
     return (
-        <div className="flex min-h-screen overflow-hidden">
+        <div className="flex min-h-full">
             {/* Filter Sidebar */}
             {showFilters && (
                 <div
@@ -467,7 +501,7 @@ export default function ManageDocuments() {
 
 
             {/* Main Content */}
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1">
                 <div className="mx-auto w-full max-w-7xl p-6">
                     {/* Header */}
                     <div className="mb-8">
@@ -727,17 +761,24 @@ export default function ManageDocuments() {
                                                         <div className="flex items-center gap-3">
                                                             <button
                                                                 onClick={() => handlePreview(doc)}
-                                                                className="text-primary hover:text-primary/80 transition-colors"
-                                                                title="Preview document"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all shadow-sm"
+                                                                title="View document"
                                                             >
-                                                                <i className="fas fa-eye"></i>
+                                                                <i className="fas fa-eye text-sm"></i>
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleDownload(doc.id)}
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-success/10 text-success hover:bg-success hover:text-white transition-all shadow-sm"
+                                                                title="Download document"
+                                                            >
+                                                                <i className="fas fa-download text-sm"></i>
                                                             </button>
                                                             <button
                                                                 onClick={() => handleDelete(doc.id)}
-                                                                className="text-error hover:text-error/80 transition-colors"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-error/10 text-error hover:bg-error hover:text-white transition-all shadow-sm"
                                                                 title="Delete document"
                                                             >
-                                                                <i className="fas fa-trash"></i>
+                                                                <i className="fas fa-trash text-sm"></i>
                                                             </button>
                                                         </div>
                                                     </td>

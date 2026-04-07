@@ -36,6 +36,8 @@ interface ZohoStyleFilterPanelProps {
   | 'calls-all'
   | 'calls-missed'
   | 'calls-completed'
+  | 'calls-tata-tele'
+  | 'calls-caller-desk'
   | 'activities'
   | 'activities-closed'
   | 'deals'
@@ -100,6 +102,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const [blockScopeMode, setBlockScopeMode] = useState<'all' | 'specific'>(inventoryScope === 'list' ? 'all' : 'specific')
   const [multiSelectSearchTerms, setMultiSelectSearchTerms] = useState<Record<string, string>>({})
   const sidebarRef = useRef<HTMLDivElement>(null)
+  const hasInitializedFilters = useRef<string | null>(null)
 
   const filterStorageKey = projectId
     ? `filters-${entityType}-${projectId}`
@@ -133,7 +136,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       ? 'deals'
       : entityType === 'activities-closed'
         ? 'activities'
-        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
+        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed' || entityType === 'calls-tata-tele' || entityType === 'calls-caller-desk'
           ? 'calls'
           : entityType
   const isTeamsEntity = normalizedEntityType === 'teams'
@@ -1884,8 +1887,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
-  // Load saved filters on mount and when dependencies change
+  // Load saved filters on mount and when entity changes
   useEffect(() => {
+    // Prevent infinite loop by checking if we've already initialized for this storage key
+    if (hasInitializedFilters.current === filterStorageKey) return
+
     const savedFilters = localStorage.getItem(filterStorageKey)
     if (savedFilters) {
       try {
@@ -1895,12 +1901,19 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           const mergedFilters = mergeSavedFilters(newFilters)
           setFieldFilters(mergedFilters)
 
+          // Mark as initialized BEFORE calling onApplyFilters to prevent loops 
+          // if onApplyFilters triggers a re-render
+          hasInitializedFilters.current = filterStorageKey
+
           // Apply filters to parent component to ensure persistence
           onApplyFilters({ fieldFilters: mergedFilters })
         }
       } catch (error) {
         console.error('Failed to load saved filters:', error)
       }
+    } else {
+      // Even if no saved filters, mark as initialized for this key
+      hasInitializedFilters.current = filterStorageKey
     }
   }, [filterStorageKey, getFieldFilters, mergeSavedFilters, onApplyFilters])
 
