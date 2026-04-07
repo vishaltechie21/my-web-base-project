@@ -92,7 +92,6 @@ export default function CallDetails() {
   const [error, setError] = useState<string | null>(null);
   const [description, setDescription] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
-  const [audioDuration, setAudioDuration] = useState<number | null>(null);
 
   const loadCallDetails = useCallback(async () => {
     try {
@@ -593,12 +592,11 @@ export default function CallDetails() {
                 Call Duration
               </label>
               <p className="text-lg text-neutral-800">
-                {!callDetails.recording_url ? (
-                  <span className="text-neutral-500">N/A</span>
-                ) : audioDuration !== null ? (
-                  formatDuration(Math.floor(audioDuration))
-                ) : (
-                  <span className="text-sm text-neutral-500 italic">Calculating...</span>
+                {formatDuration(callDetails.call_duration, callDetails)}
+                {callDetails.call_duration === 0 && callDetails.call_end_time && (
+                  <span className="text-xs text-neutral-500 ml-2">
+                    (no duration data from Tata Tele)
+                  </span>
                 )}
               </p>
             </div>
@@ -724,7 +722,6 @@ export default function CallDetails() {
                       src={callDetails.recording_url}
                       className="w-full max-w-md"
                       preload="metadata"
-                      onLoadedMetadata={(e) => setAudioDuration(e.currentTarget.duration)}
                     >
                       Your browser does not support the audio element.
                     </audio>
