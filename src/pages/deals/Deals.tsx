@@ -62,6 +62,12 @@ export default function Deals() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
 
+  //Bulk Selection State
+  const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set())
+  const [isSelectionMode, setIsSelectionMode] = useState(false)
+  const [showSelectionDropdown, setShowSelectionDropdown] = useState(false)
+
+
   // Determine view type based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const viewType = useMemo(() => {
     const path = location.pathname
@@ -132,7 +138,123 @@ export default function Deals() {
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
+  const handleSelectAllDeals = () => {
+    // Get unique IDs from the current page content
+    const pageIds = paginatedRows.map(row => row.id)
 
+    // Check if the current page is fully selected
+    const isPageSelected = pageIds.length > 0 && pageIds.every(id => selectedDeals.has(id))
+
+    if (isPageSelected) {
+      // If fully selected, deselect only the items on this page
+      setSelectedDeals(prev => {
+        const newSet = new Set(prev)
+        pageIds.forEach(id => newSet.delete(id))
+        return newSet
+      })
+    } else {
+      // If not fully selected, add all items from this page (preserve existing selections from other pages)
+      setSelectedDeals(prev => {
+        const newSet = new Set(prev)
+        pageIds.forEach(id => newSet.add(id))
+        return newSet
+      })
+    }
+  }
+
+  const handleSelectDeal = (dealId: string) => {
+    const newSelectedDeals = new Set(selectedDeals)
+    if (newSelectedDeals.has(dealId)) {
+      newSelectedDeals.delete(dealId)
+    } else {
+      newSelectedDeals.add(dealId)
+    }
+    setSelectedDeals(newSelectedDeals)
+  }
+
+  const handleBulkDelete = async (): Promise<void> => {
+    if (selectedDeals.size === 0) return
+    if (!(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager')) return
+
+    const result = await Swal.fire({
+      title: 'Delete Selected Deals?',
+      text: `You are about to permanently delete ${selectedDeals.size} deal${selectedDeals.size !== 1 ? 's' : ''}. This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d3322f',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete them!'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        setLoading(true)
+        const dealsToDelete: string[] = Array.from(selectedDeals)
+
+        // 1. Delete call logs for all selected deals
+        const { error: callLogsError } = await supabase
+          .from('call_logs')
+          .delete()
+          .in('lead_id', dealsToDelete)
+
+        if (callLogsError) {
+          console.error('Error deleting call logs:', callLogsError)
+          throw new Error('Failed to delete related call logs')
+        }
+
+        // 2. Delete timeline events for all selected deals
+        const { error: timelineError } = await supabase
+          .from('timeline_events')
+          .delete()
+          .in('lead_id', dealsToDelete)
+
+        if (timelineError) {
+          console.error('Error deleting timeline events:', timelineError)
+          throw new Error('Failed to delete related timeline events')
+        }
+
+        // 3. Delete tasks linked to these deals
+        const { error: tasksError } = await supabase
+          .from('tasks')
+          .delete()
+          .in('lead_id', dealsToDelete)
+
+        if (tasksError) {
+          console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
+        }
+
+        // 4. Finally delete the deals (leads with is_deal = true)
+        const { error: deleteError } = await supabase
+          .from('leads')
+          .delete()
+          .in('id', dealsToDelete)
+
+        if (deleteError) throw deleteError
+
+        // Update local state by removing deleted deals
+        const deletedSet = new Set(dealsToDelete)
+        setRows(prevRows => prevRows.filter(row => !deletedSet.has(row.id)))
+        setSelectedDeals(new Set())
+        setIsSelectionMode(false)
+        setTotalDealsCount(prev => Math.max(0, prev - dealsToDelete.length))
+
+        await Swal.fire(
+          'Deleted!',
+          `${dealsToDelete.length} deal${dealsToDelete.length !== 1 ? 's have' : ' has'} been permanently deleted.`,
+          'success'
+        )
+      } catch (error: unknown) {
+        console.error('Error deleting deals:', error)
+        await Swal.fire(
+          'Error!',
+          'Failed to delete selected deals. Please try again.',
+          'error'
+        )
+      } finally {
+        setLoading(false)
+      }
+    }
+  }
 
   // Reset filters and filter visibility when view type changes
   // Persist filters to sessionStorage
@@ -1140,7 +1262,7 @@ export default function Deals() {
   const paginatedRows = filteredRows.slice(startIndex, endIndex)
 
   const handleRowClick = (dealId: string) => {
-    navigate(`/leads/profile/${dealId}`)
+    navigate(`/deals/profile/${dealId}`, { state: { backTo: `${location.pathname}${location.search}` } })
   }
 
   const handleEmptyStateNavigation = () => {
@@ -1554,8 +1676,53 @@ export default function Deals() {
             </div>
           )}
 
-          <div className="mb-8">
+          {/* Table Container with Loading Overlay */}
 
+          {/* Duplicate Bulk Action Bar (show near table as well) */}
+          {selectedDeals.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+            <div className="mb-6">
+              <div
+                className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl px-6 py-4 bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1] shadow-lg border border-[#3a67b1]"
+              >
+                {/* Left: Selected Info */}
+                <div className="flex items-center gap-3 text-white">
+                  <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
+                    <i className="fas fa-check-square text-white"></i>
+                  </div>
+                  <span className="font-semibold text-sm sm:text-base">
+                    {selectedDeals.size} lead{selectedDeals.size !== 1 ? 's' : ''} selected
+                  </span>
+                </div>
+
+                {/* Right: Actions */}
+                <div className="flex items-center gap-3 flex-wrap justify-end">
+                  {/* Clear Selection */}
+                  <button
+                    onClick={() => {
+                      setSelectedDeals(new Set())
+                      setIsSelectionMode(false)
+                    }}
+                    className="inline-flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
+                  >
+                    <i className="fas fa-undo-alt text-xs"></i>
+                    Clear Selection
+                  </button>
+
+                  {/* Delete Selected */}
+                  {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                    <button
+                      onClick={handleBulkDelete}
+                      className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md">
+                      <i className="fas fa-trash-alt text-sm"></i>
+                      Delete Selected
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="mb-8">
             <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
               {loading ? (
                 <div className="p-12 text-center">
@@ -1616,7 +1783,7 @@ export default function Deals() {
               ) : (
                 <div>
                   {/* Items per page selector */}
-                  <div className="px-6 py-3 bg-neutral-50 flex justify-between items-center">
+                  <div className="px-6 bg-neutral-50 flex justify-between items-center">
                     <span className="text-sm font-medium text-neutral-600">
                       {totalItems === 0 ? (
                         'Showing 0 of 0 items'
@@ -1625,6 +1792,79 @@ export default function Deals() {
                       )}
                     </span>
                     <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
+                      {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                        <div className="relative flex items-center mr-3">
+                          <div className="relative">
+                            <button
+                              onClick={() => {
+                                if (isSelectionMode) {
+                                  setIsSelectionMode(false);
+                                  setSelectedDeals(new Set());
+                                } else {
+                                  setShowSelectionDropdown(!showSelectionDropdown);
+                                }
+                              }}
+                              className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
+                                ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
+                                : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
+                                }`}
+                              title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
+                            >
+                              <i className={`fas ${isSelectionMode ? 'fa-check-double' : 'fa-list-check'} text-sm`}></i>
+                              <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
+
+                              {selectedDeals.size > 0 && (
+                                <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                                  {selectedDeals.size}
+                                </span>
+                              )}
+                              {!isSelectionMode && <i className={`fas fa-chevron-down ml-1 text-[10px] transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`}></i>}
+                            </button>
+
+                            {showSelectionDropdown && !isSelectionMode && (
+                              <>
+                                <div
+                                  className="fixed inset-0 z-20"
+                                  onClick={() => setShowSelectionDropdown(false)}
+                                ></div>
+                                <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                                  <button
+                                    onClick={() => {
+                                      setIsSelectionMode(true);
+                                      handleSelectAllDeals(); // This will select all on current page
+                                      setShowSelectionDropdown(false);
+                                    }}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                  >
+                                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                      <i className="fas fa-check-double text-xs"></i>
+                                    </div>
+                                    <div>
+                                      <div className="font-bold">Select all on page</div>
+                                      <div className="text-[10px] text-neutral-500">Select current page leads</div>
+                                    </div>
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setIsSelectionMode(true);
+                                      setShowSelectionDropdown(false);
+                                    }}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                  >
+                                    <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
+                                      <i className="fas fa-mouse-pointer text-xs"></i>
+                                    </div>
+                                    <div>
+                                      <div className="font-bold">Manual selection</div>
+                                      <div className="text-[10px] text-neutral-500">Select one by one</div>
+                                    </div>
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      )}
                       <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
                         <i className="fas fa-list-ul text-primary"></i>
                         Show:
@@ -1649,11 +1889,25 @@ export default function Deals() {
                       </select>
                     </div>
                   </div>
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto mt-2">
                     <table className="min-w-full divide-y divide-neutral-200">
-                      <thead className="bg-neutral-50">
+                      <thead className="bg-neutral-50 border-t border-neutral-200">
                         {viewType === 'reopen' ? (
                           <tr>
+                            {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                              <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-16">
+                                {/* Checkbox - Show when selection mode is active */}
+                                {isSelectionMode && (
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4 mt-2"
+                                    checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedDeals.has(row.id))}
+                                    onChange={handleSelectAllDeals}
+                                    title="Select/Deselect all on this page"
+                                  />
+                                )}
+                              </th>
+                            )}
                             <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                               <i className="fas fa-user mr-2"></i>
                               Deal Name
@@ -1681,39 +1935,53 @@ export default function Deals() {
                           </tr>
                         ) : (
                           <tr>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                            {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                              <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-16">
+                                {/* Checkbox - Show when selection mode is active */}
+                                {isSelectionMode && (
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4 mt-2"
+                                    checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedDeals.has(row.id))}
+                                    onChange={handleSelectAllDeals}
+                                    title="Select/Deselect all on this page"
+                                  />
+                                )}
+                              </th>
+                            )}
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 whitespace-nowrap uppercase tracking-wider">
                               <i className="fas fa-user mr-2"></i>
                               Deal Name
                             </th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 whitespace-nowrap uppercase tracking-wider">
                               <i className="fas fa-envelope mr-2"></i>
                               Email
                             </th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 whitespace-nowrap uppercase tracking-wider">
                               <i className="fas fa-phone mr-2"></i>
                               Phone
                             </th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 whitespace-nowrap uppercase tracking-wider">
                               <i className="fas fa-bullhorn mr-2"></i>
                               Source
                             </th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 whitespace-nowrap uppercase tracking-wider">
                               <i className="fas fa-sitemap mr-2"></i>
                               Subsource
                             </th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 whitespace-nowrap uppercase tracking-wider">
                               <i className="fas fa-chart-line mr-2"></i>
                               Stage
                             </th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 whitespace-nowrap uppercase tracking-wider">
                               <i className="fas fa-indian-rupee-sign mr-2"></i>
                               Deal Value
                             </th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 whitespace-nowrap uppercase tracking-wider">
                               <i className="fas fa-user-tie mr-2"></i>
                               Assigned To
                             </th>
-                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 whitespace-nowrap uppercase tracking-wider">
                               <i className="fas fa-calendar mr-2"></i>
                               Created
                             </th>
@@ -1734,6 +2002,19 @@ export default function Deals() {
                                 className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
                                 onClick={() => handleRowClick(row.id)}
                               >
+                                {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && isSelectionMode && (
+                                <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
+                                    checked={selectedDeals.has(row.id)}
+                                    onChange={() => handleSelectDeal(row.id)}
+                                  />
+                                </td>
+                                )}
+                                {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && !isSelectionMode && (
+                                  <td className="px-3 py-4 whitespace-nowrap"></td>
+                                )}
                                 <td className="px-6 py-4 align-top">
                                   <div className="flex items-start">
                                     <div className="w-10 h-10 rounded-full flex items-center justify-center mr-3 bg-warning/10">
@@ -1792,6 +2073,19 @@ export default function Deals() {
                               className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
                               onClick={() => handleRowClick(row.id)}
                             >
+                              {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && isSelectionMode && (
+                                <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
+                                    checked={selectedDeals.has(row.id)}
+                                    onChange={() => handleSelectDeal(row.id)}
+                                  />
+                                </td>
+                              )}
+                              {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && !isSelectionMode && (
+                                <td className="px-3 py-4 whitespace-nowrap"></td>
+                              )}
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
                                   <div className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 ${viewType === 'won' ? 'bg-success/10' :
