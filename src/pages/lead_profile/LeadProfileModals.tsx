@@ -424,10 +424,10 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                 </div>
                                 <div>
                                     <h2 className="text-xl font-semibold text-neutral-900">
-                                        {lead.assigned_to ? `Reassign ${lead.is_deal ? 'Deal' : 'Lead'}` : `Assign Agent to ${lead.is_deal ? 'Deal' : 'Lead'}`}
+                                        {lead.assigned_to ? `Reassign ${lead.is_deal ? 'Deal' : 'Lead'}` : `Assign Assignee to ${lead.is_deal ? 'Deal' : 'Lead'}`}
                                     </h2>
                                     <p className="text-sm text-neutral-600 mt-0.5">
-                                        {lead.assigned_to ? 'Select a new agent to reassign' : 'Select an agent to assign'}
+                                        {lead.assigned_to ? 'Select a new assignee to reassign' : 'Select an assignee to assign'}
                                     </p>
                                 </div>
                             </div>
@@ -468,22 +468,22 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                             <div className="mb-6">
                                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                                     <i className="fas fa-user mr-2 text-primary"></i>
-                                    {lead.assigned_to ? 'Select New Agent *' : 'Select Agent *'}
+                                    {lead.assigned_to ? 'Select New Assignee *' : 'Select Assignee *'}
                                 </label>
 
                                 {loadingAssignableUsers ? (
                                     <div className="flex items-center justify-center p-6 border-2 border-dashed border-neutral-300 rounded-lg bg-neutral-50">
                                         <i className="fas fa-spinner fa-spin text-primary mr-3 text-xl"></i>
-                                        <span className="text-neutral-600 font-medium">Loading agents...</span>
+                                        <span className="text-neutral-600 font-medium">Loading assignees...</span>
                                     </div>
                                 ) : assignableUsers.length === 0 ? (
                                     <div className="p-6 border-2 border-dashed border-neutral-300 rounded-lg bg-neutral-50 text-center">
                                         <i className="fas fa-users text-neutral-400 text-3xl mb-3"></i>
-                                        <p className="text-neutral-600 font-medium">No agents available</p>
+                                        <p className="text-neutral-600 font-medium">No assignees available</p>
                                         <p className="text-neutral-500 text-sm mt-1">
                                             {profile?.role === 'manager'
-                                                ? 'No agents are assigned under your management'
-                                                : 'No active agents found in your organization'}
+                                                ? 'No assignees are assigned under your management'
+                                                : 'No active assignees found in your organization'}
                                         </p>
                                     </div>
                                 ) : (
@@ -501,12 +501,16 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                             }
                                         }}
                                     >
-                                        <option value="" disabled>Choose an agent...</option>
+                                        <option value="" disabled>Choose an assignee...</option>
                                         {assignableUsers
-                                            .filter(user => user.id !== lead.assigned_to && user.role === 'agent')
+                                            .filter(user => user.id !== lead.assigned_to && (
+                                                user.role === 'agent' ||
+                                                (user.role === 'independent_agent' && (profile?.role === 'administrator' || profile?.role === 'organization')) ||
+                                                (user.role === 'channel_partner' && (profile?.role === 'administrator' || profile?.role === 'organization'))
+                                            ))
                                             .map((user) => (
                                                 <option key={user.id} value={user.id}>
-                                                    {user.name} {user.email ? `(${user.email})` : ''} - Agent
+                                                    {user.name} {user.email ? `(${user.email})` : ''} - {user.role === 'channel_partner' ? 'Channel Partner' : user.role === 'independent_agent' ? 'Independent Agent' : 'Agent'}
                                                 </option>
                                             ))}
                                     </select>
@@ -516,8 +520,8 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                     <p className="mt-2 mb-4 text-xs text-neutral-600">
                                         <i className="fas fa-info-circle mr-1 text-primary"></i>
                                         {profile?.role === 'organization'
-                                            ? 'You can reassign to any agent in your organization'
-                                            : 'You can reassign to any agent under your management'}
+                                            ? 'You can reassign to any assignee in your organization'
+                                            : 'You can reassign to any assignee under your management'}
                                     </p>
                                 )}
 
@@ -525,7 +529,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                     <div className="mt-4 p-4 bg-success/5 rounded-lg border border-success/20">
                                         <p className="text-sm font-medium text-success-dark mb-2">
                                             <i className="fas fa-check-circle mr-2 text-success"></i>
-                                            New Agent Selected:
+                                            New Assignee Selected:
                                         </p>
                                         <p className="text-base font-semibold text-neutral-900">{selectedNewAgent.name}</p>
                                         {selectedNewAgent.email && (
@@ -564,7 +568,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                     if (!selectedNewAgent) {
                                         void Swal.fire({
                                             title: 'No Selection',
-                                            text: 'Please select an agent to reassign to.',
+                                            text: 'Please select an assignee to reassign to.',
                                             icon: 'warning',
                                             timer: 2000,
                                             showConfirmButton: false

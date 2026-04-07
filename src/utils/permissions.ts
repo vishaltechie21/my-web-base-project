@@ -23,7 +23,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   manage_offboarding: 'Manage employee offboarding process',
   configure_payroll: 'Configure payroll integrations',
   configure_biometric: 'Configure biometric attendance devices',
-  manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses'
+  manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses',
+  manage_departments:'create department management'
 }
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -46,7 +47,8 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'manage_offboarding',
   'configure_payroll',
   'configure_biometric',
-  'manage_hr_tasks'
+  'manage_hr_tasks',
+  'manage_departments'
 ]
 
 // Cache for organization permissions to avoid repeated DB calls
@@ -124,24 +126,58 @@ export async function hasPermission(user: CrmUserProfile | null, permission: Org
 
 // Check if user has specific permission (synchronous version)
 // Note: For managers/agents, this only works if permissions are pre-loaded
-export function hasPermissionSync(user: CrmUserProfile | null, permission: OrganizationPermission, orgPermissions?: OrganizationPermission[]): boolean {
+// export function hasPermissionSync(user: CrmUserProfile | null, permission: OrganizationPermission, orgPermissions?: OrganizationPermission[]): boolean {
+//   if (!user) return false
+
+//   // Administrator is read-only
+//   if (user.role === 'administrator') return false
+
+//   // Organization and HR check their own permissions
+//   if (user.role === 'organization' || user.role === 'hr') {
+//     return user.permissions?.includes(permission) ?? false
+//   }
+
+//   // For managers/agents, use provided org permissions or check cache
+//   if (user.role === 'manager' || user.role === 'agent') {
+//     if (orgPermissions) {
+//       return orgPermissions.includes(permission)
+//     }
+
+//     // Check cache
+//     if (user.organization_id) {
+//       const cached = organizationPermissionsCache.get(user.organization_id)
+//       if (cached) {
+//         return cached.permissions.includes(permission)
+//       }
+//     }
+
+//     return false
+//   }
+
+//   return false
+// }
+
+export function hasPermissionSync(
+  user: CrmUserProfile | null,
+  permission: OrganizationPermission,
+  orgPermissions?: OrganizationPermission[]
+): boolean {
   if (!user) return false
 
-  // Administrator is read-only
-  if (user.role === 'administrator') return false
+  // ✅ Administrator has full access
+  if (user.role === 'administrator') return true
 
-  // Organization and HR check their own permissions
+  // ✅ Organization & HR check their own permissions
   if (user.role === 'organization' || user.role === 'hr') {
     return user.permissions?.includes(permission) ?? false
   }
 
-  // For managers/agents, use provided org permissions or check cache
+  // ✅ Manager / Agent
   if (user.role === 'manager' || user.role === 'agent') {
     if (orgPermissions) {
       return orgPermissions.includes(permission)
     }
 
-    // Check cache
     if (user.organization_id) {
       const cached = organizationPermissionsCache.get(user.organization_id)
       if (cached) {
@@ -214,6 +250,14 @@ export function formatRoleLabel(role: CrmUserProfile['role'] | null): string {
       return 'Manager'
     case 'agent':
       return 'Agent'
+    case 'channel_partner':
+      return 'Channel Partner'
+    case 'independent_agent':
+      return 'Independent Agent'
+    case 'hr':
+      return 'HR'
+    case 'other':
+      return 'Other'
     default:
       return 'Unknown'
   }

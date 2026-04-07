@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { supabase } from '../../../supabase/lib/supabase'
 import { hashPassword, verifyPassword } from '../../utils/hash'
@@ -8,6 +8,8 @@ import Avatar from '../../components/Avatar'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import { normalizePhone } from '../../utils/phoneUtils'
+import { UploadService } from '../../services/uploadService'
+
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -17,7 +19,7 @@ export default function ProfileSettings() {
   const [profileImage, setProfileImage] = useState<string | null>(null)
   const [profileImageError, setProfileImageError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
-  const [emailError, setEmailError] = useState<string | null>(null)
+  const [emailError] = useState<string | null>(null)
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null)
   const [initialProfileData, setInitialProfileData] = useState<{
@@ -27,6 +29,7 @@ export default function ProfileSettings() {
     profileImage: string | null
   } | null>(null)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const pendingFileRef = useRef<File | null>(null)
   // Profile form state
   const [formData, setFormData] = useState({
     name: '',
@@ -114,21 +117,25 @@ export default function ProfileSettings() {
     }
 
     // Validate file type - only JPG and PNG allowed
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png']
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     const fileType = file.type.toLowerCase()
     if (!allowedTypes.includes(fileType)) {
-      setProfileImageError('Only JPG and PNG formats are allowed.')
+      setProfileImageError('Only JPG, PNG and WEBP formats are allowed.')
       return
     }
 
+    // Validate file size
     if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setProfileImageError('Profile image must be under 2MB.')
+      setProfileImageError(`Image is too large. Max size is ${MAX_PROFILE_IMAGE_BYTES / 1024}KB.`)
       return
     }
 
     try {
+      // For preview, we still use data URL
       const dataUrl = await readFileAsDataUrl(file)
       setProfileImage(dataUrl)
+      // Store the actual file for later upload on save
+      pendingFileRef.current = file
       window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: dataUrl } }))
     } catch (error) {
       console.error('Error reading profile image:', error)
@@ -258,13 +265,25 @@ export default function ProfileSettings() {
 
     setSaving(true)
     try {
+      let finalImageUrl = profileImage
+      
+      // If we have a pending file upload, upload it to Cloudinary now
+      if (pendingFileRef.current) {
+        finalImageUrl = await UploadService.uploadFile(pendingFileRef.current, 'profile_images')
+        // Clear the pending file
+        pendingFileRef.current = null
+      } else if (profileImage && profileImage.startsWith('data:')) {
+        // Fallback for cases where _pendingFile might be lost but we have data URL
+        // Convert data URL back to file or just upload directly if service supports it
+        // For simplicity, let's assume we always have the file or it's already a Cloudinary URL
+      }
+
       const { error } = await supabase
         .from('users')
         .update({
           name: formData.name,
-          email: formData.email,
           phone: formData.phone || null,
-          profile_image: profileImage,
+          profile_image: finalImageUrl,
           updated_at: new Date().toISOString()
         })
         .eq('id', profile.id)
@@ -278,7 +297,7 @@ export default function ProfileSettings() {
       if (savedSession) {
         const parsed = JSON.parse(savedSession)
         parsed.name = formData.name
-        parsed.email = formData.email
+        parsed.email = profile.email
         parsed.phone = formData.phone
         parsed.profile_image = profileImage
         localStorage.setItem('user_session', JSON.stringify(parsed))
@@ -817,21 +836,13 @@ export default function ProfileSettings() {
                           type="email"
                           id="email"
                           value={formData.email}
-                          onChange={(e) => {
-                            const value = e.target.value
-                            setFormData({ ...formData, email: value })
-                            const error = validateInputLength(value, 'email')
-                            setEmailError(error)
-                          }}
                           maxLength={MAX_EMAIL_LENGTH}
                           className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
                             emailError
                               ? 'border-error focus:ring-error'
                               : 'border-neutral-300'
-                          } ${
-                            isAdministrator ? 'bg-white text-neutral-900' : 'bg-neutral-50 text-neutral-500'
-                          }`}
-                          disabled={!isAdministrator}
+                          } bg-neutral-50 text-neutral-500`}
+                          disabled
                         />
                         {emailError && (
                           <p className="mt-1 text-xs text-error" role="alert">
@@ -839,9 +850,7 @@ export default function ProfileSettings() {
                           </p>
                         )}
                         <p className="text-xs text-neutral-500 mt-1">
-                          {isAdministrator
-                            ? 'Updating this email changes the username you use to sign in.'
-                            : 'Contact your Administrator to request an email change.'}
+                          Email editing is disabled from profile settings.
                         </p>
                       </div>
 

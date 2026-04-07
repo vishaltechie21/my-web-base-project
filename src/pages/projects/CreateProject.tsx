@@ -20,7 +20,8 @@ export default function CreateProject() {
     name: '',
     description: '',
     address: '',
-    number_of_plots: 0
+    number_of_plots: 0,
+    logo_url: null
   })
   const [errors, setErrors] = useState<Partial<Record<keyof CreateProjectData, string>>>({})
   const [blocks, setBlocks] = useState<CreateBlockData[]>([])
@@ -37,6 +38,8 @@ export default function CreateProject() {
   const [submitting, setSubmitting] = useState(false)
   const [formSubmitted, setFormSubmitted] = useState(false)
   const [hasFormChanges, setHasFormChanges] = useState(false)
+  const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
   const pendingNavigationRef = useRef<{ to: string; options?: unknown } | null>(null)
 
   // State for agent assignments
@@ -44,6 +47,7 @@ export default function CreateProject() {
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
   const [loadingAgents, setLoadingAgents] = useState(false)
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()) // Agents that were saved with THIS project and are permanently locked
+  const [agentSearch, setAgentSearch] = useState('')
 
   const totalBlockPlots = blocks.reduce((sum, block) => sum + block.number_of_plots, 0)
   const remainingPlots = Math.max(formData.number_of_plots - totalBlockPlots, 0)
@@ -321,10 +325,32 @@ export default function CreateProject() {
     // For safety, if it's NOT one of the fields we just handled with specific logic, currently only 'number_of_plots' remains which is handled in JSX.
     // So we are safe. 
 
-    // Reset formSubmitted flag when user makes changes
     if (formSubmitted) {
       setFormSubmitted(false)
     }
+  }
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) { // 2MB limit
+        void Swal.fire('Error', 'Logo size must be less than 2MB', 'error')
+        return
+      }
+      setLogoFile(file)
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setLogoPreview(reader.result as string)
+      }
+      reader.readAsDataURL(file)
+      if (!hasFormChanges) setHasFormChanges(true)
+    }
+  }
+
+  const handleRemoveLogo = () => {
+    setLogoFile(null)
+    setLogoPreview(null)
+    if (!hasFormChanges) setHasFormChanges(true)
   }
 
   const validateForm = (): boolean => {
@@ -424,6 +450,11 @@ export default function CreateProject() {
         },
         profile
       )
+
+      // Upload logo if there's a file
+      if (logoFile && profile) {
+        await ProjectService.uploadProjectLogo(project.id, logoFile, profile)
+      }
 
       // Save agent assignments
       if (assignedAgentIds.length > 0) {
@@ -789,6 +820,51 @@ export default function CreateProject() {
 
             <div className="px-8 py-6">
               <div className="space-y-6">
+                {/* Logo Upload Section */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-3">
+                    Project Logo
+                  </label>
+                  <div className="flex items-center gap-6">
+                    <div className="relative group">
+                      <div className={`w-24 h-24 rounded-2xl border-2 border-dashed flex items-center justify-center overflow-hidden transition-all duration-200 ${logoPreview ? 'border-primary/50 bg-primary/5' : 'border-neutral-300 bg-neutral-50 hover:border-primary/50'}`}>
+                        {logoPreview ? (
+                          <img src={logoPreview} alt="Project Logo" className="w-full h-full object-contain" />
+                        ) : (
+                          <i className="fas fa-image text-3xl text-neutral-400 group-hover:text-primary/50"></i>
+                        )}
+                      </div>
+                      {logoPreview && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveLogo}
+                          className="absolute -top-2 -right-2 w-7 h-7 bg-error text-white rounded-full flex items-center justify-center shadow-lg hover:bg-error-dark transition-colors cursor-pointer"
+                          title="Remove Logo"
+                        >
+                          <i className="fas fa-times text-xs"></i>
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <label 
+                        className="inline-flex items-center px-4 py-2 bg-white border border-neutral-300 rounded-lg text-sm font-semibold text-neutral-700 hover:bg-neutral-50 hover:border-primary transition-all cursor-pointer shadow-sm"
+                      >
+                        <i className="fas fa-upload mr-2 text-primary"></i>
+                        {logoPreview ? 'Change Logo' : 'Upload Logo'}
+                        <input
+                          type="file"
+                          className="hidden"
+                          accept="image/*"
+                          onChange={handleLogoChange}
+                        />
+                      </label>
+                      <p className="text-xs text-neutral-500">
+                        PNG, JPG up to 2MB. Recommendation: 200x200px
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Project Name */}
                 <div>
                   <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-1">
@@ -1268,14 +1344,76 @@ export default function CreateProject() {
                     <span className="ml-3 text-sm text-neutral-600">Loading agents...</span>
                   </div>
                 ) : (
-                  <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-64 overflow-y-auto">
-                    {availableAgents.length === 0 ? (
-                      <p className="text-center text-neutral-500 py-4 text-sm">
-                        No agents available in your organization
-                      </p>
-                    ) : (
-                      <div className="space-y-3">
-                        {availableAgents.map((agent) => (
+                  <>
+                    {/* Selected Agents Area */}
+                    {assignedAgentIds.length > 0 && (
+                      <div className="mb-4 flex flex-wrap gap-2">
+                        {availableAgents
+                          .filter(agent => assignedAgentIds.includes(agent.id))
+                          .map(agent => (
+                            <div 
+                              key={`chip-${agent.id}`}
+                              className="inline-flex items-center bg-primary/10 text-primary border border-primary/20 rounded-full px-3 py-1 text-sm font-medium"
+                            >
+                              <i className="fas fa-user-check mr-2 text-xs"></i>
+                              {agent.name}
+                              {!lockedAgentIds.has(agent.id) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
+                                    setHasFormChanges(true)
+                                  }}
+                                  className="ml-2 hover:text-primary-dark cursor-pointer transition-colors"
+                                  title="Remove selection"
+                                >
+                                  <i className="fas fa-times text-xs"></i>
+                                </button>
+                              ) : (
+                                <i className="fas fa-lock ml-2 text-[10px] opacity-60" title="Permanently locked"></i>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                    )}
+
+                    {/* Agent Search */}
+                    <div className="relative mb-3">
+                      <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
+                      <input
+                        type="text"
+                        value={agentSearch}
+                        onChange={(e) => setAgentSearch(e.target.value)}
+                        placeholder="Search agents by name or email..."
+                        className="w-full pl-8 pr-4 py-2 text-sm rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                      />
+                      {agentSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setAgentSearch('')}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                        >
+                          <i className="fas fa-times text-xs"></i>
+                        </button>
+                      )}
+                    </div>
+                    <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-64 overflow-y-auto">
+                      {availableAgents.filter(agent =>
+                        agent.name.toLowerCase().includes(agentSearch.toLowerCase()) ||
+                        agent.email.toLowerCase().includes(agentSearch.toLowerCase())
+                      ).length === 0 ? (
+                        <p className="text-center text-neutral-500 py-4 text-sm">
+                          {agentSearch ? `No agents found for "${agentSearch}"` : 'No agents available in your organization'}
+                        </p>
+                      ) : (
+                        <div className="space-y-3">
+                          {availableAgents
+                            .filter(agent =>
+                              agent.name.toLowerCase().includes(agentSearch.toLowerCase()) ||
+                              agent.email.toLowerCase().includes(agentSearch.toLowerCase())
+                            )
+                            .map((agent) => (
+
                           <label
                             key={agent.id}
                             className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors"
@@ -1320,10 +1458,12 @@ export default function CreateProject() {
                               <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
                             </div>
                           </label>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                          ))
+                          }
+                        </div>
+                      )}
+                    </div>
+                  </>
                 )}
 
                 {assignedAgentIds.length > 0 && (

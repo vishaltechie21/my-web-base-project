@@ -34,11 +34,14 @@ interface CreateAgentRequest {
   name: string;
   email: string;
   password?: string;
-  phone: string;
+  phone?: string;
   managerId: string;
   organizationId: string;
   profileImage?: string;
   callerdesk_member_id?: string;
+  callerdesk_extension?: string;
+  can_call?: boolean;
+  agent_type?: 'human' | 'ai';
 }
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
@@ -48,8 +51,20 @@ const getApproxImageSizeFromDataUrl = (dataUrl: string | null | undefined): numb
     return null;
   }
 
+  // If it's a URL (starts with http), it's already uploaded, so size is negligible for DB
+  if (dataUrl.startsWith('http')) {
+    return 0;
+  }
+
   const commaIndex = dataUrl.indexOf(',');
-  const base64Part = commaIndex === -1 ? dataUrl : dataUrl.slice(commaIndex + 1);
+  if (commaIndex === -1) {
+    // If no comma and not a URL, it might be a raw base64 string or something else
+    // But usually base64 for images has a prefix.
+    // We'll return the length for safety or 0 if we assume it's a URL.
+    return dataUrl.length > 500 ? dataUrl.length : 0; 
+  }
+
+  const base64Part = dataUrl.slice(commaIndex + 1);
   const normalized = base64Part.replace(/[\r\n]/g, '').replace(/=+$/, '');
 
   if (!normalized) {
@@ -119,17 +134,31 @@ export class UserController {
         return;
       }
 
-      // Check if email already exists
+      // Check if email already exists in users or clients
       const { data: existingUser } = await supabase
         .from('users')
-        .select('id, email')
+        .select('id')
         .eq('email', email)
-        .single();
+        .maybeSingle();
 
       if (existingUser) {
         res.status(409).json({
           success: false,
-          error: 'Email already exists'
+          error: 'Email already exists in users'
+        });
+        return;
+      }
+
+      const { data: existingClient } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingClient) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in clients'
         });
         return;
       }
@@ -360,17 +389,31 @@ export class UserController {
         return;
       }
 
-      // Check if email already exists
+      // Check if email already exists in users or clients
       const { data: existingUser } = await supabase
         .from('users')
-        .select('id, email')
+        .select('id')
         .eq('email', email)
-        .single();
+        .maybeSingle();
 
       if (existingUser) {
         res.status(409).json({
           success: false,
-          error: 'Email already exists'
+          error: 'Email already exists in users'
+        });
+        return;
+      }
+
+      const { data: existingClient } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingClient) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in clients'
         });
         return;
       }
@@ -402,7 +445,20 @@ export class UserController {
       if (existingAgents && existingAgents.length > 0) {
         res.status(409).json({
           success: false,
-          error: 'One or more agent email addresses already exist'
+          error: 'One or more agent email addresses already exist in users'
+        });
+        return;
+      }
+
+      const { data: existingClientAgents } = await supabase
+        .from('clients')
+        .select('email')
+        .in('email', agentEmails);
+
+      if (existingClientAgents && existingClientAgents.length > 0) {
+        res.status(409).json({
+          success: false,
+          error: 'One or more agent email addresses already exist in clients'
         });
         return;
       }
@@ -588,21 +644,39 @@ export class UserController {
         managerId,
         organizationId,
         profileImage,
-        callerdesk_member_id
+        callerdesk_member_id,
+        callerdesk_extension,
+        can_call,
+        agent_type
       }: CreateAgentRequest = req.body;
 
+      const normalizedName = String(name || '').trim();
+      const normalizedEmail = String(email || '').trim().toLowerCase();
+      const normalizedManagerId = String(managerId || '').trim();
+      const normalizedOrganizationId = String(organizationId || '').trim();
+      const normalizedPhone = phone ? String(phone).trim() : undefined;
+      const normalizedAgentType = agent_type === 'ai' ? 'ai' : 'human';
+
       // Validate required fields
-      if (!name || !email || !phone || !managerId || !organizationId) {
+      if (!normalizedName || !normalizedEmail || !normalizedManagerId || !normalizedOrganizationId) {
         res.status(400).json({
           success: false,
-          error: 'Name, email, phone, managerId, and organizationId are required'
+          error: 'Name, email, managerId, and organizationId are required'
+        });
+        return;
+      }
+
+      if (normalizedAgentType === 'human' && !normalizedPhone) {
+        res.status(400).json({
+          success: false,
+          error: 'Phone is required for human agents'
         });
         return;
       }
 
       // Validate email format
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
+      if (!emailRegex.test(normalizedEmail)) {
         res.status(400).json({
           success: false,
           error: 'Invalid email format'
@@ -629,9 +703,9 @@ export class UserController {
       const { data: manager, error: managerError } = await supabase
         .from('users')
         .select('id, name, role, organization_id')
-        .eq('id', managerId)
-        .eq('role', 'manager')
-        .single();
+        .eq('id', normalizedManagerId)
+        .eq('organization_id', normalizedOrganizationId)
+        .maybeSingle();
 
       if (managerError || !manager) {
         res.status(404).json({
@@ -641,8 +715,17 @@ export class UserController {
         return;
       }
 
+      const normalizedManagerRole = String(manager.role || '').trim().toLowerCase();
+      if (!['manager', 'channel_partner'].includes(normalizedManagerRole)) {
+        res.status(400).json({
+          success: false,
+          error: 'Selected parent user is not a manager'
+        });
+        return;
+      }
+
       // Verify organization matches
-      if (manager.organization_id !== organizationId) {
+      if (manager.organization_id !== normalizedOrganizationId) {
         res.status(400).json({
           success: false,
           error: 'Manager does not belong to the specified organization'
@@ -650,10 +733,11 @@ export class UserController {
         return;
       }
 
-      // Verify creator has permission (manager, organization, or administrator)
+      // Verify creator has permission (manager, organization, administrator, or channel partner)
       if (creatorRole !== 'administrator' &&
         creatorRole !== 'organization' &&
-        creatorRole !== 'manager') {
+        creatorRole !== 'manager' &&
+        creatorRole !== 'channel_partner') {
         res.status(403).json({
           success: false,
           error: 'Unauthorized to create agents'
@@ -661,7 +745,7 @@ export class UserController {
         return;
       }
 
-      if (creatorRole === 'manager' && creatorId !== managerId) {
+      if ((creatorRole === 'manager' || creatorRole === 'channel_partner') && creatorId !== normalizedManagerId) {
         res.status(403).json({
           success: false,
           error: 'Managers can only create agents under themselves'
@@ -669,7 +753,7 @@ export class UserController {
         return;
       }
 
-      if (creatorRole === 'organization' && creatorId !== organizationId) {
+      if (creatorRole === 'organization' && creatorId !== normalizedOrganizationId) {
         res.status(403).json({
           success: false,
           error: 'Unauthorized to create agents for this organization'
@@ -677,28 +761,42 @@ export class UserController {
         return;
       }
 
-      // Check if email already exists
+      // Check if email already exists in users or clients
       const { data: existingUser } = await supabase
         .from('users')
         .select('id, email')
-        .eq('email', email)
-        .single();
+        .eq('email', normalizedEmail)
+        .maybeSingle();
 
       if (existingUser) {
         res.status(409).json({
           success: false,
-          error: 'Email already exists'
+          error: 'Email already exists in users'
+        });
+        return;
+      }
+
+      const { data: existingClient } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingClient) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in clients'
         });
         return;
       }
 
       // Check if phone number already exists
-      if (phone) {
+      if (normalizedPhone) {
         const { data: existingPhoneUser } = await supabase
           .from('users')
           .select('id, phone, name')
-          .eq('phone', phone)
-          .single();
+          .eq('phone', normalizedPhone)
+          .maybeSingle();
 
         if (existingPhoneUser) {
           res.status(409).json({
@@ -719,17 +817,20 @@ export class UserController {
       const { data: insertedAgent, error: insertError } = await supabase
         .from('users')
         .insert({
-          name,
-          email,
-          phone,
+          name: normalizedName,
+          email: normalizedEmail,
+          phone: normalizedPhone,
           password_hash: passwordHash,
           role: 'agent',
-          parent_id: managerId,
-          reporting_manager_id: managerId,
-          organization_id: organizationId,
+          agent_type: normalizedAgentType,
+          parent_id: normalizedManagerId,
+          reporting_manager_id: normalizedManagerId,
+          organization_id: normalizedOrganizationId,
           status: 'active',
           profile_image: profileImage || null,
           callerdesk_member_id: callerdesk_member_id || null,
+          callerdesk_extension: callerdesk_extension || null,
+          is_available_for_calls: can_call === true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -764,6 +865,98 @@ export class UserController {
         success: false,
         error: error instanceof Error ? error.message : 'Internal server error'
       });
+    }
+  }
+
+  static async listAgents(req: Request, res: Response): Promise<void> {
+    try {
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
+
+      if (!creatorId || creatorRole !== 'channel_partner') {
+        res.status(403).json({
+          success: false,
+          error: 'Unauthorized to view agents'
+        });
+        return;
+      }
+
+      const { data: agents, error } = await supabase
+        .from('users')
+        .select('id, name, email, phone, status, profile_image, created_at')
+        .eq('parent_id', creatorId)
+        .eq('role', 'agent')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        res.status(500).json({
+          success: false,
+          error: error.message || 'Failed to fetch agents'
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        agents: agents || []
+      });
+    } catch (error) {
+      console.error('Error in listAgents:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error'
+      });
+    }
+  }
+
+  /**
+   * Check if email is available (not in users or clients)
+   */
+  static async checkEmailAvailability(req: Request, res: Response): Promise<void> {
+    try {
+      const { email } = req.query;
+
+      if (!email || typeof email !== 'string') {
+        res.status(400).json({ success: false, error: 'Email is required' });
+        return;
+      }
+
+      // Check users
+      const { data: userData } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+
+      if (userData) {
+        res.status(200).json({ 
+          success: true, 
+          available: false, 
+          reason: 'Email already exists in users' 
+        });
+        return;
+      }
+
+      // Check clients
+      const { data: clientData } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+
+      if (clientData) {
+        res.status(200).json({ 
+          success: true, 
+          available: false, 
+          reason: 'Email already exists in clients' 
+        });
+        return;
+      }
+
+      res.status(200).json({ success: true, available: true });
+    } catch (error) {
+      console.error('Error checking email availability:', error);
+      res.status(500).json({ success: false, error: 'Internal server error' });
     }
   }
 }

@@ -15,6 +15,8 @@ import Loader from './Loader'
 import { API_BASE_URL } from '../api'
 import { UI_TERMINOLOGY } from '../constants/terminology'
 import OtpVerificationModal from './OtpVerificationModal'
+import { notifyDealWon } from '../utils/notifications'
+
 
 const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
@@ -1128,6 +1130,24 @@ export default function DealClosedWonModal({
         window.dispatchEvent(new CustomEvent('timelineEventCreated', {
           detail: { leadId: leadId, eventId }
         }))
+
+        // Send notifications to stakeholders
+        const { data: leadData } = await supabase
+          .from('leads')
+          .select('organization_id, assigned_to, full_name')
+          .eq('id', leadId)
+          .single()
+
+        if (leadData) {
+          await notifyDealWon({
+            leadId: leadId,
+            leadName: leadData.full_name || 'Unknown Lead',
+            organizationId: leadData.organization_id || '',
+            agentId: leadData.assigned_to || userId,
+            value: Number(amount)
+          })
+        }
+
 
         // Add note with deal amount details
         if (eventId) {

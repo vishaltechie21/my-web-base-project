@@ -12,13 +12,14 @@ type StatusSummary = {
 
 type InventoryStatisticsProps = {
   statusSummary: StatusSummary
-
+  onCardClick?: (status: keyof StatusSummary) => void
+  activeStatus?: keyof StatusSummary | null
 }
 
 /**
  * InventoryStatistics Component - Statistics cards showing unit counts by status
  */
-export default function InventoryStatistics({ statusSummary }: InventoryStatisticsProps) {
+export default function InventoryStatistics({ statusSummary, onCardClick, activeStatus }: InventoryStatisticsProps) {
   const totalUnits = (statusSummary.empty || 0) +
     (statusSummary.available || 0) +
     (statusSummary.hold || 0) +
@@ -26,6 +27,25 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
     (statusSummary.sold || 0) +
     (statusSummary.registry || 0) +
     (statusSummary.resell || 0)
+
+  const isCardDisabled = (status: keyof StatusSummary) => Boolean(activeStatus && activeStatus !== status)
+
+  const getCardClasses = (status: keyof StatusSummary) => {
+    if (!onCardClick) {
+      return 'bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default'
+    }
+
+    const isActive = activeStatus === status
+    const isDisabled = isCardDisabled(status)
+    const base = 'bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 transition-all duration-200'
+    if (isActive) {
+      return `${base} border-2 border-primary bg-primary-50 cursor-pointer`
+    }
+    if (isDisabled) {
+      return `${base} opacity-50 blur-[1px] cursor-not-allowed`
+    }
+    return `${base} cursor-pointer hover:shadow-xl hover:border-primary`
+  }
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-4 mb-6">
@@ -40,7 +60,10 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
           </div>
         </div>
       </div>
-      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+      <div
+        className={getCardClasses('empty')}
+        onClick={isCardDisabled('empty') ? undefined : () => onCardClick?.('empty')}
+      >
         <div className="flex items-center justify-between">
           <div className="flex items-center">
             <div className="w-12 h-12 bg-neutral-300/10 rounded-xl flex items-center justify-center mr-4">
@@ -54,7 +77,10 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
 
         </div>
       </div>
-      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+      <div
+        className={getCardClasses('available')}
+        onClick={isCardDisabled('available') ? undefined : () => onCardClick?.('available')}
+      >
         <div className="flex items-center">
           <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
             <i className="fas fa-circle-check text-xl text-success"></i>
@@ -65,7 +91,10 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
           </div>
         </div>
       </div>
-      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+      <div
+        className={getCardClasses('hold')}
+        onClick={isCardDisabled('hold') ? undefined : () => onCardClick?.('hold')}
+      >
         <div className="flex items-center">
           <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
             <i className="fas fa-clock text-xl text-warning"></i>
@@ -76,7 +105,10 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
           </div>
         </div>
       </div>
-      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+      <div
+        className={getCardClasses('strong_hold')}
+        onClick={isCardDisabled('strong_hold') ? undefined : () => onCardClick?.('strong_hold')}
+      >
         <div className="flex items-center">
           <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4" style={{ backgroundColor: 'color-mix(in srgb, var(--color-chart-purple) 10%, transparent)' }}>
             <i className="fas fa-lock text-xl" style={{ color: 'var(--color-chart-purple)' }}></i>
@@ -87,7 +119,10 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
           </div>
         </div>
       </div>
-      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+      <div
+        className={getCardClasses('sold')}
+        onClick={isCardDisabled('sold') ? undefined : () => onCardClick?.('sold')}
+      >
         <div className="flex items-center">
           <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
             <i className="fas fa-check-circle text-xl text-error"></i>
@@ -98,7 +133,10 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
           </div>
         </div>
       </div>
-      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+      <div
+        className={getCardClasses('registry')}
+        onClick={isCardDisabled('registry') ? undefined : () => onCardClick?.('registry')}
+      >
         <div className="flex items-center">
           <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
             <i className="fas fa-file-contract text-xl text-info"></i>
@@ -109,7 +147,10 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
           </div>
         </div>
       </div>
-      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default uppercase">
+      <div
+        className={`${getCardClasses('resell')} uppercase`}
+        onClick={isCardDisabled('resell') ? undefined : () => onCardClick?.('resell')}
+      >
         <div className="flex items-center">
           <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4 bg-gradient-resell shadow-sm">
             <i className="fas fa-sync-alt text-xl text-white"></i>

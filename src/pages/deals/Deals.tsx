@@ -4,6 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
@@ -13,6 +14,10 @@ import { formatDate } from '../../utils/dateFormat'
 import DealSourceStats from '../../components/DealSourceStats'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
+import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
+import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+import TaskWidget from '../../components/TaskWidget'
+
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -119,7 +124,10 @@ export default function Deals() {
   })
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
+
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -838,6 +846,11 @@ export default function Deals() {
       return f.value
     }).length
     : 0
+  const hasActiveFilters =
+    Boolean(searchTerm && searchTerm.trim()) ||
+    stageFilter !== 'all' ||
+    dealSourceFilter !== 'all' ||
+    activeZohoFiltersCount > 0
 
   // Get detailed active filter information for display
   interface FilterDetail {
@@ -978,6 +991,13 @@ export default function Deals() {
         operator: filter.operator,
         rawValue
       })
+
+      // Sync to Zoho filter storage so sidebar also stays updated
+      if (next) {
+        localStorage.setItem(`filters-${entityTypeForFilters}`, JSON.stringify({ fieldFilters: next.fieldFilters }))
+      } else {
+        localStorage.removeItem(`filters-${entityTypeForFilters}`)
+      }
       if (filter.zohoFilterId === 'lead_source') {
         const values = next?.fieldFilters.find(ff => ff.id === 'lead_source' && ff.type === 'multiselect')
         if (values && Array.isArray(values.value)) {
@@ -1067,54 +1087,39 @@ export default function Deals() {
     }
   }
 
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  })
+
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+    setExportFormat(format)
+    setShowExportModal(true)
+  }
+
+  const handlePerformExport = async (selectedFields: string[]) => {
     try {
-      const data = filteredRows.map(row => {
-        if (viewType === 'reopen') {
-          return {
-            'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
-            'Requested Stage': row.reopenRequest?.requestedStage || '',
-            'Requested By': row.reopenRequest?.requestedBy || '',
-            'Requester Role': row.reopenRequest?.requestedByRole || '',
-            'Reason': row.reopenRequest?.reason || '',
-            'Requested On': row.reopenRequest?.requestedAt ? formatDate(row.reopenRequest.requestedAt) : '',
-            'Current Stage': row.deal_stage || '',
-            'Assigned To': row.assigned_user?.name || ''
-          }
-        }
-
-        return {
-          'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
-          'Email': row.email || '',
-          'Phone': row.phone || '',
-          'Source': row.lead_source || (row.ad_platform === 'website' ? 'Website' : ''),
-          'Subsource': row.subsource || '',
-          'Deal Stage': row.deal_stage || '',
-          'Deal Value': row.deal_value || '',
-          'Company': row.company || '',
-          'Status': row.status || '',
-          'Created': formatDate(row.created_at)
-        }
-      })
-
-      if (format === 'csv') {
-        const csvContent = [
-          Object.keys(data[0] || {}).join(','),
-          ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
-        ].join('\n')
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `deals-${new Date().toISOString().split('T')[0]}.csv`
-        link.click()
-      } else if (format === 'json') {
-        const jsonContent = JSON.stringify(data, null, 2)
-        const blob = new Blob([jsonContent], { type: 'application/json' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `deals-${new Date().toISOString().split('T')[0]}.json`
-        link.click()
+      if (filteredRows.length === 0) {
+        await Swal.fire({
+          title: 'No Results',
+          text: 'There are no deals matching the current filters to export.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        return
       }
+
+      const filename = `deals_${new Date().toISOString().split('T')[0]}`
+      await ExportUtils.exportData(filteredRows, DEAL_EXPORT_FIELDS, selectedFields, exportFormat, filename)
+
+      await Swal.fire({
+        title: 'Export Successful',
+        text: 'Your document has been exported successfully.',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({
@@ -1125,6 +1130,7 @@ export default function Deals() {
       })
     }
   }
+
 
   // Pagination calculations
   const totalItems = filteredRows.length
@@ -1211,27 +1217,25 @@ export default function Deals() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar */}
-      {showZohoFilters && (
-        <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
-        >
-          <ZohoStyleFilterPanel
-            ref={zohoFilterPanelRef}
-            entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
-            userRole={profile?.role || 'agent'}
-            userId={profile?.id || ''}
-            organizationId={profile?.organization_id || undefined}
-            onApplyFilters={handleApplyZohoFilters}
-            onClearFilters={handleClearZohoFilters}
-            activeFilterCount={activeZohoFiltersCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
-            onClose={() => setShowZohoFilters(false)}
-          />
-        </div>
-      )}
+      {/* Filter Sidebar - Slider behavior */}
+      <div
+        className={`flex-shrink-0 overflow-hidden shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
+        onMouseEnter={() => setIsFilterHovered(true)}
+        onMouseLeave={() => setIsFilterHovered(false)}
+      >
+        <ZohoStyleFilterPanel
+          ref={zohoFilterPanelRef}
+          entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
+          userRole={profile?.role || 'agent'}
+          userId={profile?.id || ''}
+          organizationId={profile?.organization_id || undefined}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          isCollapsed={isFilterCollapsed && !isFilterHovered}
+          onClose={() => setShowZohoFilters(false)}
+        />
+      </div>
 
       {/* Main Content */}
       <div className="flex-1 min-w-0 overflow-y-auto">
@@ -1282,35 +1286,27 @@ export default function Deals() {
                 <div className="relative group">
                   <button
                     data-filter-toggle="true"
-                    disabled={activeZohoFiltersCount > 0}
                     onClick={(e) => {
                       e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                       setShowZohoFilters(!showZohoFilters);
                     }}
-                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
-                      ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
-                      : showZohoFilters
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                         ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
                       } relative`}
                   >
-                    <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
                     <span data-filter-toggle="true">
                       {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
                     {activeZohoFiltersCount > 0 && (
                       <span
                         data-filter-toggle="true"
-                        className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                        className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
                         {activeZohoFiltersCount}
                       </span>
                     )}
                   </button>
-                  {activeZohoFiltersCount > 0 && (
-                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
-                      Remove the filter
-                    </div>
-                  )}
                 </div>
               </div>
             </div>
@@ -1473,7 +1469,7 @@ export default function Deals() {
                         Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
                       <span className="text-primary font-medium text-sm">
-                        Showing {filteredRows.length} of {rows.length} {viewType === 'reopen' ? 'requests' : 'deals'}
+                        Showing {filteredRows.length} of {rows.length} {viewType === 'reopen' ? 'requests' : 'deals'} (30 Days)
                       </span>
                     </div>
                   </div>
@@ -1532,6 +1528,19 @@ export default function Deals() {
                   >
                     <i className="fas fa-download mr-1"></i>
                     Export Results
+                  </button>
+                  <button
+                    data-filter-toggle="true"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onMouseUp={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowZohoFilters(true);
+                    }}
+                    className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                  >
+                    <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">Edit Filters</span>
                   </button>
                   <button
                     onClick={handleClearAllFilters}
@@ -1902,6 +1911,15 @@ export default function Deals() {
         </div>
       </div>
       {/* End Main Content */}
+      {/* Field Selection Modal */}
+      <FieldSelectionModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        onExport={handlePerformExport}
+        availableFields={DEAL_EXPORT_FIELDS}
+        title="Export Deals"
+      />
+      <TaskWidget user={profile ?? null} />
     </div>
   )
 }

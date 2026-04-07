@@ -25,6 +25,7 @@ export interface ZohoFilterData {
 export interface ZohoStyleFilterPanelHandle {
   syncDealStageFilter: (stage: string) => void
   syncLeadSourceFilter: (source: string) => void
+  syncInventoryStatusFilter: (status: string) => void
   clearFilters: () => void
 }
 
@@ -35,6 +36,8 @@ interface ZohoStyleFilterPanelProps {
   | 'calls-all'
   | 'calls-missed'
   | 'calls-completed'
+  | 'calls-tata-tele'
+  | 'calls-caller-desk'
   | 'activities'
   | 'activities-closed'
   | 'deals'
@@ -64,6 +67,7 @@ interface ZohoStyleFilterPanelProps {
   onClose?: () => void
   inventoryScope?: 'grid' | 'list'
   onInventoryScopeChange?: (scope: 'grid' | 'list') => void
+  hiddenFilterIds?: string[]
 }
 
 const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFilterPanelProps>(({
@@ -79,6 +83,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   onClose,
   inventoryScope = 'grid',
   onInventoryScopeChange,
+  hiddenFilterIds,
 }, ref) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -97,6 +102,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const [blockScopeMode, setBlockScopeMode] = useState<'all' | 'specific'>(inventoryScope === 'list' ? 'all' : 'specific')
   const [multiSelectSearchTerms, setMultiSelectSearchTerms] = useState<Record<string, string>>({})
   const sidebarRef = useRef<HTMLDivElement>(null)
+  const hasInitializedFilters = useRef<string | null>(null)
 
   const filterStorageKey = projectId
     ? `filters-${entityType}-${projectId}`
@@ -130,10 +136,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       ? 'deals'
       : entityType === 'activities-closed'
         ? 'activities'
-        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
+        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed' || entityType === 'calls-tata-tele' || entityType === 'calls-caller-desk'
           ? 'calls'
           : entityType
   const isTeamsEntity = normalizedEntityType === 'teams'
+  const hiddenFilterIdSet = hiddenFilterIds && hiddenFilterIds.length > 0 ? new Set(hiddenFilterIds) : null
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = useCallback((newFilters: FieldFilter[]): FieldFilter[] => {
     const savedFilters = localStorage.getItem(filterStorageKey)
@@ -1719,7 +1726,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Available', 'Hold', 'Strong Hold', UI_TERMINOLOGY.SOLD, 'Registry', 'Resell'],
+          options: ['Empty', 'Available', 'Hold', 'Strong Hold', UI_TERMINOLOGY.SOLD, 'Registry', 'Resell'],
           active: false
         },
         {
@@ -1880,8 +1887,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
-  // Load saved filters on mount and when dependencies change
+  // Load saved filters on mount and when entity changes
   useEffect(() => {
+    // Prevent infinite loop by checking if we've already initialized for this storage key
+    if (hasInitializedFilters.current === filterStorageKey) return
+
     const savedFilters = localStorage.getItem(filterStorageKey)
     if (savedFilters) {
       try {
@@ -1891,12 +1901,19 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           const mergedFilters = mergeSavedFilters(newFilters)
           setFieldFilters(mergedFilters)
 
+          // Mark as initialized BEFORE calling onApplyFilters to prevent loops 
+          // if onApplyFilters triggers a re-render
+          hasInitializedFilters.current = filterStorageKey
+
           // Apply filters to parent component to ensure persistence
           onApplyFilters({ fieldFilters: mergedFilters })
         }
       } catch (error) {
         console.error('Failed to load saved filters:', error)
       }
+    } else {
+      // Even if no saved filters, mark as initialized for this key
+      hasInitializedFilters.current = filterStorageKey
     }
   }, [filterStorageKey, getFieldFilters, mergeSavedFilters, onApplyFilters])
 
@@ -1986,9 +2003,12 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }, [agents, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Filter search results
-  const filteredFieldFilters = fieldFilters.filter(filter =>
-    filter.label.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+  const filteredFieldFilters = fieldFilters.filter(filter => {
+    if (hiddenFilterIdSet?.has(filter.id)) {
+      return false
+    }
+    return filter.label.toLowerCase().includes(searchTerm.toLowerCase())
+  })
 
   // Update field filter
   const updateFieldFilter = (filterId: string, updates: Partial<FieldFilter>) => {
@@ -2079,6 +2099,9 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   // Apply filters
   const handleApplyFilters = () => {
     const activeFieldFilters = fieldFilters.filter(f => {
+      if (hiddenFilterIdSet?.has(f.id)) {
+        return false
+      }
       if (f.type === 'multiselect') {
         return f.active && Array.isArray(f.value) && f.value.length > 0
       }
@@ -2317,6 +2340,21 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         })
       )
     },
+    syncInventoryStatusFilter: (status: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'plot_status') {
+            const value = status === 'all' ? [] : [status]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    },
     clearFilters: resetLocalState
   }))
 
@@ -2376,6 +2414,9 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   // Count active filters
   const activeFiltersCount = fieldFilters.filter(f => {
+    if (hiddenFilterIdSet?.has(f.id)) {
+      return false
+    }
     if (f.type === 'multiselect') {
       return f.active && Array.isArray(f.value) && f.value.length > 0
     }

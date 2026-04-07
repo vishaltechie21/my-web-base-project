@@ -7,7 +7,6 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        # Pass Vite envs at build time (loaded from .env.production)
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
         VITE_APP_URL: ${VITE_APP_URL}
@@ -30,15 +29,10 @@ services:
     image: maxpine-crm:latest
     container_name: maxpine-crm-web
     ports:
-      - "80:80"
-      - "443:443"
+      - "8080:80"
     restart: unless-stopped
     depends_on:
       - webhook
-    volumes:
-      # Mount SSL certificates directory
-      - /root/ssl-certs/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      - /root/ssl-certs/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
     networks:
       - maxpine-network
 
@@ -49,19 +43,14 @@ services:
       target: builder
     image: maxpine-crm-backend:latest
     container_name: maxpine-crm-backend
-    # Backend runs internally on port 3001, exposed only to web container via Docker network
     expose:
       - "3001"
     restart: unless-stopped
-    # Load all environment variables from .env.production file
     env_file:
       - .env.production
     environment:
-      # Docker-specific overrides (not in .env.production)
       NODE_ENV: production
       PORT: 3001
-      # Map VITE_ prefixed env vars to backend expected names (if not already set)
-      # Backend checks both VITE_ and non-VITE_ versions, so mapping ensures compatibility
       CORS_ORIGIN: ${CORS_ORIGIN:-${VITE_APP_URL}}
       SMTP_HOST: ${SMTP_HOST:-${VITE_SMTP_HOST}}
       SMTP_PORT: ${SMTP_PORT:-${VITE_SMTP_PORT}}
@@ -78,8 +67,6 @@ services:
     networks:
       - maxpine-network
     command: ["node", "custom-backend/dist/server.js"]
-
 networks:
   maxpine-network:
     driver: bridge
-

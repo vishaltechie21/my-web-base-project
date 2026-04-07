@@ -1,4 +1,4 @@
-export type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based';
+export type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'location_based';
 
 // Assignment rule interface
 export interface AssignmentRule {
@@ -66,7 +66,7 @@ export interface Agent {
   id: string;
   name: string;
   email: string;
-  role: 'agent';
+  role: 'agent' | 'independent_agent' | 'channel_partner';
   status: string;
   parent_id?: string | null; // Manager ID
 }

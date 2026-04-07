@@ -747,6 +747,40 @@ export class MetaFormsController {
       });
     }
   }
+
+  /**
+   * Sync leads for all forms of an organization (Full Sync)
+   */
+  static async syncAllOrganizationLeads(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+
+      if (!organizationId) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing organizationId parameter'
+        });
+        return;
+      }
+
+      console.log('🔄 Triggered manual full sync for all Meta forms for org:', organizationId);
+
+      const result = await MetaFormsService.syncAllOrganizationLeads(organizationId);
+
+      res.json({
+        success: true,
+        ...result,
+        message: `Successfully processed ${result.formsProcessed} forms. Found ${result.totalNewLeads} new leads.`
+      });
+
+    } catch (error) {
+      console.error('❌ Error in syncAllOrganizationLeads:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
 }
 
 export default MetaFormsController;

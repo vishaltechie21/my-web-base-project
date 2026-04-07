@@ -2,6 +2,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { HRMSDocument, DocumentType } from '../types/hrms'
 import EmployeeTimelineService from './employeeTimelineService'
+import { UploadService } from './uploadService'
 
 export class DocumentService {
   constructor(private user: CrmUserProfile) { }
@@ -43,8 +44,8 @@ export class DocumentService {
     try {
       // ... (permissions and size keys same)
 
-      // Convert file to base64
-      const fileData = await this.fileToBase64(file)
+      // Upload file to Cloudinary
+      const cloudinaryUrl = await UploadService.uploadFile(file, 'documents')
 
       // Create document record with base64 data
       const { data: document, error: dbError } = await supabase
@@ -53,11 +54,11 @@ export class DocumentService {
           user_id: userId,
           document_type: documentType,
           title: metadata?.title || file.name,
-          file_path: null, // Not using storage anymore
+          file_path: cloudinaryUrl,
           file_name: file.name,
           file_size: file.size,
           mime_type: file.type,
-          file_data: fileData,
+          file_data: null, // No longer using base64
           uploaded_by: this.user.id,
           is_confidential: metadata?.is_confidential || false,
           expiry_date: metadata?.expiry_date || null,
@@ -296,7 +297,12 @@ export class DocumentService {
         throw new Error('You do not have permission to access this document')
       }
 
-      // If document has base64 data, return data URL
+      // If document is stored in Cloudinary (URL in file_path)
+      if (document.file_path && document.file_path.startsWith('http')) {
+        return document.file_path
+      }
+
+      // If document has legacy base64 data, return data URL
       if (document.file_data) {
         return `data:${document.mime_type};base64,${document.file_data}`
       }

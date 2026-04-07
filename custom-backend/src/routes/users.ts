@@ -11,5 +11,7 @@ router.use(extractUserFromHeaders);
 router.post('/organizations', UserController.createOrganization);
 router.post('/managers', UserController.createManager);
 router.post('/agents', UserController.createAgent);
+router.get('/agents', UserController.listAgents);
+router.get('/check-email', UserController.checkEmailAvailability);
 
 export default router;

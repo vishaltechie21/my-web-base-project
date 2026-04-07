@@ -2,6 +2,8 @@ import express from 'express';
 import { sendFCMNotification } from '../config/firebase.js';
 import { emailService } from '../services/emailService.js';
 import { supabase } from '../config/database.js';
+import { NotificationSocketService } from '../services/notificationSocketService.js';
+
 
 const router = express.Router();
 
@@ -181,6 +183,20 @@ router.post('/process', async (req, res) => {
         sent_at: new Date().toISOString()
       })
       .eq('id', notification.id);
+
+    // Emit real-time notification via Socket.IO
+    if (notification.user_id) {
+      console.log(`🔌 [Socket] Emitting real-time notification to user ${notification.user_id}`);
+      NotificationSocketService.emitNotification(notification.user_id, {
+        id: notification.id,
+        title: notification.title,
+        body: notification.body,
+        type: notification.type,
+        metadata: notification.metadata,
+        created_at: notification.created_at || new Date().toISOString()
+      });
+    }
+
 
     res.json({
       success: true,

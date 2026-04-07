@@ -7,6 +7,7 @@ export interface MetaWebhookConfig {
   app_secret: string;
   page_id: string;
   page_token: string;
+  assignment_rule?: string | null; // Default assignment rule for this config
   platform?: 'facebook' | 'instagram'; // Platform for this config
   created_at: string;
   updated_at: string;
@@ -21,7 +22,9 @@ export class MetaConfigService {
       .from('meta_webhook_config')
       .select('*')
       .eq('organization_id', organizationId)
-      .single();
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
     if (error && error.code !== 'PGRST116') { // PGRST116 means no rows found
       console.error('Error fetching Meta webhook config:', error);

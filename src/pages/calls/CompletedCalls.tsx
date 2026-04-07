@@ -5,18 +5,22 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
-import { formatDate } from '../../utils/dateFormat';
+
+
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
+import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
 
 interface CallLog {
   id: string;
@@ -38,6 +42,10 @@ interface CallLog {
   created_at: string;
   users?: {
     name: string;
+    phone?: string;
+  } | null;
+  leads?: {
+    phone: string;
   } | null;
 }
 
@@ -53,6 +61,7 @@ interface CallFilters {
 }
 
 
+
 export default function CompletedCalls() {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -60,6 +69,8 @@ export default function CompletedCalls() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
 
@@ -146,7 +157,11 @@ export default function CompletedCalls() {
     }
   }, [zohoFilters]);
   const [isFilterCollapsed] = useState(false);
-  const [isFilterHovered, setIsFilterHovered] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
+
+
 
   // Audio Playback State
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
@@ -228,7 +243,12 @@ export default function CompletedCalls() {
 
   const loadCompletedCalls = useCallback(async () => {
     try {
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter/tab changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
       setError(null);
 
       // Build base query with filters - filter for completed/answered status
@@ -236,7 +256,7 @@ export default function CompletedCalls() {
 
       let query = supabase
         .from('call_logs')
-        .select('*', { count: 'exact' })
+        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
         .eq('organization_id', organizationId)
         .in('call_status', ['completed', 'answered']);
 
@@ -351,6 +371,8 @@ export default function CompletedCalls() {
       setError('Failed to load completed calls');
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
 
@@ -466,52 +488,58 @@ export default function CompletedCalls() {
   };
 
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
-    try {
-      const data = callLogs.map(call => ({
-        'Call ID': call.smartflo_call_id || '',
-        'Call Type': call.call_type || '',
-        'Caller Number': call.caller_number || '',
-        'Called Number': call.called_number || '',
-        'Call Status': call.call_status || '',
-        'Duration': formatDuration(call.call_duration),
-        'Start Time': call.call_start_time ? new Date(call.call_start_time).toLocaleString() : '',
-        'End Time': call.call_end_time ? new Date(call.call_end_time).toLocaleString() : '',
-        'Outcome': call.call_outcome || '',
-        'Agent': call.tata_agent_name || '',
-        'Created': formatDate(call.created_at)
-      }));
+    setExportFormat(format)
+    setShowExportModal(true)
+  }
 
-      if (format === 'csv') {
-        const csvContent = [
-          Object.keys(data[0] || {}).join(','),
-          ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
-        ].join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `completed-calls-${new Date().toISOString().split('T')[0]}.csv`;
-        link.click();
-      } else if (format === 'json') {
-        const jsonContent = JSON.stringify(data, null, 2);
-        const blob = new Blob([jsonContent], { type: 'application/json' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `completed-calls-${new Date().toISOString().split('T')[0]}.json`;
-        link.click();
+  const handlePerformExport = async (selectedFields: string[]) => {
+    try {
+      if (callLogs.length === 0) {
+        await Swal.fire({
+          title: 'No Results',
+          text: 'There are no calls matching the current filters to export.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        return
       }
+
+      const filename = `completed_calls_${new Date().toISOString().split('T')[0]}`
+      await ExportUtils.exportData(callLogs, CALL_EXPORT_FIELDS, selectedFields, exportFormat, filename)
+
+      await Swal.fire({
+        title: 'Export Successful',
+        text: 'Your document has been exported successfully.',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
     } catch (error) {
-      console.error('Export failed:', error);
+      console.error('Export failed:', error)
       await Swal.fire({
         title: 'Export Failed',
         text: 'Failed to export filtered results. Please try again.',
         icon: 'error',
         confirmButtonText: 'OK'
-      });
+      })
     }
-  };
+  }
+
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+  const hasActiveFilters =
+    Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
+    filters.callType !== 'all' ||
+    Boolean(filters.agentId) ||
+    Boolean(filters.leadId) ||
+    activeZohoFiltersCount > 0;
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  });
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'
@@ -667,12 +695,23 @@ export default function CompletedCalls() {
     }
     if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return;
 
-    setZohoFilters(prev => removeSingleZohoFilterValue(prev, {
-      zohoFilterId: filter.zohoFilterId!,
-      zohoFilterType: filter.zohoFilterType!,
-      operator: filter.operator,
-      rawValue
-    }));
+    setZohoFilters(prev => {
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filter.zohoFilterId!,
+        zohoFilterType: filter.zohoFilterType!,
+        operator: filter.operator,
+        rawValue
+      });
+
+      // Sync to Zoho filter storage so sidebar also stays updated
+      if (next) {
+        localStorage.setItem(`filters-${entityTypeForFilters}`, JSON.stringify({ fieldFilters: next.fieldFilters }));
+      } else {
+        localStorage.removeItem(`filters-${entityTypeForFilters}`);
+      }
+
+      return next;
+    });
     setCurrentPage(1);
   };
 
@@ -706,25 +745,24 @@ export default function CompletedCalls() {
   return (
     <div className="flex w-full h-full min-h-0 overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
-      {showZohoFilters && (
-        <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
-        >
-          <ZohoStyleFilterPanel
-            entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
-            userRole={user?.role || 'agent'}
-            userId={user?.id || ''}
-            organizationId={user?.organization_id || user?.id}
-            onApplyFilters={handleApplyZohoFilters}
-            onClearFilters={handleClearZohoFilters}
-            activeFilterCount={activeZohoFiltersCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
-            onClose={() => setShowZohoFilters(false)}
-          />
-        </div>
-      )}
+      {/* Filter Sidebar - Slider behavior */}
+      <div
+        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
+        onMouseEnter={() => setIsFilterHovered(true)}
+        onMouseLeave={() => setIsFilterHovered(false)}
+      >
+        <ZohoStyleFilterPanel
+          entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
+          userRole={user?.role || 'agent'}
+          userId={user?.id || ''}
+          organizationId={user?.organization_id || user?.id}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          isCollapsed={isFilterCollapsed && !isFilterHovered}
+          onClose={() => setShowZohoFilters(false)}
+        />
+      </div>
       <div className="flex-1 overflow-y-auto bg-neutral-50 px-8 py-8 transition-all duration-300">
         <div className="mx-auto w-full max-w-7xl space-y-6">
           {error && (
@@ -763,35 +801,27 @@ export default function CompletedCalls() {
               <div className="relative group">
                 <button
                   data-filter-toggle="true"
-                  disabled={activeZohoFiltersCount > 0}
                   onClick={(e) => {
                     e.stopPropagation();
                     setShowZohoFilters(!showZohoFilters);
                   }}
-                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
-                    ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
-                    : showZohoFilters
+                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
                       ? 'bg-primary text-white border-2 border-primary shadow-md'
-                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50 shadow-sm hover:shadow'
                     } relative`}
                 >
-                  <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
+                  <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
                   <span data-filter-toggle="true">
                     {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                   </span>
                   {activeZohoFiltersCount > 0 && (
                     <span
                       data-filter-toggle="true"
-                      className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                      className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
                       {activeZohoFiltersCount}
                     </span>
                   )}
                 </button>
-                {activeZohoFiltersCount > 0 && (
-                  <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
-                    Remove the filter
-                  </div>
-                )}
               </div>
             </div>
           </div>
@@ -810,7 +840,7 @@ export default function CompletedCalls() {
                         Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
                       <span className="text-primary font-medium text-sm">
-                        Showing {totalCallsCount} completed calls
+                        Showing {totalCallsCount} completed calls (30 Days)
                       </span>
                     </div>
                   </div>
@@ -871,6 +901,19 @@ export default function CompletedCalls() {
                     Export Results
                   </button>
                   <button
+                    data-filter-toggle="true"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onMouseUp={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowZohoFilters(true);
+                    }}
+                    className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                  >
+                    <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">Edit Filters</span>
+                  </button>
+                  <button
                     onClick={handleClearAllFilters}
                     className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
                   >
@@ -899,7 +942,7 @@ export default function CompletedCalls() {
                     {platformStats.all}
                   </span>
                 </button>
-                <button
+                {/* <button
                   onClick={() => setActivePlatformTab('tata_tele')}
                   className={`${activePlatformTab === 'tata_tele'
                     ? 'border-primary text-primary'
@@ -911,7 +954,7 @@ export default function CompletedCalls() {
                   <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
                     {platformStats.tata_tele}
                   </span>
-                </button>
+                </button> */}
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'
@@ -938,7 +981,8 @@ export default function CompletedCalls() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time)
+                    {/* {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time) */}
+                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Completed Calls (All Time)
                   </p>
                   <p className="text-2xl font-bold text-neutral-900">
                     {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
@@ -950,12 +994,20 @@ export default function CompletedCalls() {
 
           <div className="grid grid-cols-1 gap-8">
             {/* Calls List */}
-            <div>
+            <div className="relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading calls...
+                  </div>
+                </div>
+              )}
               <div className="bg-background-secondary rounded-lg shadow-lg border">
                 <div className="px-6 py-4 border-b border-neutral-200">
                   <div className="flex justify-between items-center">
                     <div>
-                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls</h2>
+                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls (30 Days)</h2>
                       <p className="text-sm text-neutral-500 mt-1">
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>
@@ -1031,7 +1083,7 @@ export default function CompletedCalls() {
                       </thead>
                       <tbody className="bg-white divide-y divide-neutral-200">
                         {callLogs.map((call) => {
-                          const callTime = formatCallTime(call.created_at || '');
+                          const callTime = formatCallTime(call.call_start_time || call.created_at || '');
                           return (
                             <tr
                               key={call.id}
@@ -1051,10 +1103,14 @@ export default function CompletedCalls() {
                                   <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                   <div>
                                     <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                      {call.caller_number}
+                                      {call.call_type === 'outbound'
+                                        ? (call.users?.phone || call.tata_agent_name || 'Agent')
+                                        : (call.leads?.phone || call.caller_number)}
                                     </div>
                                     <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                      — {call.called_number}
+                                      — {call.call_type === 'outbound'
+                                        ? (call.leads?.phone || call.caller_number)
+                                        : (call.users?.phone || call.tata_agent_name || 'Agent')}
                                     </div>
                                   </div>
                                 </div>
@@ -1194,6 +1250,13 @@ export default function CompletedCalls() {
               </div>
             </div>
           </div>
+          <FieldSelectionModal
+            isOpen={showExportModal}
+            onClose={() => setShowExportModal(false)}
+            onExport={handlePerformExport}
+            availableFields={CALL_EXPORT_FIELDS}
+            title="Export Completed Calls"
+          />
         </div>
       </div>
     </div>

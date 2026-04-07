@@ -19,6 +19,16 @@ export interface UseUnsavedChangesPromptOptions {
   timelineEventId?: string | null
 }
 
+export interface UseFilterClearGuardOptions {
+  active: boolean
+  onClear: () => void
+  beforeUnload?: boolean
+  message?: string
+  confirmText?: string
+  cancelText?: string
+  icon?: SweetAlertIcon
+}
+
 const DEFAULT_ICON: SweetAlertIcon = 'warning'
 
 /**
@@ -114,5 +124,27 @@ export function useUnsavedChangesPrompt({
       window.removeEventListener('beforeunload', handleBeforeUnload)
     }
   }, [active, beforeUnload])
+}
+
+export function useFilterClearGuard({
+  active,
+  onClear,
+  beforeUnload = false,
+  message = 'Please clear the filters before leaving this tab.',
+  confirmText = 'Clear Filters',
+  cancelText = 'Stay',
+  icon = DEFAULT_ICON
+}: UseFilterClearGuardOptions): void {
+  useUnsavedChangesPrompt({
+    active,
+    message,
+    confirmText,
+    cancelText,
+    icon,
+    onConfirm: () => {
+      onClear()
+    },
+    beforeUnload
+  })
 }
 

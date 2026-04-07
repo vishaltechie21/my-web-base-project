@@ -8,6 +8,7 @@ import UnitTimelineModal from '../../components/UnitTimelineModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import Swal from 'sweetalert2'
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import UnitStatusPieChart from '../../components/UnitStatusPieChart'
 import * as XLSX from 'xlsx'
 import { PLOT_STATUS_COLORS, STATUS_COLOR_TOKENS, STATUS_LABELS } from '../../constants/inventory'
@@ -28,6 +29,9 @@ import PlotBox from '../../components/projects/ProjectDetail/PlotBox'
 import BlockTabs from '../../components/projects/ProjectDetail/BlockTabs'
 import InventoryStatistics from '../../components/projects/ProjectDetail/InventoryStatistics'
 import InventoryListView from '../../components/projects/ProjectDetail/InventoryListView'
+
+const INVENTORY_STATUS_KEYS = ['empty', 'available', 'hold', 'strong_hold', 'sold', 'registry', 'resell'] as const
+type InventoryStatusKey = typeof INVENTORY_STATUS_KEYS[number]
 
 export default function ProjectDetail() {
   const navigate = useNavigate()
@@ -180,22 +184,43 @@ export default function ProjectDetail() {
     return project.plots
   }, [project, hasBlocks, effectiveBlockId, inventoryViewMode])
 
-  const filteredPlots = useMemo(() => {
-    let plots = blockScopedPlots
+  const statusLabelKeyMap = useMemo(() => {
+    const map = new Map<string, InventoryStatusKey>()
+    INVENTORY_STATUS_KEYS.forEach(key => {
+      map.set(STATUS_LABELS[key].toLowerCase().replace(/\s+/g, '_'), key)
+    })
+    return map
+  }, [])
+
+  const applyInventoryFilters = useCallback((sourcePlots: Plot[], includeStatus: boolean) => {
+    let plots = sourcePlots
 
     if (hasBlocks && inventoryFilterState.excludeBlocks.length > 0) {
       plots = plots.filter(plot => !inventoryFilterState.excludeBlocks.includes(plot.block_id || ''))
     }
 
-    if (inventoryFilterState.statuses.length > 0) {
-      const normalizedStatuses = inventoryFilterState.statuses.map(status =>
-        status.toLowerCase().replace(/\s+/g, '_')
+    if (includeStatus && inventoryFilterState.statuses.length > 0) {
+      const normalizedStatuses = inventoryFilterState.statuses.map(status => {
+        const normalized = status.toLowerCase().replace(/\s+/g, '_')
+        if (INVENTORY_STATUS_KEYS.includes(normalized as InventoryStatusKey)) {
+          return normalized as InventoryStatusKey
+        }
+        return statusLabelKeyMap.get(normalized) ?? normalized
+      })
+      const includesEmpty = normalizedStatuses.includes('empty')
+      const actualStatuses = normalizedStatuses.filter(
+        (status): status is InventoryStatusKey =>
+          status !== 'empty' && INVENTORY_STATUS_KEYS.includes(status as InventoryStatusKey)
       )
 
-      plots = plots.filter(plot => {
-        const match = normalizedStatuses.includes(plot.status)
-        return inventoryFilterState.statusOperator === 'exclude' ? !match : match
-      })
+      if (actualStatuses.length > 0) {
+        plots = plots.filter(plot => {
+          const match = actualStatuses.includes(plot.status as InventoryStatusKey)
+          return inventoryFilterState.statusOperator === 'exclude' ? !match : match
+        })
+      } else if (includesEmpty) {
+        plots = []
+      }
     }
 
     if (inventoryFilterState.plotSizes.length > 0) {
@@ -251,7 +276,6 @@ export default function ProjectDetail() {
       })
     }
 
-    // Filter by description (case-insensitive partial match)
     if (inventoryFilterState.description) {
       const searchTerm = inventoryFilterState.description.toLowerCase()
       plots = plots.filter(plot => {
@@ -261,7 +285,15 @@ export default function ProjectDetail() {
     }
 
     return plots
-  }, [blockScopedPlots, hasBlocks, inventoryFilterState])
+  }, [hasBlocks, inventoryFilterState, statusLabelKeyMap])
+
+  const filteredPlots = useMemo(() => (
+    applyInventoryFilters(blockScopedPlots, true)
+  ), [applyInventoryFilters, blockScopedPlots])
+
+  const statusSummaryPlots = useMemo(() => (
+    applyInventoryFilters(blockScopedPlots, false)
+  ), [applyInventoryFilters, blockScopedPlots])
 
   const isBlockFilterLocked = inventoryFilterState.includeBlocks.length > 0
   const isBlockInteractionDisabled = isBlockFilterLocked || inventoryViewMode === 'list'
@@ -292,6 +324,19 @@ export default function ProjectDetail() {
     if (id && profile && !profileLoading) {
       void fetchProject()
     }
+
+    // Listen for socket-triggered inventory updates
+    const handleInventoryUpdate = (event: Event) => {
+      // Only refresh if it's for same project
+      const customEvent = event as CustomEvent<{ projectId: string }>
+      if (customEvent.detail?.projectId === id) {
+        console.log('🔄 Project inventory updated elsewhere, refreshing view...');
+        void fetchProject();
+      }
+    };
+
+    window.addEventListener('inventoryUpdated', handleInventoryUpdate);
+    return () => window.removeEventListener('inventoryUpdated', handleInventoryUpdate);
   }, [id, profile, profileLoading, fetchProject])
 
   // Use quotation holds hook (after fetchProject is defined)
@@ -401,6 +446,13 @@ export default function ProjectDetail() {
       }
     }
   }
+  const hasActiveFilters = activeInventoryFiltersCount > 0
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearInventoryFilters,
+    beforeUnload: false
+  })
 
   /**
    * Export filtered inventory data to Excel format
@@ -713,11 +765,11 @@ export default function ProjectDetail() {
     return getPlotTooltipContent(plot, quotationHoldInfoMap)
   }, [profile, quotationHoldInfoMap])
 
-  const isPlotEditable = (plot: Plot | null): boolean => {
+  const isPlotEditable = useCallback((plot: Plot | null): boolean => {
     if (profile?.role === 'administrator') return true
     if (!plot) return true
     return plot.status !== 'sold' && plot.status !== 'registry'
-  }
+  }, [profile?.role])
 
   // Calculate total slots for current view context
   const totalSlotsForView = useMemo(() => {
@@ -747,8 +799,7 @@ export default function ProjectDetail() {
       resell: 0
     }
 
-    // Count actual plots by status
-    filteredPlots.forEach(plot => {
+    statusSummaryPlots.forEach(plot => {
       if (plot.status === 'available') summary.available++
       else if (plot.status === 'hold') summary.hold++
       else if (plot.status === 'strong_hold') summary.strong_hold++
@@ -757,12 +808,69 @@ export default function ProjectDetail() {
       else if (plot.status === 'resell') summary.resell++
     })
 
-    // Calculate empty units = total slots - actual plots
-    const actualPlotsCount = filteredPlots.length
+    const actualPlotsCount = statusSummaryPlots.length
     summary.empty = Math.max(0, totalSlotsForView - actualPlotsCount)
 
     return summary
-  }, [filteredPlots, totalSlotsForView])
+  }, [statusSummaryPlots, totalSlotsForView])
+
+  const inventoryStatusOptions = INVENTORY_STATUS_KEYS.map(status => STATUS_LABELS[status])
+
+  const activeInventoryStatusFilter = useMemo<InventoryStatusKey | null>(() => {
+    if (inventoryFilterState.statusOperator !== 'include') {
+      return null
+    }
+    if (inventoryFilterState.statuses.length !== 1) {
+      return null
+    }
+    const normalized = inventoryFilterState.statuses[0].toLowerCase().replace(/\s+/g, '_')
+    if (INVENTORY_STATUS_KEYS.includes(normalized as InventoryStatusKey)) {
+      return normalized as InventoryStatusKey
+    }
+    return statusLabelKeyMap.get(normalized) ?? null
+  }, [inventoryFilterState.statusOperator, inventoryFilterState.statuses, statusLabelKeyMap])
+
+  const handleInventoryStatusCardClick = (status: InventoryStatusKey) => {
+    const nextStatus = activeInventoryStatusFilter === status ? null : status
+    const nextLabel = nextStatus ? STATUS_LABELS[nextStatus] : 'all'
+
+    setInventoryFilters(prev => {
+      const existingFilters = prev?.fieldFilters ?? []
+      const updatedFilters = existingFilters.map(filter => {
+        if (filter.field === 'status') {
+          const value = nextStatus ? [STATUS_LABELS[nextStatus]] : []
+          return {
+            ...filter,
+            value,
+            active: value.length > 0
+          }
+        }
+        return filter
+      })
+
+      const hasStatusFilter = updatedFilters.some(filter => filter.field === 'status')
+      if (!hasStatusFilter && nextStatus) {
+        updatedFilters.push({
+          id: 'plot_status',
+          field: 'status',
+          label: 'Unit Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [STATUS_LABELS[nextStatus]],
+          options: inventoryStatusOptions,
+          active: true
+        })
+      }
+
+      if (existingFilters.length === 0 && !nextStatus) {
+        return null
+      }
+
+      return { fieldFilters: updatedFilters }
+    })
+
+    filterPanelRef.current?.syncInventoryStatusFilter(nextLabel)
+  }
 
   const baseGridDimensions = useMemo(() => {
     if (activeBlock) {
@@ -799,6 +907,46 @@ export default function ProjectDetail() {
     [filteredPlots]
   )
 
+  const gridCells = useMemo(() => {
+    if (activeInventoryFiltersCount > 0) {
+      return filteredPlots.map(plot => ({
+        key: plot.id,
+        gridRow: plot.grid_row ?? 0,
+        gridCol: plot.grid_col ?? 0,
+        plot,
+        isEmpty: false,
+        statusColors: PLOT_STATUS_COLORS[plot.status],
+        isEditable: isPlotEditable(plot),
+        tooltipContent: getPlotTooltip(plot)
+      }))
+    }
+
+    return Array.from({ length: totalSlotsForView }, (_, i) => {
+      const gridRow = Math.floor(i / gridCols)
+      const gridCol = i % gridCols
+      const plot = plotByPosition.get(`${gridRow},${gridCol}`) ?? null
+      const showPlot = plot !== null && filteredPlotIdSet.has(plot.id)
+      return {
+        key: `${gridRow}-${gridCol}`,
+        gridRow,
+        gridCol,
+        plot: showPlot && plot ? plot : null,
+        isEmpty: !showPlot,
+        statusColors: showPlot && plot ? PLOT_STATUS_COLORS[plot.status] : null,
+        isEditable: plot ? isPlotEditable(plot) : true,
+        tooltipContent: showPlot && plot ? getPlotTooltip(plot) : 'Empty slot • Click to add unit'
+      }
+    })
+  }, [
+    activeInventoryFiltersCount,
+    filteredPlots,
+    totalSlotsForView,
+    gridCols,
+    plotByPosition,
+    filteredPlotIdSet,
+    isPlotEditable,
+    getPlotTooltip
+  ])
 
 
   const pieChartSegments = useMemo(() => {
@@ -896,8 +1044,12 @@ export default function ProjectDetail() {
                 >
                   <i className="fas fa-arrow-left text-xl"></i>
                 </button>
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-warehouse text-white text-xl"></i>
+                <div className={`w-12 h-12 ${project.logo_url ? 'bg-white shadow-sm' : 'bg-primary'} rounded-xl flex items-center justify-center mr-4 shadow-lg overflow-hidden border border-neutral-100`}>
+                  {project.logo_url ? (
+                    <img src={project.logo_url} alt={project.name} className="w-full h-full object-contain" />
+                  ) : (
+                    <i className="fas fa-warehouse text-white text-xl"></i>
+                  )}
                 </div>
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
@@ -1039,7 +1191,7 @@ export default function ProjectDetail() {
                       Filters Active: {activeInventoryFiltersLabel}
                     </span>
                     <span className="text-primary font-semibold text-sm">
-                      Showing {filteredPlots.length} of {totalSlotsForView} units
+                      Showing {filteredPlots.length} of {totalSlotsForView} units (30 Days)
                     </span>
                   </div>
                 </div>
@@ -1078,6 +1230,8 @@ export default function ProjectDetail() {
           {/* Statistics Cards */}
           <InventoryStatistics
             statusSummary={statusSummary}
+            onCardClick={handleInventoryStatusCardClick}
+            activeStatus={activeInventoryStatusFilter}
           />
 
           {inventoryViewMode === 'grid' ? (
@@ -1137,31 +1291,21 @@ export default function ProjectDetail() {
                         width: 'fit-content'
                       }}
                     >
-                      {Array.from({ length: totalSlotsForView }, (_, i) => {
-                        const gridRow = Math.floor(i / gridCols)
-                        const gridCol = i % gridCols
-                        const plot = plotByPosition.get(`${gridRow},${gridCol}`) ?? null
-                        const showPlot = plot !== null && filteredPlotIdSet.has(plot.id)
-                        const statusColors = showPlot && plot ? PLOT_STATUS_COLORS[plot.status] : null
-                        const isEditable = plot ? isPlotEditable(plot) : true
-                        const tooltipContent = showPlot && plot ? getPlotTooltip(plot) : 'Empty slot \u2022 Click to add unit'
-
-                        return (
-                          <div
-                            key={`${gridRow}-${gridCol}`}
-                            style={{ gridRow: gridRow + 1, gridColumn: gridCol + 1 }}
-                          >
-                            <PlotBox
-                              isEmpty={!showPlot}
-                              plot={showPlot && plot ? plot : null}
-                              statusColors={statusColors}
-                              isEditable={isEditable}
-                              onClick={() => handlePlotClick(gridRow, gridCol)}
-                              tooltipContent={tooltipContent}
-                            />
-                          </div>
-                        )
-                      })}
+                      {gridCells.map(cell => (
+                        <div
+                          key={cell.key}
+                          style={{ gridRow: cell.gridRow + 1, gridColumn: cell.gridCol + 1 }}
+                        >
+                          <PlotBox
+                            isEmpty={cell.isEmpty}
+                            plot={cell.plot}
+                            statusColors={cell.statusColors}
+                            isEditable={cell.isEditable}
+                            onClick={() => handlePlotClick(cell.gridRow, cell.gridCol)}
+                            tooltipContent={cell.tooltipContent}
+                          />
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
