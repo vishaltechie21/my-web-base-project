@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { findPlotId } from '../controllers/plotController';
-import { protect } from '../middleware/auth';
+import { findPlotId } from '../controllers/plotController.js';
+import { protect } from '../middleware/auth.js';
 
 const router = Router();
 

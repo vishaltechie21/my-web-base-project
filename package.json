@@ -2,6 +2,7 @@
   "name": "maxpine-monorepo",
   "private": true,
   "version": "1.0.0",
+  "type": "module",
   "workspaces": [
     "Client",
     "Server"
