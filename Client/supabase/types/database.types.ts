@@ -4003,6 +4003,9 @@ export type Database = {
             | Database["public"]["Enums"]["employment_status"]
             | null
           employment_type: Database["public"]["Enums"]["employment_type"] | null
+          expo_push_token: string | null
+          expo_token_active: boolean | null
+          expo_token_updated_at: string | null
           fcm_token: string | null
           features: string[] | null
           form_type: string | null
@@ -4076,6 +4079,9 @@ export type Database = {
           employment_type?:
             | Database["public"]["Enums"]["employment_type"]
             | null
+          expo_push_token?: string | null
+          expo_token_active?: boolean | null
+          expo_token_updated_at?: string | null
           fcm_token?: string | null
           features?: string[] | null
           form_type?: string | null
@@ -4149,6 +4155,9 @@ export type Database = {
           employment_type?:
             | Database["public"]["Enums"]["employment_type"]
             | null
+          expo_push_token?: string | null
+          expo_token_active?: boolean | null
+          expo_token_updated_at?: string | null
           fcm_token?: string | null
           features?: string[] | null
           form_type?: string | null

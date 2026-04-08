@@ -2102,12 +2102,7 @@ export default function Leads() {
             {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
               <div className="mb-6">
                 <div
-                  className="
-        flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4
-        rounded-xl px-6 py-4
-        bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1]
-        shadow-lg border border-[#3a67b1]
-      "
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl px-6 py-4 bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1] shadow-lg border border-[#3a67b1]"
                 >
                   
                   <div className="flex items-center gap-3 text-white">
@@ -2127,14 +2122,7 @@ export default function Leads() {
                         setSelectedLeads(new Set())
                         setIsSelectionMode(false)
                       }}
-                      className="
-            inline-flex items-center gap-2
-            bg-yellow-400 hover:bg-yellow-500
-            text-white text-sm font-semibold
-            px-4 py-2 rounded-lg
-            transition-all duration-200
-            shadow-sm hover:shadow-md
-          "
+                      className="inline-flex items-center gap-2 bg-yellow-400 hover:bg-yellow-500 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md"
                     >
                       <i className="fas fa-undo-alt text-xs"></i>
                       Clear Selection
@@ -2156,15 +2144,7 @@ export default function Leads() {
                     {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleBulkDelete}
-                        className="
-              inline-flex items-center gap-2
-              bg-red-600 hover:bg-red-700
-              text-white text-sm font-semibold
-              px-4 py-2 rounded-lg
-              transition-all duration-200
-              shadow-sm hover:shadow-md
-            "
-                      >
+                        className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md">
                         <i className="fas fa-trash-alt text-sm"></i>
                         Delete Selected
                       </button>
@@ -2234,7 +2214,6 @@ export default function Leads() {
                         </div>
 
                         <div className='flex flex-row items-center '>
-
                           {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                             <div className="relative flex items-center mr-3">
                               <div className="relative">
@@ -2308,8 +2287,7 @@ export default function Leads() {
                               </div>
                             </div>
                           )}
-
-                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl border border-primary/5">
+                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl">
                             <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
                               <i className="fas fa-layer-group text-primary/70"></i>
                               Show:

@@ -223,7 +223,6 @@ export default function LeadProfileHeader({
 
     const fullName = lead.full_name || `${lead.salutation ? `${lead.salutation} ` : ''}${lead.first_name ? `${lead.first_name} ` : ''}${lead.last_name ?? ''}`
     const displayName = fullName.trim() || (lead.is_deal ? 'Deal Profile' : 'Lead Profile')
-    const truncatedName = displayName.length > 15 ? `${displayName.substring(0, 15)}...` : displayName
     const shouldShowNameTooltip = displayName.length > 15
 
     return (

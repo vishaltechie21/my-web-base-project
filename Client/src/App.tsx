@@ -199,6 +199,11 @@ export default function App() {
                               <Deals />
                             </FeatureGuard>
                           } />
+                          <Route path="/deals/profile/:id" element={
+                            <FeatureGuard feature="deals">
+                              <LeadProfile />
+                            </FeatureGuard>
+                          } />
                           <Route path="/deals/won" element={
                             <FeatureGuard feature="deals">
                               <Deals />
@@ -1078,6 +1083,102 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          <Route path="/channel-partner/dashboard" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <Dashboard />
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/leads" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="leads">
+                                <Leads />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/leads/create" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="leads">
+                                <LeadForm />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/deals" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="deals">
+                                <Deals />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/deals/won" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="deals">
+                                <Deals />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/deals/lost" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="deals">
+                                <Deals />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/deals/reopen-requests" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="deals">
+                                <Deals />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/deals/unit-release-requests" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="deals">
+                                <AgentUnitReleaseRequests />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/inventory/overdue-units" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="inventory_management">
+                                <OverdueUnits />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/calls/history" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="calling">
+                                <CallManagementPage />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/calls/completed" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="calling">
+                                <CompletedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/calls/missed" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="calling">
+                                <MissedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/tasks/open" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="tasks">
+                                <Activities />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/channel-partner/tasks/closed" element={
+                            <RoleGuard allowedRoles={['channel_partner']}>
+                              <FeatureGuard feature="tasks">
+                                <Activities />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
 
                           
                           <Route path="/manager/dashboard" element={
@@ -1574,8 +1675,9 @@ function RootRedirect() {
   // Redirect to role-based dashboard
   const rolePrefix = profile?.role === 'agent' ? '/agent' :
     profile?.role === 'manager' ? '/manager' :
-      profile?.role === 'organization' ? '/organization' :
-        profile?.role === 'administrator' ? '/superadmin' : '/dashboard'
+      profile?.role === 'channel_partner' ? '/channel-partner' :
+        profile?.role === 'organization' ? '/organization' :
+          profile?.role === 'administrator' ? '/superadmin' : '/dashboard'
   return <Navigate to={`${rolePrefix}/dashboard`} replace />
 }
 
@@ -1593,8 +1695,9 @@ function DashboardRoute() {
   // Redirect to role-based dashboard
   const rolePrefix = profile?.role === 'agent' ? '/agent' :
     profile?.role === 'manager' ? '/manager' :
-      profile?.role === 'organization' ? '/organization' :
-        profile?.role === 'administrator' ? '/superadmin' : '/dashboard'
+      profile?.role === 'channel_partner' ? '/channel-partner' :
+        profile?.role === 'organization' ? '/organization' :
+          profile?.role === 'administrator' ? '/superadmin' : '/dashboard'
   return <Navigate to={`${rolePrefix}/dashboard`} replace />
 }
 

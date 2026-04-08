@@ -192,51 +192,112 @@ export type Database = {
       }
       appraisals: {
         Row: {
+          ai_overall_score: number | null
+          ai_strengths: string[] | null
+          ai_suggested_increment_max: number | null
+          ai_suggested_increment_min: number | null
+          ai_weaknesses: string[] | null
           appraisal_period: string
+          approved_at: string | null
+          approved_by: string | null
+          attendance_score: number | null
           created_at: string
+          culture_score: number | null
           employee_comments: string | null
           end_date: string
+          hr_bonus_amount: number | null
+          hr_increment_percentage: number | null
+          hr_promotion_toggle: boolean | null
+          hr_rating: number | null
+          hr_remarks: string | null
           id: string
+          is_final_approved: boolean | null
           manager_comments: string | null
           overall_rating: number | null
+          performance_score: number | null
           reviewed_at: string | null
           reviewer_id: string
+          salary_after: number | null
+          salary_before: number | null
           start_date: string
           status: Database["public"]["Enums"]["appraisal_status"]
           updated_at: string
           user_id: string
         }
         Insert: {
+          ai_overall_score?: number | null
+          ai_strengths?: string[] | null
+          ai_suggested_increment_max?: number | null
+          ai_suggested_increment_min?: number | null
+          ai_weaknesses?: string[] | null
           appraisal_period: string
+          approved_at?: string | null
+          approved_by?: string | null
+          attendance_score?: number | null
           created_at?: string
+          culture_score?: number | null
           employee_comments?: string | null
           end_date: string
+          hr_bonus_amount?: number | null
+          hr_increment_percentage?: number | null
+          hr_promotion_toggle?: boolean | null
+          hr_rating?: number | null
+          hr_remarks?: string | null
           id?: string
+          is_final_approved?: boolean | null
           manager_comments?: string | null
           overall_rating?: number | null
+          performance_score?: number | null
           reviewed_at?: string | null
           reviewer_id: string
+          salary_after?: number | null
+          salary_before?: number | null
           start_date: string
           status?: Database["public"]["Enums"]["appraisal_status"]
           updated_at?: string
           user_id: string
         }
         Update: {
+          ai_overall_score?: number | null
+          ai_strengths?: string[] | null
+          ai_suggested_increment_max?: number | null
+          ai_suggested_increment_min?: number | null
+          ai_weaknesses?: string[] | null
           appraisal_period?: string
+          approved_at?: string | null
+          approved_by?: string | null
+          attendance_score?: number | null
           created_at?: string
+          culture_score?: number | null
           employee_comments?: string | null
           end_date?: string
+          hr_bonus_amount?: number | null
+          hr_increment_percentage?: number | null
+          hr_promotion_toggle?: boolean | null
+          hr_rating?: number | null
+          hr_remarks?: string | null
           id?: string
+          is_final_approved?: boolean | null
           manager_comments?: string | null
           overall_rating?: number | null
+          performance_score?: number | null
           reviewed_at?: string | null
           reviewer_id?: string
+          salary_after?: number | null
+          salary_before?: number | null
           start_date?: string
           status?: Database["public"]["Enums"]["appraisal_status"]
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "appraisals_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "appraisals_reviewer_id_fkey"
             columns: ["reviewer_id"]
@@ -2532,7 +2593,7 @@ export type Database = {
           send_at: string | null
           sent_at: string | null
           title: string
-          type: Database["public"]["Enums"]["crm_notification_type"]
+          type: string
           user_id: string
         }
         Insert: {
@@ -2551,7 +2612,7 @@ export type Database = {
           send_at?: string | null
           sent_at?: string | null
           title: string
-          type: Database["public"]["Enums"]["crm_notification_type"]
+          type: string
           user_id: string
         }
         Update: {
@@ -2570,7 +2631,7 @@ export type Database = {
           send_at?: string | null
           sent_at?: string | null
           title?: string
-          type?: Database["public"]["Enums"]["crm_notification_type"]
+          type?: string
           user_id?: string
         }
         Relationships: [
@@ -2868,6 +2929,54 @@ export type Database = {
           },
         ]
       }
+      peer_ratings: {
+        Row: {
+          comments: string | null
+          created_at: string
+          id: string
+          period: string
+          rater_id: string
+          rating: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          comments?: string | null
+          created_at?: string
+          id?: string
+          period: string
+          rater_id: string
+          rating: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          comments?: string | null
+          created_at?: string
+          id?: string
+          period?: string
+          rater_id?: string
+          rating?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "peer_ratings_rater_id_fkey"
+            columns: ["rater_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "peer_ratings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plots: {
         Row: {
           block_id: string | null
@@ -3053,7 +3162,6 @@ export type Database = {
           },
         ]
       }
-
       properties: {
         Row: {
           admin_boost: number | null
@@ -3869,6 +3977,8 @@ export type Database = {
         Row: {
           aadhaar_number: string | null
           address: string | null
+          agent_type: string | null
+          auth_provider: string | null
           bank_account_number: string | null
           bank_ifsc: string | null
           biometric_id: string | null
@@ -3884,6 +3994,7 @@ export type Database = {
           designation: string | null
           device_type: string | null
           email: string
+          email_verified: boolean | null
           emergency_contact_name: string | null
           emergency_contact_phone: string | null
           emergency_contact_relation: string | null
@@ -3892,13 +4003,20 @@ export type Database = {
             | Database["public"]["Enums"]["employment_status"]
             | null
           employment_type: Database["public"]["Enums"]["employment_type"] | null
+          expo_push_token: string | null
+          expo_token_active: boolean | null
+          expo_token_updated_at: string | null
           fcm_token: string | null
           features: string[] | null
+          form_type: string | null
+          google_id: string | null
           hr_manager_id: string | null
           id: string
           is_approved: boolean | null
           is_available_for_calls: boolean | null
           last_attendance_sync: string | null
+          last_login: string | null
+          last_logout: string | null
           last_seen: string | null
           last_token_refresh: string | null
           lead_statuses: string[] | null
@@ -3913,6 +4031,7 @@ export type Database = {
           password_hash: string | null
           permissions: string[] | null
           phone: string | null
+          picture: string | null
           pincode: string | null
           preferences: Json | null
           profile_image: string | null
@@ -3932,6 +4051,8 @@ export type Database = {
         Insert: {
           aadhaar_number?: string | null
           address?: string | null
+          agent_type?: string | null
+          auth_provider?: string | null
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
@@ -3947,6 +4068,7 @@ export type Database = {
           designation?: string | null
           device_type?: string | null
           email: string
+          email_verified?: boolean | null
           emergency_contact_name?: string | null
           emergency_contact_phone?: string | null
           emergency_contact_relation?: string | null
@@ -3957,13 +4079,20 @@ export type Database = {
           employment_type?:
             | Database["public"]["Enums"]["employment_type"]
             | null
+          expo_push_token?: string | null
+          expo_token_active?: boolean | null
+          expo_token_updated_at?: string | null
           fcm_token?: string | null
           features?: string[] | null
+          form_type?: string | null
+          google_id?: string | null
           hr_manager_id?: string | null
           id?: string
           is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
+          last_login?: string | null
+          last_logout?: string | null
           last_seen?: string | null
           last_token_refresh?: string | null
           lead_statuses?: string[] | null
@@ -3978,6 +4107,7 @@ export type Database = {
           password_hash?: string | null
           permissions?: string[] | null
           phone?: string | null
+          picture?: string | null
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
@@ -3997,6 +4127,8 @@ export type Database = {
         Update: {
           aadhaar_number?: string | null
           address?: string | null
+          agent_type?: string | null
+          auth_provider?: string | null
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
@@ -4012,6 +4144,7 @@ export type Database = {
           designation?: string | null
           device_type?: string | null
           email?: string
+          email_verified?: boolean | null
           emergency_contact_name?: string | null
           emergency_contact_phone?: string | null
           emergency_contact_relation?: string | null
@@ -4022,13 +4155,20 @@ export type Database = {
           employment_type?:
             | Database["public"]["Enums"]["employment_type"]
             | null
+          expo_push_token?: string | null
+          expo_token_active?: boolean | null
+          expo_token_updated_at?: string | null
           fcm_token?: string | null
           features?: string[] | null
+          form_type?: string | null
+          google_id?: string | null
           hr_manager_id?: string | null
           id?: string
           is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
+          last_login?: string | null
+          last_logout?: string | null
           last_seen?: string | null
           last_token_refresh?: string | null
           lead_statuses?: string[] | null
@@ -4043,6 +4183,7 @@ export type Database = {
           password_hash?: string | null
           permissions?: string[] | null
           phone?: string | null
+          picture?: string | null
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null

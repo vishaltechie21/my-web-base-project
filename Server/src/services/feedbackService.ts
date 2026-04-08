@@ -39,13 +39,15 @@ export class FeedbackService {
       .from('feedback')
       .select('*');
 
-    // Only apply organization filter if orgId is provided
-    // For administrators, if no orgId is provided, they see everything
-    if (orgId && orgId !== 'null' && orgId !== 'undefined') {
+    // Only apply organization filter if orgId is provided and valid
+    const hasOrgContext = orgId && orgId !== 'null' && orgId !== 'undefined';
+    
+    if (hasOrgContext) {
       query = query.eq('organization_id', orgId);
     } else if (role !== 'administrator') {
-      // For non-admins, we still want to scope to their organization even if it's null (which shouldn't happen)
-      query = query.eq('organization_id', orgId);
+      // Non-administrators must have a valid organization context.
+      // If context is completely missing, return empty list to avoid cross-org leakage or DB errors.
+      return [];
     }
 
     query = query.order('updated_at', { ascending: false });

@@ -4,7 +4,7 @@ import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
 import { StatCard } from '../../../components/StatCard';
-import type { CrmUserProfile, CrmRole } from "../../../types/user";
+import type { CrmUserProfile } from "../../../types/user";
 
 export interface Department {
   id: string;

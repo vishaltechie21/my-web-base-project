@@ -16,7 +16,6 @@ export const PretextContent: React.FC<{
     className, 
     font = '16px "Inter", ui-sans-serif, system-ui, sans-serif',
     lineHeight = 24,
-    maxWidth = 2000
 }) => {
     try {
         if (!text) return null;
@@ -36,7 +35,7 @@ export const PretextContent: React.FC<{
                 ))}
             </div>
         );
-    } catch (e) {
+    } catch (_e) {
         // Fallback to normal rendering if pretext fails
         return <span className={className}>{text}</span>;
     }

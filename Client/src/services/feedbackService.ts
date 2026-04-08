@@ -22,7 +22,7 @@ export class FeedbackService {
       'x-user-role': this.user.role
     };
 
-    if (this.organizationId) {
+    if (this.organizationId && this.organizationId !== 'undefined' && this.organizationId !== 'null') {
       headers['x-organization-id'] = this.organizationId;
     }
 
