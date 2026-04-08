@@ -1323,7 +1323,7 @@ export default function MyOrganization() {
 
       const { error } = await supabase
         .from('users')
-        .update(updateData as Record<string, unknown>)
+        .update(updateData as Database['public']['Tables']['users']['Update'])
         .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error

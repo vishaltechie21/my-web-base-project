@@ -1,5 +1,11 @@
 import React from 'react';
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore - Missing type definitions for @chenglou/pretext
 import { prepareWithSegments, layoutWithLines } from '@chenglou/pretext';
+
+interface PretextLayout {
+    lines: Array<{ text: string }>;
+}
 
 /**
  * A component to render text using @chenglou/pretext for optimal layout.
@@ -23,11 +29,11 @@ export const PretextContent: React.FC<{
         const prepared = prepareWithSegments(text, font);
         // Use a very high maxWidth for the layout calculation to avoid truncation,
         // but let React/CSS handle the actual visual wrapping.
-        const layout = layoutWithLines(prepared, 5000, lineHeight);
+        const layout = layoutWithLines(prepared, 5000, lineHeight) as PretextLayout;
         
         return (
             <div className={className} style={{ width: '100%', wordBreak: 'break-word', whiteSpace: 'normal' }}>
-                {layout.lines.map((line, i) => (
+                {layout.lines.map((line: { text: string }, i: number) => (
                     <span key={i}>
                         {line.text}
                         {i < layout.lines.length - 1 ? ' ' : ''}

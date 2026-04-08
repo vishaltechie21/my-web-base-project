@@ -13,6 +13,7 @@ import type { AttendanceRecord, AttendanceSummary, AttendanceStatus } from '../.
 import type { CrmUserProfile } from '../../types/user'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { StatCard } from '../../components/StatCard'
+import type { Database } from '../../../supabase/types/database.types'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -850,7 +851,7 @@ export default function Attendance() {
           const { supabase } = await import('../../lib/supabase')
           const { error } = await supabase
             .from('attendance')
-            .update(updates)
+            .update(updates as Database['public']['Tables']['attendance']['Update'])
             .eq('id', record.id)
 
           if (error) throw error

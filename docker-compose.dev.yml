@@ -40,7 +40,6 @@ services:
     build:
       context: .
       dockerfile: Server/Dockerfile
-      target: builder
     image: maxpine-crm-backend-dev:latest
     container_name: maxpine-crm-backend-dev
     expose:
@@ -66,7 +65,6 @@ services:
       FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-${VITE_FIREBASE_CLIENT_EMAIL}}
     networks:
       - maxpine-network-dev
-    command: ["node", "custom-backend/dist/server.js"]
 networks:
   maxpine-network-dev:
     driver: bridge
