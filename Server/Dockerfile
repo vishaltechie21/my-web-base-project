@@ -3,9 +3,11 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm install --no-audit --no-fund
+COPY Client/package.json ./Client/
+COPY Server/package.json ./Server/
+RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+RUN npm run build --workspace=Server
 
 # -------- Runtime stage --------
 FROM node:20-alpine AS runner
@@ -27,9 +29,10 @@ ENV NODE_ENV=production
 
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+COPY --from=builder /app/Server/package.json ./Server/
+RUN npm ci --workspace=Server --omit=dev --no-audit --no-fund
 
-COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/Server/dist ./dist
 
 EXPOSE 3001
 

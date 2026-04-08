@@ -45,13 +45,16 @@ ENV VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID}
 
 # Install dependencies first (better layer caching)
 COPY package.json package-lock.json* ./
-RUN npm install --no-audit --no-fund
+COPY Client/package.json ./Client/
+COPY Server/package.json ./Server/
+# Now npm ci will work perfectly using the root lockfile
+RUN npm ci --no-audit --no-fund
 
-# Copy source
+# Copy the entire monorepo (which includes the shared supabase/ types)
 COPY . .
 
-# Build
-RUN npm run build
+# Build the client specifically
+RUN npm run build --workspace=Client
 
 # -------- Runtime stage --------
 FROM nginx:1.27-alpine AS runner
@@ -62,10 +65,10 @@ WORKDIR /usr/share/nginx/html
 RUN rm -rf ./*
 
 # Copy built assets
-COPY --from=builder /app/dist ./
+COPY --from=builder /app/Client/dist ./
 
 # Nginx config for SPA
-COPY ./nginx.conf /etc/nginx/conf.d/default.conf
+COPY ./Client/nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 
