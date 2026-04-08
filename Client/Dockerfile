@@ -45,7 +45,7 @@ ENV VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID}
 
 # Install dependencies first (better layer caching)
 COPY package.json package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+RUN npm install --no-audit --no-fund
 
 # Copy source
 COPY . .
