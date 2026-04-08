@@ -9,6 +9,9 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build --workspace=Server
 
+# Prune dev dependencies to keep the image small
+RUN npm prune --omit=dev
+
 # -------- Runtime stage --------
 FROM node:20-alpine AS runner
 WORKDIR /app
@@ -27,11 +30,11 @@ ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 ENV NODE_ENV=production
 
+# Copy required files from builder
 COPY --from=builder /app/package.json ./
 COPY --from=builder /app/package-lock.json ./
+COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/Server/package.json ./Server/
-RUN npm ci --workspace=Server --omit=dev --no-audit --no-fund
-
 COPY --from=builder /app/Server/dist ./dist
 
 EXPOSE 3001
