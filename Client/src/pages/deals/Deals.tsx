@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import type { Database } from '../../../supabase/types/database.types'
-import { createClient } from '@supabase/supabase-js'
 import { fetchDealsBoardRows, fetchDealsStageCounts } from '../../services/dealsBoardApi'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
@@ -51,10 +50,7 @@ const truncateReasonText = (text: string, maxLength = MAX_REASON_PREVIEW_LENGTH)
   return `${text.slice(0, safeLength)}...`
 }
 
-const supabase = createClient<Database>(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-)
+import { supabase } from '../../lib/supabase'
 
 export default function Deals() {
   const navigate = useNavigate()
