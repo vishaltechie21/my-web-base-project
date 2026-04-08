@@ -335,6 +335,28 @@ export default function ManageDocuments() {
         }
     }
 
+    const handleDownload = async (documentId: string) => {
+        if (!profile) return
+        try {
+            const documentService = new DocumentService(profile)
+            const dataUrl = await documentService.getDocumentDataUrl(documentId)
+
+            const a = window.document.createElement('a')
+            a.href = dataUrl
+            a.target = '_blank'
+            a.download = ''
+            a.click()
+        } catch (error) {
+            console.error('Error downloading document:', error)
+            await Swal.fire({
+                title: 'Download Failed',
+                text: error instanceof Error ? error.message : 'Failed to download document',
+                icon: 'error',
+                confirmButtonText: 'OK'
+            })
+        }
+    }
+
     const handlePreview = async (document: HRMSDocument) => {
         if (!profile) return
         try {
@@ -703,17 +725,24 @@ export default function ManageDocuments() {
                                                         <div className="flex items-center gap-3">
                                                             <button
                                                                 onClick={() => handlePreview(doc)}
-                                                                className="text-primary hover:text-primary/80 transition-colors"
-                                                                title="Preview document"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary hover:text-white transition-all shadow-sm"
+                                                                title="View document"
                                                             >
-                                                                <i className="fas fa-eye"></i>
+                                                                <i className="fas fa-eye text-sm"></i>
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleDownload(doc.id)}
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-success/10 text-success hover:bg-success hover:text-white transition-all shadow-sm"
+                                                                title="Download document"
+                                                            >
+                                                                <i className="fas fa-download text-sm"></i>
                                                             </button>
                                                             <button
                                                                 onClick={() => handleDelete(doc.id)}
-                                                                className="text-error hover:text-error/80 transition-colors"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-error/10 text-error hover:bg-error hover:text-white transition-all shadow-sm"
                                                                 title="Delete document"
                                                             >
-                                                                <i className="fas fa-trash"></i>
+                                                                <i className="fas fa-trash text-sm"></i>
                                                             </button>
                                                         </div>
                                                     </td>
