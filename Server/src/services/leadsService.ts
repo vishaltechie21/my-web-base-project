@@ -369,21 +369,90 @@ export class LeadsService {
       throw new Error('Invalid or empty leads array for import');
     }
 
-    const preparedLeads = leads.map(l => {
-      if (!l.name || (!l.phone && !l.email)) {
-        throw new Error('Each imported lead must have a name, and either phone or email');
+    console.log('📥 Processing import:', {
+      leadsCount: leads.length,
+      organizationId,
+      firstLead: leads[0]
+    });
+
+    const preparedLeads = leads.map((l, index) => {
+      // Validate that lead has name (first_name, last_name, full_name, or name)
+      const hasName = l.first_name || l.last_name || l.full_name || l.name;
+      
+      // Validate that lead has phone (required)
+      const hasPhone = l.phone;
+      
+      if (!hasName) {
+        throw new Error(`Row ${index + 1}: Missing name field (first_name, last_name, or full_name required)`);
       }
-      return {
-        ...l,
+      
+      if (!hasPhone) {
+        throw new Error(`Row ${index + 1}: Missing phone number`);
+      }
+      
+      // Build prepared lead with explicit field handling
+      const prepared: Record<string, unknown> = {
+        // Required fields
+        id: l.id,
+        
+        // Name fields
+        first_name: l.first_name || null,
+        last_name: l.last_name || null,
+        full_name: l.full_name || null,
+        
+        // Contact fields
+        phone: l.phone || null,
+        email: l.email || null,
+        mobile: l.mobile || null,
+        
+        // Address fields
+        street: l.street || null,
+        city: l.city || null,
+        state: l.state || null,
+        postal_code: l.postal_code || null,
+        country: l.country || null,
+        
+        // Other fields
+        title: l.title || null,
+        company: l.company || null,
+        fax: l.fax || null,
+        currency: l.currency || null,
+        priority: l.priority || null,
+        private: l.private || null,
+        web_page: l.web_page || null,
+        email_opt_out: l.email_opt_out || null,
+        description: l.description || null,
+        
+        // Status and lead source
+        status: l.status || 'Not Contacted',
+        lead_source: l.lead_source || 'Excel Import',
+        
+        // Deal fields
+        is_deal: l.is_deal || false,
+        
+        // Organization and user fields
         organization_id: organizationId,
-        created_by: userId,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
+        
+        // Default empty array for plot_ids (required field)
+        plot_ids: []
       };
+      
+      return prepared;
     });
 
     const { data, error } = await supabase.from('leads').insert(preparedLeads).select();
-    if (error) throw error;
+    
+    if (error) {
+      console.error('❌ Supabase insert error:', {
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint
+      });
+      throw new Error(`Database insert failed: ${error.message}`);
+    }
+    
+    console.log('✅ Leads inserted successfully:', data?.length);
     return data;
   }
 
