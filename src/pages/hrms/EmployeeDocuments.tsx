@@ -9,7 +9,6 @@ import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import Loader from '../../components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
-const { previewDocument } = await import('../../utils/documentPreview')
 
 export default function EmployeeDocuments() {
   const { data: profile } = useProfile()
@@ -242,7 +241,7 @@ export default function EmployeeDocuments() {
       const documentService = new DocumentService(profile)
       const dataUrl = await documentService.getDocumentDataUrl(document.id)
 
-      
+      const { previewDocument } = await import('../../utils/documentPreview')
       await previewDocument(dataUrl, document.mime_type, document.title || document.file_name || 'Document Preview')
     } catch (error) {
       console.error('Error previewing document:', error)

@@ -68,6 +68,7 @@ export interface LeaveType {
   organization_id: string
   name: string
   max_days_per_year: number
+  max_days_per_month?: number | null
   carry_forward_allowed: boolean
   requires_approval: boolean
   is_active: boolean

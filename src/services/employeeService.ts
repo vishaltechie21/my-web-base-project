@@ -104,6 +104,11 @@ export class EmployeeService {
         delete (profileData as Record<string, unknown>).email
       }
 
+      // Convert empty strings for unique constraints to null
+      if (profileData.employee_id === '') {
+        profileData.employee_id = null;
+      }
+
       // Upload documents if present
       if (documents && documents.length > 0) {
         const documentService = new DocumentService(this.user)

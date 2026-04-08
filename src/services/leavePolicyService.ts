@@ -5,6 +5,7 @@ import type { LeaveType } from '../types/hrms'
 export interface CreateLeaveTypeData {
   name: string
   max_days_per_year: number
+  max_days_per_month?: number | null
   carry_forward_allowed: boolean
   requires_approval?: boolean
 }
@@ -12,6 +13,7 @@ export interface CreateLeaveTypeData {
 export interface UpdateLeaveTypeData {
   name?: string
   max_days_per_year?: number
+  max_days_per_month?: number | null
   carry_forward_allowed?: boolean
   requires_approval?: boolean
   is_active?: boolean
@@ -84,6 +86,7 @@ export class LeavePolicyService {
           organization_id: organizationId,
           name: data.name.trim(),
           max_days_per_year: data.max_days_per_year,
+          max_days_per_month: data.max_days_per_month ?? null,
           carry_forward_allowed: data.carry_forward_allowed || false,
           requires_approval: data.requires_approval !== false, // Default to true
           is_active: true
@@ -224,6 +227,7 @@ export class LeavePolicyService {
       const updateData: Record<string, unknown> = {}
       if (data.name !== undefined) updateData.name = data.name.trim()
       if (data.max_days_per_year !== undefined) updateData.max_days_per_year = data.max_days_per_year
+      if (data.max_days_per_month !== undefined) updateData.max_days_per_month = data.max_days_per_month
       if (data.carry_forward_allowed !== undefined) updateData.carry_forward_allowed = data.carry_forward_allowed
       if (data.requires_approval !== undefined) updateData.requires_approval = data.requires_approval
       if (data.is_active !== undefined) updateData.is_active = data.is_active

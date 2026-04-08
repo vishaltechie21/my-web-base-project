@@ -401,7 +401,12 @@ export default function Leaves() {
       resetRequestForm()
     } catch (error) {
       console.error('Error requesting leave:', error)
-      alert(error instanceof Error ? error.message : 'Failed to request leave')
+      await Swal.fire({
+        title: 'Leave Request Failed',
+        text: error instanceof Error ? error.message : 'Failed to request leave',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     }
   }
 
@@ -714,6 +719,12 @@ export default function Leaves() {
                         <span>Used: {metrics.used}/{metrics.allocated}</span>
                         <span>{metrics.utilizationPercent.toFixed(0)}%</span>
                       </div>
+                      {balance.leave_type?.max_days_per_month && balance.leave_type.max_days_per_month > 0 && (
+                        <div className="mt-2 flex items-center text-xs text-info bg-info/5 rounded px-2 py-1">
+                          <i className="fas fa-calendar-day mr-1.5"></i>
+                          <span>Max {balance.leave_type.max_days_per_month} day(s)/month</span>
+                        </div>
+                      )}
                     </div>
                   )
                 })}
@@ -845,6 +856,20 @@ export default function Leaves() {
                     <option key={type.id} value={type.id}>{type.name}</option>
                   ))}
                 </select>
+                {(() => {
+                  const selectedType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+                  if (selectedType?.max_days_per_month && selectedType.max_days_per_month > 0) {
+                    return (
+                      <div className="mt-2 flex items-start gap-2 p-2.5 bg-info/5 border border-info/20 rounded-lg text-sm text-info">
+                        <i className="fas fa-info-circle mt-0.5 flex-shrink-0"></i>
+                        <span>
+                          This leave type allows a maximum of <strong>{selectedType.max_days_per_month} day(s)</strong> per month.
+                        </span>
+                      </div>
+                    )
+                  }
+                  return null
+                })()}
               </div>
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Start Date</label>
@@ -2217,9 +2242,11 @@ function LeaveTypesTab({
   const [formData, setFormData] = useState({
     name: '',
     max_days_per_year: '' as number | '',
+    max_days_per_month: '' as number | '' | null,
     carry_forward_allowed: false,
     requires_approval: true
   })
+  const [maxDaysPerMonthError, setMaxDaysPerMonthError] = useState<string | null>(null)
   const [maxDaysError, setMaxDaysError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const MAX_DAYS_LIMIT = 365
@@ -2230,11 +2257,14 @@ function LeaveTypesTab({
   const hasUnsavedChanges = useMemo(() => {
     if (editingType) {
       // For editing: compare with original leave type
+      const currentMonthly = typeof formData.max_days_per_month === 'number' ? formData.max_days_per_month : null
+      const originalMonthly = editingType.max_days_per_month ?? null
       return (
         formData.name.trim() !== editingType.name.trim() ||
         (typeof formData.max_days_per_year === 'number'
           ? formData.max_days_per_year
           : 0) !== (editingType.max_days_per_year ?? 0) ||
+        currentMonthly !== originalMonthly ||
         formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
         formData.requires_approval !== editingType.requires_approval
       )
@@ -2243,6 +2273,7 @@ function LeaveTypesTab({
       return (
         formData.name.trim() !== '' ||
         formData.max_days_per_year !== '' ||
+        (formData.max_days_per_month !== '' && formData.max_days_per_month !== null) ||
         formData.carry_forward_allowed !== false ||
         formData.requires_approval !== true
       )
@@ -2254,6 +2285,7 @@ function LeaveTypesTab({
     (typeof formData.max_days_per_year === 'number'
       ? formData.max_days_per_year
       : 0) !== (editingType.max_days_per_year ?? 0) ||
+    (typeof formData.max_days_per_month === 'number' ? formData.max_days_per_month : null) !== (editingType.max_days_per_month ?? null) ||
     formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
     formData.requires_approval !== editingType.requires_approval
     : true
@@ -2324,6 +2356,19 @@ function LeaveTypesTab({
       return
     }
 
+    // Validate max_days_per_month vs max_days_per_year
+    const maxMonthly = typeof formData.max_days_per_month === 'number' ? formData.max_days_per_month : null
+    if (maxMonthly !== null && maxMonthly > 0 && maxDays < maxMonthly * 12) {
+      setMaxDaysPerMonthError(`Max Days Per Year must be at least ${maxMonthly * 12} (${maxMonthly} × 12 months) when monthly limit is ${maxMonthly}`)
+      await Swal.fire({
+        title: 'Validation Error',
+        text: `Max Days Per Year must be at least ${maxMonthly * 12} when monthly limit is ${maxMonthly} day(s). Currently set to ${maxDays}.`,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
     try {
       const organizationId = profile.organization_id || profile.id
       const policyService = new LeavePolicyService(profile)
@@ -2331,7 +2376,8 @@ function LeaveTypesTab({
       // Convert to number for submission
       const submitData = {
         ...formData,
-        max_days_per_year: maxDays
+        max_days_per_year: maxDays,
+        max_days_per_month: maxMonthly
       }
 
       let response
@@ -2352,6 +2398,7 @@ function LeaveTypesTab({
         const resetData = {
           name: '',
           max_days_per_year: '' as number | '',
+          max_days_per_month: '' as number | '' | null,
           carry_forward_allowed: false,
           requires_approval: true
         }
@@ -2359,6 +2406,7 @@ function LeaveTypesTab({
         setEditingType(null)
         setFormData(resetData)
         setMaxDaysError(null)
+        setMaxDaysPerMonthError(null)
         setNameError(null)
         onReload()
       } else {
@@ -2386,6 +2434,7 @@ function LeaveTypesTab({
       const resetData = {
         name: '',
         max_days_per_year: '' as number | '',
+        max_days_per_month: '' as number | '' | null,
         carry_forward_allowed: false,
         requires_approval: true
       }
@@ -2393,6 +2442,7 @@ function LeaveTypesTab({
       setEditingType(null)
       setFormData(resetData)
       setMaxDaysError(null)
+      setMaxDaysPerMonthError(null)
       setNameError(null)
       return
     }
@@ -2420,6 +2470,7 @@ function LeaveTypesTab({
       const resetData = {
         name: '',
         max_days_per_year: '' as number | '',
+        max_days_per_month: '' as number | '' | null,
         carry_forward_allowed: false,
         requires_approval: true
       }
@@ -2436,6 +2487,7 @@ function LeaveTypesTab({
     const initial = {
       name: leaveType.name,
       max_days_per_year: leaveType.max_days_per_year as number,
+      max_days_per_month: (leaveType.max_days_per_month ?? '') as number | '' | null,
       carry_forward_allowed: leaveType.carry_forward_allowed,
       requires_approval: leaveType.requires_approval
     }
@@ -2538,6 +2590,7 @@ function LeaveTypesTab({
               const initial = {
                 name: '',
                 max_days_per_year: '' as number | '',
+                max_days_per_month: '' as number | '' | null,
                 carry_forward_allowed: false,
                 requires_approval: true
               }
@@ -2594,6 +2647,12 @@ function LeaveTypesTab({
                   <span>Max Days/Year:</span>
                   <span className="font-medium text-neutral-900">{type.max_days_per_year}</span>
                 </div>
+                {type.max_days_per_month && type.max_days_per_month > 0 && (
+                  <div className="flex justify-between">
+                    <span>Max Days/Month:</span>
+                    <span className="font-medium text-primary">{type.max_days_per_month}</span>
+                  </div>
+                )}
                 {type.carry_forward_allowed && (
                   <div className="flex items-center text-success">
                     <i className="fas fa-check-circle mr-2"></i>
@@ -2773,6 +2832,67 @@ function LeaveTypesTab({
                     {maxDaysError}
                   </p>
                 )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Max Days Per Month <span className="text-neutral-400 text-xs">(Optional)</span>
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={formData.max_days_per_month === '' || formData.max_days_per_month === null ? '' : formData.max_days_per_month}
+                  onChange={(e) => {
+                    const inputValue = e.target.value
+                    if (inputValue === '') {
+                      setFormData({ ...formData, max_days_per_month: '' })
+                      setMaxDaysPerMonthError(null)
+                      return
+                    }
+                    const value = parseInt(inputValue)
+                    if (isNaN(value)) return
+                    if (value > 31) return
+
+                    setFormData(prev => {
+                      const updated = { ...prev, max_days_per_month: value }
+                      // Auto-fill yearly if not manually set or if current yearly is less than required minimum
+                      const minYearly = value * 12
+                      const currentYearly = typeof prev.max_days_per_year === 'number' ? prev.max_days_per_year : 0
+                      if (currentYearly < minYearly) {
+                        updated.max_days_per_year = minYearly
+                      }
+                      return updated
+                    })
+
+                    if (maxDaysPerMonthError) {
+                      setMaxDaysPerMonthError(null)
+                    }
+                    if (maxDaysError) {
+                      setMaxDaysError(null)
+                    }
+                  }}
+                  placeholder="e.g., 1"
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${maxDaysPerMonthError
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-primary'
+                    }`}
+                />
+                {maxDaysPerMonthError && (
+                  <p className="mt-1 text-sm text-error flex items-center">
+                    <i className="fas fa-exclamation-circle mr-1"></i>
+                    {maxDaysPerMonthError}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-neutral-500">
+                  <i className="fas fa-info-circle mr-1"></i>
+                  Leave blank for no monthly limit. If set, employees can only use this many days of this leave type per month.
+                  {typeof formData.max_days_per_month === 'number' && formData.max_days_per_month > 0 && (
+                    <span className="block mt-1 text-primary font-medium">
+                      Min yearly quota needed: {formData.max_days_per_month * 12} days ({formData.max_days_per_month} × 12 months)
+                    </span>
+                  )}
+                </p>
               </div>
 
               <div className="flex items-center">

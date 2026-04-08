@@ -105,6 +105,37 @@ export class LeaveService {
       if (balance && balance.available_days < totalDays) {
         throw new Error(`Insufficient leave balance. Available: ${balance.available_days} days`)
       }
+      // BUSINESS RULE: Monthly limit check (configurable per leave type)
+      const { data: leaveTypeInfo } = await supabase
+        .from('leave_types')
+        .select('name, max_days_per_month')
+        .eq('id', data.leave_type_id)
+        .single()
+
+      if (leaveTypeInfo && leaveTypeInfo.max_days_per_month && leaveTypeInfo.max_days_per_month > 0) {
+        const reqMonth = startDate.getMonth() // 0-indexed
+        const reqYear = startDate.getFullYear()
+        const monthStart = `${reqYear}-${String(reqMonth + 1).padStart(2, '0')}-01`
+        const monthEndDate = new Date(reqYear, reqMonth + 1, 0)
+        const monthEndStr = `${reqYear}-${String(reqMonth + 1).padStart(2, '0')}-${String(monthEndDate.getDate()).padStart(2, '0')}`
+
+        const { data: monthlyRequests, error: monthlyError } = await supabase
+          .from('leave_requests')
+          .select('id, total_days')
+          .eq('user_id', userId)
+          .eq('leave_type_id', data.leave_type_id)
+          .in('status', ['pending', 'approved'])
+          .gte('start_date', monthStart)
+          .lte('start_date', monthEndStr)
+
+        if (!monthlyError && monthlyRequests) {
+          const usedDaysThisMonth = monthlyRequests.reduce((sum, r) => sum + (r.total_days || 0), 0)
+
+          if (usedDaysThisMonth + totalDays > leaveTypeInfo.max_days_per_month) {
+            throw new Error(`You can only apply for a maximum of ${leaveTypeInfo.max_days_per_month} day(s) of ${leaveTypeInfo.name} per month. You have already used ${usedDaysThisMonth} day(s) this month.`)
+          }
+        }
+      }
 
       const { data: leaveRequest, error } = await supabase
         .from('leave_requests')
