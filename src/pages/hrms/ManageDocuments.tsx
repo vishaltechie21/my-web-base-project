@@ -341,32 +341,8 @@ export default function ManageDocuments() {
             const documentService = new DocumentService(profile)
             const dataUrl = await documentService.getDocumentDataUrl(document.id)
 
-            // Check if it's an image or PDF
-            const isImage = document.mime_type.startsWith('image/')
-            const isPdf = document.mime_type === 'application/pdf'
-
-            if (isImage || isPdf) {
-                // Open in modal for preview
-                await Swal.fire({
-                    title: document.title,
-                    html: isImage
-                        ? `<img src="${dataUrl}" alt="${document.title}" style="max-width: 100%; max-height: 70vh; object-fit: contain;" />`
-                        : `<iframe src="${dataUrl}" style="width: 100%; height: 70vh; border: none;"></iframe>`,
-                    width: '90%',
-                    showCloseButton: true,
-                    showConfirmButton: false,
-                    customClass: {
-                        popup: 'document-preview-modal'
-                    }
-                })
-            } else {
-                // For other file types, download instead
-                const a = window.document.createElement('a')
-                a.href = dataUrl
-                a.target = '_blank'
-                a.download = ''
-                a.click()
-            }
+            const { previewDocument } = await import('../../utils/documentPreview')
+            await previewDocument(dataUrl, document.mime_type, document.title || document.file_name || 'Document Preview')
         } catch (error) {
             console.error('Error previewing document:', error)
             await Swal.fire({

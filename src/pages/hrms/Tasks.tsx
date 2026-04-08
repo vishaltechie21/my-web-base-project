@@ -654,16 +654,23 @@ export default function Tasks() {
         const docService = new DocumentService(profile)
 
         // Show loading toast or indicator if needed, but for now just wait
-        const url = await docService.getDocumentDataUrl(docId)
+        const blob = await docService.downloadDocument(docId)
+        
+        // Create a temporary link to trigger download
+        const url = window.URL.createObjectURL(blob)
+        let fileName = attachment.file_name
+        const extMatch = attachment.file_url.match(/\.([a-zA-Z0-9]+)$/)
+        if (extMatch && !fileName.toLowerCase().endsWith(`.${extMatch[1].toLowerCase()}`)) {
+          fileName += `.${extMatch[1]}`
+        }
 
-        // Create a temporary link to trigger download/view
         const link = document.createElement('a')
         link.href = url
-        link.download = attachment.file_name
-        link.target = '_blank'
+        link.download = fileName
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
       } else {
         window.open(attachment.file_url, '_blank')
       }

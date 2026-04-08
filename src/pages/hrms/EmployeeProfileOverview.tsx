@@ -1,6 +1,7 @@
 import React from 'react'
 import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+const { previewDocument } = await import('../../utils/documentPreview');
 
 export default function EmployeeProfileOverview({
   employee,
@@ -15,22 +16,7 @@ export default function EmployeeProfileOverview({
   canChangeStatus = false,
   onChangeStatus
 }: EmployeeProfileOverviewProps) {
-  const handleDocumentPreview = (doc: HRMSDocument) => {
-    if (doc.file_path && doc.file_path.startsWith('http')) {
-      window.open(doc.file_path, '_blank')
-      return
-    }
-
-    if (doc.file_data) {
-      const dataUrl = `data:${doc.mime_type};base64,${doc.file_data}`
-      const win = window.open()
-      if (win) {
-        win.document.write(`<iframe src="${dataUrl}" frameborder="0" style="border:0; top:0px; left:0px; bottom:0px; right:0px; width:100%; height:100%;" allowfullscreen></iframe>`)
-      }
-    }
-  }
-
-  const handleDocumentDownload = (doc: HRMSDocument) => {
+  const handleDocumentPreview = async (doc: HRMSDocument) => {
     let url = ''
     if (doc.file_path && doc.file_path.startsWith('http')) {
       url = doc.file_path
@@ -39,12 +25,59 @@ export default function EmployeeProfileOverview({
     }
 
     if (url) {
-      const link = document.createElement('a')
-      link.href = url
-      link.download = doc.title || doc.file_name || 'document'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
+      await previewDocument(url, doc.mime_type, doc.title || doc.file_name || 'Document Prefix');
+    }
+  }
+
+  const handleDocumentDownload = async (doc: HRMSDocument) => {
+    let url = ''
+    if (doc.file_path && doc.file_path.startsWith('http')) {
+      url = doc.file_path
+    } else if (doc.file_data) {
+      url = `data:${doc.mime_type};base64,${doc.file_data}`
+    }
+
+    if (url) {
+      try {
+        const response = await fetch(url)
+        if (!response.ok) throw new Error('Network response was not ok')
+        const blob = await response.blob()
+        const objectUrl = window.URL.createObjectURL(blob)
+        let fileName = doc.title || doc.file_name || 'document'
+        if (doc.file_name || doc.file_path) {
+          const sourceName = doc.file_path || doc.file_name || ''
+          const extMatch = sourceName.match(/\.([a-zA-Z0-9]+)$/)
+          if (extMatch && !fileName.toLowerCase().endsWith(`.${extMatch[1].toLowerCase()}`)) {
+            fileName += `.${extMatch[1]}`
+          }
+        }
+
+        const link = document.createElement('a')
+        link.href = objectUrl
+        link.download = fileName
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        window.URL.revokeObjectURL(objectUrl)
+      } catch (error) {
+        console.error('Download failed via fetch, falling back to direct link:', error)
+        // Fallback for CORS issues or other fetch failures
+        let fileName = doc.title || doc.file_name || 'document'
+        if (doc.file_name || doc.file_path) {
+          const sourceName = doc.file_path || doc.file_name || ''
+          const extMatch = sourceName.match(/\.([a-zA-Z0-9]+)$/)
+          if (extMatch && !fileName.toLowerCase().endsWith(`.${extMatch[1].toLowerCase()}`)) {
+            fileName += `.${extMatch[1]}`
+          }
+        }
+        const link = document.createElement('a')
+        link.href = url
+        link.target = '_blank'
+        link.download = fileName
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+      }
     }
   }
 
