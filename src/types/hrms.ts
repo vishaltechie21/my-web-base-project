@@ -101,7 +101,12 @@ export interface LeaveType {
   organization_id: string
   name: string
   max_days_per_year: number
+  max_days_per_month?: number | null
   carry_forward_allowed: boolean
+  max_carry_forward_days?: number | null
+  is_encashable?: boolean
+  probation_eligible?: boolean
+  probation_months_required?: number
   requires_approval: boolean
   is_active: boolean
   created_at: string

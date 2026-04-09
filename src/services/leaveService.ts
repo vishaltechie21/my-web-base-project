@@ -105,6 +105,68 @@ export class LeaveService {
       if (balance && balance.available_days < totalDays) {
         throw new Error(`Insufficient leave balance. Available: ${balance.available_days} days`)
       }
+      // BUSINESS RULE: Monthly limit check (configurable per leave type)
+      const { data: leaveTypeInfo } = await supabase
+        .from('leave_types')
+        .select('name, max_days_per_month, probation_eligible, probation_months_required')
+        .eq('id', data.leave_type_id)
+        .single()
+
+      // BUSINESS RULE: Probation eligibility check
+      if (leaveTypeInfo && leaveTypeInfo.probation_eligible === false) {
+        // Check if user is on probation
+        const { data: userProfile } = await supabase
+          .from('users')
+          .select('date_of_joining, preferences')
+          .eq('id', userId)
+          .single()
+
+        if (userProfile) {
+          const isProbation = userProfile.preferences && (userProfile.preferences as Record<string, unknown>).is_probation === true
+          const probationMonthsRequired = leaveTypeInfo.probation_months_required || 3
+
+          if (isProbation) {
+            throw new Error(`${leaveTypeInfo.name} is not available during probation period. You need to complete ${probationMonthsRequired} months of service.`)
+          }
+
+          // Also check based on date_of_joining if probation_months_required is set
+          if (userProfile.date_of_joining && probationMonthsRequired > 0) {
+            const joiningDate = new Date(userProfile.date_of_joining)
+            const eligibleDate = new Date(joiningDate)
+            eligibleDate.setMonth(eligibleDate.getMonth() + probationMonthsRequired)
+
+            if (new Date() < eligibleDate) {
+              const monthsRemaining = Math.ceil((eligibleDate.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24 * 30))
+              throw new Error(`${leaveTypeInfo.name} requires ${probationMonthsRequired} months of service. You have approximately ${monthsRemaining} month(s) remaining.`)
+            }
+          }
+        }
+      }
+
+      if (leaveTypeInfo && leaveTypeInfo.max_days_per_month && leaveTypeInfo.max_days_per_month > 0) {
+        const reqMonth = startDate.getMonth() // 0-indexed
+        const reqYear = startDate.getFullYear()
+        const monthStart = `${reqYear}-${String(reqMonth + 1).padStart(2, '0')}-01`
+        const monthEndDate = new Date(reqYear, reqMonth + 1, 0)
+        const monthEndStr = `${reqYear}-${String(reqMonth + 1).padStart(2, '0')}-${String(monthEndDate.getDate()).padStart(2, '0')}`
+
+        const { data: monthlyRequests, error: monthlyError } = await supabase
+          .from('leave_requests')
+          .select('id, total_days')
+          .eq('user_id', userId)
+          .eq('leave_type_id', data.leave_type_id)
+          .in('status', ['pending', 'approved'])
+          .gte('start_date', monthStart)
+          .lte('start_date', monthEndStr)
+
+        if (!monthlyError && monthlyRequests) {
+          const usedDaysThisMonth = monthlyRequests.reduce((sum, r) => sum + (r.total_days || 0), 0)
+
+          if (usedDaysThisMonth + totalDays > leaveTypeInfo.max_days_per_month) {
+            throw new Error(`You can only apply for a maximum of ${leaveTypeInfo.max_days_per_month} day(s) of ${leaveTypeInfo.name} per month. You have already used ${usedDaysThisMonth} day(s) this month.`)
+          }
+        }
+      }
 
       const { data: leaveRequest, error } = await supabase
         .from('leave_requests')
