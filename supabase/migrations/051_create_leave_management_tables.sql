@@ -24,6 +24,23 @@ CREATE TABLE IF NOT EXISTS public.leave_types (
   UNIQUE(organization_id, name)
 );
 
+-- Leave Policy Enhancement Migration
+ALTER TABLE leave_types
+  ADD COLUMN IF NOT EXISTS max_carry_forward_days INTEGER DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS is_encashable BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS probation_eligible BOOLEAN DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS probation_months_required INTEGER DEFAULT 0;
+
+-- Add max_days_per_month column to leave_types table
+-- This allows organizations to configure a monthly cap on each leave type
+-- NULL means no monthly limit (only yearly limit applies)
+
+ALTER TABLE leave_types
+ADD COLUMN IF NOT EXISTS max_days_per_month integer NULL;
+
+COMMENT ON COLUMN leave_types.max_days_per_month
+IS 'Maximum number of leave days an employee can take per calendar month. NULL means no monthly limit.';
+
 -- 3) Create leave_requests table
 CREATE TABLE IF NOT EXISTS public.leave_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
