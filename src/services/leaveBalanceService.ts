@@ -94,13 +94,17 @@ export class LeaveBalanceService {
           }
 
           // Create new balance record
+          const allocatedDays = leaveType.is_short_leave
+            ? (leaveType.max_leaves_per_month ?? 0) * 12
+            : (leaveType.max_days_per_year || 0)
+
           const { data: balance, error: balanceError } = await supabase
             .from('leave_balances')
             .insert({
               user_id: userId,
               leave_type_id: leaveType.id,
               year: currentYear,
-              allocated_days: leaveType.max_days_per_year || 0,
+              allocated_days: allocatedDays,
               used_days: 0,
               carried_forward_days: carriedForwardDays
             })

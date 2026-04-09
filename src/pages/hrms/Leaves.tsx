@@ -45,7 +45,9 @@ export default function Leaves() {
       leave_type_id: '',
       start_date: '',
       end_date: '',
-      reason: ''
+      reason: '',
+      sl_date: '',
+      sl_start_time: ''
     }),
     []
   )
@@ -350,53 +352,73 @@ export default function Leaves() {
       requestForm.leave_type_id !== initialRequestForm.leave_type_id ||
       requestForm.start_date !== initialRequestForm.start_date ||
       requestForm.end_date !== initialRequestForm.end_date ||
-      requestForm.reason.trim() !== initialRequestForm.reason.trim()
+      requestForm.reason.trim() !== initialRequestForm.reason.trim() ||
+      requestForm.sl_date !== initialRequestForm.sl_date ||
+      requestForm.sl_start_time !== initialRequestForm.sl_start_time
     )
   }, [requestForm, initialRequestForm])
 
   const handleRequestLeave = async () => {
     if (!profile) return
 
-    // Validate end date is not before start date
-    if (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) {
-      await Swal.fire({
-        title: 'Validation Error',
-        text: 'End date must be the same as or after the start date',
-        icon: 'error'
-      })
-      return
-    }
-
-    // Validation for Sick Leave
     const selectedLeaveType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
-    if (selectedLeaveType?.name.toLowerCase() === 'sick leave') {
+
+    // SHORT LEAVE specific validation
+    if (selectedLeaveType?.is_short_leave) {
+      if (!requestForm.sl_date) {
+        await Swal.fire({ title: 'Validation Error', text: 'Leave date is required for Short Leave', icon: 'error' })
+        return
+      }
+      if (!requestForm.sl_start_time) {
+        await Swal.fire({ title: 'Validation Error', text: 'Start time is required for Short Leave', icon: 'error' })
+        return
+      }
       if (!requestForm.reason.trim()) {
+        await Swal.fire({ title: 'Validation Error', text: 'Reason is required for Short Leave', icon: 'error' })
+        return
+      }
+    } else {
+      // Regular leave validation
+      // Validate end date is not before start date
+      if (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) {
         await Swal.fire({
           title: 'Validation Error',
-          text: 'Reason is required for Sick Leave',
+          text: 'End date must be the same as or after the start date',
           icon: 'error'
         })
         return
       }
-      const today = new Date().toISOString().split('T')[0]
-      if (requestForm.start_date > today || requestForm.end_date > today) {
-        await Swal.fire({
-          title: 'Validation Error',
-          text: 'Future dates are not allowed for Sick Leave',
-          icon: 'error'
-        })
-        return
-      }
-    } else if (selectedLeaveType) {
-      // For other leave types, validation for past dates
-      const today = new Date().toISOString().split('T')[0]
-      if (requestForm.start_date < today || requestForm.end_date < today) {
-        await Swal.fire({
-          title: 'Validation Error',
-          text: 'Past dates are not allowed for this leave type',
-          icon: 'error'
-        })
-        return
+
+      // Validation for Sick Leave
+      if (selectedLeaveType?.name.toLowerCase() === 'sick leave') {
+        if (!requestForm.reason.trim()) {
+          await Swal.fire({
+            title: 'Validation Error',
+            text: 'Reason is required for Sick Leave',
+            icon: 'error'
+          })
+          return
+        }
+        const today = new Date().toISOString().split('T')[0]
+        if (requestForm.start_date > today || requestForm.end_date > today) {
+          await Swal.fire({
+            title: 'Validation Error',
+            text: 'Future dates are not allowed for Sick Leave',
+            icon: 'error'
+          })
+          return
+        }
+      } else if (selectedLeaveType) {
+        // For other leave types, validation for past dates
+        const today = new Date().toISOString().split('T')[0]
+        if (requestForm.start_date < today || requestForm.end_date < today) {
+          await Swal.fire({
+            title: 'Validation Error',
+            text: 'Past dates are not allowed for this leave type',
+            icon: 'error'
+          })
+          return
+        }
       }
     }
 
@@ -404,7 +426,7 @@ export default function Leaves() {
       const leaveService = new LeaveService(profile)
       await leaveService.requestLeave(profile.id, requestForm)
       setShowRequestForm(false)
-      setRequestForm({ leave_type_id: '', start_date: '', end_date: '', reason: '' })
+      setRequestForm({ leave_type_id: '', start_date: '', end_date: '', reason: '', sl_date: '', sl_start_time: '' })
 
       // Show success message and refresh data
       await Swal.fire({
@@ -731,64 +753,6 @@ export default function Leaves() {
               <p className="text-xs text-neutral-500 mt-2">Total days used this year</p>
             </div>
           </div>
-
-          {/* Leave Balance by Type Cards */}
-          {displayBalances.length > 0 && (
-            <div className="mb-8">
-              <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-                <i className="fas fa-chart-pie mr-2 text-neutral-600"></i>
-                Quick Balance Overview
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {displayBalances.map((balance) => {
-                  const metrics = getLeaveBalanceMetrics(balance)
-
-                  return (
-                    <div
-                      key={balance.id}
-                      className="bg-background-secondary p-4 rounded-lg shadow-lg border"
-                    >
-                      <div className="flex items-start justify-between mb-2">
-                        <h3 className="font-semibold text-neutral-900 w-xs truncate">
-                          {balance.leave_type?.name || 'Leave'}
-                        </h3>
-                        <span className="text-2xl font-bold text-primary">
-                          {metrics.available}
-                        </span>
-                      </div>
-                      <div className="text-xs text-neutral-600 mb-2">
-                        <div className="flex justify-between">
-                          <span>Available:</span>
-                          <span className="font-medium text-success">{metrics.available} days</span>
-                        </div>
-                      </div>
-                      <div className="w-full bg-neutral-200 rounded-full h-1.5">
-                        <div
-                          className={`h-1.5 rounded-full transition-all ${metrics.utilizationPercent >= 90
-                            ? 'bg-error'
-                            : metrics.utilizationPercent >= 70
-                              ? 'bg-warning'
-                              : 'bg-success'
-                            }`}
-                          style={{ width: `${Math.min(metrics.utilizationPercent, 100)}%` }}
-                        ></div>
-                      </div>
-                      <div className="flex justify-between text-xs text-neutral-500 mt-1">
-                        <span>Used: {metrics.used}/{metrics.allocated}</span>
-                        <span>{metrics.utilizationPercent.toFixed(0)}%</span>
-                      </div>
-                      {balance.leave_type?.max_days_per_month && balance.leave_type.max_days_per_month > 0 && (
-                        <div className="mt-2 flex items-center text-xs text-info bg-info/5 rounded px-2 py-1">
-                          <i className="fas fa-calendar-day mr-1.5"></i>
-                          <span>Max {balance.leave_type.max_days_per_month} day(s)/month</span>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
         </>
       )}
 
@@ -916,6 +880,17 @@ export default function Leaves() {
                 </select>
                 {(() => {
                   const selectedType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+                  if (selectedType?.is_short_leave) {
+                    return (
+                      <div className="mt-2 flex items-start gap-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
+                        <i className="fas fa-clock mt-0.5 flex-shrink-0"></i>
+                        <span>
+                          <strong>Short Leave</strong>: Up to <strong>{selectedType.max_hours_per_leave} hour(s)</strong> will be deducted from your shift.
+                          Max <strong>{selectedType.max_leaves_per_month}</strong> per month.
+                        </span>
+                      </div>
+                    )
+                  }
                   if (selectedType?.max_days_per_month && selectedType.max_days_per_month > 0) {
                     return (
                       <div className="mt-2 flex items-start gap-2 p-2.5 bg-info/5 border border-info/20 rounded-lg text-sm text-info">
@@ -929,40 +904,82 @@ export default function Leaves() {
                   return null
                 })()}
               </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Start Date</label>
-                <input
-                  type="date"
-                  value={requestForm.start_date}
-                  max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
-                  min={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
-                  onChange={(e) => {
-                    const newStartDate = e.target.value
-                    // If end date is before new start date, set end date to start date
-                    const updatedEndDate = requestForm.end_date && requestForm.end_date < newStartDate ? newStartDate : requestForm.end_date
-                    setRequestForm({ ...requestForm, start_date: newStartDate, end_date: updatedEndDate })
-                  }}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">End Date</label>
-                <input
-                  type="date"
-                  value={requestForm.end_date}
-                  max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
-                  min={requestForm.start_date || (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined)}
-                  onChange={(e) => setRequestForm({ ...requestForm, end_date: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-                {requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date && (
-                  <p className="text-error text-sm mt-1">End date must be the same as or after the start date</p>
-                )}
-              </div>
+
+              {/* Conditional: SL date+time vs Regular date range */}
+              {(() => {
+                const selectedType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+                if (selectedType?.is_short_leave) {
+                  return (
+                    <>
+                      <div>
+                        <label className="block text-sm font-medium text-neutral-700 mb-2">
+                          Leave Date <span className="text-error">*</span>
+                        </label>
+                        <input
+                          type="date"
+                          value={requestForm.sl_date}
+                          min={new Date().toISOString().split('T')[0]}
+                          onChange={(e) => setRequestForm({ ...requestForm, sl_date: e.target.value, start_date: e.target.value, end_date: e.target.value })}
+                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-neutral-700 mb-2">
+                          Start Time <span className="text-error">*</span>
+                        </label>
+                        <input
+                          type="time"
+                          value={requestForm.sl_start_time}
+                          onChange={(e) => setRequestForm({ ...requestForm, sl_start_time: e.target.value })}
+                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                        <p className="mt-1 text-xs text-neutral-500">
+                          <i className="fas fa-info-circle mr-1"></i>
+                          Select the time within your shift when the Short Leave should start.
+                        </p>
+                      </div>
+                    </>
+                  )
+                }
+                return (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium text-neutral-700 mb-2">Start Date</label>
+                      <input
+                        type="date"
+                        value={requestForm.start_date}
+                        max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                        min={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                        onChange={(e) => {
+                          const newStartDate = e.target.value
+                          const updatedEndDate = requestForm.end_date && requestForm.end_date < newStartDate ? newStartDate : requestForm.end_date
+                          setRequestForm({ ...requestForm, start_date: newStartDate, end_date: updatedEndDate })
+                        }}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-neutral-700 mb-2">End Date</label>
+                      <input
+                        type="date"
+                        value={requestForm.end_date}
+                        max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                        min={requestForm.start_date || (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined)}
+                        onChange={(e) => setRequestForm({ ...requestForm, end_date: e.target.value })}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
+                      {requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date && (
+                        <p className="text-error text-sm mt-1">End date must be the same as or after the start date</p>
+                      )}
+                    </div>
+                  </>
+                )
+              })()}
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Reason
-                  {leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' && <span className="text-red-500 ml-1">*</span>}
+                  {(leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ||
+                    leaveTypes.find(t => t.id === requestForm.leave_type_id)?.is_short_leave) && <span className="text-red-500 ml-1">*</span>}
                 </label>
                 <textarea
                   value={requestForm.reason}
@@ -994,30 +1011,34 @@ export default function Leaves() {
                 </button>
                 <button
                   onClick={handleRequestLeave}
-                  disabled={
-                    !requestForm.leave_type_id ||
-                    !requestForm.start_date ||
-                    !requestForm.end_date ||
-                    (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' &&
-                      (!requestForm.reason.trim() ||
-                        requestForm.start_date > new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date > new Date().toISOString().split('T')[0])) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' &&
-                      (requestForm.start_date < new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date < new Date().toISOString().split('T')[0]))
-                  }
-                  className={`px-4 py-2 rounded-lg text-white ${!requestForm.leave_type_id ||
-                    !requestForm.start_date ||
-                    !requestForm.end_date ||
-                    (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' &&
-                      (!requestForm.reason.trim() ||
-                        requestForm.start_date > new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date > new Date().toISOString().split('T')[0])) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' &&
-                      (requestForm.start_date < new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date < new Date().toISOString().split('T')[0]))
+                  disabled={(() => {
+                    const selectedType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+                    if (!requestForm.leave_type_id) return true
+                    if (selectedType?.is_short_leave) {
+                      return !requestForm.sl_date || !requestForm.sl_start_time || !requestForm.reason.trim()
+                    }
+                    if (!requestForm.start_date || !requestForm.end_date) return true
+                    if (requestForm.end_date < requestForm.start_date) return true
+                    const today = new Date().toISOString().split('T')[0]
+                    if (selectedType?.name.toLowerCase() === 'sick leave') {
+                      return !requestForm.reason.trim() || requestForm.start_date > today || requestForm.end_date > today
+                    }
+                    return requestForm.start_date < today || requestForm.end_date < today
+                  })()}
+                  className={`px-4 py-2 rounded-lg text-white ${(() => {
+                    const selectedType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+                    if (!requestForm.leave_type_id) return true
+                    if (selectedType?.is_short_leave) {
+                      return !requestForm.sl_date || !requestForm.sl_start_time || !requestForm.reason.trim()
+                    }
+                    if (!requestForm.start_date || !requestForm.end_date) return true
+                    if (requestForm.end_date < requestForm.start_date) return true
+                    const today = new Date().toISOString().split('T')[0]
+                    if (selectedType?.name.toLowerCase() === 'sick leave') {
+                      return !requestForm.reason.trim() || requestForm.start_date > today || requestForm.end_date > today
+                    }
+                    return requestForm.start_date < today || requestForm.end_date < today
+                  })()
                     ? 'bg-neutral-400 cursor-not-allowed'
                     : 'bg-primary hover:bg-primary/90 cursor-pointer'
                     }`}
@@ -1057,9 +1078,18 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
               <div key={request.id} className="border border-neutral-200 rounded-lg p-4">
                 <div className="flex justify-between items-start mb-2">
                   <div>
-                    <h3 className="font-semibold text-neutral-900">{request.leave_type?.name || 'Leave'}</h3>
+                    <h3 className="font-semibold text-neutral-900 flex items-center gap-1.5">
+                      {request.leave_type?.name || 'Leave'}
+                      {request.is_short_leave && (
+                        <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
+                      )}
+                    </h3>
                     <p className="text-sm text-neutral-600">
-                      {request.user?.name} • {format(parseISO(request.start_date), 'dd/MM/yyyy')} - {format(parseISO(request.end_date), 'dd/MM/yyyy')}
+                      {request.user?.name} •{' '}
+                      {request.is_short_leave && request.sl_date
+                        ? `${format(parseISO(request.sl_date), 'dd/MM/yyyy')} at ${request.sl_start_time || ''} (${request.sl_hours || 0} hr(s))`
+                        : `${format(parseISO(request.start_date), 'dd/MM/yyyy')} - ${format(parseISO(request.end_date), 'dd/MM/yyyy')}`
+                      }
                     </p>
                     <p className="text-neutral-700 mt-2 break-words">{request.reason}</p>
                   </div>
@@ -1188,13 +1218,18 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
             const utilizationPercent = metrics.utilizationPercent
 
             return (
-              <div key={balance.id} className="border border-neutral-200 rounded-lg p-4 bg-white">
+              <div key={balance.id} className={`border rounded-lg p-4 bg-white ${balance.leave_type?.is_short_leave ? 'border-amber-200' : 'border-neutral-200'}`}>
                 <div className="flex items-start justify-between mb-3">
-                  <h3 className="text-lg font-semibold text-neutral-900">
-                    {balance.leave_type?.name || 'Leave'}
-                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="text-lg font-semibold text-neutral-900">
+                      {balance.leave_type?.name || 'Leave'}
+                    </h3>
+                    {balance.leave_type?.is_short_leave && (
+                      <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
+                    )}
+                  </div>
                   <div className="text-right">
-                    <div className="text-2xl font-bold text-primary">{availableDays}</div>
+                    <div className={`text-2xl font-bold ${balance.leave_type?.is_short_leave ? 'text-amber-600' : 'text-primary'}`}>{availableDays}</div>
                     <div className="text-xs text-neutral-500">Available</div>
                   </div>
                 </div>
@@ -2371,14 +2406,17 @@ function LeaveTypesTab({
     is_encashable: false,
     probation_eligible: true,
     probation_months_required: 0 as number,
-    requires_approval: true
+    requires_approval: true,
+    is_short_leave: false,
+    max_hours_per_leave: '' as number | '' | null,
+    max_leaves_per_month: '' as number | '' | null
   })
   const [maxDaysPerMonthError, setMaxDaysPerMonthError] = useState<string | null>(null)
   const [maxDaysError, setMaxDaysError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const MAX_DAYS_LIMIT = 365
   const MAX_NAME_LENGTH = 50
-  const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr'
+  const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
 
   // Check if there are unsaved changes
   const hasUnsavedChanges = useMemo(() => {
@@ -2397,7 +2435,10 @@ function LeaveTypesTab({
         formData.is_encashable !== (editingType.is_encashable ?? false) ||
         formData.probation_eligible !== (editingType.probation_eligible ?? true) ||
         formData.probation_months_required !== (editingType.probation_months_required ?? 0) ||
-        formData.requires_approval !== editingType.requires_approval
+        formData.requires_approval !== editingType.requires_approval ||
+        formData.is_short_leave !== (editingType.is_short_leave ?? false) ||
+        (typeof formData.max_hours_per_leave === 'number' ? formData.max_hours_per_leave : null) !== (editingType.max_hours_per_leave ?? null) ||
+        (typeof formData.max_leaves_per_month === 'number' ? formData.max_leaves_per_month : null) !== (editingType.max_leaves_per_month ?? null)
       )
     } else {
       // For new: check if any field has been filled
@@ -2410,7 +2451,10 @@ function LeaveTypesTab({
         formData.is_encashable !== false ||
         formData.probation_eligible !== true ||
         formData.probation_months_required !== 0 ||
-        formData.requires_approval !== true
+        formData.requires_approval !== true ||
+        formData.is_short_leave !== false ||
+        (formData.max_hours_per_leave !== '' && formData.max_hours_per_leave !== null) ||
+        (formData.max_leaves_per_month !== '' && formData.max_leaves_per_month !== null)
       )
     }
   }, [formData, editingType])
@@ -2426,7 +2470,10 @@ function LeaveTypesTab({
     formData.is_encashable !== (editingType.is_encashable ?? false) ||
     formData.probation_eligible !== (editingType.probation_eligible ?? true) ||
     formData.probation_months_required !== (editingType.probation_months_required ?? 0) ||
-    formData.requires_approval !== editingType.requires_approval
+    formData.requires_approval !== editingType.requires_approval ||
+    formData.is_short_leave !== (editingType.is_short_leave ?? false) ||
+    (typeof formData.max_hours_per_leave === 'number' ? formData.max_hours_per_leave : null) !== (editingType.max_hours_per_leave ?? null) ||
+    (typeof formData.max_leaves_per_month === 'number' ? formData.max_leaves_per_month : null) !== (editingType.max_leaves_per_month ?? null)
     : true
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -2517,7 +2564,10 @@ function LeaveTypesTab({
         ...formData,
         max_days_per_year: maxDays,
         max_days_per_month: maxMonthly,
-        max_carry_forward_days: typeof formData.max_carry_forward_days === 'number' ? formData.max_carry_forward_days : null
+        max_carry_forward_days: typeof formData.max_carry_forward_days === 'number' ? formData.max_carry_forward_days : null,
+        is_short_leave: formData.is_short_leave,
+        max_hours_per_leave: typeof formData.max_hours_per_leave === 'number' ? formData.max_hours_per_leave : null,
+        max_leaves_per_month: typeof formData.max_leaves_per_month === 'number' ? formData.max_leaves_per_month : null
       }
 
       let response
@@ -2544,7 +2594,10 @@ function LeaveTypesTab({
           is_encashable: false,
           probation_eligible: true,
           probation_months_required: 0 as number,
-          requires_approval: true
+          requires_approval: true,
+          is_short_leave: false,
+          max_hours_per_leave: '' as number | '' | null,
+          max_leaves_per_month: '' as number | '' | null
         }
         setShowCreateForm(false)
         setEditingType(null)
@@ -2584,7 +2637,10 @@ function LeaveTypesTab({
         is_encashable: false,
         probation_eligible: true,
         probation_months_required: 0 as number,
-        requires_approval: true
+        requires_approval: true,
+        is_short_leave: false,
+        max_hours_per_leave: '' as number | '' | null,
+        max_leaves_per_month: '' as number | '' | null
       }
       setShowCreateForm(false)
       setEditingType(null)
@@ -2624,7 +2680,10 @@ function LeaveTypesTab({
         is_encashable: false,
         probation_eligible: true,
         probation_months_required: 0 as number,
-        requires_approval: true
+        requires_approval: true,
+        is_short_leave: false,
+        max_hours_per_leave: '' as number | '' | null,
+        max_leaves_per_month: '' as number | '' | null
       }
       setShowCreateForm(false)
       setEditingType(null)
@@ -2645,7 +2704,10 @@ function LeaveTypesTab({
       is_encashable: leaveType.is_encashable ?? false,
       probation_eligible: leaveType.probation_eligible ?? true,
       probation_months_required: leaveType.probation_months_required ?? 0,
-      requires_approval: leaveType.requires_approval
+      requires_approval: leaveType.requires_approval,
+      is_short_leave: leaveType.is_short_leave ?? false,
+      max_hours_per_leave: (leaveType.max_hours_per_leave ?? '') as number | '' | null,
+      max_leaves_per_month: (leaveType.max_leaves_per_month ?? '') as number | '' | null
     }
     setFormData(initial)
     setShowCreateForm(true)
@@ -2799,7 +2861,10 @@ function LeaveTypesTab({
                 is_encashable: false,
                 probation_eligible: true,
                 probation_months_required: 0 as number,
-                requires_approval: true
+                requires_approval: true,
+                is_short_leave: false,
+                max_hours_per_leave: '' as number | '' | null,
+                max_leaves_per_month: '' as number | '' | null
               }
               setFormData(initial)
               setMaxDaysError(null)
@@ -2837,7 +2902,12 @@ function LeaveTypesTab({
                   <h3 className="text-lg font-bold text-neutral-900 truncate" title={type.name}>
                     {type.name}
                   </h3>
-                  <p className="text-xs text-neutral-500 uppercase tracking-wider font-semibold">Leave Type</p>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-xs text-neutral-500 uppercase tracking-wider font-semibold">Leave Type</p>
+                    {type.is_short_leave && (
+                      <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
+                    )}
+                  </div>
                 </div>
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-tight ${type.is_active ? 'bg-success/10 text-success' : 'bg-neutral-200 text-neutral-600'
                   }`}>
@@ -2845,8 +2915,21 @@ function LeaveTypesTab({
                 </span>
               </div>
 
-              {/* Days Stats Grid */}
+              {/* Days/Hours Stats Grid */}
               <div className="grid grid-cols-2 gap-3 mb-5">
+                {type.is_short_leave ? (
+                  <>
+                    <div className="bg-amber-50 p-2.5 rounded-lg border border-amber-100">
+                      <p className="text-[10px] text-amber-600 uppercase font-bold">Max Hour(s) / Leave</p>
+                      <p className="text-xl font-black text-amber-800">{type.max_hours_per_leave ?? '-'}</p>
+                    </div>
+                    <div className="bg-amber-50 p-2.5 rounded-lg border border-amber-100">
+                      <p className="text-[10px] text-amber-600 uppercase font-bold">Leaves / Month</p>
+                      <p className="text-xl font-black text-amber-800">{type.max_leaves_per_month ?? '-'}</p>
+                    </div>
+                  </>
+                ) : (
+                  <>
                 <div className="bg-neutral-50 p-2.5 rounded-lg border border-neutral-100">
                   <p className="text-[10px] text-neutral-500 uppercase font-bold">Max / Year</p>
                   <p className="text-xl font-black text-neutral-800">{type.max_days_per_year}</p>
@@ -2856,6 +2939,8 @@ function LeaveTypesTab({
                     <p className="text-[10px] text-primary/70 uppercase font-bold">Max / Month</p>
                     <p className="text-xl font-black text-primary">{type.max_days_per_month}</p>
                   </div>
+                )}
+                  </>
                 )}
               </div>
 
@@ -3018,6 +3103,119 @@ function LeaveTypesTab({
                 </p>
               </div>
 
+              {/* Short Leave Checkbox */}
+              <div className="flex items-center p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <input
+                  type="checkbox"
+                  id="is_short_leave"
+                  checked={formData.is_short_leave}
+                  onChange={(e) => {
+                    const isShort = e.target.checked
+                    setFormData({
+                      ...formData,
+                      is_short_leave: isShort,
+                      // Auto-set SL defaults
+                      ...(isShort ? {
+                        carry_forward_allowed: false,
+                        max_carry_forward_days: '' as number | '' | null,
+                        is_encashable: false,
+                        requires_approval: true,
+                        probation_eligible: false,
+                        probation_months_required: 3,
+                        max_days_per_year: 0 as number | '',
+                        max_days_per_month: '' as number | '' | null,
+                        max_hours_per_leave: '' as number | '' | null,
+                        max_leaves_per_month: '' as number | '' | null
+                      } : {
+                        max_hours_per_leave: '' as number | '' | null,
+                        max_leaves_per_month: '' as number | '' | null,
+                        max_days_per_year: '' as number | '',
+                        max_days_per_month: '' as number | '' | null
+                      })
+                    })
+                    setMaxDaysError(null)
+                    setMaxDaysPerMonthError(null)
+                  }}
+                  className="w-4 h-4 text-amber-600 border-amber-300 rounded focus:ring-amber-500"
+                />
+                <label htmlFor="is_short_leave" className="ml-2 text-sm font-medium text-amber-800">
+                  <i className="fas fa-clock mr-1"></i>
+                  Short Leave (Hour-based)
+                </label>
+                {formData.is_short_leave && (
+                  <span className="ml-auto text-[10px] bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full font-semibold uppercase">
+                    SL Mode
+                  </span>
+                )}
+              </div>
+
+              {/* SL Mode: Max Hours Per Leave + Max Leaves Per Month */}
+              {formData.is_short_leave ? (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                      Max Hours Per Leave <span className="text-error">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0.5"
+                      max="12"
+                      step="0.5"
+                      value={formData.max_hours_per_leave === '' || formData.max_hours_per_leave === null ? '' : formData.max_hours_per_leave}
+                      onChange={(e) => {
+                        const inputValue = e.target.value
+                        if (inputValue === '') {
+                          setFormData({ ...formData, max_hours_per_leave: '' })
+                          return
+                        }
+                        const value = parseFloat(inputValue)
+                        if (isNaN(value)) return
+                        if (value > 12) return
+                        setFormData({ ...formData, max_hours_per_leave: value })
+                      }}
+                      placeholder="e.g., 2"
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      required
+                    />
+                    <p className="mt-1 text-xs text-neutral-500">
+                      <i className="fas fa-info-circle mr-1"></i>
+                      Maximum hours an employee can take per Short Leave instance (capped to remaining shift time).
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                      Max Leaves Per Month <span className="text-error">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="30"
+                      value={formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null ? '' : formData.max_leaves_per_month}
+                      onChange={(e) => {
+                        const inputValue = e.target.value
+                        if (inputValue === '') {
+                          setFormData({ ...formData, max_leaves_per_month: '', max_days_per_year: 0 })
+                          return
+                        }
+                        const value = parseInt(inputValue)
+                        if (isNaN(value)) return
+                        if (value > 30) return
+                        // Auto-set max_days_per_year = leaves_per_month * 12 for balance tracking
+                        setFormData({ ...formData, max_leaves_per_month: value, max_days_per_year: value * 12 })
+                      }}
+                      placeholder="e.g., 3"
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      required
+                    />
+                    <p className="mt-1 text-xs text-neutral-500">
+                      <i className="fas fa-info-circle mr-1"></i>
+                      Maximum number of Short Leaves allowed per calendar month.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Max Days Per Year <span className="text-error">*</span>
@@ -3135,17 +3333,21 @@ function LeaveTypesTab({
                   )}
                 </p>
               </div>
+                </>
+              )}
 
-              <div className="flex items-center">
+              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
                 <input
                   type="checkbox"
                   id="carry_forward"
                   checked={formData.carry_forward_allowed}
+                  disabled={formData.is_short_leave}
                   onChange={(e) => setFormData({ ...formData, carry_forward_allowed: e.target.checked, max_carry_forward_days: e.target.checked ? formData.max_carry_forward_days : '' })}
                   className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
                 />
                 <label htmlFor="carry_forward" className="ml-2 text-sm text-neutral-700">
                   Allow carry forward to next year
+                  {formData.is_short_leave && <span className="text-xs text-amber-600 ml-1">(N/A for Short Leave)</span>}
                 </label>
               </div>
 
@@ -3179,29 +3381,33 @@ function LeaveTypesTab({
                 </div>
               )}
 
-              <div className="flex items-center">
+              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
                 <input
                   type="checkbox"
                   id="is_encashable"
                   checked={formData.is_encashable}
+                  disabled={formData.is_short_leave}
                   onChange={(e) => setFormData({ ...formData, is_encashable: e.target.checked })}
                   className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
                 />
                 <label htmlFor="is_encashable" className="ml-2 text-sm text-neutral-700">
                   Encashable (unused leave can be cashed out)
+                  {formData.is_short_leave && <span className="text-xs text-amber-600 ml-1">(N/A for Short Leave)</span>}
                 </label>
               </div>
 
-              <div className="flex items-center">
+              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
                 <input
                   type="checkbox"
                   id="probation_eligible"
                   checked={formData.probation_eligible}
+                  disabled={formData.is_short_leave}
                   onChange={(e) => setFormData({ ...formData, probation_eligible: e.target.checked, probation_months_required: e.target.checked ? 0 : (formData.probation_months_required || 3) })}
                   className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
                 />
                 <label htmlFor="probation_eligible" className="ml-2 text-sm text-neutral-700">
                   Available during probation
+                  {formData.is_short_leave && <span className="text-xs text-amber-600 ml-1">(3 months required for SL)</span>}
                 </label>
               </div>
 
@@ -3232,16 +3438,18 @@ function LeaveTypesTab({
                 </div>
               )}
 
-              <div className="flex items-center">
+              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
                 <input
                   type="checkbox"
                   id="requires_approval"
                   checked={formData.requires_approval}
+                  disabled={formData.is_short_leave}
                   onChange={(e) => setFormData({ ...formData, requires_approval: e.target.checked })}
                   className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
                 />
                 <label htmlFor="requires_approval" className="ml-2 text-sm text-neutral-700">
                   Requires approval
+                  {formData.is_short_leave && <span className="text-xs text-amber-600 ml-1">(Always required for SL)</span>}
                 </label>
               </div>
 
@@ -3257,20 +3465,25 @@ function LeaveTypesTab({
                   type="submit"
                   disabled={
                     !formData.name.trim() ||
-                    formData.max_days_per_year === '' ||
-                    typeof formData.max_days_per_year !== 'number' ||
-                    formData.max_days_per_year <= 0 ||
                     !!nameError ||
                     !!maxDaysError ||
-                    (editingType !== null && !hasFormChanges)
+                    (editingType !== null && !hasFormChanges) ||
+                    (formData.is_short_leave
+                      ? (formData.max_hours_per_leave === '' || formData.max_hours_per_leave === null || (typeof formData.max_hours_per_leave === 'number' && formData.max_hours_per_leave <= 0) ||
+                         formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null || (typeof formData.max_leaves_per_month === 'number' && formData.max_leaves_per_month <= 0))
+                      : (formData.max_days_per_year === '' || typeof formData.max_days_per_year !== 'number' || formData.max_days_per_year <= 0)
+                    )
                   }
-                  className={`px-4 py-2 rounded-lg transition-colors ${!formData.name.trim() ||
-                    formData.max_days_per_year === '' ||
-                    typeof formData.max_days_per_year !== 'number' ||
-                    formData.max_days_per_year <= 0 ||
+                  className={`px-4 py-2 rounded-lg transition-colors ${
+                    !formData.name.trim() ||
                     !!nameError ||
                     !!maxDaysError ||
-                    (editingType !== null && !hasFormChanges)
+                    (editingType !== null && !hasFormChanges) ||
+                    (formData.is_short_leave
+                      ? (formData.max_hours_per_leave === '' || formData.max_hours_per_leave === null || (typeof formData.max_hours_per_leave === 'number' && formData.max_hours_per_leave <= 0) ||
+                         formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null || (typeof formData.max_leaves_per_month === 'number' && formData.max_leaves_per_month <= 0))
+                      : (formData.max_days_per_year === '' || typeof formData.max_days_per_year !== 'number' || formData.max_days_per_year <= 0)
+                    )
                     ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
                     : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
                     }`}

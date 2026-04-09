@@ -12,6 +12,10 @@ export interface CreateLeaveTypeData {
   probation_eligible?: boolean
   probation_months_required?: number
   requires_approval?: boolean
+  // Short Leave fields
+  is_short_leave?: boolean
+  max_hours_per_leave?: number | null
+  max_leaves_per_month?: number | null
 }
 
 export interface UpdateLeaveTypeData {
@@ -25,6 +29,10 @@ export interface UpdateLeaveTypeData {
   probation_months_required?: number
   requires_approval?: boolean
   is_active?: boolean
+  // Short Leave fields
+  is_short_leave?: boolean
+  max_hours_per_leave?: number | null
+  max_leaves_per_month?: number | null
 }
 
 export interface StandardResponse<T = unknown> {
@@ -41,11 +49,11 @@ export class LeavePolicyService {
    */
   async createLeaveType(organizationId: string, data: CreateLeaveTypeData): Promise<StandardResponse<LeaveType>> {
     try {
-      // Check permissions - Organization/Admin/HR can create leave policies
-      if (this.user.role !== 'organization' && this.user.role !== 'administrator' && this.user.role !== 'hr') {
+      // Check permissions - Only Organization/Admin can create leave policies
+      if (this.user.role !== 'organization' && this.user.role !== 'administrator') {
         return {
           success: false,
-          message: 'You do not have permission to create leave types. Only Organization/Admin/HR can manage leave policies.'
+          message: 'You do not have permission to create leave types. Only Organization/Admin can manage leave policies.'
         }
       }
 
@@ -101,7 +109,11 @@ export class LeavePolicyService {
           probation_eligible: data.probation_eligible ?? true,
           probation_months_required: data.probation_months_required ?? 0,
           requires_approval: data.requires_approval !== false, // Default to true
-          is_active: true
+          is_active: true,
+          // Short Leave fields
+          is_short_leave: data.is_short_leave ?? false,
+          max_hours_per_leave: data.max_hours_per_leave ?? null,
+          max_leaves_per_month: data.max_leaves_per_month ?? null
         })
         .select()
         .single()
@@ -179,8 +191,8 @@ export class LeavePolicyService {
    */
   async updateLeaveType(leaveTypeId: string, data: UpdateLeaveTypeData): Promise<StandardResponse<LeaveType>> {
     try {
-      // Check permissions
-      if (this.user.role !== 'organization' && this.user.role !== 'administrator' && this.user.role !== 'hr') {
+      // Check permissions - Only Organization/Admin can update leave types
+      if (this.user.role !== 'organization' && this.user.role !== 'administrator') {
         return {
           success: false,
           message: 'You do not have permission to update leave types'
@@ -247,6 +259,10 @@ export class LeavePolicyService {
       if (data.probation_months_required !== undefined) updateData.probation_months_required = data.probation_months_required
       if (data.requires_approval !== undefined) updateData.requires_approval = data.requires_approval
       if (data.is_active !== undefined) updateData.is_active = data.is_active
+      // Short Leave fields
+      if (data.is_short_leave !== undefined) updateData.is_short_leave = data.is_short_leave
+      if (data.max_hours_per_leave !== undefined) updateData.max_hours_per_leave = data.max_hours_per_leave
+      if (data.max_leaves_per_month !== undefined) updateData.max_leaves_per_month = data.max_leaves_per_month
 
       // Update leave type
       const { data: updated, error } = await supabase

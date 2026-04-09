@@ -109,6 +109,10 @@ export interface LeaveType {
   probation_months_required?: number
   requires_approval: boolean
   is_active: boolean
+  // Short Leave fields
+  is_short_leave: boolean
+  max_hours_per_leave?: number | null
+  max_leaves_per_month?: number | null
   created_at: string
   updated_at: string
 }
@@ -125,6 +129,11 @@ export interface LeaveRequest {
   approved_by: string | null
   approved_at: string | null
   rejection_reason: string | null
+  // Short Leave fields
+  is_short_leave: boolean
+  sl_date: string | null
+  sl_start_time: string | null // HH:MM format
+  sl_hours: number | null
   created_at: string
   updated_at: string
   // Joined data
@@ -627,6 +636,9 @@ export interface LeaveRequestFormData {
   start_date: string
   end_date: string
   reason: string
+  // Short Leave fields (optional, only used when is_short_leave)
+  sl_date?: string
+  sl_start_time?: string // HH:MM format
 }
 
 export interface KPIAssignmentData {
