@@ -280,6 +280,13 @@ export default function HRMSSidebarNav({
                       collapsed={collapsed}
                     />
                   )}
+                  <NavItem
+                    to="/hrms/shifts"
+                    icon={<i className="fas fa-business-time" aria-hidden></i>}
+                    label="Working Shifts"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                  />
                 </div>
               )}
             </>

@@ -39,23 +39,8 @@ fi
 echo -e "${YELLOW}📋 Step 1: Running ESLint (zero tolerance for warnings & errors)...${NC}"
 cd "$ROOT_DIR"
 
-LINT_JSON=$(mktemp)
-
-# Run ESLint with JSON output (do not fail immediately)
-npx eslint . -f json > "$LINT_JSON" 2>/dev/null || true
-
-WARNINGS=$(jq '[.[].warningCount] | add' "$LINT_JSON")
-ERRORS=$(jq '[.[].errorCount] | add' "$LINT_JSON")
-
-rm "$LINT_JSON"
-
-echo "🔢 ESLint results:"
-echo "   Warnings: $WARNINGS (strictly enforced)"
-echo "   Errors:   $ERRORS (strictly enforced)"
-echo ""
-
-# ❌ Any warning or error fails the check
-if [ "$WARNINGS" -ne 0 ] || [ "$ERRORS" -ne 0 ]; then
+# Run ESLint directly and fail if there are warnings or errors
+if ! npx eslint . --max-warnings=0; then
   echo -e "${RED}❌ Lint check failed! Fix all warnings and errors before committing.${NC}"
   exit 1
 fi

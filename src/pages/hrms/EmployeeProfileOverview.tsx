@@ -1,6 +1,8 @@
-import React from 'react'
-import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../../types/hrms'
+import React, { useState, useEffect } from 'react'
+import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, WorkingShift } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+import { ShiftService } from '../../services/shiftService'
+import Swal from 'sweetalert2'
 
 export default function EmployeeProfileOverview({
   employee,
@@ -13,7 +15,10 @@ export default function EmployeeProfileOverview({
   onManageFeatures,
   canManageFeatures = false,
   canChangeStatus = false,
-  onChangeStatus
+  onChangeStatus,
+  shifts = [],
+  canManageShifts = false,
+  viewerProfile
 }: EmployeeProfileOverviewProps) {
   const handleDocumentPreview = (doc: HRMSDocument) => {
     if (doc.file_path && doc.file_path.startsWith('http')) {
@@ -314,6 +319,14 @@ export default function EmployeeProfileOverview({
           </div>
         </div>
 
+        {/* Shift Assignment */}
+        <ShiftSection
+          employee={employee}
+          shifts={shifts}
+          canManageShifts={canManageShifts}
+          viewerProfile={viewerProfile}
+        />
+
         {/* Documents */}
         {documents.length > 0 && (
           <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
@@ -494,5 +507,108 @@ type EmployeeProfileOverviewProps = {
   canManageFeatures?: boolean
   canChangeStatus?: boolean
   onChangeStatus?: () => void
+  shifts?: WorkingShift[]
+  canManageShifts?: boolean
+  viewerProfile?: CrmUserProfile | null
+}
+
+function ShiftSection({
+  employee,
+  shifts,
+  canManageShifts,
+  viewerProfile
+}: {
+  employee: CrmUserProfile
+  shifts: WorkingShift[]
+  canManageShifts: boolean
+  viewerProfile?: CrmUserProfile | null
+}) {
+  const [selectedShiftId, setSelectedShiftId] = useState<string>(employee.shift_id || '')
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    setSelectedShiftId(employee.shift_id || '')
+  }, [employee.shift_id])
+
+  const currentShift = shifts.find(s => s.id === employee.shift_id)
+
+  const handleAssignShift = async (shiftId: string) => {
+    if (!viewerProfile) return
+    setSaving(true)
+    try {
+      const shiftService = new ShiftService(viewerProfile)
+      await shiftService.assignShiftToEmployee(employee.id, shiftId || null)
+      setSelectedShiftId(shiftId)
+      await Swal.fire({
+        title: 'Success!',
+        text: shiftId ? 'Shift assigned successfully' : 'Shift unassigned',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+    } catch (error) {
+      console.error('Error assigning shift:', error)
+      await Swal.fire('Error', 'Failed to assign shift', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const formatTime = (time: string) => {
+    const [hours, minutes] = time.split(':')
+    const h = parseInt(hours ?? '0', 10)
+    const ampm = h >= 12 ? 'PM' : 'AM'
+    const displayHour = h === 0 ? 12 : h > 12 ? h - 12 : h
+    return `${displayHour}:${minutes ?? '00'} ${ampm}`
+  }
+
+  return (
+    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+      <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+        <i className="fas fa-business-time w-5 h-5 mr-2 text-neutral-600"></i>
+        Working Shift
+      </h2>
+
+      {canManageShifts && shifts.length > 0 ? (
+        <div className="space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">Assign Shift</label>
+            <select
+              value={selectedShiftId}
+              onChange={(e) => handleAssignShift(e.target.value)}
+              disabled={saving}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary disabled:opacity-50"
+            >
+              <option value="">No Shift Assigned</option>
+              {shifts.map((shift) => (
+                <option key={shift.id} value={shift.id}>
+                  {shift.shift_name} ({formatTime(shift.start_time)} - {formatTime(shift.end_time)})
+                </option>
+              ))}
+            </select>
+          </div>
+          {saving && (
+            <p className="text-xs text-primary flex items-center">
+              <i className="fas fa-spinner fa-spin mr-1"></i> Saving...
+            </p>
+          )}
+        </div>
+      ) : currentShift ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-neutral-800">{currentShift.shift_name}</span>
+          </div>
+          <div className="flex items-center gap-3 text-sm text-neutral-600">
+            <span><i className="fas fa-clock mr-1"></i>{formatTime(currentShift.start_time)} - {formatTime(currentShift.end_time)}</span>
+          </div>
+          <div className="text-sm text-warning">
+            <i className="fas fa-hourglass-half mr-1"></i>Grace: {currentShift.grace_minutes} min
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-neutral-500 italic">No shift assigned</p>
+      )}
+    </div>
+  )
 }
 

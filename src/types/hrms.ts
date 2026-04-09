@@ -60,6 +60,39 @@ export interface AttendanceSummary {
   on_leave_days: number
   total_work_hours: number
   average_work_hours: number
+  early_days: number
+  on_time_days: number
+  late_days: number
+  late_penalty_hours: number
+}
+
+// Working Shifts
+export type ShiftRemarkType = 'Arrived Early' | 'Arrived On Time' | 'Arrived Late'
+
+export interface WorkingShift {
+  id: string
+  organization_id: string
+  shift_name: string
+  start_time: string // HH:MM format
+  end_time: string   // HH:MM format
+  grace_minutes: number
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateShiftData {
+  shift_name: string
+  start_time: string
+  end_time: string
+  grace_minutes: number
+}
+
+export interface UpdateShiftData {
+  shift_name?: string
+  start_time?: string
+  end_time?: string
+  grace_minutes?: number
 }
 
 // Leave Management

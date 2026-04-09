@@ -233,7 +233,7 @@ export class AttendanceService {
 
       const { data, error } = await supabase
         .from('attendance')
-        .select('status, total_work_hours')
+        .select('status, total_work_hours, remarks')
         .eq('user_id', userId)
         .gte('date', startDate.toISOString().split('T')[0])
         .lte('date', endDate.toISOString().split('T')[0])
@@ -243,7 +243,16 @@ export class AttendanceService {
         throw new Error(`Failed to fetch attendance summary: ${error.message}`)
       }
 
-      const records = (data as Array<{ status: AttendanceStatus; total_work_hours: number | null }>) || []
+      const records = (data as Array<{ status: AttendanceStatus; total_work_hours: number | null; remarks: string | null }>) || []
+
+      const earlyDays = records.filter((r) => r.remarks?.includes('Early')).length
+      const onTimeDays = records.filter((r) => r.remarks?.includes('On Time')).length
+      const lateDays = records.filter((r) => r.remarks?.includes('Late')).length
+
+      // Late penalty: every 3 lates → deduct half shift hours
+      // We need shift info for exact calc, but we can compute penalty count here
+      // Actual hours deduction is done at display-time using shift data
+      const latePenaltyCount = Math.floor(lateDays / 3)
 
       const summary: AttendanceSummary = {
         total_days: records.length,
@@ -252,7 +261,11 @@ export class AttendanceService {
         half_days: records.filter((r) => r.status === 'half_day').length,
         on_leave_days: records.filter((r) => r.status === 'on_leave').length,
         total_work_hours: records.reduce((sum, r) => sum + (r.total_work_hours || 0), 0),
-        average_work_hours: 0
+        average_work_hours: 0,
+        early_days: earlyDays,
+        on_time_days: onTimeDays,
+        late_days: lateDays,
+        late_penalty_hours: latePenaltyCount // multiplied by half-shift hours at display time
       }
 
       if (summary.present_days > 0) {
@@ -262,6 +275,66 @@ export class AttendanceService {
       return summary
     } catch (error) {
       console.error('Error in getAttendanceSummary:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get attendance summary for a custom date range (e.g. last 30 days)
+   */
+  async getAttendanceSummaryByDateRange(
+    userId: string,
+    startDate: Date,
+    endDate: Date
+  ): Promise<AttendanceSummary> {
+    try {
+      if (this.user.role === 'agent' && this.user.id !== userId) {
+        throw new Error('You do not have permission to view this attendance summary')
+      }
+
+      const startDateStr = formatLocalDate(startDate)
+      const endDateStr = formatLocalDate(endDate)
+
+      const { data, error } = await supabase
+        .from('attendance')
+        .select('status, total_work_hours, remarks')
+        .eq('user_id', userId)
+        .gte('date', startDateStr)
+        .lte('date', endDateStr)
+
+      if (error) {
+        console.error('Error fetching attendance summary by range:', error)
+        throw new Error(`Failed to fetch attendance summary: ${error.message}`)
+      }
+
+      const records = (data as Array<{ status: AttendanceStatus; total_work_hours: number | null; remarks: string | null }>) || []
+
+      const earlyDays = records.filter((r) => r.remarks?.includes('Early')).length
+      const onTimeDays = records.filter((r) => r.remarks?.includes('On Time')).length
+      const lateDays = records.filter((r) => r.remarks?.includes('Late')).length
+      const latePenaltyCount = Math.floor(lateDays / 3)
+
+      const summary: AttendanceSummary = {
+        total_days: records.length,
+        present_days: records.filter((r) => r.status === 'present').length,
+        absent_days: records.filter((r) => r.status === 'absent').length,
+        half_days: records.filter((r) => r.status === 'half_day').length,
+        on_leave_days: records.filter((r) => r.status === 'on_leave').length,
+        total_work_hours: records.reduce((sum, r) => sum + (r.total_work_hours || 0), 0),
+        average_work_hours: 0,
+        early_days: earlyDays,
+        on_time_days: onTimeDays,
+        late_days: lateDays,
+        late_penalty_hours: latePenaltyCount
+      }
+
+      if (summary.present_days > 0) {
+        summary.average_work_hours = summary.total_work_hours / summary.present_days
+      }
+
+      return summary
+    } catch (error) {
+      console.error('Error in getAttendanceSummaryByDateRange:', error)
       throw error
     }
   }
