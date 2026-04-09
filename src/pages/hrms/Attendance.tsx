@@ -231,12 +231,15 @@ export default function Attendance() {
             setEmployeeTodayAttendance(new Map())
           }
 
-          // Load last 30 days summary for current user
+          // Load current month summary for current user
+          const now = new Date()
+          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+          monthStart.setHours(0, 0, 0, 0)
+          const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+          monthEnd.setHours(23, 59, 59, 999)
+
           try {
-            const summaryEnd = new Date()
-            const summaryStart = new Date()
-            summaryStart.setDate(summaryStart.getDate() - 30)
-            const summary = await attendanceService.getAttendanceSummaryByDateRange(profile.id, summaryStart, summaryEnd)
+            const summary = await attendanceService.getAttendanceSummaryByDateRange(profile.id, monthStart, monthEnd)
             setAttendanceSummary(summary)
           } catch (error) {
             console.error('Error loading attendance summary:', error)
@@ -255,12 +258,9 @@ export default function Attendance() {
             console.error('Error loading employee shift:', error)
           }
 
-          // Load attendance records for the current user (last 30 days)
-          const startDate = new Date()
-          startDate.setDate(startDate.getDate() - 30)
-          startDate.setHours(0, 0, 0, 0)
-          const endDate = new Date()
-          endDate.setHours(23, 59, 59, 999)
+          // Load attendance records for the current user (current month)
+          const startDate = new Date(monthStart)
+          const endDate = new Date(monthEnd)
 
           try {
             const records = await attendanceService.getAttendanceRecords(profile.id, startDate, endDate)
@@ -1232,10 +1232,10 @@ export default function Attendance() {
                   )}
                 </div>
 
-                {/* 30-Day Summary */}
+                {/* Current Month Summary */}
                 {attendanceSummary && (
                   <div>
-                    <p className="text-xs text-neutral-500 mb-2 font-medium">Last 30 Days Summary</p>
+                    <p className="text-xs text-neutral-500 mb-2 font-medium">{new Date().toLocaleString('default', { month: 'long', year: 'numeric' })} Summary</p>
                     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4.5">
                       {/* Present */}
                       <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
