@@ -399,8 +399,8 @@ export default function ProfileSettings() {
         .eq('id', profile.id)
         .single()
 
-      if (userError || !userData || !userData.password_hash) {
-        throw new Error('Failed to fetch user security data')
+      if (userError || !userData) {
+        throw new Error('Failed to fetch user data')
       }
 
       // Verify the current password

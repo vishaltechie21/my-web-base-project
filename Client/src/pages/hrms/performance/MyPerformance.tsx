@@ -363,27 +363,27 @@ export default function MyPerformance() {
   // Show pipeline view for Organization and HR roles
   if (isOrganizationOrHr) {
     return (
-      <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="mx-auto w-full max-w-7xl p-3 sm:p-4 md:p-6">
         <div className="mb-8">
-          <div className="flex items-center justify-between mb-2">
+          <div className="mb-2 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex items-center">
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <div className="mr-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-lg sm:mr-4 sm:h-12 sm:w-12">
                 <i className="fas fa-chart-line text-white text-xl" />
               </div>
-              <h1 className="text-4xl font-bold text-neutral-800">My Employees Performance</h1>
+              <h1 className="text-2xl font-bold text-neutral-800 sm:text-3xl md:text-4xl">My Employees Performance</h1>
             </div>
 
             <select
               value={period}
               onChange={(e) => setPeriod(e.target.value as PeriodType)}
-              className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
+              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-700 md:w-auto"
             >
               <option value="daily">Daily</option>
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
             </select>
           </div>
-          <p className="text-neutral-600 text-lg">Employee performance pipeline based on HRMS task completion</p>
+          <p className="text-sm text-neutral-600 sm:text-base md:text-lg">Employee performance pipeline based on HRMS task completion</p>
         </div>
 
         {loading || orgLoading ? (
@@ -393,13 +393,13 @@ export default function MyPerformance() {
             <p className="text-error font-semibold">{error}</p>
           </div>
         ) : employeeData.length === 0 ? (
-          <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
-            <p className="text-neutral-600 text-lg">No employee performance data found for this period.</p>
+          <div className="bg-background-secondary rounded-lg border p-6 text-center shadow-lg sm:p-8">
+            <p className="text-sm text-neutral-600 sm:text-base md:text-lg">No employee performance data found for this period.</p>
           </div>
         ) : (
           <>
             
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6 xl:grid-cols-4">
               <StatCard
                 title="Overall KPI Score"
                 value={
@@ -436,12 +436,12 @@ export default function MyPerformance() {
             </div>
 
             
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
-              <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+            <div className="bg-background-secondary mb-8 rounded-lg border p-4 shadow-lg sm:p-6">
+              <h2 className="mb-4 flex items-center text-base font-semibold text-neutral-900 sm:text-lg">
                 <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600" />
                 Employee Performance Overview
               </h2>
-              <div className="h-[600px]">
+              <div className="h-[360px] sm:h-[460px] lg:h-[600px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart
                     data={chartData}
@@ -513,22 +513,22 @@ export default function MyPerformance() {
 
             
             <div className="mb-8">
-              <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+              <h2 className="mb-4 flex items-center text-base font-semibold text-neutral-900 sm:mb-6 sm:text-lg">
                 <i className="fas fa-columns w-5 h-5 mr-2 text-neutral-600" />
                 Performance Pipeline
               </h2>
-              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6 xl:grid-cols-4">
                 {pipelineColumns.map((column) => (
                   <div key={column.title} className="bg-background-secondary rounded-lg shadow-lg border">
-                    <div className={`${column.color} text-white p-4 rounded-t-lg`}>
-                      <div className="flex items-center justify-between">
-                        <h2 className="text-lg font-semibold">{column.title}</h2>
-                        <span className="bg-white/20 px-2 py-1 rounded text-sm font-bold">
+                    <div className={`${column.color} min-h-[56px] rounded-t-lg px-3 py-3 text-white sm:px-4`}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="pr-1 text-xs font-bold leading-snug tracking-tight sm:text-sm lg:text-[15px]">{column.title}</h2>
+                        <span className="shrink-0 rounded bg-white/20 px-2 py-1 text-[11px] font-bold">
                           {column.employees.length}
                         </span>
                       </div>
                     </div>
-                    <div className="p-4 space-y-3 max-h-[600px] overflow-y-auto">
+                    <div className="max-h-[480px] space-y-3 overflow-y-auto p-3 sm:max-h-[600px] sm:p-4">
                       {column.employees.length === 0 ? (
                         <p className="text-neutral-500 text-sm text-center py-4">No employees in this category</p>
                       ) : (
@@ -537,16 +537,16 @@ export default function MyPerformance() {
                           return (
                             <div
                               key={employee.user_id}
-                              className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow"
+                              className="rounded-lg border border-neutral-200 bg-white p-3 transition-shadow hover:shadow-md sm:p-4"
                             >
                               <div className="flex items-start justify-between mb-2">
                                 <div className="flex-1">
-                                  <h3 className="font-semibold text-neutral-900 text-sm">{userName}</h3>
+                                  <h3 className="truncate text-sm font-semibold text-neutral-900" title={userName}>{userName}</h3>
                                   {employee.user_email && (
-                                    <p className="text-xs text-neutral-500 mt-1">{employee.user_email}</p>
+                                    <p className="text-xs text-neutral-500 mt-1 truncate" title={employee.user_email}>{employee.user_email}</p>
                                   )}
                                   {employee.user_role && (
-                                    <span className="inline-block mt-1 px-2 py-0.5 bg-neutral-100 text-neutral-600 text-xs rounded">
+                                    <span className="inline-block mt-1 px-2 py-0.5 bg-neutral-100 text-neutral-600 text-[10px] uppercase font-medium rounded">
                                       {employee.user_role}
                                     </span>
                                   )}
@@ -565,10 +565,10 @@ export default function MyPerformance() {
                                     style={{ width: `${Math.min(100, Math.max(0, typeof employee.performance_score === 'number' ? employee.performance_score : 0))}%` }}
                                   />
                                 </div>
-                                <div className="flex items-center justify-between text-xs text-neutral-600 mt-2">
-                                  <span>Tasks: {employee.completed_tasks ?? 0}/{employee.total_tasks ?? 0}</span>
+                                <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-neutral-600">
+                                  <span className="whitespace-nowrap">Tasks: {employee.completed_tasks ?? 0}/{employee.total_tasks ?? 0}</span>
                                   {(employee.overdue_tasks ?? 0) > 0 && (
-                                    <span className="text-error font-semibold">
+                                    <span className="text-error font-bold whitespace-nowrap ml-2">
                                       Overdue: {employee.overdue_tasks ?? 0}
                                     </span>
                                   )}
@@ -591,30 +591,30 @@ export default function MyPerformance() {
 
   // Show personal performance view for other roles
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
+    <div className="mx-auto w-full max-w-7xl p-3 sm:p-4 md:p-6">
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-2">
+        <div className="mb-2 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <div className="mr-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-lg sm:mr-4 sm:h-12 sm:w-12">
               <i className="fas fa-chart-line text-white text-xl" />
             </div>
-            <h1 className="text-4xl font-bold text-neutral-800">My Task Performance</h1>
+            <h1 className="text-2xl font-bold text-neutral-800 sm:text-3xl md:text-4xl">My Task Performance</h1>
           </div>
 
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value as PeriodType)}
-            className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
+            className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-700 md:w-auto"
           >
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
             <option value="monthly">Monthly</option>
           </select>
         </div>
-        <p className="text-neutral-600 text-lg">KPI score based on HRMS task completion</p>
+        <p className="text-sm text-neutral-600 sm:text-base md:text-lg">KPI score based on HRMS task completion</p>
       </div>
 
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+      <div className="bg-background-secondary mb-8 rounded-lg border p-4 shadow-lg sm:p-6">
         {loading ? (
           <Loader embedded />
         ) : error ? (
@@ -625,15 +625,15 @@ export default function MyPerformance() {
           <p className="text-neutral-600">No tasks found for this period.</p>
         ) : (
           <>
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+            <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
                 <p className="text-sm text-neutral-500 uppercase tracking-wide mb-1">KPI Score</p>
-                <p className="text-4xl font-bold text-primary">
+                <p className="text-3xl font-bold text-primary sm:text-4xl">
                   {score.toFixed(1)}
-                  <span className="text-lg text-neutral-500 ml-1">/ 100</span>
+                  <span className="ml-1 text-base text-neutral-500 sm:text-lg">/ 100</span>
                 </p>
               </div>
-              <div className="mt-4 md:mt-0">
+              <div>
                 <p className="text-sm text-neutral-500 mb-1">
                   Tasks Completed: <span className="font-semibold text-neutral-900">{data.completed_tasks}</span> /
                   <span className="font-semibold text-neutral-900"> {data.total_tasks}</span>

@@ -138,7 +138,8 @@ app.use(cors());
 
 // Global logger to track incoming requests
 app.use((req, res, next) => {
-  console.log(`[Server] Incoming ${req.method} request to: ${req.url}`);
+  const url = req.url.split('?')[0];
+  console.log(`[Server] Incoming ${req.method} request to: ${url}`);
   next();
 });
 

@@ -18,6 +18,22 @@ export class AttendanceService {
   }
 
   /**
+   * Get attendance records for multiple users within date range
+   */
+  static async getBulkAttendanceRecords(userIds: string[], startDate: string, endDate: string): Promise<unknown[]> {
+    const { data, error } = await supabase
+      .from('attendance')
+      .select('*')
+      .in('user_id', userIds)
+      .gte('date', startDate)
+      .lte('date', endDate)
+      .order('date', { ascending: false });
+
+    if (error) throw error;
+    return data || [];
+  }
+
+  /**
    * Mark attendance (check-in)
    */
   static async markAttendance(userId: string, data: { checkInTime: string; source?: string; location?: string; biometric_device_id?: string; remarks?: string }): Promise<unknown> {

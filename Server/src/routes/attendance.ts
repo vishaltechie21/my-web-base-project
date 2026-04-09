@@ -9,6 +9,7 @@ router.use(extractUserFromHeaders);
 
 // Attendance routes
 router.get('/', AttendanceController.getAttendanceRecords);
+router.get('/bulk', AttendanceController.getBulkAttendanceRecords);
 router.post('/check-in', AttendanceController.markAttendance);
 router.post('/check-out', AttendanceController.markCheckOut);
 router.get('/summary', AttendanceController.getAttendanceSummary);

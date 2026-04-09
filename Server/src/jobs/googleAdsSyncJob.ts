@@ -54,7 +54,7 @@ async function refreshTokenIfNeeded(account: AdAccount): Promise<string> {
 
       return data.access_token;
     } catch (error) {
-      console.error(`❌ Failed to refresh token for account ${account.account_id}:`, error);
+      // console.error(`❌ Failed to refresh token for account ${account.account_id}:`, error);
       throw error;
     }
   }

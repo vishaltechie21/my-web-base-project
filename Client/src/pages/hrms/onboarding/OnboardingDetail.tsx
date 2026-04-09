@@ -390,7 +390,7 @@ export default function OnboardingDetail() {
           </div>
           <div>
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-              {onboarding.employee_name || 'Onboarding Details'}
+              {onboarding.employee_name || onboarding.user?.name || 'Onboarding Details'}
             </h1>
             <p className="text-neutral-600 text-lg">Onboarding process tracking</p>
           </div>
@@ -424,19 +424,19 @@ export default function OnboardingDetail() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <p className="text-sm text-neutral-600">Name</p>
-            <p className="font-medium text-neutral-900">{onboarding.employee_name || 'N/A'}</p>
+            <p className="font-medium text-neutral-900">{onboarding.employee_name || onboarding.user?.name || 'N/A'}</p>
           </div>
           <div>
             <p className="text-sm text-neutral-600">Email</p>
-            <p className="font-medium text-neutral-900">{onboarding.employee_email || 'N/A'}</p>
+            <p className="font-medium text-neutral-900">{onboarding.employee_email || onboarding.user?.email || 'N/A'}</p>
           </div>
           <div>
             <p className="text-sm text-neutral-600">Phone</p>
-            <p className="font-medium text-neutral-900">{onboarding.employee_phone || 'N/A'}</p>
+            <p className="font-medium text-neutral-900">{onboarding.employee_phone || onboarding.user?.phone || 'N/A'}</p>
           </div>
           <div>
             <p className="text-sm text-neutral-600">Department</p>
-            <p className="font-medium text-neutral-900">{onboarding.department || 'N/A'}</p>
+            <p className="font-medium text-neutral-900">{onboarding.department || onboarding.user?.department || 'N/A'}</p>
           </div>
           {onboarding.user?.role === 'other' && onboarding.user?.profile_type && (
             <div>
@@ -447,7 +447,8 @@ export default function OnboardingDetail() {
           <div>
             <p className="text-sm text-neutral-600">Date of Joining</p>
             <p className="font-medium text-neutral-900">
-              {onboarding.date_of_joining ? formatDate(onboarding.date_of_joining) : 'N/A'}
+              {onboarding.date_of_joining ? formatDate(onboarding.date_of_joining) : 
+               onboarding.user?.date_of_joining ? formatDate(onboarding.user.date_of_joining) : 'N/A'}
             </p>
           </div>
           <div>

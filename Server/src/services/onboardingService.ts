@@ -116,7 +116,7 @@ export class OnboardingService {
         department: data.department,
         designation: data.profile_type || data.role || 'Employee',
         date_of_joining: data.date_of_joining,
-        password: hashedPassword,
+        password_hash: hashedPassword,
         reporting_manager_id: data.reporting_manager_id || null,
         features: defaultFeatures,
         resume_path: resumePath
@@ -278,7 +278,7 @@ export class OnboardingService {
       .from('employee_onboarding')
       .select(`
         *,
-        user:users!user_id (id, name, email, phone, department, designation, date_of_joining, resume_path, source),
+        user:users!user_id (id, name, email, phone, role, profile_type, department, designation, date_of_joining, resume_path, source),
         assigned_hr:users!assigned_hr_id (id, name, email),
         checklist_template:onboarding_checklists!checklist_template_id (*)
       `)
@@ -300,7 +300,19 @@ export class OnboardingService {
       throw new Error('You can only view your own onboarding');
     }
 
-    return onboarding;
+    // Map data to include employee fields expected by frontend
+    const rawUser = (onboarding as any).user;
+    const userData = Array.isArray(rawUser) ? rawUser[0] : rawUser;
+    
+    return {
+      ...onboarding,
+      employee_name: userData?.name || "Unknown Agent",
+      employee_email: userData?.email || "N/A",
+      employee_phone: userData?.phone || "N/A",
+      department: userData?.department || "N/A",
+      designation: userData?.designation || userData?.profile_type || userData?.role || "N/A",
+      date_of_joining: userData?.date_of_joining || "N/A"
+    };
   }
 
   /**
@@ -487,7 +499,7 @@ export class OnboardingService {
     
     const { error } = await supabase
       .from('users')
-      .update({ password: hashed })
+      .update({ password_hash: hashed })
       .eq('id', targetUserId);
       
     if (error) throw new Error(`Failed to reset password: ${error.message}`);

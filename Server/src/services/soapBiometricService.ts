@@ -519,29 +519,37 @@ export class SoapBiometricService {
 
             let userData = null;
 
-            // 1. Initial Strict Search
+            // 1. Initial Search: First try biometric_id, then employee_id
             const { data: directMatch } = await supabase
                 .from('users')
-                .select('id, employee_id')
-                .ilike('employee_id', normalizedEmpId)
+                .select('id, employee_id, biometric_id')
+                .or(`biometric_id.eq.${normalizedEmpId},employee_id.ilike.${normalizedEmpId}`)
                 .maybeSingle();
 
             if (directMatch) {
                 userData = directMatch;
             } else {
-                // 2. Intelligent Fallback (e.g. XML "25" -> DB "MG25")
-                // Check if the id is purely numeric
+                // 2. Intelligent Fallback with multiple variants
+                const variants: string[] = [];
+                
+                // If it's pure numeric, add padded versions
                 if (/^\d+$/.test(normalizedEmpId)) {
-                    const variants = [`MG${normalizedEmpId}`];
-                    // Also try padded version if length is small (e.g. 1 -> MG01)
-                    if (normalizedEmpId.length < 2) {
-                        variants.push(`MG${normalizedEmpId.padStart(2, '0')}`);
-                    }
+                    const num = parseInt(normalizedEmpId, 10);
+                    variants.push(num.toString()); // '1'
+                    variants.push(num.toString().padStart(2, '0')); // '01'
+                    variants.push(num.toString().padStart(3, '0')); // '001'
+                    variants.push(num.toString().padStart(4, '0')); // '0001'
+                    
+                    // Add MG prefixes for each
+                    const baseVariants = [...variants];
+                    baseVariants.forEach(v => variants.push(`MG${v}`));
+                }
 
+                if (variants.length > 0) {
                     const { data: fallbackMatch } = await supabase
                         .from('users')
-                        .select('id, employee_id')
-                        .in('employee_id', variants) // .in uses strict case in PG usually, but IDs are normalized
+                        .select('id, employee_id, biometric_id')
+                        .or(`biometric_id.in.(${variants.join(',')}),employee_id.in.(${variants.join(',')})`)
                         .maybeSingle();
 
                     if (fallbackMatch) {
@@ -601,6 +609,44 @@ export class SoapBiometricService {
 
             if (checkOut) {
                 payload.check_out_time = checkOut.toISOString();
+            }
+
+            // REFINEMENT: If record exists, ensure we keep EARLIEST check-in and LATEST check-out
+            if (existing) {
+                const { data: fullExisting } = await supabase
+                    .from('attendance')
+                    .select('check_in_time, check_out_time')
+                    .eq('id', existing.id)
+                    .single();
+
+                if (fullExisting) {
+                    const existingCheckIn = new Date(fullExisting.check_in_time);
+                    if (existingCheckIn < checkIn) {
+                        payload.check_in_time = fullExisting.check_in_time;
+                        // Recalculate work hours with existing check-in
+                        if (checkOut) {
+                            const diffMs = checkOut.getTime() - existingCheckIn.getTime();
+                            payload.total_work_hours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
+                        }
+                    }
+
+                    if (fullExisting.check_out_time) {
+                        const existingCheckOut = new Date(fullExisting.check_out_time);
+                        if (checkOut && existingCheckOut > checkOut) {
+                            payload.check_out_time = fullExisting.check_out_time;
+                            // Recalculate work hours with existing check-out
+                            const finalCheckIn = new Date(payload.check_in_time as string);
+                            const diffMs = existingCheckOut.getTime() - finalCheckIn.getTime();
+                            payload.total_work_hours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
+                        } else if (!checkOut) {
+                             payload.check_out_time = fullExisting.check_out_time;
+                             // Recalculate work hours with existing check-out
+                             const finalCheckIn = new Date(payload.check_in_time as string);
+                             const diffMs = existingCheckOut.getTime() - finalCheckIn.getTime();
+                             payload.total_work_hours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
+                        }
+                    }
+                }
             }
 
             let result;

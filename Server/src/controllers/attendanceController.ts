@@ -41,6 +41,41 @@ export class AttendanceController {
   }
 
   /**
+   * Get bulk records
+   * GET /api/attendance/bulk
+   */
+  static async getBulkAttendanceRecords(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId, userRole } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      
+      const userIdsQuery = req.query.userIds as string;
+      if (!userIdsQuery) {
+        res.status(400).json({ success: false, error: 'userIds parameter is required' });
+        return;
+      }
+
+      const userIds = userIdsQuery.split(',').map(id => id.trim()).filter(Boolean);
+      
+      if (userRole === 'agent' && (userIds.length > 1 || userIds[0] !== userId)) {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+
+      const startDate = req.query.startDate as string;
+      const endDate = req.query.endDate as string;
+      
+      const data = await AttendanceService.getBulkAttendanceRecords(userIds, startDate, endDate);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
    * Mark attendance (check-in)
    * POST /api/attendance/check-in
    */

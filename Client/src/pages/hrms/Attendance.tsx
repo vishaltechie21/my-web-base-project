@@ -353,13 +353,14 @@ export default function Attendance() {
             setAttendanceRecords([])
           }
         } else if (profile.role === 'hr') {
-          // For HR, load only employees assigned to this HR (hr_manager_id)
+          // For HR, load all employees in the organization (HR Head view)
+          const orgId = profile.organization_id || profile.id
           const { data: hrEmployees, error } = await import('../../lib/supabase').then(({ supabase }) =>
             supabase
               .from('users')
               .select('*')
-              .eq('hr_manager_id', profile.id)
-              .in('role', ['manager', 'agent'])
+              .eq('organization_id', orgId)
+              .in('role', ['manager', 'agent', 'other'])
           )
 
           if (error) {
