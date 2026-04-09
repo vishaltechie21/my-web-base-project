@@ -143,6 +143,7 @@ export default function HRMSSidebarNav({
   // Administrator has all permissions, others need explicit permissions
   const canViewEmployees =
     isAdministrator ||
+    isHr ||
     hasPermissionSync(profile, "view_employees", orgPermissions) ||
     hasPermissionSync(profile, "create_employees", orgPermissions);
   const canManageAttendance =
@@ -177,7 +178,7 @@ export default function HRMSSidebarNav({
     hasPermissionSync(profile, "manage_departments", orgPermissions);
 
   // Show sections based on permissions - strict permission control
-  const showEmployees = (isAdministrator || isOrganization) && canViewEmployees;
+  const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees;
   const showAttendance = canManageAttendance || isHr || isManager || isAgent;
   const showLeaves = canApproveLeaves || isHr || isManager || isAgent;
   const showPerformance = canManagePerformance || isHr || isManager || isAgent;

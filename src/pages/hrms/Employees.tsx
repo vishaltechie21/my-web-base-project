@@ -9,6 +9,7 @@ import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndica
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import { supabase } from '../../lib/supabase'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -52,6 +53,11 @@ export default function Employees() {
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPageFromSearchParams(searchParams))
   const [isPaginating, setIsPaginating] = useState(false)
+
+  // Department search state
+  const [deptSearchInput, setDeptSearchInput] = useState('')
+  const [activeDeptSearch, setActiveDeptSearch] = useState('')
+  const [activeDepartments, setActiveDepartments] = useState<string[]>([])
 
   // Role filter state for stat cards
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<string>('all')
@@ -186,9 +192,19 @@ export default function Employees() {
     loadEmployees()
   }, [profile, profileLoading, organizationLoading, organizationId])
 
+  // Department-filtered employees (gate for all downstream filtering)
+  const departmentFilteredEmployees = useMemo(() => {
+    if (!activeDeptSearch) return employees
+    const searchLower = activeDeptSearch.toLowerCase().trim()
+    return employees.filter(emp => {
+      const dept = (emp.department || '').toLowerCase()
+      return dept.includes(searchLower)
+    })
+  }, [employees, activeDeptSearch])
+
   // Apply filters and search to employees
   const filteredEmployees = useMemo(() => {
-    let filtered = [...employees]
+    let filtered = [...departmentFilteredEmployees]
 
     // Apply search filter - search in name, email, and role
     if (debouncedSearchTerm) {
@@ -251,7 +267,7 @@ export default function Employees() {
     }
 
     return filtered
-  }, [employees, zohoFilters, debouncedSearchTerm, selectedRoleFilter])
+  }, [departmentFilteredEmployees, zohoFilters, debouncedSearchTerm, selectedRoleFilter])
 
   // When highlighting birthdays, jump to the page that contains the first birthday employee
   useEffect(() => {
@@ -274,17 +290,41 @@ export default function Employees() {
     }
   }, [highlightBirthdays, birthdayIds, filteredEmployees, itemsPerPage, currentPage])
 
-  // Calculate role counts - only count active employees (status='active' or status is null/undefined)
-  const roleCounts = useMemo(() => {
-    const activeEmployees = employees.filter(emp => !emp.status || emp.status === 'active')
-    return {
-      total: activeEmployees.length,
-      manager: activeEmployees.filter(emp => emp.role === 'manager').length,
-      agent: activeEmployees.filter(emp => emp.role === 'agent').length,
-      hr: activeEmployees.filter(emp => emp.role === 'hr').length,
-      other: activeEmployees.filter(emp => emp.role === 'other').length,
+  // Fetch true departments from database to ensure no obsolete department names are used
+  useEffect(() => {
+    const fetchDepartments = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('departments')
+          .select('name')
+          .eq('is_active', true)
+          .order('name')
+        
+        if (!error && data) {
+          setActiveDepartments(data.map(d => d.name))
+        }
+      } catch (err) {
+        console.error('Error fetching departments:', err)
+      }
     }
-  }, [employees])
+    
+    // Only fetch if admin/hr/org
+    if (profile?.role === 'administrator' || profile?.role === 'hr' || profile?.role === 'organization') {
+      fetchDepartments()
+    }
+  }, [profile?.role])
+
+  // Calculate role counts - count all employees so it matches the table rows perfectly
+  // Uses departmentFilteredEmployees so counts reflect the active department filter
+  const roleCounts = useMemo(() => {
+    return {
+      total: departmentFilteredEmployees.length,
+      manager: departmentFilteredEmployees.filter(emp => emp.role === 'manager').length,
+      agent: departmentFilteredEmployees.filter(emp => emp.role === 'agent').length,
+      hr: departmentFilteredEmployees.filter(emp => emp.role === 'hr').length,
+      other: departmentFilteredEmployees.filter(emp => emp.role === 'other').length,
+    }
+  }, [departmentFilteredEmployees])
 
   // Pagination calculations
   const totalItems = filteredEmployees.length
@@ -296,7 +336,7 @@ export default function Employees() {
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [debouncedSearchTerm, zohoFilters])
+  }, [debouncedSearchTerm, zohoFilters, activeDeptSearch])
 
   // Smooth pagination handler
   const handlePageChange = (newPage: number) => {
@@ -403,6 +443,46 @@ export default function Employees() {
                       className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
                     />
                   </div>
+
+                  {/* Department Search - visible only to org/hr/admin */}
+                  {(profile?.role === 'organization' || profile?.role === 'hr' || profile?.role === 'administrator') && (
+                    <div className="flex items-center gap-2">
+                      <div className="relative">
+                        <i className="fas fa-building absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                        <select
+                          value={deptSearchInput}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDeptSearchInput(val);
+                            setActiveDeptSearch(val.trim());
+                            setSelectedRoleFilter('all');
+                          }}
+                          className="pl-10 pr-8 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-56 appearance-none bg-white cursor-pointer"
+                        >
+                          <option value="" className="text-neutral-400">Select Department...</option>
+                          {activeDepartments.map(dept => (
+                            <option key={dept} value={dept} className="text-neutral-800">
+                              {dept}
+                            </option>
+                          ))}
+                        </select>
+                        <i className="fas fa-chevron-down absolute right-3 top-1/2 transform -translate-y-1/2 text-neutral-400 pointer-events-none text-xs"></i>
+                      </div>
+                      {activeDeptSearch && (
+                        <button
+                          onClick={() => {
+                            setDeptSearchInput('')
+                            setActiveDeptSearch('')
+                            setSelectedRoleFilter('all')
+                          }}
+                          className="px-4 py-2 bg-white border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-all text-sm font-semibold shadow-sm active:scale-[0.98] cursor-pointer flex items-center"
+                        >
+                          <i className="fas fa-times mr-1.5"></i>
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  )}
 
                   {/* Filter Toggle Button */}
                   <button
