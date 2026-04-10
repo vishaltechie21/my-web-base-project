@@ -380,87 +380,67 @@ export default function Attendance() {
             setAttendanceRecords([])
           }
         } else if (profile.role === 'hr') {
-          // For HR, load only employees assigned to this HR (hr_manager_id)
-          const { data: hrEmployees, error } = await import('../../../supabase/lib/supabase').then(({ supabase }) =>
-            supabase
-              .from('users')
-              .select('*')
-              .eq('hr_manager_id', profile.id)
-              .in('role', ['manager', 'agent'])
-          )
+          // For HR, load employees assigned to this HR manager using the robust EmployeeService
+          const rawEmps = await employeeService.getEmployeesByOrganization(effectiveOrgId as string, {
+            roles: ['manager', 'agent', 'hr', 'other']
+          })
+          const emps = rawEmps.filter(e => !e.status || e.status === 'active')
+          setEmployees(emps)
+          setTotalEmployees(emps.length)
 
-          if (error) {
-            console.error('Error loading HR employees:', error)
-            setEmployees([])
-            setTotalEmployees(0)
-          } else {
-            const rawEmps = (hrEmployees || []) as CrmUserProfile[]
-            const emps = rawEmps.filter(e => !e.status || e.status === 'active')
-            setEmployees(emps)
-            setTotalEmployees(emps.length)
+          const empIds = emps.map(e => e.id)
 
-            const empIds = emps.map(e => e.id)
+          if (empIds.length > 0) {
+            // BULK FETCH: Today's Attendance
+            try {
+              const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
 
-            if (empIds.length > 0) {
-              // BULK FETCH: Today's Attendance
-              try {
-                const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
+              const todayAttendanceMap = new Map<string, AttendanceRecord>()
+              todayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
 
-                const todayAttendanceMap = new Map<string, AttendanceRecord>()
-                todayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
+              let presentCount = 0
+              let absentCount = 0
 
-                let presentCount = 0
-                let absentCount = 0
-
-                for (const emp of emps) {
-                  const record = todayAttendanceMap.get(emp.id)
-                  if (record) {
-                    if (record.status === 'present' || record.status === 'half_day') {
-                      presentCount++
-                    } else if (record.status === 'absent') {
-                      absentCount++
-                    }
-                  } else {
+              for (const emp of emps) {
+                const record = todayAttendanceMap.get(emp.id)
+                if (record) {
+                  if (record.status === 'present' || record.status === 'half_day') {
+                    presentCount++
+                  } else if (record.status === 'absent') {
                     absentCount++
                   }
+                } else {
+                  absentCount++
                 }
-
-                setTodayPresent(presentCount)
-                setTodayAbsent(absentCount)
-                setEmployeeTodayAttendance(todayAttendanceMap)
-              } catch (error) {
-                console.error('Error loading bulk today attendance:', error)
               }
 
-              // Note: HR Logic was seemingly only fetching today's attendance in original code loop?
-              // Wait, original code strictly didn't have the history fetch block for HR?
-              // Looking at lines 357-405, it only had today's loop.
-              // But generally users want to see the table.
-              // I will Add the history bulk fetch here too for consistency, unless it wasn't there for a reason. 
-              // The table relies on `attendanceRecords`. If I don't set it, the table is empty for HR.
-              // Assuming it's desired:
+              setTodayPresent(presentCount)
+              setTodayAbsent(absentCount)
+              setEmployeeTodayAttendance(todayAttendanceMap)
+            } catch (error) {
+              console.error('Error loading bulk today attendance:', error)
+            }
 
-              const startDate = new Date()
-              startDate.setMonth(startDate.getMonth() - 3)
-              startDate.setDate(1)
-              startDate.setHours(0, 0, 0, 0)
-              const endDate = new Date()
-              endDate.setHours(23, 59, 59, 999)
+            // BULK FETCH: History Attendance
+            const startDate = new Date()
+            startDate.setMonth(startDate.getMonth() - 3)
+            startDate.setDate(1)
+            startDate.setHours(0, 0, 0, 0)
+            const endDate = new Date()
+            endDate.setHours(23, 59, 59, 999)
 
-              try {
-                const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, startDate, endDate)
-                setAttendanceRecords(allRecords)
-              } catch (error) {
-                console.error('Error loading bulk history attendance:', error)
-                setAttendanceRecords([])
-              }
-
-            } else {
-              setTodayPresent(0)
-              setTodayAbsent(0)
-              setEmployeeTodayAttendance(new Map())
+            try {
+              const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, startDate, endDate)
+              setAttendanceRecords(allRecords)
+            } catch (error) {
+              console.error('Error loading bulk history attendance:', error)
               setAttendanceRecords([])
             }
+          } else {
+            setTodayPresent(0)
+            setTodayAbsent(0)
+            setEmployeeTodayAttendance(new Map())
+            setAttendanceRecords([])
           }
         } else if (profile.role === 'administrator') {
           // For administrators, use selected organization (from useHRMSOrganization hook)

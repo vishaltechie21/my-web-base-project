@@ -206,20 +206,32 @@ export class EmployeeService {
         .select('*')
         .in('role', roles)
 
-      // For HR: only show employees assigned to them (hr_manager_id)
-      // This automatically filters by organization since hr_manager_id links to HR in same org
-      if (this.user.role === 'hr' && this.user.id) {
-        query = query.eq('hr_manager_id', this.user.id)
-      }
-      // For Manager: only show team members (agents who report to them)
-      // This automatically filters by organization since parent_id/reporting_manager_id links to manager in same org
-      else if (this.user.role === 'manager' && this.user.id) {
-        query = query.or(`reporting_manager_id.eq.${this.user.id},parent_id.eq.${this.user.id}`)
-      }
-      // For Organization and Administrator: filter by organization_id
-      else if (organizationId) {
+      // 1. Base organization filter (multi-tenancy)
+      // Administrators see all by default unless an organizationId is specified
+      if (this.user.role !== 'administrator') {
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId)
+        } else if (this.user.organization_id) {
+          query = query.eq('organization_id', this.user.organization_id)
+        }
+      } else if (organizationId) {
         query = query.eq('organization_id', organizationId)
       }
+
+      // 2. Role-specific strict visibility constraints
+      const isHr = this.user.role === 'hr' || 
+                   (this.user.role === 'other' && this.user.profile_type?.toLowerCase().includes('hr'));
+      
+      const isManager = this.user.role === 'manager';
+
+      if (isHr && this.user.id) {
+        // HR: only show employees assigned to them specifically via hr_manager_id
+        query = query.eq('hr_manager_id', this.user.id)
+      } else if (isManager && this.user.id) {
+        // Manager: only show team members (agents who report to them)
+        query = query.or(`reporting_manager_id.eq.${this.user.id},parent_id.eq.${this.user.id}`)
+      }
+      // Note: Organization roles only see their own organization (handled in Step 1)
 
       if (filters?.department) {
         query = query.eq('department', filters.department)

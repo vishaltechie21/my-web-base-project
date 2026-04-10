@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
@@ -58,6 +58,21 @@ export default function Leaves() {
 
   const [employeeSearchQuery, setEmployeeSearchQuery] = useState('')
   const [showSearchDropdown, setShowSearchDropdown] = useState(false)
+  const searchContainerRef = useRef<HTMLDivElement>(null)
+
+  // Handle click outside search dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+        setShowSearchDropdown(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
 
   // Sync search input with filtered team member when loaded from URL
   useEffect(() => {
@@ -574,9 +589,9 @@ export default function Leaves() {
           </div>
         </div>
         <div className="flex items-center space-x-4">
-          {profile?.role === 'organization' && (
+          {(profile?.role === 'organization' || profile?.role === 'manager' || (profile?.role === 'hr' && isHrControlMode)) && (
             <div className="flex items-center space-x-2">
-              <div className="relative">
+              <div className="relative" ref={searchContainerRef}>
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <i className="fas fa-search text-neutral-400"></i>
                 </div>
@@ -606,9 +621,6 @@ export default function Leaves() {
                   }}
                   onFocus={() => {
                     if (employeeSearchQuery.length > 0) setShowSearchDropdown(true)
-                  }}
-                  onBlur={() => {
-                    setTimeout(() => setShowSearchDropdown(false), 200)
                   }}
                   className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
                 />
@@ -2416,7 +2428,7 @@ function LeaveTypesTab({
   const [nameError, setNameError] = useState<string | null>(null)
   const MAX_DAYS_LIMIT = 365
   const MAX_NAME_LENGTH = 50
-  const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+  const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr'
 
   // Check if there are unsaved changes
   const hasUnsavedChanges = useMemo(() => {
@@ -2556,7 +2568,10 @@ function LeaveTypesTab({
     }
 
     try {
-      const organizationId = profile.organization_id || profile.id
+      const organizationId = profile.role === 'hr' ? profile.organization_id : (profile.organization_id || profile.id)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
       const policyService = new LeavePolicyService(profile)
 
       // Convert to number for submission
