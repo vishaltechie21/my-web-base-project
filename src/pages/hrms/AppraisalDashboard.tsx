@@ -74,13 +74,38 @@ export default function AppraisalDashboard() {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8">
       {/* Header Section */}
-      <div className="flex items-center mb-8">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-award text-white text-2xl"></i>
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+        <div className="flex items-center">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-award text-white text-2xl"></i>
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Appraisal Center</h1>
+            <p className="text-neutral-600 text-lg">Manage employee performance evaluations and salary increments.</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Appraisal Center</h1>
-          <p className="text-neutral-600 text-lg">Manage employee performance evaluations and salary increments.</p>
+
+        <div className="flex items-center space-x-4">
+          <div className="relative w-64 lg:w-80">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <i className="fas fa-search text-neutral-400"></i>
+            </div>
+            <input
+              type="text"
+              placeholder="Search employee..."
+              className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+              >
+                <i className="fas fa-times-circle"></i>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -125,16 +150,10 @@ export default function AppraisalDashboard() {
       </div>
 
       {/* Filter Toolbar */}
-      <div className="bg-background-secondary p-4 rounded-lg shadow-md border mb-6 flex flex-col md:flex-row gap-4 items-center justify-between">
-        <div className="flex-1 w-full md:max-w-md relative">
-          <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-          <input
-            type="text"
-            placeholder="Search by name or email..."
-            className="w-full pl-10 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-primary outline-none"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+      <div className="bg-background-secondary p-4 rounded-lg shadow-md border mb-6 flex flex-wrap gap-4 items-center">
+        <div className="flex items-center gap-2">
+          <i className="fas fa-filter text-neutral-400"></i>
+          <span className="text-sm font-medium text-neutral-700">Filter by Department:</span>
         </div>
         <div className="flex gap-2 w-full md:w-auto overflow-x-auto pb-2 md:pb-0">
           {departments.map(dept => (

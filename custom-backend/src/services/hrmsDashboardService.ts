@@ -190,7 +190,7 @@ export class HrmsDashboardService {
       .from(USERS_TABLE)
       .select('id, status')
       .eq('hr_manager_id', hrId)
-      .in('role', ['manager', 'agent']);
+      .in('role', ['manager', 'agent', 'other']);
 
     if (error) {
       throw new Error(error.message || 'Failed to load HR assigned employees');

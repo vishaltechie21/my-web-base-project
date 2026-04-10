@@ -1,0 +1,441 @@
+import { useState, useEffect } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { useProfile } from '../../hooks/useProfile'
+import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
+import Loader from '../../components/Loader'
+import { AttendanceService } from '../../services/attendanceService'
+import { EmployeeService } from '../../services/employeeService'
+import { ShiftService } from '../../services/shiftService'
+import type {
+  AttendanceRecord,
+  AttendanceSummary,
+  WorkingShift
+} from '../../types/hrms'
+import type { CrmUserProfile } from '../../types/user'
+
+export default function EmployeeAttendanceDetail() {
+  const { employeeId } = useParams<{ employeeId: string }>()
+  const navigate = useNavigate()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { organizationId, loading: organizationLoading } = useHRMSOrganization()
+
+  const [loading, setLoading] = useState(true)
+  const [employee, setEmployee] = useState<CrmUserProfile | null>(null)
+  const [records, setRecords] = useState<AttendanceRecord[]>([])
+  const [summary, setSummary] = useState<AttendanceSummary | null>(null)
+  const [shift, setShift] = useState<WorkingShift | null>(null)
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  })
+
+  // Permission check
+  const canView =
+    profile?.role === 'administrator' ||
+    profile?.role === 'organization' ||
+    profile?.role === 'hr'
+
+  useEffect(() => {
+    if (!profile || !employeeId || !organizationId) return
+    loadData()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile, employeeId, organizationId, selectedMonth])
+
+  const loadData = async () => {
+    if (!profile || !employeeId) return
+    setLoading(true)
+    try {
+      const employeeService = new EmployeeService(profile)
+      const attendanceService = new AttendanceService(profile)
+
+      // Load employee info
+      const emp = await employeeService.getEmployeeById(employeeId)
+      setEmployee(emp)
+
+      // Load employee's shift if assigned
+      if (emp?.shift_id) {
+        const shiftService = new ShiftService(profile)
+        const shiftData = await shiftService.getShiftById(emp.shift_id)
+        setShift(shiftData)
+      } else {
+        setShift(null)
+      }
+
+      // Parse month
+      const [yearStr, monthStr] = selectedMonth.split('-')
+      const year = parseInt(yearStr ?? '2026', 10)
+      const month = parseInt(monthStr ?? '1', 10)
+
+      const startDate = new Date(year, month - 1, 1)
+      const endDate = new Date(year, month, 0)
+
+      // Load attendance records
+      const attendanceRecords = await attendanceService.getAttendanceRecords(
+        employeeId,
+        startDate,
+        endDate
+      )
+      setRecords(attendanceRecords)
+
+      // Load summary
+      const attendanceSummary = await attendanceService.getAttendanceSummary(
+        employeeId,
+        month,
+        year
+      )
+      setSummary(attendanceSummary)
+    } catch (error) {
+      console.error('Error loading employee attendance:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const formatTime = (timeStr: string) => {
+    return new Date(timeStr).toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    })
+  }
+
+  const formatShiftTime = (time: string) => {
+    const [hours, minutes] = time.split(':')
+    const h = parseInt(hours ?? '0', 10)
+    const ampm = h >= 12 ? 'PM' : 'AM'
+    const displayHour = h === 0 ? 12 : h > 12 ? h - 12 : h
+    return `${displayHour}:${minutes ?? '00'} ${ampm}`
+  }
+
+  // Generate month options (last 12 months)
+  const monthOptions = Array.from({ length: 12 }, (_, i) => {
+    const date = new Date()
+    date.setMonth(date.getMonth() - i)
+    const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    return { value, label }
+  })
+
+  // Calculate penalty hours using shift data
+  const penaltyHours = summary && shift
+    ? ShiftService.calculateLatePenalty(summary.late_days, shift)
+    : 0
+
+  const effectiveTotalHours = summary
+    ? Math.max(0, summary.total_work_hours - penaltyHours)
+    : 0
+
+  if (profileLoading || organizationLoading) {
+    return <Loader />
+  }
+
+  if (!canView) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-lock text-error text-2xl"></i>
+          </div>
+          <p className="text-neutral-600 text-lg">You do not have permission to view this page.</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl p-6">
+      {/* Back Button + Header */}
+      <div className="mb-6">
+        <button
+          onClick={() => navigate('/hrms/attendance')}
+          className="inline-flex items-center text-sm text-primary hover:text-primary-dark font-medium mb-4 transition-colors"
+        >
+          <i className="fas fa-arrow-left mr-2"></i>
+          Back to Attendance
+        </button>
+
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-user-clock text-white text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-3xl font-bold text-neutral-800">
+                {employee?.name || 'Employee'} — Attendance Detail
+              </h1>
+              <div className="flex items-center gap-4 mt-1">
+                {employee?.employee_id && (
+                  <span className="text-sm text-primary font-medium">ID: {employee.employee_id}</span>
+                )}
+                {shift && (
+                  <span className="text-sm text-neutral-600">
+                    <i className="fas fa-business-time mr-1"></i>
+                    {shift.shift_name} ({formatShiftTime(shift.start_time)} - {formatShiftTime(shift.end_time)})
+                  </span>
+                )}
+                {!shift && (
+                  <span className="text-sm text-warning">
+                    <i className="fas fa-exclamation-triangle mr-1"></i>
+                    No shift assigned
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Month Selector */}
+          <div>
+            <label className="block text-xs font-medium text-neutral-500 mb-1">Select Month</label>
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm font-medium"
+            >
+              {monthOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {loading ? (
+        <Loader />
+      ) : (
+        <>
+          {/* Summary Cards */}
+          {summary && (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+              <SummaryCard
+                label="Present"
+                value={summary.present_days}
+                icon="fas fa-check-circle"
+                color="success"
+              />
+              <SummaryCard
+                label="Absent"
+                value={summary.absent_days}
+                icon="fas fa-times-circle"
+                color="error"
+              />
+              <SummaryCard
+                label="On Leave"
+                value={summary.on_leave_days}
+                icon="fas fa-calendar-minus"
+                color="warning"
+              />
+              <SummaryCard
+                label="Total Hours"
+                value={`${effectiveTotalHours.toFixed(1)}h`}
+                icon="fas fa-hourglass-half"
+                color="primary"
+              />
+              <SummaryCard
+                label="Arrived Late"
+                value={summary.late_days}
+                icon="fas fa-arrow-down"
+                color="error"
+              />
+              <SummaryCard
+                label="Penalty Hours"
+                value={`${penaltyHours.toFixed(1)}h`}
+                icon="fas fa-exclamation-circle"
+                color="error"
+              />
+            </div>
+          )}
+
+          {/* Late Penalty Info */}
+          {summary && summary.late_days >= 3 && (
+            <div className="bg-error/5 border border-error/20 rounded-lg p-4 mb-6 flex items-start">
+              <i className="fas fa-exclamation-triangle text-error mr-3 mt-0.5"></i>
+              <div>
+                <p className="font-semibold text-error text-sm">
+                  Late Arrival Penalty Applied
+                </p>
+                <p className="text-sm text-neutral-700 mt-1">
+                  {summary.late_days} late arrival{summary.late_days !== 1 ? 's' : ''} this month
+                  → {Math.floor(summary.late_days / 3)} penalty deduction{Math.floor(summary.late_days / 3) !== 1 ? 's' : ''}
+                  {shift && (
+                    <span className="font-semibold text-error"> = {penaltyHours.toFixed(1)} hours deducted</span>
+                  )}
+                </p>
+                <p className="text-xs text-neutral-500 mt-1">
+                  Rule: Every 3 late arrivals → deduct half shift duration ({shift ? `${(ShiftService.getShiftDurationHours(shift) / 2).toFixed(1)}h per penalty` : 'no shift assigned'})
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Day-wise Attendance Table */}
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                <i className="fas fa-calendar-alt mr-2 text-neutral-600"></i>
+                Day-wise Attendance
+              </h2>
+              <span className="text-sm text-neutral-500">
+                {records.length} record{records.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+
+            {records.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <i className="fas fa-calendar-check text-neutral-400 text-2xl"></i>
+                </div>
+                <p className="text-neutral-600 text-lg">No attendance records found for this month</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto" style={{ scrollbarWidth: 'thin' }}>
+                <table className="w-full min-w-[900px]">
+                  <thead>
+                    <tr className="border-b-2 border-neutral-300 bg-neutral-50">
+                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Date</th>
+                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check In</th>
+                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
+                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Work Hours</th>
+                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
+                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
+                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {records.map((record, index) => {
+                      const recordDate = new Date(record.date)
+                      const isToday = recordDate.toDateString() === new Date().toDateString()
+
+                      return (
+                        <tr
+                          key={record.id}
+                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
+                            } ${isToday ? 'bg-primary/5' : ''}`}
+                        >
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            <div>
+                              <div className="font-medium text-neutral-900 text-sm">
+                                {recordDate.toLocaleDateString('en-US', {
+                                  weekday: 'short',
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric'
+                                })}
+                              </div>
+                              {isToday && (
+                                <span className="text-xs text-primary font-medium">Today</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            <span className="font-semibold text-neutral-900 text-sm">
+                              {formatTime(record.check_in_time)}
+                            </span>
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            {record.check_out_time ? (
+                              <span className="font-semibold text-neutral-900 text-sm">
+                                {formatTime(record.check_out_time)}
+                              </span>
+                            ) : (
+                              <span className="text-neutral-400 italic text-sm">Not checked out</span>
+                            )}
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            {record.total_work_hours ? (
+                              <span className="font-bold text-primary text-sm">
+                                {record.total_work_hours.toFixed(1)}h
+                              </span>
+                            ) : (
+                              <span className="text-neutral-400 text-sm">-</span>
+                            )}
+                          </td>
+                          <td className="py-4 px-5 capitalize whitespace-nowrap">
+                            <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${record.status === 'present' ? 'bg-success/10 text-green-600' :
+                                record.status === 'absent' ? 'bg-error/10 text-error' :
+                                  record.status === 'on_leave' ? 'bg-warning/10 text-warning' :
+                                    'bg-info/10 text-info'
+                              }`}>
+                              {record.status.replace('_', ' ')}
+                            </span>
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            <span className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
+                                record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
+                                  record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
+                                    'text-neutral-600'
+                              }`}>
+                              {record.remarks || '-'}
+                            </span>
+                          </td>
+                          <td className="py-4 px-5 whitespace-nowrap">
+                            <div className="flex items-center">
+                              <i className={`fas ${record.attendance_source === 'biometric' ? 'fa-fingerprint' :
+                                  record.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
+                                    'fa-edit'
+                                } text-neutral-500 mr-2 text-sm`}></i>
+                              <span className="text-xs text-neutral-600 capitalize">
+                                {record.attendance_source.replace('_', ' ')}
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function SummaryCard({
+  label,
+  value,
+  icon,
+  color
+}: {
+  label: string
+  value: number | string
+  icon: string
+  color: 'primary' | 'success' | 'error' | 'warning' | 'info'
+}) {
+  const colorClasses: Record<string, string> = {
+    primary: 'border-primary',
+    success: 'border-success',
+    error: 'border-error',
+    warning: 'border-warning',
+    info: 'border-info'
+  }
+
+  const iconBgClasses: Record<string, string> = {
+    primary: 'bg-primary',
+    success: 'bg-success',
+    error: 'bg-error',
+    warning: 'bg-warning',
+    info: 'bg-info'
+  }
+
+  const iconColorClasses: Record<string, string> = {
+    primary: 'text-primary',
+    success: 'text-success',
+    error: 'text-error',
+    warning: 'text-warning',
+    info: 'text-info'
+  }
+
+  return (
+    <div className={`p-4 rounded-lg border bg-white flex justify-between items-center gap-3 ${colorClasses[color]}`}>
+      <div className={`w-10 h-10 ${iconBgClasses[color]} rounded-md flex items-center justify-center flex-shrink-0`}>
+        <i className={`${icon} text-white text-xl`}></i>
+      </div>
+      <div>
+        <p className="text-xs font-semibold text-neutral-500">{label}</p>
+        <p className={`text-xl font-bold ${iconColorClasses[color]}`}>{value}</p>
+      </div>
+    </div>
+  )
+}

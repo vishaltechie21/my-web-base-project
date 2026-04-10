@@ -60,6 +60,39 @@ export interface AttendanceSummary {
   on_leave_days: number
   total_work_hours: number
   average_work_hours: number
+  early_days: number
+  on_time_days: number
+  late_days: number
+  late_penalty_hours: number
+}
+
+// Working Shifts
+export type ShiftRemarkType = 'Arrived Early' | 'Arrived On Time' | 'Arrived Late'
+
+export interface WorkingShift {
+  id: string
+  organization_id: string
+  shift_name: string
+  start_time: string // HH:MM format
+  end_time: string   // HH:MM format
+  grace_minutes: number
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateShiftData {
+  shift_name: string
+  start_time: string
+  end_time: string
+  grace_minutes: number
+}
+
+export interface UpdateShiftData {
+  shift_name?: string
+  start_time?: string
+  end_time?: string
+  grace_minutes?: number
 }
 
 // Leave Management
@@ -68,9 +101,18 @@ export interface LeaveType {
   organization_id: string
   name: string
   max_days_per_year: number
+  max_days_per_month?: number | null
   carry_forward_allowed: boolean
+  max_carry_forward_days?: number | null
+  is_encashable?: boolean
+  probation_eligible?: boolean
+  probation_months_required?: number
   requires_approval: boolean
   is_active: boolean
+  // Short Leave fields
+  is_short_leave: boolean
+  max_hours_per_leave?: number | null
+  max_leaves_per_month?: number | null
   created_at: string
   updated_at: string
 }
@@ -87,6 +129,11 @@ export interface LeaveRequest {
   approved_by: string | null
   approved_at: string | null
   rejection_reason: string | null
+  // Short Leave fields
+  is_short_leave: boolean
+  sl_date: string | null
+  sl_start_time: string | null // HH:MM format
+  sl_hours: number | null
   created_at: string
   updated_at: string
   // Joined data
@@ -589,6 +636,9 @@ export interface LeaveRequestFormData {
   start_date: string
   end_date: string
   reason: string
+  // Short Leave fields (optional, only used when is_short_leave)
+  sl_date?: string
+  sl_start_time?: string // HH:MM format
 }
 
 export interface KPIAssignmentData {

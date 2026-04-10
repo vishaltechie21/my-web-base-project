@@ -24,6 +24,39 @@ CREATE TABLE IF NOT EXISTS public.leave_types (
   UNIQUE(organization_id, name)
 );
 
+-- Leave Policy Enhancement Migration
+ALTER TABLE leave_types
+  ADD COLUMN IF NOT EXISTS max_carry_forward_days INTEGER DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS is_encashable BOOLEAN DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS probation_eligible BOOLEAN DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS probation_months_required INTEGER DEFAULT 0;
+
+-- Add max_days_per_month column to leave_types table
+-- This allows organizations to configure a monthly cap on each leave type
+-- NULL means no monthly limit (only yearly limit applies)
+
+ALTER TABLE leave_types
+ADD COLUMN IF NOT EXISTS max_days_per_month integer NULL;
+
+COMMENT ON COLUMN leave_types.max_days_per_month
+IS 'Maximum number of leave days an employee can take per calendar month. NULL means no monthly limit.';
+
+-- Short Leave (SL) support columns on leave_types
+-- SL works on an hour/day/month basis instead of day/month/year
+ALTER TABLE public.leave_types
+  ADD COLUMN IF NOT EXISTS is_short_leave boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS max_hours_per_leave numeric(4,2) DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS max_leaves_per_month integer DEFAULT NULL;
+
+COMMENT ON COLUMN public.leave_types.is_short_leave
+IS 'Whether this leave type is a Short Leave (hour-based instead of day-based).';
+
+COMMENT ON COLUMN public.leave_types.max_hours_per_leave
+IS 'Maximum number of hours allowed per Short Leave instance. Only applicable when is_short_leave = true.';
+
+COMMENT ON COLUMN public.leave_types.max_leaves_per_month
+IS 'Maximum number of Short Leave instances an employee can take per calendar month. Only applicable when is_short_leave = true.';
+
 -- 3) Create leave_requests table
 CREATE TABLE IF NOT EXISTS public.leave_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -43,6 +76,25 @@ CREATE TABLE IF NOT EXISTS public.leave_requests (
   -- Ensure end_date is after start_date
   CONSTRAINT check_leave_dates CHECK (end_date >= start_date)
 );
+
+-- Short Leave (SL) support columns on leave_requests
+ALTER TABLE public.leave_requests
+  ADD COLUMN IF NOT EXISTS is_short_leave boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS sl_date date DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS sl_start_time time DEFAULT NULL,
+  ADD COLUMN IF NOT EXISTS sl_hours numeric(4,2) DEFAULT NULL;
+
+COMMENT ON COLUMN public.leave_requests.is_short_leave
+IS 'Whether this leave request is a Short Leave.';
+
+COMMENT ON COLUMN public.leave_requests.sl_date
+IS 'The date of the Short Leave. Only applicable when is_short_leave = true.';
+
+COMMENT ON COLUMN public.leave_requests.sl_start_time
+IS 'The time within the shift when the Short Leave starts. Only applicable when is_short_leave = true.';
+
+COMMENT ON COLUMN public.leave_requests.sl_hours
+IS 'Actual deductible hours for this Short Leave (capped to remaining shift time). Only applicable when is_short_leave = true.';
 
 -- 4) Create leave_balances table
 CREATE TABLE IF NOT EXISTS public.leave_balances (
@@ -75,6 +127,15 @@ CREATE INDEX IF NOT EXISTS idx_leave_balances_user_id ON public.leave_balances(u
 CREATE INDEX IF NOT EXISTS idx_leave_balances_leave_type_id ON public.leave_balances(leave_type_id);
 CREATE INDEX IF NOT EXISTS idx_leave_balances_year ON public.leave_balances(year);
 CREATE INDEX IF NOT EXISTS idx_leave_balances_user_year ON public.leave_balances(user_id, year);
+
+-- Short Leave indexes
+CREATE INDEX IF NOT EXISTS idx_leave_requests_short_leave
+  ON public.leave_requests(is_short_leave, sl_date)
+  WHERE is_short_leave = true;
+
+CREATE INDEX IF NOT EXISTS idx_leave_types_short_leave
+  ON public.leave_types(is_short_leave)
+  WHERE is_short_leave = true;
 
 -- 6) Create updated_at triggers
 DROP TRIGGER IF EXISTS trg_leave_types_touch_updated_at ON public.leave_types;

@@ -516,11 +516,6 @@ export class SoapBiometricService {
                 workHours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
             }
 
-            // Determine if Early or Late (Threshold 9:40 AM)
-            const checkInHours = checkIn.getHours();
-            const checkInMinutes = checkIn.getMinutes();
-            const isEarly = checkInHours < 9 || (checkInHours === 9 && checkInMinutes < 40);
-            const attendanceRemarks = isEarly ? 'Early came' : 'Late came';
 
             // Determine status
             let status = 'absent';
@@ -533,17 +528,17 @@ export class SoapBiometricService {
 
             console.log(`Searching for user with employee_id: '${normalizedEmpId}'`);
 
-            let userData = null;
+            let userData: { id: string; employee_id: string; shift_id: string | null } | null = null;
 
             // 1. Initial Strict Search
             const { data: directMatch } = await supabase
                 .from('users')
-                .select('id, employee_id')
+                .select('id, employee_id, shift_id')
                 .ilike('employee_id', normalizedEmpId)
                 .maybeSingle();
 
             if (directMatch) {
-                userData = directMatch;
+                userData = directMatch as { id: string; employee_id: string; shift_id: string | null };
             } else {
                 // 2. Intelligent Fallback (e.g. XML "25" -> DB "MG25")
                 // Check if the id is purely numeric
@@ -557,13 +552,13 @@ export class SoapBiometricService {
 
                     const { data: fallbackMatch } = await supabase
                         .from('users')
-                        .select('id, employee_id')
+                        .select('id, employee_id, shift_id')
                         .in('employee_id', variants) // .in uses strict case in PG usually, but IDs are normalized
                         .maybeSingle();
 
                     if (fallbackMatch) {
                         console.log(`Fallback successful: '${normalizedEmpId}' -> '${fallbackMatch.employee_id}'`);
-                        userData = fallbackMatch;
+                        userData = fallbackMatch as { id: string; employee_id: string; shift_id: string | null };
                     }
                 }
             }
@@ -585,6 +580,43 @@ export class SoapBiometricService {
 
             console.log(`Biometric Mapping: '${normalizedEmpId}' -> User ID: ${userData.id}`);
             const userId = userData.id;
+
+            // Determine remark based on employee's assigned shift
+            let attendanceRemarks = 'Biometric check-in';
+            if (userData.shift_id) {
+                const { data: shiftData } = await supabase
+                    .from('working_shifts')
+                    .select('start_time, grace_minutes')
+                    .eq('id', userData.shift_id)
+                    .single();
+
+                if (shiftData) {
+                    const shiftInfo = shiftData as { start_time: string; grace_minutes: number };
+                    const timeParts = shiftInfo.start_time.split(':');
+                    const shiftHours = parseInt(timeParts[0] || '0', 10);
+                    const shiftMinutes = parseInt(timeParts[1] || '0', 10);
+
+                    // Build shift start on the same day as check-in
+                    const shiftStart = new Date(checkIn);
+                    shiftStart.setHours(shiftHours, shiftMinutes, 0, 0);
+
+                    const graceEnd = new Date(shiftStart.getTime() + shiftInfo.grace_minutes * 60 * 1000);
+
+                    if (checkIn < shiftStart) {
+                        attendanceRemarks = 'Arrived Early';
+                    } else if (checkIn <= graceEnd) {
+                        attendanceRemarks = 'Arrived On Time';
+                    } else {
+                        attendanceRemarks = 'Arrived Late';
+                    }
+                }
+            } else {
+                // No shift assigned — fallback to original hardcoded 9:40 AM logic
+                const checkInHours = checkIn.getHours();
+                const checkInMinutes = checkIn.getMinutes();
+                const isEarly = checkInHours < 9 || (checkInHours === 9 && checkInMinutes < 40);
+                attendanceRemarks = isEarly ? 'Early came' : 'Late came';
+            }
 
             // Check existing record
             const { data: existing } = await supabase

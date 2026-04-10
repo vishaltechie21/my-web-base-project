@@ -118,7 +118,7 @@ router.post('/verify', async (req: Request, res: Response) => {
       // Update user with Google ID and email verification if missing
       if (!user.google_id || !user.email_verified) {
         console.log('🔄 [Google Auth API] Updating user with Google ID and email verification...');
-        const updateData: any = {};
+        const updateData: Record<string, unknown> = {};
 
         if (!user.google_id) {
           updateData.google_id = tokenInfo.sub || tokenInfo.user_id || googleId;

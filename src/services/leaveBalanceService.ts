@@ -68,16 +68,45 @@ export class LeaveBalanceService {
           .single()
 
         if (!existing) {
+          // Check previous year's balance for carry-forward calculation
+          let carriedForwardDays = 0
+
+          if (leaveType.carry_forward_allowed) {
+            const { data: prevBalance } = await supabase
+              .from('leave_balances')
+              .select('allocated_days, used_days, carried_forward_days')
+              .eq('user_id', userId)
+              .eq('leave_type_id', leaveType.id)
+              .eq('year', currentYear - 1)
+              .single()
+
+            if (prevBalance) {
+              const prevAvailable = (prevBalance.allocated_days + (prevBalance.carried_forward_days || 0)) - prevBalance.used_days
+              const remainingDays = Math.max(0, prevAvailable)
+
+              // Apply max carry forward cap if configured
+              if (leaveType.max_carry_forward_days !== null && leaveType.max_carry_forward_days !== undefined && leaveType.max_carry_forward_days > 0) {
+                carriedForwardDays = Math.min(remainingDays, leaveType.max_carry_forward_days)
+              } else {
+                carriedForwardDays = remainingDays
+              }
+            }
+          }
+
           // Create new balance record
+          const allocatedDays = leaveType.is_short_leave
+            ? (leaveType.max_leaves_per_month ?? 0) * 12
+            : (leaveType.max_days_per_year || 0)
+
           const { data: balance, error: balanceError } = await supabase
             .from('leave_balances')
             .insert({
               user_id: userId,
               leave_type_id: leaveType.id,
               year: currentYear,
-              allocated_days: leaveType.max_days_per_year || 0,
+              allocated_days: allocatedDays,
               used_days: 0,
-              carried_forward_days: 0
+              carried_forward_days: carriedForwardDays
             })
             .select()
             .single()
