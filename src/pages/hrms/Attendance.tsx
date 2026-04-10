@@ -82,6 +82,12 @@ export default function Attendance() {
   // Status filter state for stat cards
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all')
 
+  // Shift filter state
+  const [availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
+  const [selectedShiftIds, setSelectedShiftIds] = useState<string[]>([])
+  const [showShiftDropdown, setShowShiftDropdown] = useState(false)
+  const shiftDropdownRef = useRef<HTMLDivElement>(null)
+
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
@@ -89,6 +95,11 @@ export default function Attendance() {
   // Organizations should only monitor attendance; HR or users with manage_attendance can manage attendance
   const canManageAttendance = (profile?.role === 'hr') || hasPermission('manage_attendance')
   const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
+
+  // Clear attendance filters from localStorage on mount so page starts fresh on reload
+  useEffect(() => {
+    localStorage.removeItem('filters-attendance')
+  }, [])
 
   // Update current time every minute to refresh checkout countdown
   useEffect(() => {
@@ -538,6 +549,39 @@ export default function Attendance() {
     loadData()
   }, [profile, profile?.id, organizationId, profileLoading, organizationLoading])
 
+  // Fetch available shifts for the organization (non-employee roles)
+  useEffect(() => {
+    if (!profile || isEmployee) return
+
+    const effectiveOrgId =
+      profile.role === 'administrator'
+        ? organizationId
+        : profile.role === 'organization'
+          ? profile.id
+          : profile.organization_id
+
+    if (!effectiveOrgId) return
+
+    const shiftService = new ShiftService(profile)
+    shiftService
+      .getShifts(effectiveOrgId)
+      .then(shifts => setAvailableShifts(shifts))
+      .catch(err => console.error('Error loading shifts for filter:', err))
+  }, [profile, isEmployee, organizationId])
+
+  // Close shift dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (shiftDropdownRef.current && !shiftDropdownRef.current.contains(e.target as Node)) {
+        setShowShiftDropdown(false)
+      }
+    }
+    if (showShiftDropdown) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [showShiftDropdown])
+
   // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
   useEffect(() => {
     if (isEmployee && !todayAttendance && attendanceRecords.length > 0 && profile) {
@@ -590,6 +634,19 @@ export default function Attendance() {
           return !todayRecord || todayRecord.status === 'absent'
         }
         return true
+      })
+    }
+
+    // Apply shift filter
+    if (selectedShiftIds.length > 0) {
+      filtered = filtered.filter(emp => {
+        const empShiftId = emp.shift_id || null
+        if (selectedShiftIds.includes('__unassigned__')) {
+          // Include unassigned AND any selected shift IDs
+          if (!empShiftId) return true
+          return selectedShiftIds.filter(id => id !== '__unassigned__').includes(empShiftId)
+        }
+        return empShiftId ? selectedShiftIds.includes(empShiftId) : false
       })
     }
 
@@ -656,7 +713,7 @@ export default function Attendance() {
     }
 
     return filtered
-  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter])
+  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds])
 
   const handleApplyFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -665,6 +722,9 @@ export default function Attendance() {
 
   const handleClearFilters = () => {
     setZohoFilters(null)
+    setSearchTerm('')
+    setSelectedShiftIds([])
+    localStorage.removeItem('filters-attendance')
   }
 
   const activeFilterCount = useMemo(() => {
@@ -1023,25 +1083,25 @@ export default function Attendance() {
   return (
     <div className="flex min-h-full bg-neutral-50">
       {/* Filter Sidebar */}
-      {showFilters && (
-        <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
-        >
-          <FilterSlidebar
-            entityType="attendance"
-            userRole={profile?.role || 'agent'}
-            userId={profile?.id || ''}
-            organizationId={profile?.role === 'administrator' ? (organizationId || undefined) : profile?.organization_id || undefined}
-            onApplyFilters={handleApplyFilters}
-            onClearFilters={handleClearFilters}
-            activeFilterCount={activeFilterCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
-            onClose={() => setShowFilters(false)}
-          />
-        </div>
-      )}
+      <div
+        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg transition-all duration-300 relative ${
+          showFilters ? 'w-80 mr-5 opacity-100' : 'w-0 mr-0 opacity-0'
+        }`}
+        onMouseEnter={() => setIsFilterHovered(true)}
+        onMouseLeave={() => setIsFilterHovered(false)}
+      >
+        <FilterSlidebar
+          entityType="attendance"
+          userRole={profile?.role || 'agent'}
+          userId={profile?.id || ''}
+          organizationId={profile?.role === 'administrator' ? (organizationId || undefined) : profile?.organization_id || undefined}
+          onApplyFilters={handleApplyFilters}
+          onClearFilters={handleClearFilters}
+          activeFilterCount={activeFilterCount}
+          isCollapsed={isFilterCollapsed && !isFilterHovered}
+          onClose={() => setShowFilters(false)}
+        />
+      </div>
 
       {/* Main Content */}
       <div className="flex-1">
@@ -1080,8 +1140,125 @@ export default function Attendance() {
                     className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50"
                   >
                     <i className="fas fa-sync-alt mr-2 text-primary"></i>
-                    Sync Logs
+                    Sync
                   </button>
+                )}
+
+                {/* Shift Filter Dropdown */}
+                {!isEmployee && availableShifts.length > 0 && (
+                  <div className="relative" ref={shiftDropdownRef}>
+                    <button
+                      onClick={() => setShowShiftDropdown(!showShiftDropdown)}
+                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 border-2 ${
+                        selectedShiftIds.length > 0
+                          ? 'bg-primary text-white border-primary hover:bg-primary/90'
+                          : 'bg-white text-primary border-primary hover:bg-primary-50'
+                      }`}
+                    >
+                      <i className="fas fa-business-time mr-2"></i>
+                      {selectedShiftIds.length > 0 ? (
+                        <>
+                          Shifts
+                          <span className={`ml-2 text-xs px-2 py-0.5 rounded-full font-bold ${
+                            selectedShiftIds.length > 0
+                              ? 'bg-white text-primary'
+                              : 'bg-primary text-white'
+                          }`}>
+                            {selectedShiftIds.length}
+                          </span>
+                        </>
+                      ) : (
+                        'All Shifts'
+                      )}
+                      <i className={`fas fa-chevron-down ml-2 text-xs transition-transform duration-200 ${showShiftDropdown ? 'rotate-180' : ''}`}></i>
+                    </button>
+
+                    {showShiftDropdown && (
+                      <div className="absolute right-0 top-full mt-2 w-72 bg-white rounded-xl shadow-xl border border-neutral-200 z-50 overflow-hidden">
+                        {/* Header */}
+                        <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50 flex items-center justify-between">
+                          <span className="text-sm font-bold text-neutral-700">Filter by Shift</span>
+                          {selectedShiftIds.length > 0 && (
+                            <button
+                              onClick={() => setSelectedShiftIds([])}
+                              className="text-xs text-primary hover:text-primary/80 font-semibold cursor-pointer"
+                            >
+                              Clear All
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Shift Options */}
+                        <div className="max-h-64 overflow-y-auto py-1">
+                          {availableShifts.map(shift => {
+                            const isSelected = selectedShiftIds.includes(shift.id)
+                            return (
+                              <label
+                                key={shift.id}
+                                className="flex items-center gap-3 px-4 py-2.5 hover:bg-primary/5 cursor-pointer transition-colors"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isSelected}
+                                  onChange={() => {
+                                    setSelectedShiftIds(prev =>
+                                      isSelected
+                                        ? prev.filter(id => id !== shift.id)
+                                        : [...prev, shift.id]
+                                    )
+                                  }}
+                                  className="w-4 h-4 rounded border-neutral-300 text-primary focus:ring-primary cursor-pointer"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <span className="text-sm font-semibold text-neutral-800 block truncate">{shift.shift_name}</span>
+                                  <span className="text-xs text-neutral-500">
+                                    {(() => {
+                                      const [h, m] = shift.start_time.split(':')
+                                      const hr = parseInt(h ?? '0', 10)
+                                      const ampm = hr >= 12 ? 'PM' : 'AM'
+                                      const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
+                                      return `${dh}:${m ?? '00'} ${ampm}`
+                                    })()} – {(() => {
+                                      const [h, m] = shift.end_time.split(':')
+                                      const hr = parseInt(h ?? '0', 10)
+                                      const ampm = hr >= 12 ? 'PM' : 'AM'
+                                      const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
+                                      return `${dh}:${m ?? '00'} ${ampm}`
+                                    })()}
+                                  </span>
+                                </div>
+                                {isSelected && (
+                                  <i className="fas fa-check text-primary text-xs"></i>
+                                )}
+                              </label>
+                            )
+                          })}
+
+                          {/* Unassigned option */}
+                          <label className="flex items-center gap-3 px-4 py-2.5 hover:bg-primary/5 cursor-pointer transition-colors border-t border-neutral-100">
+                            <input
+                              type="checkbox"
+                              checked={selectedShiftIds.includes('__unassigned__')}
+                              onChange={() => {
+                                setSelectedShiftIds(prev =>
+                                  prev.includes('__unassigned__')
+                                    ? prev.filter(id => id !== '__unassigned__')
+                                    : [...prev, '__unassigned__']
+                                )
+                              }}
+                              className="w-4 h-4 rounded border-neutral-300 text-primary focus:ring-primary cursor-pointer"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <span className="text-sm font-semibold text-neutral-500 italic block">No Shift Assigned</span>
+                            </div>
+                            {selectedShiftIds.includes('__unassigned__') && (
+                              <i className="fas fa-check text-primary text-xs"></i>
+                            )}
+                          </label>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {/* Filter Toggle Button */}
@@ -1095,12 +1272,12 @@ export default function Attendance() {
                       setShowFilters(!showFilters)
                     }
                   }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                  className="inline-flex gap-2 items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                 >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                  <i className="fas fa-filter text-primary"></i>
+                  {activeFilterCount > 0 ? '' : (showFilters ? 'Hide' : 'Filters')}
                   {activeFilterCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                    <span className="bg-primary text-white text-xs p-1 rounded-full font-bold">
                       {activeFilterCount}
                     </span>
                   )}
