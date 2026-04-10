@@ -40,8 +40,15 @@ export class SoapBiometricService {
     private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
 
     public static startScheduler() {
-        // Auto-sync is disabled. Sync is now manual-only.
-        console.log('Biometric Sync Scheduler is disabled (Manual mode only).');
+        console.log('Biometric Sync Scheduler is enabled (1-hour polling).');
+        // Initial sync on startup
+        this.runSync().catch(console.error);
+
+        // Schedule to run every 1 hour (3600000 ms)
+        setInterval(() => {
+            console.log('Running scheduled Biometric Sync...');
+            this.runSync().catch(console.error);
+        }, 60 * 60 * 1000);
     }
 
     public static async runSync() {
@@ -530,12 +537,14 @@ export class SoapBiometricService {
 
             let userData: { id: string; employee_id: string; shift_id: string | null } | null = null;
 
-            // 1. Initial Strict Search
-            const { data: directMatch } = await supabase
+            // 1. Initial Strict Search (Check both employee_id and biometric_id)
+            const { data: directMatches } = await supabase
                 .from('users')
-                .select('id, employee_id, shift_id')
-                .ilike('employee_id', normalizedEmpId)
-                .maybeSingle();
+                .select('id, employee_id, biometric_id, shift_id')
+                .or(`employee_id.ilike.${normalizedEmpId},biometric_id.ilike.${normalizedEmpId}`)
+                .limit(1);
+
+            const directMatch = directMatches && directMatches.length > 0 ? directMatches[0] : null;
 
             if (directMatch) {
                 userData = directMatch as { id: string; employee_id: string; shift_id: string | null };
@@ -550,11 +559,13 @@ export class SoapBiometricService {
                         variants.push(`MG${normalizedEmpId.padStart(2, '0')}`);
                     }
 
-                    const { data: fallbackMatch } = await supabase
+                    const { data: fallbackMatches } = await supabase
                         .from('users')
-                        .select('id, employee_id, shift_id')
+                        .select('id, employee_id, biometric_id, shift_id')
                         .in('employee_id', variants) // .in uses strict case in PG usually, but IDs are normalized
-                        .maybeSingle();
+                        .limit(1);
+
+                    const fallbackMatch = fallbackMatches && fallbackMatches.length > 0 ? fallbackMatches[0] : null;
 
                     if (fallbackMatch) {
                         console.log(`Fallback successful: '${normalizedEmpId}' -> '${fallbackMatch.employee_id}'`);

@@ -75,6 +75,12 @@ export default function WorkingShifts() {
       return
     }
 
+    // Ensure end time is after start time
+    if (formData.start_time >= formData.end_time) {
+      await Swal.fire('Error', 'Shift end time must be after the start time. Note: Overnight shifts (across 12 AM) are not supported at this time.', 'error')
+      return
+    }
+
     // Check for duplicate shift (same start AND end time)
     const duplicate = shifts.find(
       (s) =>
@@ -110,6 +116,7 @@ export default function WorkingShifts() {
           showConfirmButton: false
         })
       } else {
+
         const createData: CreateShiftData = {
           shift_name: formData.shift_name,
           start_time: formData.start_time,
@@ -208,7 +215,11 @@ export default function WorkingShifts() {
     const [eh, em] = endTime.split(':').map(Number)
     const startMinutes = (sh ?? 0) * 60 + (sm ?? 0)
     const endMinutes = (eh ?? 0) * 60 + (em ?? 0)
-    const diff = endMinutes - startMinutes
+    
+    // Handle shifts that might end the next day (if ever allowed) or just showing valid diff
+    let diff = endMinutes - startMinutes
+    if (diff < 0) diff += 24 * 60 // Optional: if we wanted to support overnight, this is how.
+    
     const hours = Math.floor(diff / 60)
     const mins = diff % 60
     return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`
@@ -478,7 +489,7 @@ export default function WorkingShifts() {
                         (() => {
                           const [h, m] = shift.start_time.split(':').map(Number)
                           const totalMin = (h ?? 0) * 60 + (m ?? 0) + shift.grace_minutes
-                          const newH = Math.floor(totalMin / 60)
+                          const newH = Math.floor(totalMin / 60) % 24
                           const newM = totalMin % 60
                           return `${String(newH).padStart(2, '0')}:${String(newM).padStart(2, '0')}`
                         })()
