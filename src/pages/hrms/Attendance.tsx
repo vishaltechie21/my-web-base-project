@@ -80,6 +80,12 @@ export default function Attendance() {
   // Status filter state for stat cards
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all')
 
+  // Shift filter state
+  const [_availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
+  const [selectedShiftIds, _setSelectedShiftIds] = useState<string[]>([])
+  const [showShiftDropdown, setShowShiftDropdown] = useState(false)
+  const shiftDropdownRef = useRef<HTMLDivElement>(null)
+
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
@@ -87,6 +93,11 @@ export default function Attendance() {
   // Organizations should only monitor attendance; HR or users with manage_attendance can manage attendance
   const canManageAttendance = (profile?.role === 'hr') || hasPermission('manage_attendance')
   const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
+
+  // Clear attendance filters from localStorage on mount so page starts fresh on reload
+  useEffect(() => {
+    localStorage.removeItem('filters-attendance')
+  }, [])
 
   // Update current time every minute to refresh checkout countdown
   useEffect(() => {
@@ -367,87 +378,67 @@ export default function Attendance() {
             setAttendanceRecords([])
           }
         } else if (profile.role === 'hr') {
-          // For HR, load only employees assigned to this HR (hr_manager_id)
-          const { data: hrEmployees, error } = await import('../../../supabase/lib/supabase').then(({ supabase }) =>
-            supabase
-              .from('users')
-              .select('*')
-              .eq('hr_manager_id', profile.id)
-              .in('role', ['manager', 'agent'])
-          )
+          // For HR, load employees assigned to this HR manager using the robust EmployeeService
+          const rawEmps = await employeeService.getEmployeesByOrganization(effectiveOrgId as string, {
+            roles: ['manager', 'agent', 'hr', 'other']
+          })
+          const emps = rawEmps.filter(e => !e.status || e.status === 'active')
+          setEmployees(emps)
+          setTotalEmployees(emps.length)
 
-          if (error) {
-            console.error('Error loading HR employees:', error)
-            setEmployees([])
-            setTotalEmployees(0)
-          } else {
-            const rawEmps = (hrEmployees || []) as CrmUserProfile[]
-            const emps = rawEmps.filter(e => !e.status || e.status === 'active')
-            setEmployees(emps)
-            setTotalEmployees(emps.length)
+          const empIds = emps.map(e => e.id)
 
-            const empIds = emps.map(e => e.id)
+          if (empIds.length > 0) {
+            // BULK FETCH: Today's Attendance
+            try {
+              const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
 
-            if (empIds.length > 0) {
-              // BULK FETCH: Today's Attendance
-              try {
-                const todayRecords = await attendanceService.getBulkAttendanceRecords(empIds, today, today)
+              const todayAttendanceMap = new Map<string, AttendanceRecord>()
+              todayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
 
-                const todayAttendanceMap = new Map<string, AttendanceRecord>()
-                todayRecords.forEach(r => todayAttendanceMap.set(r.user_id, r))
+              let presentCount = 0
+              let absentCount = 0
 
-                let presentCount = 0
-                let absentCount = 0
-
-                for (const emp of emps) {
-                  const record = todayAttendanceMap.get(emp.id)
-                  if (record) {
-                    if (record.status === 'present' || record.status === 'half_day') {
-                      presentCount++
-                    } else if (record.status === 'absent') {
-                      absentCount++
-                    }
-                  } else {
+              for (const emp of emps) {
+                const record = todayAttendanceMap.get(emp.id)
+                if (record) {
+                  if (record.status === 'present' || record.status === 'half_day') {
+                    presentCount++
+                  } else if (record.status === 'absent') {
                     absentCount++
                   }
+                } else {
+                  absentCount++
                 }
-
-                setTodayPresent(presentCount)
-                setTodayAbsent(absentCount)
-                setEmployeeTodayAttendance(todayAttendanceMap)
-              } catch (error) {
-                console.error('Error loading bulk today attendance:', error)
               }
 
-              // Note: HR Logic was seemingly only fetching today's attendance in original code loop?
-              // Wait, original code strictly didn't have the history fetch block for HR?
-              // Looking at lines 357-405, it only had today's loop.
-              // But generally users want to see the table.
-              // I will Add the history bulk fetch here too for consistency, unless it wasn't there for a reason. 
-              // The table relies on `attendanceRecords`. If I don't set it, the table is empty for HR.
-              // Assuming it's desired:
+              setTodayPresent(presentCount)
+              setTodayAbsent(absentCount)
+              setEmployeeTodayAttendance(todayAttendanceMap)
+            } catch (error) {
+              console.error('Error loading bulk today attendance:', error)
+            }
 
-              const startDate = new Date()
-              startDate.setMonth(startDate.getMonth() - 3)
-              startDate.setDate(1)
-              startDate.setHours(0, 0, 0, 0)
-              const endDate = new Date()
-              endDate.setHours(23, 59, 59, 999)
+            // BULK FETCH: History Attendance
+            const startDate = new Date()
+            startDate.setMonth(startDate.getMonth() - 3)
+            startDate.setDate(1)
+            startDate.setHours(0, 0, 0, 0)
+            const endDate = new Date()
+            endDate.setHours(23, 59, 59, 999)
 
-              try {
-                const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, startDate, endDate)
-                setAttendanceRecords(allRecords)
-              } catch (error) {
-                console.error('Error loading bulk history attendance:', error)
-                setAttendanceRecords([])
-              }
-
-            } else {
-              setTodayPresent(0)
-              setTodayAbsent(0)
-              setEmployeeTodayAttendance(new Map())
+            try {
+              const allRecords = await attendanceService.getBulkAttendanceRecords(empIds, startDate, endDate)
+              setAttendanceRecords(allRecords)
+            } catch (error) {
+              console.error('Error loading bulk history attendance:', error)
               setAttendanceRecords([])
             }
+          } else {
+            setTodayPresent(0)
+            setTodayAbsent(0)
+            setEmployeeTodayAttendance(new Map())
+            setAttendanceRecords([])
           }
         } else if (profile.role === 'administrator') {
           // For administrators, use selected organization (from useHRMSOrganization hook)
@@ -536,6 +527,39 @@ export default function Attendance() {
     loadData()
   }, [profile, profile?.id, organizationId, profileLoading, organizationLoading])
 
+  // Fetch available shifts for the organization (non-employee roles)
+  useEffect(() => {
+    if (!profile || isEmployee) return
+
+    const effectiveOrgId =
+      profile.role === 'administrator'
+        ? organizationId
+        : profile.role === 'organization'
+          ? profile.id
+          : profile.organization_id
+
+    if (!effectiveOrgId) return
+
+    const shiftService = new ShiftService(profile)
+    shiftService
+      .getShifts(effectiveOrgId)
+      .then(shifts => setAvailableShifts(shifts))
+      .catch(err => console.error('Error loading shifts for filter:', err))
+  }, [profile, isEmployee, organizationId])
+
+  // Close shift dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (shiftDropdownRef.current && !shiftDropdownRef.current.contains(e.target as Node)) {
+        setShowShiftDropdown(false)
+      }
+    }
+    if (showShiftDropdown) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [showShiftDropdown])
+
   // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
   useEffect(() => {
     if (isEmployee && !todayAttendance && attendanceRecords.length > 0 && profile) {
@@ -588,6 +612,19 @@ export default function Attendance() {
           return !todayRecord || todayRecord.status === 'absent'
         }
         return true
+      })
+    }
+
+    // Apply shift filter
+    if (selectedShiftIds.length > 0) {
+      filtered = filtered.filter(emp => {
+        const empShiftId = emp.shift_id || null
+        if (selectedShiftIds.includes('__unassigned__')) {
+          // Include unassigned AND any selected shift IDs
+          if (!empShiftId) return true
+          return selectedShiftIds.filter(id => id !== '__unassigned__').includes(empShiftId)
+        }
+        return empShiftId ? selectedShiftIds.includes(empShiftId) : false
       })
     }
 
@@ -654,7 +691,7 @@ export default function Attendance() {
     }
 
     return filtered
-  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter])
+  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds])
 
   const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
@@ -702,7 +739,7 @@ export default function Attendance() {
         const hours = now.getHours()
         const minutes = now.getMinutes()
         const isEarly = hours < 9 || (hours === 9 && minutes < 40)
-        autoRemarks = isEarly ? 'Early came' : 'Late came'
+        autoRemarks = isEarly ? 'Arrived Early' : 'Arrived Late'
       }
 
       const newRecord = await attendanceService.markAttendance(profile.id, now, 'manual', {

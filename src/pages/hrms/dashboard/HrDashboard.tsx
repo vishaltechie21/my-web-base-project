@@ -46,14 +46,19 @@ export default function HrDashboard() {
       try {
         // Load assigned employee IDs for HR
         if (profile?.id && profile.role === 'hr') {
+          // Fetch employees assigned to this HR manager
           const { data: employees, error: empError } = await supabase
             .from('users')
-            .select('id')
+            .select('id, status')
             .eq('hr_manager_id', profile.id)
             .in('role', ['manager', 'agent', 'hr', 'other'])
 
           if (!empError && employees) {
-            setAssignedEmployeeIds(employees.map((e) => e.id))
+            // Include those with 'active' status or NULL status (treated as active)
+            const activeIds = employees
+              .filter(emp => !emp.status || emp.status === 'active')
+              .map(emp => emp.id);
+            setAssignedEmployeeIds(activeIds);
           }
         }
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
@@ -24,6 +25,8 @@ export default function EmployeeAttendanceDetail() {
   const [records, setRecords] = useState<AttendanceRecord[]>([])
   const [summary, setSummary] = useState<AttendanceSummary | null>(null)
   const [shift, setShift] = useState<WorkingShift | null>(null)
+  const [availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
+  const [assigningShift, setAssigningShift] = useState(false)
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
@@ -53,12 +56,19 @@ export default function EmployeeAttendanceDetail() {
       setEmployee(emp)
 
       // Load employee's shift if assigned
+      const shiftService = new ShiftService(profile)
       if (emp?.shift_id) {
-        const shiftService = new ShiftService(profile)
         const shiftData = await shiftService.getShiftById(emp.shift_id)
         setShift(shiftData)
       } else {
         setShift(null)
+      }
+
+      // Load available shifts for quick-assign dropdown
+      const orgId = profile.organization_id || profile.id
+      if (orgId) {
+        const shifts = await shiftService.getShifts(orgId)
+        setAvailableShifts(shifts)
       }
 
       // Parse month
@@ -116,6 +126,50 @@ export default function EmployeeAttendanceDetail() {
     return { value, label }
   })
 
+  // Permission to assign shifts
+  const canAssignShift =
+    profile?.role === 'administrator' ||
+    profile?.role === 'organization' ||
+    profile?.role === 'hr'
+
+  const handleAssignShift = async (shiftId: string) => {
+    if (!profile || !employeeId || !shiftId) return
+    setAssigningShift(true)
+    try {
+      const shiftService = new ShiftService(profile)
+      await shiftService.assignShiftToEmployee(employeeId, shiftId)
+
+      // Reload the assigned shift
+      const assignedShift = await shiftService.getShiftById(shiftId)
+      setShift(assignedShift)
+
+      // Update employee state so the "No shift" warning disappears
+      if (employee) {
+        setEmployee({ ...employee, shift_id: shiftId })
+      }
+
+      await Swal.fire({
+        title: 'Shift Assigned!',
+        text: `${assignedShift?.shift_name || 'Shift'} has been assigned successfully.`,
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+
+      // Reload attendance data with the new shift context
+      loadData()
+    } catch (error) {
+      console.error('Error assigning shift:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to assign shift',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    } finally {
+      setAssigningShift(false)
+    }
+  }
+
   // Calculate penalty hours using shift data
   const penaltyHours = summary && shift
     ? ShiftService.calculateLatePenalty(summary.late_days, shift)
@@ -148,10 +202,9 @@ export default function EmployeeAttendanceDetail() {
       <div className="mb-6">
         <button
           onClick={() => navigate('/hrms/attendance')}
-          className="inline-flex items-center text-sm text-primary hover:text-primary-dark font-medium mb-4 transition-colors"
+          className="inline-flex items-center text-md text-primary hover:text-primary-dark font-medium mb-4 transition-colors"
         >
           <i className="fas fa-arrow-left mr-2"></i>
-          Back to Attendance
         </button>
 
         <div className="flex items-center justify-between">
@@ -183,18 +236,47 @@ export default function EmployeeAttendanceDetail() {
             </div>
           </div>
 
-          {/* Month Selector */}
-          <div>
-            <label className="block text-xs font-medium text-neutral-500 mb-1">Select Month</label>
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm font-medium"
-            >
-              {monthOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+          <div className="flex items-end gap-3">
+            {/* Quick Assign Shift - only when no shift is assigned */}
+            {!shift && canAssignShift && availableShifts.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-neutral-500 mb-1">
+                  <i className="fas fa-business-time mr-1"></i>
+                  Assign Shift
+                </label>
+                <select
+                  defaultValue=""
+                  onChange={(e) => {
+                    if (e.target.value) handleAssignShift(e.target.value)
+                  }}
+                  disabled={assigningShift}
+                  className="px-4 py-2 border border-warning rounded-lg focus:outline-none focus:ring-2 focus:ring-warning/50 focus:border-warning text-sm font-medium bg-warning/5 text-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <option value="" disabled>
+                    {assigningShift ? 'Assigning...' : '— Select a Shift —'}
+                  </option>
+                  {availableShifts.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.shift_name} ({formatShiftTime(s.start_time)} - {formatShiftTime(s.end_time)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Month Selector */}
+            <div>
+              <label className="block text-xs font-medium text-neutral-500 mb-1">Select Month</label>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm font-medium"
+              >
+                {monthOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       </div>

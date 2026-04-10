@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import Swal from 'sweetalert2'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
@@ -26,6 +27,7 @@ export default function OnboardingDashboard() {
   const [onboardings, setOnboardings] = useState<OnboardingListItem[]>([])
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
   const [canCreate, setCanCreate] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -140,8 +142,17 @@ export default function OnboardingDashboard() {
       })
     }
 
+    // Apply search filter
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase().trim()
+      filtered = filtered.filter(o => 
+        o.employee_name?.toLowerCase().includes(searchLower) || 
+        o.employee_email?.toLowerCase().includes(searchLower)
+      )
+    }
+
     return filtered
-  }, [onboardings, zohoFilters])
+  }, [onboardings, zohoFilters, searchTerm])
 
   const getStatusColor = (status: OnboardingStatus) => {
     switch (status) {
@@ -167,7 +178,7 @@ export default function OnboardingDashboard() {
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [filterStatus, zohoFilters])
+  }, [filterStatus, zohoFilters, searchTerm])
 
   const handlePageChange = (newPage: number) => {
     if (newPage === currentPage) return
@@ -235,6 +246,29 @@ export default function OnboardingDashboard() {
                 <p className="text-neutral-600 text-lg">
                   {boardingType === 'onboarding' ? 'Manage employee onboarding process' : 'Manage employee offboarding process'}
                 </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <div className="relative w-64 lg:w-80">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <i className="fas fa-search text-neutral-400"></i>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search employee..."
+                  className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+                {searchTerm && (
+                  <button
+                    onClick={() => setSearchTerm('')}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                  >
+                    <i className="fas fa-times-circle"></i>
+                  </button>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -459,7 +493,7 @@ export default function OnboardingDashboard() {
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[150px]">
                         <i className="fas fa-chart-line mr-2"></i> Progress
                       </th>
-                      <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[100px]">
+                      <th className="pl-10 py-4 text-left  text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[100px]">
                         <i className="fas fa-cog mr-2"></i> Actions
                       </th>
                     </tr>
@@ -522,14 +556,60 @@ export default function OnboardingDashboard() {
                               <span className="text-xs font-medium text-neutral-600">{progressPercent}%</span>
                             </div>
                           </td>
-                          <td className="px-3 py-4 whitespace-nowrap text-center">
-                            <button
-                              onClick={() => navigate(`/hrms/onboarding/${onboarding.id}`)}
-                              className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold inline-flex items-center shadow-sm"
-                            >
-                              <i className="fas fa-eye mr-2"></i>
-                              View
-                            </button>
+                          <td className="pl-10 py-4 whitespace-nowrap">
+                            <div className="flex items-center justify-start space-x-2">
+                              <button
+                                onClick={() => navigate(`/hrms/onboarding/${onboarding.id}`)}
+                                className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold inline-flex items-center shadow-sm"
+                              >
+                                <i className="fas fa-eye mr-2"></i>
+                                View
+                              </button>
+                              {onboarding.status === 'rejected' && (
+                                <button
+                                  onClick={async (e) => {
+                                    e.stopPropagation()
+
+                                    const result = await Swal.fire({
+                                      title: 'Delete Onboarding?',
+                                      text: 'Are you sure you want to delete this rejected onboarding? This action cannot be undone.',
+                                      icon: 'warning',
+                                      showCancelButton: true,
+                                      confirmButtonColor: '#ef4444',
+                                      confirmButtonText: 'Yes, delete it',
+                                      cancelButtonText: 'Cancel'
+                                    })
+
+                                    if (result.isConfirmed) {
+                                      try {
+                                        if (!profile) return
+                                        const service = new OnboardingManagementService(profile)
+                                        await service.deleteOnboarding(onboarding.id)
+                                        setOnboardings(prev => prev.filter(o => o.id !== onboarding.id))
+
+                                        await Swal.fire({
+                                          title: 'Deleted!',
+                                          text: 'Onboarding deleted successfully',
+                                          icon: 'success',
+                                          confirmButtonText: 'OK'
+                                        })
+                                      } catch (error) {
+                                        await Swal.fire({
+                                          title: 'Error',
+                                          text: error instanceof Error ? error.message : 'Error deleting onboarding',
+                                          icon: 'error',
+                                          confirmButtonText: 'OK'
+                                        })
+                                      }
+                                    }
+                                  }}
+                                  className="px-2 py-2.5 bg-error gap-1.5 text-white rounded-lg hover:bg-red-700 transition-colors duration-200 text-xs font-semibold inline-flex items-center shadow-sm"
+                                  title="Delete rejected onboarding"
+                                >
+                                  <i className="fas fa-trash-alt"></i>
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       )
