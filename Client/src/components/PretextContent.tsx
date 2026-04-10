@@ -1,6 +1,4 @@
 import React from 'react';
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore - Missing type definitions for @chenglou/pretext
 import { prepareWithSegments, layoutWithLines } from '@chenglou/pretext';
 
 interface PretextLayout {

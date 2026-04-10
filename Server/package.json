@@ -13,7 +13,8 @@
     "type-check": "tsc --noEmit",
     "gen:types:dev": "npx supabase gen types typescript --project-id pwrmxcpdxmijtcbjlpqb --schema public > supabase/types/database.types.ts",
     "gen:types:prod": "npx supabase gen types typescript --project-id rbsdqlnlcxjdiogxdqeb --schema public > supabase/types/database.types.ts",
-    "gen:db:types": "npm run gen:types:dev"
+    "gen:db:types": "npm run gen:types:dev",
+    "lint": "tsc --noEmit"
   },
   "type": "module",
   "engines": {
