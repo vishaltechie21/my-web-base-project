@@ -28,15 +28,18 @@ export function authenticateJWT(req: CustomRequest, res: Response, next: NextFun
     const organizationId = req.headers['x-organization-id'] as string | undefined
 
     if (process.env.NODE_ENV === 'production') {
+      console.log('❌ Auth failed: No authorization header in production');
       res.status(401).json({ success: false, error: 'Unauthorized: Access token is required' })
       return
     } else if (userId && userRole) {
+      console.log('✅ Using fallback headers (dev mode):', { userId, userRole });
       req.userId = userId
       req.userRole = userRole
       req.organizationId = organizationId
       req.user = { id: userId, role: userRole, organizationId }
       return next()
     } else {
+      console.log('❌ Auth failed: No authorization header and no fallback headers');
       res.status(401).json({ success: false, error: 'Unauthorized' })
       return
     }
@@ -45,11 +48,13 @@ export function authenticateJWT(req: CustomRequest, res: Response, next: NextFun
   const token = (authHeader.split(' ')[1] || '').trim()
 
   if (!token) {
+    console.log('❌ Auth failed: Token missing or malformed from header:', authHeader.substring(0, 20));
     res.status(401).json({ success: false, error: 'Unauthorized: missing or malformed token. Please log in again.' })
     return
   }
 
   try {
+    console.log('🔐 Verifying token with JWT_SECRET...');
     const decoded = jwt.verify(token, JWT_SECRET) as {
       userId: string
       userRole: string
@@ -57,6 +62,7 @@ export function authenticateJWT(req: CustomRequest, res: Response, next: NextFun
       organizationId: string
     }
 
+    console.log('✅ JWT verified successfully:', { userId: decoded.userId, role: decoded.role });
     req.userId = decoded.userId
     req.userRole = decoded.role || decoded.userRole
     req.organizationId = decoded.organizationId
@@ -68,7 +74,11 @@ export function authenticateJWT(req: CustomRequest, res: Response, next: NextFun
 
     next()
   } catch (err) {
-    console.error('JWT verification error:', err)
+    console.error('❌ JWT verification error:', {
+      error: err instanceof Error ? err.message : String(err),
+      tokenStart: token.substring(0, 20),
+      jwtSecret: JWT_SECRET.substring(0, 10) + '***'
+    });
     res.status(403).json({ success: false, error: 'Invalid or expired token' })
   }
 }

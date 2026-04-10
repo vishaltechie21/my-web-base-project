@@ -201,7 +201,7 @@ export default function LeadsPreviewTable({ data, maxRows = 5000, duplicateError
                 'Phone', 'PHONE', 'phone', 'Mobile', 'MOBILE', 'mobile',
                 'Phone Number', 'PHONE NUMBER', 'phone number', 'PhoneNumber',
                 'Mobile Number', 'MOBILE NUMBER', 'mobile number', 'MobileNumber',
-                'Contact', 'CONTACT', 'contact'
+                'Contact', 'CONTACT', 'contact','Mobile/Phone', 'MOBILE/PHONE', 'mobile/phone'
               ])
 
               // Get priority with multiple variations

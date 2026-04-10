@@ -140,9 +140,19 @@ export class LeadsController {
         return res.status(400).json({ success: false, error: 'organization_id is required' });
       }
 
+      console.log('📥 Import request received:', {
+        organizationId,
+        userId,
+        userRole,
+        leadsCount: req.body.leads?.length
+      });
+
       const leads = await LeadsService.importLeads(organizationId, userId || '', userRole || '', req.body.leads);
+
+      console.log('✅ Leads imported successfully:', leads.length);
       return res.status(201).json({ success: true, count: leads.length, leads });
     } catch (error: unknown) {
+      console.error('❌ Import error:', error);
       const message = error instanceof Error ? error.message : 'Unknown error';
       return res.status(400).json({ success: false, error: message });
     }
