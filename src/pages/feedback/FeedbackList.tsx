@@ -12,12 +12,12 @@ export default function FeedbackList() {
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
-  const [searchTerm, setSearchTerm] = useState('');
 
   const loadFeedbacks = React.useCallback(async () => {
     if (!user) return;
@@ -42,6 +42,14 @@ export default function FeedbackList() {
   useEffect(() => {
     loadFeedbacks();
   }, [loadFeedbacks]);
+
+  const filteredFeedbacks = feedbacks.filter(fb => {
+    const searchLower = searchTerm.toLowerCase().trim();
+    if (!searchLower) return true;
+    return (fb.title?.toLowerCase().includes(searchLower) || 
+            fb.description?.toLowerCase().includes(searchLower) ||
+            fb.recipient?.full_name?.toLowerCase().includes(searchLower));
+  });
 
   const getPriorityBadge = (priority: FeedbackPriority) => {
     switch (priority) {
@@ -87,13 +95,36 @@ export default function FeedbackList() {
             <p className="text-neutral-600 text-lg">Manage your feedback, complaints, and suggestions</p>
           </div>
         </div>
-        <button
-          onClick={() => navigate('/feedback/create')}
-          className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
-        >
-          <i className="fas fa-plus mr-2"></i>
-          New Feedback
-        </button>
+
+        <div className="flex items-center space-x-4 w-full md:w-auto">
+          <div className="relative flex-1 md:w-64 lg:w-80">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <i className="fas fa-search text-neutral-400"></i>
+            </div>
+            <input
+              type="text"
+              placeholder="Search feedback..."
+              className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+              >
+                <i className="fas fa-times-circle"></i>
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => navigate('/feedback/create')}
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-md text-sm font-semibold text-white bg-primary hover:bg-primary-dark transition-all whitespace-nowrap"
+          >
+            <i className="fas fa-plus mr-2"></i>
+            New Feedback
+          </button>
+        </div>
       </div>
 
       {/* Filters Section */}
@@ -176,7 +207,7 @@ export default function FeedbackList() {
       )}
 
       {/* Loading State */}
-      {loading && feedbacks.length === 0 ? (
+      {loading && filteredFeedbacks.length === 0 ? (
         <div className="flex justify-center items-center h-64">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
         </div>

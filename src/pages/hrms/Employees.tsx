@@ -419,7 +419,7 @@ export default function Employees() {
                     <i className="fas fa-users text-white text-xl"></i>
                   </div>
                   <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Employees</h1>
+                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">HR Directory</h1>
                     <p className="text-neutral-600 text-lg">
                       {profile?.role === 'hr'
                         ? 'View employees assigned to you'
@@ -437,11 +437,19 @@ export default function Employees() {
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                     <input
                       type="text"
-                      placeholder="Search by name, email, or role..."
+                      placeholder="Search employee..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                      className="pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 shadow-sm text-sm"
                     />
+                    {searchTerm && (
+                      <button
+                        onClick={() => setSearchTerm('')}
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                      >
+                        <i className="fas fa-times-circle"></i>
+                      </button>
+                    )}
                   </div>
 
                   {/* Department Search - visible only to org/hr/admin */}

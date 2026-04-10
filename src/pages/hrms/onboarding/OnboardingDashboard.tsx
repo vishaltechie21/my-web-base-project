@@ -27,6 +27,7 @@ export default function OnboardingDashboard() {
   const [onboardings, setOnboardings] = useState<OnboardingListItem[]>([])
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
   const [canCreate, setCanCreate] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -38,7 +39,6 @@ export default function OnboardingDashboard() {
   const [isFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
-  const [searchTerm, setSearchTerm] = useState('')
 
   // Boarding type dropdown state - detect from current route
   const [boardingType, setBoardingType] = useState<'onboarding' | 'offboarding'>(() => {
@@ -110,15 +110,6 @@ export default function OnboardingDashboard() {
   const filteredOnboardings = useMemo(() => {
     let filtered = [...onboardings]
 
-    if (searchTerm.trim()) {
-      const lower = searchTerm.toLowerCase()
-      filtered = filtered.filter(o => 
-        (o.employee_name || '').toLowerCase().includes(lower) ||
-        (o.employee_email || '').toLowerCase().includes(lower) ||
-        (o.department || '').toLowerCase().includes(lower)
-      )
-    }
-
     // Apply Zoho filters
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
@@ -147,6 +138,15 @@ export default function OnboardingDashboard() {
           }
         }
       })
+    }
+
+    // Apply search filter
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase().trim()
+      filtered = filtered.filter(o => 
+        o.employee_name?.toLowerCase().includes(searchLower) || 
+        o.employee_email?.toLowerCase().includes(searchLower)
+      )
     }
 
     return filtered
@@ -246,19 +246,30 @@ export default function OnboardingDashboard() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              {/* Search Bar */}
-              <div className="relative">
-                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+
+            <div className="flex items-center gap-4">
+              <div className="relative w-64 lg:w-80">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <i className="fas fa-search text-neutral-400"></i>
+                </div>
                 <input
                   type="text"
                   placeholder="Search employee..."
+                  className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
                 />
+                {searchTerm && (
+                  <button
+                    onClick={() => setSearchTerm('')}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                  >
+                    <i className="fas fa-times-circle"></i>
+                  </button>
+                )}
               </div>
-
+            </div>
+            <div className="flex items-center gap-3">
               {/* Filter Toggle Button */}
               <button
                 data-filter-toggle="true"
