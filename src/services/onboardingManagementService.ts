@@ -1116,6 +1116,59 @@ export class OnboardingManagementService {
     }
   }
   /**
+   * Delete onboarding record and associated user
+   */
+  async deleteOnboarding(onboardingId: string): Promise<void> {
+    try {
+      // Get onboarding to find user_id and status
+      const { data: onboarding, error: fetchError } = await supabase
+        .from('employee_onboarding')
+        .select('user_id, status, assigned_hr_id')
+        .eq('id', onboardingId)
+        .single()
+
+      if (fetchError || !onboarding) {
+        throw new Error('Onboarding not found')
+      }
+
+      // Check permissions
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
+        throw new Error('Only Administrator, Organization and HR can delete onboarding')
+      }
+      
+      // Only rejected onboardings can be deleted for safety
+      if (onboarding.status !== 'rejected') {
+        throw new Error('Only rejected onboardings can be deleted')
+      }
+
+      // First delete the onboarding record
+      const { error: deleteOnboardingError } = await supabase
+        .from('employee_onboarding')
+        .delete()
+        .eq('id', onboardingId)
+
+      if (deleteOnboardingError) {
+        throw new Error(`Failed to delete onboarding: ${deleteOnboardingError.message}`)
+      }
+
+      // Then delete the unonboarded user record
+      const { error: deleteUserError } = await supabase
+        .from('users')
+        .delete()
+        .eq('id', onboarding.user_id)
+
+      if (deleteUserError) {
+        console.error('Failed to delete associated user:', deleteUserError)
+        // We don't throw here as the main onboarding record is already deleted
+      }
+
+    } catch (error) {
+      console.error('Error in deleteOnboarding:', error)
+      throw error
+    }
+  }
+
+  /**
    * Check if organization has a default checklist
    */
   async hasDefaultChecklist(type: 'onboarding' | 'offboarding', organizationId?: string): Promise<boolean> {
