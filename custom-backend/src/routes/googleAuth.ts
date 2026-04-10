@@ -63,10 +63,12 @@ router.post('/verify', async (req: Request, res: Response) => {
       .limit(1);
 
     let user;
+    let isNewUser = false; // Track if this is a new user
 
     if (users && users.length > 0) {
       // User exists - login
       user = users[0];
+      isNewUser = false;
       console.log('✅ [Google Auth API] User exists, logging in');
       console.log('📊 [Google Auth API] User ID:', user.id);
       console.log('📊 [Google Auth API] User role:', user.role);
@@ -208,14 +210,17 @@ router.post('/verify', async (req: Request, res: Response) => {
       }
 
       user = newUser;
+      isNewUser = true; // Mark as new user
       console.log('✅ [Google Auth API] User created successfully in users table');
       console.log('📊 [Google Auth API] New User ID:', user.id);
+      console.log('🆕 [Google Auth API] This is a NEW USER');
     }
 
     // Step 4: Return success
     console.log('✅ [Google Auth API] Step 4: Returning success response');
     console.log('🎉 [Google Auth API] AUTHENTICATION COMPLETE');
     console.log('📊 [Google Auth API] User approval status:', user.is_approved);
+    console.log('📊 [Google Auth API] Is new user:', isNewUser);
 
     // Check if user needs approval
     const needsApproval = (user.role === 'channel_partner' || user.role === 'independent_agent') && !user.is_approved;
@@ -224,7 +229,9 @@ router.post('/verify', async (req: Request, res: Response) => {
       success: true,
       message: needsApproval
         ? 'Account created successfully. Please wait for admin approval before logging in.'
-        : 'Authentication successful',
+        : isNewUser
+          ? 'New account created successfully. Please complete your profile.'
+          : 'Authentication successful',
       user: {
         id: user.id,
         email: user.email,
@@ -243,6 +250,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         updated_at: user.updated_at,
       },
       verified: true,
+      isNewUser: isNewUser, // Add explicit flag
       needsApproval: needsApproval,
     });
   } catch (error) {
