@@ -58,7 +58,7 @@ export async function verifyGoogleIdToken(idToken: string): Promise<GoogleTokenI
     };
 
     // Verify the token
-    const expectedClientId = process.env.GOOGLE_WEB_CLIENT_ID || process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+    const expectedClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 
     console.log('🔧 [Backend] Expected Client ID:', expectedClientId);
     console.log('🔧 [Backend] Token aud (audience):', normalizedToken.aud);
@@ -66,7 +66,7 @@ export async function verifyGoogleIdToken(idToken: string): Promise<GoogleTokenI
 
     if (!expectedClientId) {
       console.error('❌ [Backend] Google Client ID not configured on backend');
-      console.error('❌ [Backend] Please set GOOGLE_WEB_CLIENT_ID or EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env');
+      console.error('❌ [Backend] Please set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env');
       throw new Error('Google Client ID not configured on backend');
     }
 
