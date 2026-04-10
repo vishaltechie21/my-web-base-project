@@ -91,9 +91,24 @@ router.post('/verify', async (req: Request, res: Response) => {
     if (users && Array.isArray(users) && users.length > 0) {
       // User exists - login
       user = users[0];
-      isNewUser = false;
+
+      // CRITICAL: Check if user has completed onboarding
+      const hasCompletedOnboarding = user.onboarding_status === 'completed';
+
       console.log('✅ [Google Auth API] EXISTING USER FOUND');
       console.log('📊 [Google Auth API] User exists in database');
+      console.log('📊 [Google Auth API] Onboarding status:', user.onboarding_status);
+      console.log('📊 [Google Auth API] Has completed onboarding:', hasCompletedOnboarding);
+
+      // If user hasn't completed onboarding, treat as NEW USER
+      if (!hasCompletedOnboarding) {
+        isNewUser = true; // Force onboarding
+        console.log('⚠️ [Google Auth API] User exists but onboarding NOT completed');
+        console.log('🔄 [Google Auth API] Treating as NEW USER - will redirect to onboarding');
+      } else {
+        isNewUser = false; // Allow login
+        console.log('✅ [Google Auth API] User has completed onboarding - allowing login');
+      }
       console.log('✅ [Google Auth API] User exists, logging in');
       console.log('📊 [Google Auth API] User ID:', user.id);
       console.log('📊 [Google Auth API] User role:', user.role);
@@ -200,6 +215,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         is_approved: (userRole === 'channel_partner' || userRole === 'independent_agent') ? false : true,
         role: userRole,
         password_hash: Math.random().toString(36).slice(-15),
+        onboarding_status: 'pending', // Mark as incomplete - user must complete onboarding
         created_at: new Date().toISOString(),
       };
 
@@ -270,6 +286,7 @@ router.post('/verify', async (req: Request, res: Response) => {
         role: user.role,
         status: user.status,
         is_approved: user.is_approved,
+        onboarding_status: user.onboarding_status,
         google_id: user.google_id,
         permissions: user.permissions || null,
         features: user.features || null,
@@ -317,6 +334,65 @@ router.post('/logout', async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Logout failed',
+    });
+  }
+});
+
+/**
+ * POST /api/auth/google/complete-onboarding
+ * Mark user's onboarding as completed
+ */
+router.post('/complete-onboarding', async (req: Request, res: Response) => {
+  try {
+    const { userId, role } = req.body;
+
+    console.log('🔵 [Google Auth API] Complete onboarding request');
+    console.log('👤 [Google Auth API] User ID:', userId);
+    console.log('👥 [Google Auth API] Role:', role);
+
+    if (!userId) {
+      console.error('❌ [Google Auth API] Missing userId');
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required field: userId',
+      });
+    }
+
+    // Update user's onboarding status to completed
+    const { data: updatedUser, error: updateError } = await supabase
+      .from('users')
+      .update({
+        onboarding_status: 'completed',
+        ...(role && { role }), // Update role if provided
+      })
+      .eq('id', userId)
+      .select()
+      .single();
+
+    if (updateError) {
+      console.error('❌ [Google Auth API] Error updating onboarding status:', updateError);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to complete onboarding',
+        error: updateError.message,
+      });
+    }
+
+    console.log('✅ [Google Auth API] Onboarding completed successfully');
+    console.log('📊 [Google Auth API] User ID:', updatedUser.id);
+    console.log('📊 [Google Auth API] Onboarding status:', updatedUser.onboarding_status);
+    console.log('📊 [Google Auth API] Role:', updatedUser.role);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Onboarding completed successfully',
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error('❌ [Google Auth API] Complete onboarding error:', error);
+    return res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Failed to complete onboarding',
     });
   }
 });
