@@ -738,7 +738,7 @@ export default function Attendance() {
         const hours = now.getHours()
         const minutes = now.getMinutes()
         const isEarly = hours < 9 || (hours === 9 && minutes < 40)
-        autoRemarks = isEarly ? 'Early came' : 'Late came'
+        autoRemarks = isEarly ? 'Arrived Early' : 'Arrived Late'
       }
 
       const newRecord = await attendanceService.markAttendance(profile.id, now, 'manual', {

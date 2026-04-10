@@ -40,8 +40,15 @@ export class SoapBiometricService {
     private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
 
     public static startScheduler() {
-        // Auto-sync is disabled. Sync is now manual-only.
-        console.log('Biometric Sync Scheduler is disabled (Manual mode only).');
+        console.log('Biometric Sync Scheduler is enabled (1-hour polling).');
+        // Initial sync on startup
+        this.runSync().catch(console.error);
+
+        // Schedule to run every 1 hour (3600000 ms)
+        setInterval(() => {
+            console.log('Running scheduled Biometric Sync...');
+            this.runSync().catch(console.error);
+        }, 60 * 60 * 1000);
     }
 
     public static async runSync() {
