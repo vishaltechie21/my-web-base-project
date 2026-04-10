@@ -26,6 +26,7 @@ export default function OnboardingDashboard() {
   const [onboardings, setOnboardings] = useState<OnboardingListItem[]>([])
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
   const [canCreate, setCanCreate] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -138,8 +139,17 @@ export default function OnboardingDashboard() {
       })
     }
 
+    // Apply search filter
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase().trim()
+      filtered = filtered.filter(o => 
+        o.employee_name?.toLowerCase().includes(searchLower) || 
+        o.employee_email?.toLowerCase().includes(searchLower)
+      )
+    }
+
     return filtered
-  }, [onboardings, zohoFilters])
+  }, [onboardings, zohoFilters, searchTerm])
 
   const getStatusColor = (status: OnboardingStatus) => {
     switch (status) {
@@ -233,6 +243,29 @@ export default function OnboardingDashboard() {
                 <p className="text-neutral-600 text-lg">
                   {boardingType === 'onboarding' ? 'Manage employee onboarding process' : 'Manage employee offboarding process'}
                 </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <div className="relative w-64 lg:w-80">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <i className="fas fa-search text-neutral-400"></i>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search employee..."
+                  className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+                {searchTerm && (
+                  <button
+                    onClick={() => setSearchTerm('')}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                  >
+                    <i className="fas fa-times-circle"></i>
+                  </button>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-3">
