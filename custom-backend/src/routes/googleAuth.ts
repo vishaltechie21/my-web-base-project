@@ -54,21 +54,46 @@ router.post('/verify', async (req: Request, res: Response) => {
     console.log('✅ [Google Auth API] Email verified');
     console.log('✅ [Google Auth API] Token verified successfully');
 
-    // Step 3: Check if user exists in both tables
+    // Step 3: Check if user exists in database
     console.log('🔵 [Google Auth API] Step 2: Checking if user exists in database...');
-    let { data: users, error } = await supabase
+    console.log('🔍 [Google Auth API] Querying users table with email:', email);
+
+    let { data: users, error: queryError } = await supabase
       .from('users')
       .select('*')
       .eq('email', email)
       .limit(1);
 
-    let user;
-    let isNewUser = false; // Track if this is a new user
+    // CRITICAL: Check for database errors first
+    if (queryError) {
+      console.error('❌ [Google Auth API] Database query error:', queryError);
+      console.error('❌ [Google Auth API] Error code:', queryError.code);
+      console.error('❌ [Google Auth API] Error message:', queryError.message);
+      console.error('❌ [Google Auth API] Error details:', JSON.stringify(queryError, null, 2));
+      return res.status(500).json({
+        success: false,
+        message: 'Database error while checking user existence',
+        error: queryError.message,
+      });
+    }
 
-    if (users && users.length > 0) {
+    // Log query results for debugging
+    console.log('📊 [Google Auth API] Query result - users:', users);
+    console.log('📊 [Google Auth API] Query result - type:', typeof users);
+    console.log('📊 [Google Auth API] Query result - is array:', Array.isArray(users));
+    console.log('📊 [Google Auth API] Query result - length:', users?.length);
+    console.log('📊 [Google Auth API] Query result - first user:', users?.[0] ? 'EXISTS' : 'NULL');
+
+    let user;
+    let isNewUser = true; // Default to NEW USER (safer assumption)
+
+    // Check if user exists
+    if (users && Array.isArray(users) && users.length > 0) {
       // User exists - login
       user = users[0];
       isNewUser = false;
+      console.log('✅ [Google Auth API] EXISTING USER FOUND');
+      console.log('📊 [Google Auth API] User exists in database');
       console.log('✅ [Google Auth API] User exists, logging in');
       console.log('📊 [Google Auth API] User ID:', user.id);
       console.log('📊 [Google Auth API] User role:', user.role);
@@ -110,6 +135,12 @@ router.post('/verify', async (req: Request, res: Response) => {
       }
     } else {
       // User doesn't exist - create new user
+      console.log('🆕 [Google Auth API] NEW USER DETECTED');
+      console.log('📊 [Google Auth API] User does NOT exist in database');
+      console.log('📊 [Google Auth API] users value:', users);
+      console.log('📊 [Google Auth API] users is null:', users === null);
+      console.log('📊 [Google Auth API] users is undefined:', users === undefined);
+      console.log('📊 [Google Auth API] users is empty array:', Array.isArray(users) && users.length === 0);
       console.log('🔵 [Google Auth API] Step 3: Creating new user...');
 
       // Determine role - map to valid crm_role enum values based on signup form
