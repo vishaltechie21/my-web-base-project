@@ -49,16 +49,22 @@ export class LeavePolicyService {
    */
   async createLeaveType(organizationId: string, data: CreateLeaveTypeData): Promise<StandardResponse<LeaveType>> {
     try {
-      // Check permissions - Only Organization/Admin can create leave policies
-      if (this.user.role !== 'organization' && this.user.role !== 'administrator') {
+      // Check permissions - Organization/Admin/HR can create leave policies
+      if (this.user.role !== 'organization' && this.user.role !== 'administrator' && this.user.role !== 'hr') {
         return {
           success: false,
-          message: 'You do not have permission to create leave types. Only Organization/Admin can manage leave policies.'
+          message: 'You do not have permission to create leave types. Only Organization/Admin/HR can manage leave policies.'
         }
       }
 
       // Validate organization access
       if (this.user.role === 'organization' && this.user.id !== organizationId) {
+        return {
+          success: false,
+          message: 'You can only create leave types for your own organization'
+        }
+      }
+      if (this.user.role === 'hr' && this.user.organization_id !== organizationId) {
         return {
           success: false,
           message: 'You can only create leave types for your own organization'
@@ -191,8 +197,8 @@ export class LeavePolicyService {
    */
   async updateLeaveType(leaveTypeId: string, data: UpdateLeaveTypeData): Promise<StandardResponse<LeaveType>> {
     try {
-      // Check permissions - Only Organization/Admin can update leave types
-      if (this.user.role !== 'organization' && this.user.role !== 'administrator') {
+      // Check permissions - Organization/Admin/HR can update leave types
+      if (this.user.role !== 'organization' && this.user.role !== 'administrator' && this.user.role !== 'hr') {
         return {
           success: false,
           message: 'You do not have permission to update leave types'
@@ -215,6 +221,12 @@ export class LeavePolicyService {
 
       // Verify organization access
       if (this.user.role === 'organization' && this.user.id !== existing.organization_id) {
+        return {
+          success: false,
+          message: 'You can only update leave types for your own organization'
+        }
+      }
+      if (this.user.role === 'hr' && this.user.organization_id !== existing.organization_id) {
         return {
           success: false,
           message: 'You can only update leave types for your own organization'
@@ -300,7 +312,7 @@ export class LeavePolicyService {
   async deactivateLeaveType(leaveTypeId: string): Promise<StandardResponse<LeaveType>> {
     try {
       // Check permissions
-      if (this.user.role !== 'organization' && this.user.role !== 'administrator') {
+      if (this.user.role !== 'organization' && this.user.role !== 'administrator' && this.user.role !== 'hr') {
         return {
           success: false,
           message: 'You do not have permission to deactivate leave types'
@@ -323,6 +335,12 @@ export class LeavePolicyService {
 
       // Verify organization access
       if (this.user.role === 'organization' && this.user.id !== existing.organization_id) {
+        return {
+          success: false,
+          message: 'You can only deactivate leave types for your own organization'
+        }
+      }
+      if (this.user.role === 'hr' && this.user.organization_id !== existing.organization_id) {
         return {
           success: false,
           message: 'You can only deactivate leave types for your own organization'
@@ -365,11 +383,11 @@ export class LeavePolicyService {
    */
   async deleteLeaveType(leaveTypeId: string): Promise<StandardResponse> {
     try {
-      // Check permissions - only organization and administrator can delete
-      if (this.user.role !== 'organization' && this.user.role !== 'administrator') {
+      // Check permissions - only organization, HR and administrator can delete
+      if (this.user.role !== 'organization' && this.user.role !== 'administrator' && this.user.role !== 'hr') {
         return {
           success: false,
-          message: 'You do not have permission to delete leave types. Only Organization/Admin can perform this action.'
+          message: 'You do not have permission to delete leave types. Only Organization/Admin/HR can perform this action.'
         }
       }
 
@@ -389,6 +407,12 @@ export class LeavePolicyService {
 
       // Verify organization access
       if (this.user.role === 'organization' && this.user.id !== existing.organization_id) {
+        return {
+          success: false,
+          message: 'You can only delete leave types for your own organization'
+        }
+      }
+      if (this.user.role === 'hr' && this.user.organization_id !== existing.organization_id) {
         return {
           success: false,
           message: 'You can only delete leave types for your own organization'

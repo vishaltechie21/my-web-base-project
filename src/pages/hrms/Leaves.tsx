@@ -563,7 +563,9 @@ export default function Leaves() {
             <i className="fas fa-calendar-times text-white text-xl"></i>
           </div>
           <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Leave Management</h1>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+              {isSelfLeaveView || (profile?.role === 'manager' && !filteredTeamMemberId) ? "My Leaves" : "Leave Management"}
+            </h1>
             <p className="text-neutral-600 text-lg">
               {filteredTeamMemberId
                 ? 'Viewing team member leaves'
@@ -574,7 +576,7 @@ export default function Leaves() {
           </div>
         </div>
         <div className="flex items-center space-x-4">
-          {profile?.role === 'organization' && (
+          {(profile?.role === 'organization' || isHrControlMode) && (
             <div className="flex items-center space-x-2">
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -588,7 +590,11 @@ export default function Leaves() {
                     setEmployeeSearchQuery(e.target.value)
                     if (e.target.value === '') {
                       setFilteredTeamMemberId(null)
-                      setSearchParams({})
+                      setSearchParams(prev => {
+                        const next = new URLSearchParams(prev)
+                        next.delete('teamMemberId')
+                        return next
+                      })
                     } else {
                       setShowSearchDropdown(true)
                     }
@@ -598,7 +604,11 @@ export default function Leaves() {
                       const matchedEmp = employees.find(emp => emp.id !== profile?.id && emp.name.toLowerCase().includes(employeeSearchQuery.toLowerCase()))
                       if (matchedEmp) {
                         setFilteredTeamMemberId(matchedEmp.id)
-                        setSearchParams({ teamMemberId: matchedEmp.id })
+                        setSearchParams(prev => {
+                          const next = new URLSearchParams(prev)
+                          next.set('teamMemberId', matchedEmp.id)
+                          return next
+                        })
                         setEmployeeSearchQuery(matchedEmp.name)
                         setShowSearchDropdown(false)
                       }
@@ -621,7 +631,11 @@ export default function Leaves() {
                           className="px-4 py-2 hover:bg-neutral-100 cursor-pointer text-sm"
                           onClick={() => {
                             setFilteredTeamMemberId(emp.id)
-                            setSearchParams({ teamMemberId: emp.id })
+                            setSearchParams(prev => {
+                              const next = new URLSearchParams(prev)
+                              next.set('teamMemberId', emp.id)
+                              return next
+                            })
                             setEmployeeSearchQuery(emp.name)
                             setShowSearchDropdown(false)
                           }}
@@ -642,7 +656,11 @@ export default function Leaves() {
                     const matchedEmp = employees.find(emp => emp.id !== profile?.id && emp.name.toLowerCase().includes(employeeSearchQuery.toLowerCase()))
                     if (matchedEmp) {
                       setFilteredTeamMemberId(matchedEmp.id)
-                      setSearchParams({ teamMemberId: matchedEmp.id })
+                      setSearchParams(prev => {
+                        const next = new URLSearchParams(prev)
+                        next.set('teamMemberId', matchedEmp.id)
+                        return next
+                      })
                       setEmployeeSearchQuery(matchedEmp.name)
                       setShowSearchDropdown(false)
                     }
@@ -657,7 +675,11 @@ export default function Leaves() {
                 <button
                   onClick={() => {
                     setFilteredTeamMemberId(null)
-                    setSearchParams({})
+                    setSearchParams(prev => {
+                      const next = new URLSearchParams(prev)
+                      next.delete('teamMemberId')
+                      return next
+                    })
                     setEmployeeSearchQuery('')
                     setShowSearchDropdown(false)
                   }}
@@ -1074,66 +1096,89 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
       ) : (
         <>
           <div className="space-y-4">
-            {currentRequests.map((request) => (
-              <div key={request.id} className="border border-neutral-200 rounded-lg p-4">
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <h3 className="font-semibold text-neutral-900 flex items-center gap-1.5">
-                      {request.leave_type?.name || 'Leave'}
-                      {request.is_short_leave && (
-                        <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
-                      )}
-                    </h3>
-                    <p className="text-sm text-neutral-600">
-                      {request.user?.name} •{' '}
-                      {request.is_short_leave && request.sl_date
-                        ? `${format(parseISO(request.sl_date), 'dd/MM/yyyy')} at ${request.sl_start_time || ''} (${request.sl_hours || 0} hr(s))`
-                        : `${format(parseISO(request.start_date), 'dd/MM/yyyy')} - ${format(parseISO(request.end_date), 'dd/MM/yyyy')}`
-                      }
-                    </p>
-                    <p className="text-neutral-700 mt-2 break-words">{request.reason}</p>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success-light text-success' :
-                      request.status === 'rejected' ? 'bg-error-light text-error' :
-                        'bg-warning-light text-warning'
-                      }`}>
-                      {request.status}
-                    </span>
-                    {canApprove && request.status === 'pending' && (() => {
-                      // For managers and HR: disable approve/reject for their own leave requests
-                      const isOwnRequest = (profile?.role === 'manager' || profile?.role === 'hr') && request.user_id === profile.id
-                      return (
-                        <>
-                          <button
-                            onClick={() => onApprove(request.id)}
-                            disabled={isOwnRequest}
-                            className={`px-3 py-1 rounded text-sm ${isOwnRequest
-                              ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                              : 'bg-success text-white hover:bg-success/90 cursor-pointer'
-                              }`}
-                            title={isOwnRequest ? 'You cannot approve your own leave requests' : 'Approve leave request'}
-                          >
-                            Approve
-                          </button>
-                          <button
-                            onClick={() => onReject(request.id)}
-                            disabled={isOwnRequest}
-                            className={`px-3 py-1 rounded text-sm ${isOwnRequest
-                              ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                              : 'bg-error text-white hover:bg-error/90 cursor-pointer'
-                              }`}
-                            title={isOwnRequest ? 'You cannot reject your own leave requests' : 'Reject leave request'}
-                          >
-                            Reject
-                          </button>
-                        </>
-                      )
-                    })()}
+            {currentRequests.map((request) => {
+              const todayStr = new Date().toISOString().split('T')[0];
+              const isCurrentlyOnLeave =
+                request.status === 'approved' &&
+                (request.is_short_leave
+                  ? request.sl_date === todayStr
+                  : (todayStr >= request.start_date && todayStr <= request.end_date));
+
+              return (
+                <div
+                  key={request.id}
+                  className={`border rounded-lg p-4 transition-all ${isCurrentlyOnLeave
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+                    : 'border-neutral-200 bg-white'
+                    }`}
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-semibold text-neutral-900 flex items-center gap-1.5">
+                          {request.leave_type?.name || 'Leave'}
+                          {request.is_short_leave && (
+                            <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
+                          )}
+                        </h3>
+                        {isCurrentlyOnLeave && (
+                          <span className="text-[10px] bg-primary text-white px-2 py-0.5 rounded-full font-bold uppercase flex items-center gap-1 animate-pulse">
+                            <i className="fas fa-sun text-[8px]"></i>
+                            On Leave Today
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-neutral-600">
+                        {request.user?.name} •{' '}
+                        {request.is_short_leave && request.sl_date
+                          ? `${format(parseISO(request.sl_date), 'dd/MM/yyyy')} at ${request.sl_start_time || ''} (${request.sl_hours || 0} hr(s))`
+                          : `${format(parseISO(request.start_date), 'dd/MM/yyyy')} - ${format(parseISO(request.end_date), 'dd/MM/yyyy')}`
+                        }
+                      </p>
+                      <p className="text-neutral-700 mt-2 break-words">{request.reason}</p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success-light text-success' :
+                        request.status === 'rejected' ? 'bg-error-light text-error' :
+                          'bg-warning-light text-warning'
+                        }`}>
+                        {request.status}
+                      </span>
+                      {canApprove && request.status === 'pending' && (() => {
+                        // For managers and HR: disable approve/reject for their own leave requests
+                        const isOwnRequest = (profile?.role === 'manager' || profile?.role === 'hr') && request.user_id === profile.id
+                        return (
+                          <>
+                            <button
+                              onClick={() => onApprove(request.id)}
+                              disabled={isOwnRequest}
+                              className={`px-3 py-1 rounded text-sm ${isOwnRequest
+                                ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                                : 'bg-success text-white hover:bg-success/90 cursor-pointer'
+                                }`}
+                              title={isOwnRequest ? 'You cannot approve your own leave requests' : 'Approve leave request'}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              onClick={() => onReject(request.id)}
+                              disabled={isOwnRequest}
+                              className={`px-3 py-1 rounded text-sm ${isOwnRequest
+                                ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                                : 'bg-error text-white hover:bg-error/90 cursor-pointer'
+                                }`}
+                              title={isOwnRequest ? 'You cannot reject your own leave requests' : 'Reject leave request'}
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )
+                      })()}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           {/* Pagination Controls */}
@@ -2416,7 +2461,7 @@ function LeaveTypesTab({
   const [nameError, setNameError] = useState<string | null>(null)
   const MAX_DAYS_LIMIT = 365
   const MAX_NAME_LENGTH = 50
-  const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+  const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr'
 
   // Check if there are unsaved changes
   const hasUnsavedChanges = useMemo(() => {
