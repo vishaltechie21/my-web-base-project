@@ -139,7 +139,7 @@ export default function OffboardingDashboard() {
     }
 
     return filtered
-  }, [offboardings, zohoFilters])
+  }, [offboardings, zohoFilters, searchTerm])
 
   if (profile && !allowedRoles.includes(profile.role)) {
     return (
