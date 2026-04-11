@@ -47,6 +47,15 @@ export class SoapBiometricService {
         setInterval(() => {
             this.runSync();
         }, 10 * 60 * 1000); // 10 minutes
+        console.log('Biometric Sync Scheduler is enabled (1-hour polling).');
+        // Initial sync on startup
+        this.runSync().catch(console.error);
+
+        // Schedule to run every 1 hour (3600000 ms)
+        setInterval(() => {
+            console.log('Running scheduled Biometric Sync...');
+            this.runSync().catch(console.error);
+        }, 60 * 60 * 1000);
     }
 
     public static async runSync() {
@@ -501,7 +510,7 @@ export class SoapBiometricService {
                 const last = punches[punches.length - 1];
                 if (last) {
                     const diffHours = (last.getTime() - checkIn.getTime()) / (1000 * 60 * 60);
-                    if (diffHours >= 4) {
+                    if (diffHours >= 5) {
                         checkOut = last;
                     }
                 }

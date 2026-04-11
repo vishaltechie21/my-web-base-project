@@ -309,7 +309,7 @@ export default function HRMSSidebarNav({
           <NavItem
             to="/hrms/leaves"
             icon={<i className="fas fa-calendar-times" aria-hidden></i>}
-            label="Leaves"
+            label={isHr || isManager || isAgent || isOther ? "My Leaves" : "Leaves"}
             onClick={onNavigate}
             collapsed={collapsed}
           />

@@ -165,7 +165,6 @@ export class HrmsDashboardService {
         .from('users')
         .select('id, name, email, department, designation, date_of_birth')
         .not('date_of_birth', 'is', null)
-        .eq('status', 'active')
 
       // Filter by user IDs if provided (for HR/Manager roles)
       if (userIds !== undefined) {
@@ -255,7 +254,6 @@ export class HrmsDashboardService {
           .select('id')
           .eq('organization_id', organizationId)
           .in('role', ['manager', 'agent', 'hr', 'other'])
-          .eq('status', 'active')
 
         if (error) {
           throw new Error(`Failed to fetch employees: ${error.message}`)
@@ -433,7 +431,6 @@ export class HrmsDashboardService {
           .select('id')
           .eq('organization_id', organizationId)
           .in('role', ['manager', 'agent', 'hr', 'other'])
-          .eq('status', 'active')
 
         if (error) {
           throw new Error(`Failed to fetch employees: ${error.message}`)

@@ -60,7 +60,7 @@ interface ZohoStyleFilterPanelProps {
   userId: string
   organizationId?: string
   projectId?: string
-  onApplyFilters: (filters: ZohoFilterData) => void
+  onApplyFilters: (filters: ZohoFilterData, isAutoApply?: boolean) => void
   onClearFilters: () => void
   activeFilterCount?: number
   isCollapsed?: boolean
@@ -101,6 +101,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const [selectedBlocks, setSelectedBlocks] = useState<string[]>([])
   const [blockScopeMode, setBlockScopeMode] = useState<'all' | 'specific'>(inventoryScope === 'list' ? 'all' : 'specific')
   const [multiSelectSearchTerms, setMultiSelectSearchTerms] = useState<Record<string, string>>({})
+  const [departments, setDepartments] = useState<string[]>([])
   const sidebarRef = useRef<HTMLDivElement>(null)
   const hasInitializedFilters = useRef<string | null>(null)
 
@@ -457,6 +458,10 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           if (userRole === 'manager') {
             query = query.eq('parent_id', userId)
           }
+          // For HR role, only show employees assigned to them
+          else if (userRole === 'hr') {
+            query = query.eq('hr_manager_id', userId)
+          }
 
           const { data, error } = await query
 
@@ -625,6 +630,28 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       fetchFormNames()
     }
   }, [entityType, normalizedEntityType])
+
+  // Fetch departments for employees, teams, attendance, and documents
+  useEffect(() => {
+    if (normalizedEntityType === 'employees' || normalizedEntityType === 'teams' || normalizedEntityType === 'attendance' || normalizedEntityType === 'documents') {
+      const fetchDepartments = async () => {
+        try {
+          const { data, error } = await supabase
+            .from('departments')
+            .select('name')
+            .eq('is_active', true)
+            .order('name')
+          
+          if (!error && data) {
+            setDepartments(data.map(d => d.name))
+          }
+        } catch (err) {
+          console.error('Error fetching departments:', err)
+        }
+      }
+      fetchDepartments()
+    }
+  }, [normalizedEntityType])
 
   // Fetch blocks for project inventory filters
   useEffect(() => {
@@ -1857,7 +1884,17 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['manager', 'agent'],
+          options: ['manager', 'agent', 'hr', 'other'],
+          active: false
+        },
+        {
+          id: 'department',
+          field: 'department',
+          label: 'Department',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: departments.length > 0 ? departments : [],
           active: false
         },
         {
@@ -1883,7 +1920,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       return filters
     }
     return []
-  }, [normalizedEntityType, statusOptions, formNames, subsources, websiteSources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions])
+  }, [normalizedEntityType, departments, statusOptions, formNames, subsources, websiteSources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions])
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
@@ -1905,8 +1942,8 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           // if onApplyFilters triggers a re-render
           hasInitializedFilters.current = filterStorageKey
 
-          // Apply filters to parent component to ensure persistence
-          onApplyFilters({ fieldFilters: mergedFilters })
+          // Apply filters to parent component to ensure persistence (isAutoApply = true)
+          onApplyFilters({ fieldFilters: mergedFilters }, true)
         }
       } catch (error) {
         console.error('Failed to load saved filters:', error)
@@ -1934,6 +1971,24 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       setFieldFilters(mergedFilters)
     }
   }, [agents, managers, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters])
+
+  // Update fieldFilters when agents are loaded for HR users (employees page)
+  useEffect(() => {
+    if (userRole === 'hr' && (normalizedEntityType === 'employees' || normalizedEntityType === 'attendance' || normalizedEntityType === 'documents') && agents.length > 0) {
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
+    }
+  }, [agents, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters])
+
+  // Update fieldFilters when departments are loaded
+  useEffect(() => {
+    if ((normalizedEntityType === 'employees' || normalizedEntityType === 'teams' || normalizedEntityType === 'attendance' || normalizedEntityType === 'documents') && departments.length > 0) {
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
+    }
+  }, [departments, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Update fieldFilters when agents are loaded for manager users
   useEffect(() => {

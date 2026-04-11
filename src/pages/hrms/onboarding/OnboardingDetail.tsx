@@ -171,8 +171,26 @@ export default function OnboardingDetail() {
   const handleReject = async () => {
     if (!onboarding || !profile) return
 
-    const reason = prompt('Please provide a reason for rejection:')
-    if (!reason) return
+    const { value: reason, isConfirmed } = await Swal.fire({
+      title: 'Reject Onboarding',
+      text: 'Please provide a reason for rejection:',
+      input: 'textarea',
+      inputPlaceholder: 'Enter rejection reason...',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Reject Onboarding',
+      cancelButtonText: 'Cancel',
+      inputValidator: (value) => {
+        if (!value || !value.trim()) {
+          return 'You need to write a reason to reject the onboarding!'
+        }
+        return null
+      }
+    })
+
+    if (!isConfirmed || !reason) return
 
     setUpdating(true)
     setError(null)
@@ -183,8 +201,19 @@ export default function OnboardingDetail() {
       const updated = await service.getOnboardingById(id!)
       setOnboarding(updated)
       setSuccessMessage('Onboarding rejected')
+      
+      await Swal.fire(
+        'Rejected!',
+        'The onboarding has been successfully rejected.',
+        'success'
+      )
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to reject onboarding')
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to reject onboarding',
+        icon: 'error'
+      })
     } finally {
       setUpdating(false)
     }

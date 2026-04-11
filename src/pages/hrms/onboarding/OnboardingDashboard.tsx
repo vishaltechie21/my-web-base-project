@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import Swal from 'sweetalert2'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
@@ -84,9 +85,11 @@ export default function OnboardingDashboard() {
     loadData()
   }, [profile, filterStatus, organizationId, boardingType])
 
-  const handleApplyFilters = (filters: ZohoFilterData) => {
+  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
-    setShowFilters(false)
+    if (!isAutoApply) {
+      setShowFilters(false)
+    }
   }
 
   const handleClearFilters = () => {
@@ -175,7 +178,7 @@ export default function OnboardingDashboard() {
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [filterStatus, zohoFilters])
+  }, [filterStatus, zohoFilters, searchTerm])
 
   const handlePageChange = (newPage: number) => {
     if (newPage === currentPage) return
@@ -270,26 +273,34 @@ export default function OnboardingDashboard() {
             </div>
             <div className="flex items-center gap-3">
               {/* Filter Toggle Button */}
-              <button
-                data-filter-toggle="true"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (activeFilterCount > 0) {
-                    setShowFilters(true)
-                  } else {
-                    setShowFilters(!showFilters)
-                  }
-                }}
-                className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-              >
-                <i className="fas fa-filter mr-2 text-primary"></i>
-                {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+              <div className="flex items-center gap-2">
                 {activeFilterCount > 0 && (
-                  <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                    {activeFilterCount}
-                  </span>
+                  <button
+                    onClick={handleClearFilters}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-error/10 text-error hover:bg-error/20"
+                    title="Clear all active filters"
+                  >
+                    <i className="fas fa-times mr-1.5"></i>
+                    Clear
+                  </button>
                 )}
-              </button>
+                <button
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowFilters(!showFilters)
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                >
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  {showFilters ? 'Hide Filters' : 'Show Filters'}
+                  {activeFilterCount > 0 && (
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+              </div>
               {(['administrator', 'organization', 'hr'].includes(profile?.role || '')) && (
                 <button
                   onClick={() => navigate(`/hrms/${boardingType}/create`)}
@@ -482,7 +493,7 @@ export default function OnboardingDashboard() {
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[150px]">
                         <i className="fas fa-chart-line mr-2"></i> Progress
                       </th>
-                      <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[100px]">
+                      <th className="pl-10 py-4 text-left  text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[100px]">
                         <i className="fas fa-cog mr-2"></i> Actions
                       </th>
                     </tr>
@@ -545,14 +556,60 @@ export default function OnboardingDashboard() {
                               <span className="text-xs font-medium text-neutral-600">{progressPercent}%</span>
                             </div>
                           </td>
-                          <td className="px-3 py-4 whitespace-nowrap text-center">
-                            <button
-                              onClick={() => navigate(`/hrms/onboarding/${onboarding.id}`)}
-                              className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold inline-flex items-center shadow-sm"
-                            >
-                              <i className="fas fa-eye mr-2"></i>
-                              View
-                            </button>
+                          <td className="pl-10 py-4 whitespace-nowrap">
+                            <div className="flex items-center justify-start space-x-2">
+                              <button
+                                onClick={() => navigate(`/hrms/onboarding/${onboarding.id}`)}
+                                className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold inline-flex items-center shadow-sm"
+                              >
+                                <i className="fas fa-eye mr-2"></i>
+                                View
+                              </button>
+                              {onboarding.status === 'rejected' && (
+                                <button
+                                  onClick={async (e) => {
+                                    e.stopPropagation()
+
+                                    const result = await Swal.fire({
+                                      title: 'Delete Onboarding?',
+                                      text: 'Are you sure you want to delete this rejected onboarding? This action cannot be undone.',
+                                      icon: 'warning',
+                                      showCancelButton: true,
+                                      confirmButtonColor: '#ef4444',
+                                      confirmButtonText: 'Yes, delete it',
+                                      cancelButtonText: 'Cancel'
+                                    })
+
+                                    if (result.isConfirmed) {
+                                      try {
+                                        if (!profile) return
+                                        const service = new OnboardingManagementService(profile)
+                                        await service.deleteOnboarding(onboarding.id)
+                                        setOnboardings(prev => prev.filter(o => o.id !== onboarding.id))
+
+                                        await Swal.fire({
+                                          title: 'Deleted!',
+                                          text: 'Onboarding deleted successfully',
+                                          icon: 'success',
+                                          confirmButtonText: 'OK'
+                                        })
+                                      } catch (error) {
+                                        await Swal.fire({
+                                          title: 'Error',
+                                          text: error instanceof Error ? error.message : 'Error deleting onboarding',
+                                          icon: 'error',
+                                          confirmButtonText: 'OK'
+                                        })
+                                      }
+                                    }
+                                  }}
+                                  className="px-2 py-2.5 bg-error gap-1.5 text-white rounded-lg hover:bg-red-700 transition-colors duration-200 text-xs font-semibold inline-flex items-center shadow-sm"
+                                  title="Delete rejected onboarding"
+                                >
+                                  <i className="fas fa-trash-alt"></i>
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       )

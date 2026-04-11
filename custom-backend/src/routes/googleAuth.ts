@@ -58,7 +58,7 @@ router.post('/verify', async (req: Request, res: Response) => {
     console.log('🔵 [Google Auth API] Step 2: Checking if user exists in database...');
     console.log('🔍 [Google Auth API] Querying users table with email:', email);
 
-    let { data: users, error: queryError } = await supabase
+    const { data: users, error: queryError } = await supabase
       .from('users')
       .select('*')
       .eq('email', email)
