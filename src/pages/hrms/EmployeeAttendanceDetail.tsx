@@ -12,6 +12,22 @@ import type {
   WorkingShift
 } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+
+interface BiometricReportDay {
+  date: string
+  checkIn: string | null
+  checkOut: string | null
+  totalHours: number
+  status: 'complete' | 'incomplete'
+}
+
+interface BiometricReport {
+  success: boolean
+  employeeId: string
+  employeeName: string
+  currentMonth: BiometricReportDay[]
+  previousMonth: BiometricReportDay[]
+}
 import * as XLSX from 'xlsx'
 import { toast } from 'react-toastify'
 import { supabase } from '../../../supabase/lib/supabase'
@@ -33,7 +49,7 @@ export default function EmployeeAttendanceDetail() {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
   })
-  const [biometricReport, setBiometricReport] = useState<any>(null)
+  const [biometricReport, setBiometricReport] = useState<BiometricReport | null>(null)
   const [isSyncing, setIsSyncing] = useState(false)
   const [showBioDetails, setShowBioDetails] = useState(false)
 
@@ -155,9 +171,6 @@ export default function EmployeeAttendanceDetail() {
     }
   }
 
-  const handlePrint = () => {
-    window.print()
-  }
 
   const fetchBiometricAnalysis = async () => {
     if (!employee?.employee_id) {
@@ -624,7 +637,7 @@ export default function EmployeeAttendanceDetail() {
                               <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 italic">No sync records found for current month</td>
                             </tr>
                           ) : (
-                            biometricReport.currentMonth.map((day: any, idx: number) => (
+                            biometricReport.currentMonth.map((day, idx) => (
                               <tr key={idx} className="hover:bg-neutral-50 transition-colors">
                                 <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-neutral-900">{day.date}</td>
                                 <td className="px-4 py-3 whitespace-nowrap text-sm text-neutral-600">{day.checkIn ? new Date(day.checkIn).toLocaleTimeString() : '-'}</td>
@@ -668,7 +681,7 @@ export default function EmployeeAttendanceDetail() {
                               <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 italic">No historical records found</td>
                             </tr>
                           ) : (
-                            biometricReport.previousMonth.map((day: any, idx: number) => (
+                            biometricReport.previousMonth.map((day, idx) => (
                               <tr key={idx} className="hover:bg-neutral-50 transition-colors">
                                 <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-neutral-900">{day.date}</td>
                                 <td className="px-4 py-3 whitespace-nowrap text-sm text-neutral-600">{day.checkIn ? new Date(day.checkIn).toLocaleTimeString() : '-'}</td>
