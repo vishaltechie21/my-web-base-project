@@ -169,19 +169,8 @@ export class HrmsDashboardService {
 
     console.log(`Found ${data.length} employees for organization ${organizationId}`);
 
-    // Filter to only include active employees (status='active' or status is NULL/undefined)
-    // Match the logic from Employees page: !emp.status || emp.status === 'active'
-    const activeEmployees = data
-      .filter((row: { id: string; status: string | null | undefined }) => {
-        const status = row.status;
-        // Treat NULL, undefined, empty string, or 'active' as active
-        const isActive = !status || status === 'active' || status === '';
-        return isActive;
-      })
-      .map((row: { id: string }) => row.id);
-
-    console.log(`Filtered to ${activeEmployees.length} active employees out of ${data.length} total`);
-    return activeEmployees;
+    // Return all assigned employees regardless of status
+    return (data ?? []).map((row) => row.id as string);
   }
 
   private static async getHrEmployeeIds(hrId: string): Promise<string[]> {
@@ -190,16 +179,14 @@ export class HrmsDashboardService {
       .from(USERS_TABLE)
       .select('id, status')
       .eq('hr_manager_id', hrId)
-      .in('role', ['manager', 'agent', 'other']);
+      .in('role', ['manager', 'agent', 'hr', 'other']);
 
     if (error) {
       throw new Error(error.message || 'Failed to load HR assigned employees');
     }
 
-    // Filter to only include active employees (status='active' or status is NULL)
-    return (data ?? [])
-      .filter((row) => !row.status || row.status === 'active')
-      .map((row) => row.id as string);
+    // Return all assigned employees regardless of status
+    return (data ?? []).map((row) => row.id as string);
   }
 
   private static async getManagerTeamIds(managerId: string): Promise<string[]> {

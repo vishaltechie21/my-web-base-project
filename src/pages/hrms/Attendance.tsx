@@ -8,8 +8,7 @@ import { EmployeeService } from '../../services/employeeService'
 import { BiometricService } from '../../services/biometricService'
 import { ShiftService } from '../../services/shiftService'
 
-import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
-import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
+import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
@@ -72,9 +71,8 @@ export default function Attendance() {
   })
 
   // Filter state
+  const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterCollapsed] = useState(false)
-  const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [currentTime, setCurrentTime] = useState(new Date())
@@ -83,8 +81,8 @@ export default function Attendance() {
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all')
 
   // Shift filter state
-  const [availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
-  const [selectedShiftIds, setSelectedShiftIds] = useState<string[]>([])
+  const [_availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
+  const [selectedShiftIds, _setSelectedShiftIds] = useState<string[]>([])
   const [showShiftDropdown, setShowShiftDropdown] = useState(false)
   const shiftDropdownRef = useRef<HTMLDivElement>(null)
 
@@ -695,16 +693,19 @@ export default function Attendance() {
     return filtered
   }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds])
 
-  const handleApplyFilters = (filters: ZohoFilterData) => {
+  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
-    setShowFilters(false)
+    if (!isAutoApply) {
+      setShowFilters(false)
+    }
   }
 
   const handleClearFilters = () => {
     setZohoFilters(null)
-    setSearchTerm('')
-    setSelectedShiftIds([])
     localStorage.removeItem('filters-attendance')
+    if (filterPanelRef.current) {
+      filterPanelRef.current.clearFilters()
+    }
   }
 
   const activeFilterCount = useMemo(() => {
@@ -1061,483 +1062,506 @@ export default function Attendance() {
   }
 
   return (
-    <div className="flex min-h-full bg-neutral-50">
-      {/* Filter Sidebar */}
-      <div
-        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg transition-all duration-300 relative ${
-          showFilters ? 'w-80 mr-5 opacity-100' : 'w-0 mr-0 opacity-0'
-        }`}
-        onMouseEnter={() => setIsFilterHovered(true)}
-        onMouseLeave={() => setIsFilterHovered(false)}
-      >
-        <FilterSlidebar
-          entityType="attendance"
-          userRole={profile?.role || 'agent'}
-          userId={profile?.id || ''}
-          organizationId={profile?.role === 'administrator' ? (organizationId || undefined) : profile?.organization_id || undefined}
-          onApplyFilters={handleApplyFilters}
-          onClearFilters={handleClearFilters}
-          activeFilterCount={activeFilterCount}
-          isCollapsed={isFilterCollapsed && !isFilterHovered}
-          onClose={() => setShowFilters(false)}
-        />
-      </div>
+    <div className="flex flex-col min-h-screen">
+      <div className="flex flex-1 overflow-hidden">
+        {/* Filter Sidebar */}
+        {showFilters && (
+          <div className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative">
+            <FilterSlidebar
+              ref={filterPanelRef}
+              entityType="attendance"
+              userRole={profile?.role || 'agent'}
+              userId={profile?.id || ''}
+              organizationId={profile?.role === 'administrator' ? (organizationId || undefined) : profile?.organization_id || undefined}
+              onApplyFilters={handleApplyFilters}
+              onClearFilters={handleClearFilters}
+              activeFilterCount={activeFilterCount}
+              isCollapsed={false}
+              onClose={() => setShowFilters(false)}
+            />
+          </div>
+        )}
 
-      {/* Main Content */}
-      <div className="flex-1">
-        <div className="mx-auto w-full max-w-7xl p-6">
-          {/* Header */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-calendar-check text-white text-xl"></i>
+        {/* Main Content */}
+        <div className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-7xl p-6">
+            {/* Header */}
+            <div className="mb-8">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center">
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                    <i className="fas fa-calendar-check text-white text-xl"></i>
+                  </div>
+                  <div>
+                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Attendance Management</h1>
+                    <p className="text-neutral-600 text-lg">Track and manage employee attendance</p>
+                  </div>
                 </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Attendance Management</h1>
-                  <p className="text-neutral-600 text-lg">Track and manage employee attendance</p>
+
+                {/* Action buttons */}
+                <div className="flex items-center gap-3">
+                  {/* Search Bar */}
+                  <div className="relative">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <input
+                      type="text"
+                      placeholder="Search attendance by employee, status, source, or date..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                    />
+                  </div>
+
+                  {/* Sync Logs Button */}
+                  {canManageAttendance && (
+                    <button
+                      onClick={() => setShowSyncModal(true)}
+                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50"
+                    >
+                      <i className="fas fa-sync-alt mr-2 text-primary"></i>
+                      Sync Logs
+                    </button>
+                  )}
+
+                  {/* Filter Toggle Button */}
+                  <div className="flex items-center gap-2">
+                    {activeFilterCount > 0 && (
+                      <button
+                        onClick={handleClearFilters}
+                        className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-error/10 text-error hover:bg-error/20"
+                        title="Clear all active filters"
+                      >
+                        <i className="fas fa-times mr-1.5"></i>
+                        Clear
+                      </button>
+                    )}
+                    <button
+                      data-filter-toggle="true"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setShowFilters(!showFilters)
+                      }}
+                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                    >
+                      <i className="fas fa-filter mr-2 text-primary"></i>
+                      {showFilters ? 'Hide Filters' : 'Show Filters'}
+                      {activeFilterCount > 0 && (
+                        <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                          {activeFilterCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
-
-              {/* Action buttons */}
-              <div className="flex items-center gap-3">
-                {/* Search Bar */}
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder="Search attendance by employee, status, source, or date..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                  />
+            </div>
+            {/* Employee Check-in/Check-out Widget - Only for Employees/Managers */}
+            {isEmployee && (
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
+                <div className="w-full flex justify-between">
+                  <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
+                    <i className="fas fa-clock w-5 h-5 mr-2 text-neutral-600"></i>
+                    Today's Attendance
+                  </h2>
+                  {/* Assigned Shift Info (read-only) */}
+                  {employeeShift && (
+                    <div className="flex items-center justify-between gap-6 mb-3 border px-4 py-2 rounded-lg">
+                      <div className="flex items-center">
+                        <i className="fas fa-business-time text-primary mr-2"></i>
+                        <span className="text-sm font-semibold text-neutral-800">{employeeShift.shift_name}</span>
+                      </div>
+                      <div className="flex items-center gap-4 text-sm text-neutral-600">
+                        <span>
+                          <i className="fas fa-clock mr-1"></i>
+                          {(() => {
+                            const [h, m] = employeeShift.start_time.split(':')
+                            const hr = parseInt(h ?? '0', 10)
+                            const ampm = hr >= 12 ? 'PM' : 'AM'
+                            const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
+                            return `${dh}:${m ?? '00'} ${ampm}`
+                          })()} - {(() => {
+                            const [h, m] = employeeShift.end_time.split(':')
+                            const hr = parseInt(h ?? '0', 10)
+                            const ampm = hr >= 12 ? 'PM' : 'AM'
+                            const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
+                            return `${dh}:${m ?? '00'} ${ampm}`
+                          })()}
+                        </span>
+                        <span className="text-warning font-medium">
+                          <i className="fas fa-hourglass-half mr-1"></i>
+                          Grace: {employeeShift.grace_minutes} min
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* Sync Logs Button */}
-                {canManageAttendance && (
-                  <button
-                    onClick={() => setShowSyncModal(true)}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50"
-                  >
-                    <i className="fas fa-sync-alt mr-2 text-primary"></i>
-                    Sync
-                  </button>
-                )}
-
-                {/* Shift Filter Dropdown */}
-                {!isEmployee && availableShifts.length > 0 && (
-                  <div className="relative" ref={shiftDropdownRef}>
-                    <button
-                      onClick={() => setShowShiftDropdown(!showShiftDropdown)}
-                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 border-2 ${
-                        selectedShiftIds.length > 0
-                          ? 'bg-primary text-white border-primary hover:bg-primary/90'
-                          : 'bg-white text-primary border-primary hover:bg-primary-50'
-                      }`}
-                    >
-                      <i className="fas fa-business-time mr-2"></i>
-                      {selectedShiftIds.length > 0 ? (
-                        <>
-                          Shifts
-                          <span className={`ml-2 text-xs px-2 py-0.5 rounded-full font-bold ${
-                            selectedShiftIds.length > 0
-                              ? 'bg-white text-primary'
-                              : 'bg-primary text-white'
-                          }`}>
-                            {selectedShiftIds.length}
-                          </span>
-                        </>
-                      ) : (
-                        'All Shifts'
-                      )}
-                      <i className={`fas fa-chevron-down ml-2 text-xs transition-transform duration-200 ${showShiftDropdown ? 'rotate-180' : ''}`}></i>
-                    </button>
-
-                    {showShiftDropdown && (
-                      <div className="absolute right-0 top-full mt-2 w-72 bg-white rounded-xl shadow-xl border border-neutral-200 z-50 overflow-hidden">
-                        {/* Header */}
-                        <div className="px-4 py-3 border-b border-neutral-100 bg-neutral-50 flex items-center justify-between">
-                          <span className="text-sm font-bold text-neutral-700">Filter by Shift</span>
-                          {selectedShiftIds.length > 0 && (
-                            <button
-                              onClick={() => setSelectedShiftIds([])}
-                              className="text-xs text-primary hover:text-primary/80 font-semibold cursor-pointer"
-                            >
-                              Clear All
-                            </button>
-                          )}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Check-in/Check-out Status */}
+                  <div className="mt-6">
+                    {todayAttendance ? (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between px-4 py-2 bg-success/10 rounded-lg border border-success/20">
+                          <div>
+                            <p className="text-sm text-neutral-600">Check-in Time</p>
+                            <p className="text-xl font-bold text-success">
+                              {new Date(todayAttendance.check_in_time).toLocaleTimeString()}
+                            </p>
+                          </div>
+                          <i className="fas fa-check-circle text-success text-2xl"></i>
                         </div>
-
-                        {/* Shift Options */}
-                        <div className="max-h-64 overflow-y-auto py-1">
-                          {availableShifts.map(shift => {
-                            const isSelected = selectedShiftIds.includes(shift.id)
-                            return (
-                              <label
-                                key={shift.id}
-                                className="flex items-center gap-3 px-4 py-2.5 hover:bg-primary/5 cursor-pointer transition-colors"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={() => {
-                                    setSelectedShiftIds(prev =>
-                                      isSelected
-                                        ? prev.filter(id => id !== shift.id)
-                                        : [...prev, shift.id]
-                                    )
-                                  }}
-                                  className="w-4 h-4 rounded border-neutral-300 text-primary focus:ring-primary cursor-pointer"
-                                />
-                                <div className="flex-1 min-w-0">
-                                  <span className="text-sm font-semibold text-neutral-800 block truncate">{shift.shift_name}</span>
-                                  <span className="text-xs text-neutral-500">
-                                    {(() => {
-                                      const [h, m] = shift.start_time.split(':')
-                                      const hr = parseInt(h ?? '0', 10)
-                                      const ampm = hr >= 12 ? 'PM' : 'AM'
-                                      const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
-                                      return `${dh}:${m ?? '00'} ${ampm}`
-                                    })()} – {(() => {
-                                      const [h, m] = shift.end_time.split(':')
-                                      const hr = parseInt(h ?? '0', 10)
-                                      const ampm = hr >= 12 ? 'PM' : 'AM'
-                                      const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
-                                      return `${dh}:${m ?? '00'} ${ampm}`
-                                    })()}
-                                  </span>
-                                </div>
-                                {isSelected && (
-                                  <i className="fas fa-check text-primary text-xs"></i>
-                                )}
-                              </label>
-                            )
-                          })}
-
-                          {/* Unassigned option */}
-                          <label className="flex items-center gap-3 px-4 py-2.5 hover:bg-primary/5 cursor-pointer transition-colors border-t border-neutral-100">
-                            <input
-                              type="checkbox"
-                              checked={selectedShiftIds.includes('__unassigned__')}
-                              onChange={() => {
-                                setSelectedShiftIds(prev =>
-                                  prev.includes('__unassigned__')
-                                    ? prev.filter(id => id !== '__unassigned__')
-                                    : [...prev, '__unassigned__']
-                                )
-                              }}
-                              className="w-4 h-4 rounded border-neutral-300 text-primary focus:ring-primary cursor-pointer"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <span className="text-sm font-semibold text-neutral-500 italic block">No Shift Assigned</span>
+                        {todayAttendance.check_out_time ? (
+                          <div className="flex items-center justify-between px-4 py-2 bg-primary/10 rounded-lg border border-primary/20">
+                            <div>
+                              <p className="text-sm text-neutral-600">Check-out Time</p>
+                              <p className="text-xl font-bold text-primary">
+                                {new Date(todayAttendance.check_out_time).toLocaleTimeString()}
+                              </p>
                             </div>
-                            {selectedShiftIds.includes('__unassigned__') && (
-                              <i className="fas fa-check text-primary text-xs"></i>
+                            <i className="fas fa-sign-out-alt text-primary text-2xl"></i>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            <button
+                              onClick={handleCheckOut}
+                              disabled={isCheckingOut || todayAttendance.check_out_time !== null || !canCheckOut}
+                              className="w-full px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <i className="fas fa-sign-out-alt mr-2"></i>
+                              {isCheckingOut ? 'Checking Out...' : 'Check Out'}
+                            </button>
+                            {!canCheckOut && timeUntilCheckoutAllowed && (
+                              <div className="px-4 py-2 bg-warning/10 rounded-lg border border-warning/20">
+                                <p className="text-sm text-warning font-medium text-center">
+                                  <i className="fas fa-clock mr-2"></i>
+                                  Check-out will be available in {timeUntilCheckoutAllowed.hours}h {timeUntilCheckoutAllowed.minutes}m
+                                </p>
+                              </div>
                             )}
-                          </label>
+                          </div>
+                        )}
+                        {todayAttendance.total_work_hours && (
+                          <div className="px-4 py-2 bg-info/10 rounded-lg border border-info/20">
+                            <p className="text-sm text-neutral-600">Total Work Hours</p>
+                            <p className="text-xl font-bold text-info">
+                              {todayAttendance.total_work_hours.toFixed(1)} hours
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <button
+                          onClick={handleCheckIn}
+                          disabled={isCheckingIn || todayAttendance !== null || !isWithinMarkingHours}
+                          title={!isWithinMarkingHours ? 'Check-in is only allowed between 9 AM and 8 PM' : 'Check In'}
+                          className="w-full px-6 py-4 bg-success text-white rounded-lg hover:bg-success/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <i className="fas fa-sign-in-alt mr-2"></i>
+                          {isCheckingIn ? 'Checking In...' : 'Check In'}
+                        </button>
+                        <div className="px-4 py-2 bg-neutral-50 rounded-lg border border-neutral-200">
+                          <p className="text-sm text-neutral-600 text-center">Check out will be available after check-in</p>
                         </div>
                       </div>
                     )}
                   </div>
-                )}
 
-                {/* Filter Toggle Button */}
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (activeFilterCount > 0) {
-                      setShowFilters(true)
-                    } else {
-                      setShowFilters(!showFilters)
-                    }
-                  }}
-                  className="inline-flex gap-2 items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter text-primary"></i>
-                  {activeFilterCount > 0 ? '' : (showFilters ? 'Hide' : 'Filters')}
-                  {activeFilterCount > 0 && (
-                    <span className="bg-primary text-white text-xs p-1 rounded-full font-bold">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
-
-              </div>
-            </div>
-          </div>
-
-          {/* Active Filters Indicator */}
-          {activeFilterCount > 0 && (
-            <ActiveFiltersIndicator
-              filterCount={activeFilterCount}
-              onClear={handleClearFilters}
-              onToggleFilters={() => setShowFilters(!showFilters)}
-              filtersVisible={showFilters}
-            />
-          )}
-
-          {/* Employee Check-in/Check-out Widget - Only for Employees/Managers */}
-          {isEmployee && (
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
-              <div className="w-full flex justify-between">
-                <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-                  <i className="fas fa-clock w-5 h-5 mr-2 text-neutral-600"></i>
-                  Today's Attendance
-                </h2>
-                {/* Assigned Shift Info (read-only) */}
-                {employeeShift && (
-                  <div className="flex items-center justify-between gap-6 mb-3 border px-4 py-2 rounded-lg">
-                    <div className="flex items-center">
-                      <i className="fas fa-business-time text-primary mr-2"></i>
-                      <span className="text-sm font-semibold text-neutral-800">{employeeShift.shift_name}</span>
-                    </div>
-                    <div className="flex items-center gap-4 text-sm text-neutral-600">
-                      <span>
-                        <i className="fas fa-clock mr-1"></i>
-                        {(() => {
-                          const [h, m] = employeeShift.start_time.split(':')
-                          const hr = parseInt(h ?? '0', 10)
-                          const ampm = hr >= 12 ? 'PM' : 'AM'
-                          const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
-                          return `${dh}:${m ?? '00'} ${ampm}`
-                        })()} - {(() => {
-                          const [h, m] = employeeShift.end_time.split(':')
-                          const hr = parseInt(h ?? '0', 10)
-                          const ampm = hr >= 12 ? 'PM' : 'AM'
-                          const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
-                          return `${dh}:${m ?? '00'} ${ampm}`
-                        })()}
-                      </span>
-                      <span className="text-warning font-medium">
-                        <i className="fas fa-hourglass-half mr-1"></i>
-                        Grace: {employeeShift.grace_minutes} min
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Check-in/Check-out Status */}
-                <div className="mt-6">
-                  {todayAttendance ? (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between px-4 py-2 bg-success/10 rounded-lg border border-success/20">
-                        <div>
-                          <p className="text-sm text-neutral-600">Check-in Time</p>
-                          <p className="text-xl font-bold text-success">
-                            {new Date(todayAttendance.check_in_time).toLocaleTimeString()}
-                          </p>
+                  {/* Current Month Summary */}
+                  {attendanceSummary && (
+                    <div>
+                      <p className="text-xs text-neutral-500 mb-2 font-medium">{new Date().toLocaleString('default', { month: 'long', year: 'numeric' })} Summary</p>
+                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4.5">
+                        {/* Present */}
+                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
+                          <div className="w-10 h-10 bg-success rounded-md flex items-center justify-center flex-shrink-0">
+                            <i className="fas fa-check-circle text-white text-lg"></i>
+                          </div>
+                          <div className='text-right'>
+                            <p className="text-xs text-neutral-500">Present Days</p>
+                            <p className="text-xl font-bold text-success">{attendanceSummary.present_days}</p>
+                          </div>
                         </div>
-                        <i className="fas fa-check-circle text-success text-2xl"></i>
-                      </div>
-                      {todayAttendance.check_out_time ? (
-                        <div className="flex items-center justify-between px-4 py-2 bg-primary/10 rounded-lg border border-primary/20">
-                          <div>
-                            <p className="text-sm text-neutral-600">Check-out Time</p>
+                        {/* Absent */}
+                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
+                          <div className="w-10 h-10 bg-error rounded-md flex items-center justify-center flex-shrink-0">
+                            <i className="fas fa-times-circle text-white text-lg"></i>
+                          </div>
+                          <div className='text-right'>
+                            <p className="text-xs text-neutral-500">Absent Days</p>
+                            <p className="text-xl font-bold text-error">{attendanceSummary.absent_days}</p>
+                          </div>
+                        </div>
+                        {/* On Leave */}
+                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
+                          <div className="w-10 h-10 bg-warning rounded-md flex items-center justify-center flex-shrink-0">
+                            <i className="fas fa-calendar-minus text-white text-lg"></i>
+                          </div>
+                          <div className='text-right'>
+                            <p className="text-xs text-neutral-500">On Leave</p>
+                            <p className="text-xl font-bold text-warning">{attendanceSummary.on_leave_days}</p>
+                          </div>
+                        </div>
+                        {/* Total Hours */}
+                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
+                          <div className="w-10 h-10 bg-primary rounded-md flex items-center justify-center flex-shrink-0">
+                            <i className="fas fa-hourglass-half text-white text-lg"></i>
+                          </div>
+                          <div className='text-right'>
+                            <p className="text-xs text-neutral-500">Total Hours</p>
                             <p className="text-xl font-bold text-primary">
-                              {new Date(todayAttendance.check_out_time).toLocaleTimeString()}
+                              {(() => {
+                                const penaltyHrs = employeeShift
+                                  ? ShiftService.calculateLatePenalty(attendanceSummary.late_days, employeeShift)
+                                  : 0
+                                const effective = Math.max(0, attendanceSummary.total_work_hours - penaltyHrs)
+                                return effective.toFixed(1)
+                              })()}h
+                              {employeeShift && attendanceSummary.late_days >= 3 && (
+                                <span className="text-xs text-error font-normal ml-1">
+                                  (-{ShiftService.calculateLatePenalty(attendanceSummary.late_days, employeeShift).toFixed(1)}h)
+                                </span>
+                              )}
                             </p>
                           </div>
-                          <i className="fas fa-sign-out-alt text-primary text-2xl"></i>
                         </div>
-                      ) : (
-                        <div className="space-y-3">
-                          <button
-                            onClick={handleCheckOut}
-                            disabled={isCheckingOut || todayAttendance.check_out_time !== null || !canCheckOut}
-                            className="w-full px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <i className="fas fa-sign-out-alt mr-2"></i>
-                            {isCheckingOut ? 'Checking Out...' : 'Check Out'}
-                          </button>
-                          {!canCheckOut && timeUntilCheckoutAllowed && (
-                            <div className="px-4 py-2 bg-warning/10 rounded-lg border border-warning/20">
-                              <p className="text-sm text-warning font-medium text-center">
-                                <i className="fas fa-clock mr-2"></i>
-                                Check-out will be available in {timeUntilCheckoutAllowed.hours}h {timeUntilCheckoutAllowed.minutes}m
-                              </p>
-                            </div>
-                          )}
+                        {/* Arrived Late */}
+                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
+                          <div className="w-10 h-10 bg-error rounded-md flex items-center justify-center flex-shrink-0">
+                            <i className="fas fa-arrow-down text-white text-lg"></i>
+                          </div>
+                          <div className='text-right'>
+                            <p className="text-xs text-neutral-500">Arrived Late</p>
+                            <p className="text-xl font-bold text-error">{attendanceSummary.late_days}</p>
+                          </div>
                         </div>
-                      )}
-                      {todayAttendance.total_work_hours && (
-                        <div className="px-4 py-2 bg-info/10 rounded-lg border border-info/20">
-                          <p className="text-sm text-neutral-600">Total Work Hours</p>
-                          <p className="text-xl font-bold text-info">
-                            {todayAttendance.total_work_hours.toFixed(1)} hours
-                          </p>
+                        {/* Penalty Hours */}
+                        <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
+                          <div className="w-10 h-10 bg-error rounded-md flex items-center justify-center flex-shrink-0">
+                            <i className="fas fa-exclamation-circle text-white text-lg"></i>
+                          </div>
+                          <div className='text-right'>
+                            <p className="text-xs text-neutral-500">Penalty Hours</p>
+                            <p className="text-xl font-bold text-error">
+                              {employeeShift
+                                ? ShiftService.calculateLatePenalty(attendanceSummary.late_days, employeeShift).toFixed(1)
+                                : '0'}h
+                            </p>
+                          </div>
                         </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <button
-                        onClick={handleCheckIn}
-                        disabled={isCheckingIn || todayAttendance !== null || !isWithinMarkingHours}
-                        title={!isWithinMarkingHours ? 'Check-in is only allowed between 9 AM and 8 PM' : 'Check In'}
-                        className="w-full px-6 py-4 bg-success text-white rounded-lg hover:bg-success/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <i className="fas fa-sign-in-alt mr-2"></i>
-                        {isCheckingIn ? 'Checking In...' : 'Check In'}
-                      </button>
-                      <div className="px-4 py-2 bg-neutral-50 rounded-lg border border-neutral-200">
-                        <p className="text-sm text-neutral-600 text-center">Check out will be available after check-in</p>
                       </div>
                     </div>
                   )}
                 </div>
+              </div>
+            )}
 
-                {/* Current Month Summary */}
-                {attendanceSummary && (
-                  <div>
-                    <p className="text-xs text-neutral-500 mb-2 font-medium">{new Date().toLocaleString('default', { month: 'long', year: 'numeric' })} Summary</p>
-                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-4.5">
-                      {/* Present */}
-                      <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                        <div className="w-10 h-10 bg-success rounded-md flex items-center justify-center flex-shrink-0">
-                          <i className="fas fa-check-circle text-white text-lg"></i>
-                        </div>
-                        <div className='text-right'>
-                          <p className="text-xs text-neutral-500">Present Days</p>
-                          <p className="text-xl font-bold text-success">{attendanceSummary.present_days}</p>
-                        </div>
-                      </div>
-                      {/* Absent */}
-                      <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                        <div className="w-10 h-10 bg-error rounded-md flex items-center justify-center flex-shrink-0">
-                          <i className="fas fa-times-circle text-white text-lg"></i>
-                        </div>
-                        <div className='text-right'>
-                          <p className="text-xs text-neutral-500">Absent Days</p>
-                          <p className="text-xl font-bold text-error">{attendanceSummary.absent_days}</p>
-                        </div>
-                      </div>
-                      {/* On Leave */}
-                      <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                        <div className="w-10 h-10 bg-warning rounded-md flex items-center justify-center flex-shrink-0">
-                          <i className="fas fa-calendar-minus text-white text-lg"></i>
-                        </div>
-                        <div className='text-right'>
-                          <p className="text-xs text-neutral-500">On Leave</p>
-                          <p className="text-xl font-bold text-warning">{attendanceSummary.on_leave_days}</p>
-                        </div>
-                      </div>
-                      {/* Total Hours */}
-                      <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                        <div className="w-10 h-10 bg-primary rounded-md flex items-center justify-center flex-shrink-0">
-                          <i className="fas fa-hourglass-half text-white text-lg"></i>
-                        </div>
-                        <div className='text-right'>
-                          <p className="text-xs text-neutral-500">Total Hours</p>
-                          <p className="text-xl font-bold text-primary">
-                            {(() => {
-                              const penaltyHrs = employeeShift
-                                ? ShiftService.calculateLatePenalty(attendanceSummary.late_days, employeeShift)
-                                : 0
-                              const effective = Math.max(0, attendanceSummary.total_work_hours - penaltyHrs)
-                              return effective.toFixed(1)
-                            })()}h
-                            {employeeShift && attendanceSummary.late_days >= 3 && (
-                              <span className="text-xs text-error font-normal ml-1">
-                                (-{ShiftService.calculateLatePenalty(attendanceSummary.late_days, employeeShift).toFixed(1)}h)
-                              </span>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                      {/* Arrived Late */}
-                      <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                        <div className="w-10 h-10 bg-error rounded-md flex items-center justify-center flex-shrink-0">
-                          <i className="fas fa-arrow-down text-white text-lg"></i>
-                        </div>
-                        <div className='text-right'>
-                          <p className="text-xs text-neutral-500">Arrived Late</p>
-                          <p className="text-xl font-bold text-error">{attendanceSummary.late_days}</p>
-                        </div>
-                      </div>
-                      {/* Penalty Hours */}
-                      <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
-                        <div className="w-10 h-10 bg-error rounded-md flex items-center justify-center flex-shrink-0">
-                          <i className="fas fa-exclamation-circle text-white text-lg"></i>
-                        </div>
-                        <div className='text-right'>
-                          <p className="text-xs text-neutral-500">Penalty Hours</p>
-                          <p className="text-xl font-bold text-error">
-                            {employeeShift
-                              ? ShiftService.calculateLatePenalty(attendanceSummary.late_days, employeeShift).toFixed(1)
-                              : '0'}h
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+            {/* Summary Cards */}
+            {!isEmployee && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <StatCard
+                  title="Total Employees"
+                  value={totalEmployees}
+                  icon="fas fa-users"
+                  color="primary"
+                  onClick={() => setSelectedStatusFilter('all')}
+                  isActive={selectedStatusFilter === 'all'}
+                />
+                <StatCard
+                  title="Today Present"
+                  value={todayPresent}
+                  icon="fas fa-check-circle"
+                  color="success"
+                  onClick={() => setSelectedStatusFilter('present')}
+                  isActive={selectedStatusFilter === 'present'}
+                />
+                <StatCard
+                  title="Today Absent"
+                  value={todayAbsent}
+                  icon="fas fa-times-circle"
+                  color="error"
+                  onClick={() => setSelectedStatusFilter('absent')}
+                  isActive={selectedStatusFilter === 'absent'}
+                />
+              </div>
+            )}
+
+            {/* Attendance Records Table */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-semibold text-neutral-900">
+                  {isEmployee ? 'My Attendance History' : 'Attendance Records'}
+                </h2>
+                {isEmployee ? (
+                  attendanceRecords.length > 0 && (
+                    <p className="text-sm text-neutral-600">
+                      Showing {attendanceRecords.length} record{attendanceRecords.length !== 1 ? 's' : ''}
+                    </p>
+                  )
+                ) : employees.length > 0 && (
+                  <p className="text-sm text-neutral-600">
+                    Showing {filteredEmployees.length} of {employees.length} employee{employees.length !== 1 ? 's' : ''}
+                  </p>
                 )}
               </div>
-            </div>
-          )}
-
-          {/* Summary Cards */}
-          {!isEmployee && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-              <StatCard
-                title="Total Employees"
-                value={totalEmployees}
-                icon="fas fa-users"
-                color="primary"
-                onClick={() => setSelectedStatusFilter('all')}
-                isActive={selectedStatusFilter === 'all'}
-              />
-              <StatCard
-                title="Today Present"
-                value={todayPresent}
-                icon="fas fa-check-circle"
-                color="success"
-                onClick={() => setSelectedStatusFilter('present')}
-                isActive={selectedStatusFilter === 'present'}
-              />
-              <StatCard
-                title="Today Absent"
-                value={todayAbsent}
-                icon="fas fa-times-circle"
-                color="error"
-                onClick={() => setSelectedStatusFilter('absent')}
-                isActive={selectedStatusFilter === 'absent'}
-              />
-            </div>
-          )}
-
-          {/* Attendance Records Table */}
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-neutral-900">
-                {isEmployee ? 'My Attendance History' : 'Attendance Records'}
-              </h2>
+              {/* Show different views based on role */}
               {isEmployee ? (
-                attendanceRecords.length > 0 && (
-                  <p className="text-sm text-neutral-600">
-                    Showing {attendanceRecords.length} record{attendanceRecords.length !== 1 ? 's' : ''}
-                  </p>
+                // For employees/managers: Show their own attendance history
+                attendanceRecords.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <i className="fas fa-calendar-check text-neutral-400 text-2xl"></i>
+                    </div>
+                    <p className="text-neutral-600 text-lg mb-2">No attendance records found</p>
+                    <p className="text-sm text-neutral-500">
+                      Your attendance records will appear here once marked by you or your organization
+                    </p>
+                  </div>
+                ) : (
+                  <div
+                    className="overflow-x-auto -mx-6 px-6"
+                    style={{
+                      WebkitOverflowScrolling: 'touch',
+                      scrollbarWidth: 'thin'
+                    }}
+                    onTouchStart={(e) => {
+                      const target = e.currentTarget
+                      const startX = e.touches[0].clientX
+                      const scrollLeft = target.scrollLeft
+
+                      const onTouchMove = (moveEvent: TouchEvent) => {
+                        const x = moveEvent.touches[0].clientX
+                        const walk = (startX - x) * 2
+                        target.scrollLeft = scrollLeft + walk
+                      }
+
+                      const onTouchEnd = () => {
+                        document.removeEventListener('touchmove', onTouchMove)
+                        document.removeEventListener('touchend', onTouchEnd)
+                      }
+
+                      document.addEventListener('touchmove', onTouchMove, { passive: false })
+                      document.addEventListener('touchend', onTouchEnd)
+                    }}
+                  >
+                    <table className="w-full min-w-[800px]">
+                      <thead>
+                        <tr className="border-b-2 border-neutral-300 bg-neutral-50">
+                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Date</th>
+                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check In</th>
+                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
+                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Work Hours</th>
+                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
+                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
+                          <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {attendanceRecords.map((record, index) => {
+                          const recordDate = new Date(record.date)
+                          const isToday = recordDate.toDateString() === new Date().toDateString()
+
+                          return (
+                            <tr
+                              key={record.id}
+                              className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
+                                } ${isToday ? 'bg-primary/5' : ''}`}
+                            >
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                <div>
+                                  <div className="font-medium text-neutral-900 text-sm">
+                                    {recordDate.toLocaleDateString('en-US', {
+                                      weekday: 'short',
+                                      month: 'short',
+                                      day: 'numeric',
+                                      year: 'numeric'
+                                    })}
+                                  </div>
+                                  {isToday && (
+                                    <span className="text-xs text-primary font-medium">Today</span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                <span className="font-semibold text-neutral-900 text-sm">
+                                  {new Date(record.check_in_time).toLocaleTimeString('en-US', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    hour12: true
+                                  })}
+                                </span>
+                              </td>
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                {record.check_out_time ? (
+                                  <span className="font-semibold text-neutral-900 text-sm">
+                                    {new Date(record.check_out_time).toLocaleTimeString('en-US', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                      hour12: true
+                                    })}
+                                  </span>
+                                ) : canManageAttendance ? (
+                                  <span className="text-neutral-400 italic text-sm">Not checked out</span>
+                                ) : (
+                                  <span className="text-neutral-400 italic text-sm">Not checked out</span>
+                                )}
+                              </td>
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                {record.total_work_hours ? (
+                                  <span className="font-bold text-primary text-sm">
+                                    {record.total_work_hours.toFixed(1)}h
+                                  </span>
+                                ) : (
+                                  <span className="text-neutral-400 text-sm">-</span>
+                                )}
+                              </td>
+                              <td className="py-4 px-5 capitalize whitespace-nowrap">
+                                <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${record.status === 'present' ? 'bg-success/10 text-success' :
+                                  record.status === 'absent' ? 'bg-error/10 text-error' :
+                                    record.status === 'on_leave' ? 'bg-warning/10 text-warning' :
+                                      'bg-info/10 text-info'
+                                  }`}>
+                                  {record.status.replace('_', ' ')}
+                                </span>
+                              </td>
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                <span className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
+                                  record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
+                                    record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
+                                      'text-neutral-600'
+                                  }`}>
+                                  {record.remarks || '-'}
+                                </span>
+                              </td>
+                              <td className="py-4 px-5 whitespace-nowrap">
+                                <div className="flex items-center">
+                                  <i className={`fas ${record.attendance_source === 'biometric' ? 'fa-fingerprint' :
+                                    record.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
+                                      'fa-edit'
+                                    } text-neutral-500 mr-2 text-sm`}></i>
+                                  <span className="text-xs text-neutral-600 capitalize">
+                                    {record.attendance_source.replace('_', ' ')}
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 )
-              ) : employees.length > 0 && (
-                <p className="text-sm text-neutral-600">
-                  Showing {filteredEmployees.length} of {employees.length} employee{employees.length !== 1 ? 's' : ''}
-                </p>
-              )}
-            </div>
-            {/* Show different views based on role */}
-            {isEmployee ? (
-              // For employees/managers: Show their own attendance history
-              attendanceRecords.length === 0 ? (
+              ) : filteredEmployees.length === 0 ? (
                 <div className="text-center py-12">
                   <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i className="fas fa-calendar-check text-neutral-400 text-2xl"></i>
+                    <i className="fas fa-users text-neutral-400 text-2xl"></i>
                   </div>
-                  <p className="text-neutral-600 text-lg mb-2">No attendance records found</p>
-                  <p className="text-sm text-neutral-500">
-                    Your attendance records will appear here once marked by you or your organization
-                  </p>
+                  <p className="text-neutral-600 text-lg mb-2">No employees found</p>
+                  {employees.length > 0 && (
+                    <p className="text-sm text-neutral-500">
+                      Try adjusting your filters or search terms
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div
@@ -1566,9 +1590,10 @@ export default function Attendance() {
                     document.addEventListener('touchend', onTouchEnd)
                   }}
                 >
-                  <table className="w-full min-w-[800px]">
+                  <table className="w-full min-w-[900px]">
                     <thead>
                       <tr className="border-b-2 border-neutral-300 bg-neutral-50">
+                        <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Employee</th>
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Date</th>
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check In</th>
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
@@ -1576,95 +1601,137 @@ export default function Attendance() {
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
                         <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
+
                       </tr>
                     </thead>
                     <tbody>
-                      {attendanceRecords.map((record, index) => {
-                        const recordDate = new Date(record.date)
-                        const isToday = recordDate.toDateString() === new Date().toDateString()
+                      {filteredEmployees.map((employee, index) => {
+                        const todayRecord = employeeTodayAttendance.get(employee.id)
+                        const today = new Date()
+                        today.setHours(0, 0, 0, 0)
+
+                        const rowBgColor = todayRecord ? 'bg-success/5' : (index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50')
 
                         return (
                           <tr
-                            key={record.id}
-                            className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
-                              } ${isToday ? 'bg-primary/5' : ''}`}
+                            key={employee.id}
+                            onClick={() => navigate(`/hrms/attendance/employee/${employee.id}`)}
+                            className={`border-b border-neutral-200 hover:bg-primary/5 transition-colors cursor-pointer ${rowBgColor}`}
                           >
+                            <td className="py-4 px-5">
+                              <div className="flex items-center min-w-[180px]">
+                                {employee?.profile_image ? (
+                                  <img
+                                    src={employee.profile_image}
+                                    alt={employee.name}
+                                    className="w-10 h-10 rounded-full mr-3 object-cover flex-shrink-0"
+                                    onError={(e) => {
+                                      const target = e.target as HTMLImageElement
+                                      target.style.display = 'none'
+                                    }}
+                                  />
+                                ) : (
+                                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3 flex-shrink-0">
+                                    <i className="fas fa-user text-primary text-sm"></i>
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <span className="font-semibold text-neutral-900 block truncate">{employee?.name || 'Unknown'}</span>
+                                  {employee?.employee_id && (
+                                    <span className="text-xs text-primary truncate block font-medium">ID: {employee.employee_id}</span>
+                                  )}
+                                  {employee?.email && (
+                                    <span className="text-xs text-neutral-500 truncate block">{employee.email}</span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
                             <td className="py-4 px-5 whitespace-nowrap">
                               <div>
                                 <div className="font-medium text-neutral-900 text-sm">
-                                  {recordDate.toLocaleDateString('en-US', {
+                                  {today.toLocaleDateString('en-US', {
                                     weekday: 'short',
                                     month: 'short',
                                     day: 'numeric',
                                     year: 'numeric'
                                   })}
                                 </div>
-                                {isToday && (
-                                  <span className="text-xs text-primary font-medium">Today</span>
-                                )}
+                                <span className="text-xs text-primary font-medium">Today</span>
                               </div>
                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
-                              <span className="font-semibold text-neutral-900 text-sm">
-                                {new Date(record.check_in_time).toLocaleTimeString('en-US', {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                  hour12: true
-                                })}
-                              </span>
-                            </td>
-                            <td className="py-4 px-5 whitespace-nowrap">
-                              {record.check_out_time ? (
+                              {todayRecord?.check_in_time ? (
                                 <span className="font-semibold text-neutral-900 text-sm">
-                                  {new Date(record.check_out_time).toLocaleTimeString('en-US', {
+                                  {new Date(todayRecord.check_in_time).toLocaleTimeString('en-US', {
                                     hour: '2-digit',
                                     minute: '2-digit',
                                     hour12: true
                                   })}
                                 </span>
-                              ) : canManageAttendance ? (
-                                <span className="text-neutral-400 italic text-sm">Not checked out</span>
+                              ) : (
+                                <span className="text-neutral-400 italic text-sm">Not checked in</span>
+                              )}
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              {todayRecord?.check_out_time ? (
+                                <span className="font-semibold text-neutral-900 text-sm">
+                                  {new Date(todayRecord.check_out_time).toLocaleTimeString('en-US', {
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                    hour12: true
+                                  })}
+                                </span>
                               ) : (
                                 <span className="text-neutral-400 italic text-sm">Not checked out</span>
                               )}
                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
-                              {record.total_work_hours ? (
+                              {todayRecord?.total_work_hours ? (
                                 <span className="font-bold text-primary text-sm">
-                                  {record.total_work_hours.toFixed(1)}h
+                                  {todayRecord.total_work_hours.toFixed(1)}h
                                 </span>
                               ) : (
                                 <span className="text-neutral-400 text-sm">-</span>
                               )}
                             </td>
                             <td className="py-4 px-5 capitalize whitespace-nowrap">
-                              <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${record.status === 'present' ? 'bg-success/10 text-success' :
-                                record.status === 'absent' ? 'bg-error/10 text-error' :
-                                  record.status === 'on_leave' ? 'bg-warning/10 text-warning' :
-                                    'bg-info/10 text-info'
-                                }`}>
-                                {record.status.replace('_', ' ')}
-                              </span>
+                              {todayRecord ? (
+                                <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${todayRecord.status === 'present' ? 'bg-success/10 text-success' :
+                                  todayRecord.status === 'absent' ? 'bg-error/10 text-error' :
+                                    todayRecord.status === 'on_leave' ? 'bg-warning/10 text-warning' :
+                                      'bg-info/10 text-info'
+                                  }`}>
+                                  {todayRecord.status.replace('_', ' ')}
+                                </span>
+                              ) : (
+                                <span className="px-3 py-1.5 rounded-md text-xs font-semibold bg-neutral-100 text-neutral-500 inline-block">
+                                  No attendance
+                                </span>
+                              )}
                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
-                              <span className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                  record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
+                              <span className={`text-xs font-medium px-2 py-1 rounded-lg ${todayRecord?.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
+                                todayRecord?.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
+                                  todayRecord?.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
                                     'text-neutral-600'
                                 }`}>
-                                {record.remarks || '-'}
+                                {todayRecord?.remarks || '-'}
                               </span>
                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
-                              <div className="flex items-center">
-                                <i className={`fas ${record.attendance_source === 'biometric' ? 'fa-fingerprint' :
-                                  record.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
-                                    'fa-edit'
-                                  } text-neutral-500 mr-2 text-sm`}></i>
-                                <span className="text-xs text-neutral-600 capitalize">
-                                  {record.attendance_source.replace('_', ' ')}
-                                </span>
-                              </div>
+                              {todayRecord ? (
+                                <div className="flex items-center">
+                                  <i className={`fas ${todayRecord.attendance_source === 'biometric' ? 'fa-fingerprint' :
+                                    todayRecord.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
+                                      'fa-edit'
+                                    } text-neutral-500 mr-2 text-sm`}></i>
+                                  <span className="text-xs text-neutral-600 capitalize">
+                                    {todayRecord.attendance_source.replace('_', ' ')}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-sm text-neutral-400">-</span>
+                              )}
                             </td>
                           </tr>
                         )
@@ -1672,287 +1739,99 @@ export default function Attendance() {
                     </tbody>
                   </table>
                 </div>
-              )
-            ) : filteredEmployees.length === 0 ? (
-              <div className="text-center py-12">
-                <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <i className="fas fa-users text-neutral-400 text-2xl"></i>
-                </div>
-                <p className="text-neutral-600 text-lg mb-2">No employees found</p>
-                {employees.length > 0 && (
-                  <p className="text-sm text-neutral-500">
-                    Try adjusting your filters or search terms
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div
-                className="overflow-x-auto -mx-6 px-6"
-                style={{
-                  WebkitOverflowScrolling: 'touch',
-                  scrollbarWidth: 'thin'
-                }}
-                onTouchStart={(e) => {
-                  const target = e.currentTarget
-                  const startX = e.touches[0].clientX
-                  const scrollLeft = target.scrollLeft
-
-                  const onTouchMove = (moveEvent: TouchEvent) => {
-                    const x = moveEvent.touches[0].clientX
-                    const walk = (startX - x) * 2
-                    target.scrollLeft = scrollLeft + walk
-                  }
-
-                  const onTouchEnd = () => {
-                    document.removeEventListener('touchmove', onTouchMove)
-                    document.removeEventListener('touchend', onTouchEnd)
-                  }
-
-                  document.addEventListener('touchmove', onTouchMove, { passive: false })
-                  document.addEventListener('touchend', onTouchEnd)
-                }}
-              >
-                <table className="w-full min-w-[900px]">
-                  <thead>
-                    <tr className="border-b-2 border-neutral-300 bg-neutral-50">
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Employee</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Date</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check In</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Check Out</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Work Hours</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Status</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Remarks</th>
-                      <th className="text-left py-4 px-5 font-semibold text-neutral-900 whitespace-nowrap">Source</th>
-
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredEmployees.map((employee, index) => {
-                      const todayRecord = employeeTodayAttendance.get(employee.id)
-                      const today = new Date()
-                      today.setHours(0, 0, 0, 0)
-
-                      const rowBgColor = todayRecord ? 'bg-success/5' : (index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50')
-
-                      return (
-                        <tr
-                          key={employee.id}
-                          onClick={() => navigate(`/hrms/attendance/employee/${employee.id}`)}
-                          className={`border-b border-neutral-200 hover:bg-primary/5 transition-colors cursor-pointer ${rowBgColor}`}
-                        >
-                          <td className="py-4 px-5">
-                            <div className="flex items-center min-w-[180px]">
-                              {employee?.profile_image ? (
-                                <img
-                                  src={employee.profile_image}
-                                  alt={employee.name}
-                                  className="w-10 h-10 rounded-full mr-3 object-cover flex-shrink-0"
-                                  onError={(e) => {
-                                    const target = e.target as HTMLImageElement
-                                    target.style.display = 'none'
-                                  }}
-                                />
-                              ) : (
-                                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3 flex-shrink-0">
-                                  <i className="fas fa-user text-primary text-sm"></i>
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                <span className="font-semibold text-neutral-900 block truncate">{employee?.name || 'Unknown'}</span>
-                                {employee?.employee_id && (
-                                  <span className="text-xs text-primary truncate block font-medium">ID: {employee.employee_id}</span>
-                                )}
-                                {employee?.email && (
-                                  <span className="text-xs text-neutral-500 truncate block">{employee.email}</span>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            <div>
-                              <div className="font-medium text-neutral-900 text-sm">
-                                {today.toLocaleDateString('en-US', {
-                                  weekday: 'short',
-                                  month: 'short',
-                                  day: 'numeric',
-                                  year: 'numeric'
-                                })}
-                              </div>
-                              <span className="text-xs text-primary font-medium">Today</span>
-                            </div>
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            {todayRecord?.check_in_time ? (
-                              <span className="font-semibold text-neutral-900 text-sm">
-                                {new Date(todayRecord.check_in_time).toLocaleTimeString('en-US', {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                  hour12: true
-                                })}
-                              </span>
-                            ) : (
-                              <span className="text-neutral-400 italic text-sm">Not checked in</span>
-                            )}
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            {todayRecord?.check_out_time ? (
-                              <span className="font-semibold text-neutral-900 text-sm">
-                                {new Date(todayRecord.check_out_time).toLocaleTimeString('en-US', {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                  hour12: true
-                                })}
-                              </span>
-                            ) : (
-                              <span className="text-neutral-400 italic text-sm">Not checked out</span>
-                            )}
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            {todayRecord?.total_work_hours ? (
-                              <span className="font-bold text-primary text-sm">
-                                {todayRecord.total_work_hours.toFixed(1)}h
-                              </span>
-                            ) : (
-                              <span className="text-neutral-400 text-sm">-</span>
-                            )}
-                          </td>
-                          <td className="py-4 px-5 capitalize whitespace-nowrap">
-                            {todayRecord ? (
-                              <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${todayRecord.status === 'present' ? 'bg-success/10 text-success' :
-                                todayRecord.status === 'absent' ? 'bg-error/10 text-error' :
-                                  todayRecord.status === 'on_leave' ? 'bg-warning/10 text-warning' :
-                                    'bg-info/10 text-info'
-                                }`}>
-                                {todayRecord.status.replace('_', ' ')}
-                              </span>
-                            ) : (
-                              <span className="px-3 py-1.5 rounded-md text-xs font-semibold bg-neutral-100 text-neutral-500 inline-block">
-                                No attendance
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            <span className={`text-xs font-medium px-2 py-1 rounded-lg ${todayRecord?.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                              todayRecord?.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                todayRecord?.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                  'text-neutral-600'
-                              }`}>
-                              {todayRecord?.remarks || '-'}
-                            </span>
-                          </td>
-                          <td className="py-4 px-5 whitespace-nowrap">
-                            {todayRecord ? (
-                              <div className="flex items-center">
-                                <i className={`fas ${todayRecord.attendance_source === 'biometric' ? 'fa-fingerprint' :
-                                  todayRecord.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
-                                    'fa-edit'
-                                  } text-neutral-500 mr-2 text-sm`}></i>
-                                <span className="text-xs text-neutral-600 capitalize">
-                                  {todayRecord.attendance_source.replace('_', ' ')}
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-sm text-neutral-400">-</span>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Manual Attendance Form Modal */}
-      {
-        showManualForm && (
-          // ... (existing modal content)
-          // NO CHANGES TO EXISTING MODAL
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            {/* ... existing content ... */}
-            {/* I cannot reproduce the whole content easily, so I should target the END of the showManualForm block */}
-          </div>
-        )
-      }
-
-      {/* Sync Logs Modal */}
-      {showSyncModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-bold text-neutral-900">Sync Biometric Logs</h2>
-              <button
-                onClick={() => setShowSyncModal(false)}
-                className="text-neutral-500 hover:text-neutral-700"
-                disabled={isSyncing}
-              >
-                <i className="fas fa-times text-xl"></i>
-              </button>
+        {/* Manual Attendance Form Modal */}
+        {
+          showManualForm && (
+            // ... (existing modal content)
+            // NO CHANGES TO EXISTING MODAL
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+              {/* ... existing content ... */}
+              {/* I cannot reproduce the whole content easily, so I should target the END of the showManualForm block */}
             </div>
+          )
+        }
 
-            <p className="text-sm text-neutral-600 mb-4">
-              Fetch attendance logs from all active biometric devices for the selected date range.
-            </p>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">
-                  From Date
-                </label>
-                <input
-                  type="date"
-                  value={syncRange.from}
-                  onChange={(e) => setSyncRange({ ...syncRange, from: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  max={new Date().toISOString().split('T')[0]}
-                  disabled={isSyncing}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">
-                  To Date
-                </label>
-                <input
-                  type="date"
-                  value={syncRange.to}
-                  onChange={(e) => setSyncRange({ ...syncRange, to: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  max={new Date().toISOString().split('T')[0]}
-                  min={syncRange.from}
-                  disabled={isSyncing}
-                />
-              </div>
-
-              <div className="flex justify-end pt-4">
+        {/* Sync Logs Modal */}
+        {showSyncModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-bold text-neutral-900">Sync Biometric Logs</h2>
                 <button
-                  onClick={handleSyncLogs}
+                  onClick={() => setShowSyncModal(false)}
+                  className="text-neutral-500 hover:text-neutral-700"
                   disabled={isSyncing}
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isSyncing ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Syncing...
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-sync-alt mr-2"></i>
-                      Sync Logs
-                    </>
-                  )}
+                  <i className="fas fa-times text-xl"></i>
                 </button>
               </div>
+
+              <p className="text-sm text-neutral-600 mb-4">
+                Fetch attendance logs from all active biometric devices for the selected date range.
+              </p>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">
+                    From Date
+                  </label>
+                  <input
+                    type="date"
+                    value={syncRange.from}
+                    onChange={(e) => setSyncRange({ ...syncRange, from: e.target.value })}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    max={new Date().toISOString().split('T')[0]}
+                    disabled={isSyncing}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">
+                    To Date
+                  </label>
+                  <input
+                    type="date"
+                    value={syncRange.to}
+                    onChange={(e) => setSyncRange({ ...syncRange, to: e.target.value })}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    max={new Date().toISOString().split('T')[0]}
+                    min={syncRange.from}
+                    disabled={isSyncing}
+                  />
+                </div>
+
+                <div className="flex justify-end pt-4">
+                  <button
+                    onClick={handleSyncLogs}
+                    disabled={isSyncing}
+                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isSyncing ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin mr-2"></i>
+                        Syncing...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-sync-alt mr-2"></i>
+                        Sync Logs
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </div >
-  )
-}
+        )}
+      </div>
+    </div>
+  );
+};
 
 function StatCard({
   title,

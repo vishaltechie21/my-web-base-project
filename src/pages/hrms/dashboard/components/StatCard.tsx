@@ -4,6 +4,7 @@ interface StatCardProps {
   icon: string
   variant?: 'primary' | 'success' | 'warning' | 'error' | 'info'
   onClick?: () => void
+  infoTooltip?: string
 }
 
 const VARIANT_MAP: Record<Required<StatCardProps>['variant'], string> = {
@@ -14,7 +15,7 @@ const VARIANT_MAP: Record<Required<StatCardProps>['variant'], string> = {
   info: 'bg-info'
 }
 
-export function StatCard({ title, value, icon, variant = 'primary', onClick }: StatCardProps) {
+export function StatCard({ title, value, icon, variant = 'primary', onClick, infoTooltip }: StatCardProps) {
   const colorClass = VARIANT_MAP[variant] || VARIANT_MAP.primary
 
   const handleClick = (e: React.MouseEvent) => {
@@ -49,7 +50,12 @@ export function StatCard({ title, value, icon, variant = 'primary', onClick }: S
         </div>
         <div className="text-3xl font-bold text-neutral-800">{value}</div>
       </div>
-      <h3 className="text-lg font-semibold text-neutral-900">{title}</h3>
+      <h3 className="text-lg font-semibold text-neutral-900 flex items-center">
+        {title}
+        {infoTooltip && (
+          <i className="fas fa-info-circle text-neutral-400 hover:text-neutral-600 text-sm ml-2" title={infoTooltip}></i>
+        )}
+      </h3>
     </div>
   )
 }
