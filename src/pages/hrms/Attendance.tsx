@@ -81,8 +81,8 @@ export default function Attendance() {
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all')
 
   // Shift filter state
-  const [_availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
-  const [selectedShiftIds, _setSelectedShiftIds] = useState<string[]>([])
+  const [availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
+  const [selectedShiftIds, setSelectedShiftIds] = useState<string[]>([])
   const [showShiftDropdown, setShowShiftDropdown] = useState(false)
   const shiftDropdownRef = useRef<HTMLDivElement>(null)
 
@@ -1121,6 +1121,109 @@ export default function Attendance() {
                       <i className="fas fa-sync-alt mr-2 text-primary"></i>
                       Sync Logs
                     </button>
+                  )}
+
+                  {/* Shift Filter Dropdown */}
+                  {!isEmployee && availableShifts.length > 0 && (
+                    <div className="relative" ref={shiftDropdownRef}>
+                      <button
+                        onClick={() => setShowShiftDropdown(prev => !prev)}
+                        className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 border-2 ${
+                          selectedShiftIds.length > 0
+                            ? 'bg-primary/10 text-primary border-primary'
+                            : 'bg-white text-primary border-primary hover:border-primary hover:text-primary'
+                        }`}
+                      >
+                        <i className="fas fa-business-time mr-2"></i>
+                        Shifts
+                        {selectedShiftIds.length > 0 && (
+                          <span className="ml-2 bg-primary text-white text-xs px-2 py-0.5 rounded-full font-bold">
+                            {selectedShiftIds.length}
+                          </span>
+                        )}
+                        <i className={`fas fa-chevron-down ml-2 text-xs transition-transform duration-200 ${showShiftDropdown ? 'rotate-180' : ''}`}></i>
+                      </button>
+
+                      {showShiftDropdown && (
+                        <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-neutral-200 rounded-xl shadow-xl z-50 overflow-hidden">
+                          {/* Dropdown Header */}
+                          <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-100 bg-neutral-50">
+                            <span className="text-sm font-semibold text-neutral-700">Filter by Shift</span>
+                            {selectedShiftIds.length > 0 && (
+                              <button
+                                onClick={() => setSelectedShiftIds([])}
+                                className="text-xs text-error hover:text-error/80 font-medium transition-colors"
+                              >
+                                Clear all
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Shift Options */}
+                          <div className="max-h-60 overflow-y-auto py-1">
+                            {/* Unassigned option */}
+                            <label
+                              className="flex items-center gap-3 px-4 py-2.5 hover:bg-primary/5 cursor-pointer transition-colors"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedShiftIds.includes('__unassigned__')}
+                                onChange={() => {
+                                  setSelectedShiftIds(prev =>
+                                    prev.includes('__unassigned__')
+                                      ? prev.filter(id => id !== '__unassigned__')
+                                      : [...prev, '__unassigned__']
+                                  )
+                                }}
+                                className="w-4 h-4 rounded border-neutral-300 text-primary focus:ring-primary/50 cursor-pointer"
+                              />
+                              <div className="flex items-center gap-2">
+                                <span className="w-2 h-2 bg-neutral-400 rounded-full"></span>
+                                <span className="text-sm text-neutral-600 italic">Unassigned</span>
+                              </div>
+                            </label>
+
+                            {availableShifts.map(shift => (
+                              <label
+                                key={shift.id}
+                                className="flex items-center gap-3 px-4 py-2.5 hover:bg-primary/5 cursor-pointer transition-colors"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedShiftIds.includes(shift.id)}
+                                  onChange={() => {
+                                    setSelectedShiftIds(prev =>
+                                      prev.includes(shift.id)
+                                        ? prev.filter(id => id !== shift.id)
+                                        : [...prev, shift.id]
+                                    )
+                                  }}
+                                  className="w-4 h-4 rounded border-neutral-300 text-primary focus:ring-primary/50 cursor-pointer"
+                                />
+                                <div className="flex flex-col">
+                                  <span className="text-sm font-medium text-neutral-800">{shift.shift_name}</span>
+                                  <span className="text-xs text-neutral-500">
+                                    {(() => {
+                                      const [h, m] = shift.start_time.split(':')
+                                      const hr = parseInt(h ?? '0', 10)
+                                      const ampm = hr >= 12 ? 'PM' : 'AM'
+                                      const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
+                                      return `${dh}:${m ?? '00'} ${ampm}`
+                                    })()} – {(() => {
+                                      const [h, m] = shift.end_time.split(':')
+                                      const hr = parseInt(h ?? '0', 10)
+                                      const ampm = hr >= 12 ? 'PM' : 'AM'
+                                      const dh = hr === 0 ? 12 : hr > 12 ? hr - 12 : hr
+                                      return `${dh}:${m ?? '00'} ${ampm}`
+                                    })()}
+                                  </span>
+                                </div>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {/* Filter Toggle Button */}
