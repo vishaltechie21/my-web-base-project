@@ -327,7 +327,7 @@ export function initializeGoogleAdsSyncJob() {
 
   // Run every hour at the start of the hour
   cron.schedule('0 * * * *', async () => {
-    console.log('🔄 Running Google Ads hourly sync...');
+    // console.log('🔄 Running Google Ads hourly sync...');
     
     try {
       // Get all active Google Ads accounts
@@ -337,20 +337,20 @@ export function initializeGoogleAdsSyncJob() {
         .eq('platform', 'google_ads')
         .eq('is_active', true);
 
-      if (error) {
+        if (error) {
         console.error('❌ Failed to fetch Google Ads accounts:', error);
         return;
       }
 
       if (!accounts || accounts.length === 0) {
-        console.log('ℹ️ No active Google Ads accounts to sync');
+        // console.log('ℹ️ No active Google Ads accounts to sync');
         return;
       }
 
-      console.log(`📊 Found ${accounts.length} active Google Ads account(s) to sync`);
+      // console.log(`📊 Found ${accounts.length} active Google Ads account(s) to sync`);
 
       for (const account of accounts) {
-        console.log(`\n🔄 Starting sync for account: ${account.account_name} (${account.account_id})`);
+        // console.log(`\n🔄 Starting sync for account: ${account.account_name} (${account.account_id})`);
 
         try {
           // Create sync history record
@@ -381,7 +381,7 @@ export function initializeGoogleAdsSyncJob() {
 
           // Sync leads
           const leadsSyncedCount = await syncLeadsForAccount(account, accessToken);
-          console.log(`✅ Job: Finished syncing ${leadsSyncedCount} leads for account ${account.account_id}`);
+          // console.log(`✅ Job: Finished syncing ${leadsSyncedCount} leads for account ${account.account_id}`);
 
           // Update last_sync_at
           await supabase
@@ -400,7 +400,7 @@ export function initializeGoogleAdsSyncJob() {
               .eq('id', syncRecord.id);
           }
 
-          console.log(`✅ Successfully synced account ${account.account_id}`);
+          // console.log(`✅ Successfully synced account ${account.account_id}`);
         } catch (error) {
           console.error(`❌ Failed to sync account ${account.account_id}:`, error);
 
@@ -417,7 +417,7 @@ export function initializeGoogleAdsSyncJob() {
         }
       }
 
-      console.log('\n✅ Hourly sync job completed');
+      // console.log('\n✅ Hourly sync job completed');
     } catch (error) {
       console.error('❌ Error in hourly sync job:', error);
     }

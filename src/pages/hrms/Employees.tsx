@@ -214,10 +214,12 @@ export default function Employees() {
           const name = (emp.name || '').toLowerCase()
           const email = (emp.email || '').toLowerCase()
           const role = (emp.role || '').toLowerCase()
+          const empId = (emp.employee_id || '').toLowerCase()
 
           return name.includes(searchLower) ||
             email.includes(searchLower) ||
-            role.includes(searchLower)
+            role.includes(searchLower) ||
+            empId.includes(searchLower)
         })
       }
     }
