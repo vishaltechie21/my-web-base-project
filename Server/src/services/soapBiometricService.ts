@@ -565,7 +565,7 @@ export class SoapBiometricService {
                         userData = fallbackMatch as { id: string; employee_id: string; shift_id: string | null };
                     }
                 }
-            }
+            
 
             if (!userData) {
                 // STRICT POLICY: Silently skip unknown employees.

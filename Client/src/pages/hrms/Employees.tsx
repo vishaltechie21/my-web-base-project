@@ -460,16 +460,6 @@ export default function Employees() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  {(profile?.role === 'organization' || profile?.role === 'administrator') && (
-                    <button
-                      onClick={() => navigate('/hrms/employees/new')}
-                      className="bg-primary text-white px-6 py-2.5 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg mr-2"
-                    >
-                      <i className="fas fa-plus"></i>
-                      <span>Add Employee</span>
-                    </button>
-                  )}
-
                   {/* Search Bar */}
                   <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
