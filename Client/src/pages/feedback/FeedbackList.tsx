@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import type { Feedback, FeedbackPriority, FeedbackStatus } from '../../types/feedback';
+import Swal from 'sweetalert2';
 
 export default function FeedbackList() {
   const navigate = useNavigate();
@@ -80,6 +81,45 @@ export default function FeedbackList() {
       case 'appreciation': return <i className="fas fa-heart text-pink-500 mr-2"></i>;
       case 'issue': return <i className="fas fa-bug text-orange-500 mr-2"></i>;
       default: return <i className="fas fa-comment text-gray-500 mr-2"></i>;
+    }
+  };
+
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (!user) return;
+
+    try {
+      const result = await Swal.fire({
+        title: 'Are you sure?',
+        text: "You won't be able to revert this!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Yes, delete it!'
+      });
+
+      if (result.isConfirmed) {
+        setDeletingId(id);
+        const service = new FeedbackService(user, organizationId);
+        await service.deleteFeedback(id);
+        
+        await Swal.fire(
+          'Deleted!',
+          'Feedback has been deleted.',
+          'success'
+        );
+        
+        loadFeedbacks();
+      }
+    } catch (err) {
+      Swal.fire(
+        'Error!',
+        err instanceof Error ? err.message : 'Failed to delete feedback',
+        'error'
+      );
+    } finally {
+      setDeletingId(null);
     }
   };
 

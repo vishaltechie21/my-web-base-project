@@ -356,4 +356,24 @@ export class OnboardingManagementService {
       throw error
     }
   }
+
+  /**
+   * Delete onboarding record
+   */
+  async deleteOnboarding(onboardingId: string): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/${onboardingId}`, {
+        method: 'DELETE',
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to delete onboarding')
+      }
+    } catch (error) {
+      console.error('Error in deleteOnboarding:', error)
+      throw error
+    }
+  }
 }
