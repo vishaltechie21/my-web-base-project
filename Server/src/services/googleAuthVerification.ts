@@ -97,11 +97,12 @@ export async function verifyGoogleIdToken(idToken: string): Promise<GoogleTokenI
 
     console.log('✅ [Backend] Token verified successfully:', normalizedToken.email);
     return normalizedToken as GoogleTokenInfo;
-  } catch (error: any) {
-    console.error('❌ [Backend] Token verification failed:', error.message);
-    if (error.response) {
-      console.error('❌ [Backend] Google API Error Response:', error.response.data);
-      console.error('❌ [Backend] Google API Error Status:', error.response.status);
+  } catch (error) {
+    const err = error as { message: string; response?: { data: unknown; status: number } };
+    console.error('❌ [Backend] Token verification failed:', err.message);
+    if (err.response) {
+      console.error('❌ [Backend] Google API Error Response:', err.response.data);
+      console.error('❌ [Backend] Google API Error Status:', err.response.status);
     }
     throw new Error('Invalid Google ID Token');
   }

@@ -513,8 +513,7 @@ export class HrmsDashboardExtrasService {
     }
 
     const totalEmployees = employeeIds.length;
-    const employeesExpected = totalEmployees - onLeaveToday;
-    const attendancePercentage = employeesExpected > 0 ? (presentToday / employeesExpected) * 100 : 0;
+    const attendancePercentage = totalEmployees > 0 ? (presentToday / totalEmployees) * 100 : 0;
 
     const last7Days: Date[] = [];
     for (let i = 6; i >= 0; i--) {

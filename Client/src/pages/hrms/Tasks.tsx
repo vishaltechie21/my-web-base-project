@@ -283,9 +283,11 @@ export default function Tasks() {
     return filtered
   }, [tasks, zohoFilters, debouncedSearchTerm, activeTab])
 
-  const handleApplyFilters = (filters: ZohoFilterData) => {
+  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
-    setShowFilters(false)
+    if (!isAutoApply) {
+      setShowFilters(false)
+    }
   }
 
   const handleClearFilters = () => {
@@ -654,16 +656,23 @@ export default function Tasks() {
         const docService = new DocumentService(profile)
 
         // Show loading toast or indicator if needed, but for now just wait
-        const url = await docService.getDocumentDataUrl(docId)
+        const blob = await docService.downloadDocument(docId)
+        
+        // Create a temporary link to trigger download
+        const url = window.URL.createObjectURL(blob)
+        let fileName = attachment.file_name
+        const extMatch = attachment.file_url.match(/\.([a-zA-Z0-9]+)$/)
+        if (extMatch && !fileName.toLowerCase().endsWith(`.${extMatch[1].toLowerCase()}`)) {
+          fileName += `.${extMatch[1]}`
+        }
 
-        // Create a temporary link to trigger download/view
         const link = document.createElement('a')
         link.href = url
-        link.download = attachment.file_name
-        link.target = '_blank'
+        link.download = fileName
         document.body.appendChild(link)
         link.click()
         document.body.removeChild(link)
+        window.URL.revokeObjectURL(url)
       } else {
         window.open(attachment.file_url, '_blank')
       }
@@ -735,27 +744,35 @@ export default function Tasks() {
                   />
                 </div>
 
-                
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (activeFilterCount > 0) {
-                      setShowFilters(true)
-                    } else {
-                      setShowFilters(!showFilters)
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                {/* Filter Toggle Button */}
+                <div className="flex items-center gap-2">
                   {activeFilterCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeFilterCount}
-                    </span>
+                    <button
+                      onClick={handleClearFilters}
+                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-error/10 text-error hover:bg-error/20"
+                      title="Clear all active filters"
+                    >
+                      <i className="fas fa-times mr-1.5"></i>
+                      Clear
+                    </button>
                   )}
-                </button>
+                  <button
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setShowFilters(!showFilters)
+                    }}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                  >
+                    <i className="fas fa-filter mr-2 text-primary"></i>
+                    {showFilters ? 'Hide Filters' : 'Show Filters'}
+                    {activeFilterCount > 0 && (
+                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
 
                 
                 {canCreateTask && (

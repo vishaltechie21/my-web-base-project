@@ -24,6 +24,7 @@ export default function OffboardingDashboard() {
   const [error, setError] = useState<string | null>(null)
   const [offboardings, setOffboardings] = useState<OffboardingListItem[]>([])
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
+  const [searchTerm, setSearchTerm] = useState('')
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
@@ -72,9 +73,11 @@ export default function OffboardingDashboard() {
     )
   }, [offboardings])
 
-  const handleApplyFilters = (filters: ZohoFilterData) => {
+  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
-    setShowFilters(false)
+    if (!isAutoApply) {
+      setShowFilters(false)
+    }
   }
 
   const handleClearFilters = () => {
@@ -127,8 +130,17 @@ export default function OffboardingDashboard() {
       })
     }
 
+    // Apply search filter
+    if (searchTerm) {
+      const searchLower = searchTerm.toLowerCase().trim()
+      filtered = filtered.filter(o => 
+        o.user?.name?.toLowerCase().includes(searchLower) || 
+        o.user?.email?.toLowerCase().includes(searchLower)
+      )
+    }
+
     return filtered
-  }, [offboardings, zohoFilters])
+  }, [offboardings, zohoFilters, searchTerm])
 
   if (profile && !allowedRoles.includes(profile.role)) {
     return (
@@ -185,37 +197,69 @@ export default function OffboardingDashboard() {
         <div className="mx-auto w-full max-w-7xl p-6">
           
           <div className="mb-8 flex items-center justify-between flex-wrap gap-4">
-            <div>
-              <div className="flex items-center mb-2">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-user-minus text-white text-xl"></i>
-                </div>
-                <h1 className="text-4xl font-bold text-neutral-800">Offboarding Management</h1>
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-user-minus text-white text-xl"></i>
+              </div>
+              <div className="flex-1">
+                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Offboarding Management</h1>
+                <p className="text-neutral-600 text-lg">Track exit workflows and checklist progress</p>
               </div>
               <p className="text-neutral-600 text-lg">Track exit workflows and checklist progress</p>
             </div>
-            <div className="flex items-center gap-3">
-              
-              <button
-                data-filter-toggle="true"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (activeFilterCount > 0) {
-                    setShowFilters(true)
-                  } else {
-                    setShowFilters(!showFilters)
-                  }
-                }}
-                className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-              >
-                <i className="fas fa-filter mr-2 text-primary"></i>
-                {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                {activeFilterCount > 0 && (
-                  <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                    {activeFilterCount}
-                  </span>
+
+            <div className="flex items-center gap-4">
+              <div className="relative w-64 lg:w-80">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <i className="fas fa-search text-neutral-400"></i>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search employee..."
+                  className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+                {searchTerm && (
+                  <button
+                    onClick={() => setSearchTerm('')}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                  >
+                    <i className="fas fa-times-circle"></i>
+                  </button>
                 )}
-              </button>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              {/* Filter Toggle Button */}
+              <div className="flex items-center gap-2">
+                {activeFilterCount > 0 && (
+                  <button
+                    onClick={handleClearFilters}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-error/10 text-error hover:bg-error/20"
+                    title="Clear all active filters"
+                  >
+                    <i className="fas fa-times mr-1.5"></i>
+                    Clear
+                  </button>
+                )}
+                <button
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setShowFilters(!showFilters)
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                >
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  {showFilters ? 'Hide Filters' : 'Show Filters'}
+                  {activeFilterCount > 0 && (
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+              </div>
               {canCreate && (
                 <button
                   type="button"

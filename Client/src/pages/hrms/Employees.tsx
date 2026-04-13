@@ -4,7 +4,7 @@ import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
-import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
+import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
@@ -44,14 +44,19 @@ export default function Employees() {
   const isLoadingRef = useRef(false)
   const effectRunCountRef = useRef(0) // Track how many times effect has run
 
+  const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
+
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPageFromSearchParams(searchParams))
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
+    const fromParams = getItemsPerPageFromSearchParams(searchParams)
+    // For Employees page, default to 50 if not specified (standard is 10)
+    return searchParams.has('perPage') ? fromParams : 50
+  })
   const [isPaginating, setIsPaginating] = useState(false)
 
   // Role filter state for stat cards
@@ -187,9 +192,12 @@ export default function Employees() {
     loadEmployees()
   }, [profile, profileLoading, organizationLoading, organizationId])
 
+  // Employees list (gate for filtering)
+  const baseEmployees = useMemo(() => employees, [employees])
+
   // Apply filters and search to employees
   const filteredEmployees = useMemo(() => {
-    let filtered = [...employees]
+    let filtered = [...baseEmployees]
 
     // Apply search filter - search in name, email, and role
     if (debouncedSearchTerm) {
@@ -234,6 +242,11 @@ export default function Employees() {
               ? filtered.filter(emp => filterValues.includes(emp.id))
               : filtered.filter(emp => !filterValues.includes(emp.id))
             filtered = match
+          } else if (filter.field === 'department') {
+            const match = filter.operator === 'include'
+              ? filtered.filter(emp => filterValues.includes(emp.department || ''))
+              : filtered.filter(emp => !filterValues.includes(emp.department || ''))
+            filtered = match
           }
         } else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
           const fromDate = filter.value.from ? new Date(filter.value.from) : null
@@ -252,7 +265,7 @@ export default function Employees() {
     }
 
     return filtered
-  }, [employees, zohoFilters, debouncedSearchTerm, selectedRoleFilter])
+  }, [baseEmployees, zohoFilters, debouncedSearchTerm, selectedRoleFilter])
 
   // When highlighting birthdays, jump to the page that contains the first birthday employee
   useEffect(() => {
@@ -275,17 +288,67 @@ export default function Employees() {
     }
   }, [highlightBirthdays, birthdayIds, filteredEmployees, itemsPerPage, currentPage])
 
-  // Calculate role counts - only count active employees (status='active' or status is null/undefined)
+  // Calculate role counts - count all employees so it matches the table rows perfectly
+  // Uses baseEmployees and zohoFilters (scoped to department if active)
   const roleCounts = useMemo(() => {
-    const activeEmployees = employees.filter(emp => !emp.status || emp.status === 'active')
-    return {
-      total: activeEmployees.length,
-      manager: activeEmployees.filter(emp => emp.role === 'manager').length,
-      agent: activeEmployees.filter(emp => emp.role === 'agent').length,
-      hr: activeEmployees.filter(emp => emp.role === 'hr').length,
-      other: activeEmployees.filter(emp => emp.role === 'other').length,
+    // We want the counts to reflect the current filters (including department)
+    // but NOT the role filter itself from the cards, otherwise clicking a card makes other cards zero.
+    
+    // First apply all filters EXCEPT the selectedRoleFilter
+    let filteredForCounts = [...baseEmployees]
+
+    // Apply search filter
+    if (debouncedSearchTerm) {
+      const searchLower = debouncedSearchTerm.toLowerCase().trim()
+      if (searchLower) {
+        filteredForCounts = filteredForCounts.filter(emp => {
+          const name = (emp.name || '').toLowerCase()
+          const email = (emp.email || '').toLowerCase()
+          const role = (emp.role || '').toLowerCase()
+          return name.includes(searchLower) || email.includes(searchLower) || role.includes(searchLower)
+        })
+      }
     }
-  }, [employees])
+
+    // Apply Zoho filters (which now include department)
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+        if (!filter.active) return
+        if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+          const filterValues = filter.value as string[]
+          if (filter.field === 'role') {
+            const match = filter.operator === 'include'
+              ? filteredForCounts.filter(emp => filterValues.includes(emp.role))
+              : filteredForCounts.filter(emp => !filterValues.includes(emp.role))
+            filteredForCounts = match
+          } else if (filter.field === 'status') {
+            const match = filter.operator === 'include'
+              ? filteredForCounts.filter(emp => filterValues.includes(emp.status))
+              : filteredForCounts.filter(emp => !filterValues.includes(emp.status))
+            filteredForCounts = match
+          } else if (filter.field === 'id') {
+            const match = filter.operator === 'include'
+              ? filteredForCounts.filter(emp => filterValues.includes(emp.id))
+              : filteredForCounts.filter(emp => !filterValues.includes(emp.id))
+            filteredForCounts = match
+          } else if (filter.field === 'department') {
+            const match = filter.operator === 'include'
+              ? filteredForCounts.filter(emp => filterValues.includes(emp.department || ''))
+              : filteredForCounts.filter(emp => !filterValues.includes(emp.department || ''))
+            filteredForCounts = match
+          }
+        }
+      })
+    }
+
+    return {
+      total: filteredForCounts.length,
+      manager: filteredForCounts.filter(emp => emp.role === 'manager').length,
+      agent: filteredForCounts.filter(emp => emp.role === 'agent').length,
+      hr: filteredForCounts.filter(emp => emp.role === 'hr').length,
+      other: filteredForCounts.filter(emp => emp.role === 'other').length,
+    }
+  }, [baseEmployees, zohoFilters, debouncedSearchTerm])
 
   // Pagination calculations
   const totalItems = filteredEmployees.length
@@ -312,13 +375,19 @@ export default function Employees() {
     }, 150)
   }
 
-  const handleApplyFilters = (filters: ZohoFilterData) => {
+  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
-    setShowFilters(false)
+    if (!isAutoApply) {
+      setShowFilters(false)
+    }
   }
 
   const handleClearFilters = () => {
     setZohoFilters(null)
+    localStorage.removeItem('filters-employees')
+    if (filterPanelRef.current) {
+      filterPanelRef.current.clearFilters()
+    }
     // Filter sidebar remains open so users can apply new filters
   }
 
@@ -350,11 +419,10 @@ export default function Employees() {
       
       {showFilters && (
         <div
-          className={`${!isFilterHovered ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
+          className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative"
         >
           <FilterSlidebar
+            ref={filterPanelRef}
             entityType="employees"
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
@@ -362,7 +430,7 @@ export default function Employees() {
             onApplyFilters={handleApplyFilters}
             onClearFilters={handleClearFilters}
             activeFilterCount={activeFilterCount}
-            isCollapsed={!isFilterHovered}
+            isCollapsed={false}
             onClose={() => setShowFilters(false)}
           />
         </div>
@@ -374,13 +442,20 @@ export default function Employees() {
           <div className="w-full flex flex-col p-6">
             
             <div className="mb-6 flex-shrink-0">
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <div className="flex items-center mb-2">
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                      <i className="fas fa-users text-white text-xl"></i>
-                    </div>
-                    <h1 className="text-4xl font-bold text-neutral-800">Employees</h1>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center">
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                    <i className="fas fa-users text-white text-xl"></i>
+                  </div>
+                  <div>
+                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">HR Directory</h1>
+                    <p className="text-neutral-600 text-lg">
+                      {profile?.role === 'hr'
+                        ? 'View employees assigned to you'
+                        : profile?.role === 'manager'
+                          ? 'View your team members'
+                          : 'Manage your organization\'s employees'}
+                    </p>
                   </div>
                 </div>
 
@@ -400,34 +475,52 @@ export default function Employees() {
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                     <input
                       type="text"
-                      placeholder="Search by name, email, or role..."
+                      placeholder="Search employee..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                      className="pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 shadow-sm text-sm"
                     />
+                    {searchTerm && (
+                      <button
+                        onClick={() => setSearchTerm('')}
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                      >
+                        <i className="fas fa-times-circle"></i>
+                      </button>
+                    )}
                   </div>
 
-                  
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      if (activeFilterCount > 0) {
-                        setShowFilters(true)
-                      } else {
-                        setShowFilters(!showFilters)
-                      }
-                    }}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                  >
-                    <i className="fas fa-filter mr-2 text-primary"></i>
-                    {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+
+
+                  {/* Filter Toggle Button */}
+                  <div className="flex items-center gap-2">
                     {activeFilterCount > 0 && (
-                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                        {activeFilterCount}
-                      </span>
+                      <button
+                        onClick={handleClearFilters}
+                        className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-error/10 text-error hover:bg-error/20"
+                        title="Clear all active filters"
+                      >
+                        <i className="fas fa-times mr-1.5"></i>
+                        Clear
+                      </button>
                     )}
-                  </button>
+                    <button
+                      data-filter-toggle="true"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setShowFilters(!showFilters)
+                      }}
+                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                    >
+                      <i className="fas fa-filter mr-2 text-primary"></i>
+                      {showFilters ? 'Hide Filters' : 'Show Filters'}
+                      {activeFilterCount > 0 && (
+                        <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                          {activeFilterCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
               <p className="text-neutral-600 text-lg">

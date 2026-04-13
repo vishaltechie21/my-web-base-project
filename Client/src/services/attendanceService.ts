@@ -23,8 +23,8 @@ export class AttendanceService {
     endDate: Date
   ): Promise<AttendanceRecord[]> {
     try {
-      const startDateStr = startDate.toISOString().split('T')[0]
-      const endDateStr = endDate.toISOString().split('T')[0]
+      const startDateStr = startDate.toLocaleDateString('en-CA')
+      const endDateStr = endDate.toLocaleDateString('en-CA')
 
       const response = await fetch(`${API_BASE_URL}/api/attendance?userId=${userId}&startDate=${startDateStr}&endDate=${endDateStr}`, {
         headers: this.getAuthHeaders()
@@ -50,8 +50,8 @@ export class AttendanceService {
     try {
       if (!userIds || userIds.length === 0) return []
       
-      const startDateStr = startDate.toISOString().split('T')[0]
-      const endDateStr = endDate.toISOString().split('T')[0]
+      const startDateStr = startDate.toLocaleDateString('en-CA')
+      const endDateStr = endDate.toLocaleDateString('en-CA')
 
       const response = await fetch(`${API_BASE_URL}/api/attendance/bulk?userIds=${userIds.join(',')}&startDate=${startDateStr}&endDate=${endDateStr}`, {
         headers: this.getAuthHeaders()
@@ -157,6 +157,31 @@ export class AttendanceService {
       return result.data
     } catch (error) {
       console.error('Error in getAttendanceSummary:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get attendance summary for a custom date range
+   */
+  async getAttendanceSummaryByDateRange(
+    userId: string,
+    startDate: Date,
+    endDate: Date
+  ): Promise<AttendanceSummary> {
+    try {
+      const startDateStr = startDate.toISOString().split('T')[0]
+      const endDateStr = endDate.toISOString().split('T')[0]
+      
+      const response = await fetch(`${API_BASE_URL}/api/attendance/summary/range?userId=${userId}&startDate=${startDateStr}&endDate=${endDateStr}`, {
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) throw new Error('Failed to fetch attendance summary range')
+      const result = await response.json()
+      return result.data
+    } catch (error) {
+      console.error('Error in getAttendanceSummaryByDateRange:', error)
       throw error
     }
   }
