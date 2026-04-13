@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { LeaveService } from '../../services/leaveService'
@@ -26,10 +26,6 @@ export default function Leaves() {
     profile?.role === 'organization' ||
     profile?.role === 'manager' ||
     (profile?.role === 'hr' && isHrControlMode)
-  const showTeamFilter =
-    profile?.role === 'manager' ||
-    profile?.role === 'organization' ||
-    (profile?.role === 'hr' && isHrControlMode)
   const canManageLeaveTypes =
     profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
@@ -50,7 +46,9 @@ export default function Leaves() {
       leave_type_id: '',
       start_date: '',
       end_date: '',
-      reason: ''
+      reason: '',
+      sl_date: '',
+      sl_start_time: ''
     }),
     []
   )
@@ -58,6 +56,34 @@ export default function Leaves() {
   const [requestForm, setRequestForm] = useState(initialRequestForm)
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [loadingEmployees, setLoadingEmployees] = useState(false)
+
+  const [employeeSearchQuery, setEmployeeSearchQuery] = useState('')
+  const [showSearchDropdown, setShowSearchDropdown] = useState(false)
+  const searchContainerRef = useRef<HTMLDivElement>(null)
+
+  // Handle click outside search dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+        setShowSearchDropdown(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
+
+  // Sync search input with filtered team member when loaded from URL
+  useEffect(() => {
+    if (filteredTeamMemberId && employees.length > 0 && employeeSearchQuery === '') {
+      const emp = employees.find(e => e.id === filteredTeamMemberId);
+      if (emp) {
+        setEmployeeSearchQuery(emp.name);
+      }
+    }
+  }, [filteredTeamMemberId, employees, employeeSearchQuery]);
 
   const [refreshKey, setRefreshKey] = useState(0)
 
@@ -69,6 +95,11 @@ export default function Leaves() {
     }
 
     if (!profile || leaveTypes.length === 0) {
+      return []
+    }
+
+    // For organization without a selected team member, don't show fallback balances
+    if (profile.role === 'organization' && !filteredTeamMemberId) {
       return []
     }
 
@@ -86,7 +117,7 @@ export default function Leaves() {
       updated_at: fallbackTimestamp,
       leave_type: type
     }))
-  }, [leaveBalances, leaveTypes, profile, currentYear])
+  }, [leaveBalances, leaveTypes, profile, currentYear, filteredTeamMemberId])
 
   useEffect(() => {
     // Check for teamMemberId in URL params
@@ -165,9 +196,10 @@ export default function Leaves() {
     if (!profile) return
 
     // If organization user has balance tab selected, switch to requests tab
-    if (profile.role === 'organization' && activeTab === 'balance') {
-      setActiveTab('requests')
-    }
+    // Commented out to allow organization to view balance tab
+    // if (profile.role === 'organization' && activeTab === 'balance') {
+    //   setActiveTab('requests')
+    // }
 
     const loadData = async () => {
       setLoading(true)
@@ -199,7 +231,7 @@ export default function Leaves() {
           } = {}
 
           // If filtering by specific team member, use userId filter
-          if (filteredTeamMemberId && (profile.role === 'manager' || (profile.role === 'hr' && isHrControlMode))) {
+          if (filteredTeamMemberId && (profile.role === 'manager' || (profile.role === 'hr' && isHrControlMode) || profile.role === 'organization')) {
             requestFilters.userId = filteredTeamMemberId
           } else if (profile.role === 'agent' || profile.role === 'other') {
             requestFilters.userId = profile.id
@@ -218,9 +250,11 @@ export default function Leaves() {
           const requests = await leaveService.getLeaveRequests(requestFilters)
           setLeaveRequests(requests)
 
-          // Load leave balances only for employees (agents, managers, and other role users), not for organizations
-          // Organizations manage leaves but don't have their own leave balances
-          if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other' || profile.role === 'hr') {
+          // Load leave balances
+          // For organizations without a filtered team member, we skip to avoid creating balances for the org account
+          const isOrganizationOwnBalance = profile.role === 'organization' && !filteredTeamMemberId;
+
+          if (!isOrganizationOwnBalance) {
             const balanceService = new LeaveBalanceService(profile)
             const targetUserId = filteredTeamMemberId ?? profile.id
 
@@ -313,53 +347,73 @@ export default function Leaves() {
       requestForm.leave_type_id !== initialRequestForm.leave_type_id ||
       requestForm.start_date !== initialRequestForm.start_date ||
       requestForm.end_date !== initialRequestForm.end_date ||
-      requestForm.reason.trim() !== initialRequestForm.reason.trim()
+      requestForm.reason.trim() !== initialRequestForm.reason.trim() ||
+      requestForm.sl_date !== initialRequestForm.sl_date ||
+      requestForm.sl_start_time !== initialRequestForm.sl_start_time
     )
   }, [requestForm, initialRequestForm])
 
   const handleRequestLeave = async () => {
     if (!profile) return
 
-    // Validate end date is not before start date
-    if (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) {
-      await Swal.fire({
-        title: 'Validation Error',
-        text: 'End date must be the same as or after the start date',
-        icon: 'error'
-      })
-      return
-    }
-
-    // Validation for Sick Leave
     const selectedLeaveType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
-    if (selectedLeaveType?.name.toLowerCase() === 'sick leave') {
+
+    // SHORT LEAVE specific validation
+    if (selectedLeaveType?.is_short_leave) {
+      if (!requestForm.sl_date) {
+        await Swal.fire({ title: 'Validation Error', text: 'Leave date is required for Short Leave', icon: 'error' })
+        return
+      }
+      if (!requestForm.sl_start_time) {
+        await Swal.fire({ title: 'Validation Error', text: 'Start time is required for Short Leave', icon: 'error' })
+        return
+      }
       if (!requestForm.reason.trim()) {
+        await Swal.fire({ title: 'Validation Error', text: 'Reason is required for Short Leave', icon: 'error' })
+        return
+      }
+    } else {
+      // Regular leave validation
+      // Validate end date is not before start date
+      if (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) {
         await Swal.fire({
           title: 'Validation Error',
-          text: 'Reason is required for Sick Leave',
+          text: 'End date must be the same as or after the start date',
           icon: 'error'
         })
         return
       }
-      const today = new Date().toISOString().split('T')[0]
-      if (requestForm.start_date > today || requestForm.end_date > today) {
-        await Swal.fire({
-          title: 'Validation Error',
-          text: 'Future dates are not allowed for Sick Leave',
-          icon: 'error'
-        })
-        return
-      }
-    } else if (selectedLeaveType) {
-      // For other leave types, validation for past dates
-      const today = new Date().toISOString().split('T')[0]
-      if (requestForm.start_date < today || requestForm.end_date < today) {
-        await Swal.fire({
-          title: 'Validation Error',
-          text: 'Past dates are not allowed for this leave type',
-          icon: 'error'
-        })
-        return
+
+      // Validation for Sick Leave
+      if (selectedLeaveType?.name.toLowerCase() === 'sick leave') {
+        if (!requestForm.reason.trim()) {
+          await Swal.fire({
+            title: 'Validation Error',
+            text: 'Reason is required for Sick Leave',
+            icon: 'error'
+          })
+          return
+        }
+        const today = new Date().toISOString().split('T')[0]
+        if (requestForm.start_date > today || requestForm.end_date > today) {
+          await Swal.fire({
+            title: 'Validation Error',
+            text: 'Future dates are not allowed for Sick Leave',
+            icon: 'error'
+          })
+          return
+        }
+      } else if (selectedLeaveType) {
+        // For other leave types, validation for past dates
+        const today = new Date().toISOString().split('T')[0]
+        if (requestForm.start_date < today || requestForm.end_date < today) {
+          await Swal.fire({
+            title: 'Validation Error',
+            text: 'Past dates are not allowed for this leave type',
+            icon: 'error'
+          })
+          return
+        }
       }
     }
 
@@ -367,7 +421,7 @@ export default function Leaves() {
       const leaveService = new LeaveService(profile)
       await leaveService.requestLeave(profile.id, requestForm)
       setShowRequestForm(false)
-      setRequestForm({ leave_type_id: '', start_date: '', end_date: '', reason: '' })
+      setRequestForm({ leave_type_id: '', start_date: '', end_date: '', reason: '', sl_date: '', sl_start_time: '' })
 
       // Show success message and refresh data
       await Swal.fire({
@@ -381,7 +435,12 @@ export default function Leaves() {
       resetRequestForm()
     } catch (error) {
       console.error('Error requesting leave:', error)
-      alert(error instanceof Error ? error.message : 'Failed to request leave')
+      await Swal.fire({
+        title: 'Leave Request Failed',
+        text: error instanceof Error ? error.message : 'Failed to request leave',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     }
   }
 
@@ -493,13 +552,22 @@ export default function Leaves() {
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
       {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-calendar-times text-white text-xl"></i>
-            </div>
-            <h1 className="text-4xl font-bold text-neutral-800">Leave Management</h1>
+      <div className="mb-8 flex items-center justify-between">
+        <div className="flex items-center">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-calendar-times text-white text-xl"></i>
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+              {isSelfLeaveView || (profile?.role === 'manager' && !filteredTeamMemberId) ? "My Leaves" : "Leave Management"}
+            </h1>
+            <p className="text-neutral-600 text-lg">
+              {filteredTeamMemberId
+                ? 'Viewing team member leaves'
+                : isHrSelfMode
+                  ? 'Check your leave balance and apply leave'
+                  : 'Manage leave requests and balances'}
+            </p>
           </div>
           {canRequestOwnLeave && (
             <button
@@ -511,164 +579,203 @@ export default function Leaves() {
             </button>
           )}
         </div>
-        <p className="text-neutral-600 text-lg">
-          {filteredTeamMemberId
-            ? 'Viewing team member leaves'
-            : isHrSelfMode
-              ? 'Check your leave balance and apply leave'
-              : 'Manage leave requests and balances'}
-        </p>
-        {filteredTeamMemberId && (
-          <button
-            onClick={() => {
-              setFilteredTeamMemberId(null)
-              setSearchParams({})
-            }}
-            className="mt-2 text-sm text-primary hover:text-primary/80 flex items-center cursor-pointer"
-          >
-            <i className="fas fa-times-circle mr-1" />
-            Clear filter
-          </button>
-        )}
-      </div>
-
-      {/* Employee Filter */}
-      {showTeamFilter && (
-        <div className="mb-8 bg-background-secondary p-4 rounded-lg shadow border flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center">
-              <i className="fas fa-users text-neutral-500 mr-2"></i>
-              <span className="text-sm font-medium text-neutral-700 whitespace-nowrap">Filter by Team Member:</span>
-            </div>
-            <select
-              value={filteredTeamMemberId || ''}
-              onChange={(e) => {
-                const val = e.target.value
-                setFilteredTeamMemberId(val === '' ? null : val)
-                if (val === '') {
-                  setSearchParams()
-                } else {
-                  setSearchParams({ teamMemberId: val })
-                }
-              }}
-              className="min-w-[250px] px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
-              disabled={loadingEmployees}
-            >
-              <option value="">My Own Leaves</option>
-              {employees.filter(emp => emp.id !== profile?.id).map(emp => (
-                <option key={emp.id} value={emp.id}>{emp.name} ({emp.role})</option>
-              ))}
-            </select>
-            {filteredTeamMemberId && (
+        <div className="flex items-center space-x-4">
+          {(profile?.role === 'organization' || isHrControlMode) && (
+            <div className="flex items-center space-x-2">
+              <div className="relative" ref={searchContainerRef}>
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <i className="fas fa-search text-neutral-400"></i>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Search employee..."
+                  value={employeeSearchQuery}
+                  onChange={(e) => {
+                    setEmployeeSearchQuery(e.target.value)
+                    if (e.target.value === '') {
+                      setFilteredTeamMemberId(null)
+                      setSearchParams(prev => {
+                        const next = new URLSearchParams(prev)
+                        next.delete('teamMemberId')
+                        return next
+                      })
+                    } else {
+                      setShowSearchDropdown(true)
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && employeeSearchQuery.trim() !== '') {
+                      const matchedEmp = employees.find(emp => emp.id !== profile?.id && emp.name.toLowerCase().includes(employeeSearchQuery.toLowerCase()))
+                      if (matchedEmp) {
+                        setFilteredTeamMemberId(matchedEmp.id)
+                        setSearchParams(prev => {
+                          const next = new URLSearchParams(prev)
+                          next.set('teamMemberId', matchedEmp.id)
+                          return next
+                        })
+                        setEmployeeSearchQuery(matchedEmp.name)
+                        setShowSearchDropdown(false)
+                      }
+                    }
+                  }}
+                  onFocus={() => {
+                    if (employeeSearchQuery.length > 0) setShowSearchDropdown(true)
+                  }}
+                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
+                />
+                {showSearchDropdown && (
+                  <div className="absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-80 overflow-y-auto">
+                    {employees.filter(emp => emp.id !== profile?.id && emp.name.toLowerCase().includes(employeeSearchQuery.toLowerCase())).length > 0 ? (
+                      employees.filter(emp => emp.id !== profile?.id && emp.name.toLowerCase().includes(employeeSearchQuery.toLowerCase())).map(emp => (
+                        <div
+                          key={emp.id}
+                          className="px-4 py-2 hover:bg-neutral-100 cursor-pointer text-sm"
+                          onClick={() => {
+                            setFilteredTeamMemberId(emp.id)
+                            setSearchParams(prev => {
+                              const next = new URLSearchParams(prev)
+                              next.set('teamMemberId', emp.id)
+                              return next
+                            })
+                            setEmployeeSearchQuery(emp.name)
+                            setShowSearchDropdown(false)
+                          }}
+                        >
+                          <div className="font-medium text-neutral-800">{emp.name}</div>
+                          <div className="text-xs text-neutral-500 capitalize">{emp.role}</div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="px-4 py-3 text-sm text-neutral-500 text-center">No employees found</div>
+                    )}
+                  </div>
+                )}
+              </div>
               <button
                 onClick={() => {
-                  setFilteredTeamMemberId(null)
-                  setSearchParams()
+                  if (employeeSearchQuery.trim() !== '') {
+                    const matchedEmp = employees.find(emp => emp.id !== profile?.id && emp.name.toLowerCase().includes(employeeSearchQuery.toLowerCase()))
+                    if (matchedEmp) {
+                      setFilteredTeamMemberId(matchedEmp.id)
+                      setSearchParams(prev => {
+                        const next = new URLSearchParams(prev)
+                        next.set('teamMemberId', matchedEmp.id)
+                        return next
+                      })
+                      setEmployeeSearchQuery(matchedEmp.name)
+                      setShowSearchDropdown(false)
+                    }
+                  }
                 }}
-                className="text-sm text-primary hover:text-primary/80 flex items-center cursor-pointer"
+                className="px-4 py-2 bg-primary border border-neutral-300 text-white rounded-lg focus:outline-none hover:bg-primary/40 transition-colors cursor-pointer flex-shrink-0 text-sm font-medium shadow-sm"
+                title="Search Employee"
               >
-                <i className="fas fa-times-circle mr-1" />
-                Clear
+                Search
               </button>
-            )}
-          </div>
-          {loadingEmployees && <span className="text-xs text-neutral-500 animate-pulse">Loading team members...</span>}
+              {(filteredTeamMemberId || employeeSearchQuery !== '') && (
+                <button
+                  onClick={() => {
+                    setFilteredTeamMemberId(null)
+                    setSearchParams(prev => {
+                      const next = new URLSearchParams(prev)
+                      next.delete('teamMemberId')
+                      return next
+                    })
+                    setEmployeeSearchQuery('')
+                    setShowSearchDropdown(false)
+                  }}
+                  className="px-4 py-2 bg-white border border-neutral-300 text-neutral-700 rounded-lg focus:outline-none hover:bg-neutral-50 hover:text-error transition-colors cursor-pointer flex-shrink-0 text-sm font-medium shadow-sm flex items-center"
+                  title="Clear Filter"
+                >
+                  <i className="fas fa-times-circle mr-1.5" />
+                  Clear
+                </button>
+              )}
+            </div>
+          )}
+          {canRequestOwnLeave && (
+            <button
+              onClick={() => setShowRequestForm(true)}
+              className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer flex-shrink-0"
+            >
+              <i className="fas fa-plus mr-2"></i>
+              Request Leave
+            </button>
+          )}
         </div>
-      )}
+      </div>
 
-      
-      {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other') && (
+      {/* Summary Cards for all relevant roles */}
+      {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
         <>
           
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <StatCard
-              title="Pending Requests"
-              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length.toString()}
-              subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
-              icon="fas fa-clock"
-              color="warning"
-              onClick={() => setActiveTab('requests')}
-            />
-            <StatCard
-              title="Available Days"
-              value={totalAvailableDays.toString()}
-              subtext="Total across all leave types"
-              icon="fas fa-calendar-check"
-              color="success"
-              onClick={() => setActiveTab('balance')}
-            />
-            <StatCard
-              title="Approved"
-              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length.toString()}
-              subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
-              icon="fas fa-check-circle"
-              color="success"
-            />
-            <StatCard
-              title="Used Days"
-              value={totalUsedDays.toString()}
-              subtext="Total days used this year"
-              icon="fas fa-calendar-times"
-              color="info"
-            />
-          </div>
-
-          
-          {displayBalances.length > 0 && (
-            <div className="mb-8">
-              <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
-                <i className="fas fa-chart-pie mr-2 text-neutral-600"></i>
-                Quick Balance Overview
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {displayBalances.map((balance) => {
-                  const metrics = getLeaveBalanceMetrics(balance)
-
-                  return (
-                    <div
-                      key={balance.id}
-                      className="relative overflow-hidden bg-primary/5 p-5 rounded-xl border border-neutral-200 shadow-sm cursor-pointer hover:bg-primary/10 hover:shadow-md transition-all duration-200"
-                      onClick={() => setActiveTab('balance')}
-                    >
-                      <div className="absolute left-0 top-0 bottom-0 w-[4px] bg-primary"></div>
-                      <div className="absolute -top-6 -right-6 w-24 h-24 rounded-full pointer-events-none bg-primary/10"></div>
-                      <div className="relative z-10">
-                        <div className="flex items-start justify-between mb-3">
-                          <h3 className="font-bold text-[11px] text-primary uppercase tracking-[0.1em] truncate w-xs">
-                            {balance.leave_type?.name || 'Leave'}
-                          </h3>
-                          <span className="text-3xl font-bold text-neutral-800 leading-none">
-                            {metrics.available}
-                          </span>
-                        </div>
-                        <div className="text-xs text-neutral-600 mb-2">
-                          <div className="flex justify-between">
-                            <span>Available:</span>
-                            <span className="font-medium text-success">{metrics.available} days</span>
-                          </div>
-                        </div>
-                        <div className="w-full bg-neutral-200 rounded-full h-1.5">
-                          <div
-                            className={`h-1.5 rounded-full transition-all ${metrics.utilizationPercent >= 90
-                              ? 'bg-error'
-                              : metrics.utilizationPercent >= 70
-                                ? 'bg-warning'
-                                : 'bg-success'
-                              }`}
-                            style={{ width: `${Math.min(metrics.utilizationPercent, 100)}%` }}
-                          ></div>
-                        </div>
-                        <div className="flex justify-between text-xs text-neutral-500 mt-1">
-                          <span>Used: {metrics.used}/{metrics.allocated}</span>
-                          <span>{metrics.utilizationPercent.toFixed(0)}%</span>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
+            {/* Pending Leave Requests */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('requests')}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-neutral-600 mb-1">Pending Requests</p>
+                  <p className="text-3xl font-bold text-warning">
+                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-clock text-warning text-xl"></i>
+                </div>
               </div>
+              <p className="text-xs text-neutral-500 mt-2">
+                {isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
+              </p>
             </div>
-          )}
+
+            {/* Total Available Leave Days */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-neutral-600 mb-1">Available Days</p>
+                  <p className="text-3xl font-bold text-success">{totalAvailableDays}</p>
+                </div>
+                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-calendar-check text-success text-xl"></i>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-500 mt-2">Total across all leave types</p>
+            </div>
+
+            {/* Approved Leaves */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-neutral-600 mb-1">Approved</p>
+                  <p className="text-3xl font-bold text-success">
+                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-check-circle text-success text-xl"></i>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-500 mt-2">
+                {isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
+              </p>
+            </div>
+
+            {/* Used Leave Days */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-neutral-600 mb-1">Used Days</p>
+                  <p className="text-3xl font-bold text-info">
+                    {totalUsedDays}
+                  </p>
+                </div>
+                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-calendar-times text-info text-xl"></i>
+                </div>
+              </div>
+              <p className="text-xs text-neutral-500 mt-2">Total days used this year</p>
+            </div>
+          </div>
         </>
       )}
 
@@ -677,8 +784,8 @@ export default function Leaves() {
         <div className="flex space-x-1">
           {[
             { id: 'requests', label: 'Leave Requests', icon: 'fas fa-list' },
-            // Only show Leave Balance tab for employees (agents, managers, hr, other), not for organizations
-            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
+            // Show Leave Balance tab for everyone (including organizations)
+            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
             ...(canManageLeaveTypes ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : [])
           ].map((tab) => (
@@ -708,7 +815,7 @@ export default function Leaves() {
             profile={profile}
           />
         )}
-        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other') && (
+        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
           <LeaveBalanceTab balances={displayBalances} year={currentYear} />
         )}
         {activeTab === 'calendar' && (
@@ -794,41 +901,108 @@ export default function Leaves() {
                     <option key={type.id} value={type.id}>{type.name}</option>
                   ))}
                 </select>
+                {(() => {
+                  const selectedType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+                  if (selectedType?.is_short_leave) {
+                    return (
+                      <div className="mt-2 flex items-start gap-2 p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
+                        <i className="fas fa-clock mt-0.5 flex-shrink-0"></i>
+                        <span>
+                          <strong>Short Leave</strong>: Up to <strong>{selectedType.max_hours_per_leave} hour(s)</strong> will be deducted from your shift.
+                          Max <strong>{selectedType.max_leaves_per_month}</strong> per month.
+                        </span>
+                      </div>
+                    )
+                  }
+                  if (selectedType?.max_days_per_month && selectedType.max_days_per_month > 0) {
+                    return (
+                      <div className="mt-2 flex items-start gap-2 p-2.5 bg-info/5 border border-info/20 rounded-lg text-sm text-info">
+                        <i className="fas fa-info-circle mt-0.5 flex-shrink-0"></i>
+                        <span>
+                          This leave type allows a maximum of <strong>{selectedType.max_days_per_month} day(s)</strong> per month.
+                        </span>
+                      </div>
+                    )
+                  }
+                  return null
+                })()}
               </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Start Date</label>
-                <input
-                  type="date"
-                  value={requestForm.start_date}
-                  max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
-                  min={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
-                  onChange={(e) => {
-                    const newStartDate = e.target.value
-                    // If end date is before new start date, set end date to start date
-                    const updatedEndDate = requestForm.end_date && requestForm.end_date < newStartDate ? newStartDate : requestForm.end_date
-                    setRequestForm({ ...requestForm, start_date: newStartDate, end_date: updatedEndDate })
-                  }}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">End Date</label>
-                <input
-                  type="date"
-                  value={requestForm.end_date}
-                  max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
-                  min={requestForm.start_date || (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined)}
-                  onChange={(e) => setRequestForm({ ...requestForm, end_date: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-                {requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date && (
-                  <p className="text-error text-sm mt-1">End date must be the same as or after the start date</p>
-                )}
-              </div>
+
+              {/* Conditional: SL date+time vs Regular date range */}
+              {(() => {
+                const selectedType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+                if (selectedType?.is_short_leave) {
+                  return (
+                    <>
+                      <div>
+                        <label className="block text-sm font-medium text-neutral-700 mb-2">
+                          Leave Date <span className="text-error">*</span>
+                        </label>
+                        <input
+                          type="date"
+                          value={requestForm.sl_date}
+                          min={new Date().toISOString().split('T')[0]}
+                          onChange={(e) => setRequestForm({ ...requestForm, sl_date: e.target.value, start_date: e.target.value, end_date: e.target.value })}
+                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-neutral-700 mb-2">
+                          Start Time <span className="text-error">*</span>
+                        </label>
+                        <input
+                          type="time"
+                          value={requestForm.sl_start_time}
+                          onChange={(e) => setRequestForm({ ...requestForm, sl_start_time: e.target.value })}
+                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                        />
+                        <p className="mt-1 text-xs text-neutral-500">
+                          <i className="fas fa-info-circle mr-1"></i>
+                          Select the time within your shift when the Short Leave should start.
+                        </p>
+                      </div>
+                    </>
+                  )
+                }
+                return (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium text-neutral-700 mb-2">Start Date</label>
+                      <input
+                        type="date"
+                        value={requestForm.start_date}
+                        max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                        min={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                        onChange={(e) => {
+                          const newStartDate = e.target.value
+                          const updatedEndDate = requestForm.end_date && requestForm.end_date < newStartDate ? newStartDate : requestForm.end_date
+                          setRequestForm({ ...requestForm, start_date: newStartDate, end_date: updatedEndDate })
+                        }}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-neutral-700 mb-2">End Date</label>
+                      <input
+                        type="date"
+                        value={requestForm.end_date}
+                        max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                        min={requestForm.start_date || (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined)}
+                        onChange={(e) => setRequestForm({ ...requestForm, end_date: e.target.value })}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      />
+                      {requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date && (
+                        <p className="text-error text-sm mt-1">End date must be the same as or after the start date</p>
+                      )}
+                    </div>
+                  </>
+                )
+              })()}
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Reason
-                  {leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' && <span className="text-red-500 ml-1">*</span>}
+                  {(leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ||
+                    leaveTypes.find(t => t.id === requestForm.leave_type_id)?.is_short_leave) && <span className="text-red-500 ml-1">*</span>}
                 </label>
                 <textarea
                   value={requestForm.reason}
@@ -860,30 +1034,34 @@ export default function Leaves() {
                 </button>
                 <button
                   onClick={handleRequestLeave}
-                  disabled={
-                    !requestForm.leave_type_id ||
-                    !requestForm.start_date ||
-                    !requestForm.end_date ||
-                    (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' &&
-                      (!requestForm.reason.trim() ||
-                        requestForm.start_date > new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date > new Date().toISOString().split('T')[0])) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' &&
-                      (requestForm.start_date < new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date < new Date().toISOString().split('T')[0]))
-                  }
-                  className={`px-4 py-2 rounded-lg text-white ${!requestForm.leave_type_id ||
-                    !requestForm.start_date ||
-                    !requestForm.end_date ||
-                    (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' &&
-                      (!requestForm.reason.trim() ||
-                        requestForm.start_date > new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date > new Date().toISOString().split('T')[0])) ||
-                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' &&
-                      (requestForm.start_date < new Date().toISOString().split('T')[0] ||
-                        requestForm.end_date < new Date().toISOString().split('T')[0]))
+                  disabled={(() => {
+                    const selectedType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+                    if (!requestForm.leave_type_id) return true
+                    if (selectedType?.is_short_leave) {
+                      return !requestForm.sl_date || !requestForm.sl_start_time || !requestForm.reason.trim()
+                    }
+                    if (!requestForm.start_date || !requestForm.end_date) return true
+                    if (requestForm.end_date < requestForm.start_date) return true
+                    const today = new Date().toISOString().split('T')[0]
+                    if (selectedType?.name.toLowerCase() === 'sick leave') {
+                      return !requestForm.reason.trim() || requestForm.start_date > today || requestForm.end_date > today
+                    }
+                    return requestForm.start_date < today || requestForm.end_date < today
+                  })()}
+                  className={`px-4 py-2 rounded-lg text-white ${(() => {
+                    const selectedType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+                    if (!requestForm.leave_type_id) return true
+                    if (selectedType?.is_short_leave) {
+                      return !requestForm.sl_date || !requestForm.sl_start_time || !requestForm.reason.trim()
+                    }
+                    if (!requestForm.start_date || !requestForm.end_date) return true
+                    if (requestForm.end_date < requestForm.start_date) return true
+                    const today = new Date().toISOString().split('T')[0]
+                    if (selectedType?.name.toLowerCase() === 'sick leave') {
+                      return !requestForm.reason.trim() || requestForm.start_date > today || requestForm.end_date > today
+                    }
+                    return requestForm.start_date < today || requestForm.end_date < today
+                  })()
                     ? 'bg-neutral-400 cursor-not-allowed'
                     : 'bg-primary hover:bg-primary/90 cursor-pointer'
                     }`}
@@ -900,65 +1078,162 @@ export default function Leaves() {
 }
 
 function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }: { requests: LeaveRequest[]; onApprove: (id: string) => void; onReject: (id: string) => void; canApprove: boolean; profile: CrmUserProfile | null | undefined }) {
+  const itemsPerPage = 5;
+  const [currentPage, setCurrentPage] = useState(1);
+  const totalPages = Math.ceil(requests.length / itemsPerPage);
+
+  // Reset to page 1 if requests list length changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [requests.length]);
+
+  const currentRequests = requests.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
   return (
     <div>
       <h2 className="text-lg font-semibold text-neutral-900 mb-4">Leave Requests</h2>
       {requests.length === 0 ? (
         <p className="text-neutral-600">No leave requests found</p>
       ) : (
-        <div className="space-y-4">
-          {requests.map((request) => (
-            <div key={request.id} className="border border-neutral-200 rounded-lg p-4">
-              <div className="flex justify-between items-start mb-2">
-                <div>
-                  <h3 className="font-semibold text-neutral-900">{request.leave_type?.name || 'Leave'}</h3>
-                  <p className="text-sm text-neutral-600">
-                    {request.user?.name} • {format(parseISO(request.start_date), 'dd/MM/yyyy')} - {format(parseISO(request.end_date), 'dd/MM/yyyy')}
-                  </p>
-                  <p className="text-neutral-700 mt-2 break-words">{request.reason}</p>
+        <>
+          <div className="space-y-4">
+            {currentRequests.map((request) => {
+              const todayStr = new Date().toISOString().split('T')[0];
+              const isCurrentlyOnLeave =
+                request.status === 'approved' &&
+                (request.is_short_leave
+                  ? request.sl_date === todayStr
+                  : (todayStr >= request.start_date && todayStr <= request.end_date));
+
+              return (
+                <div
+                  key={request.id}
+                  className={`border rounded-lg p-4 transition-all ${isCurrentlyOnLeave
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+                    : 'border-neutral-200 bg-white'
+                    }`}
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="font-semibold text-neutral-900 flex items-center gap-1.5">
+                          {request.leave_type?.name || 'Leave'}
+                          {request.is_short_leave && (
+                            <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
+                          )}
+                        </h3>
+                        {isCurrentlyOnLeave && (
+                          <span className="text-[10px] bg-primary text-white px-2 py-0.5 rounded-full font-bold uppercase flex items-center gap-1 animate-pulse">
+                            <i className="fas fa-sun text-[8px]"></i>
+                            On Leave Today
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm text-neutral-600">
+                        {request.user?.name} •{' '}
+                        {request.is_short_leave && request.sl_date
+                          ? `${format(parseISO(request.sl_date), 'dd/MM/yyyy')} at ${request.sl_start_time || ''} (${request.sl_hours || 0} hr(s))`
+                          : `${format(parseISO(request.start_date), 'dd/MM/yyyy')} - ${format(parseISO(request.end_date), 'dd/MM/yyyy')}`
+                        }
+                      </p>
+                      <p className="text-neutral-700 mt-2 break-words">{request.reason}</p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success-light text-success' :
+                        request.status === 'rejected' ? 'bg-error-light text-error' :
+                          'bg-warning-light text-warning'
+                        }`}>
+                        {request.status}
+                      </span>
+                      {canApprove && request.status === 'pending' && (() => {
+                        // For managers and HR: disable approve/reject for their own leave requests
+                        const isOwnRequest = (profile?.role === 'manager' || profile?.role === 'hr') && request.user_id === profile.id
+                        return (
+                          <>
+                            <button
+                              onClick={() => onApprove(request.id)}
+                              disabled={isOwnRequest}
+                              className={`px-3 py-1 rounded text-sm ${isOwnRequest
+                                ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                                : 'bg-success text-white hover:bg-success/90 cursor-pointer'
+                                }`}
+                              title={isOwnRequest ? 'You cannot approve your own leave requests' : 'Approve leave request'}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              onClick={() => onReject(request.id)}
+                              disabled={isOwnRequest}
+                              className={`px-3 py-1 rounded text-sm ${isOwnRequest
+                                ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                                : 'bg-error text-white hover:bg-error/90 cursor-pointer'
+                                }`}
+                              title={isOwnRequest ? 'You cannot reject your own leave requests' : 'Reject leave request'}
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )
+                      })()}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success-light text-success' :
-                    request.status === 'rejected' ? 'bg-error-light text-error' :
-                      'bg-warning-light text-warning'
-                    }`}>
-                    {request.status}
-                  </span>
-                  {canApprove && request.status === 'pending' && (() => {
-                    // For managers and HR: disable approve/reject for their own leave requests
-                    const isOwnRequest = (profile?.role === 'manager' || profile?.role === 'hr') && request.user_id === profile.id
-                    return (
-                      <>
+              );
+            })}
+          </div>
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex flex-col sm:flex-row justify-between items-center sm:hidden md:flex mt-6 gap-4">
+              <span className="text-sm text-neutral-600 w-full sm:w-auto text-center sm:text-left">
+                Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, requests.length)} of {requests.length} entries
+              </span>
+              <div className="flex space-x-2 w-full sm:w-auto justify-center">
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 border border-neutral-300 rounded text-sm disabled:opacity-50 hover:bg-neutral-50 transition-colors"
+                >
+                  Previous
+                </button>
+                <div className="flex space-x-1 max-w-[150px] sm:max-w-none overflow-x-auto">
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                    // Show max 5 pages logic: show first, last, current, and adjacent to current
+                    if (
+                      totalPages <= 5 ||
+                      page === 1 ||
+                      page === totalPages ||
+                      (page >= currentPage - 1 && page <= currentPage + 1)
+                    ) {
+                      return (
                         <button
-                          onClick={() => onApprove(request.id)}
-                          disabled={isOwnRequest}
-                          className={`px-3 py-1 rounded text-sm ${isOwnRequest
-                            ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                            : 'bg-success text-white hover:bg-success/90 cursor-pointer'
-                            }`}
-                          title={isOwnRequest ? 'You cannot approve your own leave requests' : 'Approve leave request'}
+                          key={page}
+                          onClick={() => setCurrentPage(page)}
+                          className={`min-w-[32px] h-8 rounded text-sm flex items-center justify-center flex-shrink-0 ${currentPage === page ? 'bg-primary text-white border border-primary' : 'border border-neutral-300 hover:bg-neutral-50'}`}
                         >
-                          Approve
+                          {page}
                         </button>
-                        <button
-                          onClick={() => onReject(request.id)}
-                          disabled={isOwnRequest}
-                          className={`px-3 py-1 rounded text-sm ${isOwnRequest
-                            ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                            : 'bg-error text-white hover:bg-error/90 cursor-pointer'
-                            }`}
-                          title={isOwnRequest ? 'You cannot reject your own leave requests' : 'Reject leave request'}
-                        >
-                          Reject
-                        </button>
-                      </>
-                    )
-                  })()}
+                      );
+                    } else if (
+                      (page === currentPage - 2 && currentPage > 3) ||
+                      (page === currentPage + 2 && currentPage < totalPages - 2)
+                    ) {
+                      return <span key={page} className="px-1 text-neutral-500 self-end select-none">...</span>;
+                    }
+                    return null;
+                  })}
                 </div>
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages}
+                  className="px-3 py-1 border border-neutral-300 rounded text-sm disabled:opacity-50 hover:bg-neutral-50 transition-colors"
+                >
+                  Next
+                </button>
               </div>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </div>
   )
@@ -978,7 +1253,7 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
           </div>
           <h3 className="text-lg font-medium text-neutral-900 mb-2">No leave balances found</h3>
           <p className="text-neutral-600 text-sm">
-            Your leave balances will appear here once they are initialized. Please contact your HR administrator if you need leave balances set up.
+            Please Search and select an employee by name to view their leave balance.
           </p>
         </div>
       ) : (
@@ -989,13 +1264,18 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
             const utilizationPercent = metrics.utilizationPercent
 
             return (
-              <div key={balance.id} className="border border-neutral-200 rounded-lg p-4 bg-white">
+              <div key={balance.id} className={`border rounded-lg p-4 bg-white ${balance.leave_type?.is_short_leave ? 'border-amber-200' : 'border-neutral-200'}`}>
                 <div className="flex items-start justify-between mb-3">
-                  <h3 className="text-lg font-semibold text-neutral-900">
-                    {balance.leave_type?.name || 'Leave'}
-                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="text-lg font-semibold text-neutral-900">
+                      {balance.leave_type?.name || 'Leave'}
+                    </h3>
+                    {balance.leave_type?.is_short_leave && (
+                      <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
+                    )}
+                  </div>
                   <div className="text-right">
-                    <div className="text-2xl font-bold text-primary">{availableDays}</div>
+                    <div className={`text-2xl font-bold ${balance.leave_type?.is_short_leave ? 'text-amber-600' : 'text-primary'}`}>{availableDays}</div>
                     <div className="text-xs text-neutral-500">Available</div>
                   </div>
                 </div>
@@ -2166,9 +2446,18 @@ function LeaveTypesTab({
   const [formData, setFormData] = useState({
     name: '',
     max_days_per_year: '' as number | '',
+    max_days_per_month: '' as number | '' | null,
     carry_forward_allowed: false,
-    requires_approval: true
+    max_carry_forward_days: '' as number | '' | null,
+    is_encashable: false,
+    probation_eligible: true,
+    probation_months_required: 0 as number,
+    requires_approval: true,
+    is_short_leave: false,
+    max_hours_per_leave: '' as number | '' | null,
+    max_leaves_per_month: '' as number | '' | null
   })
+  const [maxDaysPerMonthError, setMaxDaysPerMonthError] = useState<string | null>(null)
   const [maxDaysError, setMaxDaysError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const MAX_DAYS_LIMIT = 365
@@ -2179,21 +2468,39 @@ function LeaveTypesTab({
   const hasUnsavedChanges = useMemo(() => {
     if (editingType) {
       // For editing: compare with original leave type
+      const currentMonthly = typeof formData.max_days_per_month === 'number' ? formData.max_days_per_month : null
+      const originalMonthly = editingType.max_days_per_month ?? null
       return (
         formData.name.trim() !== editingType.name.trim() ||
         (typeof formData.max_days_per_year === 'number'
           ? formData.max_days_per_year
           : 0) !== (editingType.max_days_per_year ?? 0) ||
+        currentMonthly !== originalMonthly ||
         formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
-        formData.requires_approval !== editingType.requires_approval
+        (typeof formData.max_carry_forward_days === 'number' ? formData.max_carry_forward_days : null) !== (editingType.max_carry_forward_days ?? null) ||
+        formData.is_encashable !== (editingType.is_encashable ?? false) ||
+        formData.probation_eligible !== (editingType.probation_eligible ?? true) ||
+        formData.probation_months_required !== (editingType.probation_months_required ?? 0) ||
+        formData.requires_approval !== editingType.requires_approval ||
+        formData.is_short_leave !== (editingType.is_short_leave ?? false) ||
+        (typeof formData.max_hours_per_leave === 'number' ? formData.max_hours_per_leave : null) !== (editingType.max_hours_per_leave ?? null) ||
+        (typeof formData.max_leaves_per_month === 'number' ? formData.max_leaves_per_month : null) !== (editingType.max_leaves_per_month ?? null)
       )
     } else {
       // For new: check if any field has been filled
       return (
         formData.name.trim() !== '' ||
         formData.max_days_per_year !== '' ||
+        (formData.max_days_per_month !== '' && formData.max_days_per_month !== null) ||
         formData.carry_forward_allowed !== false ||
-        formData.requires_approval !== true
+        (formData.max_carry_forward_days !== '' && formData.max_carry_forward_days !== null) ||
+        formData.is_encashable !== false ||
+        formData.probation_eligible !== true ||
+        formData.probation_months_required !== 0 ||
+        formData.requires_approval !== true ||
+        formData.is_short_leave !== false ||
+        (formData.max_hours_per_leave !== '' && formData.max_hours_per_leave !== null) ||
+        (formData.max_leaves_per_month !== '' && formData.max_leaves_per_month !== null)
       )
     }
   }, [formData, editingType])
@@ -2203,8 +2510,16 @@ function LeaveTypesTab({
     (typeof formData.max_days_per_year === 'number'
       ? formData.max_days_per_year
       : 0) !== (editingType.max_days_per_year ?? 0) ||
+    (typeof formData.max_days_per_month === 'number' ? formData.max_days_per_month : null) !== (editingType.max_days_per_month ?? null) ||
     formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
-    formData.requires_approval !== editingType.requires_approval
+    (typeof formData.max_carry_forward_days === 'number' ? formData.max_carry_forward_days : null) !== (editingType.max_carry_forward_days ?? null) ||
+    formData.is_encashable !== (editingType.is_encashable ?? false) ||
+    formData.probation_eligible !== (editingType.probation_eligible ?? true) ||
+    formData.probation_months_required !== (editingType.probation_months_required ?? 0) ||
+    formData.requires_approval !== editingType.requires_approval ||
+    formData.is_short_leave !== (editingType.is_short_leave ?? false) ||
+    (typeof formData.max_hours_per_leave === 'number' ? formData.max_hours_per_leave : null) !== (editingType.max_hours_per_leave ?? null) ||
+    (typeof formData.max_leaves_per_month === 'number' ? formData.max_leaves_per_month : null) !== (editingType.max_leaves_per_month ?? null)
     : true
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -2273,14 +2588,35 @@ function LeaveTypesTab({
       return
     }
 
+    // Validate max_days_per_month vs max_days_per_year
+    const maxMonthly = typeof formData.max_days_per_month === 'number' ? formData.max_days_per_month : null
+    if (maxMonthly !== null && maxMonthly > 0 && maxDays < maxMonthly * 12) {
+      setMaxDaysPerMonthError(`Max Days Per Year must be at least ${maxMonthly * 12} (${maxMonthly} × 12 months) when monthly limit is ${maxMonthly}`)
+      await Swal.fire({
+        title: 'Validation Error',
+        text: `Max Days Per Year must be at least ${maxMonthly * 12} when monthly limit is ${maxMonthly} day(s). Currently set to ${maxDays}.`,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
     try {
-      const organizationId = profile.organization_id || profile.id
+      const organizationId = profile.role === 'hr' ? profile.organization_id : (profile.organization_id || profile.id)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
       const policyService = new LeavePolicyService(profile)
 
       // Convert to number for submission
       const submitData = {
         ...formData,
-        max_days_per_year: maxDays
+        max_days_per_year: maxDays,
+        max_days_per_month: maxMonthly,
+        max_carry_forward_days: typeof formData.max_carry_forward_days === 'number' ? formData.max_carry_forward_days : null,
+        is_short_leave: formData.is_short_leave,
+        max_hours_per_leave: typeof formData.max_hours_per_leave === 'number' ? formData.max_hours_per_leave : null,
+        max_leaves_per_month: typeof formData.max_leaves_per_month === 'number' ? formData.max_leaves_per_month : null
       }
 
       let response
@@ -2301,13 +2637,22 @@ function LeaveTypesTab({
         const resetData = {
           name: '',
           max_days_per_year: '' as number | '',
+          max_days_per_month: '' as number | '' | null,
           carry_forward_allowed: false,
-          requires_approval: true
+          max_carry_forward_days: '' as number | '' | null,
+          is_encashable: false,
+          probation_eligible: true,
+          probation_months_required: 0 as number,
+          requires_approval: true,
+          is_short_leave: false,
+          max_hours_per_leave: '' as number | '' | null,
+          max_leaves_per_month: '' as number | '' | null
         }
         setShowCreateForm(false)
         setEditingType(null)
         setFormData(resetData)
         setMaxDaysError(null)
+        setMaxDaysPerMonthError(null)
         setNameError(null)
         onReload()
       } else {
@@ -2335,13 +2680,22 @@ function LeaveTypesTab({
       const resetData = {
         name: '',
         max_days_per_year: '' as number | '',
+        max_days_per_month: '' as number | '' | null,
         carry_forward_allowed: false,
-        requires_approval: true
+        max_carry_forward_days: '' as number | '' | null,
+        is_encashable: false,
+        probation_eligible: true,
+        probation_months_required: 0 as number,
+        requires_approval: true,
+        is_short_leave: false,
+        max_hours_per_leave: '' as number | '' | null,
+        max_leaves_per_month: '' as number | '' | null
       }
       setShowCreateForm(false)
       setEditingType(null)
       setFormData(resetData)
       setMaxDaysError(null)
+      setMaxDaysPerMonthError(null)
       setNameError(null)
       return
     }
@@ -2369,8 +2723,16 @@ function LeaveTypesTab({
       const resetData = {
         name: '',
         max_days_per_year: '' as number | '',
+        max_days_per_month: '' as number | '' | null,
         carry_forward_allowed: false,
-        requires_approval: true
+        max_carry_forward_days: '' as number | '' | null,
+        is_encashable: false,
+        probation_eligible: true,
+        probation_months_required: 0 as number,
+        requires_approval: true,
+        is_short_leave: false,
+        max_hours_per_leave: '' as number | '' | null,
+        max_leaves_per_month: '' as number | '' | null
       }
       setShowCreateForm(false)
       setEditingType(null)
@@ -2385,8 +2747,16 @@ function LeaveTypesTab({
     const initial = {
       name: leaveType.name,
       max_days_per_year: leaveType.max_days_per_year as number,
+      max_days_per_month: (leaveType.max_days_per_month ?? '') as number | '' | null,
       carry_forward_allowed: leaveType.carry_forward_allowed,
-      requires_approval: leaveType.requires_approval
+      max_carry_forward_days: (leaveType.max_carry_forward_days ?? '') as number | '' | null,
+      is_encashable: leaveType.is_encashable ?? false,
+      probation_eligible: leaveType.probation_eligible ?? true,
+      probation_months_required: leaveType.probation_months_required ?? 0,
+      requires_approval: leaveType.requires_approval,
+      is_short_leave: leaveType.is_short_leave ?? false,
+      max_hours_per_leave: (leaveType.max_hours_per_leave ?? '') as number | '' | null,
+      max_leaves_per_month: (leaveType.max_leaves_per_month ?? '') as number | '' | null
     }
     setFormData(initial)
     setShowCreateForm(true)
@@ -2473,6 +2843,53 @@ function LeaveTypesTab({
     }
   }
 
+  const handleDelete = async (leaveTypeId: string, leaveTypeName: string) => {
+    if (!profile || !isOrgAdmin) return
+
+    const result = await Swal.fire({
+      title: 'Delete Leave Type?',
+      html: `<p>Are you sure you want to permanently delete <strong>"${leaveTypeName}"</strong>?</p><p class="mt-2 text-sm" style="color: #dc2626;">This will delete <strong>all</strong> associated leave requests and leave balances for every employee. This action <strong>cannot be undone</strong>.</p>`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, delete permanently',
+      cancelButtonText: 'Cancel'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        const policyService = new LeavePolicyService(profile)
+        const response = await policyService.deleteLeaveType(leaveTypeId)
+
+        if (response.success) {
+          await Swal.fire({
+            title: 'Deleted',
+            text: response.message,
+            icon: 'success',
+            confirmButtonText: 'OK'
+          })
+          onReload()
+        } else {
+          await Swal.fire({
+            title: 'Error',
+            text: response.message,
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+        }
+      } catch (error) {
+        console.error('Error deleting leave type:', error)
+        await Swal.fire({
+          title: 'Error',
+          text: 'Failed to delete leave type',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+      }
+    }
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -2487,8 +2904,16 @@ function LeaveTypesTab({
               const initial = {
                 name: '',
                 max_days_per_year: '' as number | '',
+                max_days_per_month: '' as number | '' | null,
                 carry_forward_allowed: false,
-                requires_approval: true
+                max_carry_forward_days: '' as number | '' | null,
+                is_encashable: false,
+                probation_eligible: true,
+                probation_months_required: 0 as number,
+                requires_approval: true,
+                is_short_leave: false,
+                max_hours_per_leave: '' as number | '' | null,
+                max_leaves_per_month: '' as number | '' | null
               }
               setFormData(initial)
               setMaxDaysError(null)
@@ -2518,71 +2943,131 @@ function LeaveTypesTab({
           {types.map((type) => (
             <div
               key={type.id}
-              className={`border rounded-lg p-4 ${type.is_active ? 'border-neutral-200 bg-white' : 'border-neutral-300 bg-neutral-50'
-                }`}
+              className={`group relative border-1 border-neutral-200 rounded-xl p-5`}
             >
-              <div className="flex items-start justify-between mb-3">
-                <h3
-                  className="text-lg font-semibold text-neutral-900 truncate max-w-xs"
-                  title={type.name}
-                >
-                  {type.name}
-                </h3>
-                <span
-                  className={`px-2 py-1 rounded text-xs font-medium ${type.is_active
-                    ? 'bg-success/10 text-success'
-                    : 'bg-neutral-200 text-neutral-600'
-                    }`}
-                >
+              {/* Header Section */}
+              <div className="flex items-start justify-between mb-4">
+                <div className="overflow-hidden">
+                  <h3 className="text-lg font-bold text-neutral-900 truncate" title={type.name}>
+                    {type.name}
+                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-xs text-neutral-500 uppercase tracking-wider font-semibold">Leave Type</p>
+                    {type.is_short_leave && (
+                      <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
+                    )}
+                  </div>
+                </div>
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-tight ${type.is_active ? 'bg-success/10 text-success' : 'bg-neutral-200 text-neutral-600'
+                  }`}>
                   {type.is_active ? 'Active' : 'Inactive'}
                 </span>
               </div>
 
-              <div className="space-y-2 text-sm text-neutral-600 mb-4">
-                <div className="flex justify-between">
-                  <span>Max Days/Year:</span>
-                  <span className="font-medium text-neutral-900">{type.max_days_per_year}</span>
+              {/* Days/Hours Stats Grid */}
+              <div className="grid grid-cols-2 gap-3 mb-5">
+                {type.is_short_leave ? (
+                  <>
+                    <div className="bg-amber-50 p-2.5 rounded-lg border border-amber-100">
+                      <p className="text-[10px] text-amber-600 uppercase font-bold">Max Hour(s) / Leave</p>
+                      <p className="text-xl font-black text-amber-800">{type.max_hours_per_leave ?? '-'}</p>
+                    </div>
+                    <div className="bg-amber-50 p-2.5 rounded-lg border border-amber-100">
+                      <p className="text-[10px] text-amber-600 uppercase font-bold">Leaves / Month</p>
+                      <p className="text-xl font-black text-amber-800">{type.max_leaves_per_month ?? '-'}</p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                <div className="bg-neutral-50 p-2.5 rounded-lg border border-neutral-100">
+                  <p className="text-[10px] text-neutral-500 uppercase font-bold">Max / Year</p>
+                  <p className="text-xl font-black text-neutral-800">{type.max_days_per_year}</p>
                 </div>
-                {type.carry_forward_allowed && (
-                  <div className="flex items-center text-success">
-                    <i className="fas fa-check-circle mr-2"></i>
-                    <span>Carry forward allowed</span>
+                {(type.max_days_per_month ?? 0) > 0 && (
+                  <div className="bg-primary/5 p-2.5 rounded-lg border border-primary/10">
+                    <p className="text-[10px] text-primary/70 uppercase font-bold">Max / Month</p>
+                    <p className="text-xl font-black text-primary">{type.max_days_per_month}</p>
                   </div>
                 )}
+                  </>
+                )}
+              </div>
+
+              {/* Feature Tags Area */}
+              <div className="flex flex-wrap gap-2 mb-6 min-h-[60px]">
+                {/* Carry Forward */}
+                {type.carry_forward_allowed && (
+                  <div className="flex items-center text-[11px] font-medium bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md border border-emerald-100">
+                    <i className="fas fa-redo-alt mr-1.5 opacity-70"></i>
+                    CF: {type.max_carry_forward_days || '∞'} days
+                  </div>
+                )}
+
+                {/* Encashable */}
+                <div className={`flex items-center text-[11px] font-medium px-2 py-1 rounded-md border ${type.is_encashable
+                    ? 'bg-blue-50 text-blue-700 border-blue-100'
+                    : 'bg-neutral-100 text-neutral-500 border-neutral-200'
+                  }`}>
+                  <i className={`fas ${type.is_encashable ? 'fa-wallet' : 'fa-minus-circle'} mr-1.5 opacity-70`}></i>
+                  {type.is_encashable ? 'Encashable' : 'Non-encashable'}
+                </div>
+
+                {/* Probation */}
+                <div className={`flex items-center text-[11px] font-medium px-2 py-1 rounded-md border ${type.probation_eligible !== false
+                    ? 'bg-purple-50 text-purple-700 border-purple-100'
+                    : 'bg-amber-50 text-amber-700 border-amber-100'
+                  }`}>
+                  <i className={`fas ${type.probation_eligible !== false ? 'fa-users' : 'fa-user-clock'} mr-1.5 opacity-70`}></i>
+                  {type.probation_eligible !== false ? 'Everyone' : `After ${type.probation_months_required || 3}m`}
+                </div>
+
+                {/* Approval */}
                 {type.requires_approval && (
-                  <div className="flex items-center text-info">
-                    <i className="fas fa-check-circle mr-2"></i>
-                    <span>Requires approval</span>
+                  <div className="flex items-center text-[11px] font-medium bg-amber-50 px-2 py-1 rounded-md border border-amber-100">
+                    <i className="fas fa-lock mr-1.5 opacity-70"></i>
+                    Requires Approval
                   </div>
                 )}
               </div>
 
+              {/* Admin Actions */}
               {isOrgAdmin && (
-                <div className="flex gap-2">
+                <div className="flex gap-2 pt-4 border-t border-neutral-100">
+                  <div className="flex gap-1.5 w-1/2">
+                    <button
+                      onClick={() => handleEdit(type)}
+                      className="flex-1 h-9 bg-white border border-neutral-200 text-neutral-600 rounded-lg hover:bg-neutral-50 hover:text-primary transition-all flex items-center justify-center text-sm shadow-sm"
+                      title="Edit Details"
+                    >
+                      <i className="fas fa-pen text-[12px]"></i>
+                    </button>
+
+                    {type.is_active ? (
+                      <button
+                        onClick={() => void handleDeactivate(type.id)}
+                        className="flex-1 h-9 border border-red-200 text-red-500 rounded-lg hover:bg-red-50 transition-all flex items-center justify-center text-sm shadow-sm"
+                        title="Deactivate"
+                      >
+                        <i className="fas fa-power-off text-[12px]"></i>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => void handleActivate(type.id)}
+                        className="flex-1 h-9 bg-success text-white rounded-lg hover:shadow-lg hover:shadow-success/20 transition-all flex items-center justify-center text-sm"
+                        title="Activate"
+                      >
+                        <i className="fas fa-check text-[12px]"></i>
+                      </button>
+                    )}
+                  </div>
+
                   <button
-                    onClick={() => handleEdit(type)}
-                    className="flex-1 px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors cursor-pointer text-sm font-medium"
+                    onClick={() => void handleDelete(type.id, type.name)}
+                    className="w-1/2 h-9 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-all flex items-center justify-center text-sm font-semibold shadow-sm"
                   >
-                    <i className="fas fa-edit mr-1"></i>
-                    Edit
+                    <i className="fas fa-trash-alt mr-2 text-[12px]"></i>
+                    Delete
                   </button>
-                  {type.is_active ? (
-                    <button
-                      onClick={() => void handleDeactivate(type.id)}
-                      className="flex-1 px-3 py-2 bg-error/10 text-error rounded-lg hover:bg-error/20 transition-colors cursor-pointer text-sm font-medium"
-                    >
-                      <i className="fas fa-ban mr-1"></i>
-                      Deactivate
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => void handleActivate(type.id)}
-                      className="flex-1 px-3 py-2 bg-success/10 text-success rounded-lg hover:bg-success/20 transition-colors cursor-pointer text-sm font-medium"
-                    >
-                      <i className="fas fa-check mr-1"></i>
-                      Activate
-                    </button>
-                  )}
                 </div>
               )}
             </div>
@@ -2667,6 +3152,119 @@ function LeaveTypesTab({
                 </p>
               </div>
 
+              {/* Short Leave Checkbox */}
+              <div className="flex items-center p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <input
+                  type="checkbox"
+                  id="is_short_leave"
+                  checked={formData.is_short_leave}
+                  onChange={(e) => {
+                    const isShort = e.target.checked
+                    setFormData({
+                      ...formData,
+                      is_short_leave: isShort,
+                      // Auto-set SL defaults
+                      ...(isShort ? {
+                        carry_forward_allowed: false,
+                        max_carry_forward_days: '' as number | '' | null,
+                        is_encashable: false,
+                        requires_approval: true,
+                        probation_eligible: false,
+                        probation_months_required: 3,
+                        max_days_per_year: 0 as number | '',
+                        max_days_per_month: '' as number | '' | null,
+                        max_hours_per_leave: '' as number | '' | null,
+                        max_leaves_per_month: '' as number | '' | null
+                      } : {
+                        max_hours_per_leave: '' as number | '' | null,
+                        max_leaves_per_month: '' as number | '' | null,
+                        max_days_per_year: '' as number | '',
+                        max_days_per_month: '' as number | '' | null
+                      })
+                    })
+                    setMaxDaysError(null)
+                    setMaxDaysPerMonthError(null)
+                  }}
+                  className="w-4 h-4 text-amber-600 border-amber-300 rounded focus:ring-amber-500"
+                />
+                <label htmlFor="is_short_leave" className="ml-2 text-sm font-medium text-amber-800">
+                  <i className="fas fa-clock mr-1"></i>
+                  Short Leave (Hour-based)
+                </label>
+                {formData.is_short_leave && (
+                  <span className="ml-auto text-[10px] bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full font-semibold uppercase">
+                    SL Mode
+                  </span>
+                )}
+              </div>
+
+              {/* SL Mode: Max Hours Per Leave + Max Leaves Per Month */}
+              {formData.is_short_leave ? (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                      Max Hours Per Leave <span className="text-error">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0.5"
+                      max="12"
+                      step="0.5"
+                      value={formData.max_hours_per_leave === '' || formData.max_hours_per_leave === null ? '' : formData.max_hours_per_leave}
+                      onChange={(e) => {
+                        const inputValue = e.target.value
+                        if (inputValue === '') {
+                          setFormData({ ...formData, max_hours_per_leave: '' })
+                          return
+                        }
+                        const value = parseFloat(inputValue)
+                        if (isNaN(value)) return
+                        if (value > 12) return
+                        setFormData({ ...formData, max_hours_per_leave: value })
+                      }}
+                      placeholder="e.g., 2"
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      required
+                    />
+                    <p className="mt-1 text-xs text-neutral-500">
+                      <i className="fas fa-info-circle mr-1"></i>
+                      Maximum hours an employee can take per Short Leave instance (capped to remaining shift time).
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                      Max Leaves Per Month <span className="text-error">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="30"
+                      value={formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null ? '' : formData.max_leaves_per_month}
+                      onChange={(e) => {
+                        const inputValue = e.target.value
+                        if (inputValue === '') {
+                          setFormData({ ...formData, max_leaves_per_month: '', max_days_per_year: 0 })
+                          return
+                        }
+                        const value = parseInt(inputValue)
+                        if (isNaN(value)) return
+                        if (value > 30) return
+                        // Auto-set max_days_per_year = leaves_per_month * 12 for balance tracking
+                        setFormData({ ...formData, max_leaves_per_month: value, max_days_per_year: value * 12 })
+                      }}
+                      placeholder="e.g., 3"
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      required
+                    />
+                    <p className="mt-1 text-xs text-neutral-500">
+                      <i className="fas fa-info-circle mr-1"></i>
+                      Maximum number of Short Leaves allowed per calendar month.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Max Days Per Year <span className="text-error">*</span>
@@ -2724,29 +3322,183 @@ function LeaveTypesTab({
                 )}
               </div>
 
-              <div className="flex items-center">
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Max Days Per Month <span className="text-neutral-400 text-xs">(Optional)</span>
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={formData.max_days_per_month === '' || formData.max_days_per_month === null ? '' : formData.max_days_per_month}
+                  onChange={(e) => {
+                    const inputValue = e.target.value
+                    if (inputValue === '') {
+                      setFormData({ ...formData, max_days_per_month: '' })
+                      setMaxDaysPerMonthError(null)
+                      return
+                    }
+                    const value = parseInt(inputValue)
+                    if (isNaN(value)) return
+                    if (value > 31) return
+
+                    setFormData(prev => {
+                      const updated = { ...prev, max_days_per_month: value }
+                      // Auto-fill yearly if not manually set or if current yearly is less than required minimum
+                      const minYearly = value * 12
+                      const currentYearly = typeof prev.max_days_per_year === 'number' ? prev.max_days_per_year : 0
+                      if (currentYearly < minYearly) {
+                        updated.max_days_per_year = minYearly
+                      }
+                      return updated
+                    })
+
+                    if (maxDaysPerMonthError) {
+                      setMaxDaysPerMonthError(null)
+                    }
+                    if (maxDaysError) {
+                      setMaxDaysError(null)
+                    }
+                  }}
+                  placeholder="e.g., 1"
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${maxDaysPerMonthError
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-primary'
+                    }`}
+                />
+                {maxDaysPerMonthError && (
+                  <p className="mt-1 text-sm text-error flex items-center">
+                    <i className="fas fa-exclamation-circle mr-1"></i>
+                    {maxDaysPerMonthError}
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-neutral-500">
+                  <i className="fas fa-info-circle mr-1"></i>
+                  Leave blank for no monthly limit. If set, employees can only use this many days of this leave type per month.
+                  {typeof formData.max_days_per_month === 'number' && formData.max_days_per_month > 0 && (
+                    <span className="block mt-1 text-primary font-medium">
+                      Min yearly quota needed: {formData.max_days_per_month * 12} days ({formData.max_days_per_month} × 12 months)
+                    </span>
+                  )}
+                </p>
+              </div>
+                </>
+              )}
+
+              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
                 <input
                   type="checkbox"
                   id="carry_forward"
                   checked={formData.carry_forward_allowed}
-                  onChange={(e) => setFormData({ ...formData, carry_forward_allowed: e.target.checked })}
+                  disabled={formData.is_short_leave}
+                  onChange={(e) => setFormData({ ...formData, carry_forward_allowed: e.target.checked, max_carry_forward_days: e.target.checked ? formData.max_carry_forward_days : '' })}
                   className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
                 />
                 <label htmlFor="carry_forward" className="ml-2 text-sm text-neutral-700">
                   Allow carry forward to next year
+                  {formData.is_short_leave && <span className="text-xs text-amber-600 ml-1">(N/A for Short Leave)</span>}
                 </label>
               </div>
 
-              <div className="flex items-center">
+              {formData.carry_forward_allowed && (
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">
+                    Max Carry Forward Days
+                    <span className="text-neutral-500 font-normal ml-1">(optional)</span>
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.max_carry_forward_days === null ? '' : formData.max_carry_forward_days}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      if (val === '') {
+                        setFormData({ ...formData, max_carry_forward_days: '' })
+                      } else {
+                        const num = parseInt(val)
+                        if (!isNaN(num) && num >= 0) {
+                          setFormData({ ...formData, max_carry_forward_days: num })
+                        }
+                      }
+                    }}
+                    placeholder="e.g., 30 (leave blank for unlimited)"
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                  <p className="mt-1 text-xs text-neutral-500">
+                    <i className="fas fa-info-circle mr-1"></i>
+                    Maximum days that can be carried forward. Leave blank for no limit.
+                  </p>
+                </div>
+              )}
+
+              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
+                <input
+                  type="checkbox"
+                  id="is_encashable"
+                  checked={formData.is_encashable}
+                  disabled={formData.is_short_leave}
+                  onChange={(e) => setFormData({ ...formData, is_encashable: e.target.checked })}
+                  className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+                />
+                <label htmlFor="is_encashable" className="ml-2 text-sm text-neutral-700">
+                  Encashable (unused leave can be cashed out)
+                  {formData.is_short_leave && <span className="text-xs text-amber-600 ml-1">(N/A for Short Leave)</span>}
+                </label>
+              </div>
+
+              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
+                <input
+                  type="checkbox"
+                  id="probation_eligible"
+                  checked={formData.probation_eligible}
+                  disabled={formData.is_short_leave}
+                  onChange={(e) => setFormData({ ...formData, probation_eligible: e.target.checked, probation_months_required: e.target.checked ? 0 : (formData.probation_months_required || 3) })}
+                  className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+                />
+                <label htmlFor="probation_eligible" className="ml-2 text-sm text-neutral-700">
+                  Available during probation
+                  {formData.is_short_leave && <span className="text-xs text-amber-600 ml-1">(3 months required for SL)</span>}
+                </label>
+              </div>
+
+              {!formData.probation_eligible && (
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1">
+                    Months of Service Required
+                  </label>
+                  <input
+                    type="number"
+                    readOnly
+                    value={formData.probation_months_required}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value)
+                      if (!isNaN(val) && val >= 0) {
+                        setFormData({ ...formData, probation_months_required: val })
+                      }
+                    }}
+                    min="0"
+                    max="24"
+                    placeholder="e.g., 3"
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                  <p className="mt-1 text-xs text-neutral-500">
+                    <i className="fas fa-info-circle mr-1"></i>
+                    Employees must complete this many months of service before they can use this leave type.
+                  </p>
+                </div>
+              )}
+
+              <div className={`flex items-center ${formData.is_short_leave ? 'opacity-50' : ''}`}>
                 <input
                   type="checkbox"
                   id="requires_approval"
                   checked={formData.requires_approval}
+                  disabled={formData.is_short_leave}
                   onChange={(e) => setFormData({ ...formData, requires_approval: e.target.checked })}
                   className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
                 />
                 <label htmlFor="requires_approval" className="ml-2 text-sm text-neutral-700">
                   Requires approval
+                  {formData.is_short_leave && <span className="text-xs text-amber-600 ml-1">(Always required for SL)</span>}
                 </label>
               </div>
 
@@ -2762,20 +3514,25 @@ function LeaveTypesTab({
                   type="submit"
                   disabled={
                     !formData.name.trim() ||
-                    formData.max_days_per_year === '' ||
-                    typeof formData.max_days_per_year !== 'number' ||
-                    formData.max_days_per_year <= 0 ||
                     !!nameError ||
                     !!maxDaysError ||
-                    (editingType !== null && !hasFormChanges)
+                    (editingType !== null && !hasFormChanges) ||
+                    (formData.is_short_leave
+                      ? (formData.max_hours_per_leave === '' || formData.max_hours_per_leave === null || (typeof formData.max_hours_per_leave === 'number' && formData.max_hours_per_leave <= 0) ||
+                         formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null || (typeof formData.max_leaves_per_month === 'number' && formData.max_leaves_per_month <= 0))
+                      : (formData.max_days_per_year === '' || typeof formData.max_days_per_year !== 'number' || formData.max_days_per_year <= 0)
+                    )
                   }
-                  className={`px-4 py-2 rounded-lg transition-colors ${!formData.name.trim() ||
-                    formData.max_days_per_year === '' ||
-                    typeof formData.max_days_per_year !== 'number' ||
-                    formData.max_days_per_year <= 0 ||
+                  className={`px-4 py-2 rounded-lg transition-colors ${
+                    !formData.name.trim() ||
                     !!nameError ||
                     !!maxDaysError ||
-                    (editingType !== null && !hasFormChanges)
+                    (editingType !== null && !hasFormChanges) ||
+                    (formData.is_short_leave
+                      ? (formData.max_hours_per_leave === '' || formData.max_hours_per_leave === null || (typeof formData.max_hours_per_leave === 'number' && formData.max_hours_per_leave <= 0) ||
+                         formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null || (typeof formData.max_leaves_per_month === 'number' && formData.max_leaves_per_month <= 0))
+                      : (formData.max_days_per_year === '' || typeof formData.max_days_per_year !== 'number' || formData.max_days_per_year <= 0)
+                    )
                     ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
                     : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
                     }`}

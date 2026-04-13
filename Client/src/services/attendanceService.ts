@@ -162,6 +162,31 @@ export class AttendanceService {
   }
 
   /**
+   * Get attendance summary for a custom date range
+   */
+  async getAttendanceSummaryByDateRange(
+    userId: string,
+    startDate: Date,
+    endDate: Date
+  ): Promise<AttendanceSummary> {
+    try {
+      const startDateStr = startDate.toISOString().split('T')[0]
+      const endDateStr = endDate.toISOString().split('T')[0]
+      
+      const response = await fetch(`${API_BASE_URL}/api/attendance/summary/range?userId=${userId}&startDate=${startDateStr}&endDate=${endDateStr}`, {
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) throw new Error('Failed to fetch attendance summary range')
+      const result = await response.json()
+      return result.data
+    } catch (error) {
+      console.error('Error in getAttendanceSummaryByDateRange:', error)
+      throw error
+    }
+  }
+
+  /**
    * Update attendance status (for HR/managers)
    */
   async updateAttendanceStatus(

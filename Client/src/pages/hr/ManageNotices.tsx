@@ -10,6 +10,7 @@ export default function ManageNotices() {
     const { data: profile, loading: profileLoading } = useProfile()
     const [loading, setLoading] = useState(false)
     const [notices, setNotices] = useState<Notice[]>([])
+    const [searchTerm, setSearchTerm] = useState('')
     const [showAddModal, setShowAddModal] = useState(false)
     const [formData, setFormData] = useState({
         title: '',
@@ -121,28 +122,59 @@ export default function ManageNotices() {
         }
     }
 
+    const filteredNotices = notices.filter(n => {
+        const searchLower = searchTerm.toLowerCase().trim()
+        if (!searchLower) return true
+        return n.title.toLowerCase().includes(searchLower) || 
+               n.content.toLowerCase().includes(searchLower)
+    })
+
     if (profileLoading || loading) return <Loader />
 
     return (
         <div className="mx-auto w-full max-w-7xl p-6">
-            
-            <div className="mb-8 flex items-center justify-between">
-                <div>
-                    <div className="flex items-center mb-2">
-                        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                            <i className="fas fa-bullhorn text-white text-xl"></i>
-                        </div>
-                        <h1 className="text-4xl font-bold text-neutral-800">Notice Management</h1>
+            {/* Header */}
+            <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center">
+                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                        <i className="fas fa-bullhorn text-white text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 className="text-4xl font-bold text-neutral-800 mb-2">Notice Management</h1>
+                        <p className="text-neutral-600 text-lg">Create and manage company-wide announcements</p>
                     </div>
                     <p className="text-neutral-600 text-lg">Create and manage company-wide announcements</p>
                 </div>
-                <button
-                    onClick={() => setShowAddModal(true)}
-                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
-                >
-                    <i className="fas fa-plus mr-2"></i>
-                    Add Notice
-                </button>
+
+                <div className="flex items-center gap-4 w-full md:w-auto">
+                    <div className="relative flex-1 md:w-64 lg:w-80">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i className="fas fa-search text-neutral-400"></i>
+                        </div>
+                        <input
+                            type="text"
+                            placeholder="Search notices..."
+                            className="w-full pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                        {searchTerm && (
+                            <button
+                                onClick={() => setSearchTerm('')}
+                                className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                            >
+                                <i className="fas fa-times-circle"></i>
+                            </button>
+                        )}
+                    </div>
+                    <button
+                        onClick={() => setShowAddModal(true)}
+                        className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-all shadow-md font-bold whitespace-nowrap cursor-pointer flex items-center"
+                    >
+                        <i className="fas fa-plus mr-2"></i>
+                        Add Notice
+                    </button>
+                </div>
             </div>
 
             
@@ -174,7 +206,7 @@ export default function ManageNotices() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {notices.map((notice) => (
+                                {filteredNotices.map((notice) => (
                                     <tr key={notice.id} className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors">
                                         <td className="py-4 px-4">
                                             <div>

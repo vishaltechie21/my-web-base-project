@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import type { Feedback, FeedbackPriority, FeedbackStatus } from '../../types/feedback';
+import Swal from 'sweetalert2';
 
 export default function FeedbackList() {
   const navigate = useNavigate();
@@ -13,6 +14,7 @@ export default function FeedbackList() {
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>('');
@@ -43,23 +45,13 @@ export default function FeedbackList() {
     loadFeedbacks();
   }, [loadFeedbacks]);
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    if (!window.confirm('Are you sure you want to delete this feedback?')) return;
-    if (!user) return;
-
-    try {
-      setDeletingId(id);
-      const service = new FeedbackService(user, organizationId);
-      await service.deleteFeedback(id);
-      setFeedbacks(prev => prev.filter(item => item.id !== id));
-    } catch (err) {
-      console.error('Delete error:', err);
-      alert(err instanceof Error ? err.message : 'Failed to delete feedback');
-    } finally {
-      setDeletingId(null);
-    }
-  };
+  const filteredFeedbacks = feedbacks.filter(fb => {
+    const searchLower = searchTerm.toLowerCase().trim();
+    if (!searchLower) return true;
+    return (fb.title?.toLowerCase().includes(searchLower) || 
+            fb.description?.toLowerCase().includes(searchLower) ||
+            fb.recipient?.full_name?.toLowerCase().includes(searchLower));
+  });
 
   const getPriorityBadge = (priority: FeedbackPriority) => {
     switch (priority) {
@@ -92,6 +84,45 @@ export default function FeedbackList() {
     }
   };
 
+  const handleDelete = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    if (!user) return;
+
+    try {
+      const result = await Swal.fire({
+        title: 'Are you sure?',
+        text: "You won't be able to revert this!",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Yes, delete it!'
+      });
+
+      if (result.isConfirmed) {
+        setDeletingId(id);
+        const service = new FeedbackService(user, organizationId);
+        await service.deleteFeedback(id);
+        
+        await Swal.fire(
+          'Deleted!',
+          'Feedback has been deleted.',
+          'success'
+        );
+        
+        loadFeedbacks();
+      }
+    } catch (err) {
+      Swal.fire(
+        'Error!',
+        err instanceof Error ? err.message : 'Failed to delete feedback',
+        'error'
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
       
@@ -103,68 +134,103 @@ export default function FeedbackList() {
             </div>
             <h1 className="text-4xl font-bold text-neutral-800">Feedback & Support</h1>
           </div>
-          <p className="text-neutral-600 text-lg">Manage your feedback, complaints, and suggestions</p>
         </div>
-        <button
-          onClick={() => navigate('/feedback/create')}
-          className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary"
-        >
-          <i className="fas fa-plus mr-2"></i>
-          New Feedback
-        </button>
+
+        <div className="flex items-center space-x-4 w-full md:w-auto">
+          <div className="relative flex-1 md:w-64 lg:w-80">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <i className="fas fa-search text-neutral-400"></i>
+            </div>
+            <input
+              type="text"
+              placeholder="Search feedback..."
+              className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm('')}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+              >
+                <i className="fas fa-times-circle"></i>
+              </button>
+            )}
+          </div>
+          <button
+            onClick={() => navigate('/feedback/create')}
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-md text-sm font-semibold text-white bg-primary hover:bg-primary-dark transition-all whitespace-nowrap"
+          >
+            <i className="fas fa-plus mr-2"></i>
+            New Feedback
+          </button>
+        </div>
       </div>
 
-      
-      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 mb-6 flex flex-wrap gap-4 items-center">
-        <div className="flex items-center gap-2">
-          <i className="fas fa-filter text-gray-400"></i>
-          <span className="text-sm font-medium text-gray-700">Filter by:</span>
+      {/* Filters Section */}
+      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 mb-6 flex flex-wrap gap-4 justify-between items-center">
+        <div className="relative flex-grow max-w-sm mr-2">
+          <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+          <input
+            type="text"
+            placeholder="Search feedback..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:ring-primary focus:border-primary focus:outline-none"
+          />
         </div>
+        <div className="flex justify-evenly gap-2">
+            <div className="flex items-center gap-2 hidden sm:flex">
+              <i className="fas fa-filter text-gray-400"></i>
+              <span className="text-sm font-medium text-gray-700">Filter by:</span>
+            </div>
 
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
-        >
-          <option value="">All Statuses</option>
-          <option value="new">New</option>
-          <option value="in_progress">In Progress</option>
-          <option value="waiting">Waiting</option>
-          <option value="resolved">Resolved</option>
-          <option value="closed">Closed</option>
-        </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
+            >
+              <option value="">All Statuses</option>
+              <option value="new">New</option>
+              <option value="in_progress">In Progress</option>
+              <option value="waiting">Waiting</option>
+              <option value="resolved">Resolved</option>
+              <option value="closed">Closed</option>
+            </select>
 
-        <select
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-          className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
-        >
-          <option value="">All Types</option>
-          <option value="complaint">Complaint</option>
-          <option value="suggestion">Suggestion</option>
-          <option value="appreciation">Appreciation</option>
-          <option value="issue">Issue</option>
-        </select>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
+            >
+              <option value="">All Types</option>
+              <option value="complaint">Complaint</option>
+              <option value="suggestion">Suggestion</option>
+              <option value="appreciation">Appreciation</option>
+              <option value="issue">Issue</option>
+            </select>
 
-        <select
-          value={priorityFilter}
-          onChange={(e) => setPriorityFilter(e.target.value)}
-          className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
-        >
-          <option value="">All Priorities</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-        </select>
+            <select
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value)}
+              className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
+            >
+              <option value="">All Priorities</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
 
-        {(statusFilter || typeFilter || priorityFilter) && (
-          <button
-            onClick={() => { setStatusFilter(''); setTypeFilter(''); setPriorityFilter(''); }}
-            className="text-sm text-gray-500 hover:text-gray-700 underline ml-auto"
-          >
-            Clear Filters
-          </button>
-        )}
+            {(statusFilter || typeFilter || priorityFilter || searchTerm) && (
+              <button
+                onClick={() => { setStatusFilter(''); setTypeFilter(''); setPriorityFilter(''); setSearchTerm(''); }}
+                className="text-sm text-gray-500 hover:text-gray-700 underline ml-auto"
+              >
+                Clear Filters
+              </button>
+            )}
+        </div>
+        
       </div>
 
       {error && (
@@ -180,8 +246,8 @@ export default function FeedbackList() {
         </div>
       )}
 
-      
-      {loading && feedbacks.length === 0 ? (
+      {/* Loading State */}
+      {loading && filteredFeedbacks.length === 0 ? (
         <div className="flex justify-center items-center h-64">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
         </div>
@@ -201,17 +267,28 @@ export default function FeedbackList() {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {feedbacks.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-gray-500">
-                      <div className="flex flex-col items-center justify-center">
-                        <i className="fas fa-inbox text-4xl text-gray-300 mb-3"></i>
-                        <p>No feedback found.</p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  feedbacks.map((item) => (
+                {(() => {
+                  const filteredFeedbacks = feedbacks.filter(feedback => {
+                    if (!searchTerm.trim()) return true;
+                    const lower = searchTerm.toLowerCase();
+                    return (feedback.title || '').toLowerCase().includes(lower) ||
+                      (feedback.recipient_type === 'individual' && feedback.recipient?.full_name?.toLowerCase().includes(lower));
+                  });
+
+                  if (filteredFeedbacks.length === 0) {
+                    return (
+                      <tr>
+                        <td colSpan={7} className="px-6 py-10 text-center text-gray-500">
+                          <div className="flex flex-col items-center justify-center">
+                            <i className="fas fa-search text-4xl text-gray-300 mb-3"></i>
+                            <p>No feedback found matching your search.</p>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  return filteredFeedbacks.map((item) => (
                     <tr
                       key={item.id}
                       className="hover:bg-gray-50 cursor-pointer transition-colors duration-150 ease-in-out"
@@ -277,8 +354,8 @@ export default function FeedbackList() {
                         </div>
                       </td>
                     </tr>
-                  ))
-                )}
+                  ));
+                })()}
               </tbody>
             </table>
           </div>

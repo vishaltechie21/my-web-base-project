@@ -994,6 +994,9 @@ function ViewMembersModal({
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
+  const activeMembers = members.filter(m => !m.status || m.status === 'active');
+  const inactiveCount = members.length - activeMembers.length;
+
   useEffect(() => {
     const fetchMembers = async () => {
       setLoading(true);
@@ -1002,7 +1005,6 @@ function ViewMembersModal({
           .from("users")
           .select("*")
           .eq("department", department.name)
-          .eq("status", "active")
           .order("name");
 
         if (error) throw error;
@@ -1035,20 +1037,28 @@ function ViewMembersModal({
           </button>
         </div>
 
+        {/* Warning Badge for Inactive members */}
+        {inactiveCount > 0 && (
+          <div className="bg-amber-50 text-amber-700 px-6 py-3 border-b border-amber-100 flex items-center text-sm font-medium shrink-0">
+            <i className="fas fa-info-circle mr-2 text-amber-500"></i>
+            This department currently has {inactiveCount} inactive/deleted member{inactiveCount !== 1 ? 's' : ''} not shown below.
+          </div>
+        )}
+
         {/* List */}
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
             <div className="flex justify-center items-center py-20">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>
-          ) : members.length === 0 ? (
+          ) : activeMembers.length === 0 ? (
             <div className="text-center py-12">
               <i className="fas fa-users-slash text-neutral-300 text-4xl mb-4"></i>
-              <p className="text-neutral-500">No members found in this department</p>
+              <p className="text-neutral-500">No active members found in this department</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4">
-              {members.map(member => (
+              {activeMembers.map(member => (
                 <div
                   key={member.id}
                   onClick={() => {

@@ -7,10 +7,11 @@ import { LeaveService } from '../../services/leaveService'
 import { PerformanceService } from '../../services/performanceService'
 import { DocumentService } from '../../services/documentService'
 import { supabase } from '../../lib/supabase'
+import { ShiftService } from '../../services/shiftService'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { clearOrganizationFeaturesCache } from '../../utils/features'
 import Swal from 'sweetalert2'
-import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus, EmployeeFormData } from '../../types/hrms'
+import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus, EmployeeFormData, WorkingShift } from '../../types/hrms'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
 import EmployeeProfileHeader from './EmployeeProfileHeader'
 import EmployeeProfileOverview from './EmployeeProfileOverview'
@@ -31,6 +32,7 @@ export default function EmployeeProfile() {
   const [kpis, setKpis] = useState<EmployeeKPI[]>([])
   const [appraisals, setAppraisals] = useState<Appraisal[]>([])
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
+  const [shifts, setShifts] = useState<WorkingShift[]>([])
   const [showFeatureModal, setShowFeatureModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
 
@@ -103,6 +105,16 @@ export default function EmployeeProfile() {
           setDocuments(docs)
         } catch (error) {
           console.error('Error loading documents:', error)
+        }
+
+        // Load working shifts for assignment dropdown
+        try {
+          const shiftService = new ShiftService(profile)
+          const orgId = profile.organization_id || profile.id
+          const orgShifts = await shiftService.getShifts(orgId)
+          setShifts(orgShifts)
+        } catch (error) {
+          console.error('Error loading shifts:', error)
         }
       } catch (error) {
         console.error('Error loading employee profile:', error)
@@ -219,6 +231,9 @@ export default function EmployeeProfile() {
           onManageFeatures={() => setShowFeatureModal(true)}
           canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr'}
           canChangeStatus={profile?.role === 'organization' || profile?.role === 'hr'}
+          shifts={shifts}
+          canManageShifts={profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'}
+          viewerProfile={profile}
           onChangeStatus={async () => {
             if (!profile || (profile.role !== 'organization' && profile.role !== 'hr')) {
               return

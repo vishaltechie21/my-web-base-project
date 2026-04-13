@@ -2256,9 +2256,13 @@ export type Database = {
           created_at: string
           end_date: string
           id: string
+          is_short_leave: boolean
           leave_type_id: string
           reason: string
           rejection_reason: string | null
+          sl_date: string | null
+          sl_hours: number | null
+          sl_start_time: string | null
           start_date: string
           status: Database["public"]["Enums"]["leave_request_status"]
           total_days: number
@@ -2271,9 +2275,13 @@ export type Database = {
           created_at?: string
           end_date: string
           id?: string
+          is_short_leave?: boolean
           leave_type_id: string
           reason: string
           rejection_reason?: string | null
+          sl_date?: string | null
+          sl_hours?: number | null
+          sl_start_time?: string | null
           start_date: string
           status?: Database["public"]["Enums"]["leave_request_status"]
           total_days: number
@@ -2286,9 +2294,13 @@ export type Database = {
           created_at?: string
           end_date?: string
           id?: string
+          is_short_leave?: boolean
           leave_type_id?: string
           reason?: string
           rejection_reason?: string | null
+          sl_date?: string | null
+          sl_hours?: number | null
+          sl_start_time?: string | null
           start_date?: string
           status?: Database["public"]["Enums"]["leave_request_status"]
           total_days?: number
@@ -2325,9 +2337,17 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
+          is_encashable: boolean | null
+          is_short_leave: boolean
+          max_carry_forward_days: number | null
+          max_days_per_month: number | null
           max_days_per_year: number
+          max_hours_per_leave: number | null
+          max_leaves_per_month: number | null
           name: string
           organization_id: string
+          probation_eligible: boolean | null
+          probation_months_required: number | null
           requires_approval: boolean
           updated_at: string
         }
@@ -2336,9 +2356,17 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          is_encashable?: boolean | null
+          is_short_leave?: boolean
+          max_carry_forward_days?: number | null
+          max_days_per_month?: number | null
           max_days_per_year?: number
+          max_hours_per_leave?: number | null
+          max_leaves_per_month?: number | null
           name: string
           organization_id: string
+          probation_eligible?: boolean | null
+          probation_months_required?: number | null
           requires_approval?: boolean
           updated_at?: string
         }
@@ -2347,9 +2375,17 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          is_encashable?: boolean | null
+          is_short_leave?: boolean
+          max_carry_forward_days?: number | null
+          max_days_per_month?: number | null
           max_days_per_year?: number
+          max_hours_per_leave?: number | null
+          max_leaves_per_month?: number | null
           name?: string
           organization_id?: string
+          probation_eligible?: boolean | null
+          probation_months_required?: number | null
           requires_approval?: boolean
           updated_at?: string
         }
@@ -4040,6 +4076,7 @@ export type Database = {
           resume_path: string | null
           role: Database["public"]["Enums"]["crm_role"]
           salary: number | null
+          shift_id: string | null
           source: string | null
           state: string | null
           status: Database["public"]["Enums"]["crm_user_status"]
@@ -4116,6 +4153,7 @@ export type Database = {
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
           salary?: number | null
+          shift_id?: string | null
           source?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
@@ -4192,6 +4230,7 @@ export type Database = {
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
           salary?: number | null
+          shift_id?: string | null
           source?: string | null
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
@@ -4227,6 +4266,13 @@ export type Database = {
             columns: ["reporting_manager_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "users_shift_id_fkey"
+            columns: ["shift_id"]
+            isOneToOne: false
+            referencedRelation: "working_shifts"
             referencedColumns: ["id"]
           },
         ]
@@ -4404,6 +4450,57 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "whatsapp_workflows_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      working_shifts: {
+        Row: {
+          created_at: string | null
+          created_by: string
+          end_time: string
+          grace_minutes: number
+          id: string
+          organization_id: string
+          shift_name: string
+          start_time: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by: string
+          end_time: string
+          grace_minutes?: number
+          id?: string
+          organization_id: string
+          shift_name: string
+          start_time: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string
+          end_time?: string
+          grace_minutes?: number
+          id?: string
+          organization_id?: string
+          shift_name?: string
+          start_time?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "working_shifts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "working_shifts_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"

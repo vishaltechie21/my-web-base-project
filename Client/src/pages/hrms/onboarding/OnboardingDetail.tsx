@@ -171,8 +171,26 @@ export default function OnboardingDetail() {
   const handleReject = async () => {
     if (!onboarding || !profile) return
 
-    const reason = prompt('Please provide a reason for rejection:')
-    if (!reason) return
+    const { value: reason, isConfirmed } = await Swal.fire({
+      title: 'Reject Onboarding',
+      text: 'Please provide a reason for rejection:',
+      input: 'textarea',
+      inputPlaceholder: 'Enter rejection reason...',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Reject Onboarding',
+      cancelButtonText: 'Cancel',
+      inputValidator: (value) => {
+        if (!value || !value.trim()) {
+          return 'You need to write a reason to reject the onboarding!'
+        }
+        return null
+      }
+    })
+
+    if (!isConfirmed || !reason) return
 
     setUpdating(true)
     setError(null)
@@ -183,8 +201,19 @@ export default function OnboardingDetail() {
       const updated = await service.getOnboardingById(id!)
       setOnboarding(updated)
       setSuccessMessage('Onboarding rejected')
+      
+      await Swal.fire(
+        'Rejected!',
+        'The onboarding has been successfully rejected.',
+        'success'
+      )
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to reject onboarding')
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to reject onboarding',
+        icon: 'error'
+      })
     } finally {
       setUpdating(false)
     }
@@ -550,28 +579,16 @@ export default function OnboardingDetail() {
                     setError(null)
                     const documentService = new DocumentService(profile)
                     
-                    // Get document data URL for preview
-                    const dataUrl = await documentService.getDocumentDataUrl(onboarding.user.resume_path)
+                    const resumeUrl = await documentService.getDocumentDataUrl(onboarding.user.resume_path)
+                    const allDocs = await documentService.getDocuments(onboarding.user_id)
+                    const resumeDoc = allDocs.find((doc: HRMSDocument) => doc.id === onboarding.user?.resume_path)
                     
-                    // Open in new tab for viewing (PDF viewer)
-                    const newWindow = window.open('', '_blank')
-                    if (newWindow) {
-                      newWindow.document.write(`
-                        <html>
-                          <head>
-                            <title>Resume Preview</title>
-                            <style>
-                              body { margin: 0; padding: 0; }
-                              iframe { width: 100%; height: 100vh; border: none; }
-                            </style>
-                          </head>
-                          <body>
-                            <iframe src="${dataUrl}" type="application/pdf"></iframe>
-                          </body>
-                        </html>
-                      `)
-                      newWindow.document.close()
-                    }
+                    const { previewDocument } = await import('../../../utils/documentPreview')
+                    await previewDocument(
+                      resumeUrl, 
+                      resumeDoc?.mime_type || 'application/pdf', 
+                      resumeDoc?.title || resumeDoc?.file_name || 'Resume Preview'
+                    )
                   } catch (error) {
                     console.error('Error viewing resume:', error)
                     setError(error instanceof Error ? error.message : 'Failed to view resume')
@@ -650,7 +667,31 @@ export default function OnboardingDetail() {
                     <h3 className="font-medium text-neutral-900">{doc.title}</h3>
                     <p className="text-sm text-neutral-600">{doc.document_type}</p>
                   </div>
-                  <i className="fas fa-file text-primary text-xl"></i>
+                  <div className="flex flex-col items-end gap-2">
+                    <i className="fas fa-file text-primary text-xl"></i>
+                    <button
+                      onClick={async () => {
+                        if (!profile) return
+                        try {
+                          const docService = new DocumentService(profile)
+                          const dataUrl = await docService.getDocumentDataUrl(doc.id)
+                          const { previewDocument } = await import('../../../utils/documentPreview')
+                          await previewDocument(dataUrl, doc.mime_type, doc.title || doc.file_name || 'Document Preview')
+                        } catch (error) {
+                          console.error('Error previewing:', error)
+                          Swal.fire({
+                            title: 'Preview Failed',
+                            text: 'Could not load document preview.',
+                            icon: 'error'
+                          })
+                        }
+                      }}
+                      className="text-sm px-2 py-1 bg-primary/10 text-primary rounded hover:bg-primary hover:text-white transition-colors"
+                    >
+                      <i className="fas fa-eye mr-1"></i>
+                      View
+                    </button>
+                  </div>
                 </div>
                 <p className="text-xs text-neutral-500">
                   Uploaded on {formatDate(doc.created_at)}
