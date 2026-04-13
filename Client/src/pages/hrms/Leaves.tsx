@@ -14,6 +14,7 @@ import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
 import Loader from '../../components/Loader'
 import { validateInputLength } from '../../utils/inputSanitizers'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isWithinInterval } from 'date-fns'
+import StatCard from '../../components/StatCard'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
@@ -709,71 +710,38 @@ export default function Leaves() {
         <>
           
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Pending Leave Requests */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('requests')}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Pending Requests</p>
-                  <p className="text-3xl font-bold text-warning">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-clock text-warning text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
-              </p>
-            </div>
+            <StatCard
+              title="Pending Requests"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
+              icon="fas fa-clock"
+              variant="warning"
+              onClick={() => setActiveTab('requests')}
+              subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
+            />
 
-            {/* Total Available Leave Days */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Available Days</p>
-                  <p className="text-3xl font-bold text-success">{totalAvailableDays}</p>
-                </div>
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-check text-success text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">Total across all leave types</p>
-            </div>
+            <StatCard
+              title="Available Days"
+              value={totalAvailableDays}
+              icon="fas fa-calendar-check"
+              variant="success"
+              subtext="Total across all leave types"
+            />
 
-            {/* Approved Leaves */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Approved</p>
-                  <p className="text-3xl font-bold text-success">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-check-circle text-success text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
-              </p>
-            </div>
+            <StatCard
+              title="Approved"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
+              icon="fas fa-check-circle"
+              variant="success"
+              subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
+            />
 
-            {/* Used Leave Days */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Used Days</p>
-                  <p className="text-3xl font-bold text-info">
-                    {totalUsedDays}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-times text-info text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">Total days used this year</p>
-            </div>
+            <StatCard
+              title="Used Days"
+              value={totalUsedDays}
+              icon="fas fa-calendar-times"
+              variant="info"
+              subtext="Total days used this year"
+            />
           </div>
         </>
       )}

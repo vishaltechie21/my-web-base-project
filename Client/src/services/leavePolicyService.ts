@@ -24,6 +24,21 @@ export interface StandardResponse<T = unknown> {
 }
 
 export class LeavePolicyService {
+  /**
+   * Delete a leave type permanently (destructive)
+   */
+  async deleteLeaveType(id: string): Promise<{ success: boolean; message: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/leaves/types/${id}`, {
+        method: 'DELETE',
+        headers: this.getHeaders()
+      });
+      return await response.json();
+    } catch (error) {
+      console.error('Error deleting leave type:', error);
+      return { success: false, message: error instanceof Error ? error.message : 'Failed to delete leave type' };
+    }
+  }
   constructor(private user: CrmUserProfile) { }
 
   private getHeaders() {

@@ -14,6 +14,27 @@ import type {
 } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 
+interface BiometricReportDay {
+  date: string
+  checkIn: string | null
+  checkOut: string | null
+  totalHours: number
+  status: 'complete' | 'incomplete'
+}
+
+interface BiometricReport {
+  success: boolean
+  employeeId: string
+  employeeName: string
+  currentMonth: BiometricReportDay[]
+  previousMonth: BiometricReportDay[]
+}
+import * as XLSX from 'xlsx'
+import { toast } from 'react-toastify'
+import { supabase } from '../../lib/supabase'
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
+
 export default function EmployeeAttendanceDetail() {
   const { employeeId } = useParams<{ employeeId: string }>()
   const navigate = useNavigate()
@@ -31,6 +52,9 @@ export default function EmployeeAttendanceDetail() {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
   })
+  const [biometricReport, setBiometricReport] = useState<BiometricReport | null>(null)
+  const [isSyncing, setIsSyncing] = useState(false)
+  const [showBioDetails, setShowBioDetails] = useState(false)
 
   // Permission check
   const canView =
@@ -98,6 +122,153 @@ export default function EmployeeAttendanceDetail() {
       console.error('Error loading employee attendance:', error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleDownloadReport = () => {
+    if (!employee || !records.length || !summary) {
+      toast.error('No data available to export')
+      return
+    }
+
+    try {
+      // Create Summary Sheet
+      const summaryData = [
+        ['Attendance Report', `${employee.name} (${employee.employee_id || 'No ID'})`],
+        ['Month', monthOptions.find(o => o.value === selectedMonth)?.label || selectedMonth],
+        [],
+        ['Summary Statistics'],
+        ['Metric', 'Value'],
+        ['Present Days', summary.present_days],
+        ['Absent Days', summary.absent_days],
+        ['On Leave', summary.on_leave_days],
+        ['Total Work Hours', `${effectiveTotalHours.toFixed(1)}h`],
+        ['Arrived Late', summary.late_days],
+        ['Penalty Hours', `${penaltyHours.toFixed(1)}h`],
+        [],
+        ['Report Generated on', new Date().toLocaleString()]
+      ]
+
+      // Create Detailed Records Sheet
+      const detailedHeaders = ['Date', 'Check In', 'Check Out', 'Work Hours', 'Status', 'Remarks', 'Source']
+      const detailedData = records.map(record => [
+        new Date(record.date).toLocaleDateString(),
+        record.check_in_time ? formatTime(record.check_in_time) : '-',
+        record.check_out_time ? formatTime(record.check_out_time) : '-',
+        record.total_work_hours ? `${record.total_work_hours.toFixed(2)}h` : '-',
+        record.status.replace('_', ' ').toUpperCase(),
+        record.remarks || '-',
+        record.attendance_source.replace('_', ' ')
+      ])
+
+      // Create WorkBook
+      const wb = XLSX.utils.book_new()
+      
+      // Add Summary Sheet
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData)
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary')
+
+      // Add Detailed Sheet
+      const wsDetailed = XLSX.utils.aoa_to_sheet([detailedHeaders, ...detailedData])
+      XLSX.utils.book_append_sheet(wb, wsDetailed, 'Daily Attendance')
+
+      // Save file
+      XLSX.writeFile(wb, `${employee.name}_Attendance_${selectedMonth}.xlsx`)
+      toast.success('Report downloaded successfully')
+    } catch (error) {
+      console.error('Error generating report:', error)
+      toast.error('Failed to generate report')
+    }
+  }
+
+
+  const fetchBiometricAnalysis = async () => {
+    if (!employee?.employee_id) {
+      toast.error('Employee ID missing')
+      return
+    }
+
+    setIsSyncing(true)
+    try {
+      // 0. Optimization: Check if we already have biometric records for this month
+      // We skip sync for past months if data already exists to save resources
+      const hasBiometricData = records.some(r => r.attendance_source === 'biometric')
+      const now = new Date()
+      const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+      const isCurrentMonth = selectedMonth === currentMonthStr
+
+      if (hasBiometricData && !isCurrentMonth) {
+        toast.info('Attendance records already loaded for this month.', { autoClose: 2000 })
+      } else {
+        // 1. Calculate Month Range for Sync
+        const [yearStr, monthStr] = selectedMonth.split('-')
+        const year = parseInt(yearStr ?? '2026', 10)
+        const month = parseInt(monthStr ?? '1', 10)
+        
+        const startDate = new Date(year, month - 1, 1)
+        startDate.setHours(0, 0, 0, 0)
+        const endDate = new Date(year, month, 0)
+        endDate.setHours(23, 59, 59, 999)
+
+        const fromDateStr = startDate.toISOString().split('T')[0]
+        const toDateStr = endDate.toISOString().split('T')[0]
+
+        // 2. Get Biometric Device ID
+        const { data: devices } = await supabase
+          .from('biometric_devices')
+          .select('id')
+          .eq('is_active', true)
+          .limit(1)
+
+        if (!devices || devices.length === 0) {
+          toast.warn('No active biometric device found for automated sync')
+        } else {
+          const deviceId = devices[0]?.id
+          
+          // 3. Trigger Sync Range API
+          toast.info(`Fetching latest logs for ${monthOptions.find(o => o.value === selectedMonth)?.label}...`, { autoClose: 2000 })
+          
+          const syncResponse = await fetch(`${API_BASE_URL}/api/biometric/sync-range/${deviceId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fromDate: fromDateStr, toDate: toDateStr })
+          })
+          
+          const syncResult = await syncResponse.json()
+          
+          if (syncResult.success) {
+            if (syncResult.records > 0) {
+              toast.success(`Success! Imported ${syncResult.records} new/updated records.`)
+              // Refresh main table data
+              await loadData()
+            } else {
+              const logCount = syncResult.logs?.length || 0
+              if (logCount > 0) {
+                toast.success('Attendance for this month is already up to date.')
+              } else {
+                toast.info('No biometric punch data found on device for this period.')
+              }
+            }
+          }
+        }
+      }
+
+      // 4. Fetch the Analysis Report (Same as before but now data is fresh)
+      // Note: We use 'both' for the report to show current/previous context if needed
+      const response = await fetch(`${API_BASE_URL}/api/attendance/${employee.employee_id}?range=both`)
+      const result = await response.json()
+      
+      if (result.success) {
+        setBiometricReport(result)
+        setShowBioDetails(true)
+      } else {
+        toast.error(result.message || 'Failed to generate biometric report')
+      }
+    } catch (error) {
+      console.error('Error in biometric flow:', error)
+      toast.error('Automated sync failed. Please check network connection.')
+    } finally {
+      setIsSyncing(false)
     }
   }
 
@@ -213,10 +384,10 @@ export default function EmployeeAttendanceDetail() {
               <i className="fas fa-user-clock text-white text-xl"></i>
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-neutral-800">
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">
                 {employee?.name || 'Employee'} — Attendance Detail
               </h1>
-              <div className="flex items-center gap-4 mt-1">
+              <div className="flex items-center gap-4 mt-1 text-lg">
                 {employee?.employee_id && (
                   <span className="text-sm text-primary font-medium">ID: {employee.employee_id}</span>
                 )}
@@ -236,11 +407,12 @@ export default function EmployeeAttendanceDetail() {
             </div>
           </div>
 
-          <div className="flex items-end gap-3">
+          {/* Controls Container */}
+          <div className="flex items-end gap-3 no-print">
             {/* Quick Assign Shift - only when no shift is assigned */}
             {!shift && canAssignShift && availableShifts.length > 0 && (
-              <div>
-                <label className="block text-xs font-medium text-neutral-500 mb-1">
+              <div className="flex flex-col">
+                <label className="text-xs font-medium text-neutral-500 mb-1">
                   <i className="fas fa-business-time mr-1"></i>
                   Assign Shift
                 </label>
@@ -250,7 +422,7 @@ export default function EmployeeAttendanceDetail() {
                     if (e.target.value) handleAssignShift(e.target.value)
                   }}
                   disabled={assigningShift}
-                  className="px-4 py-2 border border-warning rounded-lg focus:outline-none focus:ring-2 focus:ring-warning/50 focus:border-warning text-sm font-medium bg-warning/5 text-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 border border-warning rounded-lg focus:outline-none focus:ring-2 focus:ring-warning/50 focus:border-warning text-sm font-medium bg-warning/5 text-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed h-10"
                 >
                   <option value="" disabled>
                     {assigningShift ? 'Assigning...' : '— Select a Shift —'}
@@ -264,18 +436,42 @@ export default function EmployeeAttendanceDetail() {
               </div>
             )}
 
+            {/* Download Button */}
+            <div className="flex items-center">
+              <button
+                onClick={handleDownloadReport}
+                disabled={loading || records.length === 0}
+                className="inline-flex items-center px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-all text-sm font-semibold shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed h-10"
+              >
+                <i className="fas fa-file-excel mr-2"></i>
+                Export Report
+              </button>
+            </div>
+
             {/* Month Selector */}
-            <div>
-              <label className="block text-xs font-medium text-neutral-500 mb-1">Select Month</label>
+            <div className="flex flex-col">
+              <label className="text-xs font-medium text-neutral-500 mb-1">Select Month</label>
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm font-medium"
+                className="px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm font-medium h-10 bg-white"
               >
                 {monthOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </select>
+            </div>
+
+            {/* Advance Biometric button */}
+            <div className="flex items-center">
+              <button
+                onClick={fetchBiometricAnalysis}
+                disabled={isSyncing || !employee?.employee_id}
+                className="inline-flex items-center px-4 py-2 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-sm font-semibold shadow-sm active:scale-95 disabled:opacity-50 h-10"
+              >
+                <i className={`fas ${isSyncing ? 'fa-spinner fa-spin' : 'fa-microchip'} mr-2`}></i>
+                Biometric Analysis
+              </button>
             </div>
           </div>
         </div>
@@ -469,6 +665,135 @@ export default function EmployeeAttendanceDetail() {
             )}
           </div>
         </>
+      )}
+
+      {/* Biometric Analysis Modal */}
+      {showBioDetails && biometricReport && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden border border-neutral-200">
+            {/* Modal Header */}
+            <div className="px-6 py-4 bg-neutral-50 border-b border-neutral-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
+                  <i className="fas fa-microchip text-primary text-lg"></i>
+                </div>
+                <div>
+                  <h3 className="text-xl font-bold text-neutral-900">Advanced Biometric Analysis</h3>
+                  <p className="text-xs text-neutral-500">Processed punch data for {biometricReport.employeeName} ({biometricReport.employeeId})</p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowBioDetails(false)}
+                className="w-10 h-10 rounded-full hover:bg-neutral-200 flex items-center justify-center transition-colors text-neutral-500"
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="space-y-8">
+                {/* Current Month Section */}
+                {biometricReport.currentMonth && (
+                  <div>
+                    <h4 className="text-sm font-bold text-neutral-800 uppercase tracking-wider mb-4 flex items-center">
+                      <i className="fas fa-calendar-day mr-2 text-primary"></i>
+                      Current Month Sync Data
+                    </h4>
+                    <div className="overflow-hidden border border-neutral-200 rounded-xl">
+                      <table className="min-w-full divide-y divide-neutral-200">
+                        <thead className="bg-neutral-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Date</th>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Check In</th>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Check Out</th>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Hours</th>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-neutral-200">
+                          {biometricReport.currentMonth.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 italic">No sync records found for current month</td>
+                            </tr>
+                          ) : (
+                            biometricReport.currentMonth.map((day, idx) => (
+                              <tr key={idx} className="hover:bg-neutral-50 transition-colors">
+                                <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-neutral-900">{day.date}</td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm text-neutral-600">{day.checkIn ? new Date(day.checkIn).toLocaleTimeString() : '-'}</td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm text-neutral-600">{day.checkOut ? new Date(day.checkOut).toLocaleTimeString() : '-'}</td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm font-bold text-primary">{day.totalHours}h</td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${day.status === 'complete' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>
+                                    {day.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* Previous Month Section */}
+                {biometricReport.previousMonth && (
+                  <div>
+                    <h4 className="text-sm font-bold text-neutral-800 uppercase tracking-wider mb-4 flex items-center">
+                      <i className="fas fa-history mr-2 text-primary"></i>
+                      Previous Month Compiled Data
+                    </h4>
+                    <div className="overflow-hidden border border-neutral-200 rounded-xl">
+                      <table className="min-w-full divide-y divide-neutral-200">
+                        <thead className="bg-neutral-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Date</th>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Check In</th>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Check Out</th>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Hours</th>
+                            <th className="px-4 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-neutral-200">
+                           {biometricReport.previousMonth.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="px-4 py-8 text-center text-neutral-400 italic">No historical records found</td>
+                            </tr>
+                          ) : (
+                            biometricReport.previousMonth.map((day, idx) => (
+                              <tr key={idx} className="hover:bg-neutral-50 transition-colors">
+                                <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-neutral-900">{day.date}</td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm text-neutral-600">{day.checkIn ? new Date(day.checkIn).toLocaleTimeString() : '-'}</td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm text-neutral-600">{day.checkOut ? new Date(day.checkOut).toLocaleTimeString() : '-'}</td>
+                                <td className="px-4 py-3 whitespace-nowrap text-sm font-bold text-primary">{day.totalHours}h</td>
+                                <td className="px-4 py-3 whitespace-nowrap">
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${day.status === 'complete' ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}`}>
+                                    {day.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-100 flex items-center justify-end">
+              <button 
+                onClick={() => setShowBioDetails(false)}
+                className="px-6 py-2 bg-neutral-900 text-white rounded-lg hover:bg-black transition-all text-sm font-semibold shadow-md active:scale-95"
+              >
+                Close Report
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
