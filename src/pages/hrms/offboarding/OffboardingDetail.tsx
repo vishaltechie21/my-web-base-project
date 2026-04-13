@@ -4,6 +4,7 @@ import { useProfile } from '../../../hooks/useProfile'
 import { OffboardingService } from '../../../services/offboardingService'
 import type { ChecklistItem, OffboardingListItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
+import Swal from 'sweetalert2'
 
 const STATUS_BADGE: Record<string, string> = {
   pending: 'bg-warning/10 text-warning',
@@ -86,8 +87,16 @@ export default function OffboardingDetail() {
 
   const handleFinalize = async () => {
     if (!offboarding || !canFinalize) return
-    const confirmFinalize = window.confirm('Finalize offboarding and deactivate employee access?')
-    if (!confirmFinalize) return
+    const result = await Swal.fire({
+      title: 'Finalize Offboarding?',
+      text: 'This will finalize the offboarding process and deactivate the employee\'s access. This action cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, finalize',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#22c55e'
+    })
+    if (!result.isConfirmed) return
     setActionLoading(true)
     try {
       await OffboardingService.finalizeOffboarding(offboarding.id)
@@ -102,7 +111,20 @@ export default function OffboardingDetail() {
 
   const handleReject = async () => {
     if (!offboarding || !canReject) return
-    const reason = window.prompt('Provide a reason for cancellation (optional):') ?? undefined
+    const result = await Swal.fire({
+      title: 'Reject Offboarding?',
+      text: 'Are you sure you want to reject this offboarding process?',
+      icon: 'warning',
+      input: 'textarea',
+      inputLabel: 'Reason for cancellation (optional)',
+      inputPlaceholder: 'Enter reason...',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, reject',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#ef4444'
+    })
+    if (!result.isConfirmed) return
+    const reason = (result.value as string) || undefined
     setActionLoading(true)
     try {
       await OffboardingService.rejectOffboarding(offboarding.id, reason)
