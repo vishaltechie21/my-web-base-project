@@ -479,7 +479,6 @@ export default function Dashboard() {
 
 
       
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
 
      {/* Role-specific sections */}
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId)}
@@ -1492,7 +1491,6 @@ function getRoleSpecificSections(
     case 'organization':
       return (
         <>
-          
           {teamMembers && teamMembers.length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -1510,11 +1508,10 @@ function getRoleSpecificSections(
               </div>
             </div>
           )}
-
           {/* Recent Leads and Empty Container Row */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
             {/* Recent Leads for Organization */}
-            {recentLeads && recentLeads.length > 0 && (
+            {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full">
                 <div className="mb-6">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -1525,7 +1522,7 @@ function getRoleSpecificSections(
                 </div>
                 <div>
                   <RecentLeadsList
-                    leads={recentLeads.map(lead => {
+                    leads={recentLeads.filter(l => l.status !== 'Qualified').map(lead => {
                       const assignedUser = 'assigned_user' in lead && lead.assigned_user &&
                         typeof lead.assigned_user === 'object' &&
                         'id' in lead.assigned_user &&
@@ -1658,6 +1655,7 @@ function getRoleSpecificSections(
               </div>
             </div>
           </div>
+          
         </>
       )
 
@@ -1807,7 +1805,7 @@ function getRoleSpecificSections(
           </div>
 
           
-          {recentLeads && recentLeads.length > 0 && (
+          {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
@@ -1819,7 +1817,7 @@ function getRoleSpecificSections(
                   </h2>
                 </div>
                 <div className="p-6">
-                  <TeamLeadsList leads={recentLeads as LeadRow[]} navigate={navigate} />
+                  <TeamLeadsList leads={recentLeads.filter(l => l.status !== 'Qualified') as LeadRow[]} navigate={navigate} />
                 </div>
               </div>
             </div>
@@ -1941,7 +1939,7 @@ function getRoleSpecificSections(
 
 
           {/* Recent Leads for Agent */}
-          {recentLeads && recentLeads.length > 0 && (
+          {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
@@ -1953,7 +1951,7 @@ function getRoleSpecificSections(
                   </h2>
                 </div>
                 <div className="p-6">
-                  <RecentLeadsList leads={recentLeads} navigate={navigate as NavigateFunction} profile={profile} />
+                  <RecentLeadsList leads={recentLeads.filter(l => l.status !== 'Qualified')} navigate={navigate as NavigateFunction} profile={profile} />
                 </div>
               </div>
             </div>

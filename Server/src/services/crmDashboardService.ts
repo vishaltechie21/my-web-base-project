@@ -950,6 +950,7 @@ export class CrmDashboardService {
           )
         `)
         .eq('organization_id', this.user.id)
+        .neq('status', 'Qualified')
         .order('created_at', { ascending: false })
         .limit(10)
 
@@ -971,6 +972,7 @@ export class CrmDashboardService {
     }
 
     return leadsData
+      .filter(lead => lead.status !== 'Qualified')
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .slice(0, 10)
   }
@@ -1013,6 +1015,7 @@ export class CrmDashboardService {
         )
       `)
       .in('assigned_to', agentIds)
+      .neq('status', 'Qualified')
 
     if (leadsError || !leadsData) {
       console.error('Error fetching leads with agent info:', leadsError)
