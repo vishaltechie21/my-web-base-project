@@ -541,25 +541,36 @@ export default function ManageChannelPartners() {
               </button>
             </div>
             <div className="px-6 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
-              {Object.entries(selectedUser)
-                .filter(([key, value]) => key !== 'id' && value !== null && value !== '')
-                .map(([key, value]) => {
-                  const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
-                  let display: string = ''
-                  if (Array.isArray(value)) {
-                    display = value.join(', ')
-                  } else if (typeof value === 'boolean') {
-                    display = value ? 'Yes' : 'No'
-                  } else {
-                    display = String(value)
-                  }
-                  return (
-                    <div key={key}>
-                      <label className="block text-sm font-medium text-neutral-600">{label}</label>
-                      <p className="text-neutral-900 break-words">{display}</p>
-                    </div>
-                  )
-                })}
+              {[
+                { key: 'name', label: 'Name' },
+                { key: 'email', label: 'Email' },
+                { key: 'role', label: 'Role' },
+                { key: 'status', label: 'Status' },
+                { key: 'phone', label: 'Phone' },
+                { key: 'is_available_for_calls', label: 'Is Available For Calls' },
+                { key: 'department', label: 'Department' },
+                { key: 'employment_status', label: 'Employment Status' },
+                { key: 'agent_type', label: 'Agent Type' }
+              ].map(({ key, label }) => {
+                const value = selectedUser[key]
+                if (value === undefined || value === null || value === '') return null
+                
+                let display: string = ''
+                if (Array.isArray(value)) {
+                  display = value.join(', ')
+                } else if (typeof value === 'boolean') {
+                  display = value ? 'Yes' : 'No'
+                } else {
+                  display = String(value)
+                }
+
+                return (
+                  <div key={key}>
+                    <label className="block text-sm font-medium text-neutral-600">{label}</label>
+                    <p className="text-neutral-900 break-words">{display}</p>
+                  </div>
+                )
+              })}
             </div>
             <div className="px-6 py-4 bg-neutral-50 rounded-b-lg flex justify-end">
               {!selectedUser.is_approved && (

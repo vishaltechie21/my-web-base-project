@@ -23,8 +23,8 @@ export class AttendanceService {
     endDate: Date
   ): Promise<AttendanceRecord[]> {
     try {
-      const startDateStr = startDate.toISOString().split('T')[0]
-      const endDateStr = endDate.toISOString().split('T')[0]
+      const startDateStr = startDate.toLocaleDateString('en-CA')
+      const endDateStr = endDate.toLocaleDateString('en-CA')
 
       const response = await fetch(`${API_BASE_URL}/api/attendance?userId=${userId}&startDate=${startDateStr}&endDate=${endDateStr}`, {
         headers: this.getAuthHeaders()
@@ -50,8 +50,8 @@ export class AttendanceService {
     try {
       if (!userIds || userIds.length === 0) return []
       
-      const startDateStr = startDate.toISOString().split('T')[0]
-      const endDateStr = endDate.toISOString().split('T')[0]
+      const startDateStr = startDate.toLocaleDateString('en-CA')
+      const endDateStr = endDate.toLocaleDateString('en-CA')
 
       const response = await fetch(`${API_BASE_URL}/api/attendance/bulk?userIds=${userIds.join(',')}&startDate=${startDateStr}&endDate=${endDateStr}`, {
         headers: this.getAuthHeaders()

@@ -900,25 +900,48 @@ export default function ProjectDetail() {
     [filteredPlots]
   )
 
-  const gridCells = useMemo(() => {
-    if (activeInventoryFiltersCount > 0) {
-      return filteredPlots.map(plot => ({
-        key: plot.id,
-        gridRow: plot.grid_row ?? 0,
-        gridCol: plot.grid_col ?? 0,
-        plot,
-        isEmpty: false,
-        statusColors: PLOT_STATUS_COLORS[plot.status],
-        isEditable: isPlotEditable(plot),
-        tooltipContent: getPlotTooltip(plot)
-      }))
+  const doesEmptySlotMatchFilters = useMemo(() => {
+    if (activeInventoryFiltersCount === 0) return true;
+
+    const hasStatusFilter = inventoryFilterState.statuses.length > 0;
+    const isStatusInclude = inventoryFilterState.statusOperator === 'include';
+    const includesEmptyStatus = inventoryFilterState.statuses.some(s => s.toLowerCase() === 'empty');
+    
+    let statusMatch = true;
+    if (hasStatusFilter) {
+      if (isStatusInclude) {
+        statusMatch = includesEmptyStatus;
+      } else {
+        statusMatch = !includesEmptyStatus;
+      }
     }
 
-    return Array.from({ length: totalSlotsForView }, (_, i) => {
+    const hasOtherFilters = 
+      inventoryFilterState.plotSizes.length > 0 ||
+      inventoryFilterState.soldBy.length > 0 ||
+      inventoryFilterState.soldTo.length > 0 ||
+      inventoryFilterState.holdBy.length > 0 ||
+      !!inventoryFilterState.description;
+
+    return statusMatch && !hasOtherFilters;
+  }, [activeInventoryFiltersCount, inventoryFilterState]);
+
+  const gridCells = useMemo(() => {
+    const allCells = Array.from({ length: totalSlotsForView }, (_, i) => {
       const gridRow = Math.floor(i / gridCols)
       const gridCol = i % gridCols
       const plot = plotByPosition.get(`${gridRow},${gridCol}`) ?? null
       const showPlot = plot !== null && filteredPlotIdSet.has(plot.id)
+      
+      let matchesFilter = false;
+      if (activeInventoryFiltersCount === 0) {
+        matchesFilter = true;
+      } else if (plot) {
+        matchesFilter = showPlot;
+      } else {
+        matchesFilter = doesEmptySlotMatchFilters;
+      }
+
       return {
         key: `${gridRow}-${gridCol}`,
         gridRow,
@@ -927,16 +950,22 @@ export default function ProjectDetail() {
         isEmpty: !showPlot,
         statusColors: showPlot && plot ? PLOT_STATUS_COLORS[plot.status] : null,
         isEditable: plot ? isPlotEditable(plot) : true,
-        tooltipContent: showPlot && plot ? getPlotTooltip(plot) : 'Empty slot • Click to add unit'
+        tooltipContent: showPlot && plot ? getPlotTooltip(plot) : 'Empty slot • Click to add unit',
+        matchesFilter
       }
-    })
+    });
+
+    if (activeInventoryFiltersCount > 0) {
+      return allCells.filter(cell => cell.matchesFilter);
+    }
+    return allCells;
   }, [
     activeInventoryFiltersCount,
-    filteredPlots,
     totalSlotsForView,
     gridCols,
     plotByPosition,
     filteredPlotIdSet,
+    doesEmptySlotMatchFilters,
     isPlotEditable,
     getPlotTooltip
   ])
@@ -1227,7 +1256,7 @@ export default function ProjectDetail() {
           />
 
           {inventoryViewMode === 'grid' ? (
-            activeInventoryFiltersCount > 0 && filteredPlots.length === 0 ? (
+            activeInventoryFiltersCount > 0 && gridCells.length === 0 ? (
               <div className="bg-background-secondary border border-neutral-200 rounded-2xl shadow-lg p-12 flex flex-col items-center justify-center text-center h-96">
                 <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
                   <i className="fas fa-filter text-neutral-400 text-2xl"></i>
