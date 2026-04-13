@@ -534,12 +534,34 @@ export class SoapBiometricService {
                 continue;
             }
 
-            // 4. Calculate Remarks (Early/Late)
-            let statusRemarks = checkOut ? 'Biometric Sync' : 'Incomplete (Missing Check-out)';
-            // Preserve shift logic if available
+            // 4. Calculate Remarks (Early/Late/Incomplete)
+            let baseRemarks = checkOut ? 'Biometric Sync' : 'Incomplete (Missing Check-out)';
+            let shiftDetails = '';
+
             if (userData.shift_id) {
-                const { data: shift } = await supabase.from('working_shifts').select('start_time, grace_minutes').eq('id', userData.shift_id).single();
+                const { data: shift } = await supabase.from('working_shifts').select('start_time, end_time, grace_minutes').eq('id', userData.shift_id).single();
                 if (shift) {
+                    // Check if "Incomplete" is premature
+                    if (!checkOut) {
+                        const [eH, eM] = shift.end_time.split(':').map(Number);
+                        const shiftEnd = new Date(checkIn);
+                        shiftEnd.setHours(eH || 0, eM || 0, 0, 0);
+
+                        const [sH, sM] = shift.start_time.split(':').map(Number);
+                        const shiftStart = new Date(checkIn);
+                        shiftStart.setHours(sH || 0, sM || 0, 0, 0);
+
+                        // Handle cross-day shifts (e.g. 10 PM to 6 AM)
+                        if (shiftEnd <= shiftStart) {
+                            shiftEnd.setDate(shiftEnd.getDate() + 1);
+                        }
+
+                        const now = new Date();
+                        if (now < shiftEnd) {
+                            baseRemarks = 'Biometric Sync';
+                        }
+                    }
+
                     const timeParts = shift.start_time.split(':');
                     const sH = parseInt(timeParts[0] || '0', 10);
                     const sM = parseInt(timeParts[1] || '0', 10);
@@ -548,11 +570,19 @@ export class SoapBiometricService {
                     shiftStart.setHours(sH, sM, 0, 0);
                     const graceEnd = new Date(shiftStart.getTime() + (shift.grace_minutes || 0) * 60 * 1000);
 
-                    if (checkIn < shiftStart) statusRemarks += ' - Arrived Early';
-                    else if (checkIn <= graceEnd) statusRemarks += ' - On Time';
-                    else statusRemarks += ' - Late';
+                    if (checkIn < shiftStart) shiftDetails = ' - Arrived Early';
+                    else if (checkIn <= graceEnd) shiftDetails = ' - On Time';
+                    else shiftDetails = ' - Late';
+                }
+            } else if (!checkOut) {
+                // If no shift assigned, don't show "Incomplete" for today's current date
+                const todayStr = new Date().toISOString().split('T')[0];
+                if (dateStr === todayStr) {
+                    baseRemarks = 'Biometric Sync';
                 }
             }
+
+            const statusRemarks = `${baseRemarks}${shiftDetails}`;
 
             // 5. Build Payload
             const workHours = checkOut ? parseFloat(((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60)).toFixed(2)) : 0;
@@ -569,14 +599,16 @@ export class SoapBiometricService {
             };
 
             // 6. DB Sync (Upsert/Update)
-            const { data: existing } = await supabase.from('attendance').select('id, check_out_time').eq('user_id', userData.id).eq('date', dateStr).maybeSingle();
+            const { data: existing } = await supabase.from('attendance').select('id, check_out_time, remarks').eq('user_id', userData.id).eq('date', dateStr).maybeSingle();
 
             let action: 'insert' | 'update' | 'skip' = 'insert';
             let error;
 
             if (existing) {
-                // Update only if we have a checkout now and didn't before
-                if (!existing.check_out_time && checkOut) {
+                const remarksChanged = existing.remarks !== statusRemarks;
+                // Update if we have a checkout now AND didn't before
+                // OR if the remarks have changed (e.g. shift reached the end)
+                if ((!existing.check_out_time && checkOut) || remarksChanged) {
                     const res = await supabase.from('attendance').update(payload).eq('id', existing.id);
                     error = res.error;
                     action = 'update';
