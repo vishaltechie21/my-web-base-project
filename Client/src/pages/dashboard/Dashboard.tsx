@@ -6,7 +6,7 @@ import type { Database } from '../../../supabase/types/database.types'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
 import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
@@ -532,6 +532,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
   loading?: boolean,
   userRole?: string | null
 }) {
+  const [chartType, setChartType] = useState<'line' | 'bar' | 'pie'>('line');
 
   if (loading) {
     return (
@@ -568,147 +569,226 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
     )
   }
 
+  // aggregate data for pie chart
+  const aggregateData = () => {
+    if (userRole === 'agent') {
+      return [
+        { name: 'Not Contacted', value: data.reduce((sum, item) => sum + (item.notContacted || 0), 0), color: 'var(--color-neutral-400)' },
+        { name: 'Attempted to Contact', value: data.reduce((sum, item) => sum + (item.attemptedToContact || 0), 0), color: 'var(--color-warning)' },
+        { name: 'Contacted', value: data.reduce((sum, item) => sum + (item.contacted || 0), 0), color: 'var(--color-info)' },
+        { name: 'Qualified', value: data.reduce((sum, item) => sum + (item.qualified || 0), 0), color: 'var(--color-success)' },
+        { name: 'Unqualified', value: data.reduce((sum, item) => sum + (item.unqualified || 0), 0), color: 'var(--color-error)' },
+        { name: 'Junk Lead', value: data.reduce((sum, item) => sum + (item.junkLead || 0), 0), color: 'var(--color-neutral-500)' },
+        { name: 'Lost Lead', value: data.reduce((sum, item) => sum + (item.lostLead || 0), 0), color: 'var(--color-chart-purple)' },
+      ].filter(item => item.value > 0);
+    } else {
+      return [
+        { name: 'Managers', value: data.reduce((sum, item) => sum + (item.managers || 0), 0), color: 'var(--color-error)' },
+        { name: 'Agents', value: data.reduce((sum, item) => sum + (item.agents || 0), 0), color: 'var(--color-warning)' },
+        { name: 'Total Leads', value: data.reduce((sum, item) => sum + (item.totalLeads || 0), 0), color: 'var(--color-chart-purple)' },
+      ].filter(item => item.value > 0);
+    }
+  };
+
+  const pieData = aggregateData();
+
   return (
     <div className="h-full flex flex-col">
+      <div className="flex justify-end mb-4 px-2">
+        <div className="bg-neutral-100 p-1 rounded-lg flex items-center shadow-inner">
+          <button
+            onClick={() => setChartType('line')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'line'
+              ? 'bg-white text-primary shadow-sm'
+              : 'text-neutral-500 hover:text-neutral-700'
+              }`}
+          >
+            <i className="fas fa-chart-line"></i>
+            Line
+          </button>
+          <button
+            onClick={() => setChartType('bar')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'bar'
+              ? 'bg-white text-primary shadow-sm'
+              : 'text-neutral-500 hover:text-neutral-700'
+              }`}
+          >
+            <i className="fas fa-chart-bar"></i>
+            Bar
+          </button>
+          <button
+            onClick={() => setChartType('pie')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'pie'
+              ? 'bg-white text-primary shadow-sm'
+              : 'text-neutral-500 hover:text-neutral-700'
+              }`}
+          >
+            <i className="fas fa-chart-pie"></i>
+            Pie
+          </button>
+        </div>
+      </div>
+
       <div className="flex-1 min-h-[350px]">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart
-            data={data}
-            margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
-          >
-            <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
-            <XAxis
-              dataKey="month"
-              stroke="var(--color-gray-500)"
-              style={{ fontSize: '12px', fontWeight: 500 }}
-              angle={-45}
-              textAnchor="end"
-              height={80}
-            />
-            <YAxis
-              stroke="var(--color-gray-500)"
-              style={{ fontSize: '12px' }}
-            />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: 'var(--color-white)',
-                border: '1px solid var(--color-gray-200)',
-                borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
-              }}
-              labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
-            />
-            <Legend content={renderPipelineLegend} />
+          {chartType === 'line' ? (
+            <LineChart
+              data={data}
+              margin={{ top: 5, right: 30, left: 10, bottom: 20 }}
+            >
+              <defs>
+                <filter id="shadow" height="200%">
+                  <feGaussianBlur in="SourceAlpha" stdDeviation="3" />
+                  <feOffset dx="2" dy="2" result="offsetblur" />
+                  <feComponentTransfer>
+                    <feFuncA type="linear" slope="0.5" />
+                  </feComponentTransfer>
+                  <feMerge>
+                    <feMergeNode />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" vertical={false} />
+              <XAxis
+                dataKey="month"
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '11px', fontWeight: 500 }}
+                tick={{ fill: 'var(--color-neutral-600)' }}
+                axisLine={false}
+                tickLine={false}
+                dy={10}
+              />
+              <YAxis
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '11px' }}
+                axisLine={false}
+                tickLine={false}
+                dx={-10}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                  border: 'none',
+                  borderRadius: '12px',
+                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
+                  padding: '12px',
+                }}
+                labelStyle={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-neutral-800)' }}
+                itemStyle={{ padding: '2px 0' }}
+              />
+              <Legend content={renderPipelineLegend} />
 
-            
-            {userRole === 'agent' ? (
-              // Agent dashboard: Show lead status lines
-              <>
-                <Line
-                  type="monotone"
-                  dataKey="notContacted"
-                  stroke="var(--color-neutral-400)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-neutral-400)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Not Contacted"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="attemptedToContact"
-                  stroke="var(--color-warning)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Attempted to Contact"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="contacted"
-                  stroke="var(--color-info)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-info)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Contacted"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="qualified"
-                  stroke="var(--color-success)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Qualified"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="unqualified"
-                  stroke="var(--color-error)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Unqualified"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="junkLead"
-                  stroke="var(--color-neutral-500)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-neutral-500)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Junk Lead"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="lostLead"
-                  stroke="var(--color-chart-purple)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Lost Lead"
-                />
-              </>
-            ) : (
-              // Manager/Organization dashboard: Show user count lines
-              <>
-                
-                {userRole !== 'manager' && (
-                  <Line
-                    type="monotone"
-                    dataKey="managers"
-                    stroke="var(--color-error)"
-                    strokeWidth={2}
-                    dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                    activeDot={{ r: 6 }}
-                    name="Managers"
-                  />
-                )}
-                <Line
-                  type="monotone"
-                  dataKey="agents"
-                  stroke="var(--color-warning)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Agents"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="totalLeads"
-                  stroke="var(--color-chart-purple)"
-                  strokeWidth={2}
-                  dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
-                  activeDot={{ r: 6 }}
-                  name="Total Leads"
-                />
-              </>
-            )}
-          </LineChart>
+              {userRole === 'agent' ? (
+                <>
+                  <Line type="monotone" dataKey="notContacted" stroke="var(--color-neutral-400)" strokeWidth={3} dot={{ fill: 'var(--color-neutral-400)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Not Contacted" />
+                  <Line type="monotone" dataKey="attemptedToContact" stroke="var(--color-warning)" strokeWidth={3} dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Attempted to Contact" />
+                  <Line type="monotone" dataKey="contacted" stroke="var(--color-info)" strokeWidth={3} dot={{ fill: 'var(--color-info)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Contacted" />
+                  <Line type="monotone" dataKey="qualified" stroke="var(--color-success)" strokeWidth={3} dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Qualified" />
+                  <Line type="monotone" dataKey="unqualified" stroke="var(--color-error)" strokeWidth={3} dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Unqualified" />
+                  <Line type="monotone" dataKey="junkLead" stroke="var(--color-neutral-500)" strokeWidth={3} dot={{ fill: 'var(--color-neutral-500)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Junk Lead" />
+                  <Line type="monotone" dataKey="lostLead" stroke="var(--color-chart-purple)" strokeWidth={3} dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Lost Lead" />
+                </>
+              ) : (
+                <>
+                  {userRole !== 'manager' && (
+                    <Line type="monotone" dataKey="managers" stroke="var(--color-error)" strokeWidth={3} dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Managers" />
+                  )}
+                  <Line type="monotone" dataKey="agents" stroke="var(--color-warning)" strokeWidth={3} dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Agents" />
+                  <Line type="monotone" dataKey="totalLeads" stroke="var(--color-chart-purple)" strokeWidth={3} dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Total Leads" />
+                </>
+              )}
+            </LineChart>
+          ) : chartType === 'bar' ? (
+            <BarChart
+              data={data}
+              margin={{ top: 5, right: 30, left: 10, bottom: 20 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" vertical={false} />
+              <XAxis
+                dataKey="month"
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '11px', fontWeight: 500 }}
+                tick={{ fill: 'var(--color-neutral-600)' }}
+                axisLine={false}
+                tickLine={false}
+                dy={10}
+              />
+              <YAxis
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '11px' }}
+                axisLine={false}
+                tickLine={false}
+                dx={-10}
+              />
+              <Tooltip
+                cursor={{ fill: 'rgba(0, 0, 0, 0.04)' }}
+                contentStyle={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                  border: 'none',
+                  borderRadius: '12px',
+                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
+                  padding: '12px',
+                }}
+                labelStyle={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-neutral-800)' }}
+              />
+              <Legend content={renderPipelineLegend} />
+
+              {userRole === 'agent' ? (
+                <>
+                  <Bar dataKey="notContacted" fill="var(--color-neutral-400)" radius={[4, 4, 0, 0]} name="Not Contacted" />
+                  <Bar dataKey="attemptedToContact" fill="var(--color-warning)" radius={[4, 4, 0, 0]} name="Attempted to Contact" />
+                  <Bar dataKey="contacted" fill="var(--color-info)" radius={[4, 4, 0, 0]} name="Contacted" />
+                  <Bar dataKey="qualified" fill="var(--color-success)" radius={[4, 4, 0, 0]} name="Qualified" />
+                  <Bar dataKey="unqualified" fill="var(--color-error)" radius={[4, 4, 0, 0]} name="Unqualified" />
+                  <Bar dataKey="junkLead" fill="var(--color-neutral-500)" radius={[4, 4, 0, 0]} name="Junk Lead" />
+                  <Bar dataKey="lostLead" fill="var(--color-chart-purple)" radius={[4, 4, 0, 0]} name="Lost Lead" />
+                </>
+              ) : (
+                <>
+                  {userRole !== 'manager' && (
+                    <Bar dataKey="managers" fill="var(--color-error)" radius={[4, 4, 0, 0]} name="Managers" />
+                  )}
+                  <Bar dataKey="agents" fill="var(--color-warning)" radius={[4, 4, 0, 0]} name="Agents" />
+                  <Bar dataKey="totalLeads" fill="var(--color-chart-purple)" radius={[4, 4, 0, 0]} name="Total Leads" />
+                </>
+              )}
+            </BarChart>
+          ) : (
+            <PieChart>
+              <Pie
+                data={pieData}
+                cx="50%"
+                cy="45%"
+                innerRadius={80}
+                outerRadius={120}
+                paddingAngle={5}
+                dataKey="value"
+                label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
+                labelLine={false}
+              >
+                {pieData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                  border: 'none',
+                  borderRadius: '12px',
+                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
+                  padding: '12px',
+                }}
+              />
+              <Legend content={renderPipelineLegend} />
+            </PieChart>
+          )}
         </ResponsiveContainer>
       </div>
     </div>
   )
 }
+
 
 function TeamMembersList({ members, navigate }: {
   members: Array<{ id: string; name: string; email: string; role: string; status: string; parent_id?: string | null }>
@@ -1885,6 +1965,8 @@ function getRoleSpecificSections(
 
 // System Analytics Chart Component
 function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, loading?: boolean }) {
+  const [chartType, setChartType] = useState<'line' | 'bar' | 'pie'>('line');
+
   // Show loading state
   if (loading) {
     return (
@@ -1916,101 +1998,164 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
     )
   }
 
+  const pieData = [
+    { name: 'Organizations', value: data.reduce((sum, item) => sum + (item.organizations || 0), 0), color: 'var(--color-chart-green-light)' },
+    { name: 'Managers', value: data.reduce((sum, item) => sum + (item.managers || 0), 0), color: 'var(--color-error)' },
+    { name: 'Agents', value: data.reduce((sum, item) => sum + (item.agents || 0), 0), color: 'var(--color-warning)' },
+    { name: 'Leads', value: data.reduce((sum, item) => sum + (item.leads || 0), 0), color: 'var(--color-chart-purple)' },
+  ].filter(item => item.value > 0);
+
   return (
     <div className="h-full flex flex-col">
-      <style>
-        {`
-          .recharts-legend-item {
-            margin-right: 32px !important;
-          }
-          .recharts-legend-item:last-child {
-            margin-right: 0 !important;
-          }
-        `}
-      </style>
-      <div className="flex-1 min-h-[350px] overflow-x-auto">
-        <div className="min-w-[600px] h-full">
-          <ResponsiveContainer width="100%" height="100%">
+      <div className="flex justify-end mb-4 px-2">
+        <div className="bg-neutral-100 p-1 rounded-lg flex items-center shadow-inner">
+          <button
+            onClick={() => setChartType('line')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'line'
+              ? 'bg-white text-primary shadow-sm'
+              : 'text-neutral-500 hover:text-neutral-700'
+              }`}
+          >
+            <i className="fas fa-chart-line"></i>
+            Line
+          </button>
+          <button
+            onClick={() => setChartType('bar')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'bar'
+              ? 'bg-white text-primary shadow-sm'
+              : 'text-neutral-500 hover:text-neutral-700'
+              }`}
+          >
+            <i className="fas fa-chart-bar"></i>
+            Bar
+          </button>
+          <button
+            onClick={() => setChartType('pie')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'pie'
+              ? 'bg-white text-primary shadow-sm'
+              : 'text-neutral-500 hover:text-neutral-700'
+              }`}
+          >
+            <i className="fas fa-chart-pie"></i>
+            Pie
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 min-h-[350px]">
+        <ResponsiveContainer width="100%" height="100%">
+          {chartType === 'line' ? (
             <LineChart
               data={data}
-              margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
+              margin={{ top: 5, right: 30, left: 10, bottom: 20 }}
             >
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" vertical={false} />
               <XAxis
                 dataKey="month"
                 stroke="var(--color-gray-500)"
-                style={{ fontSize: '12px', fontWeight: 500 }}
-                angle={-45}
-                textAnchor="end"
-                height={80}
+                style={{ fontSize: '11px', fontWeight: 500 }}
+                tick={{ fill: 'var(--color-neutral-600)' }}
+                axisLine={false}
+                tickLine={false}
+                dy={10}
               />
               <YAxis
                 stroke="var(--color-gray-500)"
-                style={{ fontSize: '12px' }}
+                style={{ fontSize: '11px' }}
+                axisLine={false}
+                tickLine={false}
+                dx={-10}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: 'var(--color-white)',
-                  border: '1px solid var(--color-gray-200)',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
+                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                  border: 'none',
+                  borderRadius: '12px',
+                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
+                  padding: '12px',
                 }}
-                labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
+                labelStyle={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-neutral-800)' }}
               />
-              <Legend
-                wrapperStyle={{
-                  paddingTop: '10px',
-                  paddingLeft: '5px',
-                  paddingRight: '5px',
-                  paddingBottom: '10px'
-                }}
-                iconType="circle"
-                verticalAlign="bottom"
-                height={60}
-              />
-              <Line
-                type="monotone"
-                dataKey="organizations"
-                stroke="var(--color-chart-green-light)"
-                strokeWidth={3}
-                dot={{ fill: 'var(--color-chart-green-light)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 7 }}
-                name="Organizations"
-              />
-              <Line
-                type="monotone"
-                dataKey="managers"
-                stroke="var(--color-error)"
-                strokeWidth={3}
-                dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 7 }}
-                name="Managers"
-              />
-              <Line
-                type="monotone"
-                dataKey="agents"
-                stroke="var(--color-warning)"
-                strokeWidth={3}
-                dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 7 }}
-                name="Agents"
-              />
-              <Line
-                type="monotone"
-                dataKey="leads"
-                stroke="var(--color-chart-purple)"
-                strokeWidth={3}
-                dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 5, stroke: 'var(--color-white)' }}
-                activeDot={{ r: 7 }}
-                name="Leads"
-              />
+              <Legend verticalAlign="bottom" height={36} iconType="circle" />
+              <Line type="monotone" dataKey="organizations" stroke="var(--color-chart-green-light)" strokeWidth={3} dot={{ fill: 'var(--color-chart-green-light)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Organizations" />
+              <Line type="monotone" dataKey="managers" stroke="var(--color-error)" strokeWidth={3} dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Managers" />
+              <Line type="monotone" dataKey="agents" stroke="var(--color-warning)" strokeWidth={3} dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Agents" />
+              <Line type="monotone" dataKey="leads" stroke="var(--color-chart-purple)" strokeWidth={3} dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Leads" />
             </LineChart>
-          </ResponsiveContainer>
-        </div>
+          ) : chartType === 'bar' ? (
+            <BarChart
+              data={data}
+              margin={{ top: 5, right: 30, left: 10, bottom: 20 }}
+            >
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" vertical={false} />
+              <XAxis
+                dataKey="month"
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '11px', fontWeight: 500 }}
+                tick={{ fill: 'var(--color-neutral-600)' }}
+                axisLine={false}
+                tickLine={false}
+                dy={10}
+              />
+              <YAxis
+                stroke="var(--color-gray-500)"
+                style={{ fontSize: '11px' }}
+                axisLine={false}
+                tickLine={false}
+                dx={-10}
+              />
+              <Tooltip
+                cursor={{ fill: 'rgba(0, 0, 0, 0.04)' }}
+                contentStyle={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                  border: 'none',
+                  borderRadius: '12px',
+                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
+                  padding: '12px',
+                }}
+                labelStyle={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-neutral-800)' }}
+              />
+              <Legend verticalAlign="bottom" height={36} iconType="circle" />
+              <Bar dataKey="organizations" fill="var(--color-chart-green-light)" radius={[4, 4, 0, 0]} name="Organizations" />
+              <Bar dataKey="managers" fill="var(--color-error)" radius={[4, 4, 0, 0]} name="Managers" />
+              <Bar dataKey="agents" fill="var(--color-warning)" radius={[4, 4, 0, 0]} name="Agents" />
+              <Bar dataKey="leads" fill="var(--color-chart-purple)" radius={[4, 4, 0, 0]} name="Leads" />
+            </BarChart>
+          ) : (
+            <PieChart>
+              <Pie
+                data={pieData}
+                cx="50%"
+                cy="45%"
+                innerRadius={80}
+                outerRadius={120}
+                paddingAngle={5}
+                dataKey="value"
+                label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
+                labelLine={false}
+              >
+                {pieData.map((entry, index) => (
+                  <Cell key={`cell-${index}`} fill={entry.color} />
+                ))}
+              </Pie>
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                  border: 'none',
+                  borderRadius: '12px',
+                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
+                  padding: '12px',
+                }}
+              />
+              <Legend verticalAlign="bottom" height={36} iconType="circle" />
+            </PieChart>
+          )}
+        </ResponsiveContainer>
       </div>
     </div>
   )
 }
+
 
 // Pipeline Analytics Controls Component (matches SystemAnalyticsControls exactly)
 function PipelineAnalyticsControls({

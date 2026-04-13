@@ -12,7 +12,7 @@ interface StatCardProps {
     isDate?: boolean;
 }
 
-export function StatCard({ title, value, icon, subtext, onClick, isActive }: StatCardProps) {
+export function StatCard({ title, value, icon, subtext, onClick, isActive, variant }: StatCardProps) {
     const colors: Record<string, { bg: string, hoverBg: string, accent: string, text: string, circle: string }> = {
         primary: { bg: 'bg-primary/5', hoverBg: 'hover:bg-primary/10', accent: 'bg-primary', text: 'text-primary', circle: 'bg-primary/10' },
         success: { bg: 'bg-success/5', hoverBg: 'hover:bg-success/10', accent: 'bg-success', text: 'text-success', circle: 'bg-success/10' },
@@ -21,7 +21,8 @@ export function StatCard({ title, value, icon, subtext, onClick, isActive }: Sta
         info: { bg: 'bg-info/5', hoverBg: 'hover:bg-info/10', accent: 'bg-info', text: 'text-info', circle: 'bg-info/10' },
     };
 
-    const style = colors.primary; // Always use primary uniformly
+    const selectedVariant = variant || 'primary';
+    const style = colors[selectedVariant] || colors.primary;
 
     return (
         <div
