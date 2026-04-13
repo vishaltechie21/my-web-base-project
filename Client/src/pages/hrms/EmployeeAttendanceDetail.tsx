@@ -31,7 +31,7 @@ interface BiometricReport {
 }
 import * as XLSX from 'xlsx'
 import { toast } from 'react-toastify'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
 

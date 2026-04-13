@@ -50,7 +50,6 @@ import performanceRoutes from './src/routes/performance.js';
 import onboardingRoutes from './src/routes/onboarding.js';
 import offboardingRoutes from './src/routes/offboarding.js';
 import appraisalRoutes from './src/routes/appraisal.js';
-import attendanceRoutes from './src/routes/attendance.js';
 import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
 import { TataTeleService } from './src/services/tataTeleService.js';
 import { aiLeadAssignmentWatcher } from './src/services/aiLeadAssignmentWatcher.js';
@@ -437,7 +436,7 @@ app.use('/', employeeTimelineRoutes);
 app.use('/', noticeRoutes);
 app.use('/', hrmsTaskRoutes);
 app.use('/api/call-logs', callLogRoutes);
-app.use('/', attendanceRoutes);
+
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token
