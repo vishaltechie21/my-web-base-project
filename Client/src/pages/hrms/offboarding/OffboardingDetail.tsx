@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OffboardingService } from '../../../services/offboardingService'
 import type { ChecklistItem, OffboardingListItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
+import Swal from 'sweetalert2'
 
 const STATUS_BADGE: Record<string, string> = {
   pending: 'bg-warning/10 text-warning',
@@ -88,8 +89,16 @@ export default function OffboardingDetail() {
 
   const handleFinalize = async () => {
     if (!offboarding || !canFinalize) return
-    const confirmFinalize = window.confirm('Finalize offboarding and deactivate employee access?')
-    if (!confirmFinalize) return
+    const result = await Swal.fire({
+      title: 'Finalize Offboarding?',
+      text: 'This will finalize the offboarding process and deactivate the employee\'s access. This action cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, finalize',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#22c55e'
+    })
+    if (!result.isConfirmed) return
     setActionLoading(true)
     try {
       await OffboardingService.finalizeOffboarding(offboarding.id)
@@ -104,16 +113,23 @@ export default function OffboardingDetail() {
 
   const handleReject = async () => {
     if (!offboarding || !canReject) return
-    setShowRejectModal(true)
-    setRejectReason('')
-  }
-
-  const confirmReject = async () => {
-    if (!offboarding || !canReject) return
-    setShowRejectModal(false)
+    const result = await Swal.fire({
+      title: 'Reject Offboarding?',
+      text: 'Are you sure you want to reject this offboarding process?',
+      icon: 'warning',
+      input: 'textarea',
+      inputLabel: 'Reason for cancellation (optional)',
+      inputPlaceholder: 'Enter reason...',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, reject',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#ef4444'
+    })
+    if (!result.isConfirmed) return
+    const reason = (result.value as string) || undefined
     setActionLoading(true)
     try {
-      await OffboardingService.rejectOffboarding(offboarding.id, rejectReason || undefined)
+      await OffboardingService.rejectOffboarding(offboarding.id, reason)
       handleRefresh()
     } catch (err) {
       console.error('Error rejecting offboarding:', err)
@@ -179,6 +195,22 @@ export default function OffboardingDetail() {
 
   // Reject Modal
   if (showRejectModal) {
+    const confirmReject = async (event?: MouseEvent<HTMLButtonElement>) => {
+      if (event) event.preventDefault()
+      if (!offboarding || !canReject) return
+      setShowRejectModal(false)
+      setActionLoading(true)
+      try {
+        await OffboardingService.rejectOffboarding(offboarding.id, rejectReason || undefined)
+        handleRefresh()
+      } catch (err) {
+        console.error('Error rejecting offboarding:', err)
+        setError(err instanceof Error ? err.message : 'Failed to reject offboarding')
+      } finally {
+        setActionLoading(false)
+      }
+    }
+
     return (
       <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
         <div
