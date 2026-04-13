@@ -24,7 +24,7 @@ export interface StandardResponse<T = unknown> {
 }
 
 export class LeavePolicyService {
-  deleteLeaveType: any
+  deleteLeaveType: unknown
   constructor(private user: CrmUserProfile) { }
 
   private getHeaders() {

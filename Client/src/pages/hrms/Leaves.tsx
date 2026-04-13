@@ -12,7 +12,6 @@ import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
 import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
 import Loader from '../../components/Loader'
-import StatCard from '../../components/StatCard'
 import { validateInputLength } from '../../utils/inputSanitizers'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isWithinInterval } from 'date-fns'
 
