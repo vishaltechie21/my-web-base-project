@@ -151,8 +151,8 @@ export default function Activities() {
 
   // Unified back handler for task detail
   const handleBack = () => {
-    const historyIndex = (window.history.state as { idx?: number } | null)?.idx;
-    if (typeof historyIndex === "number" && historyIndex > 0) {
+    // If we have history within the app (key != "default"), navigate back safely
+    if (location.key !== "default") {
       navigate(-1);
       return;
     }
@@ -358,26 +358,7 @@ export default function Activities() {
   };
 
   const handleBackClick = () => {
-    if (isCreateTaskPage) {
-      // If there's a leadId, go back to lead profile, otherwise go to activities list
-      if (leadId) {
-        navigate(`/leads/profile/${leadId}`);
-      } else {
-        navigate(
-          location.pathname.includes("/closed")
-            ? "/activities/closed"
-            : "/activities"
-        );
-      }
-    } else {
-      // If there's a leadId, navigate back to lead profile, otherwise use browser back
-      if (leadId) {
-        navigate(`/leads/profile/${leadId}`);
-      } else {
-        // If no leadId, use browser back navigation
-        navigate(-1);
-      }
-    }
+    handleBack();
   };
 
   const handleTaskCreated = () => {
