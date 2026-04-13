@@ -16,6 +16,10 @@ export default function LeavePolicy() {
     name: '',
     max_days_per_year: 0,
     carry_forward_allowed: false,
+    max_carry_forward_days: null as number | null,
+    is_encashable: false,
+    probation_eligible: true,
+    probation_months_required: 0,
     requires_approval: true
   })
 
@@ -86,6 +90,10 @@ export default function LeavePolicy() {
           name: '',
           max_days_per_year: 0,
           carry_forward_allowed: false,
+          max_carry_forward_days: null,
+          is_encashable: false,
+          probation_eligible: true,
+          probation_months_required: 0,
           requires_approval: true
         })
         void loadLeaveTypes()
@@ -114,6 +122,10 @@ export default function LeavePolicy() {
       name: leaveType.name,
       max_days_per_year: leaveType.max_days_per_year,
       carry_forward_allowed: leaveType.carry_forward_allowed,
+      max_carry_forward_days: leaveType.max_carry_forward_days ?? null,
+      is_encashable: leaveType.is_encashable ?? false,
+      probation_eligible: leaveType.probation_eligible ?? true,
+      probation_months_required: leaveType.probation_months_required ?? 0,
       requires_approval: leaveType.requires_approval
     })
     setShowCreateForm(true)
@@ -225,6 +237,10 @@ export default function LeavePolicy() {
                 name: '',
                 max_days_per_year: 0,
                 carry_forward_allowed: false,
+                max_carry_forward_days: null,
+                is_encashable: false,
+                probation_eligible: true,
+                probation_months_required: 0,
                 requires_approval: true
               })
               setShowCreateForm(true)
@@ -281,7 +297,31 @@ export default function LeavePolicy() {
                     {type.carry_forward_allowed && (
                       <div className="flex items-center text-success">
                         <i className="fas fa-check-circle mr-2"></i>
-                        <span>Carry forward allowed</span>
+                        <span>Carry forward allowed{type.max_carry_forward_days ? ` (max ${type.max_carry_forward_days} days)` : ''}</span>
+                      </div>
+                    )}
+                    {type.is_encashable && (
+                      <div className="flex items-center text-primary">
+                        <i className="fas fa-money-bill-wave mr-2"></i>
+                        <span>Encashable</span>
+                      </div>
+                    )}
+                    {!type.is_encashable && (
+                      <div className="flex items-center text-neutral-500">
+                        <i className="fas fa-times-circle mr-2"></i>
+                        <span>Not Encashable</span>
+                      </div>
+                    )}
+                    {type.probation_eligible === false && (
+                      <div className="flex items-center text-warning">
+                        <i className="fas fa-user-clock mr-2"></i>
+                        <span>After Probation ({type.probation_months_required || 3} months)</span>
+                      </div>
+                    )}
+                    {type.probation_eligible !== false && (
+                      <div className="flex items-center text-success">
+                        <i className="fas fa-users mr-2"></i>
+                        <span>All employees eligible</span>
                       </div>
                     )}
                     {type.requires_approval && (
@@ -340,6 +380,10 @@ export default function LeavePolicy() {
                       name: '',
                       max_days_per_year: 0,
                       carry_forward_allowed: false,
+                      max_carry_forward_days: null,
+                      is_encashable: false,
+                      probation_eligible: true,
+                      probation_months_required: 0,
                       requires_approval: true
                     })
                   }}
@@ -416,6 +460,10 @@ export default function LeavePolicy() {
                         name: '',
                         max_days_per_year: 0,
                         carry_forward_allowed: false,
+                        max_carry_forward_days: null,
+                        is_encashable: false,
+                        probation_eligible: true,
+                        probation_months_required: 0,
                         requires_approval: true
                       })
                     }}

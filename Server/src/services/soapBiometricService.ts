@@ -38,7 +38,15 @@ export class SoapBiometricService {
     private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
 
     public static startScheduler() {
-        // Auto-sync is disabled. Sync is now manual-only.
+        console.log('Biometric Sync Scheduler is enabled (1-hour polling).');
+        // Initial sync on startup
+        this.runSync().catch(console.error);
+
+        // Schedule to run every 1 hour (3600000 ms)
+        setInterval(() => {
+            console.log('Running scheduled Biometric Sync...');
+            this.runSync().catch(console.error);
+        }, 60 * 60 * 1000);
     }
 
     public static async runSync() {
@@ -502,11 +510,6 @@ export class SoapBiometricService {
                 workHours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
             }
 
-            // Determine if Early or Late (Threshold 9:40 AM)
-            const checkInHours = checkIn.getHours();
-            const checkInMinutes = checkIn.getMinutes();
-            const isEarly = checkInHours < 9 || (checkInHours === 9 && checkInMinutes < 40);
-            const attendanceRemarks = isEarly ? 'Early came' : 'Late came';
 
             // Determine status
             let status = 'absent';
@@ -517,17 +520,21 @@ export class SoapBiometricService {
             // Requirement: Match biometric_code with CRM employees where UPPER(employee_id) = biometric_code
             const normalizedEmpId = normalizeId(empId);
 
-            let userData = null;
+            console.log(`Searching for user with employee_id: '${normalizedEmpId}'`);
 
-            // 1. Initial Search: First try biometric_id, then employee_id
-            const { data: directMatch } = await supabase
+            let userData: { id: string; employee_id: string; shift_id: string | null } | null = null;
+
+            // 1. Initial Strict Search (Check both employee_id and biometric_id)
+            const { data: directMatches } = await supabase
                 .from('users')
-                .select('id, employee_id, biometric_id')
-                .or(`biometric_id.eq.${normalizedEmpId},employee_id.ilike.${normalizedEmpId}`)
-                .maybeSingle();
+                .select('id, employee_id, biometric_id, shift_id')
+                .or(`employee_id.ilike.${normalizedEmpId},biometric_id.ilike.${normalizedEmpId}`)
+                .limit(1);
+
+            const directMatch = directMatches && directMatches.length > 0 ? directMatches[0] : null;
 
             if (directMatch) {
-                userData = directMatch;
+                userData = directMatch as { id: string; employee_id: string; shift_id: string | null };
             } else {
                 // 2. Intelligent Fallback with multiple variants
                 const variants: string[] = [];
@@ -545,15 +552,17 @@ export class SoapBiometricService {
                     baseVariants.forEach(v => variants.push(`MG${v}`));
                 }
 
-                if (variants.length > 0) {
-                    const { data: fallbackMatch } = await supabase
+                    const { data: fallbackMatches } = await supabase
                         .from('users')
-                        .select('id, employee_id, biometric_id')
-                        .or(`biometric_id.in.(${variants.join(',')}),employee_id.in.(${variants.join(',')})`)
-                        .maybeSingle();
+                        .select('id, employee_id, biometric_id, shift_id')
+                        .in('employee_id', variants) // .in uses strict case in PG usually, but IDs are normalized
+                        .limit(1);
+
+                    const fallbackMatch = fallbackMatches && fallbackMatches.length > 0 ? fallbackMatches[0] : null;
 
                     if (fallbackMatch) {
-                        userData = fallbackMatch;
+                        console.log(`Fallback successful: '${normalizedEmpId}' -> '${fallbackMatch.employee_id}'`);
+                        userData = fallbackMatch as { id: string; employee_id: string; shift_id: string | null };
                     }
                 }
             }
@@ -573,6 +582,43 @@ export class SoapBiometricService {
             }
 
             const userId = userData.id;
+
+            // Determine remark based on employee's assigned shift
+            let attendanceRemarks = 'Biometric check-in';
+            if (userData.shift_id) {
+                const { data: shiftData } = await supabase
+                    .from('working_shifts')
+                    .select('start_time, grace_minutes')
+                    .eq('id', userData.shift_id)
+                    .single();
+
+                if (shiftData) {
+                    const shiftInfo = shiftData as { start_time: string; grace_minutes: number };
+                    const timeParts = shiftInfo.start_time.split(':');
+                    const shiftHours = parseInt(timeParts[0] || '0', 10);
+                    const shiftMinutes = parseInt(timeParts[1] || '0', 10);
+
+                    // Build shift start on the same day as check-in
+                    const shiftStart = new Date(checkIn);
+                    shiftStart.setHours(shiftHours, shiftMinutes, 0, 0);
+
+                    const graceEnd = new Date(shiftStart.getTime() + shiftInfo.grace_minutes * 60 * 1000);
+
+                    if (checkIn < shiftStart) {
+                        attendanceRemarks = 'Arrived Early';
+                    } else if (checkIn <= graceEnd) {
+                        attendanceRemarks = 'Arrived On Time';
+                    } else {
+                        attendanceRemarks = 'Arrived Late';
+                    }
+                }
+            } else {
+                // No shift assigned — fallback to original hardcoded 9:40 AM logic
+                const checkInHours = checkIn.getHours();
+                const checkInMinutes = checkIn.getMinutes();
+                const isEarly = checkInHours < 9 || (checkInHours === 9 && checkInMinutes < 40);
+                attendanceRemarks = isEarly ? 'Early came' : 'Late came';
+            }
 
             // Check existing record
             const { data: existing } = await supabase

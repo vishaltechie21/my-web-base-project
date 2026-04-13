@@ -121,6 +121,8 @@ import HrEmployees from './pages/hr/HrEmployees'
 import HrLeaves from './pages/hr/HrLeaves'
 import ManageNotices from './pages/hr/ManageNotices'
 import ManualAttendance from './pages/hrms/ManualAttendance'
+import WorkingShifts from './pages/hrms/WorkingShifts'
+import EmployeeAttendanceDetail from './pages/hrms/EmployeeAttendanceDetail'
 import LeavePolicy from './pages/hrms/leaves/LeavePolicy'
 import LeaveApprovals from './pages/hrms/leaves/LeaveApprovals'
 import LeaveApply from './pages/hrms/leaves/LeaveApply'
@@ -723,6 +725,20 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['hr']}>
                                 <ManualAttendance />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/shifts" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <WorkingShifts />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/attendance/employee/:employeeId" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <EmployeeAttendanceDetail />
                               </RoleGuard>
                             </FeatureGuard>
                           } />

@@ -8,6 +8,7 @@ import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysW
 import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
 import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
+import { supabase } from '../../../lib/supabase'
 
 export default function HrDashboard() {
   const navigate = useNavigate()
@@ -45,11 +46,19 @@ export default function HrDashboard() {
       try {
         // Load assigned employee IDs for HR (server-validated)
         if (profile?.id && profile.role === 'hr') {
-          try {
-            const ids = await HrmsDashboardService.getHrAssignedEmployeeIds()
-            setAssignedEmployeeIds(ids)
-          } catch {
-            setAssignedEmployeeIds([])
+          // Fetch employees assigned to this HR manager
+          const { data: employees, error: empError } = await supabase
+            .from('users')
+            .select('id, status')
+            .eq('hr_manager_id', profile.id)
+            .in('role', ['manager', 'agent', 'hr', 'other'])
+
+          if (!empError && employees) {
+            // Include those with 'active' status or NULL status (treated as active)
+            const activeIds = employees
+              .filter(emp => !emp.status || emp.status === 'active')
+              .map(emp => emp.id);
+            setAssignedEmployeeIds(activeIds);
           }
         }
 
@@ -100,7 +109,10 @@ export default function HrDashboard() {
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-user-tie text-white text-xl"></i>
           </div>
-          <h1 className="text-4xl font-bold text-neutral-800">HR Dashboard</h1>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">HR Dashboard</h1>
+            <p className="text-neutral-600 text-lg">Monitor all your employees at a glance</p>
+          </div>
         </div>
         <p className="text-neutral-600 text-lg">Monitor only the employees assigned to you</p>
       </div>
@@ -109,7 +121,7 @@ export default function HrDashboard() {
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <StatCard
-          title="Assigned Employees"
+          title="Total Employee"
           value={stats.totalAssignedEmployees}
           icon="fas fa-users"
           variant="primary"
@@ -127,7 +139,7 @@ export default function HrDashboard() {
           value={stats.onLeave}
           icon="fas fa-calendar-minus"
           variant="warning"
-          onClick={() => navigate('/hrms/leaves')}
+          onClick={() => navigate('/hrms/leaves?mode=control')}
         />
         <StatCard
           title="Pending Leave Requests"

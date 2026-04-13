@@ -103,9 +103,11 @@ export default function EmployeeDocuments() {
     }
   }, [documents])
 
-  const handleApplyFilters = (filters: ZohoFilterData) => {
+  const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
-    setShowFilters(false)
+    if (!isAutoApply) {
+      setShowFilters(false)
+    }
   }
 
   const handleClearFilters = () => {
@@ -202,14 +204,29 @@ export default function EmployeeDocuments() {
     if (!profile) return
     try {
       const documentService = new DocumentService(profile)
-      const url = await documentService.getDocumentDataUrl(documentId)
+      const blob = await documentService.downloadDocument(documentId)
+      
+      const docData = filteredDocuments.find(d => d.id === documentId)
+      let fileName = docData?.title || docData?.file_name || 'document'
+      
+      // Ensure file has correct extension
+      if (docData?.file_name || docData?.file_path) {
+        const sourceName = docData.file_path || docData.file_name || ''
+        const extMatch = sourceName.match(/\.([a-zA-Z0-9]+)$/)
+        if (extMatch && !fileName.toLowerCase().endsWith(`.${extMatch[1].toLowerCase()}`)) {
+          fileName += `.${extMatch[1]}`
+        }
+      }
 
       // Open in new tab or download
+      const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.target = '_blank'
-      a.download = '' // Let browser decide download behavior
+      a.download = fileName
+      document.body.appendChild(a)
       a.click()
+      document.body.removeChild(a)
+      window.URL.revokeObjectURL(url)
     } catch (error) {
       console.error('Error downloading document:', error)
       await Swal.fire({
@@ -227,44 +244,8 @@ export default function EmployeeDocuments() {
       const documentService = new DocumentService(profile)
       const dataUrl = await documentService.getDocumentDataUrl(document.id)
 
-      // Check if it's an image or PDF
-      const isImage = document.mime_type?.startsWith('image/')
-      const isPdf = document.mime_type?.includes('pdf')
-
-      if (isImage || isPdf) {
-        // Open in modal for preview
-        await Swal.fire({
-          title: document.title,
-          html: isImage
-            ? `<div class="flex justify-center p-2 bg-neutral-100 rounded-lg overflow-hidden">
-                 <img src="${dataUrl}" alt="${document.title}" style="max-width: 100%; max-height: 70vh; object-fit: contain; border-radius: 8px;" />
-               </div>`
-            : `<div class="w-full h-[75vh] rounded-lg overflow-hidden border border-neutral-200">
-                 <iframe src="${dataUrl}" style="width: 100%; height: 100%; border: none;"></iframe>
-               </div>`,
-          width: isPdf ? '90%' : 'auto',
-          showCloseButton: true,
-          showConfirmButton: false,
-          customClass: {
-            popup: 'document-preview-modal p-0 overflow-hidden'
-          }
-        })
-      } else {
-        // For other file types, show a message instead of auto-downloading
-        await Swal.fire({
-          title: 'Preview Not Supported',
-          text: 'This file type cannot be previewed directly. Would you like to download it instead?',
-          icon: 'info',
-          showCancelButton: true,
-          confirmButtonText: '<i class="fas fa-download mr-2"></i>Download',
-          cancelButtonText: 'Cancel',
-          confirmButtonColor: '#3b82f6'
-        }).then((result) => {
-          if (result.isConfirmed) {
-            handleDownload(document.id)
-          }
-        })
-      }
+      const { previewDocument } = await import('../../utils/documentPreview')
+      await previewDocument(dataUrl, document.mime_type, document.title || document.file_name || 'Document Preview')
     } catch (error) {
       console.error('Error previewing document:', error)
       await Swal.fire({
@@ -417,29 +398,37 @@ export default function EmployeeDocuments() {
 
               
               <div className="flex items-center gap-3">
-                
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (activeFilterCount > 0) {
-                      setShowFilters(true)
-                    } else {
-                      setShowFilters(!showFilters)
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                {/* Filter Toggle Button */}
+                <div className="flex items-center gap-2">
                   {activeFilterCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeFilterCount}
-                    </span>
+                    <button
+                      onClick={handleClearFilters}
+                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-error/10 text-error hover:bg-error/20"
+                      title="Clear all active filters"
+                    >
+                      <i className="fas fa-times mr-1.5"></i>
+                      Clear
+                    </button>
                   )}
-                </button>
+                  <button
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setShowFilters(!showFilters)
+                    }}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                  >
+                    <i className="fas fa-filter mr-2 text-primary"></i>
+                    {showFilters ? 'Hide Filters' : 'Show Filters'}
+                    {activeFilterCount > 0 && (
+                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
 
-                
+                {/* Upload Button - Show if user can upload */}
                 {canUpload && (
                   <button
                     onClick={() => setShowUploadForm(true)}
