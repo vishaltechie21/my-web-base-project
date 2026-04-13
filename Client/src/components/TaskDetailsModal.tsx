@@ -202,6 +202,40 @@ export default function TaskDetailsModal({
       return false
     }
 
+    if (formData.due_date) {
+      const selectedDate = new Date(formData.due_date)
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+      selectedDate.setHours(0, 0, 0, 0)
+
+      if (selectedDate < today) {
+        await Swal.fire({
+          title: 'Invalid Date',
+          text: 'Due date cannot be in the past.',
+          icon: 'error',
+          confirmButtonColor: '#1F2937',
+        })
+        return false
+      }
+
+      if (formData.due_time) {
+        const [hours, minutes] = formData.due_time.split(':').map(Number)
+        const dueDateTime = new Date(selectedDate)
+        dueDateTime.setHours(hours, minutes, 0, 0)
+        const now = new Date()
+        
+        if (dueDateTime < now) {
+          await Swal.fire({
+            title: 'Invalid Time',
+            text: 'Due time cannot be in the past.',
+            icon: 'error',
+            confirmButtonColor: '#1F2937',
+          })
+          return false
+        }
+      }
+    }
+
     setIsSubmitting(true)
 
     try {
@@ -659,6 +693,19 @@ export default function TaskDetailsModal({
                         type="time"
                         value={formData.due_time}
                         onChange={(e) => handleInputChange('due_time', e.target.value)}
+                        min={(() => {
+                           if (!formData.due_date) return undefined;
+                           const today = new Date();
+                           const selectedDate = new Date(formData.due_date);
+                           if (selectedDate.getFullYear() === today.getFullYear() &&
+                               selectedDate.getMonth() === today.getMonth() &&
+                               selectedDate.getDate() === today.getDate()) {
+                             const hours = String(today.getHours()).padStart(2, '0');
+                             const minutes = String(today.getMinutes()).padStart(2, '0');
+                             return `${hours}:${minutes}`;
+                           }
+                           return undefined;
+                        })()}
                         className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                       />
                       <p className="text-xs text-neutral-500 mt-1">
