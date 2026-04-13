@@ -184,6 +184,52 @@ export default function ProjectDetail() {
     return project.plots
   }, [project, hasBlocks, effectiveBlockId, inventoryViewMode])
 
+  // Calculate total slots for current view context
+  const totalSlotsForView = useMemo(() => {
+    if (hasBlocks) {
+      if (inventoryViewMode === 'grid' && activeBlock) {
+        // For single block view, use block's number_of_plots
+        return activeBlock.number_of_plots || 0
+      } else if (inventoryViewMode === 'list' && project?.blocks) {
+        // For list view (all blocks), sum all block slots
+        return project.blocks.reduce((sum, block) => sum + (block.number_of_plots || 0), 0)
+      }
+    } else if (project) {
+      // For projects without blocks, use project's number_of_plots
+      return project.number_of_plots || 0
+    }
+    return 0
+  }, [hasBlocks, inventoryViewMode, activeBlock, project])
+
+  const baseGridDimensions = useMemo(() => {
+    if (activeBlock) {
+      return {
+        rows: activeBlock.grid_rows || 0,
+        cols: activeBlock.grid_cols || 0,
+        total: activeBlock.number_of_plots || 0
+      }
+    }
+    const total = project?.number_of_plots ?? 0
+    if (total <= 0) {
+      return { rows: 0, cols: 0, total: 0 }
+    }
+    const { rows, cols } = calculateGridDimensions(total)
+    return { rows, cols, total }
+  }, [activeBlock, project])
+
+  const gridCols = baseGridDimensions.cols
+
+  /** Map (row,col) to plot for slot-based grid lookup; uses block-scoped plots (unfiltered). */
+  const plotByPosition = useMemo(() => {
+    const map = new Map<string, Plot>()
+    blockScopedPlots.forEach(plot => {
+      if (plot.grid_row != null && plot.grid_col != null) {
+        map.set(`${plot.grid_row},${plot.grid_col}`, plot)
+      }
+    })
+    return map
+  }, [blockScopedPlots])
+
   const statusLabelKeyMap = useMemo(() => {
     const map = new Map<string, InventoryStatusKey>()
     INVENTORY_STATUS_KEYS.forEach(key => {
@@ -287,9 +333,75 @@ export default function ProjectDetail() {
     return plots
   }, [hasBlocks, inventoryFilterState, statusLabelKeyMap])
 
-  const filteredPlots = useMemo(() => (
-    applyInventoryFilters(blockScopedPlots, true)
-  ), [applyInventoryFilters, blockScopedPlots])
+  const filteredPlots = useMemo(() => {
+    const plots = applyInventoryFilters(blockScopedPlots, true)
+
+    // Check if Empty status is selected (handle include/exclude)
+    const normalizedStatuses = inventoryFilterState.statuses.map(status => {
+      const normalized = status.toLowerCase().replace(/\s+/g, '_')
+      if (INVENTORY_STATUS_KEYS.includes(normalized as InventoryStatusKey)) {
+        return normalized as InventoryStatusKey
+      }
+      return statusLabelKeyMap.get(normalized) ?? normalized
+    })
+
+    const includesEmpty = inventoryFilterState.statusOperator === 'include'
+      ? normalizedStatuses.includes('empty')
+      : (normalizedStatuses.length > 0 && !normalizedStatuses.includes('empty'))
+
+    if (!includesEmpty) return plots
+
+    // Check if other record-specific filters are active.
+    // Empty slots don't have these properties, so they won't match if these are set.
+    const hasRecordSpecificFilters =
+      inventoryFilterState.plotSizes.length > 0 ||
+      inventoryFilterState.soldBy.length > 0 ||
+      inventoryFilterState.soldTo.length > 0 ||
+      inventoryFilterState.holdBy.length > 0 ||
+      inventoryFilterState.description
+
+    if (hasRecordSpecificFilters) return plots
+
+    // Generate virtual plots for empty slots
+    const emptyPlots: Plot[] = []
+    const cols = baseGridDimensions.cols
+    const total = totalSlotsForView
+
+    for (let i = 0; i < total; i++) {
+       const row = Math.floor(i / cols)
+       const col = i % cols
+       if (!plotByPosition.has(`${row},${col}`)) {
+          emptyPlots.push({
+             id: `empty-${effectiveBlockId}-${row}-${col}`,
+             project_id: id || '',
+             block_id: effectiveBlockId === 'other' || effectiveBlockId === 'no-block' ? null : effectiveBlockId,
+             grid_row: row,
+             grid_col: col,
+             status: 'empty',
+             plot_number: '',
+             unit_location: null,
+             unit_description: null,
+             sold_to: null,
+             sold_by: null,
+             hold_by: null,
+             hold_valid_till: null,
+             plot_size: null,
+             width: null,
+             length: null,
+             dimension_unit: null,
+             price: null,
+             registry_date: null,
+             sold_date: null,
+             registry_name: null,
+             expected_registry_date: null,
+             created_at: '',
+             updated_at: ''
+          } as Plot)
+       }
+    }
+
+    return [...plots, ...emptyPlots]
+  }, [applyInventoryFilters, blockScopedPlots, inventoryFilterState, statusLabelKeyMap, baseGridDimensions.cols, totalSlotsForView, plotByPosition, effectiveBlockId, id])
 
   const statusSummaryPlots = useMemo(() => (
     applyInventoryFilters(blockScopedPlots, false)
@@ -771,22 +883,6 @@ export default function ProjectDetail() {
     return plot.status !== 'sold' && plot.status !== 'registry'
   }, [profile?.role])
 
-  // Calculate total slots for current view context
-  const totalSlotsForView = useMemo(() => {
-    if (hasBlocks) {
-      if (inventoryViewMode === 'grid' && activeBlock) {
-        // For single block view, use block's number_of_plots
-        return activeBlock.number_of_plots || 0
-      } else if (inventoryViewMode === 'list' && project?.blocks) {
-        // For list view (all blocks), sum all block slots
-        return project.blocks.reduce((sum, block) => sum + (block.number_of_plots || 0), 0)
-      }
-    } else if (project) {
-      // For projects without blocks, use project's number_of_plots
-      return project.number_of_plots || 0
-    }
-    return 0
-  }, [hasBlocks, inventoryViewMode, activeBlock, project])
 
   const statusSummary = useMemo(() => {
     const summary = {
@@ -872,34 +968,6 @@ export default function ProjectDetail() {
     filterPanelRef.current?.syncInventoryStatusFilter(nextLabel)
   }
 
-  const baseGridDimensions = useMemo(() => {
-    if (activeBlock) {
-      return {
-        rows: activeBlock.grid_rows || 0,
-        cols: activeBlock.grid_cols || 0,
-        total: activeBlock.number_of_plots || 0
-      }
-    }
-    const total = project?.number_of_plots ?? 0
-    if (total <= 0) {
-      return { rows: 0, cols: 0, total: 0 }
-    }
-    const { rows, cols } = calculateGridDimensions(total)
-    return { rows, cols, total }
-  }, [activeBlock, project])
-
-  const gridCols = baseGridDimensions.cols
-
-  /** Map (row,col) to plot for slot-based grid lookup; uses block-scoped plots (unfiltered). */
-  const plotByPosition = useMemo(() => {
-    const map = new Map<string, Plot>()
-    blockScopedPlots.forEach(plot => {
-      if (plot.grid_row != null && plot.grid_col != null) {
-        map.set(`${plot.grid_row},${plot.grid_col}`, plot)
-      }
-    })
-    return map
-  }, [blockScopedPlots])
 
   /** Set of plot ids that pass current filters; used to show/hide plot in slot. */
   const filteredPlotIdSet = useMemo(
@@ -914,10 +982,10 @@ export default function ProjectDetail() {
         gridRow: plot.grid_row ?? 0,
         gridCol: plot.grid_col ?? 0,
         plot,
-        isEmpty: false,
-        statusColors: PLOT_STATUS_COLORS[plot.status],
+        isEmpty: plot.status === 'empty',
+        statusColors: plot.status === 'empty' ? null : PLOT_STATUS_COLORS[plot.status],
         isEditable: isPlotEditable(plot),
-        tooltipContent: getPlotTooltip(plot)
+        tooltipContent: plot.status === 'empty' ? 'Empty slot • Click to add unit' : getPlotTooltip(plot)
       }))
     }
 
