@@ -641,6 +641,7 @@ class SipService extends EventEmitter {
         }
       } else {
         this.registerFailCount = 0;
+        // console.log(`[SIP] REGISTER sent to ${this.sipServerHost}:${this.sipServerPort} (expires=${expires})`);
       }
     });
   }

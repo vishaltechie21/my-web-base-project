@@ -469,6 +469,33 @@ export type Database = {
           },
         ]
       }
+      attendance_logs: {
+        Row: {
+          created_at: string | null
+          device_serial: string | null
+          employee_id: string
+          id: string
+          punch_type: string | null
+          timestamp: string
+        }
+        Insert: {
+          created_at?: string | null
+          device_serial?: string | null
+          employee_id: string
+          id?: string
+          punch_type?: string | null
+          timestamp: string
+        }
+        Update: {
+          created_at?: string | null
+          device_serial?: string | null
+          employee_id?: string
+          id?: string
+          punch_type?: string | null
+          timestamp?: string
+        }
+        Relationships: []
+      }
       biometric_devices: {
         Row: {
           api_endpoint: string | null

@@ -1,18 +1,10 @@
+
 import { Router } from 'express';
 import { AttendanceController } from '../controllers/attendanceController.js';
-import { extractUserFromHeaders } from '../middleware/auth.js';
 
 const router = Router();
 
-// Apply auth middleware to all routes
-router.use(extractUserFromHeaders);
-
-// Attendance routes
-router.get('/', AttendanceController.getAttendanceRecords);
-router.get('/bulk', AttendanceController.getBulkAttendanceRecords);
-router.post('/check-in', AttendanceController.markAttendance);
-router.post('/check-out', AttendanceController.markCheckOut);
-router.get('/summary', AttendanceController.getAttendanceSummary);
-router.patch('/:id/status', AttendanceController.updateAttendanceStatus);
+// Processed Attendance API routes
+router.get('/api/attendance/:employeeId', AttendanceController.getProcessedAttendance);
 
 export default router;
