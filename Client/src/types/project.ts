@@ -1,4 +1,4 @@
-export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry' | 'resell'
+export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry' | 'resell' | 'empty'
 
 export interface HoldEntry {
   name: string

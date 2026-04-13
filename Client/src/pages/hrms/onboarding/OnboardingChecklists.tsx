@@ -3,6 +3,7 @@ import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingService } from '../../../services/onboardingService'
 import type { ChecklistItem, OnboardingChecklist } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
+import Swal from 'sweetalert2'
 
 type ChecklistItemDraft = Omit<ChecklistItem, 'description'> & {
   description?: string
@@ -91,7 +92,17 @@ export default function OnboardingChecklists() {
   }
 
   const handleDelete = async (checklistId: string) => {
-    if (!profile || !confirm('Are you sure you want to delete this checklist?')) return
+    if (!profile) return
+    const result = await Swal.fire({
+      title: 'Delete Checklist?',
+      text: 'Are you sure you want to delete this checklist? This action cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#ef4444'
+    })
+    if (!result.isConfirmed) return
 
     try {
       const service = new OnboardingService(profile)
