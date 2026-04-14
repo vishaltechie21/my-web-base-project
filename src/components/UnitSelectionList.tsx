@@ -55,6 +55,12 @@ const STATUS_STYLES: Record<
     text: 'text-resell',
     border: 'border-resell',
     dot: 'bg-resell'
+  },
+  empty: {
+    badge: 'bg-neutral-200 text-neutral-600',
+    text: 'text-neutral-500',
+    border: 'border-neutral-200',
+    dot: 'bg-neutral-300'
   }
 }
 
@@ -64,7 +70,8 @@ const STATUS_LABELS: Record<Plot['status'], string> = {
   strong_hold: 'Strong Hold',
   sold: UI_TERMINOLOGY.SOLD,
   registry: 'Registry',
-  resell: 'Resell'
+  resell: 'Resell',
+  empty: 'Empty'
 }
 
 export function UnitSelectionList({

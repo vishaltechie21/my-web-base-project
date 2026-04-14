@@ -546,7 +546,20 @@ export default function ManageChannelPartners() {
             </div>
             <div className="px-6 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
               {Object.entries(selectedUser)
-                .filter(([key, value]) => key !== 'id' && value !== null && value !== '')
+                .filter(([key, value]) => {
+                  const allowedKeys = [
+                    'name',
+                    'email',
+                    'phone',
+                    'role',
+                    'status',
+                    'is_available_for_calls',
+                    'department',
+                    'employment_status',
+                    'agent_type'
+                  ]
+                  return allowedKeys.includes(key) && value !== null && value !== ''
+                })
                 .map(([key, value]) => {
                   const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
                   let display: string = ''

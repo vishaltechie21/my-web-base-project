@@ -365,26 +365,7 @@ export default function Activities() {
   };
 
   const handleBackClick = () => {
-    if (isCreateTaskPage) {
-      // If there's a leadId, go back to lead profile, otherwise go to activities list
-      if (leadId) {
-        navigate(`/leads/profile/${leadId}`);
-      } else {
-        navigate(
-          location.pathname.includes("/closed")
-            ? "/activities/closed"
-            : "/activities"
-        );
-      }
-    } else {
-      // If there's a leadId, navigate back to lead profile, otherwise use browser back
-      if (leadId) {
-        navigate(`/leads/profile/${leadId}`);
-      } else {
-        // If no leadId, use browser back navigation
-        navigate(-1);
-      }
-    }
+    handleBack();
   };
 
   const handleTaskCreated = () => {
