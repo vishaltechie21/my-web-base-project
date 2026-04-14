@@ -20,6 +20,7 @@ import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
+import { StatCard } from '../../components/Statcard'
 
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
@@ -2367,88 +2368,42 @@ export default function Leads() {
               </div>
 
               {/* Stats Cards - Show for all roles including administrators */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                {/* Total Leads */}
-                <div
-                  onClick={() => setStatusFilter('all')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'all'
-                    ? 'border-2 border-primary bg-primary-50'
-                    : 'border hover:border-primary'
-                    }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                      <i className="fas fa-chart-bar text-primary text-lg"></i>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-neutral-600 truncate">
-                        {profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
-                          profile?.role === 'manager' ? 'Agent Leads' :
-                            'Total Leads'}
-                      </p>
-                      <p className="text-xl font-bold text-neutral-900">{totalLeadsCount}</p>
-                    </div>
-                  </div>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-10">
+                <StatCard
+                  title={profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
+                    profile?.role === 'manager' ? 'Agent Leads' :
+                      'Total Leads'}
+                  value={totalLeadsCount}
+                  icon="fas fa-chart-bar"
+                  variant="primary"
+                />
 
-                {/* Contacted Leads */}
-                <div
-                  onClick={() => setStatusFilter('Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Contacted'
-                    ? 'border-2 border-primary bg-primary-50'
-                    : 'border hover:border-primary'
-                    }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                      <i className="fas fa-phone text-primary text-lg"></i>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-neutral-600 truncate">Contacted Leads</p>
-                      <p className="text-xl font-bold text-neutral-900">{contactedCount}</p>
-                    </div>
-                  </div>
-                </div>
+                <StatCard
+                  title="Contacted Leads"
+                  value={contactedCount}
+                  icon="fas fa-phone"
+                  onClick={() => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted')}
+                  isActive={statusFilter === 'Contacted'}
+                  variant="success"
+                />
 
-                {/* Non Contacted Leads */}
-                <div
-                  onClick={() => setStatusFilter('Not Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Not Contacted'
-                    ? 'border-2 border-primary bg-primary-50'
-                    : 'border hover:border-primary'
-                    }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                      <i className="fas fa-user-clock text-neutral-600 text-lg"></i>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-neutral-600 truncate">Non Contacted Leads</p>
-                      <p className="text-xl font-bold text-neutral-900">{notContactedCount}</p>
-                    </div>
-                  </div>
-                </div>
+                <StatCard
+                  title="Non Contacted Leads"
+                  value={notContactedCount}
+                  icon="fas fa-user-clock"
+                  onClick={() => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted')}
+                  isActive={statusFilter === 'Not Contacted'}
+                  variant="error"
+                />
 
-                {/* Other Lead */}
-                <div
-                  onClick={() => setStatusFilter('Other')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Other'
-                    ? 'border-2 border-primary bg-primary-50'
-                    : 'border hover:border-primary'
-                    }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-error-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                      <i className="fas fa-ellipsis-h text-error text-lg"></i>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-neutral-600 truncate">Other Lead</p>
-                      <p className="text-xl font-bold text-neutral-900">
-                        {otherLeadCount}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                <StatCard
+                  title="Other Lead"
+                  value={otherLeadCount}
+                  icon="fas fa-ellipsis-h"
+                  onClick={() => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other')}
+                  isActive={statusFilter === 'Other'}
+                  variant="info"
+                />
               </div>
 
               {/* Top bulk action bar removed - actions are shown near the table */}

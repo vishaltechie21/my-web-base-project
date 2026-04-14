@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Swal from 'sweetalert2';
+import { StatCard } from '../../components/Statcard';
 import { whatsappService } from '../../services/whatsappService';
 import type { WhatsAppTemplate } from '../../services/whatsappService';
 
@@ -309,53 +310,40 @@ export default function WhatsAppTemplates() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 mb-8">
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Total Templates</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.total}</p>
-            </div>
-            <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-file-alt text-primary text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Total Templates"
+          value={templateStats.total}
+          icon="fas fa-file-alt"
+          variant="primary"
+          onClick={() => setStatusFilter(prev => prev === 'all' ? '' : 'all')}
+        />
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Approved</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.approved}</p>
-            </div>
-            <div className="w-12 h-12 bg-success/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-check-circle text-success text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Approved"
+          value={templateStats.approved}
+          icon="fas fa-check-circle"
+          variant="success"
+          onClick={() => setStatusFilter(prev => prev === 'approved' ? 'all' : 'approved')}
+          isActive={statusFilter === 'approved'}
+        />
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Pending</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.pending}</p>
-            </div>
-            <div className="w-12 h-12 bg-warning/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-clock text-warning text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Pending"
+          value={templateStats.pending}
+          icon="fas fa-clock"
+          variant="warning"
+          onClick={() => setStatusFilter(prev => prev === 'pending' ? 'all' : 'pending')}
+          isActive={statusFilter === 'pending'}
+        />
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-neutral-600 text-sm mb-1">Rejected</p>
-              <p className="text-3xl font-bold text-neutral-800">{templateStats.rejected}</p>
-            </div>
-            <div className="w-12 h-12 bg-error/10 rounded-lg flex items-center justify-center">
-              <i className="fas fa-times-circle text-error text-xl"></i>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Rejected"
+          value={templateStats.rejected}
+          icon="fas fa-times-circle"
+          variant="error"
+          onClick={() => setStatusFilter(prev => prev === 'rejected' ? 'all' : 'rejected')}
+          isActive={statusFilter === 'rejected'}
+        />
       </div>
 
       {/* Filters */}
@@ -452,8 +440,8 @@ export default function WhatsAppTemplates() {
                   </div>
                 </div>
                 <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${template.status === 'APPROVED' ? 'bg-success/10 text-success' :
-                    template.status === 'PENDING' ? 'bg-warning/10 text-warning' :
-                      'bg-error/10 text-error'
+                  template.status === 'PENDING' ? 'bg-warning/10 text-warning' :
+                    'bg-error/10 text-error'
                   }`}>
                   {template.status}
                 </span>

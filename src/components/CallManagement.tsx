@@ -22,6 +22,7 @@ import {
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
 import TaskWidget from './TaskWidget';
+import { StatCard } from './Statcard';
 
 
 
@@ -1468,116 +1469,104 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           <div
             className="flex overflow-x-auto pb-4 gap-6 mb-8 scrollbar-hide snap-x snap-mandatory"
           >
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'total-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('total-calls');
-                setShowAvailableAgents(false);
-                // Show all calls - reset status filter and platform filter
-                handleFilterChange('callStatus', 'all');
-                // We should also clear platform filter if it was set via card
-                if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
-                  const newZohoFilters = { ...zohoFilters };
-                  newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
-                  handleApplyZohoFilters(newZohoFilters);
-                }
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-phone text-xl text-primary"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Total Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.totalCalls}</p>
-                </div>
-              </div>
+            <div className="flex-shrink-0 w-[calc(25%-18px)] snap-start">
+              <StatCard
+                title="Total Calls"
+                value={stats.totalCalls}
+                icon="fas fa-phone"
+                variant="primary"
+                onClick={() => {
+                  if (activeCard === 'total-calls') {
+                    setActiveCard(null);
+                    handleFilterChange('callStatus', 'all');
+                  } else {
+                    setActiveCard('total-calls');
+                    setShowAvailableAgents(false);
+                    handleFilterChange('callStatus', 'all');
+                    if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
+                      const newZohoFilters = { ...zohoFilters };
+                      newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
+                      handleApplyZohoFilters(newZohoFilters);
+                    }
+                  }
+                }}
+              />
             </div>
 
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'other-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('other-calls');
-                setShowAvailableAgents(false);
-                // Filter list to show all non-completed/non-missed calls
-                handleFilterChange('callStatus', 'other');
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-play-circle text-xl text-warning"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Other Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.otherCalls}</p>
-                </div>
-              </div>
+            <div className="flex-shrink-0 w-[calc(25%-18px)] snap-start">
+              <StatCard
+                title="Other Calls"
+                value={stats.otherCalls}
+                icon="fas fa-play-circle"
+                isActive={activeCard === 'other-calls'}
+                variant="warning"
+                onClick={() => {
+                  if (activeCard === 'other-calls') {
+                    setActiveCard(null);
+                    handleFilterChange('callStatus', 'all');
+                  } else {
+                    setActiveCard('other-calls');
+                    setShowAvailableAgents(false);
+                    handleFilterChange('callStatus', 'other');
+                  }
+                }}
+              />
             </div>
 
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'missed-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('missed-calls');
-                setShowAvailableAgents(false);
-                handleFilterChange('callStatus', 'missed');
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-times-circle text-xl text-error"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
-                </div>
-              </div>
+            <div className="flex-shrink-0 w-[calc(25%-18px)] snap-start">
+              <StatCard
+                title="Missed Calls"
+                value={stats.missedCalls}
+                icon="fas fa-times-circle"
+                isActive={activeCard === 'missed-calls'}
+                variant="error"
+                onClick={() => {
+                  if (activeCard === 'missed-calls') {
+                    setActiveCard(null);
+                    handleFilterChange('callStatus', 'all');
+                  } else {
+                    setActiveCard('missed-calls');
+                    setShowAvailableAgents(false);
+                    handleFilterChange('callStatus', 'missed');
+                  }
+                }}
+              />
             </div>
 
             {user?.role !== 'agent' && (
-              <div
-                className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'available-agents'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
-                  }`}
-                onClick={() => {
-                  setActiveCard('available-agents');
-                  const nextShow = !showAvailableAgents;
-                  setShowAvailableAgents(nextShow);
-                  if (nextShow) {
-                    handleClearZohoFilters();
-                    setFilters(prev => ({
-                      ...prev,
-                      callType: 'all',
-                      callStatus: 'all',
-                      agentId: '',
-                      leadId: '',
-                      searchTerm: ''
-                    }));
-                    setCurrentPage(1);
-                  }
-                }}
-              >
-                <div className="flex items-center">
-                  <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
-                    <i className="fas fa-users text-xl text-info"></i>
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-neutral-600">Available Agents</p>
-                    <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
-                  </div>
-                </div>
+              <div className="flex-shrink-0 w-[calc(25%-18px)] snap-start">
+                <StatCard
+                  title="Available Agents"
+                  value={stats.availableAgents}
+                  icon="fas fa-users"
+                  isActive={activeCard === 'available-agents'}
+                  variant="info"
+                  onClick={() => {
+                    if (activeCard === 'available-agents') {
+                      setActiveCard(null);
+                      setShowAvailableAgents(false);
+                      handleClearZohoFilters();
+                    } else {
+                      setActiveCard('available-agents');
+                      const nextShow = !showAvailableAgents;
+                      setShowAvailableAgents(nextShow);
+                      if (nextShow) {
+                        handleClearZohoFilters();
+                        setFilters(prev => ({
+                          ...prev,
+                          callType: 'all',
+                          callStatus: 'all',
+                          agentId: '',
+                          leadId: '',
+                          searchTerm: ''
+                        }));
+                        setCurrentPage(1);
+                      }
+                    }
+                  }}
+                />
               </div>
             )}
-
           </div>
 
           {/* Error Message */}

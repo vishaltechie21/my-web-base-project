@@ -13,6 +13,7 @@ import {
 import TaskWidget from '../../components/TaskWidget'
 import CreateTaskModal from '../../components/CreateTaskModal'
 import Swal from 'sweetalert2'
+import StatCard from '../../components/Statcard'
 
 // Define colors matching the theme
 const COLORS = {
@@ -207,7 +208,7 @@ export default function PerformanceDashboard() {
           value={stats.total.toLocaleString()} 
           icon="fas fa-tasks" 
           onClick={() => setSelectedStatus('all')}
-          isActive={selectedStatus === 'all'}
+          variant="primary"
         />
         <StatCard 
           title="Completed" 
@@ -216,6 +217,7 @@ export default function PerformanceDashboard() {
           color="text-success" 
           onClick={() => setSelectedStatus('closed')}
           isActive={selectedStatus === 'closed'}
+          variant='success'
         />
         <StatCard 
           title="Open Tasks" 
@@ -224,12 +226,14 @@ export default function PerformanceDashboard() {
           color="text-warning" 
           onClick={() => setSelectedStatus('open')}
           isActive={selectedStatus === 'open'}
+          variant='warning'
         />
         <StatCard 
           title="Completion Rate" 
           value={`${stats.completionRate.toFixed(1)}%`} 
           icon="fas fa-percentage" 
-          color="text-info" 
+          color="text-info"
+          variant='info'
         />
       </div>
 
@@ -431,28 +435,3 @@ export default function PerformanceDashboard() {
   )
 }
 
-function StatCard({ title, value, icon, color = 'text-primary', onClick, isActive }: {
-  title: string
-  value: string
-  icon: string
-  color?: string
-  onClick?: () => void
-  isActive?: boolean
-}) {
-  return (
-    <div 
-      onClick={onClick}
-      className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 cursor-pointer ${isActive ? 'ring-2 ring-primary border-primary bg-primary/5' : 'hover:shadow-xl hover:border-primary/20'}`}
-    >
-      <div className="flex items-center">
-        <div className={`w-12 h-12 rounded-xl flex items-center justify-center mr-4 transition-colors ${isActive ? 'bg-primary text-white' : 'bg-primary/10 text-primary'}`}>
-          <i className={`${icon} text-xl ${isActive ? 'text-white' : 'text-primary'}`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p className={`text-2xl font-bold transition-colors ${isActive ? 'text-primary' : color || 'text-neutral-900'}`}>{value}</p>
-        </div>
-      </div>
-    </div>
-  )
-}
