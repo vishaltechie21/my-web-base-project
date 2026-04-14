@@ -32,11 +32,30 @@ export class AttendanceController {
       const userId = userData.id;
       const now = new Date();
       
-      let currentMonthData: any[] = [];
-      let previousMonthData: any[] = [];
+      interface ProcessedAttendance {
+        date: string;
+        checkIn: string;
+        checkOut: string | null;
+        totalHours: number;
+        status: 'complete' | 'incomplete';
+        remarks: string | null;
+        source: string | null;
+      }
+
+      interface AttendanceRecord {
+        date: string;
+        check_in_time: string;
+        check_out_time: string | null;
+        total_work_hours: number | null;
+        remarks: string | null;
+        attendance_source: string | null;
+      }
+
+      let currentMonthData: ProcessedAttendance[] = [];
+      let previousMonthData: ProcessedAttendance[] = [];
 
       // Helper to transform and process records for simplified API response
-      const processRecords = (records: any[]) => {
+      const processRecords = (records: AttendanceRecord[]): ProcessedAttendance[] => {
         return records.map(r => ({
           date: r.date,
           checkIn: r.check_in_time,

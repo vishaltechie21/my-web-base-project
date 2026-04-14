@@ -20,6 +20,7 @@ type EditEmployeeModalProps = {
     onClose: () => void
     onUpdate: (data: EmployeeFormData) => Promise<void>
     profile: CrmUserProfile | null
+    availableManagers?: CrmUserProfile[]
 }
 
 export default function EditEmployeeModal({
@@ -27,7 +28,8 @@ export default function EditEmployeeModal({
     employeeData,
     onClose,
     onUpdate,
-    profile
+    profile,
+    availableManagers = []
 }: EditEmployeeModalProps) {
     const [formData, setFormData] = useState<EmployeeFormData>({
         name: employee.name,
@@ -43,6 +45,7 @@ export default function EditEmployeeModal({
         city: employeeData?.city || '',
         state: employeeData?.state || '',
         pincode: employeeData?.pincode || '',
+        reporting_manager_id: employee.reporting_manager_id || '',
         documents: [],
     })
 
@@ -320,6 +323,25 @@ export default function EditEmployeeModal({
                                     onBlur={handleBlur}
                                     disabled={profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other')}
                                 />
+                                <div className="flex flex-col">
+                                    <label className="block text-sm font-medium text-neutral-700 mb-1">
+                                        Reporting Manager
+                                    </label>
+                                    <select
+                                        name="reporting_manager_id"
+                                        value={formData.reporting_manager_id || ''}
+                                        onChange={handleChange}
+                                        disabled={profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other')}
+                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 transition-colors ${profile?.id === employee.id && (profile?.role === 'agent' || profile?.role === 'other') ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'border-neutral-300 focus:ring-primary/50 focus:border-primary'}`}
+                                    >
+                                        <option value="">No Manager Assigned</option>
+                                        {availableManagers.map((m) => (
+                                            <option key={m.id} value={m.id}>
+                                                {m.name} ({m.email})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
                             </div>
                         </div>
 

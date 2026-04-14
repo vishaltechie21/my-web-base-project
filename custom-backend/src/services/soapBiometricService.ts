@@ -448,7 +448,7 @@ export class SoapBiometricService {
         }
     }
 
-    private static async storeRawLogs(logs: RawLog[], device: BiometricDevice) {
+    public static async storeRawLogs(logs: RawLog[], device: BiometricDevice) {
         if (logs.length === 0) return;
 
         try {
@@ -477,7 +477,7 @@ export class SoapBiometricService {
         }
     }
 
-    private static async updateAttendanceSummary(logs: RawLog[], device: BiometricDevice, report?: ProcessingReportItem[]): Promise<number> {
+    public static async updateAttendanceSummary(logs: RawLog[], device: BiometricDevice, report?: ProcessingReportItem[]): Promise<number> {
         let successfulUpdates = 0;
 
         // 1. Group by Employee + Date

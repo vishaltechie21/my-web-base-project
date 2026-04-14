@@ -41,7 +41,9 @@ export default function Employees() {
   const hasInitiallyLoadedRef = useRef(false)
   const loadedForProfileOrgRef = useRef<string>('')
   const isLoadingRef = useRef(false)
-  const effectRunCountRef = useRef(0) // Track how many times effect has run
+  const effectRunCountRef = useRef(0)
+  const [departments, setDepartments] = useState<string[]>([])
+  const [selectedDepartment, setSelectedDepartment] = useState<string>('all')
 
   const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
 
@@ -171,6 +173,9 @@ export default function Employees() {
           setEmployees(data)
           loadedForProfileOrgRef.current = currentLoadKey
           hasInitiallyLoadedRef.current = true
+
+          // Load departments
+          employeeService.getDepartments(effectiveOrgId).then(setDepartments).catch(err => console.error('Error loading departments:', err))
         } else if (profile?.role === 'administrator') {
           // If administrator hasn't selected an organization, show empty list
           setEmployees([])
@@ -207,11 +212,13 @@ export default function Employees() {
           const email = (emp.email || '').toLowerCase()
           const role = (emp.role || '').toLowerCase()
           const empId = (emp.employee_id || '').toLowerCase()
+          const department = (emp.department || '').toLowerCase()
 
           return name.includes(searchLower) ||
             email.includes(searchLower) ||
             role.includes(searchLower) ||
-            empId.includes(searchLower)
+            empId.includes(searchLower) ||
+            department.includes(searchLower)
         })
       }
     }
@@ -219,6 +226,11 @@ export default function Employees() {
     // Apply role filter from stat cards
     if (selectedRoleFilter !== 'all') {
       filtered = filtered.filter(emp => emp.role === selectedRoleFilter)
+    }
+
+    // Apply department filter
+    if (selectedDepartment !== 'all') {
+      filtered = filtered.filter(emp => emp.department === selectedDepartment)
     }
 
     // Apply Zoho filters
@@ -266,7 +278,7 @@ export default function Employees() {
     }
 
     return filtered
-  }, [baseEmployees, zohoFilters, debouncedSearchTerm, selectedRoleFilter])
+  }, [baseEmployees, zohoFilters, debouncedSearchTerm, selectedRoleFilter, selectedDepartment])
 
   // When highlighting birthdays, jump to the page that contains the first birthday employee
   useEffect(() => {
@@ -306,9 +318,15 @@ export default function Employees() {
           const name = (emp.name || '').toLowerCase()
           const email = (emp.email || '').toLowerCase()
           const role = (emp.role || '').toLowerCase()
-          return name.includes(searchLower) || email.includes(searchLower) || role.includes(searchLower)
+          const department = (emp.department || '').toLowerCase()
+          return name.includes(searchLower) || email.includes(searchLower) || role.includes(searchLower) || department.includes(searchLower)
         })
       }
+    }
+
+    // Apply department filter for counts
+    if (selectedDepartment !== 'all') {
+      filteredForCounts = filteredForCounts.filter(emp => emp.department === selectedDepartment)
     }
 
     // Apply Zoho filters (which now include department)
@@ -349,7 +367,7 @@ export default function Employees() {
       hr: filteredForCounts.filter(emp => emp.role === 'hr').length,
       other: filteredForCounts.filter(emp => emp.role === 'other').length,
     }
-  }, [baseEmployees, zohoFilters, debouncedSearchTerm])
+  }, [baseEmployees, zohoFilters, debouncedSearchTerm, selectedDepartment])
 
   // Pagination calculations
   const totalItems = filteredEmployees.length
@@ -482,7 +500,27 @@ export default function Employees() {
                     )}
                   </div>
 
-
+                  {/* Department Filter Dropdown */}
+                  <div className="relative">
+                    <select
+                      value={selectedDepartment}
+                      onChange={(e) => {
+                        setSelectedDepartment(e.target.value)
+                        setCurrentPage(1)
+                      }}
+                      className="pl-3 pr-8 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary shadow-sm text-sm bg-white appearance-none cursor-pointer min-w-[150px]"
+                    >
+                      <option value="all">All Departments</option>
+                      {departments.map((dept) => (
+                        <option key={dept} value={dept}>
+                          {dept}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-neutral-400">
+                      <i className="fas fa-chevron-down text-xs"></i>
+                    </div>
+                  </div>
 
                   {/* Filter Toggle Button */}
                   <div className="flex items-center gap-2">

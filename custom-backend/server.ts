@@ -970,7 +970,7 @@ io.on('connection', async (socket: Socket) => {
     }
   });
 
-  socket.on('disconnect', (reason: string) => {
+  socket.on('disconnect', (_reason: string) => {
     // console.log(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
   });
 });

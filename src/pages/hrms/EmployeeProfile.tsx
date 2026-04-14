@@ -18,6 +18,7 @@ import EmployeeProfileOverview from './EmployeeProfileOverview'
 import EmployeeTimelineView from './EmployeeTimelineView'
 import Loader from '../../components/Loader'
 import EditEmployeeModal from './EditEmployeeModal'
+import TransferAgentsModal from '../../components/TransferAgentsModal'
 
 export default function EmployeeProfile() {
   const { id } = useParams<{ id: string }>()
@@ -33,8 +34,12 @@ export default function EmployeeProfile() {
   const [appraisals, setAppraisals] = useState<Appraisal[]>([])
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
   const [shifts, setShifts] = useState<WorkingShift[]>([])
+  const [reportingManager, setReportingManager] = useState<CrmUserProfile | null>(null)
+  const [hrManager, setHrManager] = useState<CrmUserProfile | null>(null)
+  const [availableManagers, setAvailableManagers] = useState<CrmUserProfile[]>([])
   const [showFeatureModal, setShowFeatureModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
+  const [showTransferModal, setShowTransferModal] = useState(false)
 
   useEffect(() => {
     if (!id || !profile) return
@@ -116,6 +121,27 @@ export default function EmployeeProfile() {
         } catch (error) {
           console.error('Error loading shifts:', error)
         }
+
+        // Load hierarchy (Reporting Manager and HR Manager)
+        try {
+          const hierarchy = await employeeService.getEmployeeHierarchy(id)
+          setReportingManager(hierarchy.reportingManager)
+          setHrManager(hierarchy.hrManager)
+        } catch (error) {
+          console.error('Error loading employee hierarchy:', error)
+        }
+
+        // Load all available managers for the assignment dropdown
+        const canManageManagers = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
+        if (canManageManagers) {
+          try {
+            const orgId = profile.organization_id || profile.id
+            const managers = await employeeService.getEmployeesByOrganization(orgId, { roles: ['manager', 'hr', 'organization', 'administrator'] })
+            setAvailableManagers(managers)
+          } catch (error) {
+            console.error('Error loading available managers:', error)
+          }
+        }
       } catch (error) {
         console.error('Error loading employee profile:', error)
       } finally {
@@ -135,6 +161,11 @@ export default function EmployeeProfile() {
 
     try {
       const employeeService = new EmployeeService(profile)
+
+      // Sync parent_id with reporting_manager_id if it's being updated
+      if (formData.reporting_manager_id !== undefined && (employee.role === 'agent' || employee.role === 'other')) {
+        formData.parent_id = formData.reporting_manager_id || employee.organization_id || profile.organization_id || profile.id
+      }
 
       // Update employee profile (includes basic info in users table)
       await employeeService.updateEmployeeProfile(employee.id, formData)
@@ -233,6 +264,54 @@ export default function EmployeeProfile() {
           canChangeStatus={profile?.role === 'organization' || profile?.role === 'hr'}
           shifts={shifts}
           canManageShifts={profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'}
+          reportingManager={reportingManager}
+          hrManager={hrManager}
+          availableManagers={availableManagers}
+          canManageManagers={profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'}
+          onTransfer={() => setShowTransferModal(true)}
+          onUpdateManager={async (managerId: string | null) => {
+            if (!profile || !employee) return
+            try {
+              const employeeService = new EmployeeService(profile)
+              
+              // For Agents and other roles, parent_id must match reporting_manager_id to appear in My Team
+              // If no manager is assigned, use organization_id to keep the agent in the organization
+              const targetParentId = managerId || employee.organization_id || profile.organization_id || profile.id
+              
+              console.log('Updating hierarchy:', { 
+                employeeId: employee.id, 
+                managerId, 
+                parentId: targetParentId 
+              })
+
+              await employeeService.updateEmployeeProfile(employee.id, { 
+                reporting_manager_id: managerId,
+                parent_id: targetParentId
+              })
+              
+              // Update local state immediately for UI responsiveness
+              setEmployee((prev) => prev ? { 
+                ...prev, 
+                reporting_manager_id: managerId, 
+                parent_id: targetParentId 
+              } : null)
+
+              // Refresh hierarchy from server
+              const updatedHierarchy = await employeeService.getEmployeeHierarchy(employee.id)
+              setReportingManager(updatedHierarchy.reportingManager)
+              
+              await Swal.fire({
+                title: 'Success!',
+                text: managerId ? 'Reporting manager assigned successfully' : 'Reporting manager unassigned',
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
+              })
+            } catch (error) {
+              console.error('Error updating manager:', error)
+              await Swal.fire('Error', 'Failed to update reporting manager', 'error')
+            }
+          }}
           viewerProfile={profile}
           onChangeStatus={async () => {
             if (!profile || (profile.role !== 'organization' && profile.role !== 'hr')) {
@@ -351,8 +430,67 @@ export default function EmployeeProfile() {
           employee={employee}
           employeeData={employeeData}
           profile={profile}
+          availableManagers={availableManagers}
           onClose={() => setShowEditModal(false)}
           onUpdate={handleUpdateEmployeeProfile}
+        />
+      )}
+
+      {/* Transfer Agent Modal */}
+      {showTransferModal && employee && (
+        <TransferAgentsModal
+          show={showTransferModal}
+          onClose={() => setShowTransferModal(false)}
+          manager={reportingManager}
+          agents={[employee]}
+          allManagers={availableManagers}
+          onTransferAgents={async (selectedAgentIds, newManagerId) => {
+            if (!employee || !profile) return;
+            try {
+              Swal.fire({
+                title: 'Transferring...',
+                text: 'Please wait while we transfer the agent.',
+                allowOutsideClick: false,
+                didOpen: () => {
+                  Swal.showLoading()
+                }
+              })
+
+              const { error: updateError } = await supabase
+                .from('users')
+                .update({
+                  parent_id: newManagerId,
+                  reporting_manager_id: newManagerId,
+                  updated_at: new Date().toISOString()
+                })
+                .in('id', selectedAgentIds)
+
+              if (updateError) throw updateError
+
+              // Reload data
+              const employeeService = new EmployeeService(profile)
+              const updatedHierarchy = await employeeService.getEmployeeHierarchy(employee.id)
+              setReportingManager(updatedHierarchy.reportingManager)
+              setEmployee((prev) => prev ? { 
+                ...prev, 
+                reporting_manager_id: newManagerId, 
+                parent_id: newManagerId 
+              } : null)
+
+              setShowTransferModal(false)
+
+              await Swal.fire({
+                title: 'Success!',
+                text: 'Agent transferred successfully.',
+                icon: 'success',
+                timer: 1500,
+                showConfirmButton: false
+              })
+            } catch (err) {
+              console.error('Error transferring agent:', err)
+              Swal.fire('Error', err instanceof Error ? err.message : 'Failed to transfer agent', 'error')
+            }
+          }}
         />
       )}
     </div>

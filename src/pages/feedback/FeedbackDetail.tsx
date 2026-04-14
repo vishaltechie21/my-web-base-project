@@ -5,7 +5,126 @@ import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
 import type { Feedback, FeedbackStatus, FeedbackAttachment } from '../../types/feedback';
+import type { CrmUserProfile } from '../../types/user';
 import { supabase } from '../../../supabase/lib/supabase';
+
+function AttachmentPreview({ attachment, onDownload, user }: { attachment: FeedbackAttachment, onDownload: (a: FeedbackAttachment) => void, user: CrmUserProfile | null }) {
+  const [isOpen, setIsOpen] = useState(true);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const isImage = attachment.file_type.toLocaleLowerCase().includes('image');
+  const isPDF = attachment.file_type.toLocaleLowerCase().includes('pdf');
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const url = attachment.file_url;
+    let objectUrl: string | null = null;
+
+    if (attachment.file_url.startsWith('doc_id:')) {
+      if (!user) return;
+      const docId = attachment.file_url.split(':')[1];
+      const docService = new DocumentService(user);
+      docService.downloadDocument(docId).then(blob => {
+        objectUrl = URL.createObjectURL(blob);
+        setPreviewUrl(objectUrl);
+      }).catch(err => {
+        console.error('Failed to load preview blob', err);
+      });
+    } else {
+      setPreviewUrl(url);
+    }
+
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [isOpen, attachment.file_url, user]);
+
+  if (!isOpen) {
+    return (
+      <div className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-primary transition-all mb-2">
+        <div className="flex items-center gap-2 overflow-hidden">
+          <i className={`fas ${isImage ? 'fa-image text-blue-500' : isPDF ? 'fa-file-pdf text-red-500' : 'fa-file-alt text-gray-500'} flex-shrink-0`}></i>
+          <span className="text-sm font-medium text-gray-700 truncate">{attachment.file_name}</span>
+        </div>
+        <div className="flex items-center gap-3 flex-shrink-0 ml-2">
+          <button
+            onClick={() => setIsOpen(true)}
+            className="text-xs font-semibold text-primary hover:text-primary-dark"
+          >
+            Show Preview
+          </button>
+          <button
+            onClick={() => onDownload(attachment)}
+            className="text-xs font-semibold text-gray-500 hover:text-gray-700"
+          >
+            Download
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 p-4 bg-gray-100 rounded-xl border border-gray-200 shadow-sm">
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2 overflow-hidden mr-4">
+          <i className={`fas ${isImage ? 'fa-image text-blue-500' : isPDF ? 'fa-file-pdf text-red-500' : 'fa-file-alt text-gray-500'} flex-shrink-0`}></i>
+          <span className="text-sm font-bold text-gray-800 truncate">{attachment.file_name}</span>
+        </div>
+        <div className="flex items-center gap-3 flex-shrink-0">
+          <button
+            onClick={() => onDownload(attachment)}
+            className="text-xs font-bold text-primary hover:underline"
+          >
+            Download
+          </button>
+          <button
+            onClick={() => setIsOpen(false)}
+            className="text-xs font-bold text-gray-500 hover:text-red-500"
+          >
+            Close Preview
+          </button>
+        </div>
+      </div>
+      
+      {isImage && previewUrl && (
+        <div className="mt-2 rounded-lg overflow-hidden border border-gray-200 bg-white shadow-inner">
+          <img 
+            src={previewUrl} 
+            alt={attachment.file_name} 
+            className="max-h-96 mx-auto object-contain"
+            onError={(e) => (e.currentTarget.src = 'https://placehold.co/400x300?text=Preview+Unavailable')}
+          />
+        </div>
+      )}
+      
+      {isPDF && previewUrl && (
+        <div className="mt-2 rounded-lg overflow-hidden border border-gray-200 bg-white h-[500px] shadow-inner">
+          <iframe 
+            src={`${previewUrl}#toolbar=0`} 
+            className="w-full h-full border-none"
+            title={attachment.file_name}
+          />
+        </div>
+      )}
+      
+      {!isImage && !isPDF && (
+        <div className="mt-2 p-10 border-2 border-dashed border-gray-200 rounded-lg flex flex-col items-center justify-center bg-gray-50 text-gray-400">
+          <i className="fas fa-file-alt text-4xl mb-3"></i>
+          <p className="text-sm font-medium">Preview not available</p>
+          <p className="text-xs mt-1">Please download the file to view its contents</p>
+        </div>
+      )}
+      
+      {!previewUrl && (isImage || isPDF) && (
+        <div className="mt-2 py-20 flex flex-col items-center justify-center bg-white rounded-lg border">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-3"></div>
+          <p className="text-xs text-gray-500 font-medium tracking-wide">Loading preview...</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function FeedbackDetail() {
   const { id } = useParams<{ id: string }>();
@@ -44,26 +163,25 @@ export default function FeedbackDetail() {
     if (!id) return;
 
     // Real-time subscription for message updates
+    const channelId = `feedback-detail-${id}`;
     const channel = supabase
-      .channel(`feedback_chat_${id}`)
+      .channel(channelId)
       .on(
         'postgres_changes',
         {
-          event: 'UPDATE',
+          event: '*',
           schema: 'public',
           table: 'feedback',
           filter: `id=eq.${id}`,
         },
-        async () => {
-          // Re-fetch details when changes occur
-          if (user) {
-            const service = new FeedbackService(user, organizationId);
-            const updatedData = await service.getFeedbackDetails(id);
-            setFeedback(updatedData);
-          }
+        () => {
+          console.log('🔄 Real-time update received for feedback:', id);
+          loadFeedback();
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log(`📡 Subscription status for ${channelId}:`, status);
+      });
 
     return () => {
       supabase.removeChannel(channel);
@@ -120,7 +238,8 @@ export default function FeedbackDetail() {
       });
 
       setNewMessage('');
-      // The real-time subscription will trigger a re-fetch
+      // Manually trigger a re-fetch to ensure the message appears immediately
+      await loadFeedback();
     } catch (err) {
       console.error('Error sending message:', err);
       alert('Failed to send message');
@@ -231,16 +350,14 @@ export default function FeedbackDetail() {
                 {feedback.attachments && feedback.attachments.length > 0 && (
                   <div className="mt-4 pt-4 border-t border-gray-200">
                     <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Attachments ({feedback.attachments.length})</h4>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="space-y-4">
                       {feedback.attachments.map((file, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => handleDownload(file)}
-                          className="flex items-center px-3 py-2 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-primary hover:shadow-md transition-all text-left"
-                        >
-                          <i className={`fas ${file.file_type.includes('image') ? 'fa-image' : file.file_type.includes('pdf') ? 'fa-file-pdf' : 'fa-file-alt'} mr-2 text-gray-400`}></i>
-                          <span className="text-sm font-medium text-gray-700 truncate max-w-[150px]">{file.file_name}</span>
-                        </button>
+                        <AttachmentPreview 
+                          key={idx} 
+                          attachment={file} 
+                          onDownload={handleDownload} 
+                          user={user}
+                        />
                       ))}
                     </div>
                   </div>
@@ -249,28 +366,51 @@ export default function FeedbackDetail() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
-            {feedback.messages?.map((msg) => {
-              const isMe = msg.sender_id === user?.id;
-              const senderName = isMe ? 'You' : (msg.sender?.full_name || 'User');
-              return (
-                <div key={msg.id} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${isMe ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-600'}`}>
-                    {senderName.charAt(0).toUpperCase()}
-                  </div>
-                  <div className={`flex flex-col max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
-                    <div className={`rounded-2xl px-5 py-3 shadow-sm ${isMe ? 'bg-blue-600 text-white rounded-br-none' : 'bg-gray-100 text-gray-800 rounded-bl-none border border-gray-200'}`}>
-                      <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
-                    </div>
-                    <div className="text-[10px] text-gray-400 mt-1 flex gap-2">
-                      <span>{senderName}</span>
-                      <span>•</span>
-                      <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                    </div>
-                  </div>
+          <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-gray-50/30">
+            {(!feedback.messages || feedback.messages.length === 0) ? (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400 py-12">
+                <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                  <i className="far fa-comments text-2xl"></i>
                 </div>
-              );
-            })}
+                <p className="text-sm font-medium">No messages yet</p>
+                <p className="text-xs mt-1">Start a conversation using the form below</p>
+              </div>
+            ) : (
+              feedback.messages.map((msg) => {
+                const isMe = msg.sender_id === user?.id;
+                const senderName = isMe ? 'You' : (msg.sender?.full_name || 'User');
+                return (
+                  <div key={msg.id} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shadow-sm flex-shrink-0 ${isMe ? 'bg-primary text-white' : 'bg-white text-gray-600 border'}`}>
+                      {senderName.charAt(0).toUpperCase()}
+                    </div>
+                    <div className={`flex flex-col max-w-[85%] sm:max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
+                      <div className={`rounded-2xl px-5 py-3 shadow-sm ${isMe ? 'bg-primary text-white rounded-br-none' : 'bg-white text-gray-800 rounded-bl-none border border-gray-100'}`}>
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
+                        {msg.attachments && msg.attachments.length > 0 && (
+                          <div className="mt-3 space-y-2">
+                            {msg.attachments.map((file, fIdx) => (
+                              <div key={fIdx} className={isMe ? 'text-white' : 'text-gray-800'}>
+                                <AttachmentPreview 
+                                  attachment={file} 
+                                  onDownload={handleDownload} 
+                                  user={user}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-gray-400 mt-1 flex gap-2 px-1">
+                        <span className="font-medium">{senderName}</span>
+                        <span>•</span>
+                        <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
             <div ref={messagesEndRef} />
           </div>
 

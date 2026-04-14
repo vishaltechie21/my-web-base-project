@@ -65,7 +65,8 @@ export class EmployeeService {
           hr_manager_id,
           biometric_id,
           last_attendance_sync,
-          profile_type
+          profile_type,
+          parent_id
         `
         )
         .eq('id', userId)
@@ -161,7 +162,8 @@ export class EmployeeService {
           hr_manager_id,
           biometric_id,
           last_attendance_sync,
-          profile_type
+          profile_type,
+          parent_id
         `
         )
         .single()

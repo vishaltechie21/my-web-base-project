@@ -380,7 +380,7 @@ export function initializeGoogleAdsSyncJob() {
           await syncAdsForAccount(account, accessToken);
 
           // Sync leads
-          const leadsSyncedCount = await syncLeadsForAccount(account, accessToken);
+          await syncLeadsForAccount(account, accessToken);
           // console.log(`✅ Job: Finished syncing ${leadsSyncedCount} leads for account ${account.account_id}`);
 
           // Update last_sync_at
