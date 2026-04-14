@@ -16,7 +16,7 @@ import OrganizationPasswordReset from '../../components/organizations/Organizati
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
-import { StatCard } from '../../components/StatCard'
+
 
 type Lead = Database['public']['Tables']['leads']['Row']
 import TaskWidget from '../../components/TaskWidget'
@@ -79,7 +79,7 @@ export default function MyOrganization() {
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
   const [selectedAgentsForReassign, setSelectedAgentsForReassign] = useState<string[]>([])
   const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
-  const [totalLeads, setTotalLeads] = useState<number>(0)
+
 
   const [selectedAgentForTransfer, setSelectedAgentForTransfer] = useState<CrmUserProfile | null>(null)
 
@@ -236,14 +236,7 @@ export default function MyOrganization() {
         setAllOrganizationAgents([])
       }
 
-      // Fetch total leads for this organization
-      const { count: leadCount, error: leadError } = await supabase
-        .from('leads')
-        .select('*', { count: 'exact', head: true })
-        .eq('organization_id', profile.id)
-
-      if (leadError) throw leadError
-      setTotalLeads(leadCount || 0)
+     
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -1429,7 +1422,7 @@ export default function MyOrganization() {
     )
   }
 
-  const totalAgents = allOrganizationAgents.length
+  
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
@@ -1471,109 +1464,7 @@ export default function MyOrganization() {
             </div>
           </div>
 
-          {/* Main Organization Card */}
-          <div className="bg-background-secondary p-10 rounded-2xl shadow-xl border border-neutral-100 mb-10 overflow-hidden relative">
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-12 mb-12">
-              {/* Organization Profile */}
-              <div className="flex items-center">
-                <div className="w-20 h-20 bg-success-light rounded-2xl flex items-center justify-center mr-6 shadow-sm">
-                  <i className="fas fa-check text-success text-3xl"></i>
-                </div>
-                <div>
-                  <h2 className="text-4xl font-bold text-neutral-800 tracking-tight">{organization.name}</h2>
-                  <p className="text-neutral-500 font-medium text-xl">{organization.email}</p>
-                </div>
-              </div>
-
-              {/* High Level Stats */}
-              <div className="flex flex-wrap gap-12 md:gap-24">
-                <div
-                  className="text-center group cursor-pointer transition-all hover:transform hover:scale-105"
-                  onClick={() => {
-                    setShowAgents(false);
-                    setSelectedManager(null);
-                    setAgents([]);
-                  }}
-                >
-                  <div className="text-5xl font-black text-neutral-800 group-hover:text-primary transition-colors">{managers.length}</div>
-                  <div className="text-neutral-400 text-sm font-bold uppercase tracking-widest mt-2">Managers</div>
-                </div>
-                <div
-                  className="text-center group cursor-pointer transition-all hover:transform hover:scale-105"
-                  onClick={async () => {
-                    setSelectedManager(null);
-                    setShowAgents(true);
-                    setAgents(allOrganizationAgents);
-                    await fetchAgentLeadCounts(allOrganizationAgents);
-                  }}
-                >
-                  <div className="text-5xl font-black text-neutral-800 group-hover:text-primary transition-colors">{totalAgents}</div>
-                  <div className="text-neutral-400 text-sm font-bold uppercase tracking-widest mt-2">Agents</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-5xl font-black text-neutral-800">{totalLeads.toLocaleString()}</div>
-                  <div className="text-neutral-400 text-sm font-bold uppercase tracking-widest mt-2">Total Leads</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Permissions & Features Sections */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 mb-12 border-t border-neutral-50 pt-12">
-              {/* Permissions Section */}
-              <div className="space-y-6">
-                <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-                  <h3 className="text-xl font-bold text-neutral-800">Permissions</h3>
-                  <span className="bg-neutral-100 px-3 py-1 rounded-lg text-neutral-500 text-xs font-black uppercase tracking-widest">18 total</span>
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  {["add managers", "add agents", "delete managers", "delete agents", "create employees", "view employees"].map((perm) => (
-                    <span key={perm} className="px-6 py-3 bg-neutral-50 text-neutral-600 rounded-xl text-sm font-bold border border-neutral-200 hover:bg-neutral-100 transition-colors cursor-default shadow-sm uppercase tracking-tight">
-                      {perm}
-                    </span>
-                  ))}
-                  <button className="text-primary text-sm font-black hover:underline px-4 py-2 transition-all uppercase tracking-widest">Show 12 more</button>
-                </div>
-              </div>
-
-              {/* Features Section */}
-              <div className="space-y-6">
-                <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-                  <h3 className="text-xl font-bold text-neutral-800">Features</h3>
-                  <span className="bg-success-light px-3 py-1 rounded-lg text-success text-xs font-black uppercase tracking-widest">10 enabled</span>
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  {["leads", "deals", "calling", "tasks", "integrations", "analytics", "team management", "assignment rules", "inventory management", "hrms"].map((feature) => (
-                    <span key={feature} className="px-6 py-3 bg-success-light/50 text-success rounded-xl text-sm font-bold border border-success/20 hover:bg-success-dark/5 transition-colors cursor-default shadow-sm uppercase tracking-tight">
-                      {feature}
-                    </span>
-                  ))}
-                  <button className="text-neutral-400 text-sm font-black hover:underline px-4 py-2 transition-all uppercase tracking-widest">Show less</button>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Action Buttons Row */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 border-t border-neutral-50 pt-12">
-              <button className="flex flex-col items-center justify-center gap-3 py-6 bg-primary-100/30 text-primary rounded-2xl font-black hover:bg-primary-100 transition-all border border-primary-100/50 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-shield-halved text-2xl group-hover:scale-110 transition-transform mb-1"></i> Permissions
-              </button>
-              <button className="flex flex-col items-center justify-center gap-3 py-6 bg-success-light text-success rounded-2xl font-black hover:bg-success-light/80 transition-all border border-success/20 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-check-double text-2xl group-hover:scale-110 transition-transform mb-1"></i> Features
-              </button>
-              <button onClick={() => { if (organization) handleEditManager(organization) }} className="flex flex-col items-center justify-center gap-3 py-6 bg-primary-100/30 text-primary rounded-2xl font-black hover:bg-primary-100 transition-all border border-primary-100/50 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-edit text-2xl group-hover:scale-110 transition-transform mb-1"></i> Edit
-              </button>
-              <button onClick={() => { /* View details logic */ }} className="flex flex-col items-center justify-center gap-3 py-6 bg-primary-100/30 text-primary rounded-2xl font-black hover:bg-primary-100 transition-all border border-primary-100/50 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-circle-info text-2xl group-hover:scale-110 transition-transform mb-1"></i> View Details
-              </button>
-              <button onClick={() => navigate('/inventory')} className="flex flex-col items-center justify-center gap-3 py-6 bg-success-light text-success rounded-2xl font-black hover:bg-success-light/80 transition-all border border-success/20 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-boxes-stacked text-2xl group-hover:scale-110 transition-transform mb-1"></i> Inventory
-              </button>
-              <button onClick={() => navigate('/lead-management/lead-statuses')} className="flex flex-col items-center justify-center gap-3 py-6 bg-primary-100/30 text-primary rounded-2xl font-black hover:bg-primary-100 transition-all border border-primary-100/50 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-chart-simple text-2xl group-hover:scale-110 transition-transform mb-1"></i> Lead Status
-              </button>
-            </div>
-          </div>
+          
 
           {/* List Controls Row */}
           <div className="flex flex-col md:flex-row items-center justify-between gap-6 mb-8 bg-neutral-50/50 p-4 rounded-2xl border border-neutral-100">
