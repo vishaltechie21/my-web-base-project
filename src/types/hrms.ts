@@ -95,6 +95,29 @@ export interface UpdateShiftData {
   grace_minutes?: number
 }
 
+// Working Day Plans
+export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6 // 0=Sun, 1=Mon, ..., 6=Sat
+
+export interface WorkingDayPlan {
+  id: string
+  organization_id: string
+  plan_name: string
+  working_days: WeekDay[] // e.g. [1,2,3,4,5] for Mon-Fri
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateWorkingDayPlanData {
+  plan_name: string
+  working_days: WeekDay[]
+}
+
+export interface UpdateWorkingDayPlanData {
+  plan_name?: string
+  working_days?: WeekDay[]
+}
+
 // Leave Management
 export interface LeaveType {
   id: string

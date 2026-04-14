@@ -4,7 +4,9 @@ import type {
   AttendanceRecord,
   AttendanceSummary,
   AttendanceStatus,
-  AttendanceSource
+  AttendanceSource,
+  WorkingDayPlan,
+  WeekDay
 } from '../types/hrms'
 
 const formatLocalDate = (date: Date): string => {
@@ -105,6 +107,16 @@ export class AttendanceService {
       // Check permissions
       if (this.user.role === 'agent' && this.user.id !== userId) {
         throw new Error('You can only mark your own attendance')
+      }
+
+      // Working day validation
+      const employeePlan = await this.getEmployeeWorkingDayPlan(userId)
+      if (employeePlan) {
+        const dayOfWeek = checkInTime.getDay() as WeekDay
+        if (!employeePlan.working_days.includes(dayOfWeek)) {
+          const dayNames: Record<number, string> = { 0: 'Sunday', 1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday' }
+          throw new Error(`Cannot mark attendance on ${dayNames[dayOfWeek]} — it is a non-working day per your plan (${employeePlan.plan_name}).`)
+        }
       }
 
       const date = formatLocalDate(checkInTime)
@@ -404,6 +416,32 @@ export class AttendanceService {
     } catch (error) {
       console.error('Error in updateAttendanceStatus:', error)
       throw error
+    }
+  }
+
+  /**
+   * Get an employee's assigned working day plan (if any)
+   */
+  private async getEmployeeWorkingDayPlan(userId: string): Promise<WorkingDayPlan | null> {
+    try {
+      const { data: user, error: userError } = await supabase
+        .from('users')
+        .select('working_day_plan_id')
+        .eq('id', userId)
+        .single()
+
+      if (userError || !user || !user.working_day_plan_id) return null
+
+      const { data: plan, error: planError } = await supabase
+        .from('working_day_plans')
+        .select('*')
+        .eq('id', user.working_day_plan_id)
+        .single()
+
+      if (planError || !plan) return null
+      return plan as WorkingDayPlan
+    } catch {
+      return null
     }
   }
 }

@@ -7,11 +7,12 @@ import { LeaveService } from '../../services/leaveService'
 import { PerformanceService } from '../../services/performanceService'
 import { DocumentService } from '../../services/documentService'
 import { ShiftService } from '../../services/shiftService'
+import { WorkingDayPlanService } from '../../services/workingDayPlanService'
 import { supabase } from '../../../supabase/lib/supabase'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { clearOrganizationFeaturesCache } from '../../utils/features'
 import Swal from 'sweetalert2'
-import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus, EmployeeFormData, WorkingShift } from '../../types/hrms'
+import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus, EmployeeFormData, WorkingShift, WorkingDayPlan } from '../../types/hrms'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
 import EmployeeProfileHeader from './EmployeeProfileHeader'
 import EmployeeProfileOverview from './EmployeeProfileOverview'
@@ -33,6 +34,7 @@ export default function EmployeeProfile() {
   const [appraisals, setAppraisals] = useState<Appraisal[]>([])
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
   const [shifts, setShifts] = useState<WorkingShift[]>([])
+  const [workingDayPlans, setWorkingDayPlans] = useState<WorkingDayPlan[]>([])
   const [showFeatureModal, setShowFeatureModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
 
@@ -115,6 +117,16 @@ export default function EmployeeProfile() {
           setShifts(orgShifts)
         } catch (error) {
           console.error('Error loading shifts:', error)
+        }
+
+        // Load working day plans for assignment
+        try {
+          const planService = new WorkingDayPlanService(profile)
+          const orgId = profile.organization_id || profile.id
+          const orgPlans = await planService.getPlans(orgId)
+          setWorkingDayPlans(orgPlans)
+        } catch (error) {
+          console.error('Error loading working day plans:', error)
         }
       } catch (error) {
         console.error('Error loading employee profile:', error)
@@ -232,8 +244,16 @@ export default function EmployeeProfile() {
           canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr'}
           canChangeStatus={profile?.role === 'organization' || profile?.role === 'hr'}
           shifts={shifts}
-          canManageShifts={profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'}
+          canManageShifts={
+            profile?.role === 'administrator' || profile?.role === 'organization' ||
+            (profile?.role === 'hr' && employee.role !== 'hr')
+          }
           viewerProfile={profile}
+          workingDayPlans={workingDayPlans}
+          canManageWorkingDays={
+            profile?.role === 'administrator' || profile?.role === 'organization' ||
+            (profile?.role === 'hr' && employee.role !== 'hr')
+          }
           onChangeStatus={async () => {
             if (!profile || (profile.role !== 'organization' && profile.role !== 'hr')) {
               return

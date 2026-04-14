@@ -921,14 +921,28 @@ export default function Attendance() {
 
           if (error) throw error
         }
-      } else {
         // Determine early/late remarks if none provided
         let remarks = manualForm.remarks
         if (!remarks) {
-          const hours = checkInDateTime.getHours()
-          const minutes = checkInDateTime.getMinutes()
-          const isEarly = hours < 9 || (hours === 9 && minutes < 40)
-          remarks = isEarly ? 'Early came' : 'Late came'
+          // Attempt to fetch the employee's shift to compute accurate remarks
+          const { supabase } = await import('../../../supabase/lib/supabase')
+          const { data: empData } = await supabase.from('users').select('shift_id').eq('id', manualForm.employee_id).single()
+          
+          if (empData && empData.shift_id) {
+            const shiftService = new ShiftService(profile)
+            const shift = await shiftService.getShiftById(empData.shift_id)
+            if (shift) {
+              remarks = ShiftService.computeShiftRemark(checkInDateTime, shift)
+            }
+          }
+          
+          // Fallback if no shift is assigned
+          if (!remarks) {
+            const hours = checkInDateTime.getHours()
+            const minutes = checkInDateTime.getMinutes()
+            const isEarly = hours < 9 || (hours === 9 && minutes < 40)
+            remarks = isEarly ? 'Arrived Early' : 'Arrived Late'
+          }
         }
 
         const createdRecord = await attendanceService.markAttendance(
