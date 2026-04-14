@@ -17,6 +17,7 @@ import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
+import { StatCard } from '../../components/Statcard'
 
 
 type ReopenRequestInfo = {
@@ -1440,121 +1441,57 @@ export default function Deals() {
           {/* Deal Stage Cards - Only show for main deals view */}
           {viewType === 'all' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
-              {/* Total Deals */}
-              <div
-                onClick={() => handleStageCardClick('all')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'all'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-handshake text-primary text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Total Deals</p>
-                    <p className="text-xl font-bold text-neutral-900">{totalDealsCount}</p>
-                  </div>
-                </div>
-              </div>
+              <StatCard
+                title="Total Deals"
+                value={totalDealsCount}
+                icon="fas fa-handshake"
+                variant="primary"
+              />
 
-              {/* Qualified */}
-              <div
+              <StatCard
+                title="Qualified"
+                value={qualifiedCount}
+                icon="fas fa-check-circle"
                 onClick={() => handleStageCardClick('Qualified')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Qualified'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-check-circle text-success text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Qualified</p>
-                    <p className="text-xl font-bold text-neutral-900">{qualifiedCount}</p>
-                  </div>
-                </div>
-              </div>
+                isActive={stageFilter === 'Qualified'}
+                variant="success"
+              />
 
-              {/* Site Visit */}
-              <div
+              <StatCard
+                title="Site Visits"
+                value={siteVisitCount}
+                icon="fas fa-map-marker-alt"
                 onClick={() => handleStageCardClick('Site Visit')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Site Visit'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-info-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-map-marker-alt text-info text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Site Visits</p>
-                    <p className="text-xl font-bold text-neutral-900">{siteVisitCount}</p>
-                  </div>
-                </div>
-              </div>
+                isActive={stageFilter === 'Site Visit'}
+                variant="info"
+              />
 
-
-
-              {/* Quotation */}
-              <div
+              <StatCard
+                title="Quotation"
+                value={quotationCount}
+                icon="fas fa-file-invoice"
                 onClick={() => handleStageCardClick('Quotation')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Quotation'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-file-invoice text-warning text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Quotation</p>
-                    <p className="text-xl font-bold text-neutral-900">{quotationCount}</p>
-                  </div>
-                </div>
-              </div>
+                isActive={stageFilter === 'Quotation'}
+                variant="warning"
+              />
 
-              {/* Negotiation */}
-              <div
+              <StatCard
+                title="Negotiation"
+                value={negotiationCount}
+                icon="fas fa-handshake"
                 onClick={() => handleStageCardClick('Negotiation')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Negotiation'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-handshake text-success text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Negotiation</p>
-                    <p className="text-xl font-bold text-neutral-900">{negotiationCount}</p>
-                  </div>
-                </div>
-              </div>
+                isActive={stageFilter === 'Negotiation'}
+                variant="success"
+              />
 
-              {/* Other Deals */}
-              <div
+              <StatCard
+                title="Other Deals"
+                value={otherDealsCount}
+                icon="fas fa-ellipsis-h"
                 onClick={() => handleStageCardClick('Other')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Other'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-ellipsis-h text-neutral-600 text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Other Deals</p>
-                    <p className="text-xl font-bold text-neutral-900">{otherDealsCount}</p>
-                  </div>
-                </div>
-              </div>
+                isActive={stageFilter === 'Other'}
+                variant="info"
+              />
             </div>
           )}
 

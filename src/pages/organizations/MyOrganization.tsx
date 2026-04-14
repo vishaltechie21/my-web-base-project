@@ -19,6 +19,7 @@ import TransferAgentsModal from '../../components/TransferAgentsModal'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 import TaskWidget from '../../components/TaskWidget'
+import StatCard from '../../components/Statcard'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -38,26 +39,6 @@ const readFileAsDataUrl = (file: File): Promise<string> => {
   })
 }
 
-function StatCard({ title, value, icon, isDate = false }: {
-  title: string
-  value: string
-  icon: string
-  isDate?: boolean
-}) {
-  return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <i className={`${icon} text-xl text-primary`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p className={`${isDate ? 'text-sm font-medium text-neutral-700' : 'text-2xl font-bold text-neutral-900'}`}>{value}</p>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 export default function MyOrganization() {
   const navigate = useNavigate()
@@ -1515,38 +1496,30 @@ export default function MyOrganization() {
 
           {/* Stats Cards */}
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mb-8">
-            <div
-              onClick={() => {
-                setShowAgents(false)
-                setSelectedManager(null)
-                setAgents([])
-              }}
-
-              className="cursor-pointer"
-            >
               <StatCard
                 title="Managers "
                 value={managers.length.toString()}
                 icon="fas fa-people-group"
+                onClick={() => {
+                setShowAgents(false)
+                setSelectedManager(null)
+                setAgents([])
+              }}
+              variant='success'
               />
-            </div>
-            <div
-
-              onClick={async () => {
+        
+              <StatCard
+                title="Total Agents"
+                value={totalAgents.toString()}
+                icon="fas fa-users"
+                onClick={async () => {
                 setSelectedManager(null)
                 setShowAgents(true)
                 setAgents(allOrganizationAgents)
                 await fetchAgentLeadCounts(allOrganizationAgents)
               }}
-
-              className="cursor-pointer"
-            >
-              <StatCard
-                title="Total Agents"
-                value={totalAgents.toString()}
-                icon="fas fa-users"
+              variant='info'
               />
-            </div>
 
           </div>
 
