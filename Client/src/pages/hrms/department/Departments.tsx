@@ -5,6 +5,7 @@ import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
 import { StatCard } from '../../../components/StatCard';
 import type { CrmUserProfile } from "../../../types/user";
+import { mapToCrmUserProfile } from "../../../types/user";
 
 export interface Department {
   id: string;
@@ -596,20 +597,21 @@ function AddMemberModal({
   const [loading, setLoading] = useState(true);
   const [selectedUsers, setSelectedUsers] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [activatingId, setActivatingId] = useState<string | null>(null);
 
   // Filters
   const [roleFilter, setRoleFilter] = useState<string>("");
   const [profileTypeFilter, setProfileTypeFilter] = useState<string>("");
   const [availableProfileTypes, setAvailableProfileTypes] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("active");
 
-  const fetchEligibleUsers = useCallback(async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      // Fetch all active users to show "full crm member" list
+      // Fetch users based on status filter
       let query = supabase
         .from("users")
-        .select("*")
-        .eq("status", "active");
+        .select("*");
 
       if (roleFilter) {
         query = query.eq("role", roleFilter as UserRoleFilter);
@@ -617,11 +619,20 @@ function AddMemberModal({
       if (profileTypeFilter) {
         query = query.eq("profile_type", profileTypeFilter);
       }
+      // Apply status filter - only show active users when statusFilter is "active"
+      if (statusFilter === "active") {
+        query = query.eq("status", "active");
+      } else if (statusFilter === "inactive") {
+        query = query.neq("status", "active");
+      }
+      // If statusFilter is "all", don't filter by status
 
       const { data, error } = await query.order("name");
 
       if (error) throw error;
-      setUsers((data as unknown as CrmUserProfile[]) || []);
+      // Map raw user data to CrmUserProfile format
+      const mappedUsers = (data || []).map(mapToCrmUserProfile).filter((u): u is CrmUserProfile => u !== null);
+      setUsers(mappedUsers);
 
       // If we don't have available profile types yet, fetch all for filter
       if (availableProfileTypes.length === 0) {
@@ -640,18 +651,57 @@ function AddMemberModal({
     } finally {
       setLoading(false);
     }
-  }, [roleFilter, profileTypeFilter, availableProfileTypes.length]);
+  }, [roleFilter, profileTypeFilter, statusFilter, availableProfileTypes.length]);
 
   useEffect(() => {
-    fetchEligibleUsers();
-  }, [fetchEligibleUsers]);
+    fetchUsers();
+  }, [fetchUsers]);
 
-  const handleToggleUser = (userId: string) => {
+  const handleToggleUser = (userId: string, isActive: boolean) => {
+    if (!isActive) {
+      Swal.fire({
+        title: "Cannot Add User",
+        text: "This user is not active. Please activate them first before adding to the department.",
+        icon: "warning",
+        confirmButtonColor: "#f59e0b",
+      });
+      return;
+    }
     setSelectedUsers(prev =>
       prev.includes(userId)
         ? prev.filter(id => id !== userId)
         : [...prev, userId]
     );
+  };
+
+  const handleActivateUser = async (userId: string) => {
+    setActivatingId(userId);
+    try {
+      const { error } = await supabase
+        .from("users")
+        .update({ status: "active" })
+        .eq("id", userId);
+
+      if (error) throw error;
+
+      await Swal.fire({
+        title: "Activated!",
+        text: "User has been activated successfully",
+        icon: "success",
+        confirmButtonColor: "#10b981",
+      });
+
+      fetchUsers();
+    } catch (err: unknown) {
+      console.error("Error activating user:", err);
+      Swal.fire({
+        title: "Error",
+        text: (err as Error).message || "Failed to activate user",
+        icon: "error",
+      });
+    } finally {
+      setActivatingId(null);
+    }
   };
 
   const handleAddMembers = async () => {
@@ -733,21 +783,31 @@ function AddMemberModal({
               <option value="other">Other</option>
             </select>
           </div>
-          {availableProfileTypes.length > 0 && (
-            <div className="flex-1">
-              <label className="text-[10px] uppercase font-bold text-neutral-500 mb-1 block">Designation</label>
-              <select
-                value={profileTypeFilter}
-                onChange={(e) => setProfileTypeFilter(e.target.value)}
-                className="w-full px-3 py-1.5 border rounded-lg text-sm bg-white"
-              >
-                <option value="">All Designations</option>
-                {availableProfileTypes.map(type => (
-                  <option key={type} value={type}>{type}</option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div className="flex-1">
+            <label className="text-[10px] uppercase font-bold text-neutral-500 mb-1 block">Designation</label>
+            <select
+              value={profileTypeFilter}
+              onChange={(e) => setProfileTypeFilter(e.target.value)}
+              className="w-full px-3 py-1.5 border rounded-lg text-sm bg-white"
+            >
+              <option value="">All Designations</option>
+              {availableProfileTypes.map(type => (
+                <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex-1">
+            <label className="text-[10px] uppercase font-bold text-neutral-500 mb-1 block">Status</label>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
+              className="w-full px-3 py-1.5 border rounded-lg text-sm bg-white"
+            >
+              <option value="all">All Users</option>
+              <option value="active">Active Only</option>
+              <option value="inactive">Inactive Only</option>
+            </select>
+          </div>
         </div>
 
         {/* User List */}
@@ -763,30 +823,47 @@ function AddMemberModal({
             </div>
           ) : (
             users.map(user => {
+              // Check status from user data - status is 'active' | 'inactive' | 'suspended'
+              const userStatus = (user as unknown as { status?: string }).status;
+              const isActive = userStatus === 'active';
               const isAlreadyInThisDept = user.department === department.name;
+              const isInactive = !isActive;
+
               return (
                 <div
                   key={user.id}
-                  onClick={() => !isAlreadyInThisDept && handleToggleUser(user.id)}
-                  className={`p-3 border rounded-lg flex items-center gap-3 transition-all ${isAlreadyInThisDept
-                    ? "bg-neutral-50 border-neutral-100 opacity-60 cursor-not-allowed"
-                    : selectedUsers.includes(user.id)
-                      ? "bg-primary-50 border-primary shadow-sm cursor-pointer"
-                      : "bg-white border-neutral-200 cursor-pointer hover:border-primary"
+                  className={`p-3 border rounded-lg flex items-center gap-3 transition-all ${isInactive
+                    ? "bg-error/5 border-error/20 opacity-75"
+                    : isAlreadyInThisDept
+                      ? "bg-neutral-50 border-neutral-100 opacity-60 cursor-not-allowed"
+                      : selectedUsers.includes(user.id)
+                        ? "bg-primary-50 border-primary shadow-sm"
+                        : "bg-white border-neutral-200 cursor-pointer hover:border-primary"
                     }`}
                 >
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${isAlreadyInThisDept
-                    ? "bg-neutral-200 border-neutral-300"
-                    : selectedUsers.includes(user.id)
-                      ? "bg-primary border-primary"
-                      : "border-neutral-300"
-                    }`}>
-                    {isAlreadyInThisDept ? (
+                  {!isInactive && !isAlreadyInThisDept && (
+                    <div
+                      onClick={() => handleToggleUser(user.id, isActive)}
+                      className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer ${selectedUsers.includes(user.id)
+                        ? "bg-primary border-primary"
+                        : "border-neutral-300"
+                      }`}
+                    >
+                      {selectedUsers.includes(user.id) && (
+                        <i className="fas fa-check text-[10px] text-white"></i>
+                      )}
+                    </div>
+                  )}
+                  {isInactive && (
+                    <div className="w-4 h-4 rounded border bg-error/20 border-error/30 flex items-center justify-center">
+                      <i className="fas fa-times text-[8px] text-error"></i>
+                    </div>
+                  )}
+                  {isAlreadyInThisDept && !isInactive && (
+                    <div className="w-4 h-4 rounded border bg-neutral-200 border-neutral-300 flex items-center justify-center">
                       <i className="fas fa-link text-[8px] text-neutral-500"></i>
-                    ) : selectedUsers.includes(user.id) ? (
-                      <i className="fas fa-check text-[10px] text-white"></i>
-                    ) : null}
-                  </div>
+                    </div>
+                  )}
 
                   <div className="flex-1 min-w-0">
                     <div className="flex justify-between items-start">
@@ -794,25 +871,42 @@ function AddMemberModal({
                       <span className="text-[10px] bg-neutral-100 text-neutral-500 px-1.5 py-0.5 rounded uppercase font-bold tracking-wider">{user.role}</span>
                     </div>
                     <p className="text-xs text-neutral-500 truncate">{user.email}</p>
-                    <div className="flex gap-2 mt-1">
-                      {user.profile_type && (
-                        <span className="text-[10px] text-primary bg-primary/10 px-1.5 py-0.5 rounded italic">
-                          {user.profile_type}
-                        </span>
-                      )}
-                      {isAlreadyInThisDept ? (
-                        <span className="text-[10px] text-success bg-success/10 px-1.5 py-0.5 rounded font-bold">
-                          Current Member
-                        </span>
-                      ) : user.department && (
-                        <span className="text-[10px] text-neutral-500 bg-neutral-100 px-1.5 py-0.5 rounded">
-                          Dept: {user.department}
-                        </span>
+                    <div className="flex gap-2 mt-1 flex-wrap">
+                      {isInactive ? (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-error bg-error/10 px-1.5 py-0.5 rounded font-medium">
+                            <i className="fas fa-ban mr-1"></i>Inactive
+                          </span>
+                          <button
+                            onClick={() => handleActivateUser(user.id)}
+                            disabled={activatingId === user.id}
+                            className="text-[10px] text-primary hover:underline disabled:opacity-50"
+                          >
+                            {activatingId === user.id ? (
+                              <><i className="fas fa-spinner fa-spin mr-1"></i>Activating...</>
+                            ) : (
+                              <><i className="fas fa-check mr-1"></i>Activate</>
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          {user.profile_type && (
+                            <span className="text-[10px] text-primary bg-primary/10 px-1.5 py-0.5 rounded italic">
+                              {user.profile_type}
+                            </span>
+                          )}
+                          {isAlreadyInThisDept && (
+                            <span className="text-[10px] text-success bg-success/10 px-1.5 py-0.5 rounded font-bold">
+                              <i className="fas fa-link mr-1"></i>Current Member
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
                 </div>
-              )
+              );
             })
           )}
         </div>
@@ -994,8 +1088,8 @@ function ViewMembersModal({
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  const activeMembers = members.filter(m => !m.status || m.status === 'active');
-  const inactiveCount = members.length - activeMembers.length;
+  const activeMembers = members.filter(m => m.status === 'active');
+  const inactiveMembers = members.filter(m => m.status !== 'active');
 
   useEffect(() => {
     const fetchMembers = async () => {
@@ -1008,7 +1102,9 @@ function ViewMembersModal({
           .order("name");
 
         if (error) throw error;
-        setMembers((data as unknown as CrmUserProfile[]) || []);
+        // Map raw user data to CrmUserProfile format
+        const mappedMembers = (data || []).map(mapToCrmUserProfile).filter((u): u is CrmUserProfile => u !== null);
+        setMembers(mappedMembers);
       } catch (err) {
         console.error("Error fetching members:", err);
       } finally {
@@ -1030,20 +1126,12 @@ function ViewMembersModal({
         <div className="bg-primary px-6 py-4 text-white flex justify-between items-center shrink-0">
           <div>
             <h2 className="text-xl font-bold">{department.name} Members</h2>
-            <p className="text-xs opacity-90">Total active members in this department</p>
+            <p className="text-xs opacity-90">Total: {members.length} members ({activeMembers.length} active, {inactiveMembers.length} inactive)</p>
           </div>
           <button onClick={onClose} className="hover:bg-white/20 p-2 rounded-full transition-colors">
             <i className="fas fa-times"></i>
           </button>
         </div>
-
-        {/* Warning Badge for Inactive members */}
-        {inactiveCount > 0 && (
-          <div className="bg-amber-50 text-amber-700 px-6 py-3 border-b border-amber-100 flex items-center text-sm font-medium shrink-0">
-            <i className="fas fa-info-circle mr-2 text-amber-500"></i>
-            This department currently has {inactiveCount} inactive/deleted member{inactiveCount !== 1 ? 's' : ''} not shown below.
-          </div>
-        )}
 
         {/* List */}
         <div className="flex-1 overflow-y-auto p-6">
@@ -1051,33 +1139,43 @@ function ViewMembersModal({
             <div className="flex justify-center items-center py-20">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
             </div>
-          ) : activeMembers.length === 0 ? (
+          ) : members.length === 0 ? (
             <div className="text-center py-12">
               <i className="fas fa-users-slash text-neutral-300 text-4xl mb-4"></i>
-              <p className="text-neutral-500">No active members found in this department</p>
+              <p className="text-neutral-500">No members found in this department</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4">
-              {activeMembers.map(member => (
+              {members.map(member => (
                 <div
                   key={member.id}
                   onClick={() => {
                     onClose();
                     navigate(`/hrms/employees/${member.id}`);
                   }}
-                  className="p-4 border border-neutral-100 rounded-lg bg-neutral-50 flex items-center gap-4 cursor-pointer hover:bg-neutral-100 hover:shadow-sm transition-all group"
+                  className={`p-4 border rounded-lg flex items-center gap-4 cursor-pointer hover:shadow-sm transition-all group ${member.status === 'active' ? 'bg-neutral-50 border-neutral-100 hover:bg-neutral-100' : 'bg-error/5 border-error/20 hover:bg-error/10'}`}
                 >
-                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center text-primary font-bold group-hover:bg-primary/20 transition-colors">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold ${member.status === 'active' ? 'bg-primary group-hover:bg-primary/80' : 'bg-error group-hover:bg-error/80'}`}>
                     {member.name?.[0]?.toUpperCase() || 'U'}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-neutral-900 truncate group-hover:text-primary transition-colors">{member.name}</p>
+                    <div className="flex items-center gap-2">
+                      <p className={`font-semibold truncate group-hover:text-primary transition-colors ${member.status === 'active' ? 'text-neutral-900' : 'text-error'}`}>{member.name}</p>
+                      {member.status !== 'active' && (
+                        <span className="px-1.5 py-0.5 bg-error/10 text-error text-[10px] rounded font-medium">
+                          <i className="fas fa-ban mr-1"></i>Inactive
+                        </span>
+                      )}
+                    </div>
                     <p className="text-sm text-neutral-500 truncate">{member.email}</p>
                   </div>
                   <div className="text-right">
-                    <span className="inline-block px-2 py-0.5 bg-neutral-200 text-neutral-600 rounded text-[10px] uppercase font-bold tracking-wider mb-1">
-                      {member.role === 'other' ? (member.profile_type || 'Other') : member.role}
+                    <span className={`inline-block px-2 py-0.5 rounded text-[10px] uppercase font-bold tracking-wider mb-1 ${member.status === 'active' ? 'bg-success/10 text-success' : 'bg-error/10 text-error'}`}>
+                      {member.status === 'active' ? 'Active' : member.status}
                     </span>
+                    <p className="text-[10px] text-neutral-500 uppercase font-bold tracking-wider">
+                      {member.role === 'other' ? (member.profile_type || 'Other') : member.role}
+                    </p>
                     {member.profile_type && (
                       <p className="text-[10px] text-primary italic font-medium">{member.profile_type}</p>
                     )}

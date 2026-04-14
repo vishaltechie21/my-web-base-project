@@ -12,9 +12,9 @@ import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
 import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
 import Loader from '../../components/Loader'
-import StatCard from '../../components/StatCard'
 import { validateInputLength } from '../../utils/inputSanitizers'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isWithinInterval } from 'date-fns'
+import StatCard from '../../components/StatCard'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
@@ -2827,7 +2827,7 @@ function LeaveTypesTab({
     if (result.isConfirmed) {
       try {
         const policyService = new LeavePolicyService(profile)
-        const response = await policyService.deleteLeaveType(leaveTypeId)
+        const response = await policyService.deactivateLeaveType(leaveTypeId)
 
         if (response.success) {
           await Swal.fire({

@@ -45,6 +45,79 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     }
   };
 
+  const getNotificationRoute = useCallback((notification: Notification): string | null => {
+    const meta = notification.metadata ?? {};
+
+    switch (notification.type) {
+      // Lead-related
+      case 'lead_assigned':
+      case 'lead_updated':
+      case 'lead_created':
+        return notification.lead_id ? `/leads/profile/${notification.lead_id}` : '/leads';
+
+      // Deal-related
+      case 'deal_created':
+      case 'deal_won':
+        return notification.lead_id ? `/leads/profile/${notification.lead_id}` : '/deals';
+
+      case 'unit_booked':
+      case 'unit_registered':
+        return notification.lead_id ? `/leads/profile/${notification.lead_id}` : null;
+
+      // Leave management
+      case 'leave_request':
+        return '/hrms/leaves/approvals';
+      case 'leave_approved':
+      case 'leave_rejected':
+        return '/hrms/leaves';
+
+      // Attendance
+      case 'attendance_missing':
+        return '/hrms/attendance';
+
+      // Onboarding / Offboarding
+      case 'onboarding':
+      case 'onboarding_task_due':
+        return '/hrms/onboarding';
+      case 'offboarding_task_due':
+        return '/hrms/offboarding';
+
+      // Appraisal
+      case 'appraisal_due': {
+        const appraisalId = meta.appraisal_id as string | undefined;
+        return appraisalId ? `/hrms/appraisal/${appraisalId}` : '/hrms/appraisal';
+      }
+
+      // Contract / Documents
+      case 'contract_renewal':
+        return '/hrms/documents';
+
+      // Task
+      case 'task_reminder':
+        return '/hrms/tasks';
+
+      // Birthday
+      case 'birthday_reminder':
+        return '/hrms';
+
+      // User / Permissions
+      case 'user_created':
+      case 'user_approved':
+      case 'permission_granted':
+        return '/hrms/employees';
+
+      // System / Integration
+      case 'system_alert':
+      case 'integration_sync':
+      case 'system':
+      case 'message':
+        return null;
+
+      default:
+        return null;
+    }
+  }, []);
+
   const handleNotificationClick = useCallback(async (notification: Notification) => {
     // Mark notification as read if it's unread
     if (!notification.read) {
@@ -63,14 +136,16 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       }
     }
 
-    // Navigate to lead profile if notification has a lead_id
-    if (notification.lead_id) {
-      const navigated = await attemptNavigation(`/leads/profile/${notification.lead_id}`);
+    // Derive the target route from notification type/metadata
+    const route = getNotificationRoute(notification);
+
+    if (route) {
+      const navigated = await attemptNavigation(route);
       if (navigated) {
         setIsOpen(false);
       }
     }
-  }, [attemptNavigation]);
+  }, [attemptNavigation, getNotificationRoute]);
 
   // Load notifications
   useEffect(() => {
@@ -297,8 +372,8 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                       key={notification.id}
                       onClick={() => handleNotificationClick(notification)}
                       className={`p-4 hover:bg-neutral-100 cursor-pointer transition-colors duration-150 ${!notification.read ? 'bg-primary-50/50' : 'bg-white'
-                        } ${notification.lead_id ? 'hover:bg-primary-50' : ''}`}
-                      title={notification.lead_id ? 'Click to view lead details' : undefined}
+                        } ${getNotificationRoute(notification) ? 'hover:bg-primary-50' : ''}`}
+                      title={getNotificationRoute(notification) ? 'Click to view details' : undefined}
                     >
                       <div className="flex items-start gap-3">
                         

@@ -139,12 +139,36 @@ export default function EmployeeProfile() {
       // Update employee profile (includes basic info in users table)
       await employeeService.updateEmployeeProfile(employee.id, formData)
 
+      const documentService = new DocumentService(profile)
+
+      // Upload documents if any
+      if (formData.documents && formData.documents.length > 0) {
+        Swal.fire({
+          title: 'Uploading Documents...',
+          text: 'Please wait while documents are being uploaded.',
+          allowOutsideClick: false,
+          didOpen: () => {
+            Swal.showLoading()
+          }
+        })
+        
+        await Promise.all(
+          formData.documents.map((file: File) =>
+            documentService.uploadDocument(employee.id, file, 'other', {
+              title: file.name
+            })
+          )
+        )
+      }
+
       // Reload data
       const updatedEmp = await employeeService.getEmployeeById(employee.id)
       const updatedProfile = await employeeService.getEmployeeProfile(employee.id)
+      const updatedDocs = await documentService.getDocuments(employee.id)
 
       if (updatedEmp) setEmployee(updatedEmp)
       if (updatedProfile) setEmployeeData(updatedProfile)
+      if (updatedDocs) setDocuments(updatedDocs)
 
       await Swal.fire({
         title: 'Success',

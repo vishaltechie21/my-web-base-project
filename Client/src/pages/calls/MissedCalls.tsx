@@ -69,15 +69,15 @@ export default function MissedCalls() {
   const [error, setError] = useState<string | null>(null);
 
   // Use view-specific entity type for filter storage
-  const entityTypeForFilters = 'calls-missed';
+  const entityTypeForFilters = 'calls-missed-v2';
 
   // Filter and pagination state
   // Filter and pagination state
   const [filters, setFilters] = useState<CallFilters>(() => {
     const defaultFilters: CallFilters = {
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        end: new Date().toISOString().split('T')[0]
+        start: '',
+        end: ''
       },
       callType: 'all',
       agentId: '',
@@ -391,8 +391,8 @@ export default function MissedCalls() {
   const resetFilters = () => {
     setFilters({
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        end: new Date().toISOString().split('T')[0]
+        start: '',
+        end: ''
       },
       callType: 'all',
       agentId: '',
@@ -791,7 +791,7 @@ export default function MissedCalls() {
                           Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                         </span>
                         <span className="text-primary font-medium text-sm">
-                          Showing {totalCallsCount} missed calls (30 Days)
+                          Showing {totalCallsCount} missed calls
                         </span>
                       </div>
                     </div>

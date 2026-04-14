@@ -695,21 +695,21 @@ export default function ManageDocuments() {
                                                         <div className="flex items-center gap-3">
                                                             <button
                                                                 onClick={() => handlePreview(doc)}
-                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary hover:!text-white transition-all shadow-sm"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-neutral-200 cursor-pointer transition-all shadow-sm"
                                                                 title="View document"
                                                             >
                                                                 <i className="fas fa-eye text-sm"></i>
                                                             </button>
                                                             <button
                                                                 onClick={() => handleDownload(doc.id)}
-                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-success/10 text-success hover:bg-success hover:!text-white transition-all shadow-sm"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-success/10 text-success hover:bg-neutral-200 cursor-pointer transition-all shadow-sm"
                                                                 title="Download document"
                                                             >
                                                                 <i className="fas fa-download text-sm"></i>
                                                             </button>
                                                             <button
                                                                 onClick={() => handleDelete(doc.id)}
-                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-error/10 text-error hover:bg-error hover:!text-white transition-all shadow-sm"
+                                                                className="w-9 h-9 flex items-center justify-center rounded-full bg-error/10 text-error hover:bg-neutral-200 cursor-pointer transition-all shadow-sm"
                                                                 title="Delete document"
                                                             >
                                                                 <i className="fas fa-trash text-sm"></i>
