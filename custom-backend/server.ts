@@ -71,6 +71,7 @@ import propertiesRoutes from './src/routes/properties.js';
 import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
 import paymentRoutes from './src/routes/payments.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
+import { initializePayrollJobs } from './src/jobs/payrollJob.js';
 import { NotificationSocketService } from './src/services/notificationSocketService.js';
 
 
@@ -828,6 +829,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Initialize Subscription SaaS Jobs
   initializeSubscriptionJobs();
+  initializePayrollJobs();
 });
 
 // Initialize Facebook Services

@@ -4,7 +4,8 @@ import type {
   PayrollConfig,
   PayrollSyncLog,
   PayrollConfigFormData,
-  PayrollSyncType
+  PayrollSyncType,
+  EmployeeSalaryStructure
 } from '../types/hrms'
 
 export class PayrollService {
@@ -235,6 +236,103 @@ export class PayrollService {
       console.error('Error in testPayrollConnection:', error)
       throw error
     }
+  }
+
+  // --- Native Engine Methods ---
+
+  /**
+   * Get employee salary structure
+   */
+  async getEmployeeSalaryStructure(userId: string) {
+    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
+    const response = await fetch(`${API_BASE_URL}/api/payroll/native/structure/${userId}`)
+    if (!response.ok) throw new Error('Failed to fetch salary structure')
+    const result = await response.json()
+    return result.data
+  }
+
+  /**
+   * Update employee salary structure
+   */
+  async updateEmployeeSalaryStructure(userId: string, data: Partial<EmployeeSalaryStructure>) {
+    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
+    const response = await fetch(`${API_BASE_URL}/api/payroll/native/structure/${userId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    })
+    if (!response.ok) throw new Error('Failed to update salary structure')
+    const result = await response.json()
+    return result.data
+  }
+
+  /**
+   * Get payroll records
+   */
+  async getPayrollRecords(params: { organizationId: string; month?: number; year?: number; userId?: string; status?: string }) {
+    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
+    
+    // Convert params to string record for URLSearchParams
+    const queryParams: Record<string, string> = {}
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined) {
+        queryParams[key] = value.toString()
+      }
+    })
+    
+    const query = new URLSearchParams(queryParams).toString()
+    const response = await fetch(`${API_BASE_URL}/api/payroll/native/records/${params.organizationId}?${query}`)
+    if (!response.ok) throw new Error('Failed to fetch payroll records')
+    const result = await response.json()
+    return result.data
+  }
+
+  /**
+   * Generate payroll
+   */
+  async generatePayroll(data: { organization_id: string; month: number; year: number; user_id?: string }) {
+    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
+    const response = await fetch(`${API_BASE_URL}/api/payroll/native/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    })
+    if (!response.ok) throw new Error('Failed to generate payroll')
+    const result = await response.json()
+    return result.data
+  }
+
+  /**
+   * Approve payroll
+   */
+  async approvePayroll(id: string, data: { level: 'admin' | 'org' | 'paid'; approved_by: string; payment_reference?: string }) {
+    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
+    const response = await fetch(`${API_BASE_URL}/api/payroll/native/approve/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    })
+    if (!response.ok) throw new Error('Failed to approve payroll')
+    const result = await response.json()
+    return result.data
+  }
+
+  /**
+   * Update working and total days for payroll record
+   */
+  async updatePayrollWorkingDays(
+    id: string,
+    data: { present_days: number; total_days: number; updated_by?: string }
+  ) {
+    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
+    const response = await fetch(`${API_BASE_URL}/api/payroll/native/working-days/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    })
+    if (!response.ok) throw new Error('Failed to update working/total days')
+    const result = await response.json()
+    return result.data
   }
 }
 

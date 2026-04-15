@@ -589,6 +589,92 @@ export interface PayrollSyncLog {
   created_at: string
 }
 
+export interface EmployeePayroll {
+  id: string
+  user_id: string
+  month: number
+  year: number
+  
+  // Attendance Summary
+  present_days: number
+  absent_days: number
+  half_days: number
+  paid_leaves: number
+  total_work_hours: number
+  overtime_hours: number
+  late_penalty_hours: number
+  late_days: number
+  
+  // Calculation Breakdown
+  base_pay: number
+  overtime_pay: number
+  allowances_total: number
+  allowances_breakdown: SalaryComponent[]
+  gross_salary: number
+  
+  late_penalty_deduction: number
+  absent_deduction: number
+  statutory_deductions_total: number
+  other_deductions_total: number
+  deductions_breakdown: SalaryComponent[]
+  
+  net_salary: number
+  
+  status: PayrollStatus
+  
+  generated_at: string
+  admin_approved_at: string | null
+  admin_approved_by: string | null
+  org_approved_at: string | null
+  org_approved_by: string | null
+  paid_at: string | null
+  payment_reference: string | null
+  
+  metadata: Record<string, unknown>
+  created_at: string
+  updated_at: string
+  
+  // Joined data
+  user?: {
+    id: string
+    name: string
+    email: string
+    employee_id?: string | null
+    department?: string | null
+    designation?: string | null
+    bank_account_number?: string | null
+    bank_ifsc?: string | null
+  }
+}
+
+export type PayrollStatus = 'draft' | 'generated' | 'admin_approved' | 'org_approved' | 'paid'
+
+export type SalaryComponentType = 'fixed' | 'percentage'
+
+export interface SalaryComponent {
+  name: string
+  amount: number
+  type: SalaryComponentType
+}
+
+export interface EmployeeSalaryStructure {
+  user_id: string
+  base_salary: number
+  per_day_salary: number
+  per_hour_salary: number
+  overtime_rate: number
+  deduction_per_late: number
+  late_count?: number
+  allowances: SalaryComponent[]
+  deductions: SalaryComponent[]
+  pf_enabled: boolean
+  pf_amount: number
+  esi_enabled: boolean
+  esi_amount: number
+  created_at: string
+  updated_at: string
+}
+
 // Biometric Integration
 export interface BiometricDevice {
   id: string
