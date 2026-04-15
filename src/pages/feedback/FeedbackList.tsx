@@ -46,9 +46,13 @@ export default function FeedbackList() {
   const filteredFeedbacks = feedbacks.filter(fb => {
     const searchLower = searchTerm.toLowerCase().trim();
     if (!searchLower) return true;
-    return (fb.title?.toLowerCase().includes(searchLower) || 
-            fb.description?.toLowerCase().includes(searchLower) ||
-            fb.recipient?.full_name?.toLowerCase().includes(searchLower));
+    
+    const matchesTitle = (fb.title || '').toLowerCase().includes(searchLower);
+    const matchesDescription = (fb.description || '').toLowerCase().includes(searchLower);
+    const matchesRecipient = fb.recipient?.full_name?.toLowerCase().includes(searchLower);
+    const matchesSender = !fb.is_anonymous && fb.sender?.full_name?.toLowerCase().includes(searchLower);
+    
+    return matchesTitle || matchesDescription || matchesRecipient || matchesSender;
   });
 
   const getPriorityBadge = (priority: FeedbackPriority) => {
@@ -223,23 +227,17 @@ export default function FeedbackList() {
                   <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Priority</th>
                   <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                   <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Recipient</th>
+                  <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sender</th>
                   <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Last Updated</th>
                   <th className="px-6 py-4 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {(() => {
-                  const filteredFeedbacks = feedbacks.filter(feedback => {
-                    if (!searchTerm.trim()) return true;
-                    const lower = searchTerm.toLowerCase();
-                    return (feedback.title || '').toLowerCase().includes(lower) ||
-                      (feedback.recipient_type === 'individual' && feedback.recipient?.full_name?.toLowerCase().includes(lower));
-                  });
-
                   if (filteredFeedbacks.length === 0) {
                     return (
                       <tr>
-                        <td colSpan={7} className="px-6 py-10 text-center text-gray-500">
+                        <td colSpan={8} className="px-6 py-10 text-center text-gray-500">
                           <div className="flex flex-col items-center justify-center">
                             <i className="fas fa-search text-4xl text-gray-300 mb-3"></i>
                             <p>No feedback found matching your search.</p>
@@ -281,6 +279,14 @@ export default function FeedbackList() {
                         <div className="flex items-center">
                           <i className="fas fa-user-tag text-gray-400 mr-2"></i>
                           {item.recipient_type === 'individual' ? item.recipient?.full_name : <span className="capitalize">{item.recipient_type}</span>}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        <div className="flex items-center">
+                          <i className={`fas ${item.is_anonymous ? 'fa-user-secret' : 'fa-user'} text-gray-400 mr-2`}></i>
+                          <span className={item.is_anonymous ? 'italic font-medium text-gray-400' : ''}>
+                            {item.is_anonymous ? 'Anonymous' : item.sender?.full_name || 'System'}
+                          </span>
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">

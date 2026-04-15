@@ -17,6 +17,11 @@ export type OrganizationPermission =
   | 'manage_onboarding'
   | 'manage_offboarding'
   | 'configure_payroll'
+  | 'manage_payroll_management'
+  | 'view_payroll'
+  | 'generate_payroll'
+  | 'approve_payroll_admin'
+  | 'approve_payroll_org'
   | 'configure_biometric'
   | 'manage_hr_tasks'
   | 'manage_departments' 
@@ -67,6 +72,7 @@ export interface CrmUserProfile {
   updated_at: string
   employee_id?: string | null
   salary?: number | null
+  per_day_salary?: number | null
   shift_id?: string | null
 }
 

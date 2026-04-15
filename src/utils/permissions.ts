@@ -22,6 +22,11 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   manage_onboarding: 'Manage employee onboarding process',
   manage_offboarding: 'Manage employee offboarding process',
   configure_payroll: 'Configure payroll integrations',
+  manage_payroll_management: 'Enable Payroll Management dashboard access',
+  view_payroll: 'View payroll records and payroll summaries',
+  generate_payroll: 'Generate payroll for selected month and employees',
+  approve_payroll_admin: 'Approve payroll at admin level',
+  approve_payroll_org: 'Approve payroll at organization level',
   configure_biometric: 'Configure biometric attendance devices',
   manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses',
   manage_departments:'create department management'
@@ -46,6 +51,7 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'manage_onboarding',
   'manage_offboarding',
   'configure_payroll',
+  'manage_payroll_management',
   'configure_biometric',
   'manage_hr_tasks',
   'manage_departments'

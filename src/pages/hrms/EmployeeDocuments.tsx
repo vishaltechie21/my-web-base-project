@@ -14,9 +14,6 @@ export default function EmployeeDocuments() {
   const { data: profile } = useProfile()
   const [loading, setLoading] = useState(true)
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
-  const [currentIndex, setCurrentIndex] = useState(0)
-  const [touchStart, setTouchStart] = useState<number | null>(null)
-  const [touchEnd, setTouchEnd] = useState<number | null>(null)
   const [showUploadForm, setShowUploadForm] = useState(false)
   const [uploadForm, setUploadForm] = useState({
     document_type: '' as DocumentType,
@@ -29,8 +26,20 @@ export default function EmployeeDocuments() {
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
+  const [searchTerm, setSearchTerm] = useState('')
+
+  // Debounce search term
+  const useDebounce = <T,>(value: T, delay: number): T => {
+    const [debouncedValue, setDebouncedValue] = useState<T>(value)
+    useEffect(() => {
+      const handler = setTimeout(() => setDebouncedValue(value), delay)
+      return () => clearTimeout(handler)
+    }, [value, delay])
+    return debouncedValue
+  }
+
+  const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
   // Document type filter state for stat cards
   const [selectedDocTypeFilter, setSelectedDocTypeFilter] = useState<string>('all')
@@ -130,6 +139,20 @@ export default function EmployeeDocuments() {
   const filteredDocuments = useMemo(() => {
     let filtered = [...documents]
 
+    // Apply search filter
+    if (debouncedSearchTerm) {
+      const searchLower = debouncedSearchTerm.toLowerCase()
+      filtered = filtered.filter(doc => {
+        const title = doc.title?.toLowerCase() || ''
+        const docType = doc.document_type?.toLowerCase().replace(/_/g, ' ') || ''
+        const fileName = doc.file_name?.toLowerCase() || ''
+
+        return title.includes(searchLower) ||
+          docType.includes(searchLower) ||
+          fileName.includes(searchLower)
+      })
+    }
+
     // Apply document type filter from stat cards
     if (selectedDocTypeFilter !== 'all') {
       filtered = filtered.filter(doc => doc.document_type === selectedDocTypeFilter)
@@ -165,39 +188,8 @@ export default function EmployeeDocuments() {
     }
 
     return filtered
-  }, [documents, zohoFilters, selectedDocTypeFilter])
+  }, [documents, zohoFilters, selectedDocTypeFilter, debouncedSearchTerm])
 
-  // Minimum swipe distance (in pixels)
-  const minSwipeDistance = 50
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    setTouchEnd(null)
-    setTouchStart(e.targetTouches[0].clientX)
-  }
-
-  const onTouchMove = (e: React.TouchEvent) => {
-    setTouchEnd(e.targetTouches[0].clientX)
-  }
-
-  const onTouchEnd = () => {
-    if (!touchStart || !touchEnd) return
-
-    const distance = touchStart - touchEnd
-    const isLeftSwipe = distance > minSwipeDistance
-    const isRightSwipe = distance < -minSwipeDistance
-
-    if (isLeftSwipe && currentIndex < filteredDocuments.length - 1) {
-      setCurrentIndex(currentIndex + 1)
-    }
-    if (isRightSwipe && currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1)
-    }
-  }
-
-  // Reset index when filtered documents change
-  useEffect(() => {
-    setCurrentIndex(0)
-  }, [filteredDocuments.length])
 
   const handleDownload = async (documentId: string) => {
     if (!profile) return
@@ -254,14 +246,6 @@ export default function EmployeeDocuments() {
         confirmButtonText: 'OK'
       })
     }
-  }
-
-  const getDocumentPreviewUrl = (document: HRMSDocument): string | null => {
-    // If document has base64 data, return data URL
-    if (document.file_data) {
-      return `data:${document.mime_type};base64,${document.file_data}`
-    }
-    return null
   }
 
   const handleUpload = async () => {
@@ -357,9 +341,7 @@ export default function EmployeeDocuments() {
       {/* Filter Sidebar */}
       {showFilters && (
         <div
-          className={`${!isFilterHovered ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
+          className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative"
         >
           <FilterSlidebar
             entityType="documents"
@@ -369,7 +351,7 @@ export default function EmployeeDocuments() {
             onApplyFilters={handleApplyFilters}
             onClearFilters={handleClearFilters}
             activeFilterCount={activeFilterCount}
-            isCollapsed={!isFilterHovered}
+            isCollapsed={false}
             onClose={() => setShowFilters(false)}
           />
         </div>
@@ -393,6 +375,18 @@ export default function EmployeeDocuments() {
 
               {/* Action buttons */}
               <div className="flex items-center gap-3">
+                {/* Search Bar */}
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search by title or type..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2.5 border-2 border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 text-sm font-medium transition-all duration-200 focus:border-primary"
+                  />
+                </div>
+
                 {/* Filter Toggle Button */}
                 <div className="flex items-center gap-2">
                   {activeFilterCount > 0 && (
@@ -411,12 +405,15 @@ export default function EmployeeDocuments() {
                       e.stopPropagation()
                       setShowFilters(!showFilters)
                     }}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 border-2 ${showFilters
+                      ? 'bg-primary text-white border-primary'
+                      : 'bg-white text-primary border-primary hover:bg-primary/5'
+                      } relative`}
                   >
-                    <i className="fas fa-filter mr-2 text-primary"></i>
+                    <i className={`fas fa-filter mr-2 ${showFilters ? 'text-white' : 'text-primary'}`}></i>
                     {showFilters ? 'Hide Filters' : 'Show Filters'}
                     {activeFilterCount > 0 && (
-                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      <span className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showFilters ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
                         {activeFilterCount}
                       </span>
                     )}
@@ -427,7 +424,7 @@ export default function EmployeeDocuments() {
                 {canUpload && (
                   <button
                     onClick={() => setShowUploadForm(true)}
-                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
+                    className="px-4 py-2.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-all duration-200 shadow-md hover:shadow-lg font-semibold text-sm"
                   >
                     <i className="fas fa-upload mr-2"></i>
                     Upload Document
@@ -570,13 +567,16 @@ export default function EmployeeDocuments() {
             </button>
           </div>
 
-          {/* Documents Swipeable Container */}
+          {/* Documents Table Container */}
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                <i className="fas fa-file-alt mr-2 text-primary"></i>
+                Documents
+              </h2>
               {filteredDocuments.length > 0 && (
                 <div className="text-sm text-neutral-600">
-                  {currentIndex + 1} / {filteredDocuments.length}
+                  Total: {filteredDocuments.length}
                 </div>
               )}
             </div>
@@ -597,137 +597,91 @@ export default function EmployeeDocuments() {
                 )}
               </div>
             ) : (
-              <div
-                className="relative overflow-hidden"
-                onTouchStart={onTouchStart}
-                onTouchMove={onTouchMove}
-                onTouchEnd={onTouchEnd}
-              >
-                <div
-                  className="flex transition-transform duration-300 ease-in-out"
-                  style={{ transform: `translateX(-${currentIndex * 100}%)` }}
-                >
-                  {filteredDocuments.map((doc) => {
-                    const isExpiringSoon = doc.expiry_date && new Date(doc.expiry_date) <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) && new Date(doc.expiry_date) > new Date()
-                    const isExpired = doc.expiry_date && new Date(doc.expiry_date) < new Date()
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-neutral-200">
+                      {profile?.role === 'manager' && (
+                        <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Employee</th>
+                      )}
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Document</th>
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Type</th>
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Date</th>
+                      <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Size</th>
+                      <th className="text-right py-3 px-4 text-sm font-semibold text-neutral-700">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredDocuments.map((doc) => {
+                      const documentWithUser = doc as HRMSDocument & { user?: { name?: string; email?: string } }
+                      const isExpiringSoon = doc.expiry_date && new Date(doc.expiry_date) <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) && new Date(doc.expiry_date) > new Date()
+                      const isExpired = doc.expiry_date && new Date(doc.expiry_date) < new Date()
+                      const employeeName = documentWithUser.user?.name || 'Unknown'
+                      const employeeEmail = documentWithUser.user?.email || ''
 
-                    return (
-                      <div
-                        key={doc.id}
-                        className="w-full flex-shrink-0 px-2"
-                      >
-                        <div className="border border-neutral-200 rounded-lg p-6 hover:shadow-md transition-shadow bg-white max-w-2xl mx-auto">
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex items-center flex-1">
-                              {/* Show image preview if available, otherwise show icon */}
-                              {getDocumentPreviewUrl(doc) && doc.mime_type.startsWith('image/') ? (
-                                <div className="w-16 h-16 rounded-lg overflow-hidden mr-3 flex-shrink-0 border border-neutral-200">
-                                  <img
-                                    src={getDocumentPreviewUrl(doc)!}
-                                    alt={doc.title}
-                                    className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
-                                    onClick={() => handlePreview(doc)}
-                                  />
-                                </div>
-                              ) : (
-                                <div className={`w-12 h-12 rounded-lg flex items-center justify-center mr-3 ${doc.is_confidential ? 'bg-error/10' : 'bg-primary/10'
-                                  }`}>
-                                  <i className={`fas fa-file text-2xl ${doc.is_confidential ? 'text-error' : 'text-primary'
-                                    }`}></i>
-                                </div>
-                              )}
-                              <div className="flex-1 min-w-0">
-                                <h3 className="font-semibold text-neutral-900 truncate" title={doc.title}>{doc.title}</h3>
-                                <p className="text-sm text-neutral-600 capitalize">{doc.document_type.replace(/_/g, ' ')}</p>
+                      return (
+                        <tr key={doc.id} className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors">
+                          {profile?.role === 'manager' && (
+                            <td className="py-3 px-4">
+                              <div className="flex flex-col">
+                                <span className="font-medium text-neutral-900">{employeeName}</span>
+                                <span className="text-xs text-neutral-500">{employeeEmail}</span>
                               </div>
-                            </div>
-                            <div className="flex flex-col items-end gap-1">
-                              {doc.is_confidential && (
-                                <i className="fas fa-lock text-error text-sm" title="Confidential"></i>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="mt-3 pt-3 border-t border-neutral-200">
-                            <div className="flex items-center justify-between text-xs text-neutral-500 mb-2">
-                              <span>{format(parseISO(doc.created_at), 'dd/MM/yyyy')}</span>
-                              <span>{(doc.file_size / 1024).toFixed(1)} KB</span>
-                            </div>
-                            {isExpired && (
-                              <div className="mb-2 px-2 py-1 bg-error/10 text-error rounded text-xs">
-                                <i className="fas fa-exclamation-circle mr-1"></i>
-                                Expired: {format(parseISO(doc.expiry_date!), 'dd/MM/yyyy')}
-                              </div>
-                            )}
-                            {isExpiringSoon && !isExpired && (
-                              <div className="mb-2 px-2 py-1 bg-warning/10 text-warning rounded text-xs">
-                                <i className="fas fa-exclamation-triangle mr-1"></i>
-                                Expires: {format(parseISO(doc.expiry_date!), 'dd/MM/yyyy')}
-                              </div>
-                            )}
+                            </td>
+                          )}
+                          <td className="py-3 px-4">
                             <div className="flex items-center gap-2">
-                              {(getDocumentPreviewUrl(doc) && (doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf')) ? (
+                              {doc.is_confidential && (
+                                <i className="fas fa-lock text-error text-xs" title="Confidential"></i>
+                              )}
+                              <span className="font-medium text-neutral-900">{doc.title}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="capitalize text-neutral-700 text-sm">
+                              {doc.document_type.replace(/_/g, ' ')}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex flex-col">
+                              <span className="text-sm text-neutral-700">
+                                {format(parseISO(doc.created_at), 'dd MMM yyyy')}
+                              </span>
+                              {isExpired ? (
+                                <span className="text-[10px] text-error font-semibold uppercase">Expired</span>
+                              ) : isExpiringSoon ? (
+                                <span className="text-[10px] text-warning font-semibold uppercase">Expiring Soon</span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-sm text-neutral-500">
+                            {(doc.file_size / 1024).toFixed(1)} KB
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center justify-end gap-2">
+                              {(doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf') && (
                                 <button
                                   onClick={() => handlePreview(doc)}
-                                  className="flex-1 px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm"
+                                  className="w-10 h-10 flex items-center justify-center rounded-full bg-primary/10 text-primary hover:bg-primary hover:!text-white transition-all shadow-sm"
+                                  title="View document"
                                 >
-                                  <i className="fas fa-eye mr-1"></i>
-                                  Preview
+                                  <i className="fas fa-eye text-sm"></i>
                                 </button>
-                              ) : null}
+                              )}
                               <button
                                 onClick={() => handleDownload(doc.id)}
-                                className={`px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm ${(getDocumentPreviewUrl(doc) && (doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf'))
-                                  ? ''
-                                  : 'flex-1'
-                                  }`}
+                                className="w-10 h-10 flex items-center justify-center rounded-full bg-success/10 text-success hover:bg-success hover:!text-white transition-all shadow-sm"
+                                title="Download document"
                               >
-                                <i className="fas fa-download mr-1"></i>
-                                Download
+                                <i className="fas fa-download text-sm"></i>
                               </button>
                             </div>
-                          </div>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-
-                {/* Navigation Buttons */}
-                {filteredDocuments.length > 1 && (
-                  <div className="flex items-center justify-center gap-4 mt-6">
-                    <button
-                      onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
-                      disabled={currentIndex === 0}
-                      className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <i className="fas fa-chevron-left mr-2"></i>
-                      Previous
-                    </button>
-
-                    {/* Pagination Dots */}
-                    <div className="flex items-center gap-2">
-                      {filteredDocuments.map((_, index) => (
-                        <button
-                          key={index}
-                          onClick={() => setCurrentIndex(index)}
-                          className={`w-2 h-2 rounded-full transition-all ${index === currentIndex ? 'bg-primary w-8' : 'bg-neutral-300'
-                            }`}
-                          aria-label={`Go to document ${index + 1}`}
-                        />
-                      ))}
-                    </div>
-
-                    <button
-                      onClick={() => setCurrentIndex(Math.min(filteredDocuments.length - 1, currentIndex + 1))}
-                      disabled={currentIndex === filteredDocuments.length - 1}
-                      className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      Next
-                      <i className="fas fa-chevron-right ml-2"></i>
-                    </button>
-                  </div>
-                )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

@@ -555,19 +555,52 @@ export default function Leaves() {
     }
   }
 
+  const isSelfLeaveView = profile?.role === 'agent' || profile?.role === 'other' || isHrSelfMode
+
+  const monthlyStats = useMemo(() => {
+    const stats = Array(12).fill(0).map((_, i) => ({
+      month: format(new Date(currentYear, i, 1), 'MMMM'),
+      shortMonth: format(new Date(currentYear, i, 1), 'MMM'),
+      days: 0,
+      requests: 0
+    }))
+
+    leaveRequests
+      .filter((r) => (r.status || '').toLowerCase() === 'approved')
+      .forEach((request) => {
+        if (request.is_short_leave && request.sl_date) {
+          const date = parseISO(request.sl_date)
+          if (date.getFullYear() === currentYear) {
+            stats[date.getMonth()].days += 0.5
+            stats[date.getMonth()].requests += 1
+          }
+        } else if (request.start_date && request.end_date) {
+          const start = parseISO(request.start_date)
+          const end = parseISO(request.end_date)
+
+          eachDayOfInterval({ start, end }).forEach(day => {
+            if (day.getFullYear() === currentYear) {
+              stats[day.getMonth()].days += 1
+            }
+          })
+          stats[start.getMonth()].requests += 1
+        }
+      })
+    return stats
+  }, [leaveRequests, currentYear])
+
+  const currentMonthLeaves = useMemo(() => {
+    const currentMonthIndex = new Date().getMonth()
+    return monthlyStats[currentMonthIndex].days
+  }, [monthlyStats])
+
   if (loading) {
     return <Loader />
   }
 
-  const totalAvailableDays = displayBalances.reduce((sum, balance) => {
-    return sum + getLeaveBalanceMetrics(balance).available
-  }, 0)
-
   const totalUsedDays = displayBalances.reduce((sum, balance) => {
     return sum + getLeaveBalanceMetrics(balance).used
   }, 0)
-
-  const isSelfLeaveView = profile?.role === 'agent' || profile?.role === 'other' || isHrSelfMode
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
@@ -739,18 +772,18 @@ export default function Leaves() {
               </p>
             </div>
 
-            {/* Total Available Leave Days */}
+            {/* Leaves This Month */}
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Available Days</p>
-                  <p className="text-3xl font-bold text-success">{totalAvailableDays}</p>
+                  <p className="text-sm font-medium text-neutral-600 mb-1">Leaves This Month</p>
+                  <p className="text-3xl font-bold text-primary">{currentMonthLeaves}</p>
                 </div>
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-check text-success text-xl"></i>
+                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-calendar-day text-primary text-xl"></i>
                 </div>
               </div>
-              <p className="text-xs text-neutral-500 mt-2">Total across all leave types</p>
+              <p className="text-xs text-neutral-500 mt-2">Approved days in {format(new Date(), 'MMMM')}</p>
             </div>
 
             {/* Approved Leaves */}
@@ -785,6 +818,55 @@ export default function Leaves() {
                 </div>
               </div>
               <p className="text-xs text-neutral-500 mt-2">Total days used this year</p>
+            </div>
+          </div>
+
+          {/* Monthly Breakdown Table/Grid */}
+          <div className="mb-8 bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
+            <div className="bg-neutral-50 border-b border-neutral-200 px-6 py-4 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-neutral-800 flex items-center">
+                <i className="fas fa-chart-bar mr-2 text-primary"></i>
+                Monthly Leave Breakdown ({currentYear})
+              </h2>
+              <span className="text-xs font-medium text-neutral-500 uppercase tracking-wider">Approved Leaves Only</span>
+            </div>
+            <div className="p-6">
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                {monthlyStats.map((stat, idx) => {
+                  const isCurrentMonth = idx === new Date().getMonth();
+                  return (
+                    <div
+                      key={stat.month}
+                      className={`relative p-4 rounded-xl border transition-all hover:shadow-md ${isCurrentMonth
+                        ? 'bg-primary/5 border-primary shadow-sm ring-1 ring-primary/20'
+                        : 'bg-white border-neutral-200 hover:border-primary/30'
+                        }`}
+                    >
+                      {isCurrentMonth && (
+                        <div className="absolute -top-2 -right-2">
+                          <span className="flex h-4 w-4">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-4 w-4 bg-primary"></span>
+                          </span>
+                        </div>
+                      )}
+                      <p className={`text-xs font-bold uppercase tracking-widest mb-1 ${isCurrentMonth ? 'text-primary' : 'text-neutral-500'}`}>
+                        {stat.shortMonth}
+                      </p>
+                      <div className="flex items-end justify-between">
+                        <span className="text-2xl font-bold text-neutral-800">{stat.days}</span>
+                        <span className="text-[10px] text-neutral-400 font-medium mb-1">DAYS</span>
+                      </div>
+                      <div className="mt-2 w-full bg-neutral-100 rounded-full h-1 overflow-hidden">
+                        <div
+                          className={`h-1 rounded-full ${isCurrentMonth ? 'bg-primary' : 'bg-primary/40'}`}
+                          style={{ width: `${Math.min((stat.days / 31) * 100, 100)}%` }}
+                        ></div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </>
