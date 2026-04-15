@@ -58,7 +58,7 @@ export default function EmployeePayrollView({ employee, viewerProfile }: Employe
         return acc;
       }, {});
 
-      const uniqueRecords = Object.values(grouped).sort((a: EmployeePayroll, b: EmployeePayroll) => {
+      const uniqueRecords = (Object.values(grouped) as EmployeePayroll[]).sort((a: EmployeePayroll, b: EmployeePayroll) => {
         if (a.year !== b.year) return b.year - a.year;
         return b.month - a.month;
       });
@@ -72,7 +72,7 @@ export default function EmployeePayrollView({ employee, viewerProfile }: Employe
           )
         );
       } else {
-        setPayrollRecords(uniqueRecords);
+        setPayrollRecords(uniqueRecords as EmployeePayroll[]);
       }
     } catch (error) {
       console.error('Error loading payroll data:', error);
