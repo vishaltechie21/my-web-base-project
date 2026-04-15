@@ -236,7 +236,10 @@ export class PerformanceService {
 
       // Calculate status based on achievement
       const targetValue = kpi.target_value
-      const achievement = (actualValue / targetValue) * 100
+      // Guard against division by zero: when the target is 0 the KPI is not properly
+      // configured, so we default the achievement to 100 % which keeps the status as
+      // 'on_track' rather than producing Infinity/NaN and silently misclassifying it.
+      const achievement = targetValue > 0 ? (actualValue / targetValue) * 100 : 100
       let status: KPIStatus = 'on_track'
       if (achievement < 70) {
         status = 'below_target'

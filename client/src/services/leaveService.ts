@@ -547,10 +547,34 @@ export class LeaveService {
       const startDate = `${year}-${String(month).padStart(2, '0')}-01`
       const endDate = `${year}-${String(month).padStart(2, '0')}-${new Date(year, month, 0).getDate()}`
 
+      // Resolve the user IDs that belong to this organization so we can scope the query
+      const { data: orgUsers, error: orgUsersError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('organization_id', organizationId)
+        .in('role', ['manager', 'agent', 'hr', 'other'])
+
+      if (orgUsersError) {
+        console.error('Error fetching organization users for leave calendar:', orgUsersError)
+        throw new Error(`Failed to fetch leave calendar: ${orgUsersError.message}`)
+      }
+
+      const userIds = orgUsers?.map((u) => u.id) || []
+
+      if (userIds.length === 0) {
+        // No users in this organization – return empty calendar
+        const daysInMonth = new Date(year, month, 0).getDate()
+        return Array.from({ length: daysInMonth }, (_, i) => ({
+          date: `${year}-${String(month).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`,
+          leave_requests: []
+        }))
+      }
+
       const { data: leaveRequests, error } = await supabase
         .from('leave_requests')
         .select('*')
         .eq('status', 'approved')
+        .in('user_id', userIds)
         .lte('start_date', endDate)
         .gte('end_date', startDate)
 

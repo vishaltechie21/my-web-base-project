@@ -315,7 +315,7 @@ export class HrService {
 
     const { data: leaveRequest, error: leaveError } = await supabase
       .from('leave_requests')
-      .select('id, user_id, status')
+      .select('id, user_id, status, leave_type_id, total_days')
       .eq('id', requestId)
       .single();
 
@@ -325,6 +325,11 @@ export class HrService {
 
     if (!employeeIds.includes(leaveRequest.user_id)) {
       throw new Error('Unauthorized to update this leave request');
+    }
+
+    // Only allow transitions from 'pending'
+    if (leaveRequest.status !== 'pending') {
+      throw new Error(`Cannot update leave request: status is already '${leaveRequest.status}'`);
     }
 
     const updatePayload: Record<string, unknown> = {
@@ -349,6 +354,42 @@ export class HrService {
 
     if (error) {
       throw new Error(error.message || 'Failed to update leave status');
+    }
+
+    // When approving, deduct from the employee's leave balance
+    if (status === 'approved') {
+      const currentYear = new Date().getFullYear();
+
+      const { data: balance } = await supabase
+        .from('leave_balances')
+        .select('id, used_days, allocated_days')
+        .eq('user_id', leaveRequest.user_id)
+        .eq('leave_type_id', leaveRequest.leave_type_id)
+        .eq('year', currentYear)
+        .single();
+
+      if (balance) {
+        await supabase
+          .from('leave_balances')
+          .update({ used_days: balance.used_days + leaveRequest.total_days })
+          .eq('id', balance.id);
+      } else {
+        // Create balance record if it doesn't exist yet
+        const { data: leaveType } = await supabase
+          .from('leave_types')
+          .select('max_days_per_year')
+          .eq('id', leaveRequest.leave_type_id)
+          .single();
+
+        await supabase.from('leave_balances').insert({
+          user_id: leaveRequest.user_id,
+          leave_type_id: leaveRequest.leave_type_id,
+          year: currentYear,
+          allocated_days: leaveType?.max_days_per_year ?? 0,
+          used_days: leaveRequest.total_days,
+          carried_forward_days: 0,
+        });
+      }
     }
   }
 

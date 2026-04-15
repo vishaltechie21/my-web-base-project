@@ -574,10 +574,28 @@ export class TaskService {
    */
   static async deleteTask(taskId: string): Promise<boolean> {
     try {
+      // Fetch existing metadata first so we can merge instead of overwrite
+      const { data: existing, error: fetchError } = await supabase
+        .from('timeline_events')
+        .select('metadata')
+        .eq('id', taskId)
+        .single<{ metadata: TaskMetadataPayload }>()
+
+      if (fetchError) {
+        console.error('Error fetching task for deletion:', fetchError)
+        throw new Error(`Failed to fetch task: ${fetchError.message}`)
+      }
+
+      const mergedMetadata = {
+        ...(existing?.metadata ?? {}),
+        deleted: true,
+        deleted_at: new Date().toISOString()
+      }
+
       const { error } = await supabase
         .from('timeline_events')
         .update({
-          metadata: { deleted: true, deleted_at: new Date().toISOString() },
+          metadata: mergedMetadata,
           updated_at: new Date().toISOString()
         })
         .eq('id', taskId)
