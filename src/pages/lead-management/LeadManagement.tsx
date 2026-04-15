@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { UI_TERMINOLOGY } from '../../constants/terminology';
+import { StatCard } from '../../components/Statcard';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
@@ -231,70 +232,45 @@ export default function LeadManagement() {
 
       {/* Stats Cards */}
       <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-success-light">
-              <i className="fas fa-check-circle text-lg sm:text-xl text-success"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Active Rules</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {rules.filter(rule => rule.is_active).length}
-              </div>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Active Rules"
+          value={rules.filter(rule => rule.is_active).length}
+          icon="fas fa-check-circle"
+          variant="success"
+          hoverEffect={false}
+        />
 
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
-              <i className="fas fa-users text-lg sm:text-xl text-primary"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Total Agents</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {(() => {
-                  // Collect all unique agent IDs from all rules
-                  const uniqueAgentIds = new Set<string>();
-                  rules.forEach(rule => {
-                    rule.assignment_rule_agents.forEach(agent => {
-                      uniqueAgentIds.add(agent.agent_id);
-                    });
-                  });
-                  return uniqueAgentIds.size;
-                })()}
-              </div>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Total Agents"
+          value={(() => {
+            const uniqueAgentIds = new Set<string>();
+            rules.forEach(rule => {
+              rule.assignment_rule_agents.forEach(agent => {
+                uniqueAgentIds.add(agent.agent_id);
+              });
+            });
+            return uniqueAgentIds.size;
+          })()}
+          icon="fas fa-users"
+          variant="primary"
+          hoverEffect={false}
+        />
 
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-warning-light">
-              <i className="fas fa-cog text-lg sm:text-xl text-warning"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Default Rules</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {rules.filter(rule => rule.is_default).length}
-              </div>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Default Rules"
+          value={rules.filter(rule => rule.is_default).length}
+          icon="fas fa-cog"
+          variant="warning"
+          hoverEffect={false}
+        />
 
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
-              <i className="fas fa-plus-circle text-lg sm:text-xl text-primary"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Custom Rules</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {rules.filter(rule => !rule.is_default).length}
-              </div>
-            </div>
-          </div>
-        </div>
+        <StatCard
+          title="Custom Rules"
+          value={rules.filter(rule => !rule.is_default).length}
+          icon="fas fa-plus-circle"
+          variant="primary"
+          hoverEffect={false}
+        />
       </div>
 
       {/* Rules Grid */}

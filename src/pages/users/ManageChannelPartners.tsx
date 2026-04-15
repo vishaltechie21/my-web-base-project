@@ -7,6 +7,7 @@ import Loader from '../../components/Loader'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
+import StatCard from '../../components/Statcard'
 
 interface ChannelPartnerUser {
   id: string
@@ -29,22 +30,6 @@ interface AgentUser {
   status?: string | null
   created_at: string
   [key: string]: unknown
-}
-
-function StatCard({ title, value, icon }: { title: string; value: string; icon: string }) {
-  return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <i className={`${icon} text-xl text-primary`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p className="text-2xl font-bold text-neutral-900">{value}</p>
-        </div>
-      </div>
-    </div>
-  )
 }
 
 export default function ManageChannelPartners() {
@@ -358,13 +343,15 @@ export default function ManageChannelPartners() {
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mb-8">
             <StatCard
               title="Channel Partners"
-              value={filteredPartners.length.toString()}
+              value={filteredPartners.length}
               icon="fas fa-handshake"
+              variant='success'
             />
             <StatCard
               title="Total Agents"
-              value={filteredAgentsCount.toString()}
+              value={filteredAgentsCount}
               icon="fas fa-users"
+              variant='info'
             />
           </div>
 
@@ -559,7 +546,20 @@ export default function ManageChannelPartners() {
             </div>
             <div className="px-6 py-4 space-y-4 max-h-[70vh] overflow-y-auto">
               {Object.entries(selectedUser)
-                .filter(([key, value]) => key !== 'id' && value !== null && value !== '')
+                .filter(([key, value]) => {
+                  const allowedKeys = [
+                    'name',
+                    'email',
+                    'phone',
+                    'role',
+                    'status',
+                    'is_available_for_calls',
+                    'department',
+                    'employment_status',
+                    'agent_type'
+                  ]
+                  return allowedKeys.includes(key) && value !== null && value !== ''
+                })
                 .map(([key, value]) => {
                   const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
                   let display: string = ''
