@@ -265,7 +265,7 @@ export default function EmployeeProfileOverview({
                   {attendanceRecords.slice(0, 5).map((record) => (
                     <tr key={record.id} className="border-b border-neutral-200">
                       <td className="py-3 px-4">{new Date(record.date).toLocaleDateString()}</td>
-                      <td className="py-3 px-4">{new Date(record.check_in_time).toLocaleTimeString()}</td>
+                      <td className="py-3 px-4">{record.check_in_time ? new Date(record.check_in_time).toLocaleTimeString() : <span className="text-warning italic text-sm">Not checked in</span>}</td>
                       <td className="py-3 px-4">{record.check_out_time ? new Date(record.check_out_time).toLocaleTimeString() : '-'}</td>
                       <td className="py-3 px-4">{record.total_work_hours || '-'}</td>
                       <td className="py-3 px-4">

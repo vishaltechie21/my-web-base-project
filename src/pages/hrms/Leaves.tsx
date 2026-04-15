@@ -13,6 +13,7 @@ import Swal from 'sweetalert2'
 import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
 import Loader from '../../components/Loader'
 import { validateInputLength } from '../../utils/inputSanitizers'
+import { StatCard } from './dashboard/components/StatCard'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isWithinInterval } from 'date-fns'
 
 export default function Leaves() {
@@ -632,7 +633,7 @@ export default function Leaves() {
                   onFocus={() => {
                     if (employeeSearchQuery.length > 0) setShowSearchDropdown(true)
                   }}
-                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
+                  className="pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
                 />
                 {showSearchDropdown && (
                   <div className="absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-80 overflow-y-auto">
@@ -721,71 +722,35 @@ export default function Leaves() {
         <>
           {/* Main Summary Stats */}
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Pending Leave Requests */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('requests')}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Pending Requests</p>
-                  <p className="text-3xl font-bold text-warning">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-clock text-warning text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
-              </p>
-            </div>
-
-            {/* Total Available Leave Days */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Available Days</p>
-                  <p className="text-3xl font-bold text-success">{totalAvailableDays}</p>
-                </div>
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-check text-success text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">Total across all leave types</p>
-            </div>
-
-            {/* Approved Leaves */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Approved</p>
-                  <p className="text-3xl font-bold text-success">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-check-circle text-success text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
-              </p>
-            </div>
-
-            {/* Used Leave Days */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Used Days</p>
-                  <p className="text-3xl font-bold text-info">
-                    {totalUsedDays}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-times text-info text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">Total days used this year</p>
-            </div>
+            <StatCard
+              title="Pending Requests"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
+              icon="fas fa-clock"
+              subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
+              onClick={() => setActiveTab('requests')}
+              variant="warning"
+            />
+            <StatCard
+              title="Available Days"
+              value={totalAvailableDays}
+              icon="fas fa-calendar-check"
+              subtext="Total across all leave types"
+              variant="success"
+            />
+            <StatCard
+              title="Approved"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
+              icon="fas fa-check-circle"
+              subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
+              variant="success"
+            />
+            <StatCard
+              title="Used Days"
+              value={totalUsedDays}
+              icon="fas fa-calendar-times"
+              subtext="Total days used this year"
+              variant="info"
+            />
           </div>
         </>
       )}

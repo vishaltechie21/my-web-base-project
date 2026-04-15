@@ -36,7 +36,7 @@ export interface AttendanceRecord {
   id: string
   user_id: string
   date: string // date
-  check_in_time: string
+  check_in_time: string | null
   check_out_time: string | null
   break_duration_minutes: number
   total_work_hours: number | null

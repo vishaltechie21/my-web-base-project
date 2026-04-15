@@ -198,8 +198,24 @@
     color: var(--color-primary-700);
   }
 
+  .border-success {
+    border-color: var(--color-success-dark);
+  }
+
+  .border-error {
+    border-color: var(--color-error-dark);
+  }
+
+  .border-warning {
+    border-color: var(--color-warning-dark);
+  }
+
+  .border-info {
+    border-color: var(--color-info-dark);
+  }
+
   .border-primary {
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-dark);
   }
 
   .border-primary-200 {

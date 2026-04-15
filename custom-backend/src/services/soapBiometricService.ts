@@ -500,37 +500,19 @@ export class SoapBiometricService {
 
             if (!empId || !dateStr) continue;
 
-            // Sort punches
+            // Sort punches chronologically
             punches.sort((a, b) => a.getTime() - b.getTime());
 
             if (punches.length === 0) continue;
 
-            const checkIn = punches[0];
+            const earliestPunch = punches[0];
             // Additional safety check for TypeScript
-            if (!checkIn) continue;
-
-            // count only first checking, then count after the 4 hours
-            // Logic: Ignore any punch within 4 hours of the first check-in to avoid double entries.
-            // Any punch AFTER 4 hours is considered a potential check-out.
-            const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
-            const validCheckOuts = punches.filter(p => p.getTime() >= (checkIn.getTime() + FOUR_HOURS_MS));
-            const checkOut = validCheckOuts.length > 0 ? validCheckOuts[validCheckOuts.length - 1] : null;
-
-            // Calculate hours if checkout exists
-            let workHours = 0;
-            if (checkIn && checkOut) {
-                const diffMs = checkOut.getTime() - checkIn.getTime();
-                workHours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
-            }
-
+            if (!earliestPunch) continue;
 
             // Determine status
-            let status = 'absent';
-            // Prompt rule: "Present (if at least one punch exists)"
-            status = 'present';
+            const status = 'present';
 
             // Find User ID (Strict Match on employee_id)
-            // Requirement: Match biometric_code with CRM employees where UPPER(employee_id) = biometric_code
             const normalizedEmpId = normalizeId(empId);
 
             console.log(`Searching for user with employee_id: '${normalizedEmpId}'`);
@@ -550,11 +532,9 @@ export class SoapBiometricService {
                 userData = directMatch as { id: string; employee_id: string; shift_id: string | null };
             } else {
                 // 2. Intelligent Fallback (e.g. XML "25" -> DB "MG25")
-                // Check if the id is purely numeric
                 if (/^\d+$/.test(normalizedEmpId)) {
                     console.log(`Direct match failed for numeric ID '${normalizedEmpId}'. Trying 'MG' prefixes...`);
                     const variants = [`MG${normalizedEmpId}`];
-                    // Also try padded version if length is small (e.g. 1 -> MG01)
                     if (normalizedEmpId.length < 2) {
                         variants.push(`MG${normalizedEmpId.padStart(2, '0')}`);
                     }
@@ -562,7 +542,7 @@ export class SoapBiometricService {
                     const { data: fallbackMatches } = await supabase
                         .from('users')
                         .select('id, employee_id, biometric_id, shift_id')
-                        .in('employee_id', variants) // .in uses strict case in PG usually, but IDs are normalized
+                        .in('employee_id', variants)
                         .limit(1);
 
                     const fallbackMatch = fallbackMatches && fallbackMatches.length > 0 ? fallbackMatches[0] : null;
@@ -576,7 +556,6 @@ export class SoapBiometricService {
 
             if (!userData) {
                 console.log(`User NOT found for employee_id: '${normalizedEmpId}' (including fallbacks) - Skipping.`);
-                // STRICT POLICY: Silently skip unknown employees.
                 if (report) {
                     report.push({
                         employee_id: normalizedEmpId,
@@ -592,47 +571,50 @@ export class SoapBiometricService {
             console.log(`Biometric Mapping: '${normalizedEmpId}' -> User ID: ${userData.id}`);
             const userId = userData.id;
 
-            // Determine remark based on employee's assigned shift
-            let attendanceRemarks = 'Biometric check-in';
+            // --- Shift-aware check-in / check-out logic ---
+            // Fetch the employee's shift to determine the midpoint
+            let shiftInfo: { start_time: string; end_time: string; grace_minutes: number } | null = null;
             if (userData.shift_id) {
                 const { data: shiftData } = await supabase
                     .from('working_shifts')
-                    .select('start_time, grace_minutes')
+                    .select('start_time, end_time, grace_minutes')
                     .eq('id', userData.shift_id)
                     .single();
 
                 if (shiftData) {
-                    const shiftInfo = shiftData as { start_time: string; grace_minutes: number };
-                    const timeParts = shiftInfo.start_time.split(':');
-                    const shiftHours = parseInt(timeParts[0] || '0', 10);
-                    const shiftMinutes = parseInt(timeParts[1] || '0', 10);
-
-                    // Build shift start on the same day as check-in
-                    const shiftStart = new Date(checkIn);
-                    shiftStart.setHours(shiftHours, shiftMinutes, 0, 0);
-
-                    const graceEnd = new Date(shiftStart.getTime() + shiftInfo.grace_minutes * 60 * 1000);
-
-                    if (checkIn < shiftStart) {
-                        attendanceRemarks = 'Arrived Early';
-                    } else if (checkIn <= graceEnd) {
-                        attendanceRemarks = 'Arrived On Time';
-                    } else {
-                        attendanceRemarks = 'Arrived Late';
-                    }
+                    shiftInfo = shiftData as { start_time: string; end_time: string; grace_minutes: number };
                 }
-            } else {
-                // No shift assigned — fallback to original hardcoded 9:40 AM logic
-                const checkInHours = checkIn.getHours();
-                const checkInMinutes = checkIn.getMinutes();
-                const isEarly = checkInHours < 9 || (checkInHours === 9 && checkInMinutes < 40);
-                attendanceRemarks = isEarly ? 'Early came' : 'Late came';
             }
 
-            // Check existing record
+            // Calculate the shift midpoint for the punch date
+            let shiftMidpoint: Date | null = null;
+            if (shiftInfo) {
+                const startParts = shiftInfo.start_time.split(':');
+                const endParts = shiftInfo.end_time.split(':');
+                const shiftStartH = parseInt(startParts[0] || '0', 10);
+                const shiftStartM = parseInt(startParts[1] || '0', 10);
+                const shiftEndH = parseInt(endParts[0] || '0', 10);
+                const shiftEndM = parseInt(endParts[1] || '0', 10);
+
+                const shiftStartDate = new Date(earliestPunch);
+                shiftStartDate.setHours(shiftStartH, shiftStartM, 0, 0);
+
+                const shiftEndDate = new Date(earliestPunch);
+                shiftEndDate.setHours(shiftEndH, shiftEndM, 0, 0);
+
+                // Handle overnight shifts (end < start)
+                if (shiftEndDate <= shiftStartDate) {
+                    shiftEndDate.setDate(shiftEndDate.getDate() + 1);
+                }
+
+                const midMs = (shiftStartDate.getTime() + shiftEndDate.getTime()) / 2;
+                shiftMidpoint = new Date(midMs);
+            }
+
+            // Check existing attendance record for this user+date
             const { data: existing } = await supabase
                 .from('attendance')
-                .select('id, attendance_source')
+                .select('id, attendance_source, check_in_time, check_out_time')
                 .eq('user_id', userId)
                 .eq('date', dateStr)
                 .single();
@@ -652,23 +634,94 @@ export class SoapBiometricService {
                 continue;
             }
 
+            // Determine if the earliest punch falls AFTER the shift midpoint
+            const isAfterMidpoint = shiftMidpoint ? earliestPunch.getTime() > shiftMidpoint.getTime() : false;
+            // When re-syncing biometric records, ignore the old DB check_in since we are
+            // re-processing from raw device data.  Only treat a non-biometric check-in as
+            // a "real" prior check-in that should be preserved.
+            const hasExistingCheckIn = (existing?.check_in_time && existing?.attendance_source !== 'biometric') ? true : false;
+
+            // Decide: check-in only, check-out only, or both
+            let finalCheckIn: Date | null = null;
+            let finalCheckOut: Date | null = null;
+            let attendanceRemarks = 'Biometric check-in';
+
+            if (isAfterMidpoint && !hasExistingCheckIn) {
+                // Rule: Punch is after shift midpoint AND no prior check-in exists
+                // → Record as check-out only (employee missed check-in, only punched out)
+                finalCheckIn = null;
+                finalCheckOut = punches[punches.length - 1] ?? earliestPunch; // Use latest punch as check-out
+                attendanceRemarks = 'Biometric check-out only (no check-in)';
+                console.log(`[Shift-Aware] Employee '${normalizedEmpId}' punched after shift midpoint with no check-in. Recording as check-out only.`);
+            } else {
+                // Normal flow: earliest punch = check-in, 4+ hours later = check-out
+                finalCheckIn = earliestPunch;
+
+                const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+                const validCheckOuts = punches.filter(p => p.getTime() >= (earliestPunch.getTime() + FOUR_HOURS_MS));
+                finalCheckOut = validCheckOuts.length > 0 ? validCheckOuts[validCheckOuts.length - 1] ?? null : null;
+
+                // Determine remark based on shift timing
+                if (shiftInfo) {
+                    const startParts = shiftInfo.start_time.split(':');
+                    const shiftH = parseInt(startParts[0] || '0', 10);
+                    const shiftM = parseInt(startParts[1] || '0', 10);
+
+                    const shiftStart = new Date(finalCheckIn);
+                    shiftStart.setHours(shiftH, shiftM, 0, 0);
+
+                    const graceEnd = new Date(shiftStart.getTime() + shiftInfo.grace_minutes * 60 * 1000);
+
+                    if (finalCheckIn < shiftStart) {
+                        attendanceRemarks = 'Arrived Early';
+                    } else if (finalCheckIn <= graceEnd) {
+                        attendanceRemarks = 'Arrived On Time';
+                    } else {
+                        attendanceRemarks = 'Arrived Late';
+                    }
+                } else {
+                    // No shift assigned — fallback to original hardcoded 9:40 AM logic
+                    const checkInHours = finalCheckIn.getHours();
+                    const checkInMinutes = finalCheckIn.getMinutes();
+                    const isEarly = checkInHours < 9 || (checkInHours === 9 && checkInMinutes < 40);
+                    attendanceRemarks = isEarly ? 'Early came' : 'Late came';
+                }
+            }
+
+            // Calculate work hours
+            let workHours = 0;
+            if (finalCheckIn && finalCheckOut) {
+                const diffMs = finalCheckOut.getTime() - finalCheckIn.getTime();
+                workHours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
+            }
+
+            // Build payload — always set both fields explicitly so UPDATEs clear stale values
             const payload: Record<string, unknown> = {
                 user_id: userId,
                 date: dateStr,
-                check_in_time: checkIn.toISOString(),
+                check_in_time: finalCheckIn ? finalCheckIn.toISOString() : null,
+                check_out_time: finalCheckOut ? finalCheckOut.toISOString() : null,
                 attendance_source: 'biometric',
                 status: status,
                 total_work_hours: workHours,
                 remarks: attendanceRemarks
             };
 
-            if (checkOut) {
-                payload.check_out_time = checkOut.toISOString();
-            }
-
             let result;
             if (existing) {
-                result = await supabase.from('attendance').update(payload).eq('id', existing.id);
+                // When updating, merge: if existing has check-in but no check-out, and we now have a check-out, just update check-out
+                if (hasExistingCheckIn && !existing.check_out_time && finalCheckOut) {
+                    // Only update check-out and work hours, preserve existing check-in
+                    const existingCheckInTime = new Date(existing.check_in_time as string);
+                    const mergedWorkHours = parseFloat(((finalCheckOut.getTime() - existingCheckInTime.getTime()) / (1000 * 60 * 60)).toFixed(2));
+                    result = await supabase.from('attendance').update({
+                        check_out_time: finalCheckOut.toISOString(),
+                        total_work_hours: mergedWorkHours,
+                        remarks: existing.check_in_time ? attendanceRemarks : 'Biometric check-out only (no check-in)'
+                    }).eq('id', existing.id);
+                } else {
+                    result = await supabase.from('attendance').update(payload).eq('id', existing.id);
+                }
                 if (report) {
                     report.push({
                         employee_id: empId,

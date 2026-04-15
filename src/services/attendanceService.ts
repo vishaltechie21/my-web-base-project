@@ -196,6 +196,9 @@ export class AttendanceService {
       }
 
       // Calculate total work hours
+      if (!attendance.check_in_time) {
+        throw new Error('Cannot check out without a check-in time')
+      }
       const checkIn = new Date(attendance.check_in_time)
       const checkOut = checkOutTime
       const breakMinutes = options?.break_duration_minutes || 0
