@@ -9,6 +9,7 @@ import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import Loader from '../../components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
+import { StatCard } from './dashboard/components/StatCard'
 
 export default function EmployeeDocuments() {
   const { data: profile } = useProfile()
@@ -449,125 +450,50 @@ export default function EmployeeDocuments() {
 
           {/* Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-            {/* Total Documents Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('all')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'all'
-                ? 'border-primary shadow-xl scale-105'
-                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Total Documents</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.total}</p>
-                </div>
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-file text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
+            <StatCard
+              title="Total Documents"
+              value={documentCounts.total}
+              icon="fas fa-file"
+              onClick={() => setSelectedDocTypeFilter('all')}
+              isActive={selectedDocTypeFilter === 'all'}
+              variant="primary"
+            />
 
-            {/* Offer Letters Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('offer_letter')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'offer_letter'
-                ? 'border-blue-500 shadow-xl scale-105'
-                : 'border-transparent hover:border-blue-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Offer Letters</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.offer_letter}</p>
-                </div>
-                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-file-contract text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
+            <StatCard
+              title="Offer Letters"
+              value={documentCounts.offer_letter}
+              icon="fas fa-file-contract"
+              onClick={() => setSelectedDocTypeFilter('offer_letter')}
+              isActive={selectedDocTypeFilter === 'offer_letter'}
+              variant="info"
+            />
 
-            {/* ID Proofs Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('id_proof')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'id_proof'
-                ? 'border-green-500 shadow-xl scale-105'
-                : 'border-transparent hover:border-green-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">ID Proofs</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.id_proof}</p>
-                </div>
-                <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-id-card text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
+            <StatCard
+              title="ID Proofs"
+              value={documentCounts.id_proof}
+              icon="fas fa-id-card"
+              onClick={() => setSelectedDocTypeFilter('id_proof')}
+              isActive={selectedDocTypeFilter === 'id_proof'}
+              variant="success"
+            />
 
-            {/* Policies Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('policy')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'policy'
-                ? 'border-purple-500 shadow-xl scale-105'
-                : 'border-transparent hover:border-purple-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Policies</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.policy}</p>
-                </div>
-                <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-file-alt text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
+            <StatCard
+              title="Policies"
+              value={documentCounts.policy}
+              icon="fas fa-file-alt"
+              onClick={() => setSelectedDocTypeFilter('policy')}
+              isActive={selectedDocTypeFilter === 'policy'}
+              variant="primary"
+            />
 
-            {/* Others Card */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setSelectedDocTypeFilter('other')
-              }}
-              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'other'
-                ? 'border-orange-500 shadow-xl scale-105'
-                : 'border-transparent hover:border-orange-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-black mb-1">Others</p>
-                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.other}</p>
-                </div>
-                <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-folder text-black text-xl"></i>
-                </div>
-              </div>
-            </button>
+            <StatCard
+              title="Others"
+              value={documentCounts.other}
+              icon="fas fa-folder"
+              onClick={() => setSelectedDocTypeFilter('other')}
+              isActive={selectedDocTypeFilter === 'other'}
+              variant="warning"
+            />
           </div>
 
           {/* Documents Swipeable Container */}

@@ -4,6 +4,7 @@ import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
 import type { CrmUserProfile, CrmRole } from "../../../types/user";
+import StatCard from "../dashboard/components/StatCard";
 
 export interface Department {
   id: string;
@@ -228,13 +229,13 @@ export default function Departments() {
                     placeholder="Search departments..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary w-64"
+                    className="pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:ring-2 focus:ring-primary w-64"
                   />
                 </div>
 
                 <button
                   onClick={() => setShowAddModal(true)}
-                  className="px-4 py-2 bg-success text-white rounded-md hover:bg-success-dark"
+                  className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-dark"
                 >
                   <i className="fas fa-plus mr-2"></i>
                   Add Department
@@ -249,16 +250,19 @@ export default function Departments() {
               title="Total Departments"
               value={departments.length.toString()}
               icon="fas fa-building"
+              variant="primary"
             />
             <StatCard
               title="Active Departments"
               value={departments.filter((d) => d.is_active).length.toString()}
               icon="fas fa-check-circle"
+              variant="success"
             />
             <StatCard
               title="Total Members"
               value={totalMembers.toString()}
               icon="fas fa-users"
+              variant="info"
             />
           </div>
 
@@ -409,37 +413,6 @@ export default function Departments() {
               onClose={() => setShowViewMembersModal(false)}
             />
           )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-//stat card modal
-function StatCard({
-  title,
-  value,
-  icon,
-  isDate = false,
-}: {
-  title: string;
-  value: string;
-  icon: string;
-  isDate?: boolean;
-}) {
-  return (
-    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <i className={`${icon} text-xl text-primary`}></i>
-        </div>
-        <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p
-            className={`${isDate ? "text-sm font-medium text-neutral-700" : "text-2xl font-bold text-neutral-900"}`}
-          >
-            {value}
-          </p>
         </div>
       </div>
     </div>

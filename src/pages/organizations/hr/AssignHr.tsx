@@ -6,6 +6,7 @@ import type { CrmUserProfile } from '../../../types/user'
 import { EmployeeService } from '../../../services/employeeService'
 import type { HrUser } from '../../../services/hrManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
+import { StatCard } from '../../hrms/dashboard/components/StatCard'
 
 export default function AssignHr() {
   const navigate = useNavigate()
@@ -144,18 +145,24 @@ export default function AssignHr() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <p className="text-neutral-500 text-sm mb-2">Total Employees</p>
-          <p className="text-3xl font-bold text-neutral-900">{employees.length}</p>
-        </div>
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <p className="text-neutral-500 text-sm mb-2">Assigned Employees</p>
-          <p className="text-3xl font-bold text-success">{assignedCount}</p>
-        </div>
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-          <p className="text-neutral-500 text-sm mb-2">Active HR Executives</p>
-          <p className="text-3xl font-bold text-primary">{hrUsers.length}</p>
-        </div>
+        <StatCard
+          title="Total Employees"
+          value={employees.length}
+          icon="fas fa-users"
+          variant="primary"
+        />
+        <StatCard
+          title="Assigned Employees"
+          value={assignedCount}
+          icon="fas fa-user-check"
+          variant="success"
+        />
+        <StatCard
+          title="Active HR Executives"
+          value={hrUsers.length}
+          icon="fas fa-user-tie"
+          variant="primary"
+        />
       </div>
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -169,7 +176,7 @@ export default function AssignHr() {
               type="text"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              className="w-full border border-neutral-200 rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full border border-neutral-700 rounded-lg pl-10 pr-4 py-2 focus:outline-none focus:ring-2 focus:ring-primary"
               placeholder="Search by name, email, or designation"
             />
           </div>

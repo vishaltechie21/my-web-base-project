@@ -8,6 +8,7 @@ import Loader from '../../../components/Loader'
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
 import { type CrmUserProfile } from '../../../types/user'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
+import { StatCard } from '../dashboard/components/StatCard'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()
@@ -399,56 +400,44 @@ export default function MyPerformance() {
           <>
             {/* Overall Performance Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-chart-line text-primary text-xl"></i>
+              <StatCard
+                title="Overall KPI Score"
+                value={`${overallMetrics.averageKpiScore} / 100`}
+                icon="fas fa-chart-line"
+                subtext={
+                  <div className="mt-2 w-full bg-neutral-200 rounded-full h-2">
+                    <div
+                      className="bg-primary h-2 rounded-full transition-all"
+                      style={{ width: `${Math.min(100, Math.max(0, overallMetrics.averageKpiScore))}%` }}
+                    />
                   </div>
-                </div>
-                <h3 className="text-sm font-medium text-neutral-600 mb-1">Overall KPI Score</h3>
-                <p className="text-3xl font-bold text-primary">{overallMetrics.averageKpiScore} / 100</p>
-                <div className="mt-3 w-full bg-neutral-200 rounded-full h-2">
-                  <div
-                    className="bg-primary h-2 rounded-full transition-all"
-                    style={{ width: `${Math.min(100, Math.max(0, overallMetrics.averageKpiScore))}%` }}
-                  />
-                </div>
-              </div>
+                }
+                variant="primary"
+              />
 
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-users text-success text-xl"></i>
-                  </div>
-                </div>
-                <h3 className="text-sm font-medium text-neutral-600 mb-1">Total Employees</h3>
-                <p className="text-3xl font-bold text-success">{overallMetrics.totalEmployees}</p>
-                <p className="text-xs text-neutral-500 mt-2">Active employees tracked</p>
-              </div>
+              <StatCard
+                title="Total Employees"
+                value={overallMetrics.totalEmployees}
+                icon="fas fa-users"
+                subtext="Active employees tracked"
+                variant="success"
+              />
 
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-tasks text-warning text-xl"></i>
-                  </div>
-                </div>
-                <h3 className="text-sm font-medium text-neutral-600 mb-1">Completion Rate</h3>
-                <p className="text-3xl font-bold text-warning">{overallMetrics.overallCompletionRate}%</p>
-                <p className="text-xs text-neutral-500 mt-2">
-                  {overallMetrics.totalCompletedTasks} / {overallMetrics.totalTasks} tasks
-                </p>
-              </div>
+              <StatCard
+                title="Completion Rate"
+                value={`${overallMetrics.overallCompletionRate}%`}
+                icon="fas fa-tasks"
+                subtext={`${overallMetrics.totalCompletedTasks} / ${overallMetrics.totalTasks} tasks`}
+                variant="warning"
+              />
 
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-exclamation-triangle text-error text-xl"></i>
-                  </div>
-                </div>
-                <h3 className="text-sm font-medium text-neutral-600 mb-1">Overdue Tasks</h3>
-                <p className="text-3xl font-bold text-error">{overallMetrics.totalOverdueTasks}</p>
-                <p className="text-xs text-neutral-500 mt-2">Requires attention</p>
-              </div>
+              <StatCard
+                title="Overdue Tasks"
+                value={overallMetrics.totalOverdueTasks}
+                icon="fas fa-exclamation-triangle"
+                subtext="Requires attention"
+                variant="error"
+              />
             </div>
 
             {/* Bar Chart Section */}
