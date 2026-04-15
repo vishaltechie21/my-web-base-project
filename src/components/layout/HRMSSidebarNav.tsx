@@ -471,8 +471,8 @@ export default function HRMSSidebarNav({
         </div>
       )}
 
-      {/* Integration Section - Admin/Organization Only */}
-      {showIntegrationSection && (
+      {/* Integration Section - Admin/Organization Only - Hidden from sidebar but accessible by URL */}
+      {/* {showIntegrationSection && (
         <div>
           <SectionHeader
             title="Integration"
@@ -504,7 +504,7 @@ export default function HRMSSidebarNav({
             </div>
           )}
         </div>
-      )}
+      )} */}
       {/* HR Admin specific navigation */}
       {isOrganization && (
         <div className="space-y-2">

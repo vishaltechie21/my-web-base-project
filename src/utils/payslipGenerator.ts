@@ -6,6 +6,7 @@ interface PayslipEmployee extends CrmUserProfile {
   pan_number?: string | null;
   bank_name?: string | null;
   date_of_joining?: string | null;
+  bank_account_number?: string | null;
 }
 
 interface AutoTableState {
@@ -68,10 +69,10 @@ export const generatePayslipPDF = async (data: PayslipData) => {
     theme: 'grid',
     styles: { fontSize: 8, cellPadding: 1.5, lineColor: [200, 200, 200] },
     columnStyles: {
-      0: { fontStyle: 'bold', fillColor: [245, 245, 245], width: 35 },
-      1: { width: 60 },
-      2: { fontStyle: 'bold', fillColor: [245, 245, 245], width: 35 },
-      3: { width: 60 }
+      0: { fontStyle: 'bold', fillColor: [245, 245, 245], cellWidth: 35 },
+      1: { cellWidth: 60 },
+      2: { fontStyle: 'bold', fillColor: [245, 245, 245], cellWidth: 35 },
+      3: { cellWidth: 60 }
     },
     body: [
       ['Employee Name', employee.name || 'N/A', 'Month', `${month} ${year}`],
@@ -88,10 +89,10 @@ export const generatePayslipPDF = async (data: PayslipData) => {
     theme: 'grid',
     styles: { fontSize: 8, cellPadding: 1.5, lineColor: [200, 200, 200] },
     columnStyles: {
-      0: { fontStyle: 'bold', fillColor: [245, 245, 245], width: 35 },
-      1: { width: 60 },
-      2: { fontStyle: 'bold', fillColor: [245, 245, 245], width: 35 },
-      3: { width: 60 }
+      0: { fontStyle: 'bold', fillColor: [245, 245, 245], cellWidth: 35 },
+      1: { cellWidth: 60 },
+      2: { fontStyle: 'bold', fillColor: [245, 245, 245], cellWidth: 35 },
+      3: { cellWidth: 60 }
     },
     body: [
       ['Total Working days', totalDays, 'Paid Days', workingDays + leaveDays],
@@ -151,10 +152,10 @@ export const generatePayslipPDF = async (data: PayslipData) => {
     headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0], fontStyle: 'bold', fontSize: 8 },
     styles: { fontSize: 8, cellPadding: 1.5, lineColor: [200, 200, 200] },
     columnStyles: {
-      0: { width: 60 },
-      1: { halign: 'right', width: 35 },
-      2: { width: 60 },
-      3: { halign: 'right', width: 35 }
+      0: { cellWidth: 60 },
+      1: { halign: 'right', cellWidth: 35 },
+      2: { cellWidth: 60 },
+      3: { halign: 'right', cellWidth: 35 }
     }
   });
 
@@ -167,10 +168,10 @@ export const generatePayslipPDF = async (data: PayslipData) => {
     theme: 'grid',
     styles: { fontSize: 9, fontStyle: 'bold', cellPadding: 2, lineColor: [200, 200, 200] },
     columnStyles: {
-      0: { width: 60, fillColor: [245, 245, 245] },
-      1: { width: 35, halign: 'right' },
-      2: { width: 60 },
-      3: { width: 35 }
+      0: { cellWidth: 60, fillColor: [245, 245, 245] },
+      1: { cellWidth: 35, halign: 'right' },
+      2: { cellWidth: 60 },
+      3: { cellWidth: 35 }
     }
   });
 
@@ -189,8 +190,8 @@ export const generatePayslipPDF = async (data: PayslipData) => {
     theme: 'grid',
     styles: { fontSize: 7, cellPadding: 1.5, lineColor: [200, 200, 200] },
     columnStyles: {
-      0: { fontStyle: 'bold', fillColor: [245, 245, 245], width: 30 },
-      1: { width: 30 }
+      0: { fontStyle: 'bold', fillColor: [245, 245, 245], cellWidth: 30 },
+      1: { cellWidth: 30 }
     }
   });
 
