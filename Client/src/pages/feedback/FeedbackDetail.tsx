@@ -405,7 +405,7 @@ export default function FeedbackDetail() {
                           key={idx} 
                           attachment={file} 
                           onDownload={handleDownload} 
-                          user={user as any}
+                          user={user}
                         />
                       ))}
                     </div>
@@ -442,7 +442,7 @@ export default function FeedbackDetail() {
                                   key={fIdx} 
                                   attachment={file} 
                                   onDownload={handleDownload} 
-                                  user={user as any}
+                                  user={user}
                                 />
                             ))}
                           </div>

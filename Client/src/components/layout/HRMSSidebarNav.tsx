@@ -166,10 +166,10 @@ export default function HRMSSidebarNav({
   const canManageOffboarding =
     isAdministrator ||
     hasPermissionSync(profile, "manage_offboarding", orgPermissions);
-  const canConfigurePayroll =
+  const _canConfigurePayroll =
     isAdministrator ||
     hasPermissionSync(profile, "configure_payroll", orgPermissions);
-  const canConfigureBiometric =
+  const _canConfigureBiometric =
     isAdministrator ||
     hasPermissionSync(profile, "configure_biometric", orgPermissions);
   const canViewPayrollNative =

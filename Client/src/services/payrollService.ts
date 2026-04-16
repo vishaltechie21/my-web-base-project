@@ -10,6 +10,23 @@ import type {
   EmployeePayroll
 } from '../types/hrms'
 
+// Helper for tables not in the generated Supabase schema.
+// Wraps supabase.from() to bypass strict table-name checking.
+function fromUntypedTable(table: string) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (supabase as unknown as { from: (t: string) => ReturnType<(typeof supabase)['from']> }).from(table) as any
+}
+
+interface PayrollApprovalUpdate {
+  status: string
+  updated_at: string
+  admin_approved_at?: string
+  admin_approved_by?: string
+  org_approved_at?: string
+  org_approved_by?: string
+  paid_at?: string
+}
+
 export class PayrollService {
   constructor(private user: CrmUserProfile) { }
 
@@ -181,8 +198,7 @@ export class PayrollService {
    * Get employee salary structure
    */
   async getEmployeeSalaryStructure(userId: string): Promise<EmployeeSalaryStructure> {
-    const { data, error } = await supabase
-      .from('employee_salary_structures' as any)
+    const { data, error } = await fromUntypedTable('employee_salary_structures')
       .select('*')
       .eq('user_id', userId)
       .single()
@@ -218,8 +234,7 @@ export class PayrollService {
    * Update employee salary structure
    */
   async updateEmployeeSalaryStructure(userId: string, structure: Partial<EmployeeSalaryStructure>): Promise<void> {
-    const { error } = await supabase
-      .from('employee_salary_structures' as any)
+    const { error } = await fromUntypedTable('employee_salary_structures')
       .upsert({
         user_id: userId,
         ...structure,
@@ -239,8 +254,7 @@ export class PayrollService {
     year?: number
     userId?: string
   }): Promise<EmployeePayroll[]> {
-    let query = supabase
-      .from('payroll' as any)
+    let query = fromUntypedTable('payroll')
       .select('*, user:users(id, name, email, employee_id, department, designation, bank_account_number, bank_ifsc)')
       .eq('organization_id', params.organizationId)
 
@@ -311,7 +325,7 @@ export class PayrollService {
 
     const nextStatus = statusMap[params.level] || params.level
 
-    const updateData: any = {
+    const updateData: PayrollApprovalUpdate = {
       status: nextStatus,
       updated_at: new Date().toISOString()
     }
@@ -326,8 +340,7 @@ export class PayrollService {
       updateData.paid_at = new Date().toISOString()
     }
 
-    const { error } = await supabase
-      .from('payroll' as any)
+    const { error } = await fromUntypedTable('payroll')
       .update(updateData)
       .eq('id', recordId)
 
@@ -343,15 +356,15 @@ export class PayrollService {
     updated_by?: string
   }): Promise<void> {
     // We need to fetch the current record to recalculate net salary
-    const { data: record, error: fetchError } = await supabase
-      .from('payroll' as any)
+    const { data: record, error: fetchError } = await fromUntypedTable('payroll')
       .select('*')
       .eq('id', recordId)
       .single()
 
     if (fetchError) throw fetchError
 
-    const baseSalary = (record as any).base_pay || 0
+    const payrollRecord = record as unknown as EmployeePayroll
+    const baseSalary = payrollRecord.base_pay || 0
     const totalDays = params.total_days || 30
     const workingDays = params.present_days // Here we assume this includes paid leaves if they were already added
     
@@ -359,13 +372,12 @@ export class PayrollService {
     // This is a simplified calculation. Real one might include OT, Deductions etc.
     // But for a manual override, we'll update the fields.
 
-    const { error } = await supabase
-      .from('payroll' as any)
+    const { error } = await fromUntypedTable('payroll')
       .update({
         present_days: params.present_days,
         net_salary: recalculatedNet,
         metadata: {
-          ...(record as any).metadata,
+          ...payrollRecord.metadata,
           total_days: params.total_days,
           updated_at: new Date().toISOString(),
           updated_by_user: params.updated_by
