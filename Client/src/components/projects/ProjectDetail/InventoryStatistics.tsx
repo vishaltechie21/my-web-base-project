@@ -33,18 +33,18 @@ export default function InventoryStatistics({ statusSummary, onCardClick, active
 
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-4 mb-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4 gap-4 mb-6">
       <StatCard
         title="Total Units"
         value={totalUnits}
         icon="fas fa-cube"
-        color="primary"
+        variant="info"
       />
       <StatCard
         title="Empty"
         value={statusSummary.empty || 0}
         icon="fas fa-square"
-        color="primary"
+        variant="primary"
         isActive={activeStatus === 'empty'}
         onClick={isCardDisabled('empty') ? undefined : () => onCardClick?.('empty')}
       />
@@ -52,7 +52,7 @@ export default function InventoryStatistics({ statusSummary, onCardClick, active
         title="Available"
         value={statusSummary.available || 0}
         icon="fas fa-circle-check"
-        color="success"
+        variant="success"
         isActive={activeStatus === 'available'}
         onClick={isCardDisabled('available') ? undefined : () => onCardClick?.('available')}
       />
@@ -60,7 +60,7 @@ export default function InventoryStatistics({ statusSummary, onCardClick, active
         title="On Hold"
         value={statusSummary.hold || 0}
         icon="fas fa-clock"
-        color="warning"
+        variant="warning"
         isActive={activeStatus === 'hold'}
         onClick={isCardDisabled('hold') ? undefined : () => onCardClick?.('hold')}
       />
@@ -68,7 +68,7 @@ export default function InventoryStatistics({ statusSummary, onCardClick, active
         title="Strong Hold"
         value={statusSummary.strong_hold || 0}
         icon="fas fa-lock"
-        color="warning"
+        variant="warning"
         isActive={activeStatus === 'strong_hold'}
         onClick={isCardDisabled('strong_hold') ? undefined : () => onCardClick?.('strong_hold')}
       />
@@ -76,7 +76,7 @@ export default function InventoryStatistics({ statusSummary, onCardClick, active
         title={`Units ${UI_TERMINOLOGY.SOLD}`}
         value={statusSummary.sold || 0}
         icon="fas fa-check-circle"
-        color="error"
+        variant="error"
         isActive={activeStatus === 'sold'}
         onClick={isCardDisabled('sold') ? undefined : () => onCardClick?.('sold')}
       />
@@ -84,7 +84,7 @@ export default function InventoryStatistics({ statusSummary, onCardClick, active
         title="Registry"
         value={statusSummary.registry || 0}
         icon="fas fa-file-contract"
-        color="info"
+        variant="info"
         isActive={activeStatus === 'registry'}
         onClick={isCardDisabled('registry') ? undefined : () => onCardClick?.('registry')}
       />
@@ -92,7 +92,7 @@ export default function InventoryStatistics({ statusSummary, onCardClick, active
         title="Resell"
         value={statusSummary.resell || 0}
         icon="fas fa-sync-alt"
-        color="info"
+        variant="primary"
         isActive={activeStatus === 'resell'}
         onClick={isCardDisabled('resell') ? undefined : () => onCardClick?.('resell')}
       />

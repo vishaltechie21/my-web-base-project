@@ -28,7 +28,7 @@ router.delete('/blocks/:blockId', authorizeRole(['administrator', 'organization'
 
 // Plot management
 router.post('/:id/plots', authorizeRole(['administrator', 'organization']), ProjectsController.createPlot);
-router.put('/plots/:plotId', authorizeRole(['administrator', 'organization', 'manager']), ProjectsController.updatePlot);
+router.put('/plots/:plotId', authorizeRole(['administrator', 'organization', 'manager', 'agent']), ProjectsController.updatePlot);
 router.delete('/plots/:plotId', authorizeRole(['administrator', 'organization']), ProjectsController.deletePlot);
 router.delete('/:projectId/plots-all', authorizeRole(['administrator', 'organization']), ProjectsController.deletePlotsByProjectId);
 router.post('/reassign-plot', authorizeRole(['administrator', 'organization']), ProjectsController.reassignPlotToBlock);

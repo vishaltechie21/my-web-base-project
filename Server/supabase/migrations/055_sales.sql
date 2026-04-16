@@ -7,6 +7,7 @@ create table public.sales (
   sold_to text null,
   sold_by text null,
   notes text null,
+  expected_registry_date date null,
   created_by uuid not null,
   created_at timestamp with time zone not null default timezone ('utc'::text, now()),
   updated_at timestamp with time zone not null default timezone ('utc'::text, now()),

@@ -1,12 +1,12 @@
 import { supabase } from '../config/database.js';
-import { 
-  Project, 
-  ProjectWithPlots, 
-  Plot, 
-  Block, 
-  CreateProjectData, 
-  UpdateProjectData, 
-  CreatePlotData, 
+import {
+  Project,
+  ProjectWithPlots,
+  Plot,
+  Block,
+  CreateProjectData,
+  UpdateProjectData,
+  CreatePlotData,
   UpdatePlotData,
   CreateBlockData,
   UpdateBlockData,
@@ -84,7 +84,7 @@ export class ProjectsService {
       .select('*')
       .eq('project_id', projectId)
       .order('created_at', { ascending: true });
-    
+
     if (blocksError) console.error('Error fetching blocks:', blocksError);
 
     // Fetch plots (paginated if needed, but for service we might want all or use range)
@@ -251,19 +251,19 @@ export class ProjectsService {
 
     // 3. Update positions
     for (let i = 0; i < plots.length; i++) {
-        const plot = plots[i];
-        if (!plot) continue;
-        
-        const newRow = Math.floor(i / cols);
-        const newCol = i % cols;
-  
-        if (plot.grid_row !== newRow || plot.grid_col !== newCol) {
-          await supabase.from('plots').update({
-            grid_row: newRow,
-            grid_col: newCol,
-            updated_at: new Date().toISOString()
-          }).eq('id', plot.id);
-        }
+      const plot = plots[i];
+      if (!plot) continue;
+
+      const newRow = Math.floor(i / cols);
+      const newCol = i % cols;
+
+      if (plot.grid_row !== newRow || plot.grid_col !== newCol) {
+        await supabase.from('plots').update({
+          grid_row: newRow,
+          grid_col: newCol,
+          updated_at: new Date().toISOString()
+        }).eq('id', plot.id);
+      }
     }
   }
 
@@ -328,40 +328,40 @@ export class ProjectsService {
    */
   static async cleanupExpiredHolds(projectId?: string) {
     const now = new Date().toISOString();
-    
+
     // Find plots with expired holds
     let query = supabase.from('plots')
-        .select('*')
-        .in('status', ['hold', 'strong_hold'])
-        .lt('hold_valid_till', now);
+      .select('*')
+      .in('status', ['hold', 'strong_hold'])
+      .lt('hold_valid_till', now);
 
     if (projectId) {
-        query = query.eq('project_id', projectId);
+      query = query.eq('project_id', projectId);
     }
 
     const { data: expiredPlots } = await query;
-    
+
     if (!expiredPlots || expiredPlots.length === 0) return [];
 
     const results = [];
     for (const plot of expiredPlots) {
-        // Simple cleanup: set to available
-        await supabase.from('plots').update({
-            status: 'available',
-            hold_by: null,
-            hold_valid_till: null,
-            updated_at: new Date().toISOString()
-        }).eq('id', plot.id);
+      // Simple cleanup: set to available
+      await supabase.from('plots').update({
+        status: 'available',
+        hold_by: null,
+        hold_valid_till: null,
+        updated_at: new Date().toISOString()
+      }).eq('id', plot.id);
 
-        // Add timeline event
-        await supabase.from('unit_timeline_events').insert({
-            plot_id: plot.id,
-            event_type: 'hold_expired',
-            title: 'Hold Expired',
-            description: 'Unit hold has expired automatically.',
-            event_date: new Date().toISOString()
-        });
-        results.push(plot.id);
+      // Add timeline event
+      await supabase.from('unit_timeline_events').insert({
+        plot_id: plot.id,
+        event_type: 'hold_expired',
+        title: 'Hold Expired',
+        description: 'Unit hold has expired automatically.',
+        event_date: new Date().toISOString()
+      });
+      results.push(plot.id);
     }
     return results;
   }
@@ -372,16 +372,16 @@ export class ProjectsService {
   static async getOverdueUnits(organizationId: string | null, userRole: string, userId: string) {
     const now = new Date().toISOString();
     let query = supabase.from('plots')
-        .select('*, projects(id, name), blocks(id, name)')
-        .eq('status', 'strong_hold')
-        .lt('hold_valid_till', now);
+      .select('*, projects(id, name), blocks(id, name)')
+      .eq('status', 'strong_hold')
+      .lt('hold_valid_till', now);
 
     if (userRole === 'agent') {
-        const { data: user } = await supabase.from('users').select('name').eq('id', userId).single();
-        const userName = user?.name || '';
-        query = query.or(`hold_by.ilike.%${userId}%,hold_by.ilike.%${userName}%`);
+      const { data: user } = await supabase.from('users').select('name').eq('id', userId).single();
+      const userName = user?.name || '';
+      query = query.or(`hold_by.ilike.%${userId}%,hold_by.ilike.%${userName}%`);
     } else if (userRole !== 'administrator' && organizationId) {
-        query = query.eq('projects.organization_id', organizationId);
+      query = query.eq('projects.organization_id', organizationId);
     }
 
     const { data, error } = await query;
@@ -396,58 +396,58 @@ export class ProjectsService {
     // Total plot count query
     let projectsQuery = supabase.from('projects').select('id');
     if (userRole !== 'administrator' && organizationId) {
-        projectsQuery = projectsQuery.eq('organization_id', organizationId);
+      projectsQuery = projectsQuery.eq('organization_id', organizationId);
     }
     const { data: allProjectData } = await projectsQuery;
     const allProjectIds = (allProjectData as Project[])?.map(p => p.id) || [];
 
     if (allProjectIds.length === 0) return {
-        metrics: {
-            totalUnits: { label: 'Total Units', value: 0, trend: 0, trendDirection: 'neutral' },
-            availableUnits: { label: 'Available', value: 0, trend: 0, trendDirection: 'neutral' },
-            holdUnits: { label: 'Hold', value: 0, trend: 0, trendDirection: 'neutral' },
-            strongHoldUnits: { label: 'Strong Hold', value: 0, trend: 0, trendDirection: 'neutral' },
-            soldUnits: { label: 'Sold', value: 0, trend: 0, trendDirection: 'neutral' },
-            bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' }
-        },
-        actionTrends: [],
-        statusDistribution: [],
-        recentActions: []
+      metrics: {
+        totalUnits: { label: 'Total Units', value: 0, trend: 0, trendDirection: 'neutral' },
+        availableUnits: { label: 'Available', value: 0, trend: 0, trendDirection: 'neutral' },
+        holdUnits: { label: 'Hold', value: 0, trend: 0, trendDirection: 'neutral' },
+        strongHoldUnits: { label: 'Strong Hold', value: 0, trend: 0, trendDirection: 'neutral' },
+        soldUnits: { label: 'Sold', value: 0, trend: 0, trendDirection: 'neutral' },
+        bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' }
+      },
+      actionTrends: [],
+      statusDistribution: [],
+      recentActions: []
     } as InventoryDashboardData;
 
     const targetProjectIds = projectId ? [projectId] : allProjectIds;
 
     // Status counts
     const { data: plotStatuses } = await supabase
-        .from('plots')
-        .select('status')
-        .in('project_id', targetProjectIds);
+      .from('plots')
+      .select('status')
+      .in('project_id', targetProjectIds);
 
     const counts = {
-        total: (plotStatuses || []).length || 0,
-        available: (plotStatuses || []).filter(p => p.status === 'available').length || 0,
-        hold: (plotStatuses || []).filter(p => p.status === 'hold').length || 0,
-        strong_hold: (plotStatuses || []).filter(p => p.status === 'strong_hold').length || 0,
-        sold: (plotStatuses || []).filter(p => (p.status === 'sold' || p.status === 'registry')).length || 0
+      total: (plotStatuses || []).length || 0,
+      available: (plotStatuses || []).filter(p => p.status === 'available').length || 0,
+      hold: (plotStatuses || []).filter(p => p.status === 'hold').length || 0,
+      strong_hold: (plotStatuses || []).filter(p => p.status === 'strong_hold').length || 0,
+      sold: (plotStatuses || []).filter(p => (p.status === 'sold' || p.status === 'registry')).length || 0
     };
 
     return {
-        metrics: {
-            totalUnits: { label: 'Total Units', value: counts.total, trend: 0, trendDirection: 'neutral' },
-            availableUnits: { label: 'Available', value: counts.available, trend: 0, trendDirection: 'neutral' },
-            holdUnits: { label: 'Hold', value: counts.hold, trend: 0, trendDirection: 'neutral' },
-            strongHoldUnits: { label: 'Strong Hold', value: counts.strong_hold, trend: 0, trendDirection: 'neutral' },
-            soldUnits: { label: 'Sold', value: counts.sold, trend: 0, trendDirection: 'neutral' },
-            bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' }
-        },
-        actionTrends: [],
-        statusDistribution: [
-            { name: 'Available', value: counts.available, color: '#10B981' },
-            { name: 'Hold', value: counts.hold, color: '#F59E0B' },
-            { name: 'Strong Hold', value: counts.strong_hold, color: '#EF4444' },
-            { name: 'Sold', value: counts.sold, color: '#3B82F6' }
-        ],
-        recentActions: []
+      metrics: {
+        totalUnits: { label: 'Total Units', value: counts.total, trend: 0, trendDirection: 'neutral' },
+        availableUnits: { label: 'Available', value: counts.available, trend: 0, trendDirection: 'neutral' },
+        holdUnits: { label: 'Hold', value: counts.hold, trend: 0, trendDirection: 'neutral' },
+        strongHoldUnits: { label: 'Strong Hold', value: counts.strong_hold, trend: 0, trendDirection: 'neutral' },
+        soldUnits: { label: 'Sold', value: counts.sold, trend: 0, trendDirection: 'neutral' },
+        bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' }
+      },
+      actionTrends: [],
+      statusDistribution: [
+        { name: 'Available', value: counts.available, color: '#10B981' },
+        { name: 'Hold', value: counts.hold, color: '#F59E0B' },
+        { name: 'Strong Hold', value: counts.strong_hold, color: '#EF4444' },
+        { name: 'Sold', value: counts.sold, color: '#3B82F6' }
+      ],
+      recentActions: []
     } as InventoryDashboardData;
   }
 
@@ -456,18 +456,18 @@ export class ProjectsService {
    */
   static async getStatusUnits(organizationId: string | null, userRole: string, statusLabel: string, days?: number, projectId?: string): Promise<UnitDetail[]> {
     const statusMap: Record<string, string> = {
-        'availableUnits': 'available',
-        'holdUnits': 'hold',
-        'strongHoldUnits': 'strong_hold',
-        'bookedUnits': 'sold', 
-        'soldUnits': 'registry'
+      'availableUnits': 'available',
+      'holdUnits': 'hold',
+      'strongHoldUnits': 'strong_hold',
+      'bookedUnits': 'sold',
+      'soldUnits': 'registry'
     };
 
     const targetStatus = statusMap[statusLabel];
-    
+
     let query = supabase
-        .from('plots')
-        .select(`
+      .from('plots')
+      .select(`
             id,
             plot_number,
             project_id,
@@ -476,31 +476,31 @@ export class ProjectsService {
             projects!inner (id, name, organization_id),
             blocks (name)
         `)
-        .order('plot_number', { ascending: true });
+      .order('plot_number', { ascending: true });
 
     if (targetStatus) {
-        query = query.eq('status', targetStatus);
+      query = query.eq('status', targetStatus);
     }
 
     if (projectId) {
-        query = query.eq('project_id', projectId);
+      query = query.eq('project_id', projectId);
     }
 
     if (userRole !== 'administrator' && organizationId) {
-        query = query.eq('projects.organization_id', organizationId);
+      query = query.eq('projects.organization_id', organizationId);
     }
 
     const { data, error } = await query;
     if (error) throw error;
 
     return (data || []).map(plot => ({
-        id: plot.id,
-        plot_number: plot.plot_number,
-        status: plot.status,
-        project_id: (Array.isArray(plot.projects) ? (plot.projects as any)[0]?.id : (plot.projects as any)?.id) || '',
-        project_name: (Array.isArray(plot.projects) ? (plot.projects as any)[0]?.name : (plot.projects as any)?.name) || '',
-        block_name: (Array.isArray(plot.blocks) ? (plot.blocks as any)[0]?.name : (plot.blocks as any)?.name) || null,
-        last_action_date: plot.updated_at
+      id: plot.id,
+      plot_number: plot.plot_number,
+      status: plot.status,
+      project_id: (Array.isArray(plot.projects) ? (plot.projects as any)[0]?.id : (plot.projects as any)?.id) || '',
+      project_name: (Array.isArray(plot.projects) ? (plot.projects as any)[0]?.name : (plot.projects as any)?.name) || '',
+      block_name: (Array.isArray(plot.blocks) ? (plot.blocks as any)[0]?.name : (plot.blocks as any)?.name) || null,
+      last_action_date: plot.updated_at
     }));
   }
 
@@ -593,10 +593,13 @@ export class ProjectsService {
     const { data: project } = await checkQuery.single()
     if (!project) throw new Error('Project not found or unauthorized')
 
+    // Destructure out fields that don't belong in the plots table
+    const { organization_id: _orgId, ...plotInsertData } = data;
+
     const { data: plot, error } = await supabase
       .from('plots')
       .insert({
-        ...data,
+        ...plotInsertData,
         project_id: projectId,
         updated_at: new Date().toISOString()
       })
@@ -636,13 +639,16 @@ export class ProjectsService {
       ...data,
       updated_at: new Date().toISOString()
     };
+    
+    // Remove properties that don't belong in the DB schema
+    delete updatePayload.exclude_lead_id;
 
     // Plot number uniqueness check
     if (data.plot_number) {
       let query = supabase.from('plots').select('id').eq('project_id', plot.project_id).ilike('plot_number', data.plot_number).neq('id', plotId);
       if (plot.block_id) query = query.eq('block_id', plot.block_id);
       else query = query.is('block_id', null);
-      
+
       const { data: exists } = await query.maybeSingle();
       if (exists) throw new Error(`Plot number "${data.plot_number}" already exists in this block`);
     }
@@ -724,7 +730,7 @@ export class ProjectsService {
         for (const loser of losers) {
           if (!loser.lead_id) continue;
           const lossReason = isStrongHoldStatus ? 'another customer put unit on Strong Hold' : `unit was sold to another customer`;
-          
+
           await supabase.from('timeline_events').insert({
             lead_id: loser.lead_id,
             event_type: 'status_change',
@@ -737,35 +743,35 @@ export class ProjectsService {
           });
 
           if (loser.agent_id) {
-             await supabase.from('notification').insert({
-               user_id: loser.agent_id,
-               title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
-               body: `You have lost the hold on unit ${plotData.plot_number} for your lead. Deal stage updated to Side Visit.`,
-               type: 'system',
-               priority: 'high',
-               lead_id: loser.lead_id,
-               organization_id: project.organization_id,
-               created_at: new Date().toISOString()
-             });
+            await supabase.from('notification').insert({
+              user_id: loser.agent_id,
+              title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
+              body: `You have lost the hold on unit ${plotData.plot_number} for your lead. Deal stage updated to Side Visit.`,
+              type: 'system',
+              priority: 'high',
+              lead_id: loser.lead_id,
+              organization_id: project.organization_id,
+              created_at: new Date().toISOString()
+            });
           }
         }
       }
 
       // Notification for the winner
       if (isStrongHoldStatus && winningLeadId) {
-          const { data: winnerLead } = await supabase.from('leads').select('assigned_to').eq('id', winningLeadId).single();
-          if (winnerLead?.assigned_to) {
-              await supabase.from('notification').insert({
-                  user_id: winnerLead.assigned_to,
-                  title: `Strong Hold Successful: Unit ${plotData.plot_number}`,
-                  body: `Unit ${plotData.plot_number} successfully placed on Strong Hold for your lead.`,
-                  type: 'system',
-                  priority: 'normal',
-                  lead_id: winningLeadId,
-                  organization_id: project.organization_id,
-                  created_at: new Date().toISOString()
-              });
-          }
+        const { data: winnerLead } = await supabase.from('leads').select('assigned_to').eq('id', winningLeadId).single();
+        if (winnerLead?.assigned_to) {
+          await supabase.from('notification').insert({
+            user_id: winnerLead.assigned_to,
+            title: `Strong Hold Successful: Unit ${plotData.plot_number}`,
+            body: `Unit ${plotData.plot_number} successfully placed on Strong Hold for your lead.`,
+            type: 'system',
+            priority: 'normal',
+            lead_id: winningLeadId,
+            organization_id: project.organization_id,
+            created_at: new Date().toISOString()
+          });
+        }
       }
     }
 
@@ -835,7 +841,7 @@ export class ProjectsService {
 
     let checkQuery = supabase.from('projects').select('id').eq('id', plot.project_id);
     if (userRole !== 'administrator' && organizationId) {
-        checkQuery = checkQuery.eq('organization_id', organizationId);
+      checkQuery = checkQuery.eq('organization_id', organizationId);
     }
     const { data: project } = await checkQuery.single();
     if (!project) throw new Error('Access denied');
@@ -860,7 +866,7 @@ export class ProjectsService {
   /**
    * Bulk reassign plots
    */
-  static async bulkReassignPlotsToBlocks(reassignments: Array<{plotId: string, blockId: string|null, newGridRow: number, newGridCol: number}>, organizationId: string | null, userRole: string, userId: string) {
+  static async bulkReassignPlotsToBlocks(reassignments: Array<{ plotId: string, blockId: string | null, newGridRow: number, newGridCol: number }>, organizationId: string | null, userRole: string, userId: string) {
     const results = [];
     for (const r of reassignments) {
       const updated = await this.reassignPlotToBlock(r.plotId, r.blockId, r.newGridRow, r.newGridCol, organizationId, userRole, userId);
@@ -873,26 +879,26 @@ export class ProjectsService {
    * Auto assign units to block
    */
   static async autoAssignUnitsToBlock(blockId: string, blockData: { number_of_plots: number, grid_cols: number }, projectId: string, organizationId: string | null, userRole: string, userId: string) {
-     // Get unassigned plots
-     const { data: unassignedPlots } = await supabase
-       .from('plots')
-       .select('id')
-       .eq('project_id', projectId)
-       .is('block_id', null)
-       .order('plot_number', { ascending: true })
-       .limit(blockData.number_of_plots);
+    // Get unassigned plots
+    const { data: unassignedPlots } = await supabase
+      .from('plots')
+      .select('id')
+      .eq('project_id', projectId)
+      .is('block_id', null)
+      .order('plot_number', { ascending: true })
+      .limit(blockData.number_of_plots);
 
-     if (!unassignedPlots || unassignedPlots.length === 0) return 0;
+    if (!unassignedPlots || unassignedPlots.length === 0) return 0;
 
-     const reassignments = unassignedPlots.map((plot, index) => ({
-       plotId: plot.id,
-       blockId,
-       newGridRow: Math.floor(index / blockData.grid_cols),
-       newGridCol: index % blockData.grid_cols
-     }));
+    const reassignments = unassignedPlots.map((plot, index) => ({
+      plotId: plot.id,
+      blockId,
+      newGridRow: Math.floor(index / blockData.grid_cols),
+      newGridCol: index % blockData.grid_cols
+    }));
 
-     await this.bulkReassignPlotsToBlocks(reassignments, organizationId, userRole, userId);
-     return reassignments.length;
+    await this.bulkReassignPlotsToBlocks(reassignments, organizationId, userRole, userId);
+    return reassignments.length;
   }
 
 }
