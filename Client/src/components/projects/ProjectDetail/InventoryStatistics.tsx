@@ -1,5 +1,5 @@
 import { UI_TERMINOLOGY } from '../../../constants/terminology'
-import { StatCard } from '../../StatCard'
+import { StatCard } from '../../StatCards'
 
 type StatusSummary = {
   empty: number

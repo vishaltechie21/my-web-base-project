@@ -9,7 +9,7 @@ import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersInd
 import type { OnboardingDashboardStats, OnboardingListItem, OnboardingStatus, ChecklistItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../../utils/pagination'
-import { StatCard } from '../../../components/StatCard'
+import { StatCard } from '../../../components/StatCards'
 
 export default function OnboardingDashboard() {
   const { data: profile } = useProfile()
@@ -146,8 +146,8 @@ export default function OnboardingDashboard() {
     // Apply search filter
     if (searchTerm) {
       const searchLower = searchTerm.toLowerCase().trim()
-      filtered = filtered.filter(o => 
-        o.employee_name?.toLowerCase().includes(searchLower) || 
+      filtered = filtered.filter(o =>
+        o.employee_name?.toLowerCase().includes(searchLower) ||
         o.employee_email?.toLowerCase().includes(searchLower)
       )
     }
@@ -351,7 +351,7 @@ export default function OnboardingDashboard() {
             </div>
           </div>
 
-          
+
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -361,7 +361,7 @@ export default function OnboardingDashboard() {
             />
           )}
 
-          
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 mb-8">
             <StatCard
               title="Total Onboardings"
@@ -400,9 +400,9 @@ export default function OnboardingDashboard() {
             />
           </div>
 
-          
+
           <div className="bg-background-secondary rounded-lg shadow-lg border flex flex-col">
-            
+
             <div className="px-6 py-4 border-b border-neutral-200">
               <div className="flex justify-between items-center">
                 <div>
@@ -439,7 +439,7 @@ export default function OnboardingDashboard() {
               </div>
             </div>
 
-            
+
             <div className="flex-1 overflow-x-auto min-h-0">
               {paginatedOnboardings.length === 0 ? (
                 <div className="text-center py-12">
@@ -593,7 +593,7 @@ export default function OnboardingDashboard() {
               )}
             </div>
 
-            
+
             {totalItems > 0 && (
               <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
                 <div className="flex items-center justify-between">

@@ -31,7 +31,7 @@ import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/StatCards'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -1756,7 +1756,7 @@ export default function Leads() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      
+
       <div
         className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? 'w-80 mr-5 opacity-100' : 'w-0 mr-0 opacity-0'}`}
       >
@@ -1773,7 +1773,7 @@ export default function Leads() {
         />
       </div>
 
-      
+
       <FieldSelectionModal
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)} onExport={handlePerformExport}
@@ -1782,9 +1782,9 @@ export default function Leads() {
       />
       <TaskWidget user={profile ?? null} />
 
-      
+
       <div className="flex-1 min-w-0">
-        
+
         {profileLoading ? (
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="text-center">
@@ -1824,7 +1824,7 @@ export default function Leads() {
           </div>
         ) : (
           <div className="mx-auto w-full max-w-7xl">
-            
+
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex flex-col">
@@ -1857,9 +1857,9 @@ export default function Leads() {
                   </p>
                 </div>
 
-                
+
                 <div className="flex items-center gap-3">
-                  
+
                   {(profile?.role === 'organization' || profile?.role === 'administrator') && (
                     <button
                       onClick={handleRefreshHousingLeads}
@@ -1881,7 +1881,7 @@ export default function Leads() {
                     </button>
                   )}
 
-                  
+
                   <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                     <input
@@ -1967,12 +1967,12 @@ export default function Leads() {
                 />
               </div>
 
-              
 
-              
-              
 
-              
+
+
+
+
               <div className="mb-8">
                 <LeadSourceStats
                   organizationId={profile?.organization_id || undefined}
@@ -1983,7 +1983,7 @@ export default function Leads() {
                 />
               </div>
 
-              
+
               {shouldShowFilterBar && (
                 <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -2011,7 +2011,7 @@ export default function Leads() {
                         </div>
                       </div>
 
-                      
+
                       {activeFilterDetails.length > 0 && (
                         <div className="ml-11 mt-2 space-y-2">
                           {activeFilterDetails.map((filter) => (
@@ -2092,15 +2092,15 @@ export default function Leads() {
               )}
             </div>
 
-            
 
-            
+
+
             {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
               <div className="mb-6">
                 <div
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl px-6 py-4 bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1] shadow-lg border border-[#3a67b1]"
                 >
-                  
+
                   <div className="flex items-center gap-3 text-white">
                     <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
                       <i className="fas fa-check-square text-white"></i>
@@ -2110,9 +2110,9 @@ export default function Leads() {
                     </span>
                   </div>
 
-                  
+
                   <div className="flex items-center gap-3 flex-wrap justify-end">
-                    
+
                     <button
                       onClick={() => {
                         setSelectedLeads(new Set())
@@ -2124,7 +2124,7 @@ export default function Leads() {
                       Clear Selection
                     </button>
 
-                    
+
                     {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleOpenBulkAssignModal}
@@ -2136,7 +2136,7 @@ export default function Leads() {
                       </button>
                     )}
 
-                    
+
                     {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleBulkDelete}
@@ -2150,7 +2150,7 @@ export default function Leads() {
               </div>
             )}
             <div className="relative">
-              
+
               {isPaginating && (
                 <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center rounded-lg">
                   <div className="flex items-center gap-3 text-primary">
@@ -2160,7 +2160,7 @@ export default function Leads() {
                 </div>
               )}
 
-              
+
               <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
                 {loading ? (
                   <div className="p-12 text-center">
@@ -2195,7 +2195,7 @@ export default function Leads() {
                   </div>
                 ) : (
                   <>
-                    
+
                     <div className="px-6 py-4 border-b border-neutral-200">
                       <div className="flex justify-between items-center">
                         <div>
@@ -2320,7 +2320,7 @@ export default function Leads() {
                       </div>
                     </div>
 
-                    
+
                     <div className="overflow-x-auto relative">
                       <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
                         <thead className="bg-neutral-50">
@@ -2328,7 +2328,7 @@ export default function Leads() {
                             {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                               <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-16">
 
-                                
+
                                 {isSelectionMode && (
                                   <input
                                     type="checkbox"
@@ -2500,10 +2500,10 @@ export default function Leads() {
                               )}
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
-                                  
+
                                   {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
                                     <div className="flex flex-col items-center space-y-3">
-                                      
+
                                       {row.assigned_user ? (
                                         <>
                                           <span className="bg-success-light text-success-dark px-3 py-2 rounded-lg text-xs font-semibold flex items-center">
@@ -2539,7 +2539,7 @@ export default function Leads() {
                                       )}
                                     </div>
                                   )}
-                                  
+
                                   {profile?.role !== 'organization' && profile?.role !== 'manager' && profile?.role !== 'administrator' && row.assigned_user && (
                                     <div className="text-sm text-neutral-600">
                                       <i className="fas fa-user-check text-success mr-1"></i>
@@ -2554,7 +2554,7 @@ export default function Leads() {
                       </table>
                     </div>
 
-                    
+
                     {totalItems > 0 && (
                       <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
                         <div className="flex items-center justify-between">
@@ -2609,7 +2609,7 @@ export default function Leads() {
               </div>
             </div>
 
-            
+
             {showAssignModal && assigningLead && (
               <AssignLeadModal
                 lead={assigningLead}
@@ -2624,7 +2624,7 @@ export default function Leads() {
               />
             )}
 
-            
+
             {showBulkAssignModal && selectedLeadRows.length > 0 && (
               <BulkAssignModal
                 leads={selectedLeadRows}
@@ -2638,7 +2638,7 @@ export default function Leads() {
           </div>
         )}
       </div>
-      
+
     </div>
   )
 }
@@ -2705,7 +2705,7 @@ function AssignLeadModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      
+
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -2716,7 +2716,7 @@ function AssignLeadModal({
         aria-hidden="true"
       />
 
-      
+
       <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
         <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
           <div className="flex items-center">
@@ -2774,7 +2774,7 @@ function AssignLeadModal({
             )}
           </div>
 
-          
+
           <div className="flex items-center justify-end space-x-3 pt-4 border-t border-neutral-200">
             <button
               type="button"

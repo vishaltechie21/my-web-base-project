@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
-import { StatCard } from '../../../components/StatCard';
+import { StatCard } from '../../../components/StatCards';
 import type { CrmUserProfile } from "../../../types/user";
 import { mapToCrmUserProfile } from "../../../types/user";
 
@@ -847,7 +847,7 @@ function AddMemberModal({
                       className={`w-4 h-4 rounded border flex items-center justify-center transition-colors cursor-pointer ${selectedUsers.includes(user.id)
                         ? "bg-primary border-primary"
                         : "border-neutral-300"
-                      }`}
+                        }`}
                     >
                       {selectedUsers.includes(user.id) && (
                         <i className="fas fa-check text-[10px] text-white"></i>

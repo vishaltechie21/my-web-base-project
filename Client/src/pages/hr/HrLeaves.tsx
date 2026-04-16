@@ -4,7 +4,7 @@ import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import type { HrLeaveRequest } from '../../services/hrManagementService'
 import { HrManagementService } from '../../services/hrManagementService'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/StatCards'
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected'
 
@@ -176,8 +176,8 @@ export default function HrLeaves() {
               type="button"
               onClick={() => setFilter(status)}
               className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors cursor-pointer ${filter === status
-                  ? 'bg-primary text-white border-primary'
-                  : 'border-neutral-200 text-neutral-600 hover:bg-neutral-50'
+                ? 'bg-primary text-white border-primary'
+                : 'border-neutral-200 text-neutral-600 hover:bg-neutral-50'
                 }`}
             >
               {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
@@ -240,10 +240,10 @@ export default function HrLeaves() {
                     ) : (
                       <span
                         className={`px-4 py-2 rounded-lg text-sm font-semibold ${leave.status === 'approved'
-                            ? 'bg-success/10 text-success'
-                            : leave.status === 'rejected'
-                              ? 'bg-error/10 text-error'
-                              : 'bg-warning/10 text-warning'
+                          ? 'bg-success/10 text-success'
+                          : leave.status === 'rejected'
+                            ? 'bg-error/10 text-error'
+                            : 'bg-warning/10 text-warning'
                           }`}
                       >
                         {leave.status}

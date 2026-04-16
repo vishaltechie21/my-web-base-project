@@ -15,7 +15,7 @@ import { inventoryDashboardService, type InventoryDashboardData } from '../../se
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
 import { formatDate } from '../../utils/dateFormat'
-import StatCard from '../../components/StatCard'
+import StatCard from '../../components/StatCards'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -166,10 +166,10 @@ export default function Dashboard() {
           status: member.status,
           performance: member.performance
             ? {
-                totalLeads: member.performance.totalLeads,
-                qualifiedLeads: member.performance.convertedLeads,
-                conversionRate: parseFloat(member.performance.conversionRate),
-              }
+              totalLeads: member.performance.totalLeads,
+              qualifiedLeads: member.performance.convertedLeads,
+              conversionRate: parseFloat(member.performance.conversionRate),
+            }
             : undefined,
         }))
         setManagerTeamMembers(mappedMembers)
@@ -252,12 +252,12 @@ export default function Dashboard() {
     return (
       <div className="mx-auto w-full max-w-7xl">
         <div className="animate-pulse">
-          
+
           <div className="mb-8">
             <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
           </div>
 
-          
+
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
             {[...Array(4)].map((_, i) => (
               <div key={i} className="bg-background-secondary rounded-2xl shadow-lg overflow-hidden">
@@ -266,7 +266,7 @@ export default function Dashboard() {
             ))}
           </div>
 
-          
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
             <div className="lg:col-span-2 h-full">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg h-full flex flex-col">
@@ -323,7 +323,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      
+
       <div className="mb-8">
         <div className="flex items-center mb-2">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -369,7 +369,7 @@ export default function Dashboard() {
         </p> */}
       </div>
 
-      
+
       <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
         ? 'sm:grid-cols-2 lg:grid-cols-5'
         : user?.role === 'agent'
@@ -394,10 +394,10 @@ export default function Dashboard() {
         })}
       </div>
 
-      
+
       {user?.role === 'administrator' ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-          
+
           <div className="lg:col-span-2 h-full">
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
@@ -421,7 +421,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          
+
           <div className="h-full">
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
               <div className="mb-6">
@@ -440,7 +440,7 @@ export default function Dashboard() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
-          
+
           {(user?.role === 'organization' || user?.role === 'agent') && (
             <div className="h-full min-w-0">
               <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
@@ -465,7 +465,7 @@ export default function Dashboard() {
               </div>
             </div>
           )}
-          
+
           {(user?.role === 'organization' || user?.role === 'agent') && (
             <div className="h-full min-w-0">
               <MissedCallNotifications />
@@ -474,15 +474,15 @@ export default function Dashboard() {
         </div>
       )}
 
-      
-      
 
 
-      
 
-     {/* Role-specific sections */}
+
+
+
+      {/* Role-specific sections */}
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId)}
-      
+
       {/* Due Tasks Widget */}
       <TaskWidget user={profile} />
     </div>
@@ -888,7 +888,7 @@ function TeamMembersList({ members, navigate }: {
 
         return (
           <div key={manager.id} className="bg-background-secondary rounded-lg border-2 border-neutral-200 hover:border-primary transition-colors duration-200 overflow-hidden">
-            
+
             <div
               className="bg-gradient-to-r from-primary/10 to-primary/5 p-5 border-b border-neutral-200 cursor-pointer hover:from-primary/15 hover:to-primary/10 transition-all duration-200 group"
               onClick={() => handleManagerClick()}
@@ -930,7 +930,7 @@ function TeamMembersList({ members, navigate }: {
               </div>
             </div>
 
-            
+
             {!isCollapsed && hasAgents && (
               <div className="p-4 space-y-2 bg-neutral-50/50">
                 <div className="flex items-center mb-3">
@@ -968,7 +968,7 @@ function TeamMembersList({ members, navigate }: {
                       </div>
                       <i className="fas fa-chevron-right text-neutral-300 group-hover:text-primary transition-colors duration-200 text-xs"></i>
                     </div>
-                    
+
                     {index < agentsByManager[manager.id].length - 1 && (
                       <div className="absolute left-8 bottom-0 w-0.5 h-3 bg-neutral-200"></div>
                     )}
@@ -977,7 +977,7 @@ function TeamMembersList({ members, navigate }: {
               </div>
             )}
 
-            
+
             {!isCollapsed && (!agentsByManager[manager.id] || agentsByManager[manager.id].length === 0) && (
               <div className="p-6">
                 <div className="text-center py-3 text-sm text-neutral-400">
@@ -1574,7 +1574,7 @@ function getRoleSpecificSections(
                   <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
                   Inventory Distribution
                 </h2>
-                
+
                 {/* Project Selector Dropdown */}
                 <div className="relative min-w-[200px]">
                   <select
@@ -1632,7 +1632,7 @@ function getRoleSpecificSections(
                               <Cell key={`cell-${index}`} fill={color} />
                             ))}
                           </Pie>
-                          <Tooltip 
+                          <Tooltip
                             contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
                           />
                         </PieChart>
@@ -1673,7 +1673,7 @@ function getRoleSpecificSections(
               </div>
             </div>
           </div>
-          
+
         </>
       )
 
@@ -1688,7 +1688,7 @@ function getRoleSpecificSections(
                   <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
                   Inventory Distribution
                 </h2>
-                
+
                 {/* Project Selector Dropdown */}
                 <div className="relative min-w-[200px]">
                   <select
@@ -1746,7 +1746,7 @@ function getRoleSpecificSections(
                               <Cell key={`cell-${index}`} fill={color} />
                             ))}
                           </Pie>
-                          <Tooltip 
+                          <Tooltip
                             contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
                           />
                         </PieChart>
@@ -1790,7 +1790,7 @@ function getRoleSpecificSections(
 
           {/* Manager-specific sections grid */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
-            
+
             {pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
               <div className="h-full min-w-0">
                 <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
@@ -1816,13 +1816,13 @@ function getRoleSpecificSections(
               </div>
             )}
 
-            
+
             <div className="h-full min-w-0">
               <MissedCallNotifications />
             </div>
           </div>
 
-          
+
           {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -1855,7 +1855,7 @@ function getRoleSpecificSections(
                   <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
                   Inventory Distribution
                 </h2>
-                
+
                 {/* Project Selector Dropdown */}
                 <div className="relative min-w-[200px]">
                   <select
@@ -1913,7 +1913,7 @@ function getRoleSpecificSections(
                               <Cell key={`cell-${index}`} fill={color} />
                             ))}
                           </Pie>
-                          <Tooltip 
+                          <Tooltip
                             contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
                           />
                         </PieChart>

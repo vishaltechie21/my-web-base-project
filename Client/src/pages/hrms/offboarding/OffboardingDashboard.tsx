@@ -7,7 +7,7 @@ import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersInd
 import type { OffboardingListItem, OnboardingStatus } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
 import Loader from '../../../components/Loader'
-import { StatCard } from '../../../components/StatCard'
+import { StatCard } from '../../../components/StatCards'
 
 const STATUS_BADGE: Record<OnboardingStatus, string> = {
   pending: 'bg-warning/10 text-warning',
@@ -133,8 +133,8 @@ export default function OffboardingDashboard() {
     // Apply search filter
     if (searchTerm) {
       const searchLower = searchTerm.toLowerCase().trim()
-      filtered = filtered.filter(o => 
-        o.user?.name?.toLowerCase().includes(searchLower) || 
+      filtered = filtered.filter(o =>
+        o.user?.name?.toLowerCase().includes(searchLower) ||
         o.user?.email?.toLowerCase().includes(searchLower)
       )
     }
@@ -195,7 +195,7 @@ export default function OffboardingDashboard() {
       {/* Main Content */}
       <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
-          
+
           <div className="mb-8 flex items-center justify-between flex-wrap gap-4">
             <div className="flex items-center">
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -273,7 +273,7 @@ export default function OffboardingDashboard() {
             </div>
           </div>
 
-          
+
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -283,7 +283,7 @@ export default function OffboardingDashboard() {
             />
           )}
 
-          
+
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
             <StatCard
               title="Total"
@@ -315,7 +315,7 @@ export default function OffboardingDashboard() {
             />
           </div>
 
-          
+
           {error && (
             <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error">
               <i className="fas fa-exclamation-circle mr-2"></i>
@@ -323,7 +323,7 @@ export default function OffboardingDashboard() {
             </div>
           )}
 
-          
+
           <div className="bg-background-secondary border rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-neutral-900">Offboarding Requests</h2>

@@ -7,7 +7,7 @@ import Loader from '../../components/Loader'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
-import StatCard from '../../components/StatCard'
+import StatCard from '../../components/StatCards'
 
 interface ChannelPartnerUser {
   id: string

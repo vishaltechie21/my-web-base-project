@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import StatCard from '../StatCard';
+import StatCard from '../StatCards';
 
 interface GoogleAdsMetricCardProps {
   title: string;

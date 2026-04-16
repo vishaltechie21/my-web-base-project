@@ -9,7 +9,7 @@ import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/StatCards'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 // Extended type for documents with joined user relations
 interface HRMSDocumentWithRelations extends HRMSDocument {
@@ -342,10 +342,10 @@ export default function Documents() {
       const documentService = new DocumentService(profile)
 
       const blob = await documentService.downloadDocument(documentId)
-      
+
       const docData = filteredDocuments.find(d => d.id === documentId)
       let fileName = docData?.title || docData?.file_name || 'document'
-      
+
       // Ensure file has correct extension
       if (docData?.file_name || docData?.file_path) {
         const sourceName = docData.file_path || docData.file_name || ''
@@ -453,7 +453,7 @@ export default function Documents() {
 
   return (
     <div className="">
-      
+
       {showFilters && (
         <div
           className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative"
@@ -472,10 +472,10 @@ export default function Documents() {
         </div>
       )}
 
-      
+
       <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
-          
+
           <div className="mb-8">
             <div className="flex items-center justify-between mb-2">
               <div>
@@ -487,9 +487,9 @@ export default function Documents() {
                 </div>
               </div>
 
-              
+
               <div className="flex items-center gap-3">
-                
+
                 <div className="relative">
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
@@ -531,7 +531,7 @@ export default function Documents() {
                   </button>
                 </div>
 
-                
+
                 {canUpload && (
                   <button
                     onClick={() => setShowUploadForm(true)}
@@ -546,7 +546,7 @@ export default function Documents() {
             <p className="text-neutral-600 text-lg">Manage employee documents</p>
           </div>
 
-          
+
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -556,7 +556,7 @@ export default function Documents() {
             />
           )}
 
-          
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
             <StatCard
               title="Total Documents"
@@ -600,7 +600,7 @@ export default function Documents() {
             />
           </div>
 
-          
+
           {employees.length > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
               <label className="block text-sm font-medium text-neutral-700 mb-2">Employee</label>
@@ -620,7 +620,7 @@ export default function Documents() {
             </div>
           )}
 
-          
+
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
@@ -675,7 +675,7 @@ export default function Documents() {
                         <div className="border border-neutral-200 rounded-lg p-6 hover:shadow-md transition-shadow bg-white max-w-2xl mx-auto">
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex items-center flex-1">
-                              
+
                               {getDocumentPreviewUrl(doc) && doc.mime_type.startsWith('image/') ? (
                                 <div className="w-16 h-16 rounded-lg overflow-hidden mr-3 flex-shrink-0 border border-neutral-200">
                                   <img
@@ -769,7 +769,7 @@ export default function Documents() {
                   })}
                 </div>
 
-                
+
                 {filteredDocuments.length > 1 && (
                   <div className="flex items-center justify-center gap-4 mt-6">
                     <button
@@ -781,7 +781,7 @@ export default function Documents() {
                       Previous
                     </button>
 
-                    
+
                     <div className="flex items-center gap-2">
                       {filteredDocuments.map((_, index) => (
                         <button
@@ -810,13 +810,13 @@ export default function Documents() {
         </div>
       </div>
 
-      
+
       {showUploadForm && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
             <h2 className="text-2xl font-bold text-neutral-900 mb-4">Upload Document</h2>
             <div className="space-y-4">
-              
+
               {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && employees.length > 0 && (
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">Employee</label>
@@ -904,7 +904,7 @@ export default function Documents() {
                 )}
               </div>
 
-              
+
               {(profile?.role === 'administrator' || profile?.role === 'organization') && (
                 <>
                   <div className="flex items-center">

@@ -17,7 +17,7 @@ import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/StatCards.tsx'
 
 
 type ReopenRequestInfo = {
@@ -1027,7 +1027,7 @@ export default function Deals() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      
+
       <div
         className={`flex-shrink-0 overflow-hidden shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
         onMouseEnter={() => setIsFilterHovered(true)}
@@ -1047,10 +1047,10 @@ export default function Deals() {
         />
       </div>
 
-      
+
       <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl">
-          
+
           <div className="mb-8">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center">
@@ -1065,9 +1065,9 @@ export default function Deals() {
                 </h1>
               </div>
 
-              
+
               <div className="flex items-center gap-3">
-                
+
                 <div className="relative">
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
@@ -1084,7 +1084,7 @@ export default function Deals() {
                   />
                 </div>
 
-                
+
                 <div className="relative group">
                   <button
                     data-filter-toggle="true"
@@ -1119,11 +1119,11 @@ export default function Deals() {
                     'Track and manage your qualified deals'}
             </p>
           </div>
-          
+
         </div>
 
         <div className="mx-auto w-full max-w-7xl">
-          
+
           {viewType === 'all' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
               <StatCard
@@ -1180,7 +1180,7 @@ export default function Deals() {
             </div>
           )}
 
-          
+
           {viewType === 'all' && (
             <div className="mb-8">
               <DealSourceStats
@@ -1199,7 +1199,7 @@ export default function Deals() {
             </div>
           )}
 
-          
+
           {(searchTerm || stageFilter !== 'all' || dealSourceFilter !== 'all' || activeZohoFiltersCount > 0 || (Boolean(stageFilterValue) && viewType !== 'won' && viewType !== 'lost') || (filteredRows.length !== rows.length)) && (
             <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1218,7 +1218,7 @@ export default function Deals() {
                     </div>
                   </div>
 
-                  
+
                   {activeFilterDetails.length > 0 && (
                     <div className="ml-11 mt-2 space-y-2">
                       {activeFilterDetails.map((filter, index) => (
@@ -1626,14 +1626,14 @@ export default function Deals() {
                                 onClick={() => handleRowClick(row.id)}
                               >
                                 {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && isSelectionMode && (
-                                <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                                  <input
-                                    type="checkbox"
-                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
-                                    checked={selectedDeals.has(row.id)}
-                                    onChange={() => handleSelectDeal(row.id)}
-                                  />
-                                </td>
+                                  <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                    <input
+                                      type="checkbox"
+                                      className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
+                                      checked={selectedDeals.has(row.id)}
+                                      onChange={() => handleSelectDeal(row.id)}
+                                    />
+                                  </td>
                                 )}
                                 {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && !isSelectionMode && (
                                   <td className="px-3 py-4 whitespace-nowrap"></td>
@@ -1771,7 +1771,7 @@ export default function Deals() {
                     </table>
                   </div>
 
-                  
+
                   {totalItems > 0 && (
                     <div className="px-6 py-4 bg-white">
                       <div className="flex items-center justify-between">
@@ -1827,8 +1827,8 @@ export default function Deals() {
           </div>
         </div>
       </div>
-      
-      
+
+
       <FieldSelectionModal
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}

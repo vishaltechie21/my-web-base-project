@@ -8,7 +8,7 @@ import Loader from '../../../components/Loader'
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
 import { type CrmUserProfile } from '../../../types/user'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
-import StatCard from '../../../components/StatCard'
+import StatCard from '../../../components/StatCards'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()
@@ -398,7 +398,7 @@ export default function MyPerformance() {
           </div>
         ) : (
           <>
-            
+
             <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6 xl:grid-cols-4">
               <StatCard
                 title="Overall KPI Score"
@@ -435,7 +435,7 @@ export default function MyPerformance() {
               />
             </div>
 
-            
+
             <div className="bg-background-secondary mb-8 rounded-lg border p-4 shadow-lg sm:p-6">
               <h2 className="mb-4 flex items-center text-base font-semibold text-neutral-900 sm:text-lg">
                 <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600" />
@@ -511,7 +511,7 @@ export default function MyPerformance() {
               </div>
             </div>
 
-            
+
             <div className="mb-8">
               <h2 className="mb-4 flex items-center text-base font-semibold text-neutral-900 sm:mb-6 sm:text-lg">
                 <i className="fas fa-columns w-5 h-5 mr-2 text-neutral-600" />

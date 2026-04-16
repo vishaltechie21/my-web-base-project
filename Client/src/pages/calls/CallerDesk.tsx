@@ -8,7 +8,7 @@ import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
-import StatCard from '../../components/StatCard';
+import StatCard from '../../components/StatCards';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
 import { formatCallTime } from '../../utils/timeFormat';
@@ -386,18 +386,18 @@ export default function CallerDeskPage() {
             if (!organizationId) return;
 
             const fetchStats = async (status: string) => {
-              const response = await fetch(`${API_BASE_URL}/api/call-logs/stats?organizationId=${organizationId}&callingPlatform=callerdesk&callStatus=${status}`, {
-                headers: getAuthHeaders()
-              });
-              if (!response.ok) throw new Error(`Failed to fetch ${status} stats`);
-              const data = await response.json();
-              return data.count || 0;
+                const response = await fetch(`${API_BASE_URL}/api/call-logs/stats?organizationId=${organizationId}&callingPlatform=callerdesk&callStatus=${status}`, {
+                    headers: getAuthHeaders()
+                });
+                if (!response.ok) throw new Error(`Failed to fetch ${status} stats`);
+                const data = await response.json();
+                return data.count || 0;
             };
 
             const [allCount, completedCount, missedCount] = await Promise.all([
-              fetchStats('completed,answered,missed'),
-              fetchStats('completed,answered'),
-              fetchStats('missed')
+                fetchStats('completed,answered,missed'),
+                fetchStats('completed,answered'),
+                fetchStats('missed')
             ]);
 
             setStatusStats({
@@ -726,7 +726,7 @@ export default function CallerDeskPage() {
 
     return (
         <div className="flex w-full h-full min-h-0 overflow-hidden">
-            
+
             <div
                 className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
                 onMouseEnter={() => setIsFilterHovered(true)}
@@ -813,7 +813,7 @@ export default function CallerDeskPage() {
                         </div>
                     </div>
 
-                    
+
                     {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
                         <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -832,7 +832,7 @@ export default function CallerDeskPage() {
                                         </div>
                                     </div>
 
-                                    
+
                                     {activeFilterDetails.length > 0 && (
                                         <div className="ml-11 mt-2 space-y-2">
                                             {activeFilterDetails.map((filter, index) => (
@@ -912,7 +912,7 @@ export default function CallerDeskPage() {
                         </div>
                     )}
 
-                    
+
                     <div className="mb-4">
                         <div className="border-b border-neutral-200">
                             <nav className="-mb-px flex space-x-8" aria-label="Tabs">
@@ -959,7 +959,7 @@ export default function CallerDeskPage() {
                         </div>
                     </div>
 
-                    
+
                     <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
                         <StatCard
                             title={`${activeStatusTab === 'all' ? 'Total' : activeStatusTab === 'completed' ? 'Completed' : 'Missed'} Caller Desk Calls (All Time)`}
@@ -970,7 +970,7 @@ export default function CallerDeskPage() {
                     </div>
 
                     <div className="grid grid-cols-1 gap-8">
-                        
+
                         <div className="relative">
                             {tableLoading && (
                                 <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
@@ -1173,7 +1173,7 @@ export default function CallerDeskPage() {
                                     </div>
                                 )}
 
-                                
+
                                 {totalCallsCount > 0 && (
                                     <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
                                         <div className="flex items-center justify-between">

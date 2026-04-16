@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { CrmUserProfile } from '../../types/user';
 import type { Appraisal } from '../../types/hrms';
-import { StatCard } from '../../components/StatCard';
+import { StatCard } from '../../components/StatCards';
 
 export default function AppraisalDashboard() {
   const navigate = useNavigate();

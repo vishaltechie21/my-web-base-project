@@ -8,7 +8,7 @@ import { HrmsDashboardService } from '../../../services/hrmsDashboardService'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import Loader from '../../../components/Loader'
-import { StatCard } from '../../../components/StatCard'
+import { StatCard } from '../../../components/StatCards'
 interface OtherDashboardProps {
   profile: CrmUserProfile
 }
@@ -241,7 +241,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6 space-y-8 animate-fade-in-up">
-      
+
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-col">
           <div className="flex items-center mb-2">
@@ -262,7 +262,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         </div>
       </div>
 
-      
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         {/* Work Hours Card */}
         <StatCard
@@ -284,7 +284,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           color="success"
         />
 
-        
+
         {isManager && managerStats ? (
           <StatCard
             title="Team Presence"
@@ -316,12 +316,12 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         />
       </div>
 
-      
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        
+
         <div className="md:col-span-2 space-y-8">
 
-          
+
           {isManager && managerStats && (
             <div className="grid grid-cols-2 gap-6">
               <StatCard
@@ -343,7 +343,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           )}
 
-          
+
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 flex items-center text-lg">
@@ -356,7 +356,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           </div>
 
-          
+
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 flex items-center text-lg">
@@ -402,9 +402,9 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           </div>
         </div>
 
-        
+
         <div className="space-y-8">
-          
+
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 text-lg">Quick Actions</h3>
@@ -426,7 +426,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           </div>
 
-          
+
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 text-lg">Upcoming Birthdays</h3>
@@ -439,7 +439,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             </div>
           </div>
 
-          
+
           <div className="bg-gradient-to-br from-neutral-800 to-neutral-900 rounded-lg shadow-lg p-8 text-white text-center relative overflow-hidden group">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -mr-10 -mt-10 blur-2xl group-hover:bg-white/10 transition-colors duration-500"></div>
 

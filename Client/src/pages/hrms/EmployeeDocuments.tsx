@@ -7,7 +7,7 @@ import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndica
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/StatCards'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
 
@@ -197,10 +197,10 @@ export default function EmployeeDocuments() {
     try {
       const documentService = new DocumentService(profile)
       const blob = await documentService.downloadDocument(documentId)
-      
+
       const docData = filteredDocuments.find(d => d.id === documentId)
       let fileName = docData?.title || docData?.file_name || 'document'
-      
+
       // Ensure file has correct extension
       if (docData?.file_name || docData?.file_path) {
         const sourceName = docData.file_path || docData.file_name || ''
@@ -361,7 +361,7 @@ export default function EmployeeDocuments() {
       {/* Main Content */}
       <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
-          
+
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
@@ -374,7 +374,7 @@ export default function EmployeeDocuments() {
                 </div>
               </div>
 
-              
+
               <div className="flex items-center gap-3">
                 {/* Search Bar */}
                 <div className="relative">
@@ -435,7 +435,7 @@ export default function EmployeeDocuments() {
             </div>
           </div>
 
-          
+
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -445,7 +445,7 @@ export default function EmployeeDocuments() {
             />
           )}
 
-          
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
             <StatCard
               title="Total Documents"
@@ -610,7 +610,7 @@ export default function EmployeeDocuments() {
         </div>
       </div>
 
-      
+
       {showUploadForm && (
         <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"

@@ -7,7 +7,7 @@ import { inventoryDashboardService, type InventoryDashboardData } from '../../se
 import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
 import { formatDate } from '../../utils/dateFormat'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/StatCards'
 
 interface ProjectAgent {
   id: string
@@ -188,7 +188,7 @@ export default function Projects() {
     return (
       <div className="mx-auto w-full max-w-7xl">
         <div className="animate-pulse">
-          
+
           <div className="mb-10">
             <div className="flex items-center mb-4">
               <div className="w-12 h-12 bg-neutral-200 rounded-xl mr-5"></div>
@@ -199,7 +199,7 @@ export default function Projects() {
             </div>
           </div>
 
-          
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-12">
             {[...Array(6)].map((_, i) => (
               <div key={i} className="bg-white p-6 rounded-2xl border border-neutral-100 h-44 flex flex-col justify-between">
@@ -212,15 +212,15 @@ export default function Projects() {
             ))}
           </div>
 
-          
+
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 xl:grid-cols-2">
             {[...Array(2)].map((_, i) => (
               <div key={i} className="bg-white rounded-2xl border border-neutral-100 flex flex-col md:flex-row overflow-hidden shadow-sm h-72 md:h-64">
-                
+
                 <div className="w-full md:w-56 bg-neutral-50 flex items-center justify-center border-b md:border-b-0 md:border-r border-neutral-100 shrink-0">
                   <div className="w-32 h-32 bg-white rounded-2xl shadow-inner"></div>
                 </div>
-                
+
                 <div className="flex-1 p-8 flex flex-col justify-between">
                   <div>
                     <div className="flex justify-between items-start mb-4">
@@ -259,7 +259,7 @@ export default function Projects() {
   if (error && projects.length === 0) {
     return (
       <div className="mx-auto w-full max-w-7xl">
-        
+
         <div className="mb-8">
           <div className="flex items-center mb-2">
             <button
@@ -282,7 +282,7 @@ export default function Projects() {
           </div>
         </div>
 
-        
+
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <div className="flex items-center">
             <div className="flex-shrink-0">
@@ -300,7 +300,7 @@ export default function Projects() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      
+
       <div className="mb-8">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center">
@@ -334,7 +334,7 @@ export default function Projects() {
         </div>
       </div>
 
-      
+
       {metrics && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-10">
           {Object.entries(metrics).map(([key, metric]) => {
@@ -376,7 +376,7 @@ export default function Projects() {
         </div>
       )}
 
-      
+
       {error && (
         <div className="mb-6 bg-error-light border border-error-light rounded-lg p-4">
           <div className="flex items-center">
@@ -389,7 +389,7 @@ export default function Projects() {
         </div>
       )}
 
-      
+
       {!loading && projects.length === 0 && (
         <div className="bg-background-secondary p-12 rounded-lg shadow-lg border text-center">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-neutral-100 rounded-full mb-6">
@@ -411,7 +411,7 @@ export default function Projects() {
         </div>
       )}
 
-      
+
       {!loading && projects.length > 0 && (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 xl:grid-cols-2">
           {projects.map((project) => (
@@ -420,7 +420,7 @@ export default function Projects() {
               onClick={() => handleProjectClick(project.id)}
               className="bg-white rounded-2xl shadow-xl border border-neutral-100 cursor-pointer hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 overflow-hidden flex flex-col md:flex-row group"
             >
-              
+
               <div className="w-full md:w-56 bg-white flex items-center justify-center border-b md:border-b-0 md:border-r border-neutral-100 shrink-0 overflow-hidden relative group">
                 {project.logo_url ? (
                   <img src={project.logo_url} alt={project.name} className="w-full h-full object-contain p-4 group-hover:scale-110 transition-transform duration-500" />
@@ -429,11 +429,11 @@ export default function Projects() {
                     <i className="fas fa-warehouse text-primary text-5xl opacity-40 group-hover:scale-110 transition-transform duration-500"></i>
                   </div>
                 )}
-                
+
                 <div className="absolute top-0 left-0 w-1.5 h-full bg-primary opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
               </div>
 
-              
+
               <div className="flex-1 p-6 flex flex-col justify-between">
                 <div>
                   <div className="flex justify-between items-start mb-2">
@@ -447,7 +447,7 @@ export default function Projects() {
                       "{project.description}"
                     </p>
                   )}
-                  
+
                   <div className="space-y-3">
                     <div className="flex items-center text-sm text-neutral-500">
                       <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center mr-3">
@@ -467,15 +467,15 @@ export default function Projects() {
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center justify-between">
-                  
-                  <div 
+
+                  <div
                     className="flex -space-x-2 cursor-pointer hover:scale-105 transition-transform duration-200"
                     onClick={(e) => handleShowAgents(project, e)}
                     title="Click to view all agents"
                   >
                     {project.agents?.slice(0, 3).map((agent, i) => (
-                      <div 
-                        key={i} 
+                      <div
+                        key={i}
                         className="w-8 h-8 rounded-full bg-white border-2 border-white shadow-sm flex items-center justify-center overflow-hidden"
                       >
                         <div className="bg-primary/20 w-full h-full flex items-center justify-center text-[10px] font-bold text-primary">
@@ -489,8 +489,8 @@ export default function Projects() {
                       </div>
                     )}
                   </div>
-                  
-                  <button 
+
+                  <button
                     className="flex items-center gap-2 text-primary font-bold text-sm hover:underline"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -504,7 +504,7 @@ export default function Projects() {
                 <div className="mt-4 pt-4 border-t border-neutral-200">
                   <div className="flex items-center justify-between text-xs text-neutral-500">
                     <span>Created {formatDate(project.created_at)}</span>
-                    
+
                   </div>
                 </div>
               </div>

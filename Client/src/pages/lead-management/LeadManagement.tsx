@@ -6,7 +6,7 @@ import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '../../types/assignment';
 import Swal from 'sweetalert2';
-import { StatCard } from '../../components/StatCard';
+import { StatCard } from '../../components/StatCards';
 
 const ASSIGNMENT_METHOD_META: Record<
   AssignmentMethod | 'performance_based' | 'custom',
@@ -192,7 +192,7 @@ export default function LeadManagement() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      
+
       <div className="mb-6 sm:mb-8">
         <div className="flex flex-col space-y-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between space-y-4 sm:space-y-0">
@@ -229,7 +229,7 @@ export default function LeadManagement() {
         </div>
       </div>
 
-      
+
       <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Active Rules"
@@ -272,7 +272,7 @@ export default function LeadManagement() {
         />
       </div>
 
-      
+
       {filteredRules.length === 0 ? (
         <div className="rounded-2xl bg-white p-12 text-center shadow-lg ring-1 ring-neutral-200">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-neutral-100 rounded-full mb-6">
@@ -339,7 +339,7 @@ function RuleCard({
 
   return (
     <div className="bg-white rounded-lg border border-neutral-200 hover:shadow-lg transition-shadow duration-200">
-      
+
       <div className="p-6 border-b border-neutral-100">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
@@ -353,17 +353,17 @@ function RuleCard({
             </div>
           </div>
           <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide shadow-sm border ${rule.is_default
-              ? 'bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 border-amber-200'
-              : 'bg-gradient-primary text-white border-blue-600 shadow-lg'
+            ? 'bg-gradient-to-r from-amber-100 to-orange-100 text-amber-800 border-amber-200'
+            : 'bg-gradient-primary text-white border-blue-600 shadow-lg'
             }`}>
             {rule.is_default ? 'Default' : 'Custom'}
           </span>
         </div>
       </div>
 
-      
+
       <div className="p-6">
-        
+
         <div className="mb-6">
           <h4 className="text-sm font-medium text-neutral-700 mb-3">
             Agents ({(() => {
@@ -425,7 +425,7 @@ function RuleCard({
                         </span>
                       </div>
                     </div>
-                    
+
                     <div className="grid grid-cols-5 gap-2">
                       {visibleAgents.map((agent) => (
                         <div
@@ -437,7 +437,7 @@ function RuleCard({
                         </div>
                       ))}
                     </div>
-                    
+
                     {group.agents.length > 5 && (
                       <div className="mt-3 flex justify-start">
                         <button
@@ -455,7 +455,7 @@ function RuleCard({
           </div>
         </div>
 
-        
+
         <div className="mb-6">
           <h4 className="text-sm font-medium text-neutral-700 mb-2">Assignment Algorithm</h4>
           <div className="flex items-center space-x-2">
@@ -479,7 +479,7 @@ function RuleCard({
           </div>
         </div>
 
-        
+
         <div className="flex space-x-2">
           {UI_TERMINOLOGY.SHOW_EDIT_BUTTON && (
             <button

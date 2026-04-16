@@ -10,7 +10,7 @@ import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/StatCards'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '../../utils/inputSanitizers'
 
 // Import useDebounce hook
@@ -483,7 +483,7 @@ export default function ManageDocuments() {
             {/* Main Content */}
             <div className="flex-1">
                 <div className="mx-auto w-full max-w-7xl p-6">
-                    
+
                     <div className="mb-8">
                         <div className="flex items-center justify-between mb-4">
                             <div>
@@ -496,9 +496,9 @@ export default function ManageDocuments() {
                                 <p className="text-neutral-600 text-lg">Manage and organize employee documents</p>
                             </div>
 
-                            
+
                             <div className="flex items-center gap-3">
-                                
+
                                 <div className="relative">
                                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                                     <input
@@ -540,7 +540,7 @@ export default function ManageDocuments() {
                                     </button>
                                 </div>
 
-                                
+
                                 <button
                                     onClick={() => setShowUploadForm(true)}
                                     className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
@@ -552,7 +552,7 @@ export default function ManageDocuments() {
                         </div>
                     </div>
 
-                    
+
                     {activeFilterCount > 0 && (
                         <ActiveFiltersIndicator
                             filterCount={activeFilterCount}
@@ -562,7 +562,7 @@ export default function ManageDocuments() {
                         />
                     )}
 
-                    
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
                         <StatCard
                             title="Total Documents"
@@ -606,7 +606,7 @@ export default function ManageDocuments() {
                         />
                     </div>
 
-                    
+
                     {employees.length > 0 && (
                         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
                             <label className="block text-sm font-medium text-neutral-700 mb-2">Employee</label>
@@ -626,7 +626,7 @@ export default function ManageDocuments() {
                         </div>
                     )}
 
-                    
+
                     <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
@@ -727,13 +727,13 @@ export default function ManageDocuments() {
                 </div>
             </div>
 
-            
+
             {showUploadForm && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
                         <h2 className="text-2xl font-bold text-neutral-900 mb-4">Upload Document</h2>
                         <div className="space-y-4">
-                            
+
                             {employees.length > 0 && (
                                 <div>
                                     <label className="block text-sm font-medium text-neutral-700 mb-2">Employee</label>

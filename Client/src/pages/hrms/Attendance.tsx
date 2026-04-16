@@ -14,7 +14,7 @@ import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/StatCards'
 import type { Database } from '../../../supabase/types/database.types'
 import { supabase } from '../../lib/supabase'
 
@@ -1131,11 +1131,10 @@ export default function Attendance() {
                     <div className="relative" ref={shiftDropdownRef}>
                       <button
                         onClick={() => setShowShiftDropdown(prev => !prev)}
-                        className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 border-2 ${
-                          selectedShiftIds.length > 0
+                        className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 border-2 ${selectedShiftIds.length > 0
                             ? 'bg-primary/10 text-primary border-primary'
                             : 'bg-white text-primary border-primary hover:border-primary hover:text-primary'
-                        }`}
+                          }`}
                       >
                         <i className="fas fa-business-time mr-2"></i>
                         Shifts

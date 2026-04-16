@@ -7,7 +7,7 @@ import {
     PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/StatCards'
 
 // COLORS is used dynamically in statusDistribution cell colors from service
 
@@ -71,7 +71,7 @@ export default function InventoryDashboard() {
 
     return (
         <div className="mx-auto w-full max-w-7xl pb-12">
-            
+
             <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                     <h1 className="text-3xl font-bold text-neutral-800">Inventory Dashboard</h1>
@@ -94,7 +94,7 @@ export default function InventoryDashboard() {
                 </div>
             </div>
 
-            
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
                 {Object.entries(metrics)
                     .filter(([key]) => key !== 'totalUnits')
@@ -130,7 +130,7 @@ export default function InventoryDashboard() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                
+
                 <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-neutral-100">
                     <div className="flex items-center justify-between mb-6">
                         <h2 className="text-lg font-bold text-neutral-800">Inventory Action Trends</h2>
@@ -191,7 +191,7 @@ export default function InventoryDashboard() {
                     </div>
                 </div>
 
-                
+
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 flex flex-col">
                     <h2 className="text-lg font-bold text-neutral-800 mb-6">Status Distribution</h2>
                     <div className="flex-1 flex items-center justify-center min-h-[220px]">
@@ -229,7 +229,7 @@ export default function InventoryDashboard() {
                     </div>
                 </div>
 
-                
+
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 flex flex-col h-[400px]">
                     <h2 className="text-lg font-bold text-neutral-800 mb-6 shrink-0">Recent Actions</h2>
                     <div className="flex-1 min-h-0 overflow-y-auto pr-1">
