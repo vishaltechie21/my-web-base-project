@@ -78,7 +78,7 @@ export default function MyOrganization() {
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
   const [selectedAgentsForReassign, setSelectedAgentsForReassign] = useState<string[]>([])
   const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
-  const [totalLeads, setTotalLeads] = useState<number>(0)
+
 
   const [selectedAgentForTransfer, setSelectedAgentForTransfer] = useState<CrmUserProfile | null>(null)
   const [showViewDetailsModal, setShowViewDetailsModal] = useState(false)
@@ -236,14 +236,7 @@ export default function MyOrganization() {
         setAllOrganizationAgents([])
       }
 
-      // Fetch total leads for this organization
-      const { count: leadCount, error: leadError } = await supabase
-        .from('leads')
-        .select('*', { count: 'exact', head: true })
-        .eq('organization_id', profile.id)
-
-      if (leadError) throw leadError
-      setTotalLeads(leadCount || 0)
+     
 
     } catch (err) {
       console.error('Error fetching organization details:', err)
@@ -1419,7 +1412,7 @@ export default function MyOrganization() {
     )
   }
 
-  const totalAgents = allOrganizationAgents.length
+  const totalAgents: number = allOrganizationAgents.length
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">

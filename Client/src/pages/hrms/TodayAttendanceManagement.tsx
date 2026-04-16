@@ -10,7 +10,7 @@ import { PayrollService } from '../../services/payrollService'
 import { generatePayslipPDF } from '../../utils/payslipGenerator'
 import type { CrmUserProfile } from '../../types/user'
 import type { EmployeeSalaryStructure } from '../../types/hrms'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../lib/supabase'
 
 interface TaskStats {
   total: number
