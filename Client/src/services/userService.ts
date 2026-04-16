@@ -199,5 +199,28 @@ export class UserService {
       throw error;
     }
   }
+
+  /**
+   * List all users for current organization scope
+   */
+  static async listUsers(): Promise<Array<{ id: string; name: string; email: string; organization_id: string }>> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to list users: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error listing users:', error);
+      throw error;
+    }
+  }
 }
 

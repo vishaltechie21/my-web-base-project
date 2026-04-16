@@ -12,6 +12,7 @@ router.get('/', ProjectsController.getLeadsProjects);
 router.get('/overdue-units', ProjectsController.getOverdueUnits);
 router.get('/inventory-dashboard', ProjectsController.getInventoryDashboardData);
 router.get('/status-units', ProjectsController.getStatusUnits);
+router.get('/next-grid-position', ProjectsController.findNextAvailableGridPosition);
 router.get('/:id/quotation-hold-map', ProjectsController.getQuotationHoldMap);
 router.get('/:id', ProjectsController.getProject);
 

@@ -1,0 +1,32 @@
+import { Response } from 'express';
+import { CustomRequest } from '../middleware/auth.js';
+import { TimelineReadService } from '../services/timelineReadService.js';
+
+export class TimelineReadController {
+  /**
+   * Get all timeline events for a lead
+   */
+  static async getLeadTimelineEvents(req: CustomRequest, res: Response) {
+    try {
+      const { leadId } = req.params;
+      const { userId, userRole, organizationId } = req;
+
+      if (!leadId) {
+        return res.status(400).json({ success: false, error: 'leadId is required' });
+      }
+
+      const events = await TimelineReadService.getLeadTimelineEvents(
+        leadId,
+        userId || '',
+        userRole || '',
+        organizationId || null
+      );
+
+      return res.status(200).json({ success: true, data: events });
+    } catch (error: unknown) {
+      console.error('Error in getLeadTimelineEvents controller:', error);
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(400).json({ success: false, error: message });
+    }
+  }
+}

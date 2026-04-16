@@ -131,7 +131,20 @@ export class UnitReleaseRequestController {
         return res.status(400).json({ success: false, error: 'Cancellation reason is required' })
       }
 
-      const result = await UnitReleaseRequestService.cancelPendingRequestsForLead(leadId, reason, cancelledBy)
+      const profile = {
+        id: req.userId || '',
+        name: (req as any).user?.name || '',
+        role: req.userRole || '',
+        organizationId: req.organizationId || undefined
+      }
+
+      const result = await UnitReleaseRequestService.cancelPendingRequestsForLead(
+        leadId, 
+        reason, 
+        cancelledBy, 
+        profile.name, 
+        profile.role
+      )
       return res.status(200).json({ success: true, data: result })
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error'
@@ -161,6 +174,7 @@ export class UnitReleaseRequestController {
       const result = await UnitReleaseRequestService.decideReleaseRequest(
         requestId,
         action,
+        profile,
         decisionNotes,
         targetLeadId
       )

@@ -499,6 +499,31 @@ export class ProjectService {
   }
 
   /**
+   * Find next available grid position for a plot in a project/block
+   */
+  static async findNextAvailableGridPosition(projectId: string, blockId?: string): Promise<{ row: number; col: number }> {
+    try {
+      const url = new URL(`${API_BASE_URL}/api/projects/next-grid-position`)
+      url.searchParams.append('projectId', projectId)
+      if (blockId) url.searchParams.append('blockId', blockId)
+
+      const response = await fetch(url.toString(), {
+        headers: this.getHeaders()
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to find next grid position')
+      }
+
+      return await response.json()
+    } catch (error) {
+      console.error('Error in findNextAvailableGridPosition:', error)
+      throw error
+    }
+  }
+
+  /**
    * Calculations & Terminology
    */
   static cleanupExpiredHolds(_plots: PlotHoldCleanupInput[]): PromiseLike<void>[] {
