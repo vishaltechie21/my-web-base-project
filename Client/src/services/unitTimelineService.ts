@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { API_BASE_URL, getAuthHeaders } from '../api';
 import type { Database, Json } from '../../supabase/types/database.types';
 
 export type UnitTimelineEvent = Database['public']['Tables']['unit_timeline_events']['Row'];
@@ -45,37 +45,26 @@ export interface CreateUnitTimelineEventData {
 }
 
 class UnitTimelineService {
+  private getHeaders() {
+    return getAuthHeaders();
+  }
+
   /**
    * Get all timeline events for a unit with creator information
    */
   async getUnitTimelineEvents(plotId: string): Promise<UnitTimelineEventWithCreator[]> {
     try {
-      // Get timeline events with creator information
-      const { data: events, error: eventsError } = await supabase
-        .from('unit_timeline_events')
-        .select(`
-          *,
-          creator:users!unit_timeline_events_created_by_fkey (
-            id,
-            name,
-            email
-          )
-        `)
-        .eq('plot_id', plotId)
-        .order('event_date', { ascending: false });
+      const response = await fetch(`${API_BASE_URL}/api/unit-timeline?plotId=${plotId}`, {
+        headers: this.getHeaders()
+      });
 
-      if (eventsError) {
-        throw new Error(`Failed to fetch unit timeline events: ${eventsError.message}`);
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to fetch unit timeline events');
       }
 
-      if (!events || events.length === 0) {
-        return [];
-      }
-
-      return events.map((event: UnitTimelineEventWithCreator) => ({
-        ...event,
-        creator: event.creator || null
-      }));
+      const result = await response.json();
+      return result.data || [];
     } catch (error) {
       console.error('Error fetching unit timeline events:', error);
       throw error;
@@ -87,79 +76,22 @@ class UnitTimelineService {
    */
   async createUnitTimelineEvent(eventData: CreateUnitTimelineEventData): Promise<string> {
     try {
-      // Get current user from localStorage session
-      const savedSession = localStorage.getItem('user_session');
-      if (!savedSession) {
-        throw new Error('User not authenticated');
+      const response = await fetch(`${API_BASE_URL}/api/unit-timeline`, {
+        method: 'POST',
+        headers: {
+          ...this.getHeaders(),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(eventData)
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to create unit timeline event');
       }
 
-      let userId: string | null = null;
-      try {
-        const parsed = JSON.parse(savedSession);
-        userId = parsed.user_id;
-      } catch (e) {
-        console.error('Error parsing session:', e);
-        throw new Error('Invalid session');
-      }
-
-      if (!userId) {
-        throw new Error('User ID not found in session');
-      }
-
-      // Get plot's project to find organization_id
-      const { data: plotData, error: plotError } = await supabase
-        .from('plots')
-        .select(`
-          project_id,
-          projects!inner (
-            organization_id
-          )
-        `)
-        .eq('id', eventData.plot_id)
-        .single();
-
-      if (plotError || !plotData) {
-        throw new Error('Plot not found');
-      }
-
-      // Handle projects relation - it might be an array or single object
-      const projects = plotData.projects as { organization_id: string } | { organization_id: string }[] | null;
-      const organizationId = Array.isArray(projects)
-        ? projects[0]?.organization_id
-        : projects?.organization_id;
-
-      if (!organizationId) {
-        throw new Error('Unable to determine organization for timeline event');
-      }
-
-      // Create the timeline event
-      const timelineEventData: UnitTimelineEventInsert = {
-        plot_id: eventData.plot_id,
-        event_type: eventData.event_type,
-        event_subtype: eventData.event_subtype || null,
-        title: eventData.title,
-        description: eventData.description || null,
-        metadata: (eventData.metadata || {}) as Json,
-        outcome: eventData.outcome || null,
-        priority: eventData.priority || 'normal',
-        is_private: eventData.is_private || false,
-        duration: eventData.duration || null,
-        event_date: eventData.event_date || new Date().toISOString(),
-        created_by: userId,
-        organization_id: organizationId
-      };
-
-      const { data, error } = await supabase
-        .from('unit_timeline_events')
-        .insert(timelineEventData)
-        .select('id')
-        .single();
-
-      if (error) {
-        throw new Error(`Failed to create unit timeline event: ${error.message}`);
-      }
-
-      return data.id;
+      const result = await response.json();
+      return result.id;
     } catch (error) {
       console.error('Error creating unit timeline event:', error);
       throw error;
@@ -171,16 +103,18 @@ class UnitTimelineService {
    */
   async updateUnitTimelineEvent(eventId: string, updates: Partial<UnitTimelineEvent>): Promise<void> {
     try {
-      const { error } = await supabase
-        .from('unit_timeline_events')
-        .update({
-          ...updates,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', eventId);
+      const response = await fetch(`${API_BASE_URL}/api/unit-timeline/${eventId}`, {
+        method: 'PATCH',
+        headers: {
+          ...this.getHeaders(),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(updates)
+      });
 
-      if (error) {
-        throw new Error(`Failed to update unit timeline event: ${error.message}`);
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to update unit timeline event');
       }
     } catch (error) {
       console.error('Error updating unit timeline event:', error);
@@ -193,13 +127,14 @@ class UnitTimelineService {
    */
   async deleteUnitTimelineEvent(eventId: string): Promise<void> {
     try {
-      const { error } = await supabase
-        .from('unit_timeline_events')
-        .delete()
-        .eq('id', eventId);
+      const response = await fetch(`${API_BASE_URL}/api/unit-timeline/${eventId}`, {
+        method: 'DELETE',
+        headers: this.getHeaders()
+      });
 
-      if (error) {
-        throw new Error(`Failed to delete unit timeline event: ${error.message}`);
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to delete unit timeline event');
       }
     } catch (error) {
       console.error('Error deleting unit timeline event:', error);
@@ -209,5 +144,3 @@ class UnitTimelineService {
 }
 
 export const unitTimelineService = new UnitTimelineService();
-
-

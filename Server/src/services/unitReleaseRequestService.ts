@@ -2,6 +2,8 @@ import { supabase } from '../config/database.js'
 import type { Database } from '../../supabase/types/database.types'
 import { ProjectsService } from './projectsService.js'
 import { CrmQuotationService } from './crmQuotationService.js'
+import { TimelineWriteService } from './timelineWriteService.js'
+import { UnitTimelineService } from './unitTimelineService.js'
 
 type UnitReleaseRequestRow = Database['public']['Tables']['unit_release_requests']['Row']
 
@@ -199,10 +201,15 @@ export class UnitReleaseRequestService {
       throw new Error(error?.message ?? 'Failed to create release request')
     }
 
-    return this.mapRequest(
+    const request = this.mapRequest(
       data as UnitReleaseRequestRow,
       data as Partial<UnitReleaseRequestWithRelations>
     )
+
+    // Log creation event on server
+    await UnitReleaseRequestService.logRequestCreationEvent(request, input.requestedBy, 'agent') // Assume agent if not specified, but role will be checked in logging
+
+    return request
   }
 
   static async getRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
@@ -359,35 +366,92 @@ export class UnitReleaseRequestService {
   static async cancelPendingRequestsForLead(
     leadId: string,
     reason: string,
-    cancelledBy: string
+    cancelledById: string,
+    userName: string,
+    userRole: string
   ): Promise<UnitReleaseRequestWithRelations[]> {
-    // Cancel all pending requests for this lead
+    // 1. Fetch pending requests first to know which units to release
+    const pendingRequests = await this.getPendingRequestsByLead(leadId)
+    if (pendingRequests.length === 0) return []
+
     const now = new Date().toISOString()
 
-    const { data, error} = await supabase
+    // 2. Cancel the requests
+    const { error: cancelError } = await supabase
       .from('unit_release_requests')
       .update({
         status: 'cancelled',
-        decided_by: cancelledBy,
+        decided_by: cancelledById,
         decided_at: now,
         decision_notes: reason,
         updated_at: now
       })
       .eq('lead_id', leadId)
       .eq('status', 'requested')
-      .select('id')
 
-    if (error) {
+    if (cancelError) {
       throw new Error('Failed to cancel pending release requests')
     }
 
-     return (data ?? []).map(request =>
-      this.mapRequest(
-        request as UnitReleaseRequestRow,
-        request as Partial<UnitReleaseRequestWithRelations>
-      )
-    )
+    // 3. Release units and log events for each request
+    for (const request of pendingRequests) {
+      const unitName = request.plot?.plot_number ?? request.plot_id
+      const unitData = await this.getUnitWithProjectInfo(request.plot_id)
+      
+      // Release unit on server (handles lead stage reversion etc)
+      try {
+        await this.releaseUnitForLeadOnServer(request.plot_id, leadId, { 
+          id: cancelledById, 
+          role: userRole,
+          name: userName 
+        })
+      } catch (releaseError) {
+        console.error(`Error releasing unit ${request.plot_id} during cancellation:`, releaseError)
+      }
+
+      const projectInfo = unitData.project_name ? ` (${unitData.project_name})` : ''
+
+      // Lead timeline event
+      await TimelineWriteService.createEvent({
+        lead_id: leadId,
+        event_type: 'status_change',
+        event_subtype: 'status_updated',
+        title: 'Unit Release Request Cancelled',
+        description: `Unit release request for ${unitName}${projectInfo} was cancelled because the deal was closed. The unit has been released and is now available. Reason: ${reason}`,
+        metadata: {
+          unit_release_request_id: request.id,
+          plot_id: request.plot_id,
+          plot_number: unitName,
+          project_id: unitData.project_id,
+          project_name: unitData.project_name,
+          status: 'cancelled',
+          cancelled_by: userName,
+          cancellation_reason: reason,
+          unit_released: true
+        }
+      }, cancelledById, userRole)
+
+      // Unit timeline event
+      await UnitTimelineService.createUnitTimelineEvent({
+        plot_id: request.plot_id,
+        event_type: 'release_rejected', // Closest match
+        title: 'Release Request Cancelled',
+        description: `Release request was cancelled because the deal was closed. The unit has been released and is now available. Reason: ${reason}`,
+        metadata: {
+          unit_release_request_id: request.id,
+          lead_id: leadId,
+          cancelled_by: userName,
+          cancellation_reason: reason,
+          project_id: unitData.project_id,
+          project_name: unitData.project_name,
+          unit_released: true
+        }
+      }, cancelledById, userRole, request.organization_id)
+    }
+
+    return pendingRequests
   }
+
 
   static parseReleaseReason(reasonString: string) {
     const extensionRegex = /^\[EXTENSION\|Date:(.*?)\|Amount:(.*?)\]\s*(.*)$/
@@ -483,10 +547,15 @@ export class UnitReleaseRequestService {
       }
     }
 
-    return this.mapRequest(
+    const finalRequest = this.mapRequest(
       updatedRequest as UnitReleaseRequestRow,
       updatedRequest as Partial<UnitReleaseRequestWithRelations>
     )
+
+    // Log decision event on server
+    await this.logDecisionEvent(finalRequest, action, profile.id, profile.name, profile.role)
+
+    return finalRequest
   }
 
   /**
@@ -604,6 +673,118 @@ export class UnitReleaseRequestService {
     }
   }
 
-  
+  static async logRequestCreationEvent(request: UnitReleaseRequestWithRelations, userId: string, userRole: string) {
+    const leadName = request.lead?.full_name ?? request.lead_id
+    const unitName = request.plot?.plot_number ?? request.plot_id
+    const requestedBy = request.requested_by_user?.name ?? 'Agent'
 
+    // Fetch project information for the unit
+    const unitData = await this.getUnitWithProjectInfo(request.plot_id)
+    const projectInfo = unitData.project_name ? ` (${unitData.project_name})` : ''
+
+    await TimelineWriteService.createEvent({
+      lead_id: request.lead_id,
+      event_type: 'status_change',
+      event_subtype: 'status_updated',
+      title: 'Unit Release Requested',
+      description: `${requestedBy} requested to release unit ${unitName}${projectInfo}.`,
+      metadata: {
+        unit_release_request_id: request.id,
+        plot_id: request.plot_id,
+        plot_number: unitName,
+        project_id: unitData.project_id,
+        project_name: unitData.project_name,
+        status: request.status,
+        reason: request.reason,
+        new_lead_id: request.new_lead_id
+      }
+    }, userId, userRole, request.organization_id)
+
+    await UnitTimelineService.createUnitTimelineEvent({
+      plot_id: request.plot_id,
+      event_type: 'release_requested',
+      title: 'Release Requested',
+      description: `${requestedBy} requested to release the unit for lead ${leadName}.`,
+      metadata: {
+        unit_release_request_id: request.id,
+        lead_id: request.lead_id,
+        lead_name: leadName,
+        project_id: unitData.project_id,
+        project_name: unitData.project_name,
+        reason: request.reason,
+        new_lead_id: request.new_lead_id
+      }
+    }, userId, userRole, request.organization_id)
+  }
+
+  static async logDecisionEvent(
+    request: UnitReleaseRequestWithRelations,
+    action: 'approve' | 'reject',
+    userId: string,
+    userName: string,
+    userRole: string
+  ) {
+    const unitName = request.plot?.plot_number ?? request.plot_id
+    const leadName = request.lead?.full_name ?? request.lead_id
+
+    // Fetch project information for the unit
+    const unitData = await this.getUnitWithProjectInfo(request.plot_id)
+    const projectInfo = unitData.project_name ? ` (${unitData.project_name})` : ''
+    const parsedReason = this.parseReleaseReason(request.reason)
+    const isExtension = parsedReason.type === 'extension'
+
+    const decisionTitle =
+      action === 'approve'
+        ? (isExtension ? 'Unit Extension Approved' : 'Unit Release Approved')
+        : (isExtension ? 'Unit Extension Rejected' : 'Unit Release Rejected')
+
+    const decisionDescription =
+      action === 'approve'
+        ? (isExtension
+          ? `${userName} approved extending hold for unit ${unitName}${projectInfo} till ${parsedReason.date}.`
+          : `${userName} released unit ${unitName}${projectInfo}.`)
+        : (isExtension
+          ? `${userName} rejected the extension request for unit ${unitName}${projectInfo}. The unit has been released.`
+          : `${userName} rejected the release request for unit ${unitName}${projectInfo}.`)
+
+    await TimelineWriteService.createEvent({
+      lead_id: request.lead_id,
+      event_type: 'status_change',
+      event_subtype: 'status_updated',
+      title: decisionTitle,
+      description: decisionDescription,
+      metadata: {
+        unit_release_request_id: request.id,
+        plot_id: request.plot_id,
+        plot_number: unitName,
+        project_id: unitData.project_id,
+        project_name: unitData.project_name,
+        status: request.status,
+        decision_notes: request.decision_notes,
+        decided_by: userName
+      }
+    }, userId, userRole, request.organization_id)
+
+    await UnitTimelineService.createUnitTimelineEvent({
+      plot_id: request.plot_id,
+      event_type: action === 'approve'
+        ? (isExtension ? 'hold_extended' : 'release_approved')
+        : (isExtension ? 'extension_rejected' : 'release_rejected'),
+      title: decisionTitle,
+      description: action === 'approve'
+        ? `${userName} approved the ${isExtension ? 'extension' : 'release'} request for lead ${leadName}.`
+        : (isExtension
+          ? `${userName} rejected the extension request for lead ${leadName}. The unit has been released.`
+          : `${userName} rejected the release request for lead ${leadName}.`),
+      metadata: {
+        unit_release_request_id: request.id,
+        lead_id: request.lead_id,
+        lead_name: leadName,
+        project_id: unitData.project_id,
+        project_name: unitData.project_name,
+        decision_notes: request.decision_notes,
+        decided_by: userName
+      }
+    }, userId, userRole, request.organization_id)
+  }
 }

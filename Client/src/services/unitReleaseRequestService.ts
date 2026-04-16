@@ -1,119 +1,31 @@
-import { supabase } from '../lib/supabase'
 import { API_BASE_URL, getAuthHeaders } from '../api'
-import type { Database } from '../../supabase/types/database.types'
 import type { CrmUserProfile } from '../types/user'
 import type {
   CreateUnitReleaseRequestPayload,
   DecideUnitReleaseRequestPayload,
-  UnitReleaseRequestRow,
   UnitReleaseRequestWithRelations
 } from '../types/unitRelease'
-import { timelineService } from './timelineService'
-import { unitTimelineService } from './unitTimelineService'
-import { QuotationService } from './quotationService'
-import { ProjectService } from './projectService'
-
-async function readError(res: Response, body: { error?: string }): Promise<string> {
-  return body.error || res.statusText || 'Request failed'
-}
-
-type LeadRecord = Pick<
-  Database['public']['Tables']['leads']['Row'],
-  'id' | 'plot_id' | 'primary_plot_id' | 'plot_ids' | 'full_name' | 'organization_id'
->
 
 class UnitReleaseRequestService {
-  private async ensureLeadHasPlot(leadId: string, plotId: string): Promise<LeadRecord> {
-    const { data, error } = await supabase
-      .from('leads')
-      .select('id, plot_id, primary_plot_id, plot_ids, full_name, organization_id')
-      .eq('id', leadId)
-      .single()
-
-    if (error || !data) {
-      throw new Error('Lead not found while creating release request')
-    }
-
-    const allPlotIds = new Set<string>()
-    data.plot_ids?.forEach((plotIdentifier: string | null) => {
-      if (plotIdentifier) {
-        allPlotIds.add(plotIdentifier)
-      }
-    })
-
-    if (data.plot_id) {
-      allPlotIds.add(data.plot_id)
-    }
-
-    if (data.primary_plot_id) {
-      allPlotIds.add(data.primary_plot_id)
-    }
-
-    if (!allPlotIds.has(plotId)) {
-      throw new Error('Selected unit is not linked with this lead')
-    }
-
-    return data
-  }
-
-  private mapRequest(
-    request: UnitReleaseRequestRow,
-    related: Partial<UnitReleaseRequestWithRelations>
-  ): UnitReleaseRequestWithRelations {
-    return {
-      ...request,
-      plot: related.plot ?? null,
-      lead: related.lead ?? null,
-      new_lead: related.new_lead ?? null,
-      requested_by_user: related.requested_by_user ?? null,
-      decided_by_user: related.decided_by_user ?? null
-    }
-  }
-
-  private parseReleaseReason(reasonString: string) {
-    const extensionRegex = /^\[EXTENSION\|Date:(.*?)\|Amount:(.*?)\]\s*(.*)$/
-    const match = reasonString.match(extensionRegex)
-    if (match) {
-      return {
-        type: 'extension' as const,
-        date: match[1],
-        amount: match[2],
-        reason: match[3]
-      }
-    }
-    return {
-      type: 'release' as const,
-      reason: reasonString
-    }
-  }
-
-  private async extendUnitHold(plotId: string, date: string, profile: CrmUserProfile) {
-    await ProjectService.updatePlot(
-      plotId,
-      {
-        hold_valid_till: new Date(date).toISOString(),
-        status: 'strong_hold',
-        updated_at: new Date().toISOString()
-      },
-      profile
-    )
+  private getHeaders() {
+    return getAuthHeaders()
   }
 
   async createReleaseRequest(
     payload: CreateUnitReleaseRequestPayload
   ): Promise<UnitReleaseRequestWithRelations> {
-    const leadRecord = await this.ensureLeadHasPlot(payload.leadId, payload.plotId)
-
-   //crete release request via API route ensure release already pending check is consistent and centralized in service layer
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests`, {
       method: 'POST',
-      headers: getAuthHeaders(),
+      headers: {
+        ...this.getHeaders(),
+        'Content-Type': 'application/json'
+      },
       body: JSON.stringify({
         plotId: payload.plotId,
         leadId: payload.leadId,
         reason: payload.reason,
         newLeadId: payload.newLeadId ?? null,
-        organizationId: leadRecord.organization_id ?? payload.organizationId,
+        organizationId: payload.organizationId,
         requestedBy: payload.requestedBy,
         holdSnapshot: payload.holdSnapshot
       })
@@ -121,23 +33,16 @@ class UnitReleaseRequestService {
 
     const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations; error?: string }
     if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
+      throw new Error(body.error || 'Failed to create release request')
     }
 
-    const normalized = this.mapRequest(
-      body.data as UnitReleaseRequestRow,
-      body.data as Partial<UnitReleaseRequestWithRelations>
-    )
-
-    await this.logRequestCreationEvent(normalized)
-
-    return normalized
+    return body.data
   }
 
   async getRequestById(requestId: string): Promise<UnitReleaseRequestWithRelations> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/${requestId}`, {
       method: 'GET',
-      headers: getAuthHeaders()
+      headers: this.getHeaders()
     })
 
     const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations; error?: string }
@@ -151,7 +56,7 @@ class UnitReleaseRequestService {
   async getRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/lead/${leadId}`, {
       method: 'GET',
-      headers: getAuthHeaders()
+      headers: this.getHeaders()
     })
 
     const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
@@ -162,10 +67,6 @@ class UnitReleaseRequestService {
     return body.data
   }
 
-  /**
-   * Check if any of the given units have pending release requests
-   * Returns a map of unit IDs to their pending request details
-   */
   async checkPendingReleaseRequests(plotIds: string[]): Promise<Map<string, { id: string; plot_number: string; reason: string; requestedBy: string }>> {
     if (plotIds.length === 0) {
       return new Map()
@@ -173,7 +74,7 @@ class UnitReleaseRequestService {
 
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/check-pending`, {
       method: 'POST',
-      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      headers: { ...this.getHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ plotIds })
     })
 
@@ -194,12 +95,12 @@ class UnitReleaseRequestService {
   async getManagerPendingRequests(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/manager/${managerId}/pending`, {
       method: 'GET',
-      headers: getAuthHeaders()
+      headers: this.getHeaders()
     })
 
     const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
     if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
+      throw new Error(body.error || 'Failed to fetch pending requests')
     }
 
     return body.data
@@ -208,12 +109,12 @@ class UnitReleaseRequestService {
   async getManagerRecentDecisions(managerId: string): Promise<UnitReleaseRequestWithRelations[]> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/manager/${managerId}/recent-decisions`, {
       method: 'GET',
-      headers: getAuthHeaders()
+      headers: this.getHeaders()
     })
 
     const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
     if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
+      throw new Error(body.error || 'Failed to fetch recent decisions')
     }
 
     return body.data
@@ -224,39 +125,31 @@ class UnitReleaseRequestService {
   ): Promise<UnitReleaseRequestWithRelations[]> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/agent/${agentId}`, {
       method: 'GET',
-      headers: getAuthHeaders()
+      headers: this.getHeaders()
     })
 
     const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
     if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
+      throw new Error(body.error || 'Failed to fetch agent release requests')
     }
 
     return body.data
   }
 
-  /**
-   * Fetch all pending release requests for a lead
-   * Calls the API route: GET /api/unit-release-requests/lead/:leadId/pending
-   */
   async getPendingRequestsByLead(leadId: string): Promise<UnitReleaseRequestWithRelations[]> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/lead/${leadId}/pending`, {
       method: 'GET',
-      headers: getAuthHeaders()
+      headers: this.getHeaders()
     })
 
     const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations[]; error?: string }
     if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
+      throw new Error(body.error || 'Failed to fetch pending requests')
     }
 
     return body.data
   }
 
-  /**
-   * Fetch unit data with project information
-   * Calls: GET /api/unit-release-requests/unit/:plotId
-   */
   async getUnitWithProjectInfo(plotId: string): Promise<{
     project_id: string | null
     project_name: string | null
@@ -267,131 +160,31 @@ class UnitReleaseRequestService {
   }> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/unit-project/${plotId}`, {
       method: 'GET',
-      headers: getAuthHeaders()
+      headers: this.getHeaders()
     })
 
-    const body = await res.json() as { success?: boolean; data?: {
-      project_id: string | null
-      project_name: string | null
-      plot_number: string | null
-      status: string | null
-      hold_by: string | null
-      hold_valid_till: string | null
-    }; error?: string }
+    const body = await res.json() as { success?: boolean; data?: any; error?: string }
     if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
+      throw new Error(body.error || 'Failed to fetch unit information')
     }
 
     return body.data
   }
 
-  /**
-   * Cancel all pending release requests for a lead (e.g., when deal is closed)
-   * Calls: POST /api/unit-release-requests/lead/:leadId/cancel-pending
-   */
   async cancelPendingRequestsForLead(
     leadId: string,
     reason: string,
     cancelledBy: CrmUserProfile
   ): Promise<void> {
-    // Fetch all pending requests via API route
-    const pendingRequests = await this.getPendingRequestsByLead(leadId)
-
-    if (!pendingRequests || pendingRequests.length === 0) {
-      return // No pending requests to cancel
-    }
-
-    // Call the API route to cancel pending requests on the server
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/lead/${leadId}/cancel-pending`, {
       method: 'POST',
-      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      headers: { ...this.getHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({ reason, cancelledBy: cancelledBy.id })
     })
 
-    const body = await res.json() as { success?: boolean; data?:UnitReleaseRequestWithRelations[]; error?: string }
+    const body = await res.json() as { success?: boolean; error?: string }
     if (!res.ok || !body.success) {
-      throw new Error(await readError(res, body))
-    }
-
-    // Release units and create timeline events for each cancelled request
-    for (const request of pendingRequests) { 
-      const mappedRequest = this.mapRequest(
-        request as UnitReleaseRequestRow,   
-        request as Partial<UnitReleaseRequestWithRelations>
-      )
-
-      const unitName = mappedRequest.plot?.plot_number ?? mappedRequest.plot_id
-
-      // Fetch unit data and project information via API
-      let projectId: string | null = null
-      let projectName: string | null = null
-      if (mappedRequest.plot_id) {
-        try {
-          const unitData = await this.getUnitWithProjectInfo(mappedRequest.plot_id)
-
-          projectId = unitData.project_id
-          projectName = unitData.project_name
-
-          // Release the unit if it's still on hold (safety net in case DealClosedLostModal release failed)
-          if (unitData.status === 'hold' || unitData.status === 'strong_hold') {
-            try {
-              await this.releaseUnitForLead(
-                mappedRequest.plot_id,
-                leadId,
-                cancelledBy,
-                mappedRequest.requested_by_user?.name
-              )
-            } catch (releaseError) {
-              console.error(`Error releasing unit ${mappedRequest.plot_id} during cancellation:`, releaseError)
-              // Continue with timeline event creation even if release fails
-            }
-          }
-        } catch (unitError) {
-          console.error(`Error fetching unit data for ${mappedRequest.plot_id}:`, unitError)
-          // Continue with timeline event creation even if unit data fetch fails
-        }
-      }
-
-      const projectInfo = projectName ? ` (${projectName})` : ''
-
-      // Create timeline event for cancelled request
-      await timelineService.createTimelineEvent({
-        lead_id: leadId,
-        event_type: 'status_change',
-        event_subtype: 'status_updated',
-        title: 'Unit Release Request Cancelled',
-        description: `Unit release request for ${unitName}${projectInfo} was cancelled because the deal was closed. The unit has been released and is now available. Reason: ${reason}`,
-        metadata: {
-          unit_release_request_id: mappedRequest.id,
-          plot_id: mappedRequest.plot_id,
-          plot_number: unitName,
-          project_id: projectId,
-          project_name: projectName,
-          status: 'cancelled',
-          cancelled_by: cancelledBy.name,
-          cancellation_reason: reason,
-          unit_released: true
-        },
-        priority: 'normal',
-        is_private: false
-      })
-
-      // Create unit timeline event
-      await unitTimelineService.createUnitTimelineEvent({
-        plot_id: mappedRequest.plot_id,
-        event_type: 'release_rejected', // Using rejected as closest match
-        title: 'Release Request Cancelled',
-        description: `Release request was cancelled because the deal was closed. The unit has been released and is now available. Reason: ${reason}`,
-        metadata: {
-          unit_release_request_id: mappedRequest.id,
-          lead_id: leadId,
-          cancelled_by: cancelledBy.name,
-          cancellation_reason: reason,
-          project_id: projectId,
-          project_name: projectName,
-          unit_released: true
-        }
-      })
+      throw new Error(body.error || 'Failed to cancel pending requests')
     }
 
     // Dispatch custom event to notify timeline components to refresh
@@ -402,11 +195,11 @@ class UnitReleaseRequestService {
 
   async decideReleaseRequest(
     payload: DecideUnitReleaseRequestPayload,
-    profile: CrmUserProfile
+    _profile: CrmUserProfile
   ): Promise<UnitReleaseRequestWithRelations> {
     const res = await fetch(`${API_BASE_URL}/api/unit-release-requests/decide`, {
       method: 'POST',
-      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      headers: { ...this.getHeaders(), 'Content-Type': 'application/json' },
       body: JSON.stringify({
         requestId: payload.requestId,
         action: payload.action,
@@ -417,334 +210,11 @@ class UnitReleaseRequestService {
 
     const body = await res.json() as { success?: boolean; data?: UnitReleaseRequestWithRelations; error?: string }
     if (!res.ok || !body.success || !body.data) {
-      throw new Error(await readError(res, body))
+      throw new Error(body.error || 'Failed to decide release request')
     }
 
-    const normalized = this.mapRequest(
-      body.data as UnitReleaseRequestRow,
-      body.data as Partial<UnitReleaseRequestWithRelations>
-    )
-
-    // Log decision event locally (timeline events are handled server-side via triggers/hooks, but we also create them here)
-    await this.logDecisionEvent(normalized, payload.action, profile)
-
-    return normalized
-  }
-
-  private async releaseUnitForLead(plotId: string, leadId: string, profile: CrmUserProfile, requesterName?: string) {
-
-    await ProjectService.releaseUnitFromHold(plotId, profile, requesterName)
-
-    const { data, error } = await supabase
-      .from('leads')
-      .select('plot_id, primary_plot_id, plot_ids, deal_stage, full_name')
-      .eq('id', leadId)
-      .single()
-
-    if (error || !data) {
-      return
-    }
-
-    const existingIds = Array.isArray(data.plot_ids) ? [...data.plot_ids] : []
-    const nextIds = existingIds.filter(id => id !== plotId)
-
-    // Check if all units are released and deal is in Negotiation or Quotation stage
-    // All units are released if:
-    // 1. plot_ids array will be empty after update (nextIds.length === 0)
-    // 2. plot_id will be null (either it was the released unit, or it's already null)
-    // 3. primary_plot_id will be null (either it was the released unit, or it's already null)
-    // Note: We need to check all three fields because they might not always be in sync
-    const finalPlotId = data.plot_id === plotId ? (nextIds[0] ?? null) : data.plot_id
-    const finalPrimaryPlotId = data.primary_plot_id === plotId ? (nextIds[0] ?? null) : data.primary_plot_id
-
-    // All units are released if plot_ids array is empty AND both plot_id and primary_plot_id are null
-    const allUnitsReleased =
-      nextIds.length === 0 &&
-      !finalPlotId &&
-      !finalPrimaryPlotId
-
-    const isNegotiationStage = data.deal_stage === 'Negotiation'
-    const isQuotationStage = data.deal_stage === 'Quotation'
-
-    // Determine new stage if all units are released
-    let newStage: string | undefined
-    if (allUnitsReleased) {
-      if (isNegotiationStage || isQuotationStage) {
-        // Revert to Site Visit as requested
-        newStage = 'Site Visit'
-      }
-    }
-
-    // Update quotation if deal is in Quotation stage
-    let updatedDealValue: number | null | undefined
-    if (isQuotationStage) {
-      try {
-        // Get latest quotation for this lead
-        const latestQuotation = await QuotationService.getLatestQuotation(leadId)
-        if (latestQuotation) {
-          // Remove the released unit from quotation
-          const updatedQuotation = await QuotationService.removeQuotationItem(
-            latestQuotation.id,
-            plotId
-          )
-
-          // Update deal_value to match quotation total
-          if (updatedQuotation.items.length > 0) {
-            // Still has items, use new total
-            updatedDealValue = updatedQuotation.total_amount
-          } else {
-            // No items left, clear deal_value (will be handled by stage reversion)
-            updatedDealValue = null
-          }
-        }
-      } catch (quotationError) {
-        console.error('Error updating quotation when unit released:', quotationError)
-        // Continue with lead update even if quotation update fails
-      }
-    }
-
-    const updatePayload: Database['public']['Tables']['leads']['Update'] = {
-      plot_ids: nextIds.length > 0 ? nextIds : undefined
-    }
-
-    if (data.plot_id === plotId) {
-      updatePayload.plot_id = nextIds[0] ?? null
-    }
-
-    if (data.primary_plot_id === plotId) {
-      updatePayload.primary_plot_id = nextIds[0] ?? null
-    }
-
-    if (newStage) {
-      updatePayload.deal_stage = newStage
-      if (isQuotationStage) {
-        updatePayload.deal_value = null // Clear deal value when reverting from Quotation
-      }
-    } else if (updatedDealValue !== undefined) {
-      // Update deal_value with new quotation total (if not reverting stage)
-      updatePayload.deal_value = updatedDealValue
-    }
-
-    if (Object.keys(updatePayload).length > 0) {
-      const response = await fetch(`${API_BASE_URL}/api/leads/${leadId}/release-hold`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ updatePayload })
-      });
-
-      if (!response.ok) {
-        const errorResult = await response.json();
-        throw new Error(errorResult.error || 'Failed to release lead hold');
-      }
-
-      // Create timeline event for automatic stage reversion
-      if (allUnitsReleased && newStage) {
-        // Fetch unit data with project information
-        const { data: unitData } = await supabase
-          .from('plots')
-          .select('plot_number, project_id')
-          .eq('id', plotId)
-          .single()
-
-        const unitName = unitData?.plot_number || plotId
-        let projectId: string | null = null
-        let projectName: string | null = null
-
-        // Fetch project name if project_id exists
-        if (unitData?.project_id) {
-          projectId = unitData.project_id
-          const { data: projectData } = await supabase
-            .from('projects')
-            .select('name')
-            .eq('id', projectId)
-            .single()
-          projectName = projectData?.name || null
-        }
-
-        const projectInfo = projectName ? ` (${projectName})` : ''
-
-        const eventId = await timelineService.createTimelineEvent({
-          lead_id: leadId,
-          event_type: 'status_change',
-          event_subtype: 'status_updated',
-          title: `Deal Stage Changed to ${newStage}`,
-          description: `Deal automatically reverted from "${data.deal_stage}" to "${newStage}" because all units were released. Last unit released: ${unitName}${projectInfo}.`,
-          metadata: {
-            old_stage: data.deal_stage,
-            new_stage: newStage,
-            field: 'deal_stage',
-            changed_by: profile.name,
-            reason: 'All units released via unit release request',
-            auto_reverted: true,
-            last_released_unit: unitName,
-            last_released_unit_id: plotId,
-            last_released_unit_project_id: projectId,
-            last_released_unit_project_name: projectName
-          },
-          priority: 'normal',
-          is_private: false
-        })
-
-        // Dispatch custom event to notify timeline components to refresh
-        window.dispatchEvent(new CustomEvent('timelineEventCreated', {
-          detail: { leadId, eventId }
-        }))
-      }
-    }
-  }
-
-  private async logRequestCreationEvent(request: UnitReleaseRequestWithRelations) {
-    const leadName = request.lead?.full_name ?? request.lead_id
-    const unitName = request.plot?.plot_number ?? request.plot_id
-    const requestedBy = request.requested_by_user?.name ?? 'Agent'
-
-    // Fetch project information for the unit
-    let projectId: string | null = null
-    let projectName: string | null = null
-    if (request.plot_id) {
-      const { data: unitData } = await supabase
-        .from('plots')
-        .select('project_id')
-        .eq('id', request.plot_id)
-        .single()
-
-      if (unitData?.project_id) {
-        projectId = unitData.project_id
-        const { data: projectData } = await supabase
-          .from('projects')
-          .select('name')
-          .eq('id', projectId)
-          .single()
-        projectName = projectData?.name || null
-      }
-    }
-
-    const projectInfo = projectName ? ` (${projectName})` : ''
-
-    await timelineService.createTimelineEvent({
-      lead_id: request.lead_id,
-      event_type: 'status_change',
-      event_subtype: 'status_updated',
-      title: 'Unit Release Requested',
-      description: `${requestedBy} requested to release unit ${unitName}${projectInfo}.`,
-      metadata: {
-        unit_release_request_id: request.id,
-        plot_id: request.plot_id,
-        plot_number: unitName,
-        project_id: projectId,
-        project_name: projectName,
-        status: request.status,
-        reason: request.reason,
-        new_lead_id: request.new_lead_id
-      }
-    })
-
-    await unitTimelineService.createUnitTimelineEvent({
-      plot_id: request.plot_id,
-      event_type: 'release_requested',
-      title: 'Release Requested',
-      description: `${requestedBy} requested to release the unit for lead ${leadName}.`,
-      metadata: {
-        unit_release_request_id: request.id,
-        lead_id: request.lead_id,
-        lead_name: leadName,
-        project_id: projectId,
-        project_name: projectName,
-        reason: request.reason,
-        new_lead_id: request.new_lead_id
-      }
-    })
-  }
-
-  private async logDecisionEvent(
-    request: UnitReleaseRequestWithRelations,
-    action: 'approve' | 'reject',
-    profile: CrmUserProfile
-  ) {
-    const unitName = request.plot?.plot_number ?? request.plot_id
-    const leadName = request.lead?.full_name ?? request.lead_id
-
-    // Fetch project information for the unit
-    let projectId: string | null = null
-    let projectName: string | null = null
-    if (request.plot_id) {
-      const { data: unitData } = await supabase
-        .from('plots')
-        .select('project_id')
-        .eq('id', request.plot_id)
-        .single()
-
-      if (unitData?.project_id) {
-        projectId = unitData.project_id
-        const { data: projectData } = await supabase
-          .from('projects')
-          .select('name')
-          .eq('id', projectId)
-          .single()
-        projectName = projectData?.name || null
-      }
-    }
-
-    const projectInfo = projectName ? ` (${projectName})` : ''
-    const parsedReason = this.parseReleaseReason(request.reason)
-    const isExtension = parsedReason.type === 'extension'
-
-    const decisionTitle =
-      action === 'approve'
-        ? (isExtension ? 'Unit Extension Approved' : 'Unit Release Approved')
-        : (isExtension ? 'Unit Extension Rejected' : 'Unit Release Rejected')
-
-    const decisionDescription =
-      action === 'approve'
-        ? (isExtension
-          ? `${profile.name} approved extending hold for unit ${unitName}${projectInfo} till ${parsedReason.date}.`
-          : `${profile.name} released unit ${unitName}${projectInfo}.`)
-        : (isExtension
-          ? `${profile.name} rejected the extension request for unit ${unitName}${projectInfo}. The unit has been released.`
-          : `${profile.name} rejected the release request for unit ${unitName}${projectInfo}.`)
-
-    await timelineService.createTimelineEvent({
-      lead_id: request.lead_id,
-      event_type: 'status_change',
-      event_subtype: 'status_updated',
-      title: decisionTitle,
-      description: decisionDescription,
-      metadata: {
-        unit_release_request_id: request.id,
-        plot_id: request.plot_id,
-        plot_number: unitName,
-        project_id: projectId,
-        project_name: projectName,
-        status: request.status,
-        decision_notes: request.decision_notes,
-        decided_by: profile.name
-      }
-    })
-
-    await unitTimelineService.createUnitTimelineEvent({
-      plot_id: request.plot_id,
-      event_type: action === 'approve'
-        ? (isExtension ? 'hold_extended' : 'release_approved')
-        : (isExtension ? 'extension_rejected' : 'release_rejected'),
-      title: decisionTitle,
-      description: action === 'approve'
-        ? `${profile.name} approved the ${isExtension ? 'extension' : 'release'} request for lead ${leadName}.`
-        : (isExtension
-          ? `${profile.name} rejected the extension request for lead ${leadName}. The unit has been released.`
-          : `${profile.name} rejected the release request for lead ${leadName}.`),
-      metadata: {
-        unit_release_request_id: request.id,
-        lead_id: request.lead_id,
-        lead_name: leadName,
-        project_id: projectId,
-        project_name: projectName,
-        decision_notes: request.decision_notes,
-        decided_by: profile.name
-      }
-    })
+    return body.data
   }
 }
 
 export const unitReleaseRequestService = new UnitReleaseRequestService()
-
-

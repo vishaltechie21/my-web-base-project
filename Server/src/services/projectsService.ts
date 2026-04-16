@@ -30,6 +30,76 @@ export class ProjectsService {
   }
 
   /**
+   * Find next available grid position for a plot in a project/block
+   */
+  static async findNextAvailableGridPosition(
+    projectId: string,
+    blockId: string | undefined
+  ): Promise<{ row: number; col: number }> {
+    // Query database for latest plots to avoid race conditions
+    let query = supabase
+      .from('plots')
+      .select('grid_row, grid_col')
+      .eq('project_id', projectId);
+
+    if (blockId) {
+      query = query.eq('block_id', blockId);
+    } else {
+      query = query.is('block_id', null);
+    }
+
+    const { data: existingPlots, error } = await query;
+
+    if (error) {
+      throw new Error(`Failed to fetch existing plots: ${error.message}`);
+    }
+
+    // Get grid dimensions
+    let maxRows = 0;
+    let maxCols = 0;
+
+    if (blockId) {
+      const { data: block } = await supabase.from('blocks').select('grid_rows, grid_cols').eq('id', blockId).single();
+      if (block) {
+        maxRows = block.grid_rows;
+        maxCols = block.grid_cols;
+      }
+    } else {
+      const { data: project } = await supabase.from('projects').select('number_of_plots').eq('id', projectId).single();
+      if (project) {
+        const { rows, cols } = this.calculateGridDimensions(project.number_of_plots);
+        maxRows = rows;
+        maxCols = cols;
+      }
+    }
+
+    if (maxRows === 0 || maxCols === 0) {
+        maxRows = 1000; // Arbitrary large number as fallback
+        maxCols = 10;
+    }
+
+    // Create set of occupied positions
+    const occupiedPositions = new Set<string>();
+    (existingPlots || []).forEach(plot => {
+      if (plot.grid_row !== null && plot.grid_col !== null) {
+        occupiedPositions.add(`${plot.grid_row}-${plot.grid_col}`);
+      }
+    });
+
+    // Find first available position
+    for (let row = 0; row < maxRows; row++) {
+      for (let col = 0; col < maxCols; col++) {
+        const positionKey = `${row}-${col}`;
+        if (!occupiedPositions.has(positionKey)) {
+          return { row, col };
+        }
+      }
+    }
+
+    throw new Error('No available grid positions found');
+  }
+
+  /**
    * Get all projects for an organization
    */
   static async getLeadsProjects(organizationId: string, userRole: string, userId: string, includeHidden = false, projectOrganizationId?: string) {

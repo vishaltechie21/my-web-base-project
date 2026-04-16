@@ -188,4 +188,85 @@ export class TimelineWriteService {
       }
     }
   }
+
+  static async deleteEvent(
+    eventId: string,
+    userId: string,
+    userRole: string,
+    organizationId?: string | null
+  ): Promise<void> {
+    const { data: row, error: fetchErr } = await supabase
+      .from('timeline_events')
+      .select('lead_id')
+      .eq('id', eventId)
+      .single()
+
+    if (fetchErr || !row?.lead_id) {
+      throw new Error('Timeline event not found')
+    }
+
+    await LeadsService.getLeadById(row.lead_id as string, userRole, userId, organizationId ?? null)
+
+    const { error } = await supabase.from('timeline_events').delete().eq('id', eventId)
+    if (error) {
+      throw new Error(error.message)
+    }
+  }
+
+  static async updateNote(
+    noteId: string,
+    updates: { content?: string; is_private?: boolean },
+    userId: string,
+    userRole: string,
+    organizationId?: string | null
+  ): Promise<void> {
+    const { data: noteRow, error: noteErr } = await supabase
+      .from('timeline_notes')
+      .select('event_id, created_by')
+      .eq('id', noteId)
+      .single()
+
+    if (noteErr || !noteRow) throw new Error('Note not found')
+
+    const { data: eventRow } = await supabase
+      .from('timeline_events')
+      .select('lead_id')
+      .eq('id', noteRow.event_id as string)
+      .single()
+    
+    if (eventRow?.lead_id) {
+      await LeadsService.getLeadById(eventRow.lead_id as string, userRole, userId, organizationId ?? null)
+    }
+
+    const { error } = await supabase.from('timeline_notes').update(updates).eq('id', noteId)
+    if (error) throw new Error(error.message)
+  }
+
+  static async deleteNote(
+    noteId: string,
+    userId: string,
+    userRole: string,
+    organizationId?: string | null
+  ): Promise<void> {
+    const { data: noteRow, error: noteErr } = await supabase
+      .from('timeline_notes')
+      .select('event_id')
+      .eq('id', noteId)
+      .single()
+
+    if (noteErr || !noteRow) throw new Error('Note not found')
+
+    const { data: eventRow } = await supabase
+      .from('timeline_events')
+      .select('lead_id')
+      .eq('id', noteRow.event_id as string)
+      .single()
+    
+    if (eventRow?.lead_id) {
+      await LeadsService.getLeadById(eventRow.lead_id as string, userRole, userId, organizationId ?? null)
+    }
+
+    const { error } = await supabase.from('timeline_notes').delete().eq('id', noteId)
+    if (error) throw new Error(error.message)
+  }
 }

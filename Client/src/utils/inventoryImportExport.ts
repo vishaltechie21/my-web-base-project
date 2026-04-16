@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
-import { supabase } from '../lib/supabase'
 import { ProjectService } from '../services/projectService'
+import { UserService } from '../services/userService'
 import { calculateGridDimensions } from './gridCalculations'
 import { formatDatePreserveInput } from './dateFormat'
 import { STATUS_LABELS } from '../constants/inventory'
@@ -90,13 +90,9 @@ export const validateImportData = async (
   const organizationUserNames = new Set<string>()
   if (organizationScopeId) {
     try {
-      const { data: orgUsers, error: usersError } = await supabase
-        .from('users')
-        .select('id, name, organization_id')
-        .eq('organization_id', organizationScopeId)
-        .order('name', { ascending: true })
+      const orgUsers = await UserService.listUsers()
 
-      if (!usersError && orgUsers) {
+      if (orgUsers) {
         orgUsers.forEach(user => {
           if (user?.name) {
             organizationUserNames.add(user.name.trim().toLowerCase())
@@ -598,80 +594,9 @@ export const validateImportData = async (
  */
 export const findNextAvailableGridPosition = async (
   projectId: string,
-  blockId: string | undefined,
-  project: ProjectWithPlots
+  blockId: string | undefined
 ): Promise<{ row: number; col: number }> => {
-  // Query database for latest plots to avoid race conditions during parallel imports
-  let existingPlots: Array<{ grid_row: number; grid_col: number }> = []
-
-  if (blockId) {
-    const { data: plotsData, error } = await supabase
-      .from('plots')
-      .select('grid_row, grid_col')
-      .eq('project_id', projectId)
-      .eq('block_id', blockId)
-
-    if (error) {
-      console.error('Error fetching plots for grid position:', error)
-      throw new Error('Failed to fetch existing plots')
-    }
-
-    if (plotsData) {
-      existingPlots = plotsData
-    }
-  } else {
-    const { data: plotsData, error } = await supabase
-      .from('plots')
-      .select('grid_row, grid_col')
-      .eq('project_id', projectId)
-      .is('block_id', null)
-
-    if (error) {
-      console.error('Error fetching plots for grid position:', error)
-      throw new Error('Failed to fetch existing plots')
-    }
-
-    if (plotsData) {
-      existingPlots = plotsData
-    }
-  }
-
-  // Get grid dimensions
-  let maxRows = 0
-  let maxCols = 0
-  if (blockId) {
-    const block = project.blocks?.find(b => b.id === blockId)
-    if (block) {
-      maxRows = block.grid_rows
-      maxCols = block.grid_cols
-    }
-  } else {
-    // Calculate grid dimensions for project without blocks
-    const { rows, cols } = calculateGridDimensions(project.number_of_plots)
-    maxRows = rows
-    maxCols = cols
-  }
-
-  // Create set of occupied positions
-  const occupiedPositions = new Set<string>()
-  existingPlots.forEach(plot => {
-    if (plot.grid_row !== null && plot.grid_col !== null) {
-      occupiedPositions.add(`${plot.grid_row}-${plot.grid_col}`)
-    }
-  })
-
-  // Find first available position
-  for (let row = 0; row < maxRows; row++) {
-    for (let col = 0; col < maxCols; col++) {
-      const positionKey = `${row}-${col}`
-      if (!occupiedPositions.has(positionKey)) {
-        return { row, col }
-      }
-    }
-  }
-
-  // If no position found, throw error
-  throw new Error('No available grid positions found')
+  return await ProjectService.findNextAvailableGridPosition(projectId, blockId)
 }
 
 /**
@@ -772,7 +697,7 @@ export const executeImport = async (
         // But typically imports are for new units or fills.
         if (gridRow === null || gridCol === null) {
           try {
-            const position = await findNextAvailableGridPosition(project.id, currentBlockId, project)
+            const position = await findNextAvailableGridPosition(project.id, currentBlockId)
             gridRow = position.row
             gridCol = position.col
           } catch {

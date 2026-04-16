@@ -416,4 +416,23 @@ export class ProjectsController {
       return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
+
+  /**
+   * Find next available grid position
+   */
+  static async findNextAvailableGridPosition(req: CustomRequest, res: Response) {
+    try {
+      const { projectId, blockId } = req.query;
+      if (!projectId) return res.status(400).json({ error: 'Project ID is required' });
+
+      const position = await ProjectsService.findNextAvailableGridPosition(
+        projectId as string, 
+        blockId as string | undefined
+      );
+      return res.status(200).json(position);
+    } catch (error: unknown) {
+      console.error('Error in findNextAvailableGridPosition controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
 }
