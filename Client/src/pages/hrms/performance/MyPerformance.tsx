@@ -8,7 +8,7 @@ import Loader from '../../../components/Loader'
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
 import { type CrmUserProfile } from '../../../types/user'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
-import StatCard from '../../../components/Statcard'
+import StatCard from '../../../components/StatCard'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()

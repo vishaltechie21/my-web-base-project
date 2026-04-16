@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import type { CrmUserProfile } from '../types/user'
+import type { Database } from '../../supabase/types/database.types'
 import type {
   WorkingShift,
   CreateShiftData,
@@ -117,7 +118,7 @@ export class ShiftService {
     }
 
     try {
-      const updatePayload: Record<string, string | number> = {}
+      const updatePayload: Database['public']['Tables']['working_shifts']['Update'] = {}
       if (data.shift_name !== undefined) updatePayload.shift_name = data.shift_name
       if (data.start_time !== undefined) updatePayload.start_time = data.start_time
       if (data.end_time !== undefined) updatePayload.end_time = data.end_time

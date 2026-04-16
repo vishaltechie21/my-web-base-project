@@ -242,6 +242,26 @@ export class OnboardingManagementService {
   }
 
   /**
+   * Delete onboarding record
+   */
+  async deleteOnboarding(onboardingId: string): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/${onboardingId}`, {
+        method: 'DELETE',
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to delete onboarding')
+      }
+    } catch (error) {
+      console.error('Error in deleteOnboarding:', error)
+      throw error
+    }
+  }
+
+  /**
    * Reset user password
    */
   async resetPassword(userId: string): Promise<{ success: boolean; message: string }> {
@@ -353,26 +373,6 @@ export class OnboardingManagementService {
       return await response.json()
     } catch (error) {
       console.error('Error in resetEmployeePassword:', error)
-      throw error
-    }
-  }
-
-  /**
-   * Delete onboarding record
-   */
-  async deleteOnboarding(onboardingId: string): Promise<void> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/onboarding/${onboardingId}`, {
-        method: 'DELETE',
-        headers: this.getAuthHeaders()
-      })
-
-      if (!response.ok) {
-        const result = await response.json()
-        throw new Error(result.error || 'Failed to delete onboarding')
-      }
-    } catch (error) {
-      console.error('Error in deleteOnboarding:', error)
       throw error
     }
   }

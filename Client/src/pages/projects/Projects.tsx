@@ -7,7 +7,7 @@ import { inventoryDashboardService, type InventoryDashboardData } from '../../se
 import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
 import { formatDate } from '../../utils/dateFormat'
-import { StatCard } from '../../components/Statcard'
+import { StatCard } from '../../components/StatCard'
 
 interface ProjectAgent {
   id: string

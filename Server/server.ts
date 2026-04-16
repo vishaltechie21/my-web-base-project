@@ -83,7 +83,6 @@ import plotRoutes from './src/routes/plots.js';
 import callLogRoutes from './src/routes/callLogs.js';
 import paymentRoutes from './src/routes/payments.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
-import { initializePayrollJobs } from './src/jobs/payrollJob.js';
 import { NotificationSocketService } from './src/services/notificationSocketService.js';
 
 
@@ -123,7 +122,7 @@ io.on('connection', (socket: Socket) => {
 
   if (userId && typeof userId === 'string') {
     socket.join(`user:${userId}`);
-    // console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
+    console.log(`🔌 [Socket] User ${userId} joined room user:${userId}`);
   }
 
   socket.on('disconnect', () => {
@@ -139,7 +138,8 @@ app.use(cors());
 
 // Global logger to track incoming requests
 app.use((req, res, next) => {
-  // console.log(`[Server] Incoming ${req.method} request to: ${req.url}`);
+  const url = req.url.split('?')[0];
+  console.log(`[Server] Incoming ${req.method} request to: ${url}`);
   next();
 });
 
@@ -437,7 +437,6 @@ app.use('/', employeeTimelineRoutes);
 app.use('/', noticeRoutes);
 app.use('/', hrmsTaskRoutes);
 app.use('/api/call-logs', callLogRoutes);
-
 
 // WhatsApp Integration Webhook (Tokenized)
 // This matches the format: /api/integrations/whatsapp/webhook/:token
@@ -859,7 +858,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Initialize Subscription SaaS Jobs
   initializeSubscriptionJobs();
-  initializePayrollJobs();
 });
 
 // Initialize Facebook Services
@@ -889,7 +887,6 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
 
 // Socket.IO connection handling
 io.on('connection', async (socket: Socket) => {
-  // console.log(`Client connected: ${socket.id} (Total: ${io.engine.clientsCount})`);
 
   // Try to load Meta configuration from database (only if not already loaded)
   // Skip loading on every connection to avoid repeated errors
@@ -1001,8 +998,7 @@ io.on('connection', async (socket: Socket) => {
     }
   });
 
-  socket.on('disconnect', (_reason: string) => {
-    // console.log(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
+  socket.on('disconnect', (reason: string) => {
   });
 });
 

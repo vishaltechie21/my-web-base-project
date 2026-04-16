@@ -2,6 +2,34 @@
 export type EmploymentType = 'full_time' | 'part_time' | 'contract' | 'intern';
 export type EmploymentStatus = 'active' | 'on_leave' | 'terminated' | 'resigned';
 
+export interface EmployeeProfile {
+  employee_id: string | null;
+  date_of_joining: string | null;
+  date_of_birth: string | null;
+  department: string | null;
+  designation: string | null;
+  employment_type: EmploymentType | null;
+  employment_status: EmploymentStatus | null;
+  salary: number | null;
+  bank_account_number: string | null;
+  bank_ifsc: string | null;
+  pan_number: string | null;
+  aadhaar_number: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+  emergency_contact_relation: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  pincode: string | null;
+  reporting_manager_id: string | null;
+  hr_manager_id: string | null;
+  biometric_id: string | null;
+  last_attendance_sync: string | null;
+  profile_type: string | null;
+  parent_id: string | null;
+}
+
 export type AttendanceStatus = 'present' | 'absent' | 'half_day' | 'on_leave';
 export type AttendanceSource = 'biometric' | 'manual' | 'mobile_app';
 
@@ -188,4 +216,45 @@ export interface AppraisalFormData {
   start_date: string;
   end_date: string;
   reviewer_id: string;
+}
+
+// --- Payroll Types ---
+
+export type PayrollSyncType = 'salary' | 'incentive' | 'attendance' | 'full';
+
+export interface PayrollConfig {
+  id: string;
+  organization_id: string;
+  payroll_provider: string;
+  api_endpoint: string;
+  api_key: string;
+  api_secret: string;
+  sync_frequency: string;
+  sync_enabled: boolean;
+  last_sync_at: string | null;
+  metadata: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PayrollConfigFormData {
+  payroll_provider: string;
+  api_endpoint: string;
+  api_key: string;
+  api_secret: string;
+  sync_frequency: string;
+  sync_enabled: boolean;
+  metadata?: Record<string, any>;
+}
+
+export interface PayrollSyncLog {
+  id: string;
+  organization_id: string;
+  sync_type: PayrollSyncType;
+  status: 'success' | 'failed' | 'partial';
+  records_processed: number;
+  records_synced: number;
+  error_message: string | null;
+  sync_started_at: string;
+  sync_completed_at: string | null;
 }

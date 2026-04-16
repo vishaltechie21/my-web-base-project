@@ -16,7 +16,7 @@ import OrganizationPasswordReset from '../../components/organizations/Organizati
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
-import { StatCard } from '../../components/Statcard'
+import { StatCard } from '../../components/StatCard'
 import TaskWidget from '../../components/TaskWidget'
 
 type Lead = Database['public']['Tables']['leads']['Row']

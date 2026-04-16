@@ -5,7 +5,126 @@ import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
 import type { Feedback, FeedbackStatus, FeedbackAttachment } from '../../types/feedback';
+import type { CrmUserProfile } from '../../types/user';
 import { supabase } from '../../lib/supabase';
+
+function AttachmentPreview({ attachment, onDownload, user }: { attachment: FeedbackAttachment, onDownload: (a: FeedbackAttachment) => void, user: CrmUserProfile | null }) {
+  const [isOpen, setIsOpen] = useState(true);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const isImage = attachment.file_type.toLocaleLowerCase().includes('image');
+  const isPDF = attachment.file_type.toLocaleLowerCase().includes('pdf');
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const url = attachment.file_url;
+    let objectUrl: string | null = null;
+
+    if (attachment.file_url.startsWith('doc_id:')) {
+      if (!user) return;
+      const docId = attachment.file_url.split(':')[1];
+      const docService = new DocumentService(user);
+      docService.downloadDocument(docId).then(blob => {
+        objectUrl = URL.createObjectURL(blob);
+        setPreviewUrl(objectUrl);
+      }).catch(err => {
+        console.error('Failed to load preview blob', err);
+      });
+    } else {
+      setPreviewUrl(url);
+    }
+
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [isOpen, attachment.file_url, user]);
+
+  if (!isOpen) {
+    return (
+      <div className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-primary transition-all mb-2">
+        <div className="flex items-center gap-2 overflow-hidden">
+          <i className={`fas ${isImage ? 'fa-image text-blue-500' : isPDF ? 'fa-file-pdf text-red-500' : 'fa-file-alt text-gray-500'} flex-shrink-0`}></i>
+          <span className="text-sm font-medium text-gray-700 truncate">{attachment.file_name}</span>
+        </div>
+        <div className="flex items-center gap-3 flex-shrink-0 ml-2">
+          <button
+            onClick={() => setIsOpen(true)}
+            className="text-xs font-semibold text-primary hover:text-primary-dark"
+          >
+            Show Preview
+          </button>
+          <button
+            onClick={() => onDownload(attachment)}
+            className="text-xs font-semibold text-gray-500 hover:text-gray-700"
+          >
+            Download
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 p-4 bg-gray-100 rounded-xl border border-gray-200 shadow-sm">
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2 overflow-hidden mr-4">
+          <i className={`fas ${isImage ? 'fa-image text-blue-500' : isPDF ? 'fa-file-pdf text-red-500' : 'fa-file-alt text-gray-500'} flex-shrink-0`}></i>
+          <span className="text-sm font-bold text-gray-800 truncate">{attachment.file_name}</span>
+        </div>
+        <div className="flex items-center gap-3 flex-shrink-0">
+          <button
+            onClick={() => onDownload(attachment)}
+            className="text-xs font-bold text-primary hover:underline"
+          >
+            Download
+          </button>
+          <button
+            onClick={() => setIsOpen(false)}
+            className="text-xs font-bold text-gray-500 hover:text-red-500"
+          >
+            Close Preview
+          </button>
+        </div>
+      </div>
+      
+      {isImage && previewUrl && (
+        <div className="mt-2 rounded-lg overflow-hidden border border-gray-200 bg-white shadow-inner">
+          <img 
+            src={previewUrl} 
+            alt={attachment.file_name} 
+            className="max-h-96 mx-auto object-contain"
+            onError={(e) => (e.currentTarget.src = 'https://placehold.co/400x300?text=Preview+Unavailable')}
+          />
+        </div>
+      )}
+      
+      {isPDF && previewUrl && (
+        <div className="mt-2 rounded-lg overflow-hidden border border-gray-200 bg-white h-[500px] shadow-inner">
+          <iframe 
+            src={`${previewUrl}#toolbar=0`} 
+            className="w-full h-full border-none"
+            title={attachment.file_name}
+          />
+        </div>
+      )}
+      
+      {!isImage && !isPDF && (
+        <div className="mt-2 p-10 border-2 border-dashed border-gray-200 rounded-lg flex flex-col items-center justify-center bg-gray-50 text-gray-400">
+          <i className="fas fa-file-alt text-4xl mb-3"></i>
+          <p className="text-sm font-medium">Preview not available</p>
+          <p className="text-xs mt-1">Please download the file to view its contents</p>
+        </div>
+      )}
+      
+      {!previewUrl && (isImage || isPDF) && (
+        <div className="mt-2 py-20 flex flex-col items-center justify-center bg-white rounded-lg border">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mb-3"></div>
+          <p className="text-xs text-gray-500 font-medium tracking-wide">Loading preview...</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function FeedbackDetail() {
   const { id } = useParams<{ id: string }>();
@@ -51,7 +170,7 @@ export default function FeedbackDetail() {
       .on(
         'postgres_changes',
         {
-          event: 'UPDATE',
+          event: '*', // Listen to all events to be more robust
           schema: 'public',
           table: 'feedback',
           filter: `id=eq.${id}`,
@@ -266,7 +385,7 @@ export default function FeedbackDetail() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-hidden flex">
+      <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
         {/* Chat Section */}
         <div className="flex-1 flex flex-col min-w-0 bg-white shadow-xl m-4 rounded-xl border border-gray-200 overflow-hidden">
           {/* Feedback Description Area */}
@@ -280,16 +399,14 @@ export default function FeedbackDetail() {
                 {feedback.attachments && feedback.attachments.length > 0 && (
                   <div className="mt-4 pt-4 border-t border-gray-200">
                     <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Attachments ({feedback.attachments.length})</h4>
-                    <div className="flex flex-wrap gap-3">
+                    <div className="space-y-4">
                       {feedback.attachments.map((file, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => handleDownload(file)}
-                          className="flex items-center px-3 py-2 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-primary hover:shadow-md transition-all text-left"
-                        >
-                          <i className={`fas ${file.file_type.includes("image") ? "fa-image" : file.file_type.includes("pdf") ? "fa-file-pdf" : "fa-file-alt"} mr-2 text-gray-400`}></i>
-                          <span className="text-sm font-medium text-gray-700 truncate max-w-[150px]">{file.file_name}</span>
-                        </button>
+                        <AttachmentPreview 
+                          key={idx} 
+                          attachment={file} 
+                          onDownload={handleDownload} 
+                          user={user}
+                        />
                       ))}
                     </div>
                   </div>
@@ -307,7 +424,7 @@ export default function FeedbackDetail() {
               
               return (
                 <div key={msg.id || idx} className={`flex gap-3 ${isMe ? "flex-row-reverse" : "flex-row"} ${!showAvatar ? "mt-[-1.25rem]" : ""}`}>
-                  <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold transition-all duration-200 ${isMe ? "bg-primary/10 text-primary" : "bg-gray-200 text-gray-600"} ${!showAvatar ? "opacity-0 scale-0" : "opacity-100 scale-100"}`}>
+                  <div className={`w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold transition-all duration-200 ${isMe ? "bg-primary text-white" : "bg-gray-200 text-gray-600"} ${!showAvatar ? "opacity-0 scale-0" : "opacity-100 scale-100"}`}>
                     {senderName.charAt(0).toUpperCase()}
                   </div>
                   <div className={`flex flex-col max-w-[80%] ${isMe ? "items-end" : "items-start"}`}>
@@ -318,6 +435,19 @@ export default function FeedbackDetail() {
                     }`}>
                       <p className="whitespace-pre-wrap text-[15px] leading-relaxed select-text">{msg.content}</p>
                       
+                       {msg.attachments && msg.attachments.length > 0 && (
+                          <div className="mt-3 space-y-2">
+                            {msg.attachments.map((file, fIdx) => (
+                                <AttachmentPreview 
+                                  key={fIdx} 
+                                  attachment={file} 
+                                  onDownload={handleDownload} 
+                                  user={user}
+                                />
+                            ))}
+                          </div>
+                        )}
+
                       <div className={`absolute bottom-full mb-1 px-2 py-1 bg-gray-900/80 text-white text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none ${isMe ? "right-0" : "left-0"}`}>
                         {new Date(msg.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}
                       </div>
@@ -325,7 +455,7 @@ export default function FeedbackDetail() {
                     {showAvatar && (
                       <div className={`text-[10px] text-gray-400 mt-1 flex gap-2 mx-1 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
                         <span className="font-semibold text-gray-500 opacity-80">{senderName}</span>
-                        <span className="opacity-40">�</span>
+                        <span className="opacity-40">•</span>
                         <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                       </div>
                     )}
@@ -333,7 +463,7 @@ export default function FeedbackDetail() {
                 </div>
               );
             })}
-            {feedback.messages?.length === 0 && (
+            {(!feedback.messages || feedback.messages?.length === 0) && (
               <div className="flex flex-col items-center justify-center h-full text-gray-400 space-y-2 py-10">
                 <i className="far fa-comments text-4xl mb-2 opacity-20"></i>
                 <p className="text-sm font-medium">No messages yet</p>
@@ -410,10 +540,10 @@ export default function FeedbackDetail() {
               <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-2">Sender</label>
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center font-bold border border-blue-100">
-                  {feedback.sender?.full_name?.charAt(0) || feedback.sender_id?.charAt(0) || "U"}
+                  {feedback.is_anonymous ? 'A' : (feedback.sender?.full_name?.charAt(0) || "U")}
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-gray-900">{feedback.sender?.full_name || "System User"}</p>
+                  <p className="text-sm font-semibold text-gray-900">{feedback.is_anonymous ? 'Anonymous' : (feedback.sender?.full_name || "System User")}</p>
                   <p className="text-xs text-gray-500 capitalize">{feedback.sender?.role?.replace("_", " ") || "User"}</p>
                 </div>
               </div>

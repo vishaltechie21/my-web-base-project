@@ -533,5 +533,137 @@ export class PayrollController {
       });
     }
   }
+
+  static async getPayrollConfig(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+
+      if (!organizationId) {
+        res.status(400).json({ error: 'Organization ID is required' });
+        return;
+      }
+
+      const { data: config, error } = await supabase
+        .from('payroll_config')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .single();
+
+      if (error || !config) {
+        res.status(404).json({ error: 'Payroll configuration not found' });
+        return;
+      }
+
+      res.json(config);
+    } catch (error) {
+      console.error('Error in getPayrollConfig:', error);
+      res.status(500).json({ 
+        error: 'Internal server error',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  static async configurePayroll(req: Request, res: Response): Promise<void> {
+    try {
+      const { organization_id, payroll_system, api_key, api_url, sync_enabled } = req.body;
+
+      if (!organization_id) {
+        res.status(400).json({ error: 'Organization ID is required' });
+        return;
+      }
+
+      const { data: existingConfig, error: checkError } = await supabase
+        .from('payroll_config')
+        .select('id')
+        .eq('organization_id', organization_id)
+        .single();
+
+      if (checkError && checkError.code !== 'PGRST116') throw checkError;
+
+      const configData = {
+        organization_id,
+        payroll_system,
+        api_key,
+        api_url,
+        sync_enabled: sync_enabled ?? true,
+        updated_at: new Date().toISOString()
+      };
+
+      let result;
+      if (existingConfig) {
+        // Update existing config
+        const { data, error } = await supabase
+          .from('payroll_config')
+          .update(configData)
+          .eq('organization_id', organization_id)
+          .select()
+          .single();
+
+        if (error) throw error;
+        result = data;
+      } else {
+        // Insert new config
+        const { data, error } = await supabase
+          .from('payroll_config')
+          .insert({
+            ...configData,
+            created_at: new Date().toISOString()
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+        result = data;
+      }
+
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      console.error('Error in configurePayroll:', error);
+      res.status(500).json({ 
+        error: 'Internal server error',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  static async getPayrollSyncLogs(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+      const { limit = 50, offset = 0 } = req.query;
+
+      if (!organizationId) {
+        res.status(400).json({ error: 'Organization ID is required' });
+        return;
+      }
+
+      const { data: logs, error, count } = await supabase
+        .from('payroll_sync_logs')
+        .select('*', { count: 'exact' })
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false })
+        .range(Number(offset), Number(offset) + Number(limit) - 1);
+
+      if (error) throw error;
+
+      res.json({
+        data: logs,
+        pagination: {
+          total: count,
+          limit: Number(limit),
+          offset: Number(offset)
+        }
+      });
+    } catch (error) {
+      console.error('Error in getPayrollSyncLogs:', error);
+      res.status(500).json({ 
+        error: 'Internal server error',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
 }
 

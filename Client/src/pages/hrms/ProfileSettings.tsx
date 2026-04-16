@@ -297,11 +297,11 @@ export default function HrmsProfileSettings() {
         .eq('id', profile.id)
         .single()
 
-      if (userError || !userData) {
+      if (userError || !userData || !userData.password_hash) {
         throw new Error('Failed to fetch user data')
       }
 
-      const isCurrentPasswordValid = await verifyPassword(securityData.currentPassword, userData.password_hash || '')
+      const isCurrentPasswordValid = await verifyPassword(securityData.currentPassword, userData.password_hash)
 
       if (!isCurrentPasswordValid) {
         await Swal.fire({

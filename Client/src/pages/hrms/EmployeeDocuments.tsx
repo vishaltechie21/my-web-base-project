@@ -7,7 +7,7 @@ import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndica
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/Statcard'
+import { StatCard } from '../../components/StatCard'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
 

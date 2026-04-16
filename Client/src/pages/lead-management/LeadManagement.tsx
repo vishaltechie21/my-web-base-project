@@ -6,7 +6,7 @@ import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '../../types/assignment';
 import Swal from 'sweetalert2';
-import { StatCard } from '../../components/Statcard';
+import { StatCard } from '../../components/StatCard';
 
 const ASSIGNMENT_METHOD_META: Record<
   AssignmentMethod | 'performance_based' | 'custom',
