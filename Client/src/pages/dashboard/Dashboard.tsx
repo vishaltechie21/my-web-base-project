@@ -15,7 +15,7 @@ import { inventoryDashboardService, type InventoryDashboardData } from '../../se
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
 import { formatDate } from '../../utils/dateFormat'
-import StatCard from '../../components/Statcard'
+import StatCard from '../../components/StatCard'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 

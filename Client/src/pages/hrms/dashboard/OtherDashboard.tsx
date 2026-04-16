@@ -8,7 +8,7 @@ import { HrmsDashboardService } from '../../../services/hrmsDashboardService'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import Loader from '../../../components/Loader'
-import { StatCard } from '../../../components/Statcard'
+import { StatCard } from '../../../components/StatCard'
 interface OtherDashboardProps {
   profile: CrmUserProfile
 }

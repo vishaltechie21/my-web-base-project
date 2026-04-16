@@ -13,4 +13,14 @@ export interface CrmUserProfile {
   is_available_for_calls?: boolean;
   tata_extension?: string | null;
   callerdesk_extension?: string | null;
+  // HRMS fields
+  employee_id?: string | null;
+  date_of_joining?: string | null;
+  department?: string | null;
+  designation?: string | null;
+  employment_type?: string | null;
+  employment_status?: string | null;
+  reporting_manager_id?: string | null;
+  hr_manager_id?: string | null;
+  parent_id?: string | null;
 }

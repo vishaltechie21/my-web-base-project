@@ -13,7 +13,7 @@ import {
 import TaskWidget from '../../components/TaskWidget'
 import CreateTaskModal from '../../components/CreateTaskModal'
 import Swal from 'sweetalert2'
-import StatCard from '../../components/Statcard'
+import StatCard from '../../components/StatCard'
 
 // Define colors matching the theme
 const COLORS = {

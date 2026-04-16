@@ -8,7 +8,7 @@ import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from 
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
-import StatCard from '../../components/Statcard';
+import StatCard from '../../components/StatCard';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 import { formatDate, formatCallTime } from '../../utils/timeFormat';
 import {

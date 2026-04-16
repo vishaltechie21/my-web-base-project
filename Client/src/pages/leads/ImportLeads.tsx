@@ -163,91 +163,14 @@ function parseDateTime(value: unknown): string | null {
   return null
 }
 
-// Helper function to map priority values to valid enum values
-// Valid values: 'Normal', 'High', 'Urgent'
-function mapPriority(value: unknown): string | null {
-  if (!value) return null
-  
-  const priorityStr = String(value).trim().toLowerCase()
-  
-  // Map common priority variations to valid enum values
-  const priorityMap: { [key: string]: 'Normal' | 'High' | 'Urgent' } = {
-    // Low priority
-    'low': 'Normal',
-    'minimal': 'Normal',
-    'minor': 'Normal',
-    'routine': 'Normal',
-    
-    // Normal/Medium priority
-    'normal': 'Normal',
-    'medium': 'Normal',
-    'standard': 'Normal',
-    'default': 'Normal',
-    
-    // High priority
-    'high': 'High',
-    'important': 'High',
-    'critical': 'Urgent', // Some systems map critical to high
-    'major': 'High',
-    'serious': 'High',
-    
-    // Urgent priority
-    'urgent': 'Urgent',
-    'emergency': 'Urgent',
-    'asap': 'Urgent',
-    'immediate': 'Urgent',
-    'top': 'Urgent'
-  }
-  
-  return priorityMap[priorityStr] || null
-}
-
 // Helper function to get value from row with multiple possible column name variations
-// Handles case-insensitive and trimmed column matching
 function getRowValue(row: ExcelRow, possibleKeys: string[]): string | null {
-  // Strategy 1: Exact match first
   for (const key of possibleKeys) {
     const value = row[key]
     if (value !== null && value !== undefined && String(value).trim() !== '') {
       return String(value).trim()
     }
   }
-
-  // Strategy 2: Case-insensitive match
-  const lowerPossibleKeys = possibleKeys.map(k => k.toLowerCase())
-  const rowKeys = Object.keys(row)
-  
-  for (const rowKey of rowKeys) {
-    if (lowerPossibleKeys.includes(rowKey.toLowerCase())) {
-      const value = row[rowKey]
-      if (value !== null && value !== undefined && String(value).trim() !== '') {
-        console.log(`✅ Found column (case-insensitive): "${rowKey}" = "${String(value).trim()}"`)
-        return String(value).trim()
-      }
-    }
-  }
-
-  // Strategy 3: Partial/keyword matching
-  for (const key of possibleKeys) {
-    const searchKeyword = key.toLowerCase().trim()
-    for (const rowKey of rowKeys) {
-      const rowKeyLower = rowKey.toLowerCase().trim()
-      
-      // Check if they match or contain each other
-      if (
-        searchKeyword === rowKeyLower ||
-        searchKeyword.includes(rowKeyLower) ||
-        rowKeyLower.includes(searchKeyword)
-      ) {
-        const value = row[rowKey]
-        if (value !== null && value !== undefined && String(value).trim() !== '') {
-          console.log(`✅ Found column (partial match): "${rowKey}" = "${String(value).trim()}"`)
-          return String(value).trim()
-        }
-      }
-    }
-  }
-
   return null
 }
 
@@ -439,12 +362,7 @@ function mapExcelRowToDb(row: ExcelRow, organizationId?: string): LeadsInsert {
       return parseIsDeal(isDealValue)
     })(),
     email: email,
-    priority: (() => {
-      const priorityValue = getRowValue(row, ['Priority', 'PRIORITY', 'priority'])
-      if (!priorityValue) return null
-      const mapped = mapPriority(priorityValue)
-      return mapped as Database['public']['Enums']['crm_lead_priority'] | null
-    })(),
+    priority: getRowValue(row, ['Priority', 'PRIORITY', 'priority']) ? (getRowValue(row, ['Priority', 'PRIORITY', 'priority']) as Database['public']['Enums']['crm_lead_priority']) : null,
     private: getRowValue(row, ['Private', 'PRIVATE', 'private']) ? parseBoolean(getRowValue(row, ['Private', 'PRIVATE', 'private'])!) : null,
     web_page: getRowValue(row, ['Web Page', 'WEB PAGE', 'web page', 'WebPage', 'Website', 'WEBSITE', 'URL', 'url']) || null,
     email_opt_out: getRowValue(row, ['Email Opt Out', 'EMAIL OPT OUT', 'email opt out', 'EmailOptOut']) ? parseBoolean(getRowValue(row, ['Email Opt Out', 'EMAIL OPT OUT', 'email opt out', 'EmailOptOut'])!) : null,
@@ -607,17 +525,6 @@ export default function ImportLeads() {
   }, [profile])
 
   const processExcelData = async (json: ExcelRow[]) => {
-    // Debug: Log Excel structure
-    if (json.length > 0) {
-      console.log('========== EXCEL FILE ANALYSIS ==========')
-      console.log('✅ Column names found:', Object.keys(json[0]))
-      console.log('📊 Total rows:', json.length)
-      console.log('📋 First 2 rows data:')
-      json.slice(0, 2).forEach((row, idx) => {
-        console.log(`Row ${idx}:`, row)
-      })
-    }
-
     setPreviewData(json)
 
     // Validate leads when file is parsed
@@ -625,21 +532,7 @@ export default function ImportLeads() {
     if (organizationId && json.length > 0) {
       const mapped: LeadsInsert[] = json.map((row, index) => {
         const rowWithIndex = { ...row, __index: index }
-        const lead = mapExcelRowToDb(rowWithIndex, organizationId)
-        
-        // Debug first 3 rows
-        if (index < 3) {
-          console.log(`\n📍 ROW ${index} EXTRACTED:`)
-          console.log(`  First Name: "${lead.first_name}"`)
-          console.log(`  Last Name: "${lead.last_name}"`)
-          console.log(`  Full Name: "${lead.full_name}"`)
-          console.log(`  Phone: "${lead.phone}"`)
-          console.log(`  Email: "${lead.email}"`)
-          console.log(`  Status: "${lead.status}"`)
-          console.log(`  Lead Source: "${lead.lead_source}"`)
-        }
-        
-        return lead
+        return mapExcelRowToDb(rowWithIndex, organizationId)
       })
 
       // 1. Static Validation
@@ -651,10 +544,6 @@ export default function ImportLeads() {
             rowIndex: i,
             errors
           })
-          // Log validation errors for first 3 rows
-          if (i < 3) {
-            console.log(`❌ Row ${i} validation errors:`, errors)
-          }
         }
       }
 
@@ -678,14 +567,6 @@ export default function ImportLeads() {
         }
       })
       setDuplicateErrors(dbDuplicateMap)
-      
-      // Final summary
-      console.log('\n📊 IMPORT SUMMARY:')
-      console.log(`  Total rows: ${mapped.length}`)
-      console.log(`  Rows with phone: ${mapped.filter(m => m.phone).length}`)
-      console.log(`  Rows empty phone: ${mapped.filter(m => !m.phone).length}`)
-      console.log(`  Validation errors: ${updatedMap.size}`)
-      console.log('========== END ANALYSIS ==========\n')
     }
   }
 
@@ -1450,25 +1331,11 @@ export default function ImportLeads() {
         return { ...lead, id: uniqueId }
       })
 
-      // Get authentication token from localStorage using same method as getAuthHeaders()
+      const authData = localStorage.getItem('supabase.auth.token');
       let token = '';
-      try {
-        const savedSession = localStorage.getItem('user_session');
-        if (savedSession) {
-          const parsed = JSON.parse(savedSession);
-          token = parsed.token || '';
-          if (token) {
-            console.log('✅ Auth token retrieved successfully from user_session');
-          }
-        }
-      } catch (_e) {
-        console.error('Error retrieving auth token:', _e);
-      }
-      
-      if (!token) {
-        console.error('❌ No authentication token found in localStorage');
-        showErrorPopup('Authentication failed. Please log in again.');
-        return;
+      if (authData) {
+        const parsed = JSON.parse(authData);
+        token = parsed.currentSession?.access_token || '';
       }
 
       let insertData: Database['public']['Tables']['leads']['Row'][] | undefined;
@@ -1485,30 +1352,19 @@ export default function ImportLeads() {
         });
 
         const result = await response.json();
-        
-        console.log('📡 Import API Response:', {
-          status: response.status,
-          statusText: response.statusText,
-          success: result.success,
-          error: result.error,
-          leadsCount: result.leads?.length
-        });
-
         if (response.ok && result.success) {
           insertData = result.leads;
         } else {
-          error = new Error(result.error || `Import failed (${response.status}: ${response.statusText})`);
+          error = new Error(result.error || 'Import failed via API');
         }
       } catch (e) {
         error = e as Error;
-        console.error('📡 Fetch error:', error);
       }
 
       if (error) {
         setIsImporting(false)
         Swal.close()
-        console.error('❌ Import error:', error)
-       
+        console.error('Import error:', error)
         showErrorPopup(`API error: ${error.message}. Please check your data and try again.`)
         return
       }

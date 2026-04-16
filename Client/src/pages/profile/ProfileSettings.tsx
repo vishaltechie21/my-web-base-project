@@ -399,12 +399,12 @@ export default function ProfileSettings() {
         .eq('id', profile.id)
         .single()
 
-      if (userError || !userData) {
+      if (userError || !userData || !userData.password_hash) {
         throw new Error('Failed to fetch user data')
       }
 
       // Verify the current password
-      const isCurrentPasswordValid = await verifyPassword(securityData.currentPassword, userData.password_hash || '')
+      const isCurrentPasswordValid = await verifyPassword(securityData.currentPassword, userData.password_hash)
 
       if (!isCurrentPasswordValid) {
         await Swal.fire({

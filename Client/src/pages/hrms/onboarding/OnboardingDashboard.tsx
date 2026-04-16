@@ -9,7 +9,7 @@ import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersInd
 import type { OnboardingDashboardStats, OnboardingListItem, OnboardingStatus, ChecklistItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../../utils/pagination'
-import { StatCard } from '../../../components/Statcard'
+import { StatCard } from '../../../components/StatCard'
 
 export default function OnboardingDashboard() {
   const { data: profile } = useProfile()

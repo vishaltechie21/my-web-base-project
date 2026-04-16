@@ -17,7 +17,7 @@ import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
-import { StatCard } from '../../components/Statcard'
+import { StatCard } from '../../components/StatCard'
 
 
 type ReopenRequestInfo = {

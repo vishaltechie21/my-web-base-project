@@ -10,7 +10,7 @@ import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/Statcard'
+import { StatCard } from '../../components/StatCard'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '../../utils/inputSanitizers'
 
 // Import useDebounce hook

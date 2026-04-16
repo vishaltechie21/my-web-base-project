@@ -211,7 +211,7 @@ export class PayrollService {
       }
     }
 
-    return data as EmployeeSalaryStructure
+    return data as unknown as EmployeeSalaryStructure
   }
 
   /**
@@ -235,16 +235,28 @@ export class PayrollService {
    */
   async getPayrollRecords(params: {
     organizationId: string
-    month: number
-    year: number
+    month?: number
+    year?: number
+    userId?: string
   }): Promise<EmployeePayroll[]> {
-    const { data, error } = await supabase
+    let query = supabase
       .from('payroll' as any)
       .select('*, user:users(id, name, email, employee_id, department, designation, bank_account_number, bank_ifsc)')
       .eq('organization_id', params.organizationId)
-      .eq('month', params.month)
-      .eq('year', params.year)
-      .order('created_at', { ascending: false })
+
+    if (typeof params.month === 'number') {
+      query = query.eq('month', params.month)
+    }
+
+    if (typeof params.year === 'number') {
+      query = query.eq('year', params.year)
+    }
+
+    if (params.userId) {
+      query = query.eq('user_id', params.userId)
+    }
+
+    const { data, error } = await query.order('created_at', { ascending: false })
 
     if (error) throw error
     return (data as unknown as EmployeePayroll[]) || []
@@ -257,6 +269,7 @@ export class PayrollService {
     organization_id: string
     month: number
     year: number
+    user_id?: string
   }): Promise<void> {
     // This would typically involve a complex calculation logic, usually on the backend.
     // However, if we're doing it client-side as per instructions, we might need a separate utility.

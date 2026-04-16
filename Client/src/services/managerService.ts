@@ -477,9 +477,9 @@ export class ManagerService {
       throw new Error('Unauthorized: Manager role required')
     }
 
-    const updateData: Partial<{ status: string; notes?: string }> = { status }
+    const updateData: Database['public']['Tables']['leads']['Update'] = { status }
     if (notes) {
-      updateData.notes = notes
+      updateData.description = notes
     }
 
     const { error } = await supabase
