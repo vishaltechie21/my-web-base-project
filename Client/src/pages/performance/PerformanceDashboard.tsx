@@ -13,7 +13,7 @@ import {
 import TaskWidget from '../../components/TaskWidget'
 import CreateTaskModal from '../../components/CreateTaskModal'
 import Swal from 'sweetalert2'
-import { StatCard } from '../../components/StatCard'
+import StatCard from '../../components/Statcard'
 
 // Define colors matching the theme
 const COLORS = {
@@ -211,7 +211,7 @@ export default function PerformanceDashboard() {
           value={stats.total.toLocaleString()}
           icon="fas fa-tasks"
           onClick={() => setSelectedStatus('all')}
-          isActive={selectedStatus === 'all'}
+          variant="primary"
         />
         <StatCard
           title="Completed"
@@ -220,6 +220,7 @@ export default function PerformanceDashboard() {
           color="text-success"
           onClick={() => setSelectedStatus('closed')}
           isActive={selectedStatus === 'closed'}
+          variant='success'
         />
         <StatCard
           title="Open Tasks"
@@ -228,12 +229,14 @@ export default function PerformanceDashboard() {
           color="text-warning"
           onClick={() => setSelectedStatus('open')}
           isActive={selectedStatus === 'open'}
+          variant='warning'
         />
-        <StatCard
-          title="Completion Rate"
-          value={`${stats.completionRate.toFixed(1)}%`}
-          icon="fas fa-percentage"
+        <StatCard 
+          title="Completion Rate" 
+          value={`${stats.completionRate.toFixed(1)}%`} 
+          icon="fas fa-percentage" 
           color="text-info"
+          variant='info'
         />
       </div>
 
@@ -434,5 +437,4 @@ export default function PerformanceDashboard() {
     </div>
   )
 }
-
 

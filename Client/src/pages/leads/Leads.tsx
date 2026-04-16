@@ -29,9 +29,9 @@ import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../ut
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
-import { StatCard } from '../../components/StatCard'
 import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
+import { StatCard } from '../../components/Statcard'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -1928,46 +1928,42 @@ export default function Leads() {
                 </div>
               </div>
 
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                {/* Total Leads */}
+              {/* Stats Cards - Show for all roles including administrators */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-10">
                 <StatCard
-                  title={profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' : profile?.role === 'manager' ? 'Agent Leads' : 'Total Leads'}
+                  title={profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
+                    profile?.role === 'manager' ? 'Agent Leads' :
+                      'Total Leads'}
                   value={totalLeadsCount}
                   icon="fas fa-chart-bar"
-                  color="primary"
-                  isActive={statusFilter === 'all'}
-                  onClick={() => setStatusFilter('all')}
+                  variant="primary"
                 />
 
-                {/* Contacted Leads */}
                 <StatCard
                   title="Contacted Leads"
                   value={contactedCount}
                   icon="fas fa-phone"
-                  color="success"
+                  onClick={() => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted')}
                   isActive={statusFilter === 'Contacted'}
-                  onClick={() => setStatusFilter('Contacted')}
+                  variant="success"
                 />
 
-                {/* Non Contacted Leads */}
                 <StatCard
                   title="Non Contacted Leads"
                   value={notContactedCount}
                   icon="fas fa-user-clock"
-                  color="warning"
+                  onClick={() => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted')}
                   isActive={statusFilter === 'Not Contacted'}
-                  onClick={() => setStatusFilter('Not Contacted')}
+                  variant="error"
                 />
 
-                {/* Other Lead */}
                 <StatCard
                   title="Other Lead"
                   value={otherLeadCount}
                   icon="fas fa-ellipsis-h"
-                  color="error"
+                  onClick={() => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other')}
                   isActive={statusFilter === 'Other'}
-                  onClick={() => setStatusFilter('Other')}
+                  variant="info"
                 />
               </div>
 

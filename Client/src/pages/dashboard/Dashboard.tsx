@@ -15,7 +15,7 @@ import { inventoryDashboardService, type InventoryDashboardData } from '../../se
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
 import { formatDate } from '../../utils/dateFormat'
-import { StatCard } from '../../components/StatCard'
+import StatCard from '../../components/Statcard'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -488,8 +488,6 @@ export default function Dashboard() {
     </div>
   )
 }
-
-
 
 const renderPipelineLegend = ({ payload }: LegendContentProps) => {
   if (!payload || payload.length === 0) {
@@ -1246,6 +1244,7 @@ function getMetricsCards({
               navigateTo('/organizations')
             }}
             isActive={activeCard === 'organizations'}
+            variant='primary'
           />
           <StatCard
             title="Total Deals"
@@ -1256,6 +1255,7 @@ function getMetricsCards({
               navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
+            variant='success'
           />
           <StatCard
             title="Open Tasks"
@@ -1266,6 +1266,7 @@ function getMetricsCards({
               navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
             isActive={activeCard === 'tasks'}
+            variant='warning'
           />
           <StatCard
             title="Total Leads"
@@ -1276,6 +1277,7 @@ function getMetricsCards({
               navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
+            variant='error'
           />
           <StatCard
             title="Projects"
@@ -1286,6 +1288,7 @@ function getMetricsCards({
               navigateTo('/projects')
             }}
             isActive={activeCard === 'projects'}
+            variant='info'
           />
         </>
       )
@@ -1302,6 +1305,7 @@ function getMetricsCards({
               navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
+            variant='primary'
           />
           <StatCard
             title="Users"
@@ -1312,6 +1316,7 @@ function getMetricsCards({
               navigate(getRoleBasedRoute('/my-organization', profile?.role))
             }}
             isActive={activeCard === 'users'}
+            variant='success'
           />
           <StatCard
             title="Deals"
@@ -1322,6 +1327,7 @@ function getMetricsCards({
               navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
+            variant='warning'
           />
           <StatCard
             title="Open Tasks"
@@ -1333,6 +1339,7 @@ function getMetricsCards({
               navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
             isActive={activeCard === 'tasks'}
+            variant='error'
           />
           <StatCard
             title="Projects"
@@ -1343,6 +1350,7 @@ function getMetricsCards({
               navigateTo('/projects')
             }}
             isActive={activeCard === 'projects'}
+            variant='info'
           />
         </>
       )
@@ -1359,6 +1367,7 @@ function getMetricsCards({
               navigateTo('/leads')
             }}
             isActive={activeCard === 'leads'}
+            variant='primary'
           />
           <StatCard
             title="Team Deals"
@@ -1369,6 +1378,7 @@ function getMetricsCards({
               navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
+            variant='success'
           />
           <StatCard
             title="Total Agents"
@@ -1379,6 +1389,7 @@ function getMetricsCards({
               navigate('/organization/team')
             }}
             isActive={activeCard === 'agents'}
+            variant='info'
           />
           <StatCard
             title="Open Tasks"
@@ -1389,6 +1400,7 @@ function getMetricsCards({
               navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
             isActive={activeCard === 'tasks'}
+            variant='warning'
           />
           <StatCard
             title="Total Projects"
@@ -1399,6 +1411,7 @@ function getMetricsCards({
               navigateTo('/projects')
             }}
             isActive={activeCard === 'projects'}
+            variant='error'
           />
         </>
       )
@@ -1416,6 +1429,7 @@ function getMetricsCards({
               navigateTo('/leads?status=all')
             }}
             isActive={activeCard === 'all-leads'}
+            variant='primary'
           />
           <StatCard
             title="Contacted Leads"
@@ -1426,6 +1440,7 @@ function getMetricsCards({
               navigateTo('/leads?status=Contacted')
             }}
             isActive={activeCard === 'contacted-leads'}
+            variant='success'
           />
           <StatCard
             title="Open Tasks"
@@ -1436,6 +1451,7 @@ function getMetricsCards({
               navigate(getRoleBasedRoute('/activities', profile?.role))
             }}
             isActive={activeCard === 'tasks'}
+            variant='warning'
           />
           <StatCard
             title="All Deals"
@@ -1446,6 +1462,7 @@ function getMetricsCards({
               navigateTo('/deals')
             }}
             isActive={activeCard === 'deals'}
+            variant='info'
           />
           <StatCard
             title="Total Projects"
@@ -1456,6 +1473,7 @@ function getMetricsCards({
               navigateTo('/projects')
             }}
             isActive={activeCard === 'projects'}
+            variant='error'
           />
         </>
       )

@@ -7,6 +7,7 @@ import { inventoryDashboardService, type InventoryDashboardData } from '../../se
 import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
 import { formatDate } from '../../utils/dateFormat'
+import { StatCard } from '../../components/Statcard'
 
 interface ProjectAgent {
   id: string
@@ -335,55 +336,41 @@ export default function Projects() {
 
       
       {metrics && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-10">
-          {Object.entries(metrics).map(([key, metric], index) => {
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-10">
+          {Object.entries(metrics).map(([key, metric]) => {
             const getIcon = () => {
               switch (key) {
-                case 'totalUnits': return 'fa-warehouse'
-                case 'availableUnits': return 'fa-circle-check'
-                case 'bookedUnits': return 'fa-bookmark'
-                case 'holdUnits': return 'fa-hand-paper'
-                case 'strongHoldUnits': return 'fa-lock'
-                case 'soldUnits': return 'fa-file-invoice'
-                default: return 'fa-chart-bar'
+                case 'totalUnits': return 'fas fa-home'
+                case 'availableUnits': return 'fas fa-circle-check'
+                case 'bookedUnits': return 'fas fa-bookmark'
+                case 'holdUnits': return 'fas fa-hand-paper'
+                case 'strongHoldUnits': return 'fas fa-lock'
+                case 'soldUnits': return 'fas fa-file-invoice'
+                default: return 'fas fa-chart-bar'
               }
             }
-            const getColors = () => {
-              const bgColors = ['bg-primary', 'bg-success', 'bg-info', 'bg-warning', 'bg-chart-purple', 'bg-error']
-              const textColors = ['text-primary', 'text-success', 'text-info', 'text-warning', 'text-chart-purple', 'text-error']
-              return { bg: bgColors[index] || 'bg-primary', text: textColors[index] || 'text-primary' }
-            }
-            const colors = getColors()
-            
-            return (
-              <div 
-                key={key} 
-                onClick={() => navigate(`/inventory/details?status=${key}`)}
-                className="bg-white p-6 rounded-2xl shadow-lg border border-neutral-100 hover:shadow-xl transition-all duration-300 group overflow-hidden relative cursor-pointer active:scale-95"
-              >
-                <div className={`absolute top-0 right-0 w-24 h-24 opacity-5 -mr-6 -mt-6 rounded-full ${colors.bg}`}></div>
-                
-                <div className="flex items-start justify-between mb-4">
-                  <div className={`w-12 h-12 ${colors.bg}/10 rounded-xl flex items-center justify-center`}>
-                    <i className={`fas ${getIcon()} ${colors.text} text-xl`}></i>
-                  </div>
-                  {metric.trend !== 0 && (
-                    <span className={`text-xs font-bold px-2 py-1 rounded-full ${metric.trendDirection === 'up' ? 'bg-success-light text-success' : 'bg-error-light text-error'}`}>
-                      {metric.trend > 0 ? '+' : ''}{metric.trend}%
-                    </span>
-                  )}
-                </div>
 
-                <div className="space-y-2">
-                  <p className="text-xs font-bold text-neutral-500 uppercase tracking-widest">{metric.label}</p>
-                  <div className="flex items-baseline gap-1">
-                    <h3 className={`text-4xl font-black ${colors.text}`}>{metric.value.toLocaleString()}</h3>
-                    <span className="text-[10px] font-bold text-neutral-400 uppercase">Total Units</span>
-                  </div>
-                </div>
-                
-                <div className={`absolute bottom-0 left-0 h-1.5 w-full ${colors.bg}`}></div>
-              </div>
+            const getVariant = () => {
+              switch (key) {
+                case 'totalUnits': return 'primary'
+                case 'availableUnits': return 'success'
+                case 'bookedUnits': return 'info'
+                case 'holdUnits': return 'warning'
+                case 'strongHoldUnits': return 'primary'
+                case 'soldUnits': return 'error'
+                default: return 'primary'
+              }
+            }
+
+            return (
+              <StatCard
+                key={key}
+                title={metric.label}
+                value={metric.value.toLocaleString()}
+                icon={getIcon()}
+                variant={getVariant()}
+                onClick={() => navigate(`/inventory/details?status=${key}`)}
+              />
             )
           })}
         </div>

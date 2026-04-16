@@ -173,6 +173,10 @@ export default function HRMSSidebarNav({
   const canConfigureBiometric =
     isAdministrator ||
     hasPermissionSync(profile, "configure_biometric", orgPermissions);
+  const canViewPayrollNative =
+    isAdministrator ||
+    isOrganization ||
+    hasPermissionSync(profile, "manage_payroll_management", orgPermissions);
   const canManageDepartments =
     isAdministrator ||
     hasPermissionSync(profile, "manage_departments", orgPermissions);
@@ -467,8 +471,8 @@ export default function HRMSSidebarNav({
         </div>
       )}
 
-      
-      {showIntegrationSection && (
+      {/* Integration Section - Admin/Organization Only - Hidden from sidebar but accessible by URL */}
+      {/* {showIntegrationSection && (
         <div>
           <SectionHeader
             title="Integration"
@@ -490,9 +494,9 @@ export default function HRMSSidebarNav({
               )}
               {showPayrollIntegration && (
                 <NavItem
-                  to="/hrms/payroll"
-                  icon={<i className="fas fa-dollar-sign" aria-hidden></i>}
-                  label="Payroll Integration"
+                  to="/hrms/payroll/integration"
+                  icon={<i className="fas fa-plug" aria-hidden></i>}
+                  label="External Sync"
                   onClick={onNavigate}
                   collapsed={collapsed}
                 />
@@ -500,8 +504,8 @@ export default function HRMSSidebarNav({
             </div>
           )}
         </div>
-      )}
-      
+      )} */}
+      {/* HR Admin specific navigation */}
       {isOrganization && (
         <div className="space-y-2">
           <SectionHeader
@@ -616,6 +620,16 @@ export default function HRMSSidebarNav({
             </div>
           )}
         </div>
+      )}
+
+      {canViewPayrollNative && (
+        <NavItem
+          to="/hrms/payroll"
+          icon={<i className="fas fa-calculator" aria-hidden></i>}
+          label="Payroll Management"
+          onClick={onNavigate}
+          collapsed={collapsed}
+        />
       )}
     </div>
   );

@@ -16,8 +16,9 @@ import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from 
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
-import { StatCard } from '../../components/StatCard'
 import TaskWidget from '../../components/TaskWidget'
+import { StatCard } from '../../components/Statcard'
+
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -1129,43 +1130,52 @@ export default function Deals() {
                 title="Total Deals"
                 value={totalDealsCount}
                 icon="fas fa-handshake"
-                isActive={stageFilter === 'all'}
-                onClick={() => handleStageCardClick('all')}
+                variant="primary"
               />
+
               <StatCard
                 title="Qualified"
                 value={qualifiedCount}
                 icon="fas fa-check-circle"
-                isActive={stageFilter === 'Qualified'}
                 onClick={() => handleStageCardClick('Qualified')}
+                isActive={stageFilter === 'Qualified'}
+                variant="success"
               />
+
               <StatCard
                 title="Site Visits"
                 value={siteVisitCount}
                 icon="fas fa-map-marker-alt"
-                isActive={stageFilter === 'Site Visit'}
                 onClick={() => handleStageCardClick('Site Visit')}
+                isActive={stageFilter === 'Site Visit'}
+                variant="info"
               />
+
               <StatCard
                 title="Quotation"
                 value={quotationCount}
                 icon="fas fa-file-invoice"
-                isActive={stageFilter === 'Quotation'}
                 onClick={() => handleStageCardClick('Quotation')}
+                isActive={stageFilter === 'Quotation'}
+                variant="warning"
               />
+
               <StatCard
                 title="Negotiation"
                 value={negotiationCount}
                 icon="fas fa-handshake"
-                isActive={stageFilter === 'Negotiation'}
                 onClick={() => handleStageCardClick('Negotiation')}
+                isActive={stageFilter === 'Negotiation'}
+                variant="success"
               />
+
               <StatCard
                 title="Other Deals"
                 value={otherDealsCount}
                 icon="fas fa-ellipsis-h"
-                isActive={stageFilter === 'Other'}
                 onClick={() => handleStageCardClick('Other')}
+                isActive={stageFilter === 'Other'}
+                variant="info"
               />
             </div>
           )}

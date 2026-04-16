@@ -6,7 +6,7 @@ import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '../../types/assignment';
 import Swal from 'sweetalert2';
-import { StatCard } from '../../components/StatCard';
+import { StatCard } from '../../components/Statcard';
 
 const ASSIGNMENT_METHOD_META: Record<
   AssignmentMethod | 'performance_based' | 'custom',
@@ -235,7 +235,10 @@ export default function LeadManagement() {
           title="Active Rules"
           value={rules.filter(rule => rule.is_active).length}
           icon="fas fa-check-circle"
+          variant="success"
+          hoverEffect={false}
         />
+
         <StatCard
           title="Total Agents"
           value={(() => {
@@ -248,16 +251,24 @@ export default function LeadManagement() {
             return uniqueAgentIds.size;
           })()}
           icon="fas fa-users"
+          variant="primary"
+          hoverEffect={false}
         />
+
         <StatCard
           title="Default Rules"
           value={rules.filter(rule => rule.is_default).length}
           icon="fas fa-cog"
+          variant="warning"
+          hoverEffect={false}
         />
+
         <StatCard
           title="Custom Rules"
           value={rules.filter(rule => !rule.is_default).length}
           icon="fas fa-plus-circle"
+          variant="primary"
+          hoverEffect={false}
         />
       </div>
 

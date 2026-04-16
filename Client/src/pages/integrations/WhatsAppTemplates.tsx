@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import Swal from 'sweetalert2';
 import { whatsappService } from '../../services/whatsappService';
 import type { WhatsAppTemplate } from '../../services/whatsappService';
-import { StatCard } from '../../components/StatCard';
+import { StatCard } from '../../components/Statcard';
 
 interface CreateTemplateModalProps {
   isOpen: boolean;
@@ -308,30 +308,37 @@ export default function WhatsAppTemplates() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 mb-8">
         <StatCard
           title="Total Templates"
-          value={templateStats.total.toString()}
+          value={templateStats.total}
           icon="fas fa-file-alt"
-          color="primary"
+          variant="primary"
+          onClick={() => setStatusFilter(prev => prev === 'all' ? '' : 'all')}
         />
 
         <StatCard
           title="Approved"
-          value={templateStats.approved.toString()}
+          value={templateStats.approved}
           icon="fas fa-check-circle"
-          color="success"
+          variant="success"
+          onClick={() => setStatusFilter(prev => prev === 'approved' ? 'all' : 'approved')}
+          isActive={statusFilter === 'approved'}
         />
 
         <StatCard
           title="Pending"
-          value={templateStats.pending.toString()}
+          value={templateStats.pending}
           icon="fas fa-clock"
-          color="warning"
+          variant="warning"
+          onClick={() => setStatusFilter(prev => prev === 'pending' ? 'all' : 'pending')}
+          isActive={statusFilter === 'pending'}
         />
 
         <StatCard
           title="Rejected"
-          value={templateStats.rejected.toString()}
+          value={templateStats.rejected}
           icon="fas fa-times-circle"
-          color="error"
+          variant="error"
+          onClick={() => setStatusFilter(prev => prev === 'rejected' ? 'all' : 'rejected')}
+          isActive={statusFilter === 'rejected'}
         />
       </div>
 

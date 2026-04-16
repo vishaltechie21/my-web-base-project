@@ -7,7 +7,8 @@ import Loader from '../../components/Loader'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
-import { StatCard } from '../../components/StatCard'
+import StatCard from '../../components/Statcard'
+
 interface ChannelPartnerUser {
   id: string
   name: string | null
@@ -30,8 +31,6 @@ interface AgentUser {
   created_at: string
   [key: string]: unknown
 }
-
-
 
 export default function ManageChannelPartners() {
   const { data: profile } = useProfile()
@@ -344,13 +343,15 @@ export default function ManageChannelPartners() {
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mb-8">
             <StatCard
               title="Channel Partners"
-              value={filteredPartners.length.toString()}
+              value={filteredPartners.length}
               icon="fas fa-handshake"
+              variant='success'
             />
             <StatCard
               title="Total Agents"
-              value={filteredAgentsCount.toString()}
+              value={filteredAgentsCount}
               icon="fas fa-users"
+              variant='info'
             />
           </div>
 

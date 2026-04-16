@@ -22,7 +22,9 @@ import {
   removeSingleZohoFilterValue
 } from '../utils/zohoFilters';
 import TaskWidget from './TaskWidget';
-import StatCard from './StatCard';
+import { StatCard } from './Statcard';
+
+
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -1510,79 +1512,99 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           <div
             className="flex overflow-x-auto pb-4 gap-6 mb-8 scrollbar-hide snap-x snap-mandatory"
           >
-            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
+            <div className="flex-shrink-0 w-[calc(25%-18px)] snap-start">
               <StatCard
                 title="Total Calls"
-                value={stats.totalCalls.toString()}
+                value={stats.totalCalls}
                 icon="fas fa-phone"
-                color="primary"
-                isActive={activeCard === 'total-calls'}
+                variant="primary"
                 onClick={() => {
-                  setActiveCard('total-calls');
-                  setShowAvailableAgents(false);
-                  handleFilterChange('callStatus', 'all');
-                  if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
-                    const newZohoFilters = { ...zohoFilters };
-                    newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
-                    handleApplyZohoFilters(newZohoFilters);
+                  if (activeCard === 'total-calls') {
+                    setActiveCard(null);
+                    handleFilterChange('callStatus', 'all');
+                  } else {
+                    setActiveCard('total-calls');
+                    setShowAvailableAgents(false);
+                    handleFilterChange('callStatus', 'all');
+                    if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
+                      const newZohoFilters = { ...zohoFilters };
+                      newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
+                      handleApplyZohoFilters(newZohoFilters);
+                    }
                   }
                 }}
               />
             </div>
 
-            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
+            <div className="flex-shrink-0 w-[calc(25%-18px)] snap-start">
               <StatCard
                 title="Other Calls"
-                value={stats.otherCalls.toString()}
+                value={stats.otherCalls}
                 icon="fas fa-play-circle"
-                color="warning"
                 isActive={activeCard === 'other-calls'}
+                variant="warning"
                 onClick={() => {
-                  setActiveCard('other-calls');
-                  setShowAvailableAgents(false);
-                  handleFilterChange('callStatus', 'other');
+                  if (activeCard === 'other-calls') {
+                    setActiveCard(null);
+                    handleFilterChange('callStatus', 'all');
+                  } else {
+                    setActiveCard('other-calls');
+                    setShowAvailableAgents(false);
+                    handleFilterChange('callStatus', 'other');
+                  }
                 }}
               />
             </div>
 
-            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
+            <div className="flex-shrink-0 w-[calc(25%-18px)] snap-start">
               <StatCard
                 title="Missed Calls"
-                value={stats.missedCalls.toString()}
+                value={stats.missedCalls}
                 icon="fas fa-times-circle"
-                color="error"
                 isActive={activeCard === 'missed-calls'}
+                variant="error"
                 onClick={() => {
-                  setActiveCard('missed-calls');
-                  setShowAvailableAgents(false);
-                  handleFilterChange('callStatus', 'missed');
+                  if (activeCard === 'missed-calls') {
+                    setActiveCard(null);
+                    handleFilterChange('callStatus', 'all');
+                  } else {
+                    setActiveCard('missed-calls');
+                    setShowAvailableAgents(false);
+                    handleFilterChange('callStatus', 'missed');
+                  }
                 }}
               />
             </div>
 
             {user?.role !== 'agent' && (
-              <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
+              <div className="flex-shrink-0 w-[calc(25%-18px)] snap-start">
                 <StatCard
                   title="Available Agents"
-                  value={stats.availableAgents.toString()}
+                  value={stats.availableAgents}
                   icon="fas fa-users"
-                  color="info"
                   isActive={activeCard === 'available-agents'}
+                  variant="info"
                   onClick={() => {
-                    setActiveCard('available-agents');
-                    const nextShow = !showAvailableAgents;
-                    setShowAvailableAgents(nextShow);
-                    if (nextShow) {
+                    if (activeCard === 'available-agents') {
+                      setActiveCard(null);
+                      setShowAvailableAgents(false);
                       handleClearZohoFilters();
-                      setFilters(prev => ({
-                        ...prev,
-                        callType: 'all',
-                        callStatus: 'all',
-                        agentId: '',
-                        leadId: '',
-                        searchTerm: ''
-                      }));
-                      setCurrentPage(1);
+                    } else {
+                      setActiveCard('available-agents');
+                      const nextShow = !showAvailableAgents;
+                      setShowAvailableAgents(nextShow);
+                      if (nextShow) {
+                        handleClearZohoFilters();
+                        setFilters(prev => ({
+                          ...prev,
+                          callType: 'all',
+                          callStatus: 'all',
+                          agentId: '',
+                          leadId: '',
+                          searchTerm: ''
+                        }));
+                        setCurrentPage(1);
+                      }
                     }
                   }}
                 />

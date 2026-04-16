@@ -1,5 +1,5 @@
 // Local backend URL used during development
-const LOCALHOST_API_BASE_URL = 'http://localhost:3002';
+const LOCALHOST_API_BASE_URL = 'http://127.0.0.1:3002';
 
 // Render production deployment URL
 export const PRODUCTION_API_BASE_URL = 'https://crm.maxpinetechnology.com';

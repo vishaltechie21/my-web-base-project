@@ -2892,6 +2892,139 @@ export type Database = {
         }
         Relationships: []
       }
+      payroll: {
+        Row: {
+          absent_days: number | null
+          absent_deduction: number | null
+          admin_approved_at: string | null
+          admin_approved_by: string | null
+          allowances_breakdown: Json | null
+          allowances_total: number | null
+          base_pay: number | null
+          created_at: string | null
+          deductions_breakdown: Json | null
+          generated_at: string | null
+          gross_salary: number | null
+          half_days: number | null
+          id: string
+          late_days: number | null
+          late_penalty_deduction: number | null
+          late_penalty_hours: number | null
+          metadata: Json | null
+          month: number
+          net_salary: number | null
+          org_approved_at: string | null
+          org_approved_by: string | null
+          other_deductions_total: number | null
+          overtime_hours: number | null
+          overtime_pay: number | null
+          paid_at: string | null
+          paid_leaves: number | null
+          payment_reference: string | null
+          present_days: number | null
+          status: string | null
+          statutory_deductions_total: number | null
+          total_work_hours: number | null
+          updated_at: string | null
+          user_id: string
+          year: number
+        }
+        Insert: {
+          absent_days?: number | null
+          absent_deduction?: number | null
+          admin_approved_at?: string | null
+          admin_approved_by?: string | null
+          allowances_breakdown?: Json | null
+          allowances_total?: number | null
+          base_pay?: number | null
+          created_at?: string | null
+          deductions_breakdown?: Json | null
+          generated_at?: string | null
+          gross_salary?: number | null
+          half_days?: number | null
+          id?: string
+          late_days?: number | null
+          late_penalty_deduction?: number | null
+          late_penalty_hours?: number | null
+          metadata?: Json | null
+          month: number
+          net_salary?: number | null
+          org_approved_at?: string | null
+          org_approved_by?: string | null
+          other_deductions_total?: number | null
+          overtime_hours?: number | null
+          overtime_pay?: number | null
+          paid_at?: string | null
+          paid_leaves?: number | null
+          payment_reference?: string | null
+          present_days?: number | null
+          status?: string | null
+          statutory_deductions_total?: number | null
+          total_work_hours?: number | null
+          updated_at?: string | null
+          user_id: string
+          year: number
+        }
+        Update: {
+          absent_days?: number | null
+          absent_deduction?: number | null
+          admin_approved_at?: string | null
+          admin_approved_by?: string | null
+          allowances_breakdown?: Json | null
+          allowances_total?: number | null
+          base_pay?: number | null
+          created_at?: string | null
+          deductions_breakdown?: Json | null
+          generated_at?: string | null
+          gross_salary?: number | null
+          half_days?: number | null
+          id?: string
+          late_days?: number | null
+          late_penalty_deduction?: number | null
+          late_penalty_hours?: number | null
+          metadata?: Json | null
+          month?: number
+          net_salary?: number | null
+          org_approved_at?: string | null
+          org_approved_by?: string | null
+          other_deductions_total?: number | null
+          overtime_hours?: number | null
+          overtime_pay?: number | null
+          paid_at?: string | null
+          paid_leaves?: number | null
+          payment_reference?: string | null
+          present_days?: number | null
+          status?: string | null
+          statutory_deductions_total?: number | null
+          total_work_hours?: number | null
+          updated_at?: string | null
+          user_id?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payroll_admin_approved_by_fkey"
+            columns: ["admin_approved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_org_approved_by_fkey"
+            columns: ["org_approved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payroll_config: {
         Row: {
           api_endpoint: string
@@ -4053,6 +4186,7 @@ export type Database = {
           current_call_id: string | null
           date_of_birth: string | null
           date_of_joining: string | null
+          deduction_per_late: number | null
           department: string | null
           designation: string | null
           device_type: string | null
@@ -4066,6 +4200,8 @@ export type Database = {
             | Database["public"]["Enums"]["employment_status"]
             | null
           employment_type: Database["public"]["Enums"]["employment_type"] | null
+          esi_amount: number | null
+          esi_enabled: boolean | null
           expo_push_token: string | null
           expo_token_active: boolean | null
           expo_token_updated_at: string | null
@@ -4089,10 +4225,15 @@ export type Database = {
             | null
           organization_id: string | null
           organization_token: string | null
+          overtime_rate: number | null
           pan_number: string | null
           parent_id: string | null
           password_hash: string | null
+          per_day_salary: number | null
+          per_hour_salary: number | null
           permissions: string[] | null
+          pf_amount: number | null
+          pf_enabled: boolean | null
           phone: string | null
           picture: string | null
           pincode: string | null
@@ -4103,6 +4244,8 @@ export type Database = {
           resume_path: string | null
           role: Database["public"]["Enums"]["crm_role"]
           salary: number | null
+          salary_allowances: Json | null
+          salary_deductions: Json | null
           shift_id: string | null
           source: string | null
           state: string | null
@@ -4111,6 +4254,7 @@ export type Database = {
           token_active: boolean | null
           updated_at: string
           user_agent: string | null
+          working_day_plan_id: string | null
         }
         Insert: {
           aadhaar_number?: string | null
@@ -4128,6 +4272,7 @@ export type Database = {
           current_call_id?: string | null
           date_of_birth?: string | null
           date_of_joining?: string | null
+          deduction_per_late?: number | null
           department?: string | null
           designation?: string | null
           device_type?: string | null
@@ -4143,6 +4288,8 @@ export type Database = {
           employment_type?:
             | Database["public"]["Enums"]["employment_type"]
             | null
+          esi_amount?: number | null
+          esi_enabled?: boolean | null
           expo_push_token?: string | null
           expo_token_active?: boolean | null
           expo_token_updated_at?: string | null
@@ -4166,10 +4313,15 @@ export type Database = {
             | null
           organization_id?: string | null
           organization_token?: string | null
+          overtime_rate?: number | null
           pan_number?: string | null
           parent_id?: string | null
           password_hash?: string | null
+          per_day_salary?: number | null
+          per_hour_salary?: number | null
           permissions?: string[] | null
+          pf_amount?: number | null
+          pf_enabled?: boolean | null
           phone?: string | null
           picture?: string | null
           pincode?: string | null
@@ -4180,6 +4332,8 @@ export type Database = {
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
           salary?: number | null
+          salary_allowances?: Json | null
+          salary_deductions?: Json | null
           shift_id?: string | null
           source?: string | null
           state?: string | null
@@ -4188,6 +4342,7 @@ export type Database = {
           token_active?: boolean | null
           updated_at?: string
           user_agent?: string | null
+          working_day_plan_id?: string | null
         }
         Update: {
           aadhaar_number?: string | null
@@ -4205,6 +4360,7 @@ export type Database = {
           current_call_id?: string | null
           date_of_birth?: string | null
           date_of_joining?: string | null
+          deduction_per_late?: number | null
           department?: string | null
           designation?: string | null
           device_type?: string | null
@@ -4220,6 +4376,8 @@ export type Database = {
           employment_type?:
             | Database["public"]["Enums"]["employment_type"]
             | null
+          esi_amount?: number | null
+          esi_enabled?: boolean | null
           expo_push_token?: string | null
           expo_token_active?: boolean | null
           expo_token_updated_at?: string | null
@@ -4243,10 +4401,15 @@ export type Database = {
             | null
           organization_id?: string | null
           organization_token?: string | null
+          overtime_rate?: number | null
           pan_number?: string | null
           parent_id?: string | null
           password_hash?: string | null
+          per_day_salary?: number | null
+          per_hour_salary?: number | null
           permissions?: string[] | null
+          pf_amount?: number | null
+          pf_enabled?: boolean | null
           phone?: string | null
           picture?: string | null
           pincode?: string | null
@@ -4257,6 +4420,8 @@ export type Database = {
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
           salary?: number | null
+          salary_allowances?: Json | null
+          salary_deductions?: Json | null
           shift_id?: string | null
           source?: string | null
           state?: string | null
@@ -4265,6 +4430,7 @@ export type Database = {
           token_active?: boolean | null
           updated_at?: string
           user_agent?: string | null
+          working_day_plan_id?: string | null
         }
         Relationships: [
           {
@@ -4300,6 +4466,13 @@ export type Database = {
             columns: ["shift_id"]
             isOneToOne: false
             referencedRelation: "working_shifts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "users_working_day_plan_id_fkey"
+            columns: ["working_day_plan_id"]
+            isOneToOne: false
+            referencedRelation: "working_day_plans"
             referencedColumns: ["id"]
           },
         ]
@@ -4477,6 +4650,51 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "whatsapp_workflows_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      working_day_plans: {
+        Row: {
+          created_at: string | null
+          created_by: string
+          id: string
+          organization_id: string
+          plan_name: string
+          updated_at: string | null
+          working_days: number[]
+        }
+        Insert: {
+          created_at?: string | null
+          created_by: string
+          id?: string
+          organization_id: string
+          plan_name: string
+          updated_at?: string | null
+          working_days?: number[]
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string
+          id?: string
+          organization_id?: string
+          plan_name?: string
+          updated_at?: string | null
+          working_days?: number[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "working_day_plans_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "working_day_plans_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"

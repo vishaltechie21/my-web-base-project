@@ -83,6 +83,7 @@ import plotRoutes from './src/routes/plots.js';
 import callLogRoutes from './src/routes/callLogs.js';
 import paymentRoutes from './src/routes/payments.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
+import { initializePayrollJobs } from './src/jobs/payrollJob.js';
 import { NotificationSocketService } from './src/services/notificationSocketService.js';
 
 
@@ -858,6 +859,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Initialize Subscription SaaS Jobs
   initializeSubscriptionJobs();
+  initializePayrollJobs();
 });
 
 // Initialize Facebook Services
@@ -999,7 +1001,7 @@ io.on('connection', async (socket: Socket) => {
     }
   });
 
-  socket.on('disconnect', (reason: string) => {
+  socket.on('disconnect', (_reason: string) => {
     // console.log(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
   });
 });

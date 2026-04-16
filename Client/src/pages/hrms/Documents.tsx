@@ -53,8 +53,6 @@ export default function Documents() {
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterCollapsed] = useState(false)
-  const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -458,9 +456,7 @@ export default function Documents() {
       
       {showFilters && (
         <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
+          className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative"
         >
           <FilterSlidebar
             entityType="documents"
@@ -470,7 +466,7 @@ export default function Documents() {
             onApplyFilters={handleApplyFilters}
             onClearFilters={handleClearFilters}
             activeFilterCount={activeFilterCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
+            isCollapsed={false}
             onClose={() => setShowFilters(false)}
           />
         </div>

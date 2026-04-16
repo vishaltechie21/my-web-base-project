@@ -16,10 +16,10 @@ import OrganizationPasswordReset from '../../components/organizations/Organizati
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/Statcard'
+import TaskWidget from '../../components/TaskWidget'
 
 type Lead = Database['public']['Tables']['leads']['Row']
-import TaskWidget from '../../components/TaskWidget'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -38,7 +38,6 @@ const readFileAsDataUrl = (file: File): Promise<string> => {
     reader.readAsDataURL(file)
   })
 }
-
 
 
 export default function MyOrganization() {
@@ -82,6 +81,7 @@ export default function MyOrganization() {
   const [totalLeads, setTotalLeads] = useState<number>(0)
 
   const [selectedAgentForTransfer, setSelectedAgentForTransfer] = useState<CrmUserProfile | null>(null)
+  const [showViewDetailsModal, setShowViewDetailsModal] = useState(false)
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showZohoFilters, setShowZohoFilters] = useState(false)
@@ -1370,24 +1370,19 @@ export default function MyOrganization() {
     return (
       <div className="mx-auto w-full max-w-7xl">
         <div className="animate-pulse">
-          
           <div className="mb-8">
             <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
           </div>
-
-          
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
             {[...Array(3)].map((_, i) => (
-              <div key={i} className="bg-white rounded-lg shadow-lg border">
+              <div key={i} className="bg-background-secondary rounded-lg shadow-lg border">
                 <div className="bg-neutral-200 p-6 h-32"></div>
               </div>
             ))}
           </div>
-
-          
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="bg-white rounded-lg shadow-lg border p-6">
+              <div key={i} className="bg-background-secondary rounded-lg shadow-lg border p-6">
                 <div className="flex items-center mb-4">
                   <div className="w-12 h-12 bg-neutral-200 rounded-full"></div>
                   <div className="ml-4">
@@ -1396,11 +1391,6 @@ export default function MyOrganization() {
                   </div>
                 </div>
                 <div className="h-16 bg-neutral-200 rounded mb-4"></div>
-                <div className="flex space-x-2">
-                  <div className="h-8 bg-neutral-200 rounded w-16"></div>
-                  <div className="h-8 bg-neutral-200 rounded w-20"></div>
-                  <div className="h-8 bg-neutral-200 rounded w-8"></div>
-                </div>
               </div>
             ))}
           </div>
@@ -1472,105 +1462,148 @@ export default function MyOrganization() {
           </div>
 
           {/* Main Organization Card */}
-          <div className="bg-background-secondary p-10 rounded-2xl shadow-xl border border-neutral-100 mb-10 overflow-hidden relative">
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-12 mb-12">
+          <div className="bg-background-secondary p-8 md:p-10 rounded-2xl shadow-xl border border-neutral-100 mb-10 overflow-hidden relative">
+            <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-8 mb-10">
               {/* Organization Profile */}
-              <div className="flex items-center">
-                <div className="w-20 h-20 bg-success-light rounded-2xl flex items-center justify-center mr-6 shadow-sm">
-                  <i className="fas fa-check text-success text-3xl"></i>
+              <div className="flex flex-col md:flex-row items-center md:items-start text-center md:text-left">
+                <div className="relative mb-6 md:mb-0 md:mr-8 group">
+                  <div className="w-32 h-32 bg-primary-100 rounded-2xl flex items-center justify-center shadow-md overflow-hidden border-4 border-white">
+                    {organization.profile_image ? (
+                      <img src={organization.profile_image} alt={organization.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center text-white text-4xl font-bold">
+                        {organization.name.substring(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    onClick={() => { if (organization) handleEditManager(organization) }}
+                    className="absolute -bottom-2 -right-2 w-10 h-10 bg-white shadow-lg rounded-xl flex items-center justify-center text-primary hover:bg-primary hover:text-white transition-all border border-neutral-100"
+                    title="Change Profile Image"
+                  >
+                    <i className="fas fa-camera"></i>
+                  </button>
                 </div>
-                <div>
-                  <h2 className="text-4xl font-bold text-neutral-800 tracking-tight">{organization.name}</h2>
-                  <p className="text-neutral-500 font-medium text-xl">{organization.email}</p>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-center md:justify-start gap-3 mb-2">
+                    <h2 className="text-4xl font-extrabold text-neutral-800 tracking-tight truncate">{organization.name}</h2>
+                    <span className="px-2.5 py-1 bg-success-light text-success text-[10px] font-black uppercase tracking-widest rounded-lg border border-success/20">Verified</span>
+                  </div>
+                  <p className="text-neutral-500 font-medium text-lg mb-4 flex items-center justify-center md:justify-start gap-2">
+                    <i className="fas fa-envelope text-primary-light"></i>
+                    {organization.email}
+                  </p>
+                  <div className="flex flex-wrap justify-center md:justify-start gap-3">
+                    <div className="px-4 py-2 bg-neutral-50 rounded-xl border border-neutral-100 flex items-center gap-2">
+                      <i className="fas fa-calendar-alt text-neutral-400"></i>
+                      <span className="text-neutral-600 text-sm font-bold">Joined April 2024</span>
+                    </div>
+                    <div className="px-4 py-2 bg-neutral-50 rounded-xl border border-neutral-100 flex items-center gap-2">
+                      <i className="fas fa-id-badge text-neutral-400"></i>
+                      <span className="text-neutral-600 text-sm font-bold">ID: {organization.id.substring(0, 8).toUpperCase()}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* High Level Stats */}
-              <div className="flex flex-wrap gap-12 md:gap-24">
-                <div
-                  className="text-center group cursor-pointer transition-all hover:transform hover:scale-105"
-                  onClick={() => {
-                    setShowAgents(false);
-                    setSelectedManager(null);
-                    setAgents([]);
-                  }}
-                >
-                  <div className="text-5xl font-black text-neutral-800 group-hover:text-primary transition-colors">{managers.length}</div>
-                  <div className="text-neutral-400 text-sm font-bold uppercase tracking-widest mt-2">Managers</div>
+              {/* Stats Cards Integration */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full xl:w-auto">
+                <div className="w-full xl:w-48">
+                  <StatCard
+                    title="Managers"
+                    value={managers.length.toString()}
+                    icon="fas fa-user-tie"
+                    onClick={() => {
+                      setShowAgents(false)
+                      setSelectedManager(null)
+                      setAgents([])
+                    }}
+                    variant='success'
+                  />
                 </div>
-                <div
-                  className="text-center group cursor-pointer transition-all hover:transform hover:scale-105"
-                  onClick={async () => {
-                    setSelectedManager(null);
-                    setShowAgents(true);
-                    setAgents(allOrganizationAgents);
-                    await fetchAgentLeadCounts(allOrganizationAgents);
-                  }}
-                >
-                  <div className="text-5xl font-black text-neutral-800 group-hover:text-primary transition-colors">{totalAgents}</div>
-                  <div className="text-neutral-400 text-sm font-bold uppercase tracking-widest mt-2">Agents</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-5xl font-black text-neutral-800">{totalLeads.toLocaleString()}</div>
-                  <div className="text-neutral-400 text-sm font-bold uppercase tracking-widest mt-2">Total Leads</div>
+                <div className="w-full xl:w-48">
+                  <StatCard
+                    title="Total Agents"
+                    value={totalAgents.toString()}
+                    icon="fas fa-users"
+                    onClick={async () => {
+                      setSelectedManager(null)
+                      setShowAgents(true)
+                      setAgents(allOrganizationAgents)
+                      await fetchAgentLeadCounts(allOrganizationAgents)
+                    }}
+                    variant='info'
+                  />
                 </div>
               </div>
             </div>
 
             {/* Permissions & Features Sections */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 mb-12 border-t border-neutral-50 pt-12">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10 border-t border-neutral-50 pt-10">
               {/* Permissions Section */}
-              <div className="space-y-6">
-                <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-                  <h3 className="text-xl font-bold text-neutral-800">Permissions</h3>
-                  <span className="bg-neutral-100 px-3 py-1 rounded-lg text-neutral-500 text-xs font-black uppercase tracking-widest">18 total</span>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-bold text-neutral-800 flex items-center gap-2 uppercase tracking-wide">
+                    <i className="fas fa-shield-halved text-primary"></i>
+                    Core Permissions
+                  </h3>
+                  <span className="px-2 py-0.5 bg-neutral-100 text-neutral-500 text-[10px] font-black uppercase tracking-widest rounded">18 Active</span>
                 </div>
-                <div className="flex flex-wrap gap-3">
-                  {["add managers", "add agents", "delete managers", "delete agents", "create employees", "view employees"].map((perm) => (
-                    <span key={perm} className="px-6 py-3 bg-neutral-50 text-neutral-600 rounded-xl text-sm font-bold border border-neutral-200 hover:bg-neutral-100 transition-colors cursor-default shadow-sm uppercase tracking-tight">
-                      {perm}
-                    </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {["add_managers", "add_agents", "delete_managers", "delete_agents", "view_reports", "manage_billing"].map((perm) => (
+                    <div key={perm} className="px-3 py-2 bg-neutral-50 text-neutral-600 rounded-lg text-xs font-bold border border-neutral-200 hover:bg-white hover:border-primary/30 transition-all cursor-default flex items-center gap-2 shadow-sm">
+                      <i className="fas fa-check-circle text-success text-[10px]"></i>
+                      {perm.replace('_', ' ')}
+                    </div>
                   ))}
-                  <button className="text-primary text-sm font-black hover:underline px-4 py-2 transition-all uppercase tracking-widest">Show 12 more</button>
                 </div>
               </div>
 
               {/* Features Section */}
-              <div className="space-y-6">
-                <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
-                  <h3 className="text-xl font-bold text-neutral-800">Features</h3>
-                  <span className="bg-success-light px-3 py-1 rounded-lg text-success text-xs font-black uppercase tracking-widest">10 enabled</span>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-bold text-neutral-800 flex items-center gap-2 uppercase tracking-wide">
+                    <i className="fas fa-rocket text-success"></i>
+                    Enabled Modules
+                  </h3>
+                  <span className="px-2 py-0.5 bg-success-light text-success text-[10px] font-black uppercase tracking-widest rounded">All Modules</span>
                 </div>
-                <div className="flex flex-wrap gap-3">
-                  {["leads", "deals", "calling", "tasks", "integrations", "analytics", "team management", "assignment rules", "inventory management", "hrms"].map((feature) => (
-                    <span key={feature} className="px-6 py-3 bg-success-light/50 text-success rounded-xl text-sm font-bold border border-success/20 hover:bg-success-dark/5 transition-colors cursor-default shadow-sm uppercase tracking-tight">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {["leads", "deals", "calling", "tasks", "analytics", "inventory"].map((feature) => (
+                    <div key={feature} className="px-3 py-2 bg-success-light/30 text-success rounded-lg text-xs font-bold border border-success/10 hover:bg-white hover:border-success/30 transition-all cursor-default flex items-center gap-2 shadow-sm">
+                      <i className="fas fa-toggle-on text-success text-[10px]"></i>
                       {feature}
-                    </span>
+                    </div>
                   ))}
-                  <button className="text-neutral-400 text-sm font-black hover:underline px-4 py-2 transition-all uppercase tracking-widest">Show less</button>
                 </div>
               </div>
             </div>
 
             {/* Quick Action Buttons Row */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6 border-t border-neutral-50 pt-12">
-              <button className="flex flex-col items-center justify-center gap-3 py-6 bg-primary-100/30 text-primary rounded-2xl font-black hover:bg-primary-100 transition-all border border-primary-100/50 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-shield-halved text-2xl group-hover:scale-110 transition-transform mb-1"></i> Permissions
+            <div className="bg-neutral-50/50 -mx-8 -mb-8 p-6 border-t border-neutral-100 flex flex-wrap items-center justify-center gap-4">
+              <button
+                onClick={() => { if (organization) handleEditManager(organization) }}
+                className="flex items-center gap-2 px-6 py-3 bg-white text-primary border border-primary/20 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary hover:text-white transition-all shadow-sm shadow-primary/5 active:scale-95"
+              >
+                <i className="fas fa-edit"></i> Edit Profile
               </button>
-              <button className="flex flex-col items-center justify-center gap-3 py-6 bg-success-light text-success rounded-2xl font-black hover:bg-success-light/80 transition-all border border-success/20 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-check-double text-2xl group-hover:scale-110 transition-transform mb-1"></i> Features
+              <button
+                onClick={() => setShowViewDetailsModal(true)}
+                className="flex items-center gap-2 px-6 py-3 bg-white text-primary border border-primary/20 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary hover:text-white transition-all shadow-sm shadow-primary/5 active:scale-95"
+              >
+                <i className="fas fa-info-circle"></i> Organization Details
               </button>
-              <button onClick={() => { if (organization) handleEditManager(organization) }} className="flex flex-col items-center justify-center gap-3 py-6 bg-primary-100/30 text-primary rounded-2xl font-black hover:bg-primary-100 transition-all border border-primary-100/50 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-edit text-2xl group-hover:scale-110 transition-transform mb-1"></i> Edit
+              <button
+                onClick={() => navigate('/inventory')}
+                className="flex items-center gap-2 px-6 py-3 bg-white text-success border border-success/20 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-success hover:text-white transition-all shadow-sm shadow-success/5 active:scale-95"
+              >
+                <i className="fas fa-boxes-stacked"></i> Inventory
               </button>
-              <button onClick={() => { /* View details logic */ }} className="flex flex-col items-center justify-center gap-3 py-6 bg-primary-100/30 text-primary rounded-2xl font-black hover:bg-primary-100 transition-all border border-primary-100/50 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-circle-info text-2xl group-hover:scale-110 transition-transform mb-1"></i> View Details
-              </button>
-              <button onClick={() => navigate('/inventory')} className="flex flex-col items-center justify-center gap-3 py-6 bg-success-light text-success rounded-2xl font-black hover:bg-success-light/80 transition-all border border-success/20 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-boxes-stacked text-2xl group-hover:scale-110 transition-transform mb-1"></i> Inventory
-              </button>
-              <button onClick={() => navigate('/lead-management/lead-statuses')} className="flex flex-col items-center justify-center gap-3 py-6 bg-primary-100/30 text-primary rounded-2xl font-black hover:bg-primary-100 transition-all border border-primary-100/50 shadow-sm group text-xs uppercase tracking-widest">
-                <i className="fas fa-chart-simple text-2xl group-hover:scale-110 transition-transform mb-1"></i> Lead Status
+              <button
+                onClick={() => navigate('/lead-management/lead-statuses')}
+                className="flex items-center gap-2 px-6 py-3 bg-white text-info border border-info/20 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-info hover:text-white transition-all shadow-sm shadow-info/5 active:scale-95"
+              >
+                <i className="fas fa-chart-simple"></i> Lead Status
               </button>
             </div>
           </div>
@@ -2041,7 +2074,13 @@ export default function MyOrganization() {
               onReassign={handleReassignAgentLeads}
             />
           )}
-          
+
+          {showViewDetailsModal && organization && (
+            <ViewOrganizationDetailsModal
+              organization={organization}
+              onClose={() => setShowViewDetailsModal(false)}
+            />
+          )}
         </div>
       </div>
       <TaskWidget user={profile ?? null} />
@@ -4349,6 +4388,147 @@ function ReassignAgentLeadsModal({
           >
             <i className="fas fa-user-shield mr-2"></i>
             Delete & Reassign
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// View Organization Details Modal Component
+function ViewOrganizationDetailsModal({
+  organization,
+  onClose
+}: {
+  organization: CrmUserProfile
+  onClose: () => void
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{
+          backgroundColor: 'var(--color-background-overlay)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      <div className="relative bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden transform transition-all">
+        <div className="bg-gradient-to-r from-primary to-primary-dark px-8 py-6 text-white border-b border-white/10">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center">
+                <i className="fas fa-building text-2xl"></i>
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold">Organization Details</h2>
+                <p className="text-primary-100 text-sm opacity-90">Comprehensive view of your organization settings</p>
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+          </div>
+        </div>
+
+        <div className="p-8 overflow-y-auto max-h-[70vh] custom-scrollbar">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="space-y-6">
+              <section>
+                <h3 className="text-xs font-black uppercase tracking-widest text-neutral-400 mb-4 pb-2 border-b border-neutral-100">Contact Information</h3>
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="mt-1 w-8 h-8 rounded-lg bg-primary-50 flex items-center justify-center text-primary flex-shrink-0">
+                      <i className="fas fa-user"></i>
+                    </div>
+                    <div>
+                      <p className="text-xs text-neutral-500 font-bold uppercase tracking-tighter">Full Name</p>
+                      <p className="text-neutral-800 font-semibold">{organization.name}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <div className="mt-1 w-8 h-8 rounded-lg bg-primary-50 flex items-center justify-center text-primary flex-shrink-0">
+                      <i className="fas fa-envelope"></i>
+                    </div>
+                    <div>
+                      <p className="text-xs text-neutral-500 font-bold uppercase tracking-tighter">Email Address</p>
+                      <p className="text-neutral-800 font-semibold">{organization.email}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-3">
+                    <div className="mt-1 w-8 h-8 rounded-lg bg-primary-50 flex items-center justify-center text-primary flex-shrink-0">
+                      <i className="fas fa-phone"></i>
+                    </div>
+                    <div>
+                      <p className="text-xs text-neutral-500 font-bold uppercase tracking-tighter">Phone Number</p>
+                      <p className="text-neutral-800 font-semibold">{organization.phone || 'Not provided'}</p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="text-xs font-black uppercase tracking-widest text-neutral-400 mb-4 pb-2 border-b border-neutral-100">Account Status</h3>
+                <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-100">
+                  <div className="flex items-center justify-between mb-4">
+                    <span className="text-neutral-600 font-bold text-sm">Access Level</span>
+                    <span className="px-3 py-1 bg-primary text-white text-[10px] font-black uppercase tracking-widest rounded-lg">Organization</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-neutral-600 font-bold text-sm">System Status</span>
+                    <span className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest ${
+                      organization.status === 'active' ? 'bg-success-light text-success' : 'bg-error-light text-error'
+                    }`}>
+                      {organization.status}
+                    </span>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <div className="space-y-6">
+              <section>
+                <h3 className="text-xs font-black uppercase tracking-widest text-neutral-400 mb-4 pb-2 border-b border-neutral-100">Internal Metadata</h3>
+                <div className="space-y-4">
+                  <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-100 font-mono text-xs">
+                    <p className="text-neutral-500 mb-1">Organization ID:</p>
+                    <p className="text-neutral-800 break-all font-bold">{organization.id}</p>
+                  </div>
+                  <div className="bg-neutral-50 p-4 rounded-xl border border-neutral-100 font-mono text-xs">
+                    <p className="text-neutral-500 mb-1">Organization Token:</p>
+                    <p className="text-neutral-800 break-all font-bold">{organization.organization_token || 'N/A'}</p>
+                  </div>
+                </div>
+              </section>
+
+              <section>
+                <h3 className="text-xs font-black uppercase tracking-widest text-neutral-400 mb-4 pb-2 border-b border-neutral-100">Quick Configuration</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 text-center">
+                    <i className="fas fa-key text-primary mb-2"></i>
+                    <p className="text-[10px] font-bold text-neutral-600">Secure Auth</p>
+                  </div>
+                  <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 text-center">
+                    <i className="fas fa-database text-success mb-2"></i>
+                    <p className="text-[10px] font-bold text-neutral-600">Cloud Sync</p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-8 py-6 bg-neutral-50 border-t border-neutral-100 flex items-center justify-end">
+          <button
+            onClick={onClose}
+            className="px-8 py-3 bg-primary text-white text-xs font-black uppercase tracking-widest rounded-xl hover:bg-primary-dark transition-all shadow-lg shadow-primary/20 active:scale-95"
+          >
+            Close Details
           </button>
         </div>
       </div>

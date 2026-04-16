@@ -1,8 +1,32 @@
 
 import fs from 'fs';
 import path from 'path';
-import { SoapBiometricService } from './services/soapBiometricService.js';
+import { SoapBiometricService, type BiometricDevice } from './services/soapBiometricService.js';
 import { supabase } from './config/database.js';
+
+type RawLog = {
+    employee_id: string;
+    punch_datetime: Date;
+    punch_time_str: string;
+};
+
+type ProcessingReportItem = {
+    employee_id: string;
+    date: string;
+    user_found: boolean;
+    user_id?: string;
+    action: 'insert' | 'update' | 'skip' | 'error';
+    reason: string;
+};
+
+type SoapBiometricServiceInternals = typeof SoapBiometricService & {
+    storeRawLogs(logs: RawLog[], device: BiometricDevice): Promise<void>;
+    updateAttendanceSummary(
+        logs: RawLog[],
+        device: BiometricDevice,
+        report: ProcessingReportItem[]
+    ): Promise<number>;
+};
 
 async function ingestFromFile() {
     try {
@@ -35,7 +59,7 @@ async function ingestFromFile() {
 
         // 4. Get a dummy or first device to associate with
         const { data: devices } = await supabase.from('biometric_devices').select('*').limit(1);
-        const device = devices?.[0];
+        const device = devices?.[0] as BiometricDevice | undefined;
 
         if (!device) {
             console.error('No biometric device found in DB to associate with.');
@@ -44,13 +68,12 @@ async function ingestFromFile() {
 
         // 5. Ingest
         console.log(`💾 Storing raw logs...`);
-        // Using any to bypass private access if needed, but I'll try to just call the logic
-        // We'll actually manually call the internal methods via (SoapBiometricService as any)
-        await (SoapBiometricService as any).storeRawLogs(logs, device);
+        const biometricService = SoapBiometricService as SoapBiometricServiceInternals;
+        await biometricService.storeRawLogs(logs, device);
         
         console.log(`🔄 Processing attendance summaries...`);
-        const report: any[] = [];
-        const count = await (SoapBiometricService as any).updateAttendanceSummary(logs, device, report);
+        const report: ProcessingReportItem[] = [];
+        const count = await biometricService.updateAttendanceSummary(logs, device, report);
         
         console.log(`✅ Success! Processed ${count} daily records.`);
         console.log('--- Summary ---');

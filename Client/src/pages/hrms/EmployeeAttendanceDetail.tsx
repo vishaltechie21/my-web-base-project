@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
@@ -7,10 +7,12 @@ import Loader from '../../components/Loader'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { ShiftService } from '../../services/shiftService'
+import { PayrollService } from '../../services/payrollService'
 import type {
   AttendanceRecord,
   AttendanceSummary,
-  WorkingShift
+  WorkingShift,
+  EmployeePayroll
 } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 
@@ -38,23 +40,31 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002
 export default function EmployeeAttendanceDetail() {
   const { employeeId } = useParams<{ employeeId: string }>()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
 
   const [loading, setLoading] = useState(true)
+  const [_updatingPayroll, setUpdatingPayroll] = useState(false)
   const [employee, setEmployee] = useState<CrmUserProfile | null>(null)
   const [records, setRecords] = useState<AttendanceRecord[]>([])
   const [summary, setSummary] = useState<AttendanceSummary | null>(null)
   const [shift, setShift] = useState<WorkingShift | null>(null)
   const [availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
   const [assigningShift, setAssigningShift] = useState(false)
+  
   const [selectedMonth, setSelectedMonth] = useState(() => {
+    const monthParam = searchParams.get('month')
+    if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) {
+      return monthParam
+    }
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
   })
   const [biometricReport, setBiometricReport] = useState<BiometricReport | null>(null)
   const [isSyncing, setIsSyncing] = useState(false)
   const [showBioDetails, setShowBioDetails] = useState(false)
+  const [payrollRecord, setPayrollRecord] = useState<EmployeePayroll | null>(null)
 
   // Permission check
   const canView =
@@ -65,8 +75,34 @@ export default function EmployeeAttendanceDetail() {
   useEffect(() => {
     if (!profile || !employeeId || !organizationId) return
     loadData()
+    loadPayrollData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile, employeeId, organizationId, selectedMonth])
+
+  const loadPayrollData = async () => {
+    if (!profile || !employeeId || !organizationId) return
+    try {
+      const payrollService = new PayrollService(profile)
+      const [yearStr, monthStr] = selectedMonth.split('-')
+      const year = parseInt(yearStr, 10)
+      const month = parseInt(monthStr, 10)
+
+      const payrollRecords = await payrollService.getPayrollRecords({
+        organizationId,
+        month,
+        year,
+        userId: employeeId
+      })
+
+      if (payrollRecords && payrollRecords.length > 0) {
+        setPayrollRecord(payrollRecords[0])
+      } else {
+        setPayrollRecord(null)
+      }
+    } catch (error) {
+      console.error('Error loading payroll data:', error)
+    }
+  }
 
   const loadData = async () => {
     if (!profile || !employeeId) return
@@ -125,7 +161,201 @@ export default function EmployeeAttendanceDetail() {
     }
   }
 
-  const handleDownloadReport = () => {
+  const _handleAddWorkingDay = async () => {
+    if (!employeeId || !profile || !organizationId) return
+
+    const { value: formValues } = await Swal.fire({
+      title: 'Add Working Day',
+      html: `
+        <div class="text-left">
+          <label class="block text-sm font-medium text-neutral-700 mb-1">Date</label>
+          <input id="swal-input-date" type="date" class="w-full px-3 py-2 border rounded-lg mb-3" max="${new Date().toISOString().split('T')[0]}" value="${new Date().toISOString().split('T')[0]}">
+          
+          <div class="grid grid-cols-2 gap-3 mb-3">
+            <div>
+              <label class="block text-sm font-medium text-neutral-700 mb-1">Check In</label>
+              <input id="swal-input-checkin" type="time" class="w-full px-3 py-2 border rounded-lg" value="09:00">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-neutral-700 mb-1">Check Out</label>
+              <input id="swal-input-checkout" type="time" class="w-full px-3 py-2 border rounded-lg" value="18:00">
+            </div>
+          </div>
+          
+          <label class="block text-sm font-medium text-neutral-700 mb-1">Note / Remark</label>
+          <input id="swal-input-remark" type="text" class="w-full px-3 py-2 border rounded-lg" placeholder="Manual entry, missed punch etc.">
+        </div>
+      `,
+      focusConfirm: false,
+      showCancelButton: true,
+      confirmButtonText: 'Save Attendance',
+      preConfirm: () => {
+        const dateStr = (document.getElementById('swal-input-date') as HTMLInputElement).value
+        const checkInTime = (document.getElementById('swal-input-checkin') as HTMLInputElement).value
+        const checkOutTime = (document.getElementById('swal-input-checkout') as HTMLInputElement).value
+        const remark = (document.getElementById('swal-input-remark') as HTMLInputElement).value
+
+        if (!dateStr || !checkInTime) {
+          Swal.showValidationMessage('Date and Check-in time are required')
+          return false
+        }
+
+        // Create full ISO strings
+        const checkInDate = new Date(`${dateStr}T${checkInTime}:00`)
+        const checkOutDate = checkOutTime ? new Date(`${dateStr}T${checkOutTime}:00`) : null
+
+        return { checkInDate, checkOutDate, remark, dateStr }
+      }
+    })
+
+    if (formValues) {
+      try {
+        setLoading(true)
+        const attendanceService = new AttendanceService(profile)
+        
+        // 1. Mark attendance
+        const createdRecord = await attendanceService.markAttendance(
+          employeeId,
+          formValues.checkInDate,
+          'manual',
+          {
+            remarks: formValues.remark || 'Manual entry',
+          }
+        )
+
+        if (formValues.checkOutDate) {
+          await attendanceService.markCheckOut(
+            employeeId,
+            createdRecord.id,
+            formValues.checkOutDate,
+            { remarks: formValues.remark || 'Manual entry' }
+          )
+        }
+
+        // 2. Force status to present (if it was marked otherwise)
+        // Note: The service typically handles this, but since we're in management mode
+        // we want to ensure it's "present"
+        await supabase
+          .from('attendance')
+          .update({ status: 'present', remarks: formValues.remark || 'Manual entry' })
+          .eq('user_id', employeeId)
+          .eq('date', formValues.dateStr)
+
+        // 3. Refresh payroll if it exists
+        const [yearStr, monthStr] = selectedMonth.split('-')
+        const year = parseInt(yearStr, 10)
+        const month = parseInt(monthStr, 10)
+        
+        const payrollService = new PayrollService(profile)
+        await payrollService.generatePayroll({
+          organization_id: organizationId,
+          month,
+          year,
+          user_id: employeeId
+        })
+
+        await Swal.fire('Success', 'Working day added and salary updated.', 'success')
+        loadData()
+        loadPayrollData()
+      } catch (error) {
+        console.error('Error adding working day:', error)
+        Swal.fire('Error', 'Failed to add attendance record.', 'error')
+      } finally {
+        setLoading(false)
+      }
+    }
+  }
+
+  const _handleEditSalary = async () => {
+    if (!payrollRecord) {
+      Swal.fire('Error', 'No payroll record found for the selected month. Generate payroll first.', 'warning')
+      return
+    }
+
+    const { value: formValues } = await Swal.fire({
+      title: `Edit Salary - ${employee?.name}`,
+      html: `
+        <div class="text-left">
+          <div class="mb-4 p-3 bg-primary/5 rounded-lg border border-primary/10">
+            <p class="text-xs font-bold text-primary uppercase tracking-tight mb-1">Current Totals</p>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <span class="text-[10px] text-neutral-500 block">Gross Salary</span>
+                <span class="font-bold text-neutral-800">₹${payrollRecord.gross_salary.toLocaleString()}</span>
+              </div>
+              <div>
+                <span class="text-[10px] text-neutral-500 block">Net Salary</span>
+                <span class="font-bold text-success">₹${payrollRecord.net_salary.toLocaleString()}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4 mb-4">
+            <div>
+              <label class="block text-xs font-bold text-neutral-600 uppercase mb-1">Fine / Other Deduction</label>
+              <input id="swal-fine" type="number" class="w-full px-3 py-2 border rounded-lg" value="${payrollRecord.other_deductions_total || 0}">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-neutral-600 uppercase mb-1">Other Allowance</label>
+              <input id="swal-allowance" type="number" class="w-full px-3 py-2 border rounded-lg" value="${payrollRecord.allowances_total || 0}">
+            </div>
+          </div>
+
+          <label class="block text-xs font-bold text-neutral-600 uppercase mb-1">Note (Reason for change)</label>
+          <textarea id="swal-note" class="w-full px-3 py-2 border rounded-lg h-20 text-sm" placeholder="Reason for salary edit...">${payrollRecord.metadata?.edit_reason || ''}</textarea>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Update Salary',
+      preConfirm: () => {
+        const fine = parseFloat((document.getElementById('swal-fine') as HTMLInputElement).value) || 0
+        const allowance = parseFloat((document.getElementById('swal-allowance') as HTMLInputElement).value) || 0
+        const note = (document.getElementById('swal-note') as HTMLTextAreaElement).value
+
+        return { fine, allowance, note }
+      }
+    })
+
+    if (formValues) {
+      try {
+        setUpdatingPayroll(true)
+        
+        // Calculate new totals
+        const baseGross = payrollRecord.base_pay + payrollRecord.overtime_pay
+        const newGross = baseGross + formValues.allowance
+        const totalDeductions = payrollRecord.absent_deduction + payrollRecord.late_penalty_deduction + payrollRecord.statutory_deductions_total + formValues.fine
+        const newNet = newGross - totalDeductions
+
+        const { error } = await supabase
+          .from('payroll')
+          .update({
+            allowances_total: formValues.allowance,
+            other_deductions_total: formValues.fine,
+            gross_salary: newGross,
+            net_salary: newNet,
+            metadata: {
+              ...(payrollRecord.metadata || {}),
+              edit_reason: formValues.note,
+              edited_at: new Date().toISOString(),
+              edited_by: profile!.id
+            }
+          })
+          .eq('id', payrollRecord.id)
+
+        if (error) throw error
+
+        await Swal.fire('Updated', 'Salary record has been updated successfully.', 'success')
+        loadPayrollData()
+      } catch (error) {
+        console.error('Error updating salary:', error)
+        Swal.fire('Error', 'Failed to update salary record.', 'error')
+      } finally {
+        setUpdatingPayroll(false)
+      }
+    }
+  }
+
+  const _handleDownloadReport = () => {
     if (!employee || !records.length || !summary) {
       toast.error('No data available to export')
       return
@@ -372,7 +602,7 @@ export default function EmployeeAttendanceDetail() {
       {/* Back Button + Header */}
       <div className="mb-6">
         <button
-          onClick={() => navigate('/hrms/attendance')}
+          onClick={() => navigate(-1)}
           className="inline-flex items-center text-md text-primary hover:text-primary-dark font-medium mb-4 transition-colors"
         >
           <i className="fas fa-arrow-left mr-2"></i>
@@ -435,18 +665,6 @@ export default function EmployeeAttendanceDetail() {
                 </select>
               </div>
             )}
-
-            {/* Download Button */}
-            <div className="flex items-center">
-              <button
-                onClick={handleDownloadReport}
-                disabled={loading || records.length === 0}
-                className="inline-flex items-center px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-all text-sm font-semibold shadow-md active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed h-10"
-              >
-                <i className="fas fa-file-excel mr-2"></i>
-                Export Report
-              </button>
-            </div>
 
             {/* Month Selector */}
             <div className="flex flex-col">

@@ -19,7 +19,12 @@ export default function EmployeeProfileOverview({
   onChangeStatus,
   shifts = [],
   canManageShifts = false,
-  viewerProfile
+  reportingManager,
+  availableManagers = [],
+  canManageManagers = false,
+  onUpdateManager,
+  viewerProfile,
+  onTransfer
 }: EmployeeProfileOverviewProps) {
   const handleDocumentPreview = async (doc: HRMSDocument) => {
     let url = ''
@@ -338,6 +343,19 @@ export default function EmployeeProfileOverview({
             {employeeData?.salary && (
               <InfoField label="Salary" value={`₹${employeeData.salary}`} />
             )}
+            {reportingManager && (
+              <InfoField
+                label="Reporting Manager"
+                value={
+                  <div className="flex items-center gap-2">
+                    {reportingManager.profile_image && (
+                      <img src={reportingManager.profile_image} alt="" className="w-5 h-5 rounded-full object-cover" />
+                    )}
+                    <span className="text-sm font-medium">{reportingManager.name}</span>
+                  </div>
+                }
+              />
+            )}
             {employee.role === 'other' && canManageFeatures && onManageFeatures && (
               <div className="pt-3 border-t border-neutral-200">
                 <button
@@ -351,6 +369,15 @@ export default function EmployeeProfileOverview({
             )}
           </div>
         </div>
+
+        {/* Manager Assignment */}
+        <ManagerSection
+          reportingManager={reportingManager}
+          availableManagers={availableManagers}
+          canManageManagers={canManageManagers}
+          onUpdateManager={onUpdateManager}
+          onTransfer={onTransfer}
+        />
 
         {/* Shift Assignment */}
         <ShiftSection
@@ -542,7 +569,13 @@ type EmployeeProfileOverviewProps = {
   onChangeStatus?: () => void
   shifts?: WorkingShift[]
   canManageShifts?: boolean
+  reportingManager: CrmUserProfile | null
+  hrManager: CrmUserProfile | null
+  availableManagers: CrmUserProfile[]
+  canManageManagers: boolean
+  onUpdateManager: (managerId: string | null) => Promise<void>
   viewerProfile?: CrmUserProfile | null
+  onTransfer?: () => void
 }
 
 function ShiftSection({
@@ -645,3 +678,88 @@ function ShiftSection({
   )
 }
 
+function ManagerSection({
+  reportingManager,
+  availableManagers,
+  canManageManagers,
+  onUpdateManager,
+  onTransfer
+}: {
+  reportingManager: CrmUserProfile | null
+  availableManagers: CrmUserProfile[]
+  canManageManagers: boolean
+  onUpdateManager: (managerId: string | null) => Promise<void>
+  onTransfer?: () => void
+}) {
+  const [saving, setSaving] = useState(false)
+
+  const handleManagerChange = async (managerId: string) => {
+    setSaving(true)
+    try {
+      await onUpdateManager(managerId || null)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+      <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+        <i className="fas fa-user-tie w-5 h-5 mr-2 text-neutral-600"></i>
+        Reporting Manager
+      </h2>
+
+      {canManageManagers ? (
+        <div className="space-y-3">
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">Assign Manager</label>
+            <select
+              value={reportingManager?.id || ''}
+              onChange={(e) => handleManagerChange(e.target.value)}
+              disabled={saving}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary disabled:opacity-50"
+            >
+              <option value="">No Manager Assigned</option>
+              {availableManagers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.email})
+                </option>
+              ))}
+            </select>
+          </div>
+          {saving && (
+            <p className="text-xs text-primary flex items-center">
+              <i className="fas fa-spinner fa-spin mr-1"></i> Saving...
+            </p>
+          )}
+
+          {canManageManagers && onTransfer && (
+            <button
+              onClick={onTransfer}
+              className="w-full mt-2 flex items-center justify-center gap-2 px-3 py-2 bg-info-light text-info border border-info-light rounded-lg text-sm font-medium hover:bg-info hover:text-white transition-all shadow-sm shadow-info/20"
+            >
+              <i className="fas fa-exchange-alt"></i>
+              Transfer Agent
+            </button>
+          )}
+        </div>
+      ) : reportingManager ? (
+        <div className="flex items-center space-x-3">
+          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold">
+            {reportingManager.profile_image ? (
+              <img src={reportingManager.profile_image} alt={reportingManager.name} className="w-full h-full rounded-full object-cover" />
+            ) : (
+              reportingManager.name?.charAt(0) || 'M'
+            )}
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-neutral-900">{reportingManager.name}</p>
+            <p className="text-xs text-neutral-500">{reportingManager.email}</p>
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-neutral-500 italic">No reporting manager assigned</p>
+      )}
+    </div>
+  )
+}

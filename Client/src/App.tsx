@@ -109,6 +109,7 @@ import CreateOffboarding from './pages/hrms/offboarding/CreateOffboarding'
 import OffboardingChecklists from './pages/hrms/offboarding/OffboardingChecklists'
 import OffboardingDetail from './pages/hrms/offboarding/OffboardingDetail'
 import MyOffboardingStatus from './pages/hrms/offboarding/MyOffboardingStatus'
+import NativePayrollDashboard from './pages/hrms/NativePayrollDashboard'
 import PayrollIntegration from './pages/hrms/PayrollIntegration'
 import BiometricIntegration from './pages/hrms/BiometricIntegration'
 import MyPerformance from './pages/hrms/performance/MyPerformance'
@@ -123,6 +124,7 @@ import ManageNotices from './pages/hr/ManageNotices'
 import ManualAttendance from './pages/hrms/ManualAttendance'
 import WorkingShifts from './pages/hrms/WorkingShifts'
 import EmployeeAttendanceDetail from './pages/hrms/EmployeeAttendanceDetail'
+import TodayAttendanceManagement from './pages/hrms/TodayAttendanceManagement'
 import LeavePolicy from './pages/hrms/leaves/LeavePolicy'
 import LeaveApprovals from './pages/hrms/leaves/LeaveApprovals'
 import LeaveApply from './pages/hrms/leaves/LeaveApply'
@@ -742,6 +744,13 @@ export default function App() {
                               </RoleGuard>
                             </FeatureGuard>
                           } />
+                          <Route path="/hrms/attendance/today" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <TodayAttendanceManagement />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
                           <Route path="/hrms/leaves" element={
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'agent', 'hr', 'other']}>
@@ -904,6 +913,13 @@ export default function App() {
                             </FeatureGuard>
                           } />
                           <Route path="/hrms/payroll" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <NativePayrollDashboard />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/payroll/integration" element={
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['administrator', 'organization']}>
                                 <PayrollIntegration />
