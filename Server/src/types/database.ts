@@ -1,4 +1,6 @@
 // Database Types
+export type { Database, Json } from '../../supabase/types/database.types.js';
+
 export interface AdAccount {
   id: string;
   user_id: string;

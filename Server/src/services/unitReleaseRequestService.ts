@@ -1,5 +1,5 @@
 import { supabase } from '../config/database.js'
-import type { Database } from '../../supabase/types/database.types'
+import type { Database, Json } from '../types/database.js'
 import { ProjectsService } from './projectsService.js'
 import { CrmQuotationService } from './crmQuotationService.js'
 import { TimelineWriteService } from './timelineWriteService.js'
@@ -565,7 +565,7 @@ export class UnitReleaseRequestService {
   private static async releaseUnitForLeadOnServer(
     plotId: string,
     leadId: string,
-    profile: { id: string; role: string; organizationId?: string },
+    profile: { id: string; name: string; role: string; organizationId?: string },
     requesterName?: string
   ): Promise<void> {
     // Release the unit from hold

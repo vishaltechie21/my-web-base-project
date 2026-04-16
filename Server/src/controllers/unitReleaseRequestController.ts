@@ -131,11 +131,14 @@ export class UnitReleaseRequestController {
         return res.status(400).json({ success: false, error: 'Cancellation reason is required' })
       }
 
-      const profile = {
+      const profile: { id: string; name: string; role: string; organizationId?: string } = {
         id: req.userId || '',
-        name: (req as any).user?.name || '',
+        name: String((req as any).user?.name || ''),
         role: req.userRole || '',
-        organizationId: req.organizationId || undefined
+      }
+
+      if (req.organizationId) {
+        profile.organizationId = req.organizationId
       }
 
       const result = await UnitReleaseRequestService.cancelPendingRequestsForLead(
@@ -164,11 +167,14 @@ export class UnitReleaseRequestController {
         return res.status(400).json({ success: false, error: 'Action must be "approve" or "reject"' })
       }
 
-      const profile = {
+      const profile: { id: string; name: string; role: string; organizationId?: string } = {
         id: req.userId || '',
-        name: (req as any).user?.name || '',
-        role: (req as any).user?.role || '',
-        organizationId: req.organizationId || undefined
+        name: String((req as any).user?.name || ''),
+        role: String((req as any).user?.role || req.userRole || ''),
+      }
+
+      if (req.organizationId) {
+        profile.organizationId = req.organizationId
       }
 
       const result = await UnitReleaseRequestService.decideReleaseRequest(
