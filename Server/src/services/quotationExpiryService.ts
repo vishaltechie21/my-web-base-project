@@ -91,6 +91,8 @@ export class QuotationExpiryService {
       event_subtype: string;
       priority?: string;
       is_private?: boolean;
+      agent_id: string;
+      organization_id: string;
     }
   ): Promise<string | null> {
     try {
@@ -98,6 +100,8 @@ export class QuotationExpiryService {
         .from('timeline_events')
         .insert({
           lead_id: leadId,
+          agent_id: eventData.agent_id,
+          organization_id: eventData.organization_id,
           title: eventData.title,
           description: eventData.description || null,
           metadata: eventData.metadata || null,
@@ -207,7 +211,7 @@ export class QuotationExpiryService {
       // Check if lead is in Quotation stage
       const { data: lead, error: leadError } = await supabase
         .from('leads')
-        .select('id, deal_stage, is_deal, organization_id')
+        .select('id, deal_stage, is_deal, organization_id, assigned_to')
         .eq('id', leadId)
         .single();
 
@@ -269,7 +273,13 @@ export class QuotationExpiryService {
       }
 
       // Quotation has expired - process it
-      const result = await this.processExpiredQuotation(leadId, quotationEvent.id, metadata);
+      const result = await this.processExpiredQuotation(
+        leadId, 
+        quotationEvent.id, 
+        metadata,
+        lead.organization_id,
+        lead.assigned_to
+      );
       return {
         processed: result.processed,
         releasedUnits: result.releasedUnits,
@@ -288,9 +298,18 @@ export class QuotationExpiryService {
   private static async processExpiredQuotation(
     leadId: string,
     quotationEventId: string,
-    metadata: QuotationExpiryMetadata
+    metadata: QuotationExpiryMetadata,
+    organizationId: string | null,
+    assignedToId: string | null
   ): Promise<{ processed: boolean; releasedUnits: string[] }> {
     try {
+      if (!organizationId) {
+        console.error(`Cannot process expired quotation for lead ${leadId}: organization_id missing`);
+        return { processed: false, releasedUnits: [] };
+      }
+
+      // Use assigned agent as agent_id, fallback to organization user ID if not assigned
+      const agentId = assignedToId || organizationId;
       const selectedUnitIds = metadata.selected_unit_ids || [];
       const unitsOnHold = metadata.units_on_hold || [];
       const today = new Date();
@@ -298,7 +317,18 @@ export class QuotationExpiryService {
 
       if (selectedUnitIds.length === 0) {
         // No units to release, but still create expiry event
-        await this.createExpiryTimelineEvent(leadId, quotationEventId, [], [], metadata.expiry_date, [], [], []);
+        await this.createExpiryTimelineEvent(
+          leadId, 
+          quotationEventId, 
+          [], 
+          [], 
+          metadata.expiry_date, 
+          [], 
+          [], 
+          [],
+          organizationId,
+          agentId
+        );
         return { processed: true, releasedUnits: [] };
       }
 
@@ -573,7 +603,9 @@ export class QuotationExpiryService {
             event_type: 'status_change',
             event_subtype: 'status_updated',
             priority: 'normal',
-            is_private: false
+            is_private: false,
+            agent_id: agentId,
+            organization_id: organizationId
           });
         }
       }
@@ -587,7 +619,9 @@ export class QuotationExpiryService {
         metadata.expiry_date,
         failedUnits,
         alreadySoldUnits,
-        alreadyReleasedUnits
+        alreadyReleasedUnits,
+        organizationId,
+        agentId
       );
 
       return { processed: true, releasedUnits };
@@ -608,7 +642,9 @@ export class QuotationExpiryService {
     expiryDate: string,
     failedUnits: string[] = [],
     alreadySoldUnits: string[] = [],
-    alreadyReleasedUnits: string[] = []
+    alreadyReleasedUnits: string[] = [],
+    organizationId: string,
+    agentId: string
   ): Promise<void> {
     try {
       const formattedExpiryDate = new Date(expiryDate).toLocaleDateString();
@@ -661,7 +697,9 @@ export class QuotationExpiryService {
         event_type: 'status_change',
         event_subtype: 'status_updated',
         priority: 'normal',
-        is_private: false
+        is_private: false,
+        agent_id: agentId,
+        organization_id: organizationId
       });
     } catch (error) {
       console.error('Error creating expiry timeline event:', error);
