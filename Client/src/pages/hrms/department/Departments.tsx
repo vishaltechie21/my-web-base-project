@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
-import { StatCard } from '../../../components/StatCard';
+import { StatCard } from '../../../components/Statcard';
 import type { CrmUserProfile } from "../../../types/user";
 import { mapToCrmUserProfile } from "../../../types/user";
 

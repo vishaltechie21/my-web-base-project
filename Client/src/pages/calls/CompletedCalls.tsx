@@ -10,7 +10,7 @@ import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
-import StatCard from '../../components/StatCard';
+import StatCard from '../../components/Statcard';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
 import {

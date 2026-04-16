@@ -6,7 +6,7 @@ import type { CrmUserProfile } from '../../../types/user'
 import { EmployeeService } from '../../../services/employeeService'
 import type { HrUser } from '../../../services/hrManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
-import { StatCard } from '../../../components/StatCard'
+import { StatCard } from '../../../components/Statcard'
 
 export default function AssignHr() {
   const navigate = useNavigate()

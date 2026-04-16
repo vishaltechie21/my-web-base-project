@@ -7,7 +7,7 @@ import {
     PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/Statcard'
 
 // COLORS is used dynamically in statusDistribution cell colors from service
 

@@ -9,7 +9,7 @@ import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndica
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/Statcard'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {

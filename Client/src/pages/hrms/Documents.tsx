@@ -9,7 +9,7 @@ import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/Statcard'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 // Extended type for documents with joined user relations
 interface HRMSDocumentWithRelations extends HRMSDocument {

@@ -124,7 +124,6 @@ export default function HRMSSidebarNav({
 }) {
   const { data: profile } = useProfile();
   const [attendanceOpen, setAttendanceOpen] = useState(false);
-  const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [hrAdminOpen, setHrAdminOpen] = useState(false);
   const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false);
   const [boardingOpen, setBoardingOpen] = useState(false);
@@ -193,12 +192,6 @@ export default function HRMSSidebarNav({
     !isAgent &&
     !isOther &&
     !isAdministrator;
-  const showPayrollIntegration =
-    (isAdministrator || isOrganization) && canConfigurePayroll;
-  const showBiometricIntegration =
-    (isAdministrator || isOrganization) && canConfigureBiometric;
-  const showIntegrationSection =
-    showPayrollIntegration || showBiometricIntegration;
   const canAccessOnboarding = (isOrganization || isHr) && canManageOnboarding;
   const canAccessOffboarding =
     (isOrganization || isHr || isManager) && canManageOffboarding;

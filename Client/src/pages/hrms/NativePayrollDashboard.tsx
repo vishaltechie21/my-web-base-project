@@ -7,7 +7,7 @@ import type { EmployeePayroll } from '../../types/hrms';
 import Loader from '../../components/Loader';
 import Swal from 'sweetalert2';
 import * as XLSX from 'xlsx';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../lib/supabase';
 
 export default function NativePayrollDashboard() {
   const { data: profile } = useProfile();

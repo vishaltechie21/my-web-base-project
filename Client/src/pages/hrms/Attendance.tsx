@@ -14,7 +14,7 @@ import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/Statcard'
 import type { Database } from '../../../supabase/types/database.types'
 import { supabase } from '../../lib/supabase'
 

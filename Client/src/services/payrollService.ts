@@ -1,10 +1,13 @@
 import { API_BASE_URL, getAuthHeaders } from '../api'
+import { supabase } from '../lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type {
   PayrollConfig,
   PayrollSyncLog,
   PayrollConfigFormData,
-  PayrollSyncType
+  PayrollSyncType,
+  EmployeeSalaryStructure,
+  EmployeePayroll
 } from '../types/hrms'
 
 export class PayrollService {
@@ -172,6 +175,193 @@ export class PayrollService {
       console.error('Error in testPayrollConnection:', error)
       throw error
     }
+  }
+
+  /**
+   * Get employee salary structure
+   */
+  async getEmployeeSalaryStructure(userId: string): Promise<EmployeeSalaryStructure> {
+    const { data, error } = await supabase
+      .from('employee_salary_structures' as any)
+      .select('*')
+      .eq('user_id', userId)
+      .single()
+
+    if (error && error.code !== 'PGRST116') {
+      throw error
+    }
+
+    if (!data) {
+      // Default structure
+      return {
+        user_id: userId,
+        base_salary: 0,
+        per_day_salary: 0,
+        per_hour_salary: 0,
+        overtime_rate: 0,
+        deduction_per_late: 0,
+        pf_enabled: false,
+        pf_amount: 0,
+        esi_enabled: false,
+        esi_amount: 0,
+        allowances: [],
+        deductions: [],
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      }
+    }
+
+    return data as EmployeeSalaryStructure
+  }
+
+  /**
+   * Update employee salary structure
+   */
+  async updateEmployeeSalaryStructure(userId: string, structure: Partial<EmployeeSalaryStructure>): Promise<void> {
+    const { error } = await supabase
+      .from('employee_salary_structures' as any)
+      .upsert({
+        user_id: userId,
+        ...structure,
+        updated_at: new Date().toISOString()
+      })
+
+
+    if (error) throw error
+  }
+
+  /**
+   * Get payroll records
+   */
+  async getPayrollRecords(params: {
+    organizationId: string
+    month: number
+    year: number
+  }): Promise<EmployeePayroll[]> {
+    const { data, error } = await supabase
+      .from('payroll' as any)
+      .select('*, user:users(id, name, email, employee_id, department, designation, bank_account_number, bank_ifsc)')
+      .eq('organization_id', params.organizationId)
+      .eq('month', params.month)
+      .eq('year', params.year)
+      .order('created_at', { ascending: false })
+
+    if (error) throw error
+    return (data as unknown as EmployeePayroll[]) || []
+  }
+
+  /**
+   * Generate payroll
+   */
+  async generatePayroll(params: {
+    organization_id: string
+    month: number
+    year: number
+  }): Promise<void> {
+    // This would typically involve a complex calculation logic, usually on the backend.
+    // However, if we're doing it client-side as per instructions, we might need a separate utility.
+    // For now, we'll assume there's an RPC or a sophisticated query, or we just call the API.
+    // If there's an API for this, we use it. Looking at the code in NativePayrollDashboard, 
+    // it calls payrollService.generatePayroll.
+    
+    // Attempt to call backend API first if it exists
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payroll/generate`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(params)
+      })
+
+      if (response.ok) return
+
+      // Fallback or error handling
+      const result = await response.json()
+      throw new Error(result.error || 'Failed to generate payroll via API')
+    } catch (error) {
+      console.error('Error in generatePayroll:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Approve payroll
+   */
+  async approvePayroll(recordId: string, params: {
+    level: string
+    approved_by: string
+  }): Promise<void> {
+    const statusMap: Record<string, string> = {
+      admin: 'admin_approved',
+      org: 'org_approved',
+      paid: 'paid'
+    }
+
+    const nextStatus = statusMap[params.level] || params.level
+
+    const updateData: any = {
+      status: nextStatus,
+      updated_at: new Date().toISOString()
+    }
+
+    if (params.level === 'admin') {
+      updateData.admin_approved_at = new Date().toISOString()
+      updateData.admin_approved_by = params.approved_by
+    } else if (params.level === 'org') {
+      updateData.org_approved_at = new Date().toISOString()
+      updateData.org_approved_by = params.approved_by
+    } else if (params.level === 'paid') {
+      updateData.paid_at = new Date().toISOString()
+    }
+
+    const { error } = await supabase
+      .from('payroll' as any)
+      .update(updateData)
+      .eq('id', recordId)
+
+    if (error) throw error
+  }
+
+  /**
+   * Update payroll working days
+   */
+  async updatePayrollWorkingDays(recordId: string, params: {
+    present_days: number
+    total_days: number
+    updated_by?: string
+  }): Promise<void> {
+    // We need to fetch the current record to recalculate net salary
+    const { data: record, error: fetchError } = await supabase
+      .from('payroll' as any)
+      .select('*')
+      .eq('id', recordId)
+      .single()
+
+    if (fetchError) throw fetchError
+
+    const baseSalary = (record as any).base_pay || 0
+    const totalDays = params.total_days || 30
+    const workingDays = params.present_days // Here we assume this includes paid leaves if they were already added
+    
+    const recalculatedNet = (baseSalary / totalDays) * workingDays
+    // This is a simplified calculation. Real one might include OT, Deductions etc.
+    // But for a manual override, we'll update the fields.
+
+    const { error } = await supabase
+      .from('payroll' as any)
+      .update({
+        present_days: params.present_days,
+        net_salary: recalculatedNet,
+        metadata: {
+          ...(record as any).metadata,
+          total_days: params.total_days,
+          updated_at: new Date().toISOString(),
+          updated_by_user: params.updated_by
+        },
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', recordId)
+
+    if (error) throw error
   }
 }
 

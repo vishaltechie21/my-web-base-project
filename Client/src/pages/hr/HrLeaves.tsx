@@ -4,7 +4,7 @@ import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import type { HrLeaveRequest } from '../../services/hrManagementService'
 import { HrManagementService } from '../../services/hrManagementService'
-import { StatCard } from '../../components/StatCard'
+import { StatCard } from '../../components/Statcard'
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected'
 
