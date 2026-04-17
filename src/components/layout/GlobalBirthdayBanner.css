@@ -17,15 +17,16 @@
   position: relative;
   width: 100%;
   max-width: none;
-  background-color: #FDFAF4;
+  background: linear-gradient(135deg, #FDFAF4 0%, #FFFFFF 50%, #FCF7E8 100%);
   border: 2px solid #D4AF37;
   padding: 30px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 10px 30px rgba(212, 175, 55, 0.15);
   overflow: hidden;
   box-sizing: border-box;
+  z-index: 10;
 }
 
 .crm-birthday-banner::after {
@@ -141,19 +142,32 @@
 .crm-birthday-graphics {
   display: flex;
   align-items: flex-end;
-  gap: 15px;
-  z-index: 2;
+  gap: 20px;
+  z-index: 5;
   width: 200px;
   justify-content: flex-end;
+  position: relative;
 }
 
-.crm-birthday-glasses {
-  width: 50px;
-  margin-bottom: 15px;
+.crm-birthday-decorations {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.left-10 { left: 10px; }
+.left-\[20\%\] { left: 20%; }
+.right-\[15\%\] { right: 15%; }
+.right-5 { right: 5px; }
+
+.crm-birthday-popper {
+  filter: drop-shadow(0 4px 6px rgba(212, 175, 55, 0.2));
 }
 
 .crm-birthday-cake {
-  width: 90px;
+  width: 100px;
+  filter: drop-shadow(0 8px 15px rgba(0, 0, 0, 0.1));
 }
 
 .crm-birthday-close {
