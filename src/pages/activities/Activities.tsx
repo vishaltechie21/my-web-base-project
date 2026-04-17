@@ -15,6 +15,7 @@ import { useDebounce } from "../../hooks/useDebounce";
 import { useFilterClearGuard } from "../../hooks/useUnsavedChangesPrompt";
 import Swal from "sweetalert2";
 import ZohoStyleFilterPanel from "../../components/filters/FilterSlidebar";
+import StatCard from "../../components/Statcard";
 import type {
   TaskWithDetails,
   TaskType,
@@ -308,21 +309,14 @@ export default function Activities() {
         setTableLoading(true);
       }
 
-      // Determine task type filter
-      let taskType: TaskType | undefined;
-      if (filter === "calls") taskType = "call";
-      else if (filter === "emails") taskType = "email";
-      else if (filter === "meetings") taskType = "meeting";
-
-      // If a leadId is provided in the query, filter tasks for that lead
+      // Fetch all tasks for this status to support counts in cards
       const taskData = leadId
-        ? await TaskService.getTasksForLead(leadId, taskStatus, taskType)
+        ? await TaskService.getTasksForLead(leadId, taskStatus)
         : await TaskService.getTasksForUser(
           user.id,
           user.role,
           user.organization_id || user.id,
-          taskStatus, // Filter by open or closed based on route
-          taskType
+          taskStatus // Filter by open or closed based on route
         );
 
       setTasks(taskData);
@@ -333,7 +327,7 @@ export default function Activities() {
       setTableLoading(false);
       initialLoadDone.current = true;
     }
-  }, [user, filter, leadId, taskStatus]);
+  }, [user, leadId, taskStatus]);
 
   useEffect(() => {
     if (user) {
@@ -380,6 +374,12 @@ export default function Activities() {
   // Filter tasks based on search and Zoho filters
   const filteredTasks = useMemo(() => {
     let result = [...tasks];
+
+    // Filter by task type tab
+    if (filter !== "all") {
+      const targetType = filter === "calls" ? "call" : filter === "emails" ? "email" : "meeting";
+      result = result.filter(t => t.task_metadata.task_type === targetType);
+    }
 
     // Filter by search term
     if (debouncedSearchTerm.trim()) {
@@ -519,7 +519,17 @@ export default function Activities() {
     }
 
     return result;
-  }, [tasks, debouncedSearchTerm, zohoFilters]);
+  }, [tasks, filter, debouncedSearchTerm, zohoFilters]);
+
+  // Task volume counts for cards
+  const counts = useMemo(() => {
+    return {
+      all: tasks.length,
+      calls: tasks.filter((t) => t.task_metadata.task_type === "call").length,
+      emails: tasks.filter((t) => t.task_metadata.task_type === "email").length,
+      meetings: tasks.filter((t) => t.task_metadata.task_type === "meeting").length,
+    };
+  }, [tasks]);
 
   // Count active Zoho filters
   const activeZohoFiltersCount =
@@ -1184,30 +1194,29 @@ export default function Activities() {
                 </div>
               )}
 
-            {/* Filter Tabs */}
-            <div className="px-6 py-4 border-b border-neutral-200">
-              <div className="flex gap-2 overflow-x-auto">
+            {/* Filter Cards */}
+            <div className="px-6 py-6 border-b border-neutral-100 bg-neutral-50/30">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                  { key: "all", label: "All Tasks", icon: "fas fa-tasks" },
-                  { key: "calls", label: "Calls", icon: "fas fa-phone" },
-                  { key: "emails", label: "Emails", icon: "fas fa-envelope" },
+                  { key: "all", label: "All Tasks", icon: "fas fa-tasks", variant: "primary" },
+                  { key: "calls", label: "Calls", icon: "fas fa-phone", variant: "info" },
+                  { key: "emails", label: "Emails", icon: "fas fa-envelope", variant: "warning" },
                   {
                     key: "meetings",
                     label: "Meetings",
                     icon: "fas fa-calendar-alt",
+                    variant: "success",
                   },
                 ].map((tab) => (
-                  <button
+                  <StatCard
                     key={tab.key}
+                    title={tab.label}
+                    value={counts[tab.key as keyof typeof counts].toLocaleString()}
+                    icon={tab.icon}
+                    variant={tab.variant}
                     onClick={() => setFilter(tab.key)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${filter === tab.key
-                      ? "bg-primary text-white"
-                      : "text-neutral-600 hover:bg-neutral-100"
-                      }`}
-                  >
-                    <i className={tab.icon}></i>
-                    {tab.label}
-                  </button>
+                    isActive={filter === tab.key}
+                  />
                 ))}
               </div>
             </div>
