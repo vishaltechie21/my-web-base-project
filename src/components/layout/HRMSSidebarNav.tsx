@@ -191,6 +191,7 @@ export default function HRMSSidebarNav({
     (isOrganization || isHr || isManager) && canManageOffboarding;
   const showDepartments = canManageDepartments || isHr || isOrganization;
   const showManageNotices = isAdministrator || isOrganization || isHr;
+  const showTopLevelManageNotices = showManageNotices && !isOrganization;
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
@@ -214,7 +215,7 @@ export default function HRMSSidebarNav({
               collapsed={collapsed}
             />
           )}
-          {showManageNotices && (
+          {showTopLevelManageNotices && (
             <NavItem
               to="/hr/notices"
               icon={<i className="fas fa-bullhorn" aria-hidden></i>}
@@ -532,6 +533,13 @@ export default function HRMSSidebarNav({
                 to="/org/hr/assign"
                 icon={<i className="fas fa-random" aria-hidden></i>}
                 label="Assign HR"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+              <NavItem
+                to="/hr/notices"
+                icon={<i className="fas fa-bullhorn" aria-hidden></i>}
+                label="Manage Notices"
                 onClick={onNavigate}
                 collapsed={collapsed}
               />
