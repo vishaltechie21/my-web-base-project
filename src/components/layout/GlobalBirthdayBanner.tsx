@@ -234,8 +234,8 @@ export default function GlobalBirthdayBanner({
                 >
                   {birthday.celebrant_name || birthday.title}
                 </motion.p>
-                <p className="crm-birthday-message">{birthday.content}</p>
-                <p className="crm-birthday-date">Posted on {format(new Date(birthday.created_at), 'dd MMM yyyy')}</p>
+                <p className="crm-birthday-message">Wishing you many blessings!</p>
+                
               </div>
 
               <div className="crm-birthday-graphics">
