@@ -139,6 +139,7 @@ import AnalyticsMetricDetail from './pages/organizations/AnalyticsMetricDetail'
 import AppraisalDashboard from './pages/hrms/AppraisalDashboard'
 import EmployeeAppraisalView from './pages/hrms/EmployeeAppraisalView'
 import PerformanceDashboard from './pages/performance/PerformanceDashboard'
+import AgentPerformanceReport from './pages/performance/AgentPerformanceReport'
 import CommunicationsTest from './pages/tools/CommunicationsTest'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
@@ -249,6 +250,14 @@ export default function App() {
                             <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                               <FeatureGuard feature="tasks">
                                 <PerformanceDashboard />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+
+                          <Route path="/performance/agent/:agentId" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                              <FeatureGuard feature="tasks">
+                                <AgentPerformanceReport />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
