@@ -19,7 +19,7 @@ export default function NoticeBoard({ profile }: NoticeBoardProps) {
         const fetchNotices = async () => {
             try {
                 const noticeService = new NoticeService(profile)
-                const data = await noticeService.getActiveNotices(organizationId)
+                const data = await noticeService.getActiveNotices(organizationId, 'notice')
                 setNotices(data)
             } catch (error) {
                 console.error('Error fetching notices:', error)

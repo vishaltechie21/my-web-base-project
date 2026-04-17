@@ -766,6 +766,7 @@ export interface BiometricDeviceFormData {
 
 // Notices & Announcements
 export type NoticePriority = 'low' | 'medium' | 'high'
+export type NoticeType = 'notice' | 'birthday'
 
 export interface Notice {
   id: string
@@ -774,6 +775,8 @@ export interface Notice {
   title: string
   content: string
   priority: NoticePriority
+  notice_type: NoticeType
+  celebrant_name: string | null
   is_active: boolean
   expires_at: string | null
   created_at: string
@@ -786,6 +789,8 @@ export interface CreateNoticeData {
   title: string
   content: string
   priority?: NoticePriority
+  notice_type?: NoticeType
+  celebrant_name?: string | null
   expires_at?: string | null
   is_active?: boolean
 }

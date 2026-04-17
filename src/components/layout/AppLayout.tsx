@@ -15,6 +15,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
+import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -288,6 +289,10 @@ export default function AppLayout() {
 
   const isHRMSModule = activeModule === 'hrms'
   const sidebarBrand = isHRMSModule ? 'Maxpine HRMS' : 'Maxpine CRM'
+  const birthdayOrganizationId =
+    profile?.role === 'organization'
+      ? profile.id
+      : profile?.organization_id || (profile?.role === 'administrator' ? selectedOrgForHRMS?.id || null : null)
 
   const handleSidebarLogoClick = async () => {
     const targetPath = isHRMSModule ? '/hrms' : '/dashboard'
@@ -672,7 +677,16 @@ export default function AppLayout() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-neutral-50 w-full">
-            <Outlet />
+            {profile && (
+              <GlobalBirthdayBanner
+                profile={profile}
+                organizationId={birthdayOrganizationId}
+                contentRootId="app-layout-content-root"
+              />
+            )}
+            <div id="app-layout-content-root">
+              <Outlet />
+            </div>
           </div>
           <CallOverlay />
         </main>
