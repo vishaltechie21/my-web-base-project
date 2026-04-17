@@ -88,7 +88,6 @@ export default function AgentDashboard() {
         </div>
       </div>
 
-
       {profile && <NoticeBoard profile={profile} />}
 
       <div className="grid grid-cols-1 gap-6 mb-8">

@@ -371,7 +371,6 @@ export default function Dashboard() {
   }
 
   const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
-
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}

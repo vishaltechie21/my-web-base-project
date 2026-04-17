@@ -2588,11 +2588,13 @@ export type Database = {
       notices: {
         Row: {
           author_id: string
+          celebrant_name: string | null
           content: string
           created_at: string
           expires_at: string | null
           id: string
           is_active: boolean
+          notice_type: string
           organization_id: string
           priority: string
           title: string
@@ -2600,11 +2602,13 @@ export type Database = {
         }
         Insert: {
           author_id: string
+          celebrant_name?: string | null
           content: string
           created_at?: string
           expires_at?: string | null
           id?: string
           is_active?: boolean
+          notice_type?: string
           organization_id: string
           priority?: string
           title: string
@@ -2612,11 +2616,13 @@ export type Database = {
         }
         Update: {
           author_id?: string
+          celebrant_name?: string | null
           content?: string
           created_at?: string
           expires_at?: string | null
           id?: string
           is_active?: boolean
+          notice_type?: string
           organization_id?: string
           priority?: string
           title?: string

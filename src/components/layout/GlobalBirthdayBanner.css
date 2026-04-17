@@ -1,0 +1,200 @@
+@import url('https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:wght@600;700&display=swap');
+
+.crm-birthday-banner-stack {
+  width: 100%;
+  margin-top: 8px;
+  margin-bottom: 32px;
+}
+
+.crm-birthday-banner-wrapper {
+  display: block;
+  width: 100%;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.crm-birthday-banner {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  background-color: #FDFAF4;
+  border: 2px solid #D4AF37;
+  padding: 30px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.crm-birthday-banner::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 10px;
+  right: 10px;
+  border: 1px solid #D4AF37;
+  pointer-events: none;
+}
+
+.crm-birthday-corner {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  background-image: url('data:image/svg+xml;utf8,<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><path d="M10,0 Q10,40 50,40 Q90,40 90,100" fill="none" stroke="%23d4af37" stroke-width="2"/><circle cx="50" cy="40" r="15" fill="none" stroke="%23d4af37" stroke-width="1.5"/><path d="M50,25 Q30,25 30,5 Q70,5 70,25 Z" fill="%23fdfaf4" stroke="%23d4af37" stroke-width="1.5"/></svg>');
+  background-repeat: no-repeat;
+  background-size: contain;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.crm-birthday-corner-tl {
+  top: 0;
+  left: 0;
+  transform: rotate(0deg);
+}
+
+.crm-birthday-corner-tr {
+  top: 0;
+  right: 0;
+  transform: rotate(90deg);
+}
+
+.crm-birthday-corner-bl {
+  bottom: 0;
+  left: 0;
+  transform: rotate(-90deg);
+}
+
+.crm-birthday-corner-br {
+  bottom: 0;
+  right: 0;
+  transform: rotate(180deg);
+}
+
+.crm-birthday-logo {
+  text-align: center;
+  z-index: 2;
+  width: 150px;
+}
+
+.crm-birthday-logo svg {
+  width: 60px;
+  height: 60px;
+}
+
+.crm-birthday-logo-image {
+  width: 104px;
+  height: 104px;
+  object-fit: contain;
+}
+
+.crm-birthday-logo p {
+  margin: 5px 0 0;
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #333333;
+}
+
+.crm-birthday-text {
+  text-align: center;
+  z-index: 2;
+  flex-grow: 1;
+  padding: 0 20px;
+}
+
+.crm-birthday-title {
+  font-family: 'Great Vibes', cursive;
+  font-size: 3.5rem;
+  color: #B8860B;
+  margin: 0;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.crm-birthday-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 3rem;
+  color: #1A2A40;
+  margin: 10px 0;
+  letter-spacing: 1px;
+  line-height: 1.1;
+}
+
+.crm-birthday-message {
+  font-family: 'Great Vibes', cursive;
+  font-size: 1.8rem;
+  color: #555555;
+  margin: 0;
+}
+
+.crm-birthday-date {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #666666;
+  font-family: Arial, sans-serif;
+}
+
+.crm-birthday-graphics {
+  display: flex;
+  align-items: flex-end;
+  gap: 15px;
+  z-index: 2;
+  width: 200px;
+  justify-content: flex-end;
+}
+
+.crm-birthday-glasses {
+  width: 50px;
+  margin-bottom: 15px;
+}
+
+.crm-birthday-cake {
+  width: 90px;
+}
+
+.crm-birthday-close {
+  position: absolute;
+  top: 15px;
+  right: 15px;
+  background: none;
+  border: none;
+  font-size: 20px;
+  color: #999999;
+  cursor: pointer;
+  z-index: 10;
+  transition: color 0.3s ease;
+}
+
+.crm-birthday-close:hover {
+  color: #333333;
+}
+
+@media (max-width: 768px) {
+  .crm-birthday-banner {
+    flex-direction: column;
+    text-align: center;
+    padding: 40px 20px;
+  }
+
+  .crm-birthday-graphics {
+    margin-top: 20px;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .crm-birthday-logo {
+    margin-bottom: 15px;
+  }
+
+  .crm-birthday-title {
+    font-size: 2.8rem;
+  }
+
+  .crm-birthday-name {
+    font-size: 2.2rem;
+  }
+}

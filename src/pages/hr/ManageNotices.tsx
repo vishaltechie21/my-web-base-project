@@ -2,9 +2,13 @@ import { useState, useEffect } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { NoticeService } from '../../services/noticeService'
 import Swal from 'sweetalert2'
-import type { Notice, NoticePriority } from '../../types/hrms'
+import type { Notice, NoticePriority, NoticeType } from '../../types/hrms'
 import Loader from '../../components/Loader'
 import { format } from 'date-fns'
+
+const ALPHABET_REGEX = /[A-Za-z]/
+const BIRTHDAY_NAME_MAX_LENGTH = 30
+const BIRTHDAY_MESSAGE_MAX_LENGTH_WITHOUT_SPACES = 200
 
 export default function ManageNotices() {
     const { data: profile, loading: profileLoading } = useProfile()
@@ -13,9 +17,11 @@ export default function ManageNotices() {
     const [searchTerm, setSearchTerm] = useState('')
     const [showAddModal, setShowAddModal] = useState(false)
     const [formData, setFormData] = useState({
+        notice_type: 'notice' as NoticeType,
         title: '',
         content: '',
         priority: 'medium' as NoticePriority,
+        celebrant_name: '',
         expires_at: '',
         is_active: true
     })
@@ -43,24 +49,58 @@ export default function ManageNotices() {
 
     const handleCreate = async () => {
         if (!profile || !organizationId) return
-        if (!formData.title || !formData.content) {
-            await Swal.fire('Error', 'Title and content are required', 'error')
+        const trimmedTitle = formData.title.trim()
+        const trimmedContent = formData.content.trim()
+        const trimmedCelebrantName = formData.celebrant_name.trim()
+
+        if (!trimmedTitle || !trimmedContent) {
+            await Swal.fire('Error', formData.notice_type === 'birthday' ? 'Name and custom message are required' : 'Title and content are required', 'error')
+            return
+        }
+
+        if (formData.notice_type === 'birthday') {
+            if (!ALPHABET_REGEX.test(trimmedCelebrantName)) {
+                await Swal.fire('Error', 'Birthday name must include at least one alphabet', 'error')
+                return
+            }
+
+            if (trimmedCelebrantName.length > BIRTHDAY_NAME_MAX_LENGTH) {
+                await Swal.fire('Error', `Birthday name must be at most ${BIRTHDAY_NAME_MAX_LENGTH} characters`, 'error')
+                return
+            }
+
+            if (!ALPHABET_REGEX.test(trimmedContent)) {
+                await Swal.fire('Error', 'Custom message must include at least one alphabet', 'error')
+                return
+            }
+
+            const messageLengthWithoutSpaces = trimmedContent.replace(/\s+/g, '').length
+            if (messageLengthWithoutSpaces > BIRTHDAY_MESSAGE_MAX_LENGTH_WITHOUT_SPACES) {
+                await Swal.fire('Error', `Custom message must be at most ${BIRTHDAY_MESSAGE_MAX_LENGTH_WITHOUT_SPACES} characters excluding spaces`, 'error')
+                return
+            }
+        }
+
+        if (formData.notice_type === 'notice' && !ALPHABET_REGEX.test(trimmedTitle)) {
+            await Swal.fire('Error', 'Title must include at least one alphabet', 'error')
             return
         }
 
         try {
             const noticeService = new NoticeService(profile)
             await noticeService.createNotice(organizationId, {
-                title: formData.title,
-                content: formData.content,
+                title: trimmedTitle,
+                content: trimmedContent,
                 priority: formData.priority,
+                notice_type: formData.notice_type,
+                celebrant_name: formData.notice_type === 'birthday' ? trimmedCelebrantName : null,
                 expires_at: formData.expires_at || null,
                 is_active: formData.is_active
             })
 
             await Swal.fire({
                 title: 'Success!',
-                text: 'Notice created successfully',
+                text: formData.notice_type === 'birthday' ? 'Birthday created successfully' : 'Notice created successfully',
                 icon: 'success',
                 timer: 1500,
                 showConfirmButton: false
@@ -68,9 +108,11 @@ export default function ManageNotices() {
 
             setShowAddModal(false)
             setFormData({
+                notice_type: 'notice',
                 title: '',
                 content: '',
                 priority: 'medium',
+                celebrant_name: '',
                 expires_at: '',
                 is_active: true
             })
@@ -126,7 +168,8 @@ export default function ManageNotices() {
         const searchLower = searchTerm.toLowerCase().trim()
         if (!searchLower) return true
         return n.title.toLowerCase().includes(searchLower) || 
-               n.content.toLowerCase().includes(searchLower)
+               n.content.toLowerCase().includes(searchLower) ||
+               (n.celebrant_name?.toLowerCase().includes(searchLower) ?? false)
     })
 
     if (profileLoading || loading) return <Loader />
@@ -152,7 +195,7 @@ export default function ManageNotices() {
                         </div>
                         <input
                             type="text"
-                            placeholder="Search notices..."
+                            placeholder="Search notices and birthdays..."
                             className="w-full pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
@@ -171,7 +214,7 @@ export default function ManageNotices() {
                         className="px-6 py-3 bg-primary text-white rounded-lg hover:bg-primary-dark transition-all shadow-md font-bold whitespace-nowrap cursor-pointer flex items-center"
                     >
                         <i className="fas fa-plus mr-2"></i>
-                        Add Notice
+                        Add Notice/Birthday
                     </button>
                 </div>
             </div>
@@ -180,7 +223,7 @@ export default function ManageNotices() {
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <h2 className="text-lg font-semibold text-neutral-900 mb-6 flex items-center">
                     <i className="fas fa-list-ul mr-2 text-neutral-600"></i>
-                    Recent Notices
+                    Recent Notices & Birthdays
                 </h2>
 
                 {notices.length === 0 ? (
@@ -189,7 +232,7 @@ export default function ManageNotices() {
                             <i className="fas fa-bullhorn text-neutral-400 text-2xl"></i>
                         </div>
                         <h3 className="text-lg font-medium text-neutral-900 mb-2">No notices found</h3>
-                        <p className="text-neutral-600 text-sm">Create your first company announcement using the button above.</p>
+                        <p className="text-neutral-600 text-sm">Create your first notice or birthday message using the button above.</p>
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
@@ -197,6 +240,7 @@ export default function ManageNotices() {
                             <thead>
                                 <tr className="border-b border-neutral-200 text-left">
                                     <th className="py-3 px-4 text-sm font-semibold text-neutral-700">Notice</th>
+                                    <th className="py-3 px-4 text-sm font-semibold text-neutral-700">Type</th>
                                     <th className="py-3 px-4 text-sm font-semibold text-neutral-700">Priority</th>
                                     <th className="py-3 px-4 text-sm font-semibold text-neutral-700">Expiry</th>
                                     <th className="py-3 px-4 text-sm font-semibold text-neutral-700">Status</th>
@@ -209,16 +253,24 @@ export default function ManageNotices() {
                                     <tr key={notice.id} className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors">
                                         <td className="py-4 px-4">
                                             <div>
-                                                <p className="font-semibold text-neutral-800">{notice.title}</p>
+                                                <p className="font-semibold text-neutral-800">
+                                                    {notice.notice_type === 'birthday' ? notice.celebrant_name || notice.title : notice.title}
+                                                </p>
                                                 <p className="text-sm text-neutral-600 line-clamp-1">{notice.content}</p>
                                             </div>
                                         </td>
                                         <td className="py-4 px-4">
-                                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${notice.priority === 'high' ? 'bg-error/10 text-error' :
+                                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${notice.notice_type === 'birthday' ? 'bg-info/10 text-info' : 'bg-primary/10 text-primary'}`}>
+                                                {notice.notice_type === 'birthday' ? 'Birthday' : 'Notice'}
+                                            </span>
+                                        </td>
+                                        <td className="py-4 px-4">
+                                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${notice.notice_type === 'birthday' ? 'bg-neutral-100 text-neutral-600' :
+                                                notice.priority === 'high' ? 'bg-error/10 text-error' :
                                                     notice.priority === 'medium' ? 'bg-warning/10 text-warning' :
                                                         'bg-success/10 text-success'
                                                 }`}>
-                                                {notice.priority.toUpperCase()}
+                                                {notice.notice_type === 'birthday' ? 'N/A' : notice.priority.toUpperCase()}
                                             </span>
                                         </td>
                                         <td className="py-4 px-4 text-sm text-neutral-600">
@@ -240,7 +292,7 @@ export default function ManageNotices() {
                                             <button
                                                 onClick={() => handleDelete(notice.id)}
                                                 className="text-error hover:text-error/80 cursor-pointer p-2"
-                                                title="Delete Notice"
+                                                title={notice.notice_type === 'birthday' ? 'Delete Birthday' : 'Delete Notice'}
                                             >
                                                 <i className="fas fa-trash"></i>
                                             </button>
@@ -258,46 +310,102 @@ export default function ManageNotices() {
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in duration-200">
                         <div className="p-6 border-b border-neutral-100 flex items-center justify-between bg-neutral-50">
-                            <h2 className="text-xl font-bold text-neutral-800">Add New Notice</h2>
+                            <h2 className="text-xl font-bold text-neutral-800">
+                                {formData.notice_type === 'birthday' ? 'Add New Birthday' : 'Add New Notice'}
+                            </h2>
                             <button onClick={() => setShowAddModal(false)} className="text-neutral-400 hover:text-neutral-600 cursor-pointer">
                                 <i className="fas fa-times text-lg"></i>
                             </button>
                         </div>
                         <div className="p-6 space-y-4">
                             <div>
-                                <label className="block text-sm font-semibold text-neutral-700 mb-1">Title</label>
+                                <label className="block text-sm font-semibold text-neutral-700 mb-2">Post Type</label>
+                                <div className="inline-flex rounded-xl border border-neutral-300 p-1 bg-neutral-50 w-full">
+                                    <button
+                                        type="button"
+                                        className={`flex-1 px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${formData.notice_type === 'notice' ? 'bg-primary text-white' : 'text-neutral-700 hover:bg-neutral-100'}`}
+                                        onClick={() =>
+                                            setFormData({
+                                                ...formData,
+                                                notice_type: 'notice',
+                                                celebrant_name: '',
+                                                priority: formData.priority || 'medium'
+                                            })
+                                        }
+                                    >
+                                        Notice
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`flex-1 px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer ${formData.notice_type === 'birthday' ? 'bg-primary text-white' : 'text-neutral-700 hover:bg-neutral-100'}`}
+                                        onClick={() =>
+                                            setFormData({
+                                                ...formData,
+                                                notice_type: 'birthday',
+                                                priority: 'medium'
+                                            })
+                                        }
+                                    >
+                                        Birthday
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                                    {formData.notice_type === 'birthday' ? 'Birthday Name' : 'Title'}
+                                </label>
                                 <input
                                     type="text"
                                     value={formData.title}
-                                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                                    onChange={(e) =>
+                                        setFormData({
+                                            ...formData,
+                                            title: e.target.value,
+                                            celebrant_name: formData.notice_type === 'birthday' ? e.target.value : formData.celebrant_name
+                                        })
+                                    }
                                     className="w-full px-4 py-2 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
-                                    placeholder="Enter notice title"
+                                    placeholder={formData.notice_type === 'birthday' ? 'Enter birthday name' : 'Enter notice title'}
+                                    maxLength={formData.notice_type === 'birthday' ? BIRTHDAY_NAME_MAX_LENGTH : 100}
                                 />
+                                {formData.notice_type === 'birthday' && (
+                                    <p className="text-xs text-neutral-500 mt-1">
+                                        Use at least one alphabet, maximum {BIRTHDAY_NAME_MAX_LENGTH} characters.
+                                    </p>
+                                )}
                             </div>
                             <div>
-                                <label className="block text-sm font-semibold text-neutral-700 mb-1">Content</label>
+                                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                                    {formData.notice_type === 'birthday' ? 'Custom Message' : 'Content'}
+                                </label>
                                 <textarea
                                     value={formData.content}
                                     onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                                     className="w-full px-4 py-2 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all min-h-[120px]"
-                                    placeholder="Enter notice details..."
+                                    placeholder={formData.notice_type === 'birthday' ? 'Enter custom birthday message...' : 'Enter notice details...'}
                                     maxLength={200}
-                                    
                                 />
+                                {formData.notice_type === 'birthday' && (
+                                    <p className="text-xs text-neutral-500 mt-1">
+                                        Use at least one alphabet, maximum {BIRTHDAY_MESSAGE_MAX_LENGTH_WITHOUT_SPACES} characters excluding spaces.
+                                    </p>
+                                )}
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-semibold text-neutral-700 mb-1">Priority</label>
-                                    <select
-                                        value={formData.priority}
-                                        onChange={(e) => setFormData({ ...formData, priority: e.target.value as NoticePriority })}
-                                        className="w-full px-4 py-2 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary appearance-none bg-no-repeat bg-[right_1rem_center]"
-                                    >
-                                        <option value="low">Low</option>
-                                        <option value="medium">Medium</option>
-                                        <option value="high">High</option>
-                                    </select>
-                                </div>
+                            <div className={`grid ${formData.notice_type === 'birthday' ? 'grid-cols-1' : 'grid-cols-2'} gap-4`}>
+                                {formData.notice_type === 'notice' && (
+                                    <div>
+                                        <label className="block text-sm font-semibold text-neutral-700 mb-1">Priority</label>
+                                        <select
+                                            value={formData.priority}
+                                            onChange={(e) => setFormData({ ...formData, priority: e.target.value as NoticePriority })}
+                                            className="w-full px-4 py-2 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary appearance-none bg-no-repeat bg-[right_1rem_center]"
+                                        >
+                                            <option value="low">Low</option>
+                                            <option value="medium">Medium</option>
+                                            <option value="high">High</option>
+                                        </select>
+                                    </div>
+                                )}
                                 <div>
                                     <label className="block text-sm font-semibold text-neutral-700 mb-1">Expiry Date (Optional)</label>
                                     <input
@@ -330,7 +438,7 @@ export default function ManageNotices() {
                                 onClick={handleCreate}
                                 className="px-6 py-2 bg-primary text-white rounded-xl font-bold hover:bg-primary/90 shadow-lg shadow-primary/20 transition-all cursor-pointer"
                             >
-                                Publish Notice
+                                {formData.notice_type === 'birthday' ? 'Publish Birthday' : 'Publish Notice'}
                             </button>
                         </div>
                     </div>
