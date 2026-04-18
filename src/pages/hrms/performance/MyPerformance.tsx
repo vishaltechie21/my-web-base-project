@@ -3,7 +3,7 @@ import { useProfile } from '../../../hooks/useProfile'
 import { type EmployeeKpi, type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
 import { EmployeeService } from '../../../services/employeeService'
 import { HrmsTaskService } from '../../../services/hrmsTaskService'
-import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts'
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell, PieChart, Pie, Label } from 'recharts'
 import Loader from '../../../components/Loader'
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
 import { type CrmUserProfile } from '../../../types/user'
@@ -287,6 +287,49 @@ export default function MyPerformance() {
     ]
   }, [employeeData, isOrganizationOrHr])
 
+  // Pie chart data for performance rating distribution
+  const pieChartData = useMemo(() => {
+    if (pipelineColumns.length === 0) return []
+
+    const totalEmployeesWithTasks = pipelineColumns.reduce((sum, col) => sum + col.employees.length, 0)
+
+    const RATING_COLORS: Record<string, string> = {
+      excellent: 'rgb(5, 118, 66)',
+      good: 'rgb(45, 101, 188)',
+      average: 'rgb(227, 123, 0)',
+      poor: 'rgb(211, 50, 47)',
+    }
+
+    return pipelineColumns.map(col => ({
+      name: col.title,
+      value: col.employees.length,
+      percentage: totalEmployeesWithTasks > 0
+        ? Number(((col.employees.length / totalEmployeesWithTasks) * 100).toFixed(1))
+        : 0,
+      fill: RATING_COLORS[col.id] ?? '#8884d8',
+      range: col.range,
+    }))
+  }, [pipelineColumns])
+
+  // Custom tooltip for pie chart
+  const PieChartTooltip = ({ active, payload }: {
+    active?: boolean;
+    payload?: Array<{ name: string; value: number; payload: { name: string; value: number; percentage: number; range: string } }>
+  }) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload
+      return (
+        <div className="bg-white border border-neutral-200 rounded-lg p-3 shadow-lg">
+          <p className="font-semibold text-neutral-900 mb-1">{data.name}</p>
+          <p className="text-sm text-neutral-600">Score Range: <span className="font-semibold">{data.range}</span></p>
+          <p className="text-sm text-neutral-600">Employees: <span className="font-semibold">{data.value}</span></p>
+          <p className="text-sm text-neutral-600">Percentage: <span className="font-semibold">{data.percentage}%</span></p>
+        </div>
+      )
+    }
+    return null
+  }
+
   type PipelineTabId = 'excellent' | 'good' | 'average' | 'poor'
   const [pipelineTab, setPipelineTab] = useState<PipelineTabId>('excellent')
   const [pipelineItemsPerPage, setPipelineItemsPerPage] = useState(5)
@@ -411,7 +454,7 @@ export default function MyPerformance() {
         ) : (
           <>
             {/* Overall Performance Summary Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="flex items-center justify-between mb-4">
                   <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
@@ -430,13 +473,24 @@ export default function MyPerformance() {
 
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                    <i className="fas fa-users text-success text-xl"></i>
+                  <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center">
+                    <i className="fas fa-users text-info text-xl"></i>
                   </div>
                 </div>
                 <h3 className="text-sm font-medium text-neutral-600 mb-1">Total Employees</h3>
-                <p className="text-3xl font-bold text-success">{overallMetrics.totalEmployees}</p>
+                <p className="text-3xl font-bold text-info">{overallMetrics.totalEmployees}</p>
                 <p className="text-xs text-neutral-500 mt-2">Active employees tracked</p>
+              </div>
+
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
+                    <i className="fas fa-check-circle text-success text-xl"></i>
+                  </div>
+                </div>
+                <h3 className="text-sm font-medium text-neutral-600 mb-1">Completed Tasks</h3>
+                <p className="text-3xl font-bold text-success">{overallMetrics.totalCompletedTasks}</p>
+                <p className="text-xs text-neutral-500 mt-2">Successfully closed tasks</p>
               </div>
 
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -470,11 +524,11 @@ export default function MyPerformance() {
                 <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600" />
                 Employee Performance Overview
               </h2>
-              <div className="h-[600px]">
-                <ResponsiveContainer width="100%" height="100%">
+              <div className="h-[350px] grid grid-cols-3">
+                <ResponsiveContainer width="100%" height="100%" className='col-span-2'>
                   <ComposedChart
                     data={chartData}
-                    margin={{ top: 20, right: 50, left: 20, bottom: 60 }}
+                    margin={{ top: 20, right: 50, left: 20, bottom:10 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
                     <XAxis
@@ -485,7 +539,7 @@ export default function MyPerformance() {
                       }}
                       angle={-45}
                       textAnchor="end"
-                      height={60}
+                      height={90}
                       stroke="var(--color-gray-500)"
                       style={{ fontSize: '11px' }}
                     />
@@ -494,7 +548,7 @@ export default function MyPerformance() {
                       domain={[0, 100]}
                       stroke="var(--color-gray-500)"
                       style={{ fontSize: '11px' }}
-                      width={40}
+                      width={50}
                       label={{ value: 'KPI Score', angle: -90, position: 'insideLeft', style: { fontSize: '11px' } }}
                     />
                     <YAxis
@@ -537,6 +591,54 @@ export default function MyPerformance() {
                     />
                   </ComposedChart>
                 </ResponsiveContainer>
+                <div className="col-span-1 flex flex-col items-center justify-start mb-6 border-l-1 border-gray-300">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={pieChartData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        outerRadius={115}
+                        innerRadius={55}
+                        paddingAngle={0}
+                        labelLine={false}
+                      >
+                        {pieChartData.map((entry, index) => (
+                          <Cell key={`pie-cell-${index}`} fill={entry.fill} stroke="none" />
+                        ))}
+                        <Label
+                          content={({ viewBox }) => {
+                            const { cx, cy } = viewBox as { cx: number; cy: number };
+                            return (
+                              <text x={cx} y={cy} fill="#4b5563" textAnchor="middle" dominantBaseline="central">
+                                <tspan x={cx} dy="-8" fontSize="12" fontWeight="bold">Total Employees</tspan>
+                                <tspan x={cx} dy="22" fontSize="24" fontWeight="bold">{overallMetrics.totalEmployees}</tspan>
+                              </text>
+                            );
+                          }}
+                        />
+                      </Pie>
+                      <Tooltip content={<PieChartTooltip />} />
+                    </PieChart>
+                  </ResponsiveContainer>
+
+                  {/* Custom Legends */}
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-2 mt-4">
+                    {pieChartData.map((entry) => (
+                      <div key={entry.name} className="flex items-center gap-2">
+                        <span
+                          className="w-3 h-3 rounded-full flex-shrink-0"
+                          style={{ backgroundColor: entry.fill }}
+                        />
+                        <span className="text-sm text-neutral-700">
+                          {entry.name} <span className="font-semibold">({entry.percentage}%)</span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 

@@ -13,7 +13,8 @@ import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } f
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
 import Loader from '../../components/Loader'
-import { format, parseISO } from 'date-fns'
+import { format, parseISO, subDays, startOfDay } from 'date-fns'
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 
 type TaskAssignableUser = {
   id: string
@@ -83,6 +84,16 @@ export default function Tasks() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [activeTab, setActiveTab] = useState<'current' | 'completed'>('current')
+
+  // Inline filter state
+  const [inlineStatusFilter, setInlineStatusFilter] = useState<string>('all')
+  const [inlinePriorityFilter, setInlinePriorityFilter] = useState<string>('all')
+  const [inlineDateFilter, setInlineDateFilter] = useState<string>('')
+  const [showInlineFilters, setShowInlineFilters] = useState(false)
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(5)
 
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
@@ -282,6 +293,99 @@ export default function Tasks() {
 
     return filtered
   }, [tasks, zohoFilters, debouncedSearchTerm, activeTab])
+
+  // Apply inline filters on top of filteredTasks
+  const inlineFilteredTasks = useMemo(() => {
+    let result = [...filteredTasks]
+
+    if (inlineStatusFilter !== 'all') {
+      result = result.filter(t => t.status === inlineStatusFilter)
+    }
+    if (inlinePriorityFilter !== 'all') {
+      result = result.filter(t => t.priority === inlinePriorityFilter)
+    }
+    if (inlineDateFilter) {
+      const filterDateStr = inlineDateFilter
+      result = result.filter(t => {
+        const taskDateStr = t.due_date.split('T')[0]
+        return taskDateStr === filterDateStr
+      })
+    }
+
+    return result
+  }, [filteredTasks, inlineStatusFilter, inlinePriorityFilter, inlineDateFilter])
+
+  // Pagination
+  const totalPages = Math.ceil(inlineFilteredTasks.length / itemsPerPage)
+  const paginatedTasks = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage
+    return inlineFilteredTasks.slice(start, start + itemsPerPage)
+  }, [inlineFilteredTasks, currentPage, itemsPerPage])
+
+  // Reset page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [activeTab, inlineStatusFilter, inlinePriorityFilter, inlineDateFilter, debouncedSearchTerm, zohoFilters])
+
+  // Weekly trend chart data
+  const weeklyTrendData = useMemo(() => {
+    const today = startOfDay(new Date())
+    const days: { date: string; created: number; completed: number }[] = []
+
+    for (let i = 6; i >= 0; i--) {
+      const day = subDays(today, i)
+      const dayStr = format(day, 'yyyy-MM-dd')
+      const created = tasks.filter(t => t.created_at.split('T')[0] === dayStr).length
+      const completed = tasks.filter(t => t.completed_at && t.completed_at.split('T')[0] === dayStr).length
+      days.push({ date: dayStr, created, completed })
+    }
+
+    return days
+  }, [tasks])
+
+  // Priority breakdown data (currently open tasks)
+  const priorityBreakdownData = useMemo(() => {
+    const openTasks = tasks.filter(t => ['pending', 'in_progress', 'overdue'].includes(t.status))
+    const PRIORITY_COLORS: Record<string, string> = {
+      low: 'rgb(14, 165, 233)',      // info-ish
+      normal: 'rgb(45, 101, 188)',    // primary
+      high: 'rgb(227, 123, 0)',       // warning
+      urgent: 'rgb(211, 50, 47)',     // error
+    }
+
+    return (['low', 'normal', 'high', 'urgent'] as const).map(p => ({
+      priority: p.charAt(0).toUpperCase() + p.slice(1),
+      count: openTasks.filter(t => t.priority === p).length,
+      fill: PRIORITY_COLORS[p],
+    }))
+  }, [tasks])
+
+  const totalOpenTasks = useMemo(() => {
+    return tasks.filter(t => ['pending', 'in_progress', 'overdue'].includes(t.status)).length
+  }, [tasks])
+
+  // Chart tooltip types
+  type TrendTooltipPayloadItem = {
+    name: string
+    value: number
+    color: string
+    payload: { date: string; created: number; completed: number }
+  }
+
+  type PriorityTooltipPayloadItem = {
+    name: string
+    value: number
+    payload: { priority: string; count: number }
+  }
+
+  // Clear inline filters handler
+  const handleClearInlineFilters = () => {
+    setInlineStatusFilter('all')
+    setInlinePriorityFilter('all')
+    setInlineDateFilter('')
+  }
+
+  const hasActiveInlineFilters = inlineStatusFilter !== 'all' || inlinePriorityFilter !== 'all' || inlineDateFilter !== ''
 
   const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
@@ -725,7 +829,7 @@ export default function Tasks() {
                   <i className="fas fa-tasks text-white text-xl"></i>
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tasks Management</h1>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Task Management</h1>
                   <p className="text-neutral-600 text-lg">Manage employee tasks and track performance</p>
                 </div>
               </div>
@@ -797,10 +901,109 @@ export default function Tasks() {
               filtersVisible={showFilters}
             />
           )}
+          {/* Charts Section */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+            {/* Weekly Performance Trend */}
+            <div className="lg:col-span-2 bg-background-secondary p-6 rounded-lg shadow-lg border" style={{ height: '420px' }}>
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+                <i className="fas fa-chart-line w-5 h-5 mr-2 text-neutral-600" />
+                Weekly Performance Trend
+              </h2>
+              <ResponsiveContainer width="100%" height={310} className="pb-4">
+                <LineChart data={weeklyTrendData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
+                  <XAxis dataKey="date" stroke="var(--color-gray-500)" style={{ fontSize: '11px' }} />
+                  <YAxis domain={[0, 15]} stroke="var(--color-gray-500)" style={{ fontSize: '11px' }} allowDecimals={false} />
+                  <Tooltip
+                    content={({ active, payload }: { active?: boolean; payload?: TrendTooltipPayloadItem[] }) => {
+                      if (active && payload && payload.length) {
+                        const d = payload[0].payload
+                        return (
+                          <div className="bg-white border border-neutral-200 rounded-lg p-3 shadow-lg">
+                            <p className="font-semibold text-neutral-900 mb-1">{d.date}</p>
+                            <p className="text-sm text-success">Tasks Completed : {d.completed}</p>
+                            <p className="text-sm text-info">Tasks Created : {d.created}</p>
+                          </div>
+                        )
+                      }
+                      return null
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="completed"
+                    name="Tasks Completed"
+                    stroke="rgb(5, 118, 66)"
+                    strokeWidth={2}
+                    dot={{ fill: 'rgb(5, 118, 66)', strokeWidth: 2, r: 4, stroke: '#fff' }}
+                    activeDot={{ r: 6 }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="created"
+                    name="Tasks Created"
+                    stroke="rgb(45, 101, 188)"
+                    strokeWidth={2}
+                    dot={{ fill: 'rgb(14, 165, 233)', strokeWidth: 2, r: 4, stroke: '#fff' }}
+                    activeDot={{ r: 6 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+              <div className="flex items-center justify-center gap-6 mt-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-success" />
+                  <span className="text-xs text-neutral-600">Tasks Completed</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-3 rounded-full bg-info" />
+                  <span className="text-xs text-neutral-600">Tasks Created</span>
+                </div>
+              </div>
+            </div>
 
-          {/* Tabs */}
+            {/* Breakdown by Priority */}
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border" style={{ height: '420px' }}>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                  <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600" />
+                  Breakdown by Priority
+                </h2>
+                <span className="text-sm font-semibold text-neutral-700 bg-neutral-100 px-3 py-1 rounded-full">
+                  {totalOpenTasks} Open
+                </span>
+              </div>
+              <ResponsiveContainer width="100%" height={325}>
+                <BarChart data={priorityBreakdownData} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
+                  <XAxis dataKey="priority" stroke="var(--color-gray-500)" style={{ fontSize: '12px' }} />
+                  <YAxis domain={[0, 15]} stroke="var(--color-gray-500)" style={{ fontSize: '11px' }} allowDecimals={false} />
+                  <Tooltip
+                    content={({ active, payload }: { active?: boolean; payload?: PriorityTooltipPayloadItem[] }) => {
+                      if (active && payload && payload.length) {
+                        const d = payload[0].payload
+                        return (
+                          <div className="bg-white border border-neutral-200 rounded-lg p-3 shadow-lg">
+                            <p className="font-semibold text-neutral-900 mb-1">{d.priority} Priority</p>
+                            <p className="text-sm text-neutral-600">Count: <span className="font-semibold">{d.count}</span></p>
+                          </div>
+                        )
+                      }
+                      return null
+                    }}
+                  />
+                  <Bar dataKey="count" name="Tasks" radius={[4, 4, 0, 0]} barSize={40}>
+                    {priorityBreakdownData.map((entry, index) => (
+                      <Cell key={`priority-cell-${index}`} fill={entry.fill} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Tabs + Inline Filters Toggle */}
           <div className="mb-4">
-            <div className="border-b border-neutral-200">
+            <div className="flex items-center justify-between border-b border-neutral-200">
               <nav className="-mb-px flex space-x-8" aria-label="Tabs">
                 <button
                   onClick={() => setActiveTab('current')}
@@ -829,18 +1032,99 @@ export default function Tasks() {
                   </span>
                 </button>
               </nav>
+              <div className="flex items-center gap-2 pb-1">
+                {hasActiveInlineFilters && (
+                  <button
+                    onClick={handleClearInlineFilters}
+                    className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-lg bg-error/10 text-error hover:bg-error/20 transition-colors cursor-pointer"
+                  >
+                    <i className="fas fa-times mr-1"></i> Clear
+                  </button>
+                )}
+                <button
+                  onClick={() => setShowInlineFilters(!showInlineFilters)}
+                  className="inline-flex items-center px-3 py-1.5 text-sm font-medium rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50 transition-colors cursor-pointer"
+                >
+                  <i className="fas fa-filter mr-1.5 text-neutral-500"></i>
+                  {showInlineFilters ? 'Hide Filters' : 'Show Filters'}
+                </button>
+              </div>
             </div>
           </div>
+
+          {/* Inline Filters Row */}
+          {showInlineFilters && (
+            <div className="flex flex-wrap items-center gap-4 mb-4 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium text-neutral-600">Status:</label>
+                <select
+                  value={inlineStatusFilter}
+                  onChange={(e) => setInlineStatusFilter(e.target.value)}
+                  className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm bg-white text-neutral-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="all">All</option>
+                  {activeTab === 'current' ? (
+                    <>
+                      <option value="pending">Pending</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="overdue">Overdue</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
+                    </>
+                  )}
+                </select>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium text-neutral-600">Priority:</label>
+                <select
+                  value={inlinePriorityFilter}
+                  onChange={(e) => setInlinePriorityFilter(e.target.value)}
+                  className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm bg-white text-neutral-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
+                >
+                  <option value="all">All</option>
+                  <option value="low">Low</option>
+                  <option value="normal">Normal</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-sm font-medium text-neutral-600">Date:</label>
+                <input
+                  type="date"
+                  value={inlineDateFilter}
+                  onChange={(e) => setInlineDateFilter(e.target.value)}
+                  className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm bg-white text-neutral-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Tasks Table */}
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-neutral-900">Tasks</h2>
-              {filteredTasks.length > 0 && (
-                <div className="text-sm text-neutral-600">
-                  {filteredTasks.length} task{filteredTasks.length !== 1 ? 's' : ''}
-                </div>
-              )}
+              <div className="flex items-center gap-3">
+                <select
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value))
+                    setCurrentPage(1)
+                  }}
+                  className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+                >
+                  <option value={5}>Show: 5</option>
+                  <option value={10}>Show: 10</option>
+                  <option value={20}>Show: 20</option>
+                  <option value={50}>Show: 50</option>
+                </select>
+                <span className="text-sm text-neutral-600">
+                  {inlineFilteredTasks.length} task{inlineFilteredTasks.length !== 1 ? 's' : ''}
+                </span>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -856,7 +1140,7 @@ export default function Tasks() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredTasks.length === 0 ? (
+                  {paginatedTasks.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-12 text-center">
                         <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -864,7 +1148,7 @@ export default function Tasks() {
                         </div>
                         <p className="text-neutral-600 text-lg mb-2">No tasks found</p>
                         <p className="text-neutral-400 text-sm">
-                          {searchTerm || activeFilterCount > 0
+                          {searchTerm || activeFilterCount > 0 || hasActiveInlineFilters
                             ? 'Try adjusting your search or filters'
                             : canCreateTask
                               ? 'Create your first task to get started'
@@ -873,7 +1157,7 @@ export default function Tasks() {
                       </td>
                     </tr>
                   ) : (
-                    filteredTasks.map((task) => {
+                    paginatedTasks.map((task) => {
                       const isOverdue = isTaskOverdue(task)
                       const isNotUpdated = isTaskNotUpdated(task)
                       const hasPerformanceImpact = task.performance_impacted || isOverdue || isNotUpdated
@@ -1002,6 +1286,47 @@ export default function Tasks() {
                 </tbody>
               </table>
             </div>
+
+            {/* Pagination Controls */}
+            {inlineFilteredTasks.length > 0 && (
+              <div className="mt-6 flex items-center justify-between border-t border-neutral-200 pt-4">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setCurrentPage(1)}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1.5 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <i className="fas fa-angle-double-left mr-1"></i> First
+                  </button>
+                  <button
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1.5 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    <i className="fas fa-angle-left mr-1"></i> Previous
+                  </button>
+                </div>
+                <span className="text-sm text-neutral-600">
+                  Page {currentPage} of {totalPages || 1}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                    className="px-3 py-1.5 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    Next <i className="fas fa-angle-right ml-1"></i>
+                  </button>
+                  <button
+                    onClick={() => setCurrentPage(totalPages)}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                    className="px-3 py-1.5 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    Last <i className="fas fa-angle-double-right ml-1"></i>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

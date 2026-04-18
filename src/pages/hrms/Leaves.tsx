@@ -1344,6 +1344,8 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile, 
     return searchParams.has('perPage') ? fromParams : 5
   });
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
   const totalPages = Math.ceil(filteredRequests.length / itemsPerPage);
 
   // Reset to page 1 if requests list length changes
@@ -1397,17 +1399,14 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile, 
         <>
           <div className="space-y-4">
             {currentRequests.map((request) => {
-              const todayStr = new Date().toISOString().split('T')[0];
-              const isCurrentlyOnLeave =
-                request.status === 'approved' &&
-                (request.is_short_leave
-                  ? request.sl_date === todayStr
-                  : (todayStr >= request.start_date && todayStr <= request.end_date));
-
               return (
                 <div
                   key={request.id}
-                  className={`border rounded-lg p-4 transition-all`}
+                  onClick={() => {
+                    setSelectedLeave(request);
+                    setShowLeaveModal(true);
+                  }}
+                  className={`border rounded-lg p-4 transition-all cursor-pointer hover:bg-neutral-50 hover:shadow-sm`}
                 >
                   <div className="flex justify-between items-start mb-2">
                     <div className="flex-1 min-w-0">
@@ -1451,7 +1450,7 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile, 
                         return (
                           <>
                             <button
-                              onClick={() => onApprove(request.id)}
+                              onClick={(e) => { e.stopPropagation(); onApprove(request.id); }}
                               disabled={isOwnRequest}
                               className={`px-3 py-1 rounded text-sm ${isOwnRequest
                                 ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
@@ -1462,7 +1461,7 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile, 
                               Approve
                             </button>
                             <button
-                              onClick={() => onReject(request.id)}
+                              onClick={(e) => { e.stopPropagation(); onReject(request.id); }}
                               disabled={isOwnRequest}
                               className={`px-3 py-1 rounded text-sm ${isOwnRequest
                                 ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
@@ -1534,6 +1533,35 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile, 
             </div>
           )}
         </>
+      )}
+
+      {/* Leave Details Modal */}
+      {showLeaveModal && selectedLeave && (
+        <LeaveDetailsModal
+          leave={selectedLeave}
+          onClose={() => {
+            setShowLeaveModal(false);
+            setSelectedLeave(null);
+          }}
+          onApprove={
+            canApprove && selectedLeave.status === 'pending' && !((profile?.role === 'manager' || profile?.role === 'hr') && selectedLeave.user_id === profile?.id)
+              ? () => {
+                  onApprove(selectedLeave.id);
+                  setShowLeaveModal(false);
+                  setSelectedLeave(null);
+                }
+              : undefined
+          }
+          onReject={
+            canApprove && selectedLeave.status === 'pending' && !((profile?.role === 'manager' || profile?.role === 'hr') && selectedLeave.user_id === profile?.id)
+              ? () => {
+                  onReject(selectedLeave.id);
+                  setShowLeaveModal(false);
+                  setSelectedLeave(null);
+                }
+              : undefined
+          }
+        />
       )}
     </div>
   )
@@ -1636,6 +1664,10 @@ function TodayLeavesTab({
   leaveRequests,
   globalSelectedEmployee,
   globalEmployees,
+  profile,
+  onApprove,
+  onReject,
+  canApprove,
 }: {
   leaveRequests: LeaveRequest[]
   leaveTypes: LeaveType[]
@@ -1655,6 +1687,8 @@ function TodayLeavesTab({
     return searchParams.has('perPage') ? fromParams : 5
   });
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
 
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -1729,7 +1763,11 @@ function TodayLeavesTab({
               return (
                 <div
                   key={request.id}
-                  className="bg-white border border-neutral-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow"
+                  onClick={() => {
+                    setSelectedLeave(request);
+                    setShowLeaveModal(true);
+                  }}
+                  className="bg-white border border-neutral-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer hover:bg-neutral-50"
                 >
                   <div className="grid grid-cols-1 md:grid-cols-5 items-center">
                     <div className='pl-1'>
@@ -1788,6 +1826,35 @@ function TodayLeavesTab({
             </div>
           </div>
         </>
+      )}
+
+      {/* Leave Details Modal */}
+      {showLeaveModal && selectedLeave && (
+        <LeaveDetailsModal
+          leave={selectedLeave}
+          onClose={() => {
+            setShowLeaveModal(false);
+            setSelectedLeave(null);
+          }}
+          onApprove={
+            canApprove && selectedLeave.status === 'pending' && onApprove && !((profile?.role === 'manager' || profile?.role === 'hr') && selectedLeave.user_id === profile?.id)
+              ? () => {
+                  onApprove(selectedLeave.id);
+                  setShowLeaveModal(false);
+                  setSelectedLeave(null);
+                }
+              : undefined
+          }
+          onReject={
+            canApprove && selectedLeave.status === 'pending' && onReject && !((profile?.role === 'manager' || profile?.role === 'hr') && selectedLeave.user_id === profile?.id)
+              ? () => {
+                  onReject(selectedLeave.id);
+                  setShowLeaveModal(false);
+                  setSelectedLeave(null);
+                }
+              : undefined
+          }
+        />
       )}
     </div>
   )
@@ -2493,10 +2560,14 @@ function LeaveDetailsModal({
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">Dates</label>
             <p className="text-neutral-900">
-              {format(parseISO(leave.start_date), 'MMM dd, yyyy')} -{' '}
-              {format(parseISO(leave.end_date), 'MMM dd, yyyy')}
+              {leave.is_short_leave && leave.sl_date
+                ? `${format(parseISO(leave.sl_date), 'MMM dd, yyyy')}`
+                : `${format(parseISO(leave.start_date), 'MMM dd, yyyy')} - ${format(parseISO(leave.end_date), 'MMM dd, yyyy')}`
+              }
             </p>
-            <p className="text-sm text-neutral-500">{leave.total_days} day(s)</p>
+            <p className="text-sm text-neutral-500">
+              {leave.is_short_leave ? `${leave.sl_hours} hour(s)` : `${leave.total_days} day(s)`}
+            </p>
           </div>
 
           <div>
@@ -4016,7 +4087,6 @@ function MonthLeavesTab({
   leaveRequests,
   globalSelectedEmployee,
   globalEmployees,
-  profile
 }: {
   leaveRequests: LeaveRequest[]
   profile: CrmUserProfile | null | undefined
@@ -4029,6 +4099,8 @@ function MonthLeavesTab({
     return searchParams.has('perPage') ? fromParams : 5
   });
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
 
   const today = new Date();
   const currentMonthStart = format(startOfMonth(today), 'yyyy-MM-dd');
@@ -4117,7 +4189,11 @@ function MonthLeavesTab({
               return (
                 <div
                   key={request.id}
-                  className="bg-white border border-neutral-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow"
+                  onClick={() => {
+                    setSelectedLeave(request);
+                    setShowLeaveModal(true);
+                  }}
+                  className="bg-white border border-neutral-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer hover:bg-neutral-50"
                 >
                   <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
                     <div className='pl-1'>
@@ -4191,6 +4267,17 @@ function MonthLeavesTab({
             </div>
           </div>
         </>
+      )}
+
+      {/* Leave Details Modal */}
+      {showLeaveModal && selectedLeave && (
+        <LeaveDetailsModal
+          leave={selectedLeave}
+          onClose={() => {
+            setShowLeaveModal(false);
+            setSelectedLeave(null);
+          }}
+        />
       )}
     </div>
   )

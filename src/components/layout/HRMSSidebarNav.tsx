@@ -124,7 +124,6 @@ export default function HRMSSidebarNav({
 }) {
   const { data: profile } = useProfile();
   const [attendanceOpen, setAttendanceOpen] = useState(false);
-  const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [hrAdminOpen, setHrAdminOpen] = useState(false);
   const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false);
   const [boardingOpen, setBoardingOpen] = useState(false);
@@ -167,12 +166,6 @@ export default function HRMSSidebarNav({
   const canManageOffboarding =
     isAdministrator ||
     hasPermissionSync(profile, "manage_offboarding", orgPermissions);
-  const canConfigurePayroll =
-    isAdministrator ||
-    hasPermissionSync(profile, "configure_payroll", orgPermissions);
-  const canConfigureBiometric =
-    isAdministrator ||
-    hasPermissionSync(profile, "configure_biometric", orgPermissions);
   const canViewPayrollNative =
     isAdministrator ||
     isOrganization ||
@@ -193,12 +186,6 @@ export default function HRMSSidebarNav({
     !isAgent &&
     !isOther &&
     !isAdministrator;
-  const showPayrollIntegration =
-    (isAdministrator || isOrganization) && canConfigurePayroll;
-  const showBiometricIntegration =
-    (isAdministrator || isOrganization) && canConfigureBiometric;
-  const showIntegrationSection =
-    showPayrollIntegration || showBiometricIntegration;
   const canAccessOnboarding = (isOrganization || isHr) && canManageOnboarding;
   const canAccessOffboarding =
     (isOrganization || isHr || isManager) && canManageOffboarding;
