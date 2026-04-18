@@ -7,6 +7,7 @@ import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersInd
 import type { OffboardingListItem, OnboardingStatus } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
 import Loader from '../../../components/Loader'
+import { StatCard } from '../dashboard/components/StatCard'
 
 const STATUS_BADGE: Record<OnboardingStatus, string> = {
   pending: 'bg-warning/10 text-warning',
@@ -285,85 +286,41 @@ export default function OffboardingDashboard() {
 
           {/* Stats - aligned with Onboarding dashboard styles */}
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
-            {/* Total */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('all')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'all'
-                ? 'border-primary scale-105 shadow-xl'
-                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Total</h3>
-                <i className="fas fa-users text-primary text-xl"></i>
-              </div>
-              <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
-            </button>
+            <StatCard
+              title="All Offboardings"
+              value={stats.total}
+              icon="fas fa-users"
+              onClick={() => setFilterStatus('all')}
+              isActive={filterStatus === 'all'}
+              variant="primary"
+            />
 
-            {/* Pending */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('pending')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'pending'
-                ? 'border-neutral-500 scale-105 shadow-xl'
-                : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
-                <i className="fas fa-hourglass-start text-neutral-500 text-xl"></i>
-              </div>
-              <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
-            </button>
+            <StatCard
+              title="Pending"
+              value={stats.pending}
+              icon="fas fa-hourglass-start"
+              onClick={() => setFilterStatus('pending')}
+              isActive={filterStatus === 'pending'}
+              variant="info"
+            />
 
-            {/* In Progress */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('in_progress')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'in_progress'
-                ? 'border-warning scale-105 shadow-xl'
-                : 'border-transparent hover:border-warning/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
-                <i className="fas fa-spinner text-warning text-xl"></i>
-              </div>
-              <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
-            </button>
+            <StatCard
+              title="In Progress"
+              value={stats.in_progress}
+              icon="fas fa-spinner"
+              onClick={() => setFilterStatus('in_progress')}
+              isActive={filterStatus === 'in_progress'}
+              variant="warning"
+            />
 
-            {/* Completed */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                setFilterStatus('completed')
-              }}
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'completed'
-                ? 'border-success scale-105 shadow-xl'
-                : 'border-transparent hover:border-success/30 hover:shadow-xl'
-                }`}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
-                <i className="fas fa-check-circle text-success text-xl"></i>
-              </div>
-              <p className="text-3xl font-bold text-success">{stats.completed}</p>
-            </button>
+            <StatCard
+              title="Completed"
+              value={stats.completed}
+              icon="fas fa-check-circle"
+              onClick={() => setFilterStatus('completed')}
+              isActive={filterStatus === 'completed'}
+              variant="success"
+            />
           </div>
 
           {/* Error State */}

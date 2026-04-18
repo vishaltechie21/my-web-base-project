@@ -15,6 +15,7 @@ import Loader from '../../components/Loader'
 import { validateInputLength } from '../../utils/inputSanitizers'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isWithinInterval } from 'date-fns'
+import { StatCard } from './dashboard/components/StatCard'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
@@ -726,7 +727,7 @@ export default function Leaves() {
                   onFocus={() => {
                     if (employeeSearchQuery.length > 0) setShowSearchDropdown(true)
                   }}
-                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
+                  className="pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
                 />
                 {showSearchDropdown && (
                   <div className="absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-80 overflow-y-auto">
@@ -816,8 +817,13 @@ export default function Leaves() {
           {/* Main Summary Stats */}
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {/* Pending Leave Requests */}
-            <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow ${activeTab === 'requests' && requestSubView === 'pendingRequests' ? 'ring-2 ring-warning' : ''}`}
+            <StatCard
+              title="Pending Requests"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
+              icon="fas fa-clock"
+              subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
+              variant="warning"
+              isActive={activeTab === 'requests' && requestSubView === 'pendingRequests'}
               onClick={() => {
                 // Toggle: clicking active card resets to default
                 if (activeTab === 'requests' && requestSubView === 'pendingRequests') {
@@ -839,26 +845,16 @@ export default function Leaves() {
                   setRequestSubView('pendingRequests');
                 }
               }}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Pending Requests</p>
-                  <p className="text-3xl font-bold text-warning">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-clock text-warning text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
-              </p>
-            </div>
+            />
 
             {/* Leaves This Month */}
-            <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow ${activeTab === 'requests' && requestSubView === 'monthLeaves' ? 'ring-2 ring-primary' : ''}`}
+            <StatCard
+              title="Leaves This Month"
+              value={currentMonthLeaves}
+              icon="fas fa-calendar-day"
+              subtext={`Approved days in ${format(new Date(), 'MMMM')}`}
+              variant="primary"
+              isActive={activeTab === 'requests' && requestSubView === 'monthLeaves'}
               onClick={() => {
                 if (activeTab === 'requests' && requestSubView === 'monthLeaves') {
                   setSearchParams(prev => {
@@ -879,22 +875,16 @@ export default function Leaves() {
                   setRequestSubView('monthLeaves');
                 }
               }}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Leaves This Month</p>
-                  <p className="text-3xl font-bold text-primary">{currentMonthLeaves}</p>
-                </div>
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-day text-primary text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">Approved days in {format(new Date(), 'MMMM')}</p>
-            </div>
+            />
 
             {/* Approved Leaves */}
-            <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow ${activeTab === 'requests' && requestSubView === 'approvedRequests' ? 'ring-2 ring-success' : ''}`}
+            <StatCard
+              title="Approved"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
+              icon="fas fa-check-circle"
+              subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
+              variant="success"
+              isActive={activeTab === 'requests' && requestSubView === 'approvedRequests'}
               onClick={() => {
                 if (activeTab === 'requests' && requestSubView === 'approvedRequests') {
                   setSearchParams(prev => {
@@ -915,26 +905,16 @@ export default function Leaves() {
                   setRequestSubView('approvedRequests');
                 }
               }}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Approved</p>
-                  <p className="text-3xl font-bold text-success">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-check-circle text-success text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
-              </p>
-            </div>
+            />
 
             {/* Today's Leave / Used Days */}
-            <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow ${activeTab === 'requests' && requestSubView === 'todayLeaves' ? 'ring-2 ring-info' : ''}`}
+            <StatCard
+              title={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Today\'s Leaves' : 'My Used Days'}
+              value={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? totalEmployeesOnLeaveToday : totalUsedDays}
+              icon="fas fa-calendar-times"
+              subtext={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Total employees on leave today' : 'Total days used this year'}
+              variant="info"
+              isActive={activeTab === 'requests' && requestSubView === 'todayLeaves'}
               onClick={() => {
                 if (profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) {
                   if (activeTab === 'requests' && requestSubView === 'todayLeaves') {
@@ -964,20 +944,7 @@ export default function Leaves() {
                   setActiveTab('balance');
                 }
               }}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">{(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Today\'s Leaves' : 'My Used Days'}</p>
-                  <p className="text-3xl font-bold text-info">
-                    {(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? totalEmployeesOnLeaveToday : totalUsedDays}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-times text-info text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">{(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Total employees on leave today' : 'Total days used this year'}</p>
-            </div>
+            />
           </div>
         </>
       )}

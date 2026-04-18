@@ -286,7 +286,7 @@ export default function HRMSSidebarNav({
                   <NavItem
                     to="/hrms/shifts"
                     icon={<i className="fas fa-business-time" aria-hidden></i>}
-                    label="Working Shifts"
+                    label="Working Schedules"
                     onClick={onNavigate}
                     collapsed={collapsed}
                   />

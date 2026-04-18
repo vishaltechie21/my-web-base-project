@@ -14,6 +14,7 @@ import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShif
 import type { CrmUserProfile } from '../../types/user'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import StatCard from './dashboard/components/StatCard'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -145,6 +146,7 @@ export default function Attendance() {
   const canCheckOut = useMemo(() => {
     if (!todayAttendance) return false
     if (todayAttendance.check_out_time) return false // Already checked out
+    if (!todayAttendance.check_in_time) return false // No check-in recorded
 
     const checkInTime = new Date(todayAttendance.check_in_time)
     const hoursSinceCheckIn = (currentTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
@@ -156,6 +158,7 @@ export default function Attendance() {
   const timeUntilCheckoutAllowed = useMemo(() => {
     if (!todayAttendance || canCheckOut) return null
     if (todayAttendance.check_out_time) return null
+    if (!todayAttendance.check_in_time) return null // No check-in recorded
 
     const checkInTime = new Date(todayAttendance.check_in_time)
     const hoursSinceCheckIn = (currentTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
@@ -964,14 +967,28 @@ export default function Attendance() {
 
           if (error) throw error
         }
-      } else {
         // Determine early/late remarks if none provided
         let remarks = manualForm.remarks
         if (!remarks) {
-          const hours = checkInDateTime.getHours()
-          const minutes = checkInDateTime.getMinutes()
-          const isEarly = hours < 9 || (hours === 9 && minutes < 40)
-          remarks = isEarly ? 'Early came' : 'Late came'
+          // Attempt to fetch the employee's shift to compute accurate remarks
+          const { supabase } = await import('../../../supabase/lib/supabase')
+          const { data: empData } = await supabase.from('users').select('shift_id').eq('id', manualForm.employee_id).single()
+          
+          if (empData && empData.shift_id) {
+            const shiftService = new ShiftService(profile)
+            const shift = await shiftService.getShiftById(empData.shift_id)
+            if (shift) {
+              remarks = ShiftService.computeShiftRemark(checkInDateTime, shift)
+            }
+          }
+          
+          // Fallback if no shift is assigned
+          if (!remarks) {
+            const hours = checkInDateTime.getHours()
+            const minutes = checkInDateTime.getMinutes()
+            const isEarly = hours < 9 || (hours === 9 && minutes < 40)
+            remarks = isEarly ? 'Arrived Early' : 'Arrived Late'
+          }
         }
 
         const createdRecord = await attendanceService.markAttendance(
@@ -1151,7 +1168,7 @@ export default function Attendance() {
                       placeholder="Search attendance by employee, status, source, or date..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                      className="pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
                     />
                   </div>
 
@@ -1347,14 +1364,18 @@ export default function Attendance() {
                   <div className="mt-6">
                     {todayAttendance ? (
                       <div className="space-y-3">
-                        <div className="flex items-center justify-between px-4 py-2 bg-success/10 rounded-lg border border-success/20">
+                        <div className={`flex items-center justify-between px-4 py-2 rounded-lg border ${todayAttendance.check_in_time ? 'bg-success/10 border-success/20' : 'bg-warning/10 border-warning/20'}`}>
                           <div>
                             <p className="text-sm text-neutral-600">Check-in Time</p>
-                            <p className="text-xl font-bold text-success">
-                              {new Date(todayAttendance.check_in_time).toLocaleTimeString()}
-                            </p>
+                            {todayAttendance.check_in_time ? (
+                              <p className="text-xl font-bold text-success">
+                                {new Date(todayAttendance.check_in_time).toLocaleTimeString()}
+                              </p>
+                            ) : (
+                              <p className="text-xl font-bold text-warning">Not checked in</p>
+                            )}
                           </div>
-                          <i className="fas fa-check-circle text-success text-2xl"></i>
+                          <i className={`fas ${todayAttendance.check_in_time ? 'fa-check-circle text-success' : 'fa-exclamation-circle text-warning'} text-2xl`}></i>
                         </div>
                         {todayAttendance.check_out_time ? (
                           <div className="flex items-center justify-between px-4 py-2 bg-primary/10 rounded-lg border border-primary/20">
@@ -1509,15 +1530,14 @@ export default function Attendance() {
                   title="Total Employees"
                   value={totalEmployees}
                   icon="fas fa-users"
-                  color="primary"
+                  variant="primary"
                   onClick={() => setSelectedStatusFilter('all')}
-                  isActive={selectedStatusFilter === 'all'}
                 />
                 <StatCard
                   title="Today Present"
                   value={todayPresent}
                   icon="fas fa-check-circle"
-                  color="success"
+                  variant="success"
                   onClick={() => setSelectedStatusFilter('present')}
                   isActive={selectedStatusFilter === 'present'}
                 />
@@ -1525,7 +1545,7 @@ export default function Attendance() {
                   title="Today Absent"
                   value={todayAbsent}
                   icon="fas fa-times-circle"
-                  color="error"
+                  variant="error"
                   onClick={() => setSelectedStatusFilter('absent')}
                   isActive={selectedStatusFilter === 'absent'}
                 />
@@ -1657,13 +1677,17 @@ export default function Attendance() {
                                 </div>
                               </td>
                               <td className="py-4 px-5 whitespace-nowrap">
-                                <span className="font-semibold text-neutral-900 text-sm">
-                                  {new Date(record.check_in_time).toLocaleTimeString('en-US', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    hour12: true
-                                  })}
-                                </span>
+                                {record.check_in_time ? (
+                                  <span className="font-semibold text-neutral-900 text-sm">
+                                    {new Date(record.check_in_time).toLocaleTimeString('en-US', {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                      hour12: true
+                                    })}
+                                  </span>
+                                ) : (
+                                  <span className="text-warning italic text-sm">Not checked in</span>
+                                )}
                               </td>
                               <td className="py-4 px-5 whitespace-nowrap">
                                 {record.check_out_time ? (
@@ -2057,49 +2081,3 @@ export default function Attendance() {
   );
 };
 
-function StatCard({
-  title,
-  value,
-  icon,
-  color = 'primary',
-  onClick,
-  isActive = false
-}: {
-  title: string
-  value: number
-  icon: string
-  color?: 'primary' | 'success' | 'error'
-  onClick?: () => void
-  isActive?: boolean
-}) {
-  const colorClasses = {
-    primary: 'bg-primary',
-    success: 'bg-success',
-    error: 'bg-error'
-  }
-
-  const borderColorClasses = {
-    primary: 'border-primary',
-    success: 'border-success',
-    error: 'border-error'
-  }
-
-  return (
-    <div
-      onClick={onClick}
-      className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 transition-all duration-200 ${onClick ? 'cursor-pointer hover:shadow-xl' : ''
-        } ${isActive
-          ? `${borderColorClasses[color]} scale-105`
-          : 'border-transparent hover:border-neutral-300'
-        }`}
-    >
-      <div className="flex items-center justify-between mb-4">
-        <div className={`${colorClasses[color]} w-12 h-12 rounded-lg flex items-center justify-center`}>
-          <i className={`${icon} text-white text-xl`}></i>
-        </div>
-        <div className="text-3xl font-bold text-neutral-800">{value}</div>
-      </div>
-      <h3 className="text-lg font-semibold text-neutral-900">{title}</h3>
-    </div>
-  )
-}

@@ -144,7 +144,7 @@ export default function HrDashboard() {
           title="Pending Leave Requests"
           value={stats.pendingLeaveRequests}
           icon="fas fa-clock"
-          variant="info"
+          variant="warning"
           onClick={() => navigate('/hrms/leaves?status=pending')}
         />
         <StatCard
@@ -172,7 +172,7 @@ export default function HrDashboard() {
           title="Birthdays This Month"
           value={stats.birthdaysThisMonth}
           icon="fas fa-birthday-cake"
-          variant="info"
+          variant="warning"
           onClick={() => navigate('/hrms/employees?highlight=birthdays')}
         />
       </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
@@ -8,13 +8,17 @@ import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { ShiftService } from '../../services/shiftService'
 import { PayrollService } from '../../services/payrollService'
+import { WorkingDayPlanService, DAY_LABELS } from '../../services/workingDayPlanService'
+import { supabase } from '../../../supabase/lib/supabase'
 import type {
   AttendanceRecord,
   AttendanceSummary,
   WorkingShift,
-  EmployeePayroll
+  EmployeePayroll,
+  WorkingDayPlan,
+  WeekDay,
+  LeaveRequest
 } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
 
 interface BiometricReportDay {
   date: string
@@ -33,9 +37,33 @@ interface BiometricReport {
 }
 import * as XLSX from 'xlsx'
 import { toast } from 'react-toastify'
-import { supabase } from '../../../supabase/lib/supabase'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
+import type { CrmUserProfile } from '../../types/user'
+
+/** A virtual row representing an off-day (holiday) in the table */
+interface HolidayRow {
+  type: 'holiday'
+  date: string          // YYYY-MM-DD
+  dayLabel: string      // e.g. 'Sun'
+  shiftHours: number    // paid hours for that day
+}
+
+/** A virtual row representing a leave day */
+interface LeaveRow {
+  type: 'leave'
+  date: string          // YYYY-MM-DD
+  leaveTypeName: string // e.g. 'Casual Leave'
+  isShortLeave: boolean
+}
+
+/** A real attendance row */
+interface AttendanceRow {
+  type: 'attendance'
+  record: AttendanceRecord
+}
+
+type TableRow = AttendanceRow | HolidayRow | LeaveRow
 
 export default function EmployeeAttendanceDetail() {
   const { employeeId } = useParams<{ employeeId: string }>()
@@ -50,6 +78,8 @@ export default function EmployeeAttendanceDetail() {
   const [records, setRecords] = useState<AttendanceRecord[]>([])
   const [summary, setSummary] = useState<AttendanceSummary | null>(null)
   const [shift, setShift] = useState<WorkingShift | null>(null)
+  const [workingDayPlan, setWorkingDayPlan] = useState<WorkingDayPlan | null>(null)
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
   const [availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
   const [assigningShift, setAssigningShift] = useState(false)
   
@@ -65,6 +95,15 @@ export default function EmployeeAttendanceDetail() {
   const [isSyncing, setIsSyncing] = useState(false)
   const [showBioDetails, setShowBioDetails] = useState(false)
   const [payrollRecord, setPayrollRecord] = useState<EmployeePayroll | null>(null)
+
+  // Generate month options (last 12 months)
+  const monthOptions = Array.from({ length: 12 }, (_, i) => {
+    const date = new Date()
+    date.setMonth(date.getMonth() - i)
+    const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+    const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    return { value, label }
+  })
 
   // Permission check
   const canView =
@@ -131,6 +170,15 @@ export default function EmployeeAttendanceDetail() {
         setAvailableShifts(shifts)
       }
 
+      // Load employee's working day plan
+      if (emp?.working_day_plan_id) {
+        const planService = new WorkingDayPlanService(profile)
+        const plan = await planService.getPlanById(emp.working_day_plan_id)
+        setWorkingDayPlan(plan)
+      } else {
+        setWorkingDayPlan(null)
+      }
+
       // Parse month
       const [yearStr, monthStr] = selectedMonth.split('-')
       const year = parseInt(yearStr ?? '2026', 10)
@@ -154,6 +202,18 @@ export default function EmployeeAttendanceDetail() {
         year
       )
       setSummary(attendanceSummary)
+
+      // Load approved leave requests that overlap with the selected month
+      const monthStartStr = `${year}-${String(month).padStart(2, '0')}-01`
+      const monthEndStr = `${year}-${String(month).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`
+      const { data: leaves } = await supabase
+        .from('leave_requests')
+        .select('*, leave_type:leave_types(name)')
+        .eq('user_id', employeeId)
+        .eq('status', 'approved')
+        .lte('start_date', monthEndStr)
+        .gte('end_date', monthStartStr)
+      setLeaveRequests((leaves as LeaveRequest[]) || [])
     } catch (error) {
       console.error('Error loading employee attendance:', error)
     } finally {
@@ -502,7 +562,8 @@ export default function EmployeeAttendanceDetail() {
     }
   }
 
-  const formatTime = (timeStr: string) => {
+  const formatTime = (timeStr: string | null) => {
+    if (!timeStr) return null
     return new Date(timeStr).toLocaleTimeString('en-US', {
       hour: '2-digit',
       minute: '2-digit',
@@ -517,15 +578,6 @@ export default function EmployeeAttendanceDetail() {
     const displayHour = h === 0 ? 12 : h > 12 ? h - 12 : h
     return `${displayHour}:${minutes ?? '00'} ${ampm}`
   }
-
-  // Generate month options (last 12 months)
-  const monthOptions = Array.from({ length: 12 }, (_, i) => {
-    const date = new Date()
-    date.setMonth(date.getMonth() - i)
-    const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
-    const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-    return { value, label }
-  })
 
   // Permission to assign shifts
   const canAssignShift =
@@ -571,13 +623,138 @@ export default function EmployeeAttendanceDetail() {
     }
   }
 
+  // Build merged table rows: attendance records + holiday rows for off days
+  const tableRows = useMemo<TableRow[]>(() => {
+    const [yearStr, monthStr] = selectedMonth.split('-')
+    const year = parseInt(yearStr ?? '2026', 10)
+    const month = parseInt(monthStr ?? '1', 10)
+
+    // Build a set of dates that already have attendance records
+    const attendanceDateSet = new Set(records.map(r => r.date))
+    // Track holiday dates so leave rows don't overlap
+    const holidayDateSet = new Set<string>()
+
+    const rows: TableRow[] = []
+
+    // Add attendance rows
+    for (const record of records) {
+      rows.push({ type: 'attendance', record })
+    }
+
+    // Add holiday rows for off days (only if a plan is assigned)
+    if (workingDayPlan) {
+      const holidayDays = WorkingDayPlanService.getHolidayDays(workingDayPlan)
+      if (holidayDays.length > 0) {
+        const shiftHours = shift ? ShiftService.getShiftDurationHours(shift) : 0
+        const daysInMonth = new Date(year, month, 0).getDate()
+        const today = new Date()
+        today.setHours(0, 0, 0, 0)
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const d = new Date(year, month - 1, day)
+          // Only include off days up to today (not future)
+          if (d > today) break
+          const dayOfWeek = d.getDay() as WeekDay
+          if (holidayDays.includes(dayOfWeek)) {
+            const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+            holidayDateSet.add(dateStr)
+            // Don't add a holiday row if there's already an attendance record for that date
+            if (!attendanceDateSet.has(dateStr)) {
+              rows.push({
+                type: 'holiday',
+                date: dateStr,
+                dayLabel: DAY_LABELS[dayOfWeek],
+                shiftHours
+              })
+            }
+          }
+        }
+      }
+    }
+
+    // Add leave rows for approved leave requests
+    for (const leave of leaveRequests) {
+      const leaveTypeName = leave.leave_type?.name || 'Leave'
+
+      // Short leaves are only for a single date
+      if (leave.is_short_leave && leave.sl_date) {
+        if (!attendanceDateSet.has(leave.sl_date)) {
+          rows.push({
+            type: 'leave',
+            date: leave.sl_date,
+            leaveTypeName: `${leaveTypeName} (Short)`,
+            isShortLeave: true
+          })
+        }
+        continue
+      }
+
+      // Regular leaves: expand date range into individual rows
+      const leaveStart = new Date(leave.start_date + 'T00:00:00')
+      const leaveEnd = new Date(leave.end_date + 'T00:00:00')
+      // Clamp to the selected month boundaries
+      const rangeStart = leaveStart < new Date(year, month - 1, 1) ? new Date(year, month - 1, 1) : leaveStart
+      const rangeEnd = leaveEnd > new Date(year, month, 0) ? new Date(year, month, 0) : leaveEnd
+
+      const current = new Date(rangeStart)
+      while (current <= rangeEnd) {
+        const dateStr = `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`
+        // Don't add leave row if there's already an attendance or holiday record for that date
+        if (!attendanceDateSet.has(dateStr) && !holidayDateSet.has(dateStr)) {
+          rows.push({
+            type: 'leave',
+            date: dateStr,
+            leaveTypeName,
+            isShortLeave: false
+          })
+        }
+        current.setDate(current.getDate() + 1)
+      }
+    }
+
+    // Sort all rows by date descending
+    rows.sort((a, b) => {
+      const dateA = a.type === 'attendance' ? a.record.date : a.date
+      const dateB = b.type === 'attendance' ? b.record.date : b.date
+      return new Date(dateB).getTime() - new Date(dateA).getTime()
+    })
+
+    return rows
+  }, [records, workingDayPlan, shift, selectedMonth, leaveRequests])
+
+  // Count off days in the selected month (up to today)
+  const offDayCount = useMemo(() => {
+    if (!workingDayPlan) return 0
+    const [yearStr, monthStr] = selectedMonth.split('-')
+    const year = parseInt(yearStr ?? '2026', 10)
+    const month = parseInt(monthStr ?? '1', 10)
+    const holidayDays = WorkingDayPlanService.getHolidayDays(workingDayPlan)
+    const daysInMonth = new Date(year, month, 0).getDate()
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    let count = 0
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(year, month - 1, day)
+      if (d > today) break
+      if (holidayDays.includes(d.getDay() as WeekDay)) {
+        count++
+      }
+    }
+    return count
+  }, [workingDayPlan, selectedMonth])
+
   // Calculate penalty hours using shift data
   const penaltyHours = summary && shift
     ? ShiftService.calculateLatePenalty(summary.late_days, shift)
     : 0
 
+  // Paid holiday hours = number of off days × shift duration
+  const paidHolidayHours = (offDayCount > 0 && shift)
+    ? offDayCount * ShiftService.getShiftDurationHours(shift)
+    : 0
+
   const effectiveTotalHours = summary
-    ? Math.max(0, summary.total_work_hours - penaltyHours)
+    ? Math.max(0, summary.total_work_hours + paidHolidayHours - penaltyHours)
     : 0
 
   if (profileLoading || organizationLoading) {
@@ -631,6 +808,12 @@ export default function EmployeeAttendanceDetail() {
                   <span className="text-sm text-warning">
                     <i className="fas fa-exclamation-triangle mr-1"></i>
                     No shift assigned
+                  </span>
+                )}
+                {workingDayPlan && (
+                  <span className="text-sm text-info">
+                    <i className="fas fa-calendar-week mr-1"></i>
+                    {workingDayPlan.plan_name}
                   </span>
                 )}
               </div>
@@ -771,11 +954,12 @@ export default function EmployeeAttendanceDetail() {
                 Day-wise Attendance
               </h2>
               <span className="text-sm text-neutral-500">
-                {records.length} record{records.length !== 1 ? 's' : ''}
+                {tableRows.length} record{tableRows.length !== 1 ? 's' : ''}
+                {offDayCount > 0 && <span className="text-info ml-1">(incl. {offDayCount} holiday{offDayCount !== 1 ? 's' : ''})</span>}
               </span>
             </div>
 
-            {records.length === 0 ? (
+            {tableRows.length === 0 ? (
               <div className="text-center py-12">
                 <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <i className="fas fa-calendar-check text-neutral-400 text-2xl"></i>
@@ -797,7 +981,77 @@ export default function EmployeeAttendanceDetail() {
                     </tr>
                   </thead>
                   <tbody>
-                    {records.map((record, index) => {
+                    {tableRows.map((row, index) => {
+                      if (row.type === 'holiday') {
+                        const holidayDate = new Date(row.date + 'T00:00:00')
+                        return (
+                          <tr
+                            key={`holiday-${row.date}`}
+                            className={`border-b border-neutral-200 bg-info/5 hover:bg-info/10 transition-colors`}
+                          >
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <div>
+                                <div className="font-medium text-neutral-900 text-sm">
+                                  {holidayDate.toLocaleDateString('en-US', {
+                                    weekday: 'short',
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric'
+                                  })}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5 capitalize whitespace-nowrap">
+                              <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-info/10 text-info">
+                                Off Day
+                              </span>
+                            </td>
+                            <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5"></td>
+                          </tr>
+                        )
+                      }
+
+                      if (row.type === 'leave') {
+                        const leaveDate = new Date(row.date + 'T00:00:00')
+                        return (
+                          <tr
+                            key={`leave-${row.date}`}
+                            className="border-b border-neutral-200 bg-warning/5 hover:bg-warning/10 transition-colors"
+                          >
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <div>
+                                <div className="font-medium text-neutral-900 text-sm">
+                                  {leaveDate.toLocaleDateString('en-US', {
+                                    weekday: 'short',
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric'
+                                  })}
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5"></td>
+                            <td className="py-4 px-5 capitalize whitespace-nowrap">
+                              <span className="px-3 py-1.5 rounded-md text-xs font-semibold inline-block bg-warning/10 text-warning">
+                                On Leave
+                              </span>
+                            </td>
+                            <td className="py-4 px-5 whitespace-nowrap">
+                              <span className="text-xs px-2 py-1 bg-neutral-100 rounded-md font-medium text-neutral-800">{row.leaveTypeName}</span>
+                            </td>
+                            <td className="py-4 px-5"></td>
+                          </tr>
+                        )
+                      }
+
+                      // Attendance row
+                      const record = row.record
                       const recordDate = new Date(record.date)
                       const isToday = recordDate.toDateString() === new Date().toDateString()
 
@@ -823,9 +1077,13 @@ export default function EmployeeAttendanceDetail() {
                             </div>
                           </td>
                           <td className="py-4 px-5 whitespace-nowrap">
-                            <span className="font-semibold text-neutral-900 text-sm">
-                              {formatTime(record.check_in_time)}
-                            </span>
+                            {record.check_in_time ? (
+                              <span className="font-semibold text-neutral-900 text-sm">
+                                {formatTime(record.check_in_time)}
+                              </span>
+                            ) : (
+                              <span className="text-warning italic text-sm">Not checked in</span>
+                            )}
                           </td>
                           <td className="py-4 px-5 whitespace-nowrap">
                             {record.check_out_time ? (

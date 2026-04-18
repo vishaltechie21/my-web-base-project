@@ -37,7 +37,7 @@ export interface AttendanceRecord {
   id: string
   user_id: string
   date: string // date
-  check_in_time: string
+  check_in_time: string | null
   check_out_time: string | null
   break_duration_minutes: number
   total_work_hours: number | null
@@ -94,6 +94,29 @@ export interface UpdateShiftData {
   start_time?: string
   end_time?: string
   grace_minutes?: number
+}
+
+// Working Day Plans
+export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6 // 0=Sun, 1=Mon, ..., 6=Sat
+
+export interface WorkingDayPlan {
+  id: string
+  organization_id: string
+  plan_name: string
+  working_days: WeekDay[] // e.g. [1,2,3,4,5] for Mon-Fri
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateWorkingDayPlanData {
+  plan_name: string
+  working_days: WeekDay[]
+}
+
+export interface UpdateWorkingDayPlanData {
+  plan_name?: string
+  working_days?: WeekDay[]
 }
 
 // Leave Management

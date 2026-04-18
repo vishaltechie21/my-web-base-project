@@ -79,7 +79,7 @@ export async function syncEmployeeTimelineToDatabase(
             event_type: record.check_in_time && !record.check_out_time ? 'attendance_checkin' : 'attendance_checkout',
             title: record.status === 'present' ? 'Attendance - Present' : 'Attendance - Absent',
             description: record.status === 'present'
-              ? `Checked in at ${new Date(record.check_in_time).toLocaleTimeString()}${record.check_out_time ? `, checked out at ${new Date(record.check_out_time).toLocaleTimeString()}` : ''}`
+              ? `${record.check_in_time ? `Checked in at ${new Date(record.check_in_time).toLocaleTimeString()}` : 'No check-in'}${record.check_out_time ? `, checked out at ${new Date(record.check_out_time).toLocaleTimeString()}` : ''}`
               : 'Marked as absent',
             event_date: record.date,
             metadata: {
