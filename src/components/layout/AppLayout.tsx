@@ -33,7 +33,7 @@ export default function AppLayout() {
   const [selectedOrgForHRMS, setSelectedOrgForHRMS] = useState<CrmUserProfile | null>(null)
   const [availableOrgsCount, setAvailableOrgsCount] = useState<number>(0)
   const { data: profile } = useProfile()
-  const { guardState, attemptNavigation } = useNavigationGuard()
+  const { attemptNavigation } = useNavigationGuard()
   const { activeModule } = useModule()
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
@@ -621,9 +621,7 @@ export default function AppLayout() {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => { void attemptNavigation('/hrms') }}
-                          disabled={guardState.disabled}
-                          aria-disabled={guardState.disabled}
-                          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'hrms'
                             ? 'bg-primary text-white'
                             : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                             }`}
@@ -635,9 +633,7 @@ export default function AppLayout() {
                         {availableOrgsCount > 1 && (
                           <button
                             onClick={async () => await handleSelectOrganizationForHRMS()}
-                            disabled={guardState.disabled}
-                            aria-disabled={guardState.disabled}
-                            className={`px-2 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                            className={`px-2 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'hrms'
                               ? 'bg-primary/20 text-primary hover:bg-primary/30'
                               : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                               }`}
@@ -657,9 +653,7 @@ export default function AppLayout() {
                             void attemptNavigation('/hrms')
                           }
                         }}
-                        disabled={guardState.disabled}
-                        aria-disabled={guardState.disabled}
-                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'hrms'
                           ? 'bg-primary text-white'
                           : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                           }`}

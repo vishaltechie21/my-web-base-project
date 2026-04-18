@@ -46,7 +46,7 @@ export function useUnsavedChangesPrompt({
   onConfirm = null,
   onDeny = null,
   beforeUnload = true,
-  source,
+  source = 'default-source',
   timelineEventId
 }: UseUnsavedChangesPromptOptions): void {
   const confirmRef = useRef<GuardAction | null>(onConfirm)
@@ -65,7 +65,7 @@ export function useUnsavedChangesPrompt({
     timelineEventId?: string | null
   }>(() => {
     if (!active) {
-      return { disabled: false }
+      return { disabled: false, source }
     }
 
     const confirmCallback = confirmRef.current
@@ -99,11 +99,11 @@ export function useUnsavedChangesPrompt({
     return () => {
       window.dispatchEvent(
         new CustomEvent(UNSAVED_CHANGES_EVENT, {
-          detail: { disabled: false }
+          detail: { disabled: false, source }
         })
       )
     }
-  }, [detail])
+  }, [detail, source])
 
   useEffect(() => {
     if (!beforeUnload) {
@@ -133,8 +133,9 @@ export function useFilterClearGuard({
   message = 'Please clear the filters before leaving this tab.',
   confirmText = 'Clear Filters',
   cancelText = 'Stay',
-  icon = DEFAULT_ICON
-}: UseFilterClearGuardOptions): void {
+  icon = DEFAULT_ICON,
+  source = 'filter-guard'
+}: UseFilterClearGuardOptions & { source?: string }): void {
   useUnsavedChangesPrompt({
     active,
     message,
@@ -144,7 +145,7 @@ export function useFilterClearGuard({
     onConfirm: () => {
       onClear()
     },
-    beforeUnload
+    beforeUnload,
+    source
   })
 }
-
