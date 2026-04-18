@@ -6,6 +6,7 @@ type GuardCallback = (to: To | number, options?: NavigateOptions) => Promise<boo
 
 export interface NavigationGuardDetail {
   disabled?: boolean
+  soft?: boolean
   message?: string
   confirmText?: string
   denyText?: string
@@ -17,6 +18,7 @@ export interface NavigationGuardDetail {
 
 interface GuardState {
   disabled: boolean
+  visualDisabled: boolean
   message: string
   confirmText?: string
   denyText?: string
@@ -48,6 +50,7 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
     if (activeGuards.length === 0) {
       return {
         disabled: false,
+        visualDisabled: false,
         message: defaultMessage,
         icon: 'info'
       }
@@ -58,6 +61,7 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
 
     return {
       disabled: true,
+      visualDisabled: activeGuards.some(g => !g.soft),
       message: bestGuard.message?.trim() || defaultMessage,
       confirmText: bestGuard.confirmText ?? undefined,
       denyText: bestGuard.denyText ?? undefined,

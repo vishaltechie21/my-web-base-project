@@ -187,9 +187,10 @@ export default function GlobalBirthdayBanner({
         return
       }
 
-      const headerSection = heading.closest('.mb-8') as HTMLElement | null
       const headerBlock =
-        headerSection ||
+        heading.closest('.justify-between') ||
+        heading.closest('.mb-8') ||
+        heading.closest('.mb-4') ||
         (Array.from(root.children).find((child) => child.contains(heading)) as HTMLElement | undefined) ||
         null
 
@@ -304,7 +305,7 @@ export default function GlobalBirthdayBanner({
                   </div>
                   <div className="crm-birthday-celebrant-photo">
                     <img 
-                      src="/aklhish.jpeg" 
+                      src={birthday.image_url || "/logo.png"} 
                       alt="Celebrant" 
                       className="crm-birthday-photo-img"
                       onError={(e) => {

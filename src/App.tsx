@@ -141,6 +141,7 @@ import EmployeeAppraisalView from './pages/hrms/EmployeeAppraisalView'
 import PerformanceDashboard from './pages/performance/PerformanceDashboard'
 import AgentPerformanceReport from './pages/performance/AgentPerformanceReport'
 import CommunicationsTest from './pages/tools/CommunicationsTest'
+import CreateNotice from './pages/hr/CreateNotice'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -989,6 +990,13 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
                                 <ManageNotices />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hr/notices/create" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
+                                <CreateNotice />
                               </RoleGuard>
                             </FeatureGuard>
                           } />

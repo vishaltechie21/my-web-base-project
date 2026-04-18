@@ -7,6 +7,7 @@ type GuardAction = (to: To | number, options?: NavigateOptions) => Promise<boole
 
 export interface UseUnsavedChangesPromptOptions {
   active: boolean
+  soft?: boolean
   message: string
   confirmText?: string
   denyText?: string
@@ -38,6 +39,7 @@ const DEFAULT_ICON: SweetAlertIcon = 'warning'
  */
 export function useUnsavedChangesPrompt({
   active,
+  soft,
   message,
   confirmText,
   denyText,
@@ -65,7 +67,7 @@ export function useUnsavedChangesPrompt({
     timelineEventId?: string | null
   }>(() => {
     if (!active) {
-      return { disabled: false, source }
+      return { disabled: false, soft, source }
     }
 
     const confirmCallback = confirmRef.current
@@ -77,6 +79,7 @@ export function useUnsavedChangesPrompt({
 
     return {
       disabled: true,
+      soft,
       message,
       confirmText,
       denyText,
@@ -87,7 +90,7 @@ export function useUnsavedChangesPrompt({
       source,
       timelineEventId
     }
-  }, [active, message, confirmText, denyText, cancelText, icon, source, timelineEventId])
+  }, [active, message, confirmText, denyText, cancelText, icon, source, timelineEventId, soft])
 
   useEffect(() => {
     window.dispatchEvent(
@@ -99,11 +102,11 @@ export function useUnsavedChangesPrompt({
     return () => {
       window.dispatchEvent(
         new CustomEvent(UNSAVED_CHANGES_EVENT, {
-          detail: { disabled: false, source }
+          detail: { disabled: false, soft, source }
         })
       )
     }
-  }, [detail, source])
+  }, [detail, source, soft])
 
   useEffect(() => {
     if (!beforeUnload) {
@@ -146,6 +149,7 @@ export function useFilterClearGuard({
       onClear()
     },
     beforeUnload,
-    source
+    source,
+    soft: true
   })
 }

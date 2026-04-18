@@ -415,7 +415,7 @@ export default function AppLayout() {
                 onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to Dashboard"
               >
-                <img src="/logo.png" alt="Maxpine CRM" className="w-10 h-10 object-contain" />
+                <img src="/logo.png" alt="Maxpine CRM" className="w-14 h-14 object-contain ml-1" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
               </div>
               {/* Sidebar controls — polished layout (prevents overlap with logo) */}
@@ -477,7 +477,7 @@ export default function AppLayout() {
                 onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to HRMS Dashboard"
               >
-                <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                <img src="/logo.png" alt="Maxpine CRM" className="w-14 h-14 object-contain ml-1" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
               </div>
               {/* Sidebar controls — polished layout for HRMS header */}
