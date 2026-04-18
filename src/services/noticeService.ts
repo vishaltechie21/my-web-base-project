@@ -1,6 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
-import type { Notice, CreateNoticeData } from '../types/hrms'
+import type { Notice, CreateNoticeData, NoticeType } from '../types/hrms'
 
 export class NoticeService {
     constructor(private user: CrmUserProfile) { }
@@ -8,10 +8,10 @@ export class NoticeService {
     /**
      * Get all active notices for an organization
      */
-    async getActiveNotices(organizationId: string): Promise<Notice[]> {
+    async getActiveNotices(organizationId: string, noticeType?: NoticeType): Promise<Notice[]> {
         try {
             const now = new Date().toISOString()
-            const { data, error } = await supabase
+            let query = supabase
                 .from('notices')
                 .select(`
           *,
@@ -21,6 +21,12 @@ export class NoticeService {
                 .eq('is_active', true)
                 .or(`expires_at.is.null,expires_at.gt.${now}`)
                 .order('created_at', { ascending: false })
+
+            if (noticeType) {
+                query = query.eq('notice_type', noticeType)
+            }
+
+            const { data, error } = await query
 
             if (error) {
                 console.error('Error fetching notices:', error)
@@ -78,6 +84,8 @@ export class NoticeService {
                     title: data.title,
                     content: data.content,
                     priority: data.priority || 'medium',
+                    notice_type: data.notice_type || 'notice',
+                    celebrant_name: data.celebrant_name || null,
                     expires_at: data.expires_at || null,
                     is_active: data.is_active ?? true
                 })

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-
+import { useNavigate } from "react-router-dom";
 import { useProfile } from '../../hooks/useProfile'
 import { TaskService } from '../../services/taskService'
 import { supabase } from '../../../supabase/lib/supabase'
@@ -40,7 +40,7 @@ export default function PerformanceDashboard() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null)
   const [selectedStatus, setSelectedStatus] = useState<TaskStatus | 'all'>('all')
   const [showCreateTaskModal, setShowCreateTaskModal] = useState(false)
-
+  const navigate = useNavigate();
   const loadData = useCallback(async () => {
     if (!profile) return
     setLoading(true)
@@ -202,6 +202,7 @@ export default function PerformanceDashboard() {
       </div>
 
       {/* Stats Cards */}
+      
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <StatCard 
           title="Total Tasks" 
@@ -215,7 +216,7 @@ export default function PerformanceDashboard() {
           value={stats.closed.toLocaleString()} 
           icon="fas fa-check-circle" 
           color="text-success" 
-          onClick={() => setSelectedStatus('closed')}
+          onClick={() => navigate("/organization/tasks/closed")}
           isActive={selectedStatus === 'closed'}
           variant='success'
         />
@@ -224,7 +225,7 @@ export default function PerformanceDashboard() {
           value={stats.open.toLocaleString()} 
           icon="fas fa-clock" 
           color="text-warning" 
-          onClick={() => setSelectedStatus('open')}
+          onClick={() => navigate("/organization/tasks/open")}
           isActive={selectedStatus === 'open'}
           variant='warning'
         />
@@ -366,15 +367,12 @@ export default function PerformanceDashboard() {
                           <span className="text-sm font-medium">{member.completionRate.toFixed(0)}%</span>
                         </div>
                       </td>
-                      <td className="py-4">
+                      <td className="py-4 text-right pr-6">
                         <button 
-                          onClick={() => {
-                            setSelectedUserId(member.id);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className={`font-semibold text-sm transition-colors ${selectedUserId === member.id ? 'text-primary' : 'text-neutral-400 group-hover:text-primary'}`}
+                          onClick={() => navigate(`/performance/agent/${member.id}`)}
+                          className="px-4 py-2 bg-primary/10 text-primary rounded-lg font-bold text-xs hover:bg-primary/10 hover:text-primary transition-all transform hover:scale-109"
                         >
-                          {selectedUserId === member.id ? 'Viewing Report' : 'View Report'}
+                          View Full Report
                         </button>
                       </td>
                     </tr>
@@ -400,9 +398,15 @@ export default function PerformanceDashboard() {
                 <i className="fas fa-award text-2xl text-primary"></i>
               </div>
               <h3 className="text-xl font-bold text-neutral-900 mb-2">Great job, {profile.name}!</h3>
-              <p className="text-neutral-600">
+              <p className="text-neutral-600 mb-6">
                 You've completed {stats.closed} tasks this period. Keep up the momentum to hit your targets!
               </p>
+              <button 
+                onClick={() => navigate(`/performance/agent/${profile.id}`)}
+                className="px-8 py-3 bg-primary text-white rounded-xl font-bold hover:bg-primary-dark transition-all shadow-lg transform hover:scale-105"
+              >
+                View My Full Report
+              </button>
             </div>
           </div>
         )}

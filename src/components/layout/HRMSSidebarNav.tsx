@@ -190,6 +190,8 @@ export default function HRMSSidebarNav({
   const canAccessOffboarding =
     (isOrganization || isHr || isManager) && canManageOffboarding;
   const showDepartments = canManageDepartments || isHr || isOrganization;
+  const showManageNotices = isAdministrator || isOrganization || isHr;
+  const showTopLevelManageNotices = showManageNotices && !isOrganization;
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
@@ -209,6 +211,15 @@ export default function HRMSSidebarNav({
               to={`/hrms/employees/${profile.id}`}
               icon={<i className="fas fa-user-circle" aria-hidden></i>}
               label="My Profile"
+              onClick={onNavigate}
+              collapsed={collapsed}
+            />
+          )}
+          {showTopLevelManageNotices && (
+            <NavItem
+              to="/hr/notices"
+              icon={<i className="fas fa-bullhorn" aria-hidden></i>}
+              label="Manage Notices"
               onClick={onNavigate}
               collapsed={collapsed}
             />
@@ -560,13 +571,6 @@ export default function HRMSSidebarNav({
                 to="/hrms/leaves?mode=control"
                 icon={<i className="fas fa-clipboard-check" aria-hidden></i>}
                 label="Leave Control"
-                onClick={onNavigate}
-                collapsed={collapsed}
-              />
-              <NavItem
-                to="/hr/notices"
-                icon={<i className="fas fa-bullhorn" aria-hidden></i>}
-                label="Add Notice"
                 onClick={onNavigate}
                 collapsed={collapsed}
               />
