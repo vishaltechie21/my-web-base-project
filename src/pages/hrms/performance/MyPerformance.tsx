@@ -262,28 +262,41 @@ export default function MyPerformance() {
       })
   }, [employeeData, isOrganizationOrHr])
 
-  // Group employees by performance score for pipeline view
+  // Group employees by performance score for pipeline view — only those with tasks
   const pipelineColumns = useMemo(() => {
     if (!isOrganizationOrHr || employeeData.length === 0) return []
 
-    const excellent = employeeData.filter(emp => (typeof emp.performance_score === 'number' ? emp.performance_score : 0) >= 80)
-    const good = employeeData.filter(emp => {
+    const withTasks = employeeData.filter(emp => (emp.total_tasks ?? 0) > 0)
+
+    const excellent = withTasks.filter(emp => (typeof emp.performance_score === 'number' ? emp.performance_score : 0) >= 80)
+    const good = withTasks.filter(emp => {
       const score = typeof emp.performance_score === 'number' ? emp.performance_score : 0
       return score >= 60 && score < 80
     })
-    const needsImprovement = employeeData.filter(emp => {
+    const average = withTasks.filter(emp => {
       const score = typeof emp.performance_score === 'number' ? emp.performance_score : 0
       return score >= 40 && score < 60
     })
-    const poor = employeeData.filter(emp => (typeof emp.performance_score === 'number' ? emp.performance_score : 0) < 40)
+    const poor = withTasks.filter(emp => (typeof emp.performance_score === 'number' ? emp.performance_score : 0) < 40)
 
     return [
-      { title: 'Excellent (80-100)', employees: excellent, color: 'bg-success', textColor: 'text-success', borderColor: 'border-success' },
-      { title: 'Good (60-79)', employees: good, color: 'bg-primary', textColor: 'text-primary', borderColor: 'border-primary' },
-      { title: 'Needs Improvement (40-59)', employees: needsImprovement, color: 'bg-warning', textColor: 'text-warning', borderColor: 'border-warning' },
-      { title: 'Poor (0-39)', employees: poor, color: 'bg-error', textColor: 'text-error', borderColor: 'border-error' },
+      { id: 'excellent' as const, title: 'Excellent', range: '80-100', employees: excellent, color: 'bg-success', textColor: 'text-success', borderColor: 'border-success', ringColor: 'ring-success' },
+      { id: 'good' as const, title: 'Good', range: '60-79', employees: good, color: 'bg-primary', textColor: 'text-primary', borderColor: 'border-primary', ringColor: 'ring-primary' },
+      { id: 'average' as const, title: 'Average', range: '40-59', employees: average, color: 'bg-warning', textColor: 'text-warning', borderColor: 'border-warning', ringColor: 'ring-warning' },
+      { id: 'poor' as const, title: 'Poor', range: '0-39', employees: poor, color: 'bg-error', textColor: 'text-error', borderColor: 'border-error', ringColor: 'ring-error' },
     ]
   }, [employeeData, isOrganizationOrHr])
+
+  type PipelineTabId = 'excellent' | 'good' | 'average' | 'poor'
+  const [pipelineTab, setPipelineTab] = useState<PipelineTabId>('excellent')
+  const [pipelineItemsPerPage, setPipelineItemsPerPage] = useState(5)
+  const [pipelineCurrentPage, setPipelineCurrentPage] = useState(1)
+
+  // Reset page when switching tabs
+  const handlePipelineTabChange = (tabId: PipelineTabId) => {
+    setPipelineTab(tabId)
+    setPipelineCurrentPage(1)
+  }
 
   // Custom tooltip for combo chart
   const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Array<{ name: string; value: number; payload: { fullName: string; email: string; role: string; score: number; completionRate: number; completed: number; total: number; overdue: number } }> }) => {
@@ -527,77 +540,170 @@ export default function MyPerformance() {
               </div>
             </div>
 
-            {/* Pipeline Cards Section */}
+            {/* Performance Pipeline Tabs */}
             <div className="mb-8">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
                 <i className="fas fa-columns w-5 h-5 mr-2 text-neutral-600" />
                 Performance Pipeline
               </h2>
-              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                {pipelineColumns.map((column) => (
-                  <div key={column.title} className="bg-background-secondary rounded-lg shadow-lg border">
-                    <div className={`${column.color} text-white p-4 rounded-t-lg`}>
-                      <div className="flex items-center justify-between">
-                        <h2 className="text-lg font-semibold">{column.title}</h2>
-                        <span className="bg-white/20 px-2 py-1 rounded text-sm font-bold">
-                          {column.employees.length}
-                        </span>
-                      </div>
+
+              {/* Pipeline Tabs + Show Items */}
+              <div className="flex items-center justify-between border-b border-neutral-200 mb-6">
+                <div className="flex space-x-1">
+                  {pipelineColumns.map((col) => (
+                    <button
+                      key={col.id}
+                      onClick={() => handlePipelineTabChange(col.id)}
+                      className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors cursor-pointer flex items-center gap-2 ${
+                        pipelineTab === col.id
+                          ? `${col.borderColor} ${col.textColor}`
+                          : 'border-transparent text-neutral-600 hover:text-neutral-900'
+                      }`}
+                    >
+                      <span>{col.title}</span>
+                      <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full ${
+                        pipelineTab === col.id ? `${col.color} text-white` : 'bg-neutral-200 text-neutral-600'
+                      }`}>
+                        {col.employees.length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 pb-1">
+                  <span className="text-sm text-neutral-600">Show</span>
+                  <select
+                    value={pipelineItemsPerPage}
+                    onChange={(e) => {
+                      setPipelineItemsPerPage(Number(e.target.value))
+                      setPipelineCurrentPage(1)
+                    }}
+                    className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+                  >
+                    <option value={5}>5 items</option>
+                    <option value={10}>10 items</option>
+                    <option value={20}>20 items</option>
+                    <option value={50}>50 items</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Pipeline Table */}
+              {(() => {
+                const activeCol = pipelineColumns.find(c => c.id === pipelineTab)
+                if (!activeCol) return null
+                const allEmployees = activeCol.employees
+
+                if (allEmployees.length === 0) {
+                  return (
+                    <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
+                      <p className="text-neutral-500">No employees in the <span className="font-semibold">{activeCol.title}</span> category</p>
                     </div>
-                    <div className="p-4 space-y-3 max-h-[600px] overflow-y-auto">
-                      {column.employees.length === 0 ? (
-                        <p className="text-neutral-500 text-sm text-center py-4">No employees in this category</p>
-                      ) : (
-                        column.employees.map((employee) => {
-                          const userName = employee.user_name && employee.user_name.trim().length > 0 ? employee.user_name : 'Unknown'
+                  )
+                }
+
+                const totalPages = Math.ceil(allEmployees.length / pipelineItemsPerPage)
+                const paginatedEmployees = allEmployees.slice((pipelineCurrentPage - 1) * pipelineItemsPerPage, pipelineCurrentPage * pipelineItemsPerPage)
+
+                return (
+                  <>
+                    <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
+                      {/* Table Header */}
+                      <div className="grid grid-cols-12 gap-4 items-center px-6 py-3 bg-neutral-50 border-b border-neutral-200">
+                        <div className="col-span-4 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Employee</div>
+                        <div className="col-span-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Role</div>
+                        <div className="col-span-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider">KPI Progress</div>
+                        <div className="col-span-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider pl-20">Tasks</div>
+                      </div>
+                      {/* Table Rows */}
+                      <div className="divide-y divide-neutral-100">
+                        {paginatedEmployees.map((emp) => {
+                          const userName = emp.user_name && emp.user_name.trim().length > 0 ? emp.user_name : 'Unknown'
+                          const score = typeof emp.performance_score === 'number' ? emp.performance_score : 0
+                          const completed = emp.completed_tasks ?? 0
+                          const total = emp.total_tasks ?? 0
+
                           return (
                             <div
-                              key={employee.user_id}
-                              className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow"
+                              key={emp.user_id}
+                              className="grid grid-cols-12 gap-4 items-center px-6 py-4 hover:bg-neutral-50 transition-colors"
                             >
-                              <div className="flex items-start justify-between mb-2">
-                                <div className="flex-1">
-                                  <h3 className="font-semibold text-neutral-900 text-sm">{userName}</h3>
-                                  {employee.user_email && (
-                                    <p className="text-xs text-neutral-500 mt-1">{employee.user_email}</p>
-                                  )}
-                                  {employee.user_role && (
-                                    <span className="inline-block mt-1 px-2 py-0.5 bg-neutral-100 text-neutral-600 text-xs rounded">
-                                      {employee.user_role}
-                                    </span>
-                                  )}
-                                </div>
+                              {/* Employee Name + Email */}
+                              <div className="col-span-4">
+                                <p className="font-semibold text-neutral-900 text-sm">{userName}</p>
+                                {emp.user_email && (
+                                  <p className="text-xs text-neutral-500 mt-0.5">{emp.user_email}</p>
+                                )}
                               </div>
-                              <div className="mt-3 space-y-2">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-xs text-neutral-600">KPI Score</span>
-                                  <span className={`text-sm font-bold ${column.textColor}`}>
-                                    {(typeof employee.performance_score === 'number' ? employee.performance_score : 0).toFixed(1)} / 100
+                              {/* Role */}
+                              <div className="col-span-2">
+                                <span className="inline-block px-2.5 py-1 bg-neutral-100 text-neutral-700 text-xs rounded-md capitalize font-medium">
+                                  {emp.user_role || 'Employee'}
+                                </span>
+                              </div>
+                              {/* KPI Progress */}
+                              <div className="col-span-3">
+                                <div className="flex items-center gap-3">
+                                  <div className="flex-1 bg-neutral-200 rounded-full h-2.5">
+                                    <div
+                                      className={`${activeCol.color} h-2.5 rounded-full transition-all duration-500`}
+                                      style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
+                                    />
+                                  </div>
+                                  <span className={`text-sm font-bold ${activeCol.textColor} whitespace-nowrap`}>
+                                    {score.toFixed(1)}
                                   </span>
                                 </div>
-                                <div className="w-full bg-neutral-200 rounded-full h-2">
-                                  <div
-                                    className={`${column.color} h-2 rounded-full transition-all`}
-                                    style={{ width: `${Math.min(100, Math.max(0, typeof employee.performance_score === 'number' ? employee.performance_score : 0))}%` }}
-                                  />
-                                </div>
-                                <div className="flex items-center justify-between text-xs text-neutral-600 mt-2">
-                                  <span>Tasks: {employee.completed_tasks ?? 0}/{employee.total_tasks ?? 0}</span>
-                                  {(employee.overdue_tasks ?? 0) > 0 && (
-                                    <span className="text-error font-semibold">
-                                      Overdue: {employee.overdue_tasks ?? 0}
-                                    </span>
-                                  )}
-                                </div>
+                              </div>
+                              {/* Tasks Completed / Total */}
+                              <div className="col-span-3 pl-20">
+                                <span className="text-sm font-semibold text-neutral-800">{completed}</span>
+                                <span className="text-sm text-neutral-400"> / {total}</span>
                               </div>
                             </div>
                           )
-                        })
-                      )}
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+
+                    {/* Pagination Controls */}
+                    <div className="mt-6 flex flex-col sm:flex-row justify-between items-center gap-4">
+                      <span className="text-sm text-neutral-600">
+                        Showing {(pipelineCurrentPage - 1) * pipelineItemsPerPage + 1} to {Math.min(pipelineCurrentPage * pipelineItemsPerPage, allEmployees.length)} of {allEmployees.length} employees
+                      </span>
+                      <div className="flex space-x-2">
+                        <button
+                          onClick={() => setPipelineCurrentPage(1)}
+                          disabled={pipelineCurrentPage === 1}
+                          className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+                        >
+                          First
+                        </button>
+                        <button
+                          onClick={() => setPipelineCurrentPage(p => Math.max(1, p - 1))}
+                          disabled={pipelineCurrentPage === 1}
+                          className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+                        >
+                          Previous
+                        </button>
+                        <button
+                          onClick={() => setPipelineCurrentPage(p => Math.min(totalPages, p + 1))}
+                          disabled={pipelineCurrentPage === totalPages || totalPages === 0}
+                          className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+                        >
+                          Next
+                        </button>
+                        <button
+                          onClick={() => setPipelineCurrentPage(totalPages)}
+                          disabled={pipelineCurrentPage === totalPages || totalPages === 0}
+                          className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+                        >
+                          Last
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )
+              })()}
             </div>
           </>
         )}

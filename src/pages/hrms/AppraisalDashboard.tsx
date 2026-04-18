@@ -14,6 +14,8 @@ export default function AppraisalDashboard() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     const fetchEmployees = async () => {
@@ -70,6 +72,14 @@ export default function AppraisalDashboard() {
                          (statusFilter === 'completed' && appraisals[emp.id]?.status === 'completed');
     return matchesSearch && matchesDept && matchesStatus;
   });
+
+  const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
+  const currentEmployees = filteredEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedDept, statusFilter]);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8">
@@ -174,9 +184,27 @@ export default function AppraisalDashboard() {
 
       {/* Employee List Section */}
       <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
-        <div className="p-6 border-b border-neutral-100 flex items-center">
-          <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
-          <h2 className="text-lg font-semibold text-neutral-900">Workforce Overview</h2>
+        <div className="p-6 border-b border-neutral-100 flex items-center justify-between">
+          <div className="flex items-center">
+            <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
+            <h2 className="text-lg font-semibold text-neutral-900">Workforce Overview</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-neutral-600">Show</span>
+            <select
+              value={itemsPerPage}
+              onChange={(e) => {
+                setItemsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+            >
+              <option value={5}>5 items</option>
+              <option value={10}>10 items</option>
+              <option value={20}>20 items</option>
+              <option value={50}>50 items</option>
+            </select>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
@@ -205,7 +233,7 @@ export default function AppraisalDashboard() {
                   </td>
                 </tr>
               ) : (
-                filteredEmployees.map((emp) => {
+                currentEmployees.map((emp) => {
                   const lastApp = appraisals[emp.id];
                   return (
                     <tr 
@@ -267,6 +295,45 @@ export default function AppraisalDashboard() {
             </tbody>
           </table>
         </div>
+        
+        {/* Pagination Footer */}
+        {!loading && filteredEmployees.length > 0 && (
+          <div className="px-6 py-4 border-t border-neutral-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <span className="text-sm text-neutral-600">
+              Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredEmployees.length)} of {filteredEmployees.length} entries
+            </span>
+            <div className="flex space-x-2">
+              <button
+                onClick={() => setCurrentPage(1)}
+                disabled={currentPage === 1}
+                className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                First
+              </button>
+              <button
+                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                Previous
+              </button>
+              <button
+                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                disabled={currentPage === totalPages || totalPages === 0}
+                className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                Next
+              </button>
+              <button
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={currentPage === totalPages || totalPages === 0}
+                className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                Last
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

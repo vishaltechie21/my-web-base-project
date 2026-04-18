@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import Loader from '../../components/Loader'
@@ -13,6 +13,7 @@ import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -32,6 +33,7 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 export default function Attendance() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
@@ -70,6 +72,26 @@ export default function Attendance() {
     remarks: ''
   })
 
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
+    const fromParams = getItemsPerPageFromSearchParams(searchParams)
+    // For Employees page, default to 50 if not specified (standard is 10)
+    return searchParams.has('perPage') ? fromParams : 10
+  })
+  const [isPaginating, setIsPaginating] = useState(false)
+
+    const handlePageChange = (newPage: number) => {
+    if (newPage === currentPage) return
+
+    setIsPaginating(true)
+
+    // Add a small delay to show loading state and prevent abrupt changes
+    setTimeout(() => {
+      setCurrentPage(newPage)
+      setIsPaginating(false)
+    }, 150)
+  }
+
   // Filter state
   const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
   const [showFilters, setShowFilters] = useState(false)
@@ -78,7 +100,16 @@ export default function Attendance() {
   const [currentTime, setCurrentTime] = useState(new Date())
 
   // Status filter state for stat cards
-  const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all')
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>(searchParams.get('status') || 'all')
+
+  useEffect(() => {
+    const status = searchParams.get('status')
+    if (status) {
+      setSelectedStatusFilter(status)
+    } else {
+      setSelectedStatusFilter('all')
+    }
+  }, [searchParams])
 
   // Shift filter state
   const [availableShifts, setAvailableShifts] = useState<WorkingShift[]>([])
@@ -607,7 +638,7 @@ export default function Attendance() {
       filtered = filtered.filter(emp => {
         const todayRecord = employeeTodayAttendance.get(emp.id)
         if (selectedStatusFilter === 'present') {
-          return todayRecord?.status === 'present'
+          return todayRecord?.status === 'present' || todayRecord?.status === 'half_day'
         } else if (selectedStatusFilter === 'absent') {
           return !todayRecord || todayRecord.status === 'absent'
         }
@@ -692,6 +723,18 @@ export default function Attendance() {
 
     return filtered
   }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds])
+
+  // Pagination calculations
+  const totalItems = filteredEmployees.length
+  const totalPages = Math.ceil(totalItems / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const paginatedEmployees = filteredEmployees.slice(startIndex, endIndex)
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [debouncedSearchTerm, zohoFilters, selectedStatusFilter, selectedShiftIds])
 
   const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
     setZohoFilters(filters)
@@ -1502,11 +1545,39 @@ export default function Attendance() {
                     </p>
                   )
                 ) : employees.length > 0 && (
-                  <p className="text-sm text-neutral-600">
-                    Showing {filteredEmployees.length} of {employees.length} employee{employees.length !== 1 ? 's' : ''}
-                  </p>
+                  <div className='flex items-center space-x-3'>
+                    <p className="text-sm text-neutral-600">
+                      Showing {filteredEmployees.length} of {employees.length} employee{employees.length !== 1 ? 's' : ''}
+                    </p>
+                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                  <i className="fas fa-list-ul text-primary"></i>
+                  Show:
+                </label>
+                <select
+                  value={itemsPerPage}
+                  onChange={(e) => {
+                    const nextValue = Number(e.target.value)
+                    setItemsPerPage(nextValue)
+                    const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                    if (nextSearchParams.toString() !== searchParams.toString()) {
+                      setSearchParams(nextSearchParams, { replace: true })
+                    }
+                    handlePageChange(1)
+                  }}
+                  disabled={isPaginating}
+                  className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <option value={10}>10 items</option>
+                  <option value={20}>20 items</option>
+                  <option value={50}>50 items</option>
+                  <option value={100}>100 items</option>
+                </select>
+              </div>
+                  </div>
                 )}
               </div>
+              
               {/* Show different views based on role */}
               {isEmployee ? (
                 // For employees/managers: Show their own attendance history
@@ -1708,7 +1779,7 @@ export default function Attendance() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredEmployees.map((employee, index) => {
+                      {paginatedEmployees.map((employee, index) => {
                         const todayRecord = employeeTodayAttendance.get(employee.id)
                         const today = new Date()
                         today.setHours(0, 0, 0, 0)
@@ -1841,6 +1912,56 @@ export default function Attendance() {
                       })}
                     </tbody>
                   </table>
+                </div>
+              )}
+              {/* Pagination Controls */}
+              {totalItems > 0 && !isEmployee && (
+                <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => handlePageChange(1)}
+                        disabled={currentPage === 1 || isPaginating}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <i className="fas fa-angle-double-left mr-1"></i>
+                        First
+                      </button>
+                      <button
+                        onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
+                        disabled={currentPage === 1 || isPaginating}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        <i className="fas fa-angle-left mr-1"></i>
+                        Previous
+                      </button>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      <span className="text-sm text-neutral-600">
+                        Page {currentPage} of {totalPages}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
+                        disabled={currentPage === totalPages || isPaginating}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        Next
+                        <i className="fas fa-angle-right ml-1"></i>
+                      </button>
+                      <button
+                        onClick={() => handlePageChange(totalPages)}
+                        disabled={currentPage === totalPages || isPaginating}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      >
+                        Last
+                        <i className="fas fa-angle-double-right ml-1"></i>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
