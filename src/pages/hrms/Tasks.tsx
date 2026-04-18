@@ -14,7 +14,13 @@ import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputS
 import { formatDate } from '../../utils/dateFormat'
 import Loader from '../../components/Loader'
 import { format, parseISO, subDays, startOfDay } from 'date-fns'
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie, Label } from 'recharts'
+
+type PieTooltipPayloadItem = {
+  name: string
+  value: number
+  payload: { name: string; value: number; fill: string }
+}
 
 type TaskAssignableUser = {
   id: string
@@ -342,6 +348,25 @@ export default function Tasks() {
 
     return days
   }, [tasks])
+
+  const isEmployeeSelfViewing = profile?.role === 'agent' || profile?.role === 'other'
+
+  // Derived data for self viewing pie chart
+  const selfPieData = useMemo(() => {
+    if (!isEmployeeSelfViewing) return []
+    const open = tasks.filter(t => ['pending', 'in_progress'].includes(t.status)).length
+    const completed = tasks.filter(t => t.status === 'completed').length
+    const overdue = tasks.filter(t => {
+      if (t.status === 'overdue') return true
+      if (t.status === 'completed' || t.status === 'cancelled') return false
+      return new Date(t.due_date) < new Date()
+    }).length
+    return [
+      { name: 'Completed', value: completed, fill: 'rgb(5, 118, 66)' },
+      { name: 'Open', value: open, fill: 'rgb(227, 123, 0)' },
+      { name: 'Overdue', value: overdue, fill: 'rgb(211, 50, 47)' },
+    ]
+  }, [tasks, isEmployeeSelfViewing])
 
   // Priority breakdown data (currently open tasks)
   const priorityBreakdownData = useMemo(() => {
@@ -761,7 +786,7 @@ export default function Tasks() {
 
         // Show loading toast or indicator if needed, but for now just wait
         const blob = await docService.downloadDocument(docId)
-        
+
         // Create a temporary link to trigger download
         const url = window.URL.createObjectURL(blob)
         let fileName = attachment.file_name
@@ -819,7 +844,7 @@ export default function Tasks() {
       )}
 
       {/* Main Content */}
-       <div className="flex-1">
+      <div className="flex-1">
         <div className="mx-auto w-full max-w-7xl p-6">
           {/* Header */}
           <div className="mb-6">
@@ -902,63 +927,137 @@ export default function Tasks() {
             />
           )}
           {/* Charts Section */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-            {/* Weekly Performance Trend */}
-            <div className="lg:col-span-2 bg-background-secondary p-6 rounded-lg shadow-lg border" style={{ height: '420px' }}>
+          <div className={`grid grid-cols-1 ${isEmployeeSelfViewing ? 'md:grid-cols-2' : 'md:grid-cols-2 lg:grid-cols-3'} gap-6 mb-8`}>
+            {/* Weekly Performance Trend OR Pie Chart for self viewing */}
+            <div className={`bg-background-secondary p-6 rounded-lg shadow-lg border ${isEmployeeSelfViewing ? 'md:col-span-1' : 'md:col-span-2 lg:col-span-2'}`} style={{ height: '420px' }}>
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
-                <i className="fas fa-chart-line w-5 h-5 mr-2 text-neutral-600" />
-                Weekly Performance Trend
+                {isEmployeeSelfViewing ? (
+                  <><i className="fas fa-chart-pie w-5 h-5 mr-2 text-neutral-600" /> Task Distribution</>
+                ) : (
+                  <><i className="fas fa-chart-line w-5 h-5 mr-2 text-neutral-600" /> Weekly Performance Trend</>
+                )}
               </h2>
-              <ResponsiveContainer width="100%" height={310} className="pb-4">
-                <LineChart data={weeklyTrendData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
-                  <XAxis dataKey="date" stroke="var(--color-gray-500)" style={{ fontSize: '11px' }} />
-                  <YAxis domain={[0, 15]} stroke="var(--color-gray-500)" style={{ fontSize: '11px' }} allowDecimals={false} />
-                  <Tooltip
-                    content={({ active, payload }: { active?: boolean; payload?: TrendTooltipPayloadItem[] }) => {
-                      if (active && payload && payload.length) {
-                        const d = payload[0].payload
-                        return (
-                          <div className="bg-white border border-neutral-200 rounded-lg p-3 shadow-lg">
-                            <p className="font-semibold text-neutral-900 mb-1">{d.date}</p>
-                            <p className="text-sm text-success">Tasks Completed : {d.completed}</p>
-                            <p className="text-sm text-info">Tasks Created : {d.created}</p>
-                          </div>
-                        )
-                      }
-                      return null
-                    }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="completed"
-                    name="Tasks Completed"
-                    stroke="rgb(5, 118, 66)"
-                    strokeWidth={2}
-                    dot={{ fill: 'rgb(5, 118, 66)', strokeWidth: 2, r: 4, stroke: '#fff' }}
-                    activeDot={{ r: 6 }}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="created"
-                    name="Tasks Created"
-                    stroke="rgb(45, 101, 188)"
-                    strokeWidth={2}
-                    dot={{ fill: 'rgb(14, 165, 233)', strokeWidth: 2, r: 4, stroke: '#fff' }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-              <div className="flex items-center justify-center gap-6 mt-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-success" />
-                  <span className="text-xs text-neutral-600">Tasks Completed</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-info" />
-                  <span className="text-xs text-neutral-600">Tasks Created</span>
-                </div>
-              </div>
+
+              {isEmployeeSelfViewing ? (
+                <>
+                  <ResponsiveContainer width="100%" height={310} className="pb-4">
+                    <PieChart>
+                      <Pie
+                        data={selfPieData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={55}
+                        outerRadius={115}
+                        dataKey="value"
+                        stroke="none"
+                      >
+                        {selfPieData.map((entry, index) => (
+                          <Cell key={`pie-cell-${index}`} fill={entry.fill} />
+                        ))}
+                        <Label
+                          content={({ viewBox }) => {
+                            const vc = viewBox as { cx?: number; cy?: number } | undefined
+                            if (vc && typeof vc.cx === 'number' && typeof vc.cy === 'number') {
+                              return (
+                                <text x={vc.cx} y={vc.cy} textAnchor="middle" dominantBaseline="central">
+                                  <tspan x={vc.cx} dy="-8" fontSize="26" fontWeight="700" fill="#1a1a1a">
+                                    {tasks.length}
+                                  </tspan>
+                                  <tspan x={vc.cx} dy="22" fontSize="12" fill="#6b7280">
+                                    Total Tasks
+                                  </tspan>
+                                </text>
+                              )
+                            }
+                            return null
+                          }}
+                        />
+                      </Pie>
+                      <Tooltip
+                        content={({ active, payload }: { active?: boolean; payload?: PieTooltipPayloadItem[] }) => {
+                          if (active && payload && payload.length) {
+                            const d = payload[0].payload
+                            return (
+                              <div className="bg-white border border-neutral-200 rounded-lg p-3 shadow-lg">
+                                <p className="font-semibold text-neutral-900">{d.name}</p>
+                                <p className="text-sm text-neutral-600">Count: <span className="font-semibold">{d.value}</span></p>
+                              </div>
+                            )
+                          }
+                          return null
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="flex items-center justify-center gap-6 mt-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'rgb(5, 118, 66)' }} />
+                      <span className="text-xs text-neutral-600">Completed</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'rgb(227, 123, 0)' }} />
+                      <span className="text-xs text-neutral-600">Open</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'rgb(211, 50, 47)' }} />
+                      <span className="text-xs text-neutral-600">Overdue</span>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <ResponsiveContainer width="100%" height={310} className="pb-4">
+                    <LineChart data={weeklyTrendData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
+                      <XAxis dataKey="date" stroke="var(--color-gray-500)" style={{ fontSize: '11px' }} />
+                      <YAxis domain={[0, 15]} stroke="var(--color-gray-500)" style={{ fontSize: '11px' }} allowDecimals={false} />
+                      <Tooltip
+                        content={({ active, payload }: { active?: boolean; payload?: TrendTooltipPayloadItem[] }) => {
+                          if (active && payload && payload.length) {
+                            const d = payload[0].payload
+                            return (
+                              <div className="bg-white border border-neutral-200 rounded-lg p-3 shadow-lg">
+                                <p className="font-semibold text-neutral-900 mb-1">{d.date}</p>
+                                <p className="text-sm text-success">Tasks Completed : {d.completed}</p>
+                                <p className="text-sm text-info">Tasks Created : {d.created}</p>
+                              </div>
+                            )
+                          }
+                          return null
+                        }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="completed"
+                        name="Tasks Completed"
+                        stroke="rgb(5, 118, 66)"
+                        strokeWidth={2}
+                        dot={{ fill: 'rgb(5, 118, 66)', strokeWidth: 2, r: 4, stroke: '#fff' }}
+                        activeDot={{ r: 6 }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="created"
+                        name="Tasks Created"
+                        stroke="rgb(45, 101, 188)"
+                        strokeWidth={2}
+                        dot={{ fill: 'rgb(14, 165, 233)', strokeWidth: 2, r: 4, stroke: '#fff' }}
+                        activeDot={{ r: 6 }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                  <div className="flex items-center justify-center gap-6 mt-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full bg-success" />
+                      <span className="text-xs text-neutral-600">Tasks Completed</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full bg-info" />
+                      <span className="text-xs text-neutral-600">Tasks Created</span>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Breakdown by Priority */}

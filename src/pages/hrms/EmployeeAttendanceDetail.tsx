@@ -685,7 +685,7 @@ export default function EmployeeAttendanceDetail() {
               <button
                 onClick={fetchBiometricAnalysis}
                 disabled={isSyncing || !employee?.employee_id}
-                className="inline-flex items-center px-4 py-2 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-sm font-semibold shadow-sm active:scale-95 disabled:opacity-50 h-10"
+                className="inline-flex items-center hidden px-4 py-2 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-sm font-semibold shadow-sm active:scale-95 disabled:opacity-50 h-10"
               >
                 <i className={`fas ${isSyncing ? 'fa-spinner fa-spin' : 'fa-microchip'} mr-2`}></i>
                 Biometric Analysis

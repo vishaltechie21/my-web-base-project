@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { type EmployeeKpi, type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
 import { EmployeeService } from '../../../services/employeeService'
@@ -8,9 +9,11 @@ import Loader from '../../../components/Loader'
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
 import { type CrmUserProfile } from '../../../types/user'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
+import EmployeePerformancePage from './EmployeePerformancePage'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()
+  const navigate = useNavigate()
   const { organizationId, loading: orgLoading } = useHRMSOrganization()
   const [period, setPeriod] = useState<PeriodType>('monthly')
   const [data, setData] = useState<EmployeeKpi | null>(null)
@@ -18,7 +21,7 @@ export default function MyPerformance() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const isOrganizationOrHr = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
+  const isOrganizationOrHr = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr' || profile?.role === 'manager'
 
   useEffect(() => {
     let isMounted = true
@@ -412,9 +415,6 @@ export default function MyPerformance() {
     }
   }, [employeeData, isOrganizationOrHr])
 
-  const score = data?.performance_score ?? 0
-  const progressWidth = `${Math.min(100, Math.max(0, score))}%`
-
   // Show pipeline view for Organization and HR roles
   if (isOrganizationOrHr) {
     return (
@@ -711,10 +711,11 @@ export default function MyPerformance() {
                     <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
                       {/* Table Header */}
                       <div className="grid grid-cols-12 gap-4 items-center px-6 py-3 bg-neutral-50 border-b border-neutral-200">
-                        <div className="col-span-4 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Employee</div>
+                        <div className="col-span-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Employee</div>
                         <div className="col-span-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Role</div>
                         <div className="col-span-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider">KPI Progress</div>
-                        <div className="col-span-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider pl-20">Tasks</div>
+                        <div className="col-span-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Tasks</div>
+                        <div className="col-span-2 text-xs font-semibold text-neutral-500 uppercase tracking-wider text-center">Action</div>
                       </div>
                       {/* Table Rows */}
                       <div className="divide-y divide-neutral-100">
@@ -727,10 +728,11 @@ export default function MyPerformance() {
                           return (
                             <div
                               key={emp.user_id}
-                              className="grid grid-cols-12 gap-4 items-center px-6 py-4 hover:bg-neutral-50 transition-colors"
+                              className="grid grid-cols-12 gap-4 items-center px-6 py-4 hover:bg-neutral-50 transition-colors cursor-pointer"
+                              onClick={() => navigate(`/hrms/performance/employee/${emp.user_id}`)}
                             >
                               {/* Employee Name + Email */}
-                              <div className="col-span-4">
+                              <div className="col-span-3">
                                 <p className="font-semibold text-neutral-900 text-sm">{userName}</p>
                                 {emp.user_email && (
                                   <p className="text-xs text-neutral-500 mt-0.5">{emp.user_email}</p>
@@ -757,9 +759,18 @@ export default function MyPerformance() {
                                 </div>
                               </div>
                               {/* Tasks Completed / Total */}
-                              <div className="col-span-3 pl-20">
+                              <div className="col-span-2">
                                 <span className="text-sm font-semibold text-neutral-800">{completed}</span>
                                 <span className="text-sm text-neutral-400"> / {total}</span>
+                              </div>
+                              {/* Action */}
+                              <div className="col-span-2 text-center">
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); navigate(`/hrms/performance/employee/${emp.user_id}`) }}
+                                  className="px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm cursor-pointer"
+                                >
+                                  <i className="fas fa-eye mr-1"></i> View Report
+                                </button>
                               </div>
                             </div>
                           )
@@ -813,77 +824,8 @@ export default function MyPerformance() {
     )
   }
 
-  // Show personal performance view for other roles
-  return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-chart-line text-white text-xl" />
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">My Task Performance</h1>
-            <p className="text-neutral-600 text-lg">KPI score based on HRMS task completion</p>
-          </div>
-        </div>
-
-        <select
-          value={period}
-          onChange={(e) => setPeriod(e.target.value as PeriodType)}
-          className="border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 bg-white"
-        >
-          <option value="daily">Daily</option>
-          <option value="weekly">Weekly</option>
-          <option value="monthly">Monthly</option>
-        </select>
-      </div>
-
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
-        {loading ? (
-          <Loader embedded />
-        ) : error ? (
-          <div className="bg-error/10 border border-error rounded-lg p-4 text-center">
-            <p className="text-error font-semibold">{error}</p>
-          </div>
-        ) : !data ? (
-          <p className="text-neutral-600">No tasks found for this period.</p>
-        ) : (
-          <>
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
-              <div>
-                <p className="text-sm text-neutral-500 uppercase tracking-wide mb-1">KPI Score</p>
-                <p className="text-4xl font-bold text-primary">
-                  {score.toFixed(1)}
-                  <span className="text-lg text-neutral-500 ml-1">/ 100</span>
-                </p>
-              </div>
-              <div className="mt-4 md:mt-0">
-                <p className="text-sm text-neutral-500 mb-1">
-                  Tasks Completed: <span className="font-semibold text-neutral-900">{data.completed_tasks}</span> /
-                  <span className="font-semibold text-neutral-900"> {data.total_tasks}</span>
-                </p>
-                <p className="text-sm text-error">
-                  Overdue Tasks:{' '}
-                  <span className="font-semibold">
-                    {data.overdue_tasks}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            <div className="w-full bg-neutral-200 rounded-full h-4 overflow-hidden mb-4">
-              <div className="bg-success h-4 rounded-full transition-all duration-500" style={{ width: progressWidth }} />
-            </div>
-
-            <p className="text-sm text-neutral-500">
-              KPI is calculated from your HRMS tasks considering on-time completion, delays, overdue items, and task
-              priority weightage.
-            </p>
-          </>
-        )}
-      </div>
-    </div>
-  )
+  // Render Employee view for agent/other role
+  return <EmployeePerformancePage />
 }
 
 

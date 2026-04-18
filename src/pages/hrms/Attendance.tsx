@@ -1159,7 +1159,7 @@ export default function Attendance() {
                   {canManageAttendance && (
                     <button
                       onClick={() => setShowSyncModal(true)}
-                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50"
+                      className="inline-flex items-center hidden px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50"
                     >
                       <i className="fas fa-sync-alt mr-2 text-primary"></i>
                       Sync Logs
