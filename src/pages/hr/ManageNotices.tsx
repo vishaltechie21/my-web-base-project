@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { NoticeService } from '../../services/noticeService'
 import Swal from 'sweetalert2'
-import type { Notice, NoticePriority, NoticeType } from '../../types/hrms'
+import type { Notice } from '../../types/hrms'
 import Loader from '../../components/Loader'
 import { format } from 'date-fns'
 
@@ -18,16 +18,6 @@ export default function ManageNotices() {
     // Pagination state
     const [currentPage, setCurrentPage] = useState(1)
     const [itemsPerPage, setItemsPerPage] = useState(10)
-    const [showAddModal, setShowAddModal] = useState(false)
-    const [formData, setFormData] = useState({
-        notice_type: 'notice' as NoticeType,
-        title: '',
-        content: '',
-        priority: 'medium' as NoticePriority,
-        celebrant_name: '',
-        expires_at: '',
-        is_active: true
-    })
     const organizationId = profile?.organization_id || profile?.id
 
     useEffect(() => {
