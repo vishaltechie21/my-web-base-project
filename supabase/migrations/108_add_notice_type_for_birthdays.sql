@@ -19,3 +19,5 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS idx_notices_notice_type
 ON public.notices(notice_type);
+
+ALTER TABLE notices ADD COLUMN image_url TEXT;

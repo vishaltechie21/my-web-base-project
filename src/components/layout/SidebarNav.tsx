@@ -1,11 +1,11 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { useEffect, useState, useRef, type MouseEvent } from 'react'
+import { useEffect, useState, useRef, type MouseEvent, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import Swal from 'sweetalert2'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
-type DisabledAttemptHandler = () => void
+type DisabledAttemptHandler = (to?: string) => void
 
 function NavItem({
   to,
@@ -15,6 +15,7 @@ function NavItem({
   collapsed,
   end,
   disabled = false,
+  guardActive = false,
   onDisabledAttempt
 }: {
   to: string
@@ -24,13 +25,14 @@ function NavItem({
   collapsed?: boolean
   end?: boolean
   disabled?: boolean
+  guardActive?: boolean
   onDisabledAttempt?: DisabledAttemptHandler
 }) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (disabled) {
+    if (disabled || guardActive) {
       event.preventDefault()
       event.stopPropagation()
-      onDisabledAttempt?.()
+      onDisabledAttempt?.(to)
       return
     }
     onClick?.()
@@ -43,7 +45,7 @@ function NavItem({
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? 'h-14 w-14 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} ${collapsed ? 'rounded-2xl' : 'rounded-xl'} ${collapsed ? '' : 'border'} ${collapsed ? 'py-0' : 'py-3'} text-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${isActive
+        `flex items-center ${collapsed ? 'h-14 w-14 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} ${collapsed ? 'rounded-2xl' : 'rounded-xl'} ${collapsed ? '' : 'border'} ${collapsed ? 'py-0' : 'py-3'} text-sm transition-all duration-200 cursor-pointer ${isActive
           ? (collapsed ? 'bg-primary/10 text-primary' : 'border-primary/30 bg-primary/10 text-primary')
           : (collapsed ? 'bg-transparent text-neutral-700' : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary')
         }`
@@ -64,6 +66,7 @@ function SectionHeader({
   onClick,
   collapsed,
   disabled = false,
+  guardActive = false,
   onDisabledAttempt
 }: {
   title: string
@@ -72,10 +75,11 @@ function SectionHeader({
   onClick: () => void
   collapsed: boolean
   disabled?: boolean
-  onDisabledAttempt?: DisabledAttemptHandler
+  guardActive?: boolean
+  onDisabledAttempt?: () => void
 }) {
   const handleClick = () => {
-    if (disabled) {
+    if (disabled || guardActive) {
       onDisabledAttempt?.()
       return
     }
@@ -92,12 +96,10 @@ function SectionHeader({
   return (
     <button
       type="button"
-      className={`flex w-full items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-2xl px-0' : 'rounded-xl px-4'} ${collapsed ? '' : 'border border-neutral-200'} bg-white py-3 text-left text-sm text-neutral-700 transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/20'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      className={`flex w-full items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-2xl px-0' : 'rounded-xl px-4'} ${collapsed ? '' : 'border border-neutral-200'} bg-white py-3 text-left text-sm text-neutral-700 transition-all duration-200 cursor-pointer hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-expanded={isOpen}
-      aria-disabled={disabled}
-      tabIndex={disabled ? -1 : undefined}
       title={title}
     >
       <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
@@ -184,48 +186,13 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     return () => document.removeEventListener('mousedown', handleOutside)
   }, [])
 
-  const defaultGuardMessage = 'Please save or cancel your changes before navigating away.'
-  const [navigationGuard, setNavigationGuard] = useState<{ disabled: boolean; message: string }>({
-    disabled: false,
-    message: defaultGuardMessage
-  })
+  const { guardState: navigationGuard, attemptNavigation: attemptGuardNavigation } = useNavigationGuard()
 
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string }>
-      const disabled = Boolean(customEvent.detail?.disabled)
-      const messageFromDetail = customEvent.detail?.message?.trim()
-
-      setNavigationGuard({
-        disabled,
-        message: messageFromDetail && messageFromDetail.length > 0 ? messageFromDetail : defaultGuardMessage
-      })
-    }
-
-    window.addEventListener('lead-profile-edit-state-change', handler as EventListener)
-
-    return () => {
-      window.removeEventListener('lead-profile-edit-state-change', handler as EventListener)
-    }
-  }, [defaultGuardMessage])
-
-  const handleDisabledNavigationAttempt: DisabledAttemptHandler = () => {
-    if (!navigationGuard.disabled) {
-      return
-    }
-
-    void Swal.fire({
-      title: 'Finish Editing',
-      text: navigationGuard.message || defaultGuardMessage,
-      icon: 'info',
-      confirmButtonText: 'OK'
-    })
-  }
-
-  const guardProps = {
-    disabled: navigationGuard.disabled,
-    onDisabledAttempt: handleDisabledNavigationAttempt
-  }
+  const guardProps = useMemo(() => ({
+    disabled: navigationGuard.visualDisabled,
+    guardActive: navigationGuard.disabled,
+    onDisabledAttempt: (to?: string) => void attemptGuardNavigation(to || '#')
+  }), [navigationGuard.visualDisabled, navigationGuard.disabled, attemptGuardNavigation])
 
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
@@ -385,8 +352,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={leadsOpen}
             onClick={() => handleDropdownToggle('leads')}
             collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
+            disabled={navigationGuard.visualDisabled}
+            guardActive={navigationGuard.disabled}
+            onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
 
           {/* Expanded list (desktop) */}
@@ -457,8 +425,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={dealsOpen}
             onClick={() => handleDropdownToggle('deals')}
             collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
+            disabled={navigationGuard.visualDisabled}
+            guardActive={navigationGuard.disabled}
+            onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && dealsOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -512,8 +481,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={callsOpen}
             onClick={() => handleDropdownToggle('calls')}
             collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
+            disabled={navigationGuard.visualDisabled}
+            guardActive={navigationGuard.disabled}
+            onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && callsOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -551,8 +521,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={tasksOpen}
             onClick={() => handleDropdownToggle('tasks')}
             collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
+            disabled={navigationGuard.visualDisabled}
+            guardActive={navigationGuard.disabled}
+            onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && tasksOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -602,8 +573,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             isOpen={integrationsOpen}
             onClick={() => handleDropdownToggle('integrations')}
             collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
+            disabled={navigationGuard.visualDisabled}
+            guardActive={navigationGuard.disabled}
+            onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
 
           {!collapsed && integrationsOpen && (
@@ -616,8 +588,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   isOpen={whatsappOpen}
                   onClick={() => handleDropdownToggle('whatsapp')}
                   collapsed={collapsed}
-                  disabled={navigationGuard.disabled}
-                  onDisabledAttempt={handleDisabledNavigationAttempt}
+                  disabled={navigationGuard.visualDisabled}
+                  guardActive={navigationGuard.disabled}
+                  onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
                 />
                 {!collapsed && whatsappOpen && (
                   <div className="mt-2 space-y-2 pl-6">
@@ -636,7 +609,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   onClick={() => handleDropdownToggle('googleAds')}
                   collapsed={collapsed}
                   disabled={navigationGuard.disabled}
-                  onDisabledAttempt={handleDisabledNavigationAttempt}
+                  onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
                 />
                 {!collapsed && googleAdsOpen && (
                   <div className="mt-2 space-y-2 pl-6">
@@ -685,7 +658,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onClick={() => handleDropdownToggle('rules')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
-              onDisabledAttempt={handleDisabledNavigationAttempt}
+              onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && rulesOpen && (
               <div className="mt-2 space-y-2 pl-6">
@@ -715,7 +688,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onClick={() => handleDropdownToggle('team')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
-              onDisabledAttempt={handleDisabledNavigationAttempt}
+              onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && teamOpen && (
               <div className="mt-2 space-y-2 pl-6">
@@ -769,7 +742,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onClick={() => handleDropdownToggle('inventory')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
-              onDisabledAttempt={handleDisabledNavigationAttempt}
+              onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && inventoryOpen && (
               <div className="mt-2 space-y-2 pl-6">
@@ -873,7 +846,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onClick={() => handleDropdownToggle('org')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
-              onDisabledAttempt={handleDisabledNavigationAttempt}
+              onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && orgOpen && (
               <div className="mt-2 space-y-2 pl-6">
@@ -905,7 +878,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onClick={() => handleDropdownToggle('independent')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
-              onDisabledAttempt={handleDisabledNavigationAttempt}
+              onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && independentOpen && (
               <div className="mt-2 space-y-2 pl-6">
@@ -964,7 +937,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             onClick={() => handleDropdownToggle('subscriptions')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
+            onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && subscriptionsOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -994,7 +967,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             onClick={() => handleDropdownToggle('tools')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
+            onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && toolsOpen && (
             <div className="mt-2 space-y-2 pl-6">

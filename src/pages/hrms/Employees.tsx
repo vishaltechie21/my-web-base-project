@@ -792,7 +792,7 @@ export default function Employees() {
                               </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
-                              <div className="flex items-center justify-center">
+                              <div className="flex items-center justify-center gap-2">
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation()
@@ -803,6 +803,59 @@ export default function Employees() {
                                   <i className="fas fa-eye mr-2"></i>
                                   View
                                 </button>
+                                {profile?.role === 'organization' && (
+                                  <button
+                                    onClick={async (e) => {
+                                      e.stopPropagation()
+                                      try {
+                                        const { data, error } = await supabase
+                                          .from('users')
+                                          .select('temp_password, email, name')
+                                          .eq('id', employee.id)
+                                          .single()
+
+                                        if (error) throw error
+
+                                        if (!data?.temp_password) {
+                                          await Swal.fire({
+                                            title: 'No Password Set',
+                                            text: `No temporary password found for ${data.name || 'this employee'}. You can set one from their profile.`,
+                                            icon: 'info'
+                                          })
+                                          return
+                                        }
+
+                                        await Swal.fire({
+                                          title: 'Employee Password',
+                                          html: `
+                                            <div class="text-left p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+                                              <p class="text-sm text-neutral-600 mb-1">Employee:</p>
+                                              <p class="font-bold text-neutral-900 mb-3">${data.name}</p>
+                                              <p class="text-sm text-neutral-600 mb-1">Login Email:</p>
+                                              <p class="font-mono font-bold text-neutral-900 mb-3 select-all">${data.email}</p>
+                                              <p class="text-sm text-neutral-600 mb-1">Current Password:</p>
+                                              <div class="flex items-center justify-between">
+                                                <p class="font-mono font-bold text-primary text-lg select-all">${data.temp_password}</p>
+                                                <button onclick="navigator.clipboard.writeText('${data.temp_password}')" class="p-2 text-neutral-400 hover:text-primary transition-colors">
+                                                  <i class="fas fa-copy"></i>
+                                                </button>
+                                              </div>
+                                            </div>
+                                          `,
+                                          confirmButtonText: 'Close',
+                                          confirmButtonColor: 'var(--color-primary)'
+                                        })
+                                      } catch (err) {
+                                        console.error('Error fetching password:', err)
+                                        Swal.fire('Error', 'Failed to fetch password info', 'error')
+                                      }
+                                    }}
+                                    className="px-3 py-2 bg-white border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors duration-200 text-xs font-semibold flex items-center cursor-pointer"
+                                  >
+                                    <i className="fas fa-key mr-2"></i>
+                                    Password
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>

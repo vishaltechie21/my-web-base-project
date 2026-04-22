@@ -800,6 +800,7 @@ export interface Notice {
   priority: NoticePriority
   notice_type: NoticeType
   celebrant_name: string | null
+  image_url: string | null
   is_active: boolean
   expires_at: string | null
   created_at: string
@@ -814,6 +815,7 @@ export interface CreateNoticeData {
   priority?: NoticePriority
   notice_type?: NoticeType
   celebrant_name?: string | null
+  image_url?: string | null
   expires_at?: string | null
   is_active?: boolean
 }

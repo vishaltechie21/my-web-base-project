@@ -1,9 +1,10 @@
 import { NavLink } from "react-router-dom";
-import { useState, type MouseEvent } from "react";
+import { useState, type MouseEvent, useMemo } from "react";
 import { useProfile } from "../../hooks/useProfile";
 import { hasPermissionSync } from "../../utils/permissions";
+import { useNavigationGuard } from "../../hooks/useNavigationGuard";
 
-type DisabledAttemptHandler = () => void;
+type DisabledAttemptHandler = (to?: string) => void;
 
 function NavItem({
   to,
@@ -13,6 +14,7 @@ function NavItem({
   collapsed,
   end,
   disabled = false,
+  guardActive = false,
   onDisabledAttempt,
 }: {
   to: string;
@@ -22,13 +24,14 @@ function NavItem({
   collapsed?: boolean;
   end?: boolean;
   disabled?: boolean;
+  guardActive?: boolean;
   onDisabledAttempt?: DisabledAttemptHandler;
 }) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (disabled) {
+    if (disabled || guardActive) {
       event.preventDefault();
       event.stopPropagation();
-      onDisabledAttempt?.();
+      onDisabledAttempt?.(to);
       return;
     }
     onClick?.();
@@ -41,14 +44,13 @@ function NavItem({
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? "h-12 justify-center px-0" : "px-4"} ${collapsed ? "gap-0" : "gap-3"} rounded-xl border py-3 text-sm transition-all duration-200 ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"} ${
+        `flex items-center ${collapsed ? "h-12 justify-center px-0" : "px-4"} ${collapsed ? "gap-0" : "gap-3"} rounded-xl border py-3 text-sm transition-all duration-200 cursor-pointer ${
           isActive
             ? "border-primary/30 bg-primary/10 text-primary shadow-sm"
             : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary"
         }`
       }
       title={label}
-      aria-disabled={disabled}
     >
       <span
         className={`text-lg transition-colors duration-200 ${collapsed ? "text-primary" : "text-neutral-500 group-hover:text-primary"}`}
@@ -68,6 +70,7 @@ function SectionHeader({
   onClick,
   collapsed,
   disabled = false,
+  guardActive = false,
   onDisabledAttempt,
 }: {
   title: string;
@@ -76,10 +79,11 @@ function SectionHeader({
   onClick: () => void;
   collapsed: boolean;
   disabled?: boolean;
-  onDisabledAttempt?: DisabledAttemptHandler;
+  guardActive?: boolean;
+  onDisabledAttempt?: () => void;
 }) {
   const handleClick = () => {
-    if (disabled) {
+    if (disabled || guardActive) {
       onDisabledAttempt?.();
       return;
     }
@@ -89,11 +93,9 @@ function SectionHeader({
   return (
     <button
       type="button"
-      className={`flex w-full items-center ${collapsed ? "justify-center h-12" : "justify-between"} rounded-xl border border-neutral-200 bg-white ${collapsed ? "px-0" : "px-4"} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-neutral-50 hover:border-primary/20"} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      className={`flex w-full items-center ${collapsed ? "justify-center h-12" : "justify-between"} rounded-xl border border-neutral-200 bg-white ${collapsed ? "px-0" : "px-4"} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 cursor-pointer hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
       onClick={handleClick}
       aria-expanded={isOpen}
-      aria-disabled={disabled}
-      tabIndex={disabled ? -1 : undefined}
       title={title}
     >
       <span
@@ -137,6 +139,13 @@ export default function HRMSSidebarNav({
   const isAgent = profile?.role === "agent";
   const isOther = profile?.role === "other";
   const orgPermissions = profile?.permissions ?? undefined;
+
+  const { guardState: navigationGuard, attemptNavigation: attemptGuardNavigation } = useNavigationGuard();
+  const guardProps = useMemo(() => ({
+    disabled: navigationGuard.visualDisabled,
+    guardActive: navigationGuard.disabled,
+    onDisabledAttempt: (to?: string) => void attemptGuardNavigation(to || '#')
+  }), [navigationGuard.visualDisabled, navigationGuard.disabled, attemptGuardNavigation]);
 
   // Permission checks for each sidebar item
   // Administrator has all permissions, others need explicit permissions
@@ -205,6 +214,7 @@ export default function HRMSSidebarNav({
             onClick={onNavigate}
             collapsed={collapsed}
             end={true}
+            {...guardProps}
           />
           {profile?.id && (
             <NavItem
@@ -213,6 +223,7 @@ export default function HRMSSidebarNav({
               label="My Profile"
               onClick={onNavigate}
               collapsed={collapsed}
+              {...guardProps}
             />
           )}
           {showTopLevelManageNotices && (
@@ -222,12 +233,12 @@ export default function HRMSSidebarNav({
               label="Manage Notices"
               onClick={onNavigate}
               collapsed={collapsed}
+              {...guardProps}
             />
           )}
         </div>
       </div>
 
-      {/* Trainer - Recording Link */}
       {isOther && profile?.profile_type === "trainer" && (
         <div>
           <NavItem
@@ -236,11 +247,11 @@ export default function HRMSSidebarNav({
             label="Recording"
             onClick={onNavigate}
             collapsed={collapsed}
+            {...guardProps}
           />
         </div>
       )}
 
-      {/* Employees - Permission controlled */}
       {showEmployees && (
         <div>
           <NavItem
@@ -249,6 +260,7 @@ export default function HRMSSidebarNav({
             label="Employees"
             onClick={onNavigate}
             collapsed={collapsed}
+            {...guardProps}
           />
         </div>
       )}
@@ -264,6 +276,7 @@ export default function HRMSSidebarNav({
                 isOpen={attendanceOpen}
                 onClick={() => setAttendanceOpen(!attendanceOpen)}
                 collapsed={collapsed}
+                {...guardProps}
               />
               {!collapsed && attendanceOpen && (
                 <div className="pl-6 space-y-2 mt-2">
@@ -273,6 +286,7 @@ export default function HRMSSidebarNav({
                     label="Attendance Records"
                     onClick={onNavigate}
                     collapsed={collapsed}
+                    {...guardProps}
                   />
                   {isHr && canManageAttendance && (
                     <NavItem
@@ -281,6 +295,7 @@ export default function HRMSSidebarNav({
                       label="Manual Attendance"
                       onClick={onNavigate}
                       collapsed={collapsed}
+                      {...guardProps}
                     />
                   )}
                   <NavItem
@@ -289,6 +304,7 @@ export default function HRMSSidebarNav({
                     label="Working Schedules"
                     onClick={onNavigate}
                     collapsed={collapsed}
+                    {...guardProps}
                   />
                 </div>
               )}
@@ -300,12 +316,12 @@ export default function HRMSSidebarNav({
               label="Attendance"
               onClick={onNavigate}
               collapsed={collapsed}
+              {...guardProps}
             />
           )}
         </div>
       )}
 
-      {/* Leaves - Permission controlled */}
       {showLeaves && (
         <div>
           <NavItem
@@ -314,6 +330,7 @@ export default function HRMSSidebarNav({
             label={isHr || isManager || isAgent || isOther ? "My Leaves" : "Leaves"}
             onClick={onNavigate}
             collapsed={collapsed}
+            {...guardProps}
           />
         </div>
       )}
@@ -327,6 +344,7 @@ export default function HRMSSidebarNav({
             label="Performance"
             onClick={onNavigate}
             collapsed={collapsed}
+            {...guardProps}
           />
           {(isAdministrator || isOrganization || isHr) && (
             <NavItem
@@ -335,6 +353,7 @@ export default function HRMSSidebarNav({
               label="Appraisal Center"
               onClick={onNavigate}
               collapsed={collapsed}
+              {...guardProps}
             />
           )}
         </div>
@@ -351,6 +370,7 @@ export default function HRMSSidebarNav({
               label="Documents"
               onClick={onNavigate}
               collapsed={collapsed}
+              {...guardProps}
             />
           ) : (
             <>
@@ -360,6 +380,7 @@ export default function HRMSSidebarNav({
                 isOpen={documentsOpen}
                 onClick={() => setDocumentsOpen(!documentsOpen)}
                 collapsed={collapsed}
+                {...guardProps}
               />
               {!collapsed && documentsOpen && (
                 <div className="pl-6 space-y-2 mt-2">
@@ -374,6 +395,7 @@ export default function HRMSSidebarNav({
                         label="Manage Documents"
                         onClick={onNavigate}
                         collapsed={collapsed}
+                        {...guardProps}
                       />
                     )}
                 </div>
@@ -392,6 +414,7 @@ export default function HRMSSidebarNav({
             label="Task Management"
             onClick={onNavigate}
             collapsed={collapsed}
+            {...guardProps}
           />
         </div>
       )}
@@ -404,6 +427,7 @@ export default function HRMSSidebarNav({
           label="Feedback"
           onClick={onNavigate}
           collapsed={collapsed}
+          {...guardProps}
         />
       </div>
 
@@ -416,6 +440,7 @@ export default function HRMSSidebarNav({
             isOpen={boardingOpen}
             onClick={() => setBoardingOpen(!boardingOpen)}
             collapsed={collapsed}
+            {...guardProps}
           />
           {!collapsed && boardingOpen && (
             <div className="pl-6 space-y-2 mt-2">
@@ -426,6 +451,7 @@ export default function HRMSSidebarNav({
                   label="Onboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  {...guardProps}
                 />
               )}
               {canAccessOffboarding && (
@@ -435,6 +461,7 @@ export default function HRMSSidebarNav({
                   label="Offboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  {...guardProps}
                 />
               )}
               {(isOrganization || isHr) && canManageOnboarding && (
@@ -444,6 +471,7 @@ export default function HRMSSidebarNav({
                   label="Onboarding Checklists"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  {...guardProps}
                 />
               )}
               {(isOrganization || isHr) && canManageOffboarding && (
@@ -453,6 +481,7 @@ export default function HRMSSidebarNav({
                   label="Offboarding Checklists"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  {...guardProps}
                 />
               )}
               {isAgent && canManageOffboarding && (
@@ -462,6 +491,7 @@ export default function HRMSSidebarNav({
                   label="My Offboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  {...guardProps}
                 />
               )}
             </div>
@@ -478,6 +508,7 @@ export default function HRMSSidebarNav({
             isOpen={integrationsOpen}
             onClick={() => setIntegrationsOpen(!integrationsOpen)}
             collapsed={collapsed}
+            {...guardProps}
           />
           {!collapsed && integrationsOpen && (
             <div className="mt-2 space-y-2 pl-6">
@@ -488,6 +519,7 @@ export default function HRMSSidebarNav({
                   label="Bio Integration"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  {...guardProps}
                 />
               )}
               {showPayrollIntegration && (
@@ -497,6 +529,7 @@ export default function HRMSSidebarNav({
                   label="External Sync"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  {...guardProps}
                 />
               )}
             </div>
@@ -512,6 +545,7 @@ export default function HRMSSidebarNav({
             isOpen={hrAdminOpen}
             onClick={() => setHrAdminOpen(!hrAdminOpen)}
             collapsed={collapsed}
+            {...guardProps}
           />
           {!collapsed && hrAdminOpen && (
             <div className="pl-6 space-y-2">
@@ -521,6 +555,7 @@ export default function HRMSSidebarNav({
                 label="HR Directory"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                {...guardProps}
               />
               <NavItem
                 to="/org/hr/create"
@@ -528,6 +563,7 @@ export default function HRMSSidebarNav({
                 label="Create HR"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                {...guardProps}
               />
               <NavItem
                 to="/org/hr/assign"
@@ -535,6 +571,7 @@ export default function HRMSSidebarNav({
                 label="Assign HR"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                {...guardProps}
               />
               <NavItem
                 to="/hr/notices"
@@ -542,6 +579,7 @@ export default function HRMSSidebarNav({
                 label="Manage Notices"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                {...guardProps}
               />
             </div>
           )}
@@ -557,6 +595,7 @@ export default function HRMSSidebarNav({
             isOpen={hrWorkforceOpen}
             onClick={() => setHrWorkforceOpen(!hrWorkforceOpen)}
             collapsed={collapsed}
+            {...guardProps}
           />
           {!collapsed && hrWorkforceOpen && (
             <div className="pl-6 space-y-2">
@@ -566,6 +605,7 @@ export default function HRMSSidebarNav({
                 label="Assigned Team"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                {...guardProps}
               />
               <NavItem
                 to="/hrms/leaves?mode=control"
@@ -573,6 +613,7 @@ export default function HRMSSidebarNav({
                 label="Leave Control"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                {...guardProps}
               />
               <NavItem
                 to="/hr/attendance"
@@ -580,6 +621,7 @@ export default function HRMSSidebarNav({
                 label="Attendance Monitor"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                {...guardProps}
               />
             </div>
           )}
@@ -595,6 +637,7 @@ export default function HRMSSidebarNav({
             isOpen={departmentOpen}
             onClick={() => setDepartmentOpen(!departmentOpen)}
             collapsed={collapsed}
+            {...guardProps}
           />
 
           {!collapsed && departmentOpen && (
@@ -606,6 +649,7 @@ export default function HRMSSidebarNav({
                 label="Department Management"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                {...guardProps}
               />
 
             </div>
@@ -620,6 +664,7 @@ export default function HRMSSidebarNav({
           label="Payroll Management"
           onClick={onNavigate}
           collapsed={collapsed}
+          {...guardProps}
         />
       )}
     </div>

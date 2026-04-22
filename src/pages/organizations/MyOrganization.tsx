@@ -188,13 +188,15 @@ export default function MyOrganization() {
     confirmText: undefined,
     cancelText: 'OK',
     onConfirm: null,
-    beforeUnload: hasModalOpen
+    beforeUnload: hasModalOpen,
+    source: 'org-modal-guard'
   })
 
   useFilterClearGuard({
     active: !hasModalOpen && hasActiveFilters,
     onClear: handleClearAllFilters,
-    beforeUnload: false
+    beforeUnload: false,
+    source: 'org-filter-guard'
   })
 
   const fetchOrganizationDetails = useCallback(async () => {
