@@ -285,15 +285,12 @@ export default function EmployeePerformancePage() {
           {!isViewingOwn && (
             <button
               onClick={() => navigate('/hrms/performance')}
-              className="mr-4 p-2 rounded-lg border border-neutral-300 hover:bg-neutral-50 transition-colors cursor-pointer"
+              className="mr-4 p-2 rounded-lg transition-colors cursor-pointer"
               title="Back to Performance"
             >
               <i className="fas fa-arrow-left text-neutral-600"></i>
             </button>
           )}
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-user-chart text-white text-xl" />
-          </div>
           <div>
             <h1 className="text-3xl font-bold text-neutral-800">{employee?.name || 'Employee'}</h1>
             <p className="text-neutral-500 text-sm capitalize">{employee?.role || 'Employee'} • {employee?.email}</p>

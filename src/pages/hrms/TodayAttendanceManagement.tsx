@@ -455,23 +455,24 @@ export default function TodayAttendanceManagement() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="mb-4 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-700 transition-colors hover:bg-neutral-50"
-        title="Back"
-        aria-label="Back"
-      >
-        <i className="fas fa-arrow-left"></i>
-      </button>
-
       <div className="mb-8 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
             <i className="fas fa-chart-line"></i>
             Monthly Management
           </div>
-          <h1 className="text-3xl font-bold text-neutral-900 sm:text-4xl">Employee Monthly Attendance Summary</h1>
+          <div className='flex gap-2 justify-start -ml-12'>
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="mb-4 inline-flex cursor-pointer h-9 w-9 items-center justify-center rounded-lg text-neutral-700 transition-colors"
+              title="Back"
+              aria-label="Back"
+            >
+              <i className="fas fa-arrow-left"></i>
+            </button>
+            <h1 className="text-3xl font-bold text-neutral-900 sm:text-4xl">Employee Monthly Attendance Summary</h1>
+          </div>
           <p className="mt-2 max-w-3xl text-sm text-neutral-600 sm:text-base">
             View employee-wise monthly attendance, approved leaves, and task submission rate.
           </p>

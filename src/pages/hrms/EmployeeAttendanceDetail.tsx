@@ -779,15 +779,14 @@ export default function EmployeeAttendanceDetail() {
     <div className="mx-auto w-full max-w-7xl p-6">
       {/* Back Button + Header */}
       <div className="mb-6">
-        <button
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center text-md text-primary hover:text-primary-dark font-medium mb-4 transition-colors"
-        >
-          <i className="fas fa-arrow-left mr-2"></i>
-        </button>
-
         <div className="flex items-center justify-between">
           <div className="flex items-center">
+            <button
+              onClick={() => navigate(-1)}
+              className="inline-flex items-center text-md font-medium transition-colors"
+            >
+              <i className="fas fa-arrow-left mr-2"></i>
+            </button>
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fas fa-user-clock text-white text-xl"></i>
             </div>

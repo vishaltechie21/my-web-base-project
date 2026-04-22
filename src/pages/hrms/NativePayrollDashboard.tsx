@@ -383,7 +383,6 @@ export default function NativePayrollDashboard() {
           value={records.length.toString()} 
           icon="fas fa-users" 
           onClick={() => setStatusFilter(null)}
-          isActive={statusFilter === null}
           variant="primary"
         />
         <StatCard 
