@@ -3,6 +3,9 @@ import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appr
 import type { CrmUserProfile } from '../../types/user'
 import { ShiftService } from '../../services/shiftService'
 import Swal from 'sweetalert2'
+import { hashPassword, generateTempPassword } from '../../utils/hash'
+import { supabase } from '../../../supabase/lib/supabase'
+
 const { previewDocument } = await import('../../utils/documentPreview');
 
 export default function EmployeeProfileOverview({
@@ -442,6 +445,133 @@ export default function EmployeeProfileOverview({
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* Security Settings - Only for Organization and Administrator */}
+        {(viewerProfile?.role === 'organization' || viewerProfile?.role === 'administrator') && (
+          <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+              <i className="fas fa-shield-alt w-5 h-5 mr-2 text-neutral-600"></i>
+              Security Settings
+            </h2>
+            <div className="space-y-3">
+              <button
+                onClick={async () => {
+                  const { value: newPassword } = await Swal.fire({
+                    title: 'Change Password',
+                    input: 'password',
+                    inputLabel: 'Enter new password',
+                    inputPlaceholder: 'New Password',
+                    inputAttributes: {
+                      autocapitalize: 'off',
+                      autocorrect: 'off'
+                    },
+                    showCancelButton: true,
+                    confirmButtonText: 'Change',
+                    confirmButtonColor: 'var(--color-primary)',
+                    cancelButtonText: 'Cancel',
+                    inputValidator: (value) => {
+                      if (!value) {
+                        return 'You need to write something!'
+                      }
+                      if (value.length < 8) {
+                        return 'Password must be at least 8 characters long'
+                      }
+                      return null
+                    }
+                  })
+
+                  if (newPassword) {
+                    try {
+                      Swal.fire({
+                        title: 'Updating...',
+                        didOpen: () => {
+                          Swal.showLoading()
+                        }
+                      })
+
+                      const hashed = await hashPassword(newPassword)
+                      const { error } = await supabase
+                        .from('users')
+                        .update({ 
+                          password_hash: hashed,
+                          temp_password: newPassword, // Store plain text for "View Password" as requested
+                          updated_at: new Date().toISOString()
+                        })
+                        .eq('id', employee.id)
+
+                      if (error) throw error
+
+                      await Swal.fire({
+                        title: 'Success!',
+                        text: 'Password updated successfully.',
+                        icon: 'success',
+                        timer: 2000,
+                        showConfirmButton: false
+                      })
+                    } catch (err) {
+                      console.error('Error updating password:', err)
+                      Swal.fire('Error', 'Failed to update password', 'error')
+                    }
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium"
+              >
+                <i className="fas fa-key"></i>
+                Change Password
+              </button>
+
+              {viewerProfile?.role === 'organization' && (
+                <button
+                  onClick={async () => {
+                    // Fetch fresh data for temp_password
+                    const { data, error } = await supabase
+                      .from('users')
+                      .select('temp_password, email')
+                      .eq('id', employee.id)
+                      .single()
+
+                    if (error) {
+                      Swal.fire('Error', 'Failed to fetch password info', 'error')
+                      return
+                    }
+
+                    if (!data?.temp_password) {
+                      await Swal.fire({
+                        title: 'No Password Set',
+                        text: 'No temporary password found for this employee. You can set one using "Change Password".',
+                        icon: 'info'
+                      })
+                      return
+                    }
+
+                    await Swal.fire({
+                      title: 'Employee Password',
+                      html: `
+                        <div class="text-left p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+                          <p class="text-sm text-neutral-600 mb-2">Login Email:</p>
+                          <p class="font-mono font-bold text-neutral-900 mb-4 select-all">${data.email}</p>
+                          <p class="text-sm text-neutral-600 mb-2">Current Password:</p>
+                          <div class="flex items-center justify-between">
+                            <p class="font-mono font-bold text-primary text-lg select-all">${data.temp_password}</p>
+                            <button onclick="navigator.clipboard.writeText('${data.temp_password}')" class="p-2 text-neutral-400 hover:text-primary transition-colors">
+                              <i class="fas fa-copy"></i>
+                            </button>
+                          </div>
+                        </div>
+                      `,
+                      confirmButtonText: 'Close',
+                      confirmButtonColor: 'var(--color-primary)'
+                    })
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-white border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors text-sm font-medium"
+                >
+                  <i className="fas fa-eye"></i>
+                  View Password
+                </button>
+              )}
             </div>
           </div>
         )}
