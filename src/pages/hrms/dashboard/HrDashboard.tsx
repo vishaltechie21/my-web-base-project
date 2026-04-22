@@ -131,20 +131,20 @@ export default function HrDashboard() {
           value={stats.presentToday}
           icon="fas fa-check-circle"
           variant="success"
-          onClick={() => navigate('/hrms/attendance')}
+          onClick={() => navigate('/hrms/attendance?status=present')}
         />
         <StatCard
           title="On Leave"
           value={stats.onLeave}
           icon="fas fa-calendar-minus"
           variant="warning"
-          onClick={() => navigate('/hrms/leaves?mode=control')}
+          onClick={() => navigate('/hrms/leaves?mode=control&tab=todayLeaves')}
         />
         <StatCard
           title="Pending Leave Requests"
           value={stats.pendingLeaveRequests}
           icon="fas fa-clock"
-          variant="info"
+          variant="warning"
           onClick={() => navigate('/hrms/leaves?status=pending')}
         />
         <StatCard
@@ -172,7 +172,7 @@ export default function HrDashboard() {
           title="Birthdays This Month"
           value={stats.birthdaysThisMonth}
           icon="fas fa-birthday-cake"
-          variant="info"
+          variant="warning"
           onClick={() => navigate('/hrms/employees?highlight=birthdays')}
         />
       </div>

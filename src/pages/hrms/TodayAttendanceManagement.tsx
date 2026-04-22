@@ -11,6 +11,7 @@ import { generatePayslipPDF } from '../../utils/payslipGenerator'
 import type { CrmUserProfile } from '../../types/user'
 import type { EmployeeSalaryStructure } from '../../types/hrms'
 import { supabase } from '../../../supabase/lib/supabase'
+import { StatCard } from './dashboard/components/StatCard'
 
 interface TaskStats {
   total: number
@@ -55,6 +56,10 @@ export default function TodayAttendanceManagement() {
   const [taskStatsMap, setTaskStatsMap] = useState<Record<string, TaskStats>>({})
   const [manualDaysMap, setManualDaysMap] = useState<Record<string, { attendance: number; total: number }>>({})
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(10)
+
   const selectedEmployeeId = searchParams.get('employeeId')
   const canManage =
     profile?.role === 'administrator' ||
@@ -98,6 +103,9 @@ export default function TodayAttendanceManagement() {
         ? employeeList.filter((employee) => employee.id === selectedEmployeeId)
         : employeeList
       setEmployees(scopedEmployees)
+
+      // Reset to first page when new data is loaded
+      setCurrentPage(1)
 
       const employeeIds = scopedEmployees.map((employee) => employee.id)
 
@@ -447,23 +455,24 @@ export default function TodayAttendanceManagement() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-4 sm:p-6">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="mb-4 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-700 transition-colors hover:bg-neutral-50"
-        title="Back"
-        aria-label="Back"
-      >
-        <i className="fas fa-arrow-left"></i>
-      </button>
-
       <div className="mb-8 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-primary">
             <i className="fas fa-chart-line"></i>
             Monthly Management
           </div>
-          <h1 className="text-3xl font-bold text-neutral-900 sm:text-4xl">Employee Monthly Attendance Summary</h1>
+          <div className='flex gap-2 justify-start -ml-12'>
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="mb-4 inline-flex cursor-pointer h-9 w-9 items-center justify-center rounded-lg text-neutral-700 transition-colors"
+              title="Back"
+              aria-label="Back"
+            >
+              <i className="fas fa-arrow-left"></i>
+            </button>
+            <h1 className="text-3xl font-bold text-neutral-900 sm:text-4xl">Employee Monthly Attendance Summary</h1>
+          </div>
           <p className="mt-2 max-w-3xl text-sm text-neutral-600 sm:text-base">
             View employee-wise monthly attendance, approved leaves, and task submission rate.
           </p>
@@ -496,17 +505,35 @@ export default function TodayAttendanceManagement() {
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-5">
-        <MetricCard label="Total Salary" value={`₹${totalSalary.toLocaleString()}`} icon="fa-indian-rupee-sign" tone="primary" />
-        <MetricCard label="Attendance Entries" value={totalAttendance.toString()} icon="fa-clipboard-check" tone="success" />
-        <MetricCard label="Late Count" value={totalLateCount.toString()} icon="fa-clock" tone="warning" />
-        <MetricCard label="Approved Leave Days" value={totalLeaves.toFixed(1)} icon="fa-calendar-minus" tone="warning" />
-        <MetricCard label="Avg Task Submission" value={`${avgTaskRate.toFixed(1)}%`} icon="fa-list-check" tone="info" />
+        <StatCard title="Total Salary" value={`₹${totalSalary.toLocaleString()}`} icon="fas fa-indian-rupee-sign" variant="primary" />
+        <StatCard title="Attendance Entries" value={totalAttendance.toString()} icon="fas fa-clipboard-check" variant="success" />
+        <StatCard title="Late Count" value={totalLateCount.toString()} icon="fas fa-clock" variant="error" />
+        <StatCard title="Approved Leave Days" value={totalLeaves.toFixed(1)} icon="fas fa-calendar-minus" variant="warning" />
+        <StatCard title="Avg Task Submission" value={`${avgTaskRate.toFixed(1)}%`} icon="fas fa-list-check" variant="info" />
       </div>
 
       <div className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
-        <div className="mb-4">
-          <h2 className="text-lg font-bold text-neutral-900">Employee Monthly Overview</h2>
-          <p className="text-sm text-neutral-500">Name-wise attendance count, leave days, and task submission rate for the selected month.</p>
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-bold text-neutral-900">Employee Monthly Overview</h2>
+            <p className="text-sm text-neutral-500">Name-wise attendance count, leave days, and task submission rate for the selected month.</p>
+          </div>
+          <div className="flex items-center space-x-2">
+            <span className="text-sm text-neutral-600">Show:</span>
+            <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                    setItemsPerPage(Number(e.target.value))
+                    setCurrentPage(1)
+                }}
+                className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+            >
+                <option value={5}>5 items</option>
+                <option value={10}>10 items</option>
+                <option value={20}>20 items</option>
+                <option value={50}>50 items</option>
+            </select>
+          </div>
         </div>
 
         {loading ? (
@@ -534,108 +561,148 @@ export default function TodayAttendanceManagement() {
                 </tr>
               </thead>
               <tbody>
-                {employees.map((employee) => {
-                  const attendanceCount = manualDaysMap[employee.id]?.attendance ?? (attendanceCountMap[employee.id] || 0)
-                  const totalDays = manualDaysMap[employee.id]?.total ?? totalDaysInMonth
-                  const leaveDays = leaveDaysMap[employee.id] || 0
-                  const taskStats = taskStatsMap[employee.id] || { total: 0, completed: 0, rate: 0 }
-                  const baseSalary = employee.salary || 0
-                  const workingDays = attendanceCount + leaveDays
-                  const generatedSalary = (baseSalary / totalDays) * workingDays
-
-                  return (
-                    <tr key={employee.id} className="border-b border-neutral-100 hover:bg-neutral-50">
-                      <td className="px-4 py-4">
-                        <div className="font-semibold text-neutral-900">{employee.name || 'Unknown Employee'}</div>
-                        <div className="text-xs text-neutral-500">{employee.email}</div>
-                        <div className="text-xs text-neutral-500">{employee.designation || employee.role || 'Team Member'}</div>
-                      </td>
-                      <td className="px-4 py-4 text-sm text-neutral-700">{employee.employee_id || 'No employee ID'}</td>
-                      <td className="px-4 py-4">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium text-neutral-700">₹{baseSalary.toLocaleString()}</span>
-                          <button
-                            onClick={() => handleEditSalaryStructure(employee.id, employee.name || 'Employee')}
-                            className="text-primary hover:text-primary/80 transition-colors"
-                            title="Edit Salary Structure"
-                          >
-                            <i className="fas fa-edit text-xs"></i>
-                          </button>
-                        </div>
-                      </td>
-                      <td className="px-4 py-4">
-                        <div className="flex items-center gap-2">
-                          <div className="text-sm font-semibold text-primary">{attendanceCount} / {totalDays} days</div>
-                          <button
-                            onClick={() => handleEditDays(employee.id, employee.name || 'Employee', attendanceCount, totalDays)}
-                            className="text-primary hover:text-primary/80 transition-colors"
-                            title="Edit Days"
-                          >
-                            <i className="fas fa-edit text-xs"></i>
-                          </button>
-                        </div>
-                        <div className="text-[10px] text-neutral-400">
-                          {manualDaysMap[employee.id] ? (
-                            <span className="text-warning font-medium italic">Manual Override Active</span>
-                          ) : (
-                            'Actual present / Total days'
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 text-sm font-semibold text-warning">{leaveDays.toFixed(1)} day{leaveDays !== 1 ? 's' : ''}</td>
-                      <td className="px-4 py-4">
-                        <div className="text-sm font-bold text-success">₹{generatedSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
-                        <div className="text-[10px] text-neutral-400">Based on present + leaves</div>
-                      </td>
-                      <td className="px-4 py-4">
-                        <div className="text-sm font-semibold text-neutral-700">{taskStats.rate.toFixed(1)}%</div>
-                        <div className="text-[10px] text-neutral-500">{taskStats.completed} / {taskStats.total} tasks</div>
-                      </td>
-                      <td className="px-4 py-4 text-right">
-                        <div className="flex justify-end gap-2">
-                          <button
-                            onClick={() => handleViewSlip(employee, attendanceCount, totalDays, leaveDays, baseSalary, generatedSalary)}
-                            className="p-2 text-primary hover:bg-primary/5 rounded-lg transition-colors"
-                            title="View Salary Slip"
-                          >
-                            <i className="fas fa-eye"></i>
-                          </button>
-                          <button
-                            onClick={() => handleDownloadSlip(employee, attendanceCount, totalDays, leaveDays, baseSalary, generatedSalary)}
-                            className="p-2 text-success hover:bg-success/5 rounded-lg transition-colors"
-                            title="Download PDF"
-                          >
-                            <i className="fas fa-download"></i>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
+                {(() => {
+                  const paginatedEmployees = employees.slice(
+                    (currentPage - 1) * itemsPerPage,
+                    currentPage * itemsPerPage
                   )
-                })}
+
+                  return paginatedEmployees.map((employee) => {
+                    const attendanceCount = manualDaysMap[employee.id]?.attendance ?? (attendanceCountMap[employee.id] || 0)
+                    const totalDays = manualDaysMap[employee.id]?.total ?? totalDaysInMonth
+                    const leaveDays = leaveDaysMap[employee.id] || 0
+                    const taskStats = taskStatsMap[employee.id] || { total: 0, completed: 0, rate: 0 }
+                    const baseSalary = employee.salary || 0
+                    const workingDays = attendanceCount + leaveDays
+                    const generatedSalary = (baseSalary / totalDays) * workingDays
+
+                    return (
+                      <tr key={employee.id} className="border-b border-neutral-100 hover:bg-neutral-50">
+                        <td className="px-4 py-4">
+                          <div className="font-semibold text-neutral-900">{employee.name || 'Unknown Employee'}</div>
+                          <div className="text-xs text-neutral-500">{employee.email}</div>
+                          <div className="text-xs text-neutral-500">{employee.designation || employee.role || 'Team Member'}</div>
+                        </td>
+                        <td className="px-4 py-4 text-sm text-neutral-700">{employee.employee_id || 'No employee ID'}</td>
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-neutral-700">₹{baseSalary.toLocaleString()}</span>
+                            <button
+                              onClick={() => handleEditSalaryStructure(employee.id, employee.name || 'Employee')}
+                              className="text-primary hover:text-primary/80 transition-colors"
+                              title="Edit Salary Structure"
+                            >
+                              <i className="fas fa-edit text-xs"></i>
+                            </button>
+                          </div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="flex items-center gap-2">
+                            <div className="text-sm font-semibold text-primary">{attendanceCount} / {totalDays} days</div>
+                            <button
+                              onClick={() => handleEditDays(employee.id, employee.name || 'Employee', attendanceCount, totalDays)}
+                              className="text-primary hover:text-primary/80 transition-colors"
+                              title="Edit Days"
+                            >
+                              <i className="fas fa-edit text-xs"></i>
+                            </button>
+                          </div>
+                          <div className="text-[10px] text-neutral-400">
+                            {manualDaysMap[employee.id] ? (
+                              <span className="text-warning font-medium italic">Manual Override Active</span>
+                            ) : (
+                              'Actual present / Total days'
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-4 text-sm font-semibold text-warning">{leaveDays.toFixed(1)} day{leaveDays !== 1 ? 's' : ''}</td>
+                        <td className="px-4 py-4">
+                          <div className="text-sm font-bold text-success">₹{generatedSalary.toLocaleString(undefined, { maximumFractionDigits: 0 })}</div>
+                          <div className="text-[10px] text-neutral-400">Based on present + leaves</div>
+                        </td>
+                        <td className="px-4 py-4">
+                          <div className="text-sm font-semibold text-neutral-700">{taskStats.rate.toFixed(1)}%</div>
+                          <div className="text-[10px] text-neutral-500">{taskStats.completed} / {taskStats.total} tasks</div>
+                        </td>
+                        <td className="px-4 py-4 text-right">
+                          <div className="flex justify-end gap-2">
+                            <button
+                              onClick={() => handleViewSlip(employee, attendanceCount, totalDays, leaveDays, baseSalary, generatedSalary)}
+                              className="p-2 text-primary hover:bg-primary/5 rounded-lg transition-colors"
+                              title="View Salary Slip"
+                            >
+                              <i className="fas fa-eye"></i>
+                            </button>
+                            <button
+                              onClick={() => handleDownloadSlip(employee, attendanceCount, totalDays, leaveDays, baseSalary, generatedSalary)}
+                              className="p-2 text-success hover:bg-success/5 rounded-lg transition-colors"
+                              title="Download PDF"
+                            >
+                              <i className="fas fa-download"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })
+                })()}
               </tbody>
             </table>
           </div>
+        )}
+
+        {/* Pagination Controls */}
+        {Math.ceil(employees.length / itemsPerPage) > 0 && (
+            <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                        <button
+                            onClick={() => setCurrentPage(1)}
+                            disabled={currentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            <i className="fas fa-angle-double-left mr-1"></i>
+                            First
+                        </button>
+                        <button
+                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                            disabled={currentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            <i className="fas fa-angle-left mr-1"></i>
+                            Previous
+                        </button>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                        <span className="text-sm text-neutral-600">
+                            Page {currentPage} of {Math.ceil(employees.length / itemsPerPage)}
+                        </span>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                        <button
+                            onClick={() => setCurrentPage(p => Math.min(Math.ceil(employees.length / itemsPerPage), p + 1))}
+                            disabled={currentPage === Math.ceil(employees.length / itemsPerPage) || Math.ceil(employees.length / itemsPerPage) === 0}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            Next
+                            <i className="fas fa-angle-right ml-1"></i>
+                        </button>
+                        <button
+                            onClick={() => setCurrentPage(Math.ceil(employees.length / itemsPerPage))}
+                            disabled={currentPage === Math.ceil(employees.length / itemsPerPage) || Math.ceil(employees.length / itemsPerPage) === 0}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            Last
+                            <i className="fas fa-angle-double-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
         )}
       </div>
     </div>
   )
 }
 
-function MetricCard({ label, value, icon, tone }: { label: string; value: string; icon: string; tone: 'primary' | 'success' | 'warning' | 'info' }) {
-  const tones: Record<typeof tone, string> = {
-    primary: 'border-primary/20 bg-primary/5 text-primary',
-    success: 'border-success/20 bg-success/5 text-success',
-    warning: 'border-warning/20 bg-warning/5 text-warning',
-    info: 'border-info/20 bg-info/5 text-info'
-  }
-
-  return (
-    <div className={`rounded-xl border p-4 shadow-sm ${tones[tone]}`}>
-      <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-white shadow-sm">
-        <i className={`fas ${icon} text-sm`}></i>
-      </div>
-      <p className="text-xs font-medium opacity-80">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-neutral-900">{value}</p>
-    </div>
-  )
-}

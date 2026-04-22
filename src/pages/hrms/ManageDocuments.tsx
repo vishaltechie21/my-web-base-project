@@ -11,6 +11,7 @@ import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '../../utils/inputSanitizers'
+import StatCard from './dashboard/components/StatCard'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -58,6 +59,10 @@ export default function ManageDocuments() {
 
     // Document type filter state for stat cards
     const [selectedDocTypeFilter, setSelectedDocTypeFilter] = useState<string>('all')
+
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1)
+    const [itemsPerPage, setItemsPerPage] = useState(10)
 
     // Debounce search term
     const debouncedSearchTerm = useDebounce(searchTerm, 300)
@@ -256,6 +261,18 @@ export default function ManageDocuments() {
 
         return filtered
     }, [documents, zohoFilters, debouncedSearchTerm, employees, selectedDocTypeFilter])
+
+    // Pagination logic
+    const totalPages = Math.ceil(filteredDocuments.length / itemsPerPage)
+    const paginatedDocuments = useMemo(() => {
+        const startIndex = (currentPage - 1) * itemsPerPage
+        return filteredDocuments.slice(startIndex, startIndex + itemsPerPage)
+    }, [filteredDocuments, currentPage, itemsPerPage])
+
+    // Reset pagination when filters change
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [debouncedSearchTerm, selectedDocTypeFilter, zohoFilters, selectedEmployee, itemsPerPage])
 
     const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
         setZohoFilters(filters)
@@ -562,102 +579,52 @@ export default function ManageDocuments() {
                     )}
 
                     {/* Stat Cards */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-                        {/* Total Documents Card */}
-                        <div
-                            onClick={() => setSelectedDocTypeFilter('all')}
-                            className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'all'
-                                ? 'border-primary shadow-xl scale-105'
-                                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
-                                }`}
-                        >
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-black mb-1">Total Documents</p>
-                                    <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.total}</p>
-                                </div>
-                                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                                    <i className="fas fa-file text-black text-xl"></i>
-                                </div>
-                            </div>
-                        </div>
+                    {/* Stat Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+            <StatCard
+              title="Total Documents"
+              value={documentCounts.total}
+              icon="fas fa-file"
+              onClick={() => setSelectedDocTypeFilter('all')}
+              variant="primary"
+            />
 
-                        {/* Offer Letters Card */}
-                        <div
-                            onClick={() => setSelectedDocTypeFilter('offer_letter')}
-                            className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'offer_letter'
-                                ? 'border-blue-500 shadow-xl scale-105'
-                                : 'border-transparent hover:border-blue-300 hover:shadow-xl'
-                                }`}
-                        >
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-black mb-1">Offer Letters</p>
-                                    <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.offer_letter}</p>
-                                </div>
-                                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
-                                    <i className="fas fa-file-contract text-black text-xl"></i>
-                                </div>
-                            </div>
-                        </div>
+            <StatCard
+              title="Offer Letters"
+              value={documentCounts.offer_letter}
+              icon="fas fa-file-contract"
+              onClick={() => setSelectedDocTypeFilter('offer_letter')}
+              isActive={selectedDocTypeFilter === 'offer_letter'}
+              variant="info"
+            />
 
-                        {/* ID Proofs Card */}
-                        <div
-                            onClick={() => setSelectedDocTypeFilter('id_proof')}
-                            className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'id_proof'
-                                ? 'border-green-500 shadow-xl scale-105'
-                                : 'border-transparent hover:border-green-300 hover:shadow-xl'
-                                }`}
-                        >
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-black mb-1">ID Proofs</p>
-                                    <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.id_proof}</p>
-                                </div>
-                                <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
-                                    <i className="fas fa-id-card text-black text-xl"></i>
-                                </div>
-                            </div>
-                        </div>
+            <StatCard
+              title="ID Proofs"
+              value={documentCounts.id_proof}
+              icon="fas fa-id-card"
+              onClick={() => setSelectedDocTypeFilter('id_proof')}
+              isActive={selectedDocTypeFilter === 'id_proof'}
+              variant="success"
+            />
 
-                        {/* Policies Card */}
-                        <div
-                            onClick={() => setSelectedDocTypeFilter('policy')}
-                            className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'policy'
-                                ? 'border-purple-500 shadow-xl scale-105'
-                                : 'border-transparent hover:border-purple-300 hover:shadow-xl'
-                                }`}
-                        >
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-black mb-1">Policies</p>
-                                    <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.policy}</p>
-                                </div>
-                                <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
-                                    <i className="fas fa-file-alt text-black text-xl"></i>
-                                </div>
-                            </div>
-                        </div>
+            <StatCard
+              title="Policies"
+              value={documentCounts.policy}
+              icon="fas fa-file-alt"
+              onClick={() => setSelectedDocTypeFilter('policy')}
+              isActive={selectedDocTypeFilter === 'policy'}
+              variant="primary"
+            />
 
-                        {/* Others Card */}
-                        <div
-                            onClick={() => setSelectedDocTypeFilter('other')}
-                            className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'other'
-                                ? 'border-orange-500 shadow-xl scale-105'
-                                : 'border-transparent hover:border-orange-300 hover:shadow-xl'
-                                }`}
-                        >
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-black mb-1">Others</p>
-                                    <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.other}</p>
-                                </div>
-                                <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
-                                    <i className="fas fa-folder text-black text-xl"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+            <StatCard
+              title="Others"
+              value={documentCounts.other}
+              icon="fas fa-folder"
+              onClick={() => setSelectedDocTypeFilter('other')}
+              isActive={selectedDocTypeFilter === 'other'}
+              variant="warning"
+            />
+          </div>
 
                     {/* Employee Filter */}
                     {employees.length > 0 && (
@@ -683,11 +650,19 @@ export default function ManageDocuments() {
                     <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
-                            {filteredDocuments.length > 0 && (
-                                <p className="text-sm text-neutral-600">
-                                    Showing {filteredDocuments.length} of {documents.length} documents
-                                </p>
-                            )}
+                            <div className="flex items-center space-x-2">
+                                <span className="text-sm text-neutral-600">Show:</span>
+                                <select
+                                    value={itemsPerPage}
+                                    onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                                    className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+                                >
+                                    <option value={5}>5 items</option>
+                                    <option value={10}>10 items</option>
+                                    <option value={20}>20 items</option>
+                                    <option value={50}>50 items</option>
+                                </select>
+                            </div>
                         </div>
                         {filteredDocuments.length === 0 ? (
                             <div className="text-center py-12">
@@ -717,7 +692,7 @@ export default function ManageDocuments() {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {filteredDocuments.map((doc) => {
+                                        {paginatedDocuments.map((doc) => {
                                             const employee = employees.find(e => e.id === doc.user_id)
                                             return (
                                                 <tr key={doc.id} className="border-b border-neutral-100 hover:bg-neutral-50">
@@ -774,6 +749,57 @@ export default function ManageDocuments() {
                                         })}
                                     </tbody>
                                 </table>
+                            </div>
+                        )}
+
+                        {/* Pagination Controls */}
+                        {totalPages > 1 && (
+                            <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center space-x-2">
+                                        <button
+                                            onClick={() => setCurrentPage(1)}
+                                            disabled={currentPage === 1}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            <i className="fas fa-angle-double-left mr-1"></i>
+                                            First
+                                        </button>
+                                        <button
+                                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                            disabled={currentPage === 1}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            <i className="fas fa-angle-left mr-1"></i>
+                                            Previous
+                                        </button>
+                                    </div>
+
+                                    <div className="flex items-center space-x-2">
+                                        <span className="text-sm text-neutral-600">
+                                            Page {currentPage} of {totalPages}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center space-x-2">
+                                        <button
+                                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                            disabled={currentPage === totalPages || totalPages === 0}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            Next
+                                            <i className="fas fa-angle-right ml-1"></i>
+                                        </button>
+                                        <button
+                                            onClick={() => setCurrentPage(totalPages)}
+                                            disabled={currentPage === totalPages || totalPages === 0}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            Last
+                                            <i className="fas fa-angle-double-right ml-1"></i>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         )}
                     </div>

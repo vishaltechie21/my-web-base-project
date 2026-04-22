@@ -19,6 +19,10 @@ export default function FeedbackList() {
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+
   const loadFeedbacks = React.useCallback(async () => {
     if (!user) return;
     try {
@@ -46,14 +50,25 @@ export default function FeedbackList() {
   const filteredFeedbacks = feedbacks.filter(fb => {
     const searchLower = searchTerm.toLowerCase().trim();
     if (!searchLower) return true;
-    
+
     const matchesTitle = (fb.title || '').toLowerCase().includes(searchLower);
     const matchesDescription = (fb.description || '').toLowerCase().includes(searchLower);
     const matchesRecipient = fb.recipient?.full_name?.toLowerCase().includes(searchLower);
     const matchesSender = !fb.is_anonymous && fb.sender?.full_name?.toLowerCase().includes(searchLower);
-    
+
     return matchesTitle || matchesDescription || matchesRecipient || matchesSender;
   });
+
+  // Pagination logic
+  const totalPages = Math.ceil(filteredFeedbacks.length / itemsPerPage);
+  const paginatedFeedbacks = filteredFeedbacks.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, typeFilter, priorityFilter, itemsPerPage]);
 
   const getPriorityBadge = (priority: FeedbackPriority) => {
     switch (priority) {
@@ -144,57 +159,70 @@ export default function FeedbackList() {
           />
         </div>
         <div className="flex justify-evenly gap-2">
-            <div className="flex items-center gap-2 hidden sm:flex">
-              <i className="fas fa-filter text-gray-400"></i>
-              <span className="text-sm font-medium text-gray-700">Filter by:</span>
-            </div>
+          <div className="flex items-center gap-2 hidden sm:flex">
+            <i className="fas fa-filter text-gray-400"></i>
+            <span className="text-sm font-medium text-gray-700">Filter by:</span>
+          </div>
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
+          >
+            <option value="">All Statuses</option>
+            <option value="new">New</option>
+            <option value="in_progress">In Progress</option>
+            <option value="waiting">Waiting</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+          </select>
+
+          <select
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
+          >
+            <option value="">All Types</option>
+            <option value="complaint">Complaint</option>
+            <option value="suggestion">Suggestion</option>
+            <option value="appreciation">Appreciation</option>
+            <option value="issue">Issue</option>
+          </select>
+
+          <select
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
+          >
+            <option value="">All Priorities</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+
+          {(statusFilter || typeFilter || priorityFilter || searchTerm) && (
+            <button
+              onClick={() => { setStatusFilter(''); setTypeFilter(''); setPriorityFilter(''); setSearchTerm(''); }}
+              className="text-sm text-gray-500 hover:text-gray-700 underline ml-auto"
             >
-              <option value="">All Statuses</option>
-              <option value="new">New</option>
-              <option value="in_progress">In Progress</option>
-              <option value="waiting">Waiting</option>
-              <option value="resolved">Resolved</option>
-              <option value="closed">Closed</option>
-            </select>
-
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
-            >
-              <option value="">All Types</option>
-              <option value="complaint">Complaint</option>
-              <option value="suggestion">Suggestion</option>
-              <option value="appreciation">Appreciation</option>
-              <option value="issue">Issue</option>
-            </select>
-
-            <select
-              value={priorityFilter}
-              onChange={(e) => setPriorityFilter(e.target.value)}
-              className="border border-gray-300 rounded-md text-sm p-2 focus:ring-primary focus:border-primary"
-            >
-              <option value="">All Priorities</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
-            </select>
-
-            {(statusFilter || typeFilter || priorityFilter || searchTerm) && (
-              <button
-                onClick={() => { setStatusFilter(''); setTypeFilter(''); setPriorityFilter(''); setSearchTerm(''); }}
-                className="text-sm text-gray-500 hover:text-gray-700 underline ml-auto"
-              >
-                Clear Filters
-              </button>
-            )}
+              Clear Filters
+            </button>
+          )}
         </div>
-        
+
+        <div className="flex items-center space-x-2">
+          <span className="text-sm text-neutral-600">Show:</span>
+          <select
+            value={itemsPerPage}
+            onChange={(e) => setItemsPerPage(Number(e.target.value))}
+            className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+          >
+            <option value={5}>5 items</option>
+            <option value={10}>10 items</option>
+            <option value={20}>20 items</option>
+            <option value={50}>50 items</option>
+          </select>
+        </div>
       </div>
 
       {error && (
@@ -247,7 +275,7 @@ export default function FeedbackList() {
                     );
                   }
 
-                  return filteredFeedbacks.map((item) => (
+                  return paginatedFeedbacks.map((item) => (
                     <tr
                       key={item.id}
                       className="hover:bg-gray-50 cursor-pointer transition-colors duration-150 ease-in-out"
@@ -310,6 +338,57 @@ export default function FeedbackList() {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination Controls */}
+          {totalPages > 0 && (
+            <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => setCurrentPage(1)}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <i className="fas fa-angle-double-left mr-1"></i>
+                    First
+                  </button>
+                  <button
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <i className="fas fa-angle-left mr-1"></i>
+                    Previous
+                  </button>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm text-neutral-600">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Next
+                    <i className="fas fa-angle-right ml-1"></i>
+                  </button>
+                  <button
+                    onClick={() => setCurrentPage(totalPages)}
+                    disabled={currentPage === totalPages || totalPages === 0}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Last
+                    <i className="fas fa-angle-double-right ml-1"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

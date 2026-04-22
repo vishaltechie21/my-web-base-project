@@ -13,7 +13,9 @@ import Swal from 'sweetalert2'
 import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
 import Loader from '../../components/Loader'
 import { validateInputLength } from '../../utils/inputSanitizers'
+import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isWithinInterval } from 'date-fns'
+import { StatCard } from './dashboard/components/StatCard'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
@@ -35,7 +37,69 @@ export default function Leaves() {
     profile?.role === 'other' ||
     (profile?.role === 'hr' && !isHrControlMode)
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<'requests' | 'calendar' | 'balance' | 'types'>('requests')
+  const tabFromUrl = searchParams.get('tab') as 'requests' | 'calendar' | 'balance' | 'types' | null;
+  const [activeTab, setActiveTab] = useState<'requests' | 'calendar' | 'balance' | 'types'>(tabFromUrl || 'requests');
+
+  // Sub-view inside the combined "All Leaves" tab — controlled by stat cards
+  type RequestSubView = 'allLeaves' | 'pendingRequests' | 'approvedRequests' | 'monthLeaves' | 'todayLeaves';
+  const subViewFromUrl = searchParams.get('tab');
+  const statusFromUrl = searchParams.get('status');
+  const getInitialSubView = (): RequestSubView => {
+    if (subViewFromUrl === 'monthLeaves') return 'monthLeaves';
+    if (subViewFromUrl === 'todayLeaves') return 'todayLeaves';
+    if (subViewFromUrl === 'requests' && statusFromUrl === 'pending') return 'pendingRequests';
+    if (subViewFromUrl === 'requests' && statusFromUrl === 'approved') return 'approvedRequests';
+    return 'allLeaves';
+  };
+  const [requestSubView, setRequestSubView] = useState<RequestSubView>(getInitialSubView);
+
+  // Remember the last requests sub-view & status filter so switching back to the tab restores them
+  const lastRequestSubViewRef = useRef<RequestSubView>(getInitialSubView());
+  const lastStatusFilterRef = useRef<string | null>(statusFromUrl);
+
+  // Dynamic tab label based on active sub-view
+  const requestsTabLabel = useMemo(() => {
+    switch (requestSubView) {
+      case 'pendingRequests': return 'Pending Requests';
+      case 'approvedRequests': return 'Approved Requests';
+      case 'monthLeaves': return 'Leaves This Month';
+      case 'todayLeaves': return "Today's Leaves";
+      default: return 'All Leaves';
+    }
+  }, [requestSubView]);
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab && ['requests', 'calendar', 'balance', 'types'].includes(tab)) {
+      setActiveTab(tab as 'requests' | 'calendar' | 'balance' | 'types');
+    }
+    // Handle sub-view URLs — map them into the combined tab
+    if (tab === 'monthLeaves') {
+      setActiveTab('requests');
+      setRequestSubView('monthLeaves');
+      lastRequestSubViewRef.current = 'monthLeaves';
+      lastStatusFilterRef.current = null;
+    } else if (tab === 'todayLeaves') {
+      setActiveTab('requests');
+      setRequestSubView('todayLeaves');
+      lastRequestSubViewRef.current = 'todayLeaves';
+      lastStatusFilterRef.current = null;
+    } else if (tab === 'requests') {
+      const status = searchParams.get('status');
+      if (status === 'pending') {
+        setRequestSubView('pendingRequests');
+        lastRequestSubViewRef.current = 'pendingRequests';
+        lastStatusFilterRef.current = 'pending';
+      } else if (status === 'approved') {
+        setRequestSubView('approvedRequests');
+        lastRequestSubViewRef.current = 'approvedRequests';
+        lastStatusFilterRef.current = 'approved';
+      } else {
+        // Also sync when user changes status dropdown to 'all' or other values
+        lastStatusFilterRef.current = status;
+      }
+    }
+  }, [searchParams]);
   const [filteredTeamMemberId, setFilteredTeamMemberId] = useState<string | null>(null)
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([])
@@ -128,7 +192,10 @@ export default function Leaves() {
     const teamMemberId = searchParams.get('teamMemberId')
     if (teamMemberId) {
       setFilteredTeamMemberId(teamMemberId)
-      setActiveTab('requests')
+      // Don't force setActiveTab('requests') here — the tab is already
+      // determined by the 'tab' search param and the useEffect above.
+      // Forcing it caused every tab switch to snap back to 'requests'
+      // whenever teamMemberId was present in the URL.
     }
   }, [searchParams, isHrSelfMode])
 
@@ -356,7 +423,7 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [currentYear, profile, filteredTeamMemberId, refreshKey, activeTab, isHrControlMode])
+  }, [currentYear, profile, filteredTeamMemberId, refreshKey, isHrControlMode])
 
   const resetRequestForm = () => {
     setRequestForm(initialRequestForm)
@@ -594,6 +661,22 @@ export default function Leaves() {
     return monthlyStats[currentMonthIndex].days
   }, [monthlyStats])
 
+  const todayStr = new Date().toISOString().split('T')[0]
+  const totalEmployeesOnLeaveToday = useMemo(() => {
+    const onLeaveRequests = leaveRequests.filter(request => {
+      if ((request.status || '').toLowerCase() !== 'approved') return false
+
+      if (request.is_short_leave) {
+        return request.sl_date === todayStr
+      } else {
+        return request.start_date && request.end_date &&
+          todayStr >= request.start_date && todayStr <= request.end_date
+      }
+    })
+    const uniqueUsersOnLeave = new Set(onLeaveRequests.map(r => r.user_id))
+    return uniqueUsersOnLeave.size
+  }, [leaveRequests, todayStr])
+
   if (loading) {
     return <Loader />
   }
@@ -665,7 +748,7 @@ export default function Leaves() {
                   onFocus={() => {
                     if (employeeSearchQuery.length > 0) setShowSearchDropdown(true)
                   }}
-                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
+                  className="pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm w-[250px] lg:w-[300px]"
                 />
                 {showSearchDropdown && (
                   <div className="absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-80 overflow-y-auto">
@@ -750,124 +833,155 @@ export default function Leaves() {
       </div>
 
       {/* Summary Cards for all relevant roles */}
-      {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
+      {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
         <>
           {/* Main Summary Stats */}
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {/* Pending Leave Requests */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow" onClick={() => setActiveTab('requests')}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Pending Requests</p>
-                  <p className="text-3xl font-bold text-warning">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-clock text-warning text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
-              </p>
-            </div>
+            <StatCard
+              title="Pending Requests"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
+              icon="fas fa-clock"
+              subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
+              variant="warning"
+              isActive={activeTab === 'requests' && requestSubView === 'pendingRequests'}
+              onClick={() => {
+                // Toggle: clicking active card resets to default
+                if (activeTab === 'requests' && requestSubView === 'pendingRequests') {
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    sp.set('tab', 'requests');
+                    sp.delete('status');
+                    return sp;
+                  }, { replace: true });
+                  setRequestSubView('allLeaves');
+                  lastRequestSubViewRef.current = 'allLeaves';
+                  lastStatusFilterRef.current = null;
+                } else {
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    sp.set('tab', 'requests');
+                    sp.set('status', 'pending');
+                    return sp;
+                  }, { replace: true });
+                  setActiveTab('requests');
+                  setRequestSubView('pendingRequests');
+                  lastRequestSubViewRef.current = 'pendingRequests';
+                  lastStatusFilterRef.current = 'pending';
+                }
+              }}
+            />
 
             {/* Leaves This Month */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Leaves This Month</p>
-                  <p className="text-3xl font-bold text-primary">{currentMonthLeaves}</p>
-                </div>
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-day text-primary text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">Approved days in {format(new Date(), 'MMMM')}</p>
-            </div>
+            <StatCard
+              title="Leaves This Month"
+              value={currentMonthLeaves}
+              icon="fas fa-calendar-day"
+              subtext={`Approved days in ${format(new Date(), 'MMMM')}`}
+              variant="primary"
+              isActive={activeTab === 'requests' && requestSubView === 'monthLeaves'}
+              onClick={() => {
+                if (activeTab === 'requests' && requestSubView === 'monthLeaves') {
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    sp.set('tab', 'requests');
+                    sp.delete('status');
+                    return sp;
+                  }, { replace: true });
+                  setRequestSubView('allLeaves');
+                  lastRequestSubViewRef.current = 'allLeaves';
+                  lastStatusFilterRef.current = null;
+                } else {
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    sp.set('tab', 'monthLeaves');
+                    sp.delete('status');
+                    return sp;
+                  }, { replace: true });
+                  setActiveTab('requests');
+                  setRequestSubView('monthLeaves');
+                  lastRequestSubViewRef.current = 'monthLeaves';
+                  lastStatusFilterRef.current = null;
+                }
+              }}
+            />
 
             {/* Approved Leaves */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Approved</p>
-                  <p className="text-3xl font-bold text-success">
-                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-check-circle text-success text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">
-                {isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
-              </p>
-            </div>
+            <StatCard
+              title="Approved"
+              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
+              icon="fas fa-check-circle"
+              subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
+              variant="success"
+              isActive={activeTab === 'requests' && requestSubView === 'approvedRequests'}
+              onClick={() => {
+                if (activeTab === 'requests' && requestSubView === 'approvedRequests') {
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    sp.set('tab', 'requests');
+                    sp.delete('status');
+                    return sp;
+                  }, { replace: true });
+                  setRequestSubView('allLeaves');
+                  lastRequestSubViewRef.current = 'allLeaves';
+                  lastStatusFilterRef.current = null;
+                } else {
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    sp.set('tab', 'requests');
+                    sp.set('status', 'approved');
+                    return sp;
+                  }, { replace: true });
+                  setActiveTab('requests');
+                  setRequestSubView('approvedRequests');
+                  lastRequestSubViewRef.current = 'approvedRequests';
+                  lastStatusFilterRef.current = 'approved';
+                }
+              }}
+            />
 
-            {/* Used Leave Days */}
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-neutral-600 mb-1">Used Days</p>
-                  <p className="text-3xl font-bold text-info">
-                    {totalUsedDays}
-                  </p>
-                </div>
-                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-calendar-times text-info text-xl"></i>
-                </div>
-              </div>
-              <p className="text-xs text-neutral-500 mt-2">Total days used this year</p>
-            </div>
-          </div>
-
-          {/* Monthly Breakdown Table/Grid */}
-          <div className="mb-8 bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
-            <div className="bg-neutral-50 border-b border-neutral-200 px-6 py-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-neutral-800 flex items-center">
-                <i className="fas fa-chart-bar mr-2 text-primary"></i>
-                Monthly Leave Breakdown ({currentYear})
-              </h2>
-              <span className="text-xs font-medium text-neutral-500 uppercase tracking-wider">Approved Leaves Only</span>
-            </div>
-            <div className="p-6">
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                {monthlyStats.map((stat, idx) => {
-                  const isCurrentMonth = idx === new Date().getMonth();
-                  return (
-                    <div
-                      key={stat.month}
-                      className={`relative p-4 rounded-xl border transition-all hover:shadow-md ${isCurrentMonth
-                        ? 'bg-primary/5 border-primary shadow-sm ring-1 ring-primary/20'
-                        : 'bg-white border-neutral-200 hover:border-primary/30'
-                        }`}
-                    >
-                      {isCurrentMonth && (
-                        <div className="absolute -top-2 -right-2">
-                          <span className="flex h-4 w-4">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                            <span className="relative inline-flex rounded-full h-4 w-4 bg-primary"></span>
-                          </span>
-                        </div>
-                      )}
-                      <p className={`text-xs font-bold uppercase tracking-widest mb-1 ${isCurrentMonth ? 'text-primary' : 'text-neutral-500'}`}>
-                        {stat.shortMonth}
-                      </p>
-                      <div className="flex items-end justify-between">
-                        <span className="text-2xl font-bold text-neutral-800">{stat.days}</span>
-                        <span className="text-[10px] text-neutral-400 font-medium mb-1">DAYS</span>
-                      </div>
-                      <div className="mt-2 w-full bg-neutral-100 rounded-full h-1 overflow-hidden">
-                        <div
-                          className={`h-1 rounded-full ${isCurrentMonth ? 'bg-primary' : 'bg-primary/40'}`}
-                          style={{ width: `${Math.min((stat.days / 31) * 100, 100)}%` }}
-                        ></div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            {/* Today's Leave / Used Days */}
+            <StatCard
+              title={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Today\'s Leaves' : 'My Used Days'}
+              value={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? totalEmployeesOnLeaveToday : totalUsedDays}
+              icon="fas fa-calendar-times"
+              subtext={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Total employees on leave today' : 'Total days used this year'}
+              variant="info"
+              isActive={activeTab === 'requests' && requestSubView === 'todayLeaves'}
+              onClick={() => {
+                if (profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) {
+                  if (activeTab === 'requests' && requestSubView === 'todayLeaves') {
+                    setSearchParams(prev => {
+                      const sp = new URLSearchParams(prev);
+                      sp.set('tab', 'requests');
+                      sp.delete('status');
+                      return sp;
+                    }, { replace: true });
+                    setRequestSubView('allLeaves');
+                    lastRequestSubViewRef.current = 'allLeaves';
+                    lastStatusFilterRef.current = null;
+                  } else {
+                    setSearchParams(prev => {
+                      const sp = new URLSearchParams(prev);
+                      sp.set('tab', 'todayLeaves');
+                      sp.delete('status');
+                      return sp;
+                    }, { replace: true });
+                    setActiveTab('requests');
+                    setRequestSubView('todayLeaves');
+                    lastRequestSubViewRef.current = 'todayLeaves';
+                    lastStatusFilterRef.current = null;
+                  }
+                } else {
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    sp.set('tab', 'balance');
+                    return sp;
+                  }, { replace: true });
+                  setActiveTab('balance');
+                }
+              }}
+            />
           </div>
         </>
       )}
@@ -876,15 +990,52 @@ export default function Leaves() {
       <div className="mb-6 border-b border-neutral-200">
         <div className="flex space-x-1">
           {[
-            { id: 'requests', label: 'Leave Requests', icon: 'fas fa-list' },
+            { id: 'requests', label: requestsTabLabel, icon: 'fas fa-list' },
             // Show Leave Balance tab for everyone (including organizations)
             ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
-            ...(canManageLeaveTypes ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : [])
+            ...(canManageLeaveTypes ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : []),
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as 'requests' | 'calendar' | 'balance' | 'types')}
+              onClick={() => {
+                if (tab.id === 'requests') {
+                  // Restore the last sub-view & status filter the user had
+                  const savedSubView = lastRequestSubViewRef.current;
+                  const savedStatus = lastStatusFilterRef.current;
+                  setRequestSubView(savedSubView);
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    // Map sub-views that use a different tab key in the URL
+                    if (savedSubView === 'monthLeaves') {
+                      sp.set('tab', 'monthLeaves');
+                    } else if (savedSubView === 'todayLeaves') {
+                      sp.set('tab', 'todayLeaves');
+                    } else {
+                      sp.set('tab', 'requests');
+                    }
+                    if (savedStatus && savedStatus !== 'all') {
+                      sp.set('status', savedStatus);
+                    } else {
+                      sp.delete('status');
+                    }
+                    return sp;
+                  }, { replace: true });
+                } else {
+                  // Save current requests state before leaving
+                  if (activeTab === 'requests') {
+                    lastRequestSubViewRef.current = requestSubView;
+                    lastStatusFilterRef.current = searchParams.get('status');
+                  }
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    sp.set('tab', tab.id);
+                    sp.delete('status');
+                    return sp;
+                  }, { replace: true });
+                }
+                setActiveTab(tab.id as 'requests' | 'calendar' | 'balance' | 'types');
+              }}
               className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors cursor-pointer ${activeTab === tab.id
                 ? 'border-primary text-primary'
                 : 'border-transparent text-neutral-600 hover:text-neutral-900'
@@ -899,13 +1050,44 @@ export default function Leaves() {
 
       {/* Tab Content */}
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        {activeTab === 'requests' && (
+        {activeTab === 'requests' && (requestSubView === 'allLeaves' || requestSubView === 'pendingRequests' || requestSubView === 'approvedRequests') && (
           <LeaveRequestsTab
             requests={leaveRequests}
             onApprove={handleApproveLeave}
             onReject={handleRejectLeave}
             canApprove={canApproveRequests}
             profile={profile}
+            title={requestSubView === 'pendingRequests' ? 'Pending Leave Requests' : requestSubView === 'approvedRequests' ? 'Approved Requests' : 'All Leaves'}
+          />
+        )}
+        {activeTab === 'requests' && requestSubView === 'monthLeaves' && (
+          <MonthLeavesTab
+            leaveRequests={leaveRequests}
+            profile={profile}
+            globalSelectedEmployee={filteredTeamMemberId}
+            globalEmployees={employees}
+          />
+        )}
+        {activeTab === 'requests' && requestSubView === 'todayLeaves' && (
+          <TodayLeavesTab
+            leaveRequests={leaveRequests}
+            leaveTypes={leaveTypes}
+            profile={profile}
+            onApprove={handleApproveLeave}
+            onReject={handleRejectLeave}
+            canApprove={canApproveRequests}
+            canManageHolidays={profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)}
+            globalSelectedEmployee={filteredTeamMemberId}
+            onGlobalEmployeeChange={(id) => {
+              setFilteredTeamMemberId(id)
+              if (id) {
+                setSearchParams({ teamMemberId: id })
+              } else {
+                setSearchParams({})
+              }
+            }}
+            globalEmployees={employees}
+            loadingGlobalEmployees={loadingEmployees}
           />
         )}
         {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
@@ -1170,44 +1352,86 @@ export default function Leaves() {
   )
 }
 
-function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }: { requests: LeaveRequest[]; onApprove: (id: string) => void; onReject: (id: string) => void; canApprove: boolean; profile: CrmUserProfile | null | undefined }) {
-  const itemsPerPage = 5;
+function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile, title = 'All Leaves' }: { requests: LeaveRequest[]; onApprove: (id: string) => void; onReject: (id: string) => void; canApprove: boolean; profile: CrmUserProfile | null | undefined; title?: string }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusFilter = searchParams.get('status') || 'all';
+
+  const filteredRequests = useMemo(() => {
+    if (statusFilter === 'all') return requests;
+    return requests.filter(r => (r.status || '').toLowerCase() === statusFilter);
+  }, [requests, statusFilter]);
+
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
+    const fromParams = getItemsPerPageFromSearchParams(searchParams)
+    return searchParams.has('perPage') ? fromParams : 5
+  });
   const [currentPage, setCurrentPage] = useState(1);
-  const totalPages = Math.ceil(requests.length / itemsPerPage);
+  const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+  const totalPages = Math.ceil(filteredRequests.length / itemsPerPage);
 
   // Reset to page 1 if requests list length changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [requests.length]);
+  }, [filteredRequests.length, itemsPerPage]);
 
-  const currentRequests = requests.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  const currentRequests = filteredRequests.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
   return (
     <div>
-      <h2 className="text-lg font-semibold text-neutral-900 mb-4">Leave Requests</h2>
-      {requests.length === 0 ? (
-        <p className="text-neutral-600">No leave requests found</p>
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-lg font-semibold text-neutral-900">{title}</h2>
+        <div className="flex gap-2">
+          <select
+            value={itemsPerPage}
+            onChange={(e) => {
+              const nextValue = Number(e.target.value)
+              setItemsPerPage(nextValue)
+              const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+              if (nextSearchParams.toString() !== searchParams.toString()) {
+                setSearchParams(nextSearchParams, { replace: true })
+              }
+            }}
+            className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+          >
+            <option value={5}>5 items</option>
+            <option value={10}>10 items</option>
+            <option value={20}>20 items</option>
+            <option value={50}>50 items</option>
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setSearchParams(prev => {
+              const sp = new URLSearchParams(prev);
+              sp.set('status', e.target.value);
+              return sp;
+            })}
+            className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+          >
+            <option value="all">All</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+      </div>
+      {filteredRequests.length === 0 ? (
+        <p className="text-neutral-600">No {statusFilter !== 'all' ? statusFilter : ''} leave requests found</p>
       ) : (
         <>
           <div className="space-y-4">
             {currentRequests.map((request) => {
-              const todayStr = new Date().toISOString().split('T')[0];
-              const isCurrentlyOnLeave =
-                request.status === 'approved' &&
-                (request.is_short_leave
-                  ? request.sl_date === todayStr
-                  : (todayStr >= request.start_date && todayStr <= request.end_date));
-
               return (
                 <div
                   key={request.id}
-                  className={`border rounded-lg p-4 transition-all ${isCurrentlyOnLeave
-                    ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
-                    : 'border-neutral-200 bg-white'
-                    }`}
+                  onClick={() => {
+                    setSelectedLeave(request);
+                    setShowLeaveModal(true);
+                  }}
+                  className={`border rounded-lg p-4 transition-all cursor-pointer hover:bg-neutral-50 hover:shadow-sm`}
                 >
                   <div className="flex justify-between items-start mb-2">
-                    <div>
+                    <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <h3 className="font-semibold text-neutral-900 flex items-center gap-1.5">
                           {request.leave_type?.name || 'Leave'}
@@ -1215,12 +1439,6 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                             <span className="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
                           )}
                         </h3>
-                        {isCurrentlyOnLeave && (
-                          <span className="text-[10px] bg-primary text-white px-2 py-0.5 rounded-full font-bold uppercase flex items-center gap-1 animate-pulse">
-                            <i className="fas fa-sun text-[8px]"></i>
-                            On Leave Today
-                          </span>
-                        )}
                       </div>
                       <p className="text-sm text-neutral-600">
                         {request.user?.name} •{' '}
@@ -1231,7 +1449,17 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                       </p>
                       <p className="text-neutral-700 mt-2 break-words">{request.reason}</p>
                     </div>
-                    <div className="flex items-center space-x-2">
+                    {request.status !== 'pending' && request.approver && (
+                      <div className="flex-shrink-0 flex items-center gap-1.5 px-4">
+                        <i className={`fas ${request.status === 'approved' ? 'fa-check-circle text-success' : 'fa-times-circle text-error'} text-base`}></i>
+                        <span className="text-sm text-neutral-600">
+                          {request.status === 'approved' ? 'Approved' : 'Rejected'} by{' '}
+                          <span className="font-semibold text-neutral-800">{request.approver.name}</span>
+                          {' '}<span className="text-neutral-400 capitalize">({request.approver.role})</span>
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex items-center space-x-2 flex-shrink-0">
                       <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success-light text-success' :
                         request.status === 'rejected' ? 'bg-error-light text-error' :
                           'bg-warning-light text-warning'
@@ -1244,7 +1472,7 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                         return (
                           <>
                             <button
-                              onClick={() => onApprove(request.id)}
+                              onClick={(e) => { e.stopPropagation(); onApprove(request.id); }}
                               disabled={isOwnRequest}
                               className={`px-3 py-1 rounded text-sm ${isOwnRequest
                                 ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
@@ -1255,7 +1483,7 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                               Approve
                             </button>
                             <button
-                              onClick={() => onReject(request.id)}
+                              onClick={(e) => { e.stopPropagation(); onReject(request.id); }}
                               disabled={isOwnRequest}
                               className={`px-3 py-1 rounded text-sm ${isOwnRequest
                                 ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
@@ -1277,56 +1505,84 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
 
           {/* Pagination Controls */}
           {totalPages > 1 && (
-            <div className="flex flex-col sm:flex-row justify-between items-center sm:hidden md:flex mt-6 gap-4">
-              <span className="text-sm text-neutral-600 w-full sm:w-auto text-center sm:text-left">
-                Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, requests.length)} of {requests.length} entries
-              </span>
-              <div className="flex space-x-2 w-full sm:w-auto justify-center">
-                <button
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1 border border-neutral-300 rounded text-sm disabled:opacity-50 hover:bg-neutral-50 transition-colors"
-                >
-                  Previous
-                </button>
-                <div className="flex space-x-1 max-w-[150px] sm:max-w-none overflow-x-auto">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
-                    // Show max 5 pages logic: show first, last, current, and adjacent to current
-                    if (
-                      totalPages <= 5 ||
-                      page === 1 ||
-                      page === totalPages ||
-                      (page >= currentPage - 1 && page <= currentPage + 1)
-                    ) {
-                      return (
-                        <button
-                          key={page}
-                          onClick={() => setCurrentPage(page)}
-                          className={`min-w-[32px] h-8 rounded text-sm flex items-center justify-center flex-shrink-0 ${currentPage === page ? 'bg-primary text-white border border-primary' : 'border border-neutral-300 hover:bg-neutral-50'}`}
-                        >
-                          {page}
-                        </button>
-                      );
-                    } else if (
-                      (page === currentPage - 2 && currentPage > 3) ||
-                      (page === currentPage + 2 && currentPage < totalPages - 2)
-                    ) {
-                      return <span key={page} className="px-1 text-neutral-500 self-end select-none">...</span>;
-                    }
-                    return null;
-                  })}
+            <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => setCurrentPage(1)}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <i className="fas fa-angle-double-left mr-1"></i>
+                    First
+                  </button>
+                  <button
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <i className="fas fa-angle-left mr-1"></i>
+                    Previous
+                  </button>
                 </div>
-                <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-1 border border-neutral-300 rounded text-sm disabled:opacity-50 hover:bg-neutral-50 transition-colors"
-                >
-                  Next
-                </button>
+
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm text-neutral-600">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Next
+                    <i className="fas fa-angle-right ml-1"></i>
+                  </button>
+                  <button
+                    onClick={() => setCurrentPage(totalPages)}
+                    disabled={currentPage === totalPages}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Last
+                    <i className="fas fa-angle-double-right ml-1"></i>
+                  </button>
+                </div>
               </div>
             </div>
           )}
         </>
+      )}
+
+      {/* Leave Details Modal */}
+      {showLeaveModal && selectedLeave && (
+        <LeaveDetailsModal
+          leave={selectedLeave}
+          onClose={() => {
+            setShowLeaveModal(false);
+            setSelectedLeave(null);
+          }}
+          onApprove={
+            canApprove && selectedLeave.status === 'pending' && !((profile?.role === 'manager' || profile?.role === 'hr') && selectedLeave.user_id === profile?.id)
+              ? () => {
+                  onApprove(selectedLeave.id);
+                  setShowLeaveModal(false);
+                  setSelectedLeave(null);
+                }
+              : undefined
+          }
+          onReject={
+            canApprove && selectedLeave.status === 'pending' && !((profile?.role === 'manager' || profile?.role === 'hr') && selectedLeave.user_id === profile?.id)
+              ? () => {
+                  onReject(selectedLeave.id);
+                  setShowLeaveModal(false);
+                  setSelectedLeave(null);
+                }
+              : undefined
+          }
+        />
       )}
     </div>
   )
@@ -1420,6 +1676,233 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
             )
           })}
         </div>
+      )}
+    </div>
+  )
+}
+
+function TodayLeavesTab({
+  leaveRequests,
+  globalSelectedEmployee,
+  globalEmployees,
+  profile,
+  onApprove,
+  onReject,
+  canApprove,
+}: {
+  leaveRequests: LeaveRequest[]
+  leaveTypes: LeaveType[]
+  profile: CrmUserProfile | null | undefined
+  onApprove?: (id: string) => void
+  onReject?: (id: string) => void
+  canApprove?: boolean
+  globalSelectedEmployee?: string | null
+  onGlobalEmployeeChange?: (id: string | null) => void
+  globalEmployees?: CrmUserProfile[]
+  loadingGlobalEmployees?: boolean
+  canManageHolidays?: boolean
+}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
+    const fromParams = getItemsPerPageFromSearchParams(searchParams)
+    return searchParams.has('perPage') ? fromParams : 5
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+
+  const todayStr = new Date().toISOString().split('T')[0];
+
+  const todayLeaveRequests = useMemo(() => {
+    return leaveRequests.filter((request) => {
+      const isCurrentlyOnLeave =
+        request.status === 'approved' &&
+        (request.is_short_leave
+          ? request.sl_date === todayStr
+          : (todayStr >= request.start_date && todayStr <= request.end_date));
+
+      if (!isCurrentlyOnLeave) return false;
+
+      // Also filter by globalSelectedEmployee (the search field at the top)
+      if (globalSelectedEmployee && request.user_id !== globalSelectedEmployee) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [leaveRequests, todayStr, globalSelectedEmployee]);
+
+  const totalPages = Math.ceil(todayLeaveRequests.length / itemsPerPage);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [todayLeaveRequests.length, itemsPerPage]);
+
+  const currentRequests = todayLeaveRequests.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-lg font-semibold text-neutral-900">Employees On Leave Today</h2>
+        <select
+          value={itemsPerPage}
+          onChange={(e) => {
+            const nextValue = Number(e.target.value)
+            setItemsPerPage(nextValue)
+            const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+            if (nextSearchParams.toString() !== searchParams.toString()) {
+              setSearchParams(nextSearchParams, { replace: true })
+            }
+          }}
+          className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+        >
+          <option value={5}>5 items</option>
+          <option value={10}>10 items</option>
+          <option value={20}>20 items</option>
+          <option value={50}>50 items</option>
+        </select>
+      </div>
+      {todayLeaveRequests.length === 0 ? (
+        <p className="text-neutral-600">No employees are on leave today</p>
+      ) : (
+        <>
+          <div className='grid grid-cols-1 md:grid-cols-5 items-center px-6 py-2'>
+            <h2 className='w-[20%] text-neutral-600 text-sm whitespace-nowrap font-semibold'>Employee Name</h2>
+            <h2 className='w-[15%] text-neutral-600 text-sm whitespace-nowrap font-semibold'>Role</h2>
+            <h2 className='w-[20%] text-neutral-600 text-sm whitespace-nowrap font-semibold'>Type</h2>
+            <h2 className='w-[20%] text-neutral-600 text-sm whitespace-nowrap font-semibold'>Date</h2>
+            <h2 className='w-[25%] text-neutral-600 text-sm whitespace-nowrap font-semibold'>Approved By</h2>
+          </div>
+          <div className="space-y-4">
+            {currentRequests.map((request) => {
+              const userProfile = globalEmployees?.find(emp => emp.id === request.user_id);
+              const employeeRole = userProfile?.role || 'Employee';
+              const dateString = request.is_short_leave && request.sl_date
+                ? `${format(parseISO(request.sl_date), 'dd MMM yyyy')} (${request.sl_start_time || ''})`
+                : `${format(parseISO(request.start_date), 'dd MMM yyyy')}`;
+
+              return (
+                <div
+                  key={request.id}
+                  onClick={() => {
+                    setSelectedLeave(request);
+                    setShowLeaveModal(true);
+                  }}
+                  className="bg-white border border-neutral-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer hover:bg-neutral-50"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-5 items-center">
+                    <div className='pl-1'>
+                      <p className="font-medium text-neutral-900">{request.user?.name || 'Unknown User'}</p>
+                    </div>
+                    <div>
+                      <p className="text-neutral-700 capitalize">{employeeRole}</p>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-primary text-sm bg-info-light px-2 py-1 rounded-md font-bold">{request.leave_type?.name || 'Leave'}</span>
+                        {request.is_short_leave && (
+                          <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-bold uppercase">SL</span>
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-neutral-700 font-semibold">{dateString}</p>
+                    </div>
+                    <div>
+                      {request.approver ? (
+                        <p className="text-xs text-neutral-600 flex items-center gap-1">
+                          <i className="fas fa-check-circle text-success"></i>
+                          <span className="font-semibold text-neutral-700">{request.approver.name}</span>
+                          <span className="text-neutral-400">({request.approver.role})</span>
+                        </p>
+                      ) : (
+                        <span className="text-xs text-neutral-400 italic">—</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Pagination Controls */}
+          <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-double-left mr-1"></i>
+                  First
+                </button>
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-left mr-1"></i>
+                  Previous
+                </button>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <span className="text-sm text-neutral-600">
+                  Page {currentPage} of {totalPages}
+                </span>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Next
+                  <i className="fas fa-angle-right ml-1"></i>
+                </button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Last
+                  <i className="fas fa-angle-double-right ml-1"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Leave Details Modal */}
+      {showLeaveModal && selectedLeave && (
+        <LeaveDetailsModal
+          leave={selectedLeave}
+          onClose={() => {
+            setShowLeaveModal(false);
+            setSelectedLeave(null);
+          }}
+          onApprove={
+            canApprove && selectedLeave.status === 'pending' && onApprove && !((profile?.role === 'manager' || profile?.role === 'hr') && selectedLeave.user_id === profile?.id)
+              ? () => {
+                  onApprove(selectedLeave.id);
+                  setShowLeaveModal(false);
+                  setSelectedLeave(null);
+                }
+              : undefined
+          }
+          onReject={
+            canApprove && selectedLeave.status === 'pending' && onReject && !((profile?.role === 'manager' || profile?.role === 'hr') && selectedLeave.user_id === profile?.id)
+              ? () => {
+                  onReject(selectedLeave.id);
+                  setShowLeaveModal(false);
+                  setSelectedLeave(null);
+                }
+              : undefined
+          }
+        />
       )}
     </div>
   )
@@ -2125,10 +2608,14 @@ function LeaveDetailsModal({
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">Dates</label>
             <p className="text-neutral-900">
-              {format(parseISO(leave.start_date), 'MMM dd, yyyy')} -{' '}
-              {format(parseISO(leave.end_date), 'MMM dd, yyyy')}
+              {leave.is_short_leave && leave.sl_date
+                ? `${format(parseISO(leave.sl_date), 'MMM dd, yyyy')}`
+                : `${format(parseISO(leave.start_date), 'MMM dd, yyyy')} - ${format(parseISO(leave.end_date), 'MMM dd, yyyy')}`
+              }
             </p>
-            <p className="text-sm text-neutral-500">{leave.total_days} day(s)</p>
+            <p className="text-sm text-neutral-500">
+              {leave.is_short_leave ? `${leave.sl_hours} hour(s)` : `${leave.total_days} day(s)`}
+            </p>
           </div>
 
           <div>
@@ -2147,8 +2634,12 @@ function LeaveDetailsModal({
 
           {leave.approved_by && leave.approver && (
             <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">Approved By</label>
-              <p className="text-neutral-900">{leave.approver.name}</p>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                {leave.status === 'rejected' ? 'Rejected By' : 'Approved By'}
+              </label>
+              <p className="text-neutral-900">
+                {leave.approver.name} <span className="text-neutral-500 capitalize">({leave.approver.role})</span>
+              </p>
               {leave.approved_at && (
                 <p className="text-sm text-neutral-500">
                   {format(parseISO(leave.approved_at), 'MMM dd, yyyy HH:mm')}
@@ -3072,16 +3563,16 @@ function LeaveTypesTab({
                   </>
                 ) : (
                   <>
-                <div className="bg-neutral-50 p-2.5 rounded-lg border border-neutral-100">
-                  <p className="text-[10px] text-neutral-500 uppercase font-bold">Max / Year</p>
-                  <p className="text-xl font-black text-neutral-800">{type.max_days_per_year}</p>
-                </div>
-                {(type.max_days_per_month ?? 0) > 0 && (
-                  <div className="bg-primary/5 p-2.5 rounded-lg border border-primary/10">
-                    <p className="text-[10px] text-primary/70 uppercase font-bold">Max / Month</p>
-                    <p className="text-xl font-black text-primary">{type.max_days_per_month}</p>
-                  </div>
-                )}
+                    <div className="bg-neutral-50 p-2.5 rounded-lg border border-neutral-100">
+                      <p className="text-[10px] text-neutral-500 uppercase font-bold">Max / Year</p>
+                      <p className="text-xl font-black text-neutral-800">{type.max_days_per_year}</p>
+                    </div>
+                    {(type.max_days_per_month ?? 0) > 0 && (
+                      <div className="bg-primary/5 p-2.5 rounded-lg border border-primary/10">
+                        <p className="text-[10px] text-primary/70 uppercase font-bold">Max / Month</p>
+                        <p className="text-xl font-black text-primary">{type.max_days_per_month}</p>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -3098,8 +3589,8 @@ function LeaveTypesTab({
 
                 {/* Encashable */}
                 <div className={`flex items-center text-[11px] font-medium px-2 py-1 rounded-md border ${type.is_encashable
-                    ? 'bg-blue-50 text-blue-700 border-blue-100'
-                    : 'bg-neutral-100 text-neutral-500 border-neutral-200'
+                  ? 'bg-blue-50 text-blue-700 border-blue-100'
+                  : 'bg-neutral-100 text-neutral-500 border-neutral-200'
                   }`}>
                   <i className={`fas ${type.is_encashable ? 'fa-wallet' : 'fa-minus-circle'} mr-1.5 opacity-70`}></i>
                   {type.is_encashable ? 'Encashable' : 'Non-encashable'}
@@ -3107,8 +3598,8 @@ function LeaveTypesTab({
 
                 {/* Probation */}
                 <div className={`flex items-center text-[11px] font-medium px-2 py-1 rounded-md border ${type.probation_eligible !== false
-                    ? 'bg-purple-50 text-purple-700 border-purple-100'
-                    : 'bg-amber-50 text-amber-700 border-amber-100'
+                  ? 'bg-purple-50 text-purple-700 border-purple-100'
+                  : 'bg-amber-50 text-amber-700 border-amber-100'
                   }`}>
                   <i className={`fas ${type.probation_eligible !== false ? 'fa-users' : 'fa-user-clock'} mr-1.5 opacity-70`}></i>
                   {type.probation_eligible !== false ? 'Everyone' : `After ${type.probation_months_required || 3}m`}
@@ -3358,123 +3849,123 @@ function LeaveTypesTab({
                 </>
               ) : (
                 <>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Max Days Per Year <span className="text-error">*</span>
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max={MAX_DAYS_LIMIT}
-                  maxLength={3}
-                  value={formData.max_days_per_year === '' ? '' : formData.max_days_per_year}
-                  onChange={(e) => {
-                    // Limit input to 3 digits (max 365)
-                    const inputValue = e.target.value
-                    if (inputValue.length > 3) {
-                      return
-                    }
-                    const value = inputValue === '' ? '' : parseInt(inputValue) || ''
-                    setFormData({ ...formData, max_days_per_year: value })
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                      Max Days Per Year <span className="text-error">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max={MAX_DAYS_LIMIT}
+                      maxLength={3}
+                      value={formData.max_days_per_year === '' ? '' : formData.max_days_per_year}
+                      onChange={(e) => {
+                        // Limit input to 3 digits (max 365)
+                        const inputValue = e.target.value
+                        if (inputValue.length > 3) {
+                          return
+                        }
+                        const value = inputValue === '' ? '' : parseInt(inputValue) || ''
+                        setFormData({ ...formData, max_days_per_year: value })
 
-                    // Clear error when user starts typing
-                    if (maxDaysError) {
-                      setMaxDaysError(null)
-                    }
+                        // Clear error when user starts typing
+                        if (maxDaysError) {
+                          setMaxDaysError(null)
+                        }
 
-                    // Validate max length in real-time
-                    if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
-                      setMaxDaysError(`Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`)
-                    } else if (typeof value === 'number' && value <= 0) {
-                      setMaxDaysError('Max Days Per Year must be greater than 0')
-                    } else {
-                      setMaxDaysError(null)
-                    }
-                  }}
-                  onBlur={(e) => {
-                    const value = e.target.value === '' ? '' : parseInt(e.target.value) || ''
-                    if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
-                      setMaxDaysError(`Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`)
-                    } else if (typeof value === 'number' && value <= 0) {
-                      setMaxDaysError('Max Days Per Year must be greater than 0')
-                    } else {
-                      setMaxDaysError(null)
-                    }
-                  }}
-                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${maxDaysError
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-primary'
-                    }`}
-                  required
-                />
-                {maxDaysError && (
-                  <p className="mt-1 text-sm text-error flex items-center">
-                    <i className="fas fa-exclamation-circle mr-1"></i>
-                    {maxDaysError}
-                  </p>
-                )}
-              </div>
+                        // Validate max length in real-time
+                        if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
+                          setMaxDaysError(`Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`)
+                        } else if (typeof value === 'number' && value <= 0) {
+                          setMaxDaysError('Max Days Per Year must be greater than 0')
+                        } else {
+                          setMaxDaysError(null)
+                        }
+                      }}
+                      onBlur={(e) => {
+                        const value = e.target.value === '' ? '' : parseInt(e.target.value) || ''
+                        if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
+                          setMaxDaysError(`Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`)
+                        } else if (typeof value === 'number' && value <= 0) {
+                          setMaxDaysError('Max Days Per Year must be greater than 0')
+                        } else {
+                          setMaxDaysError(null)
+                        }
+                      }}
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${maxDaysError
+                        ? 'border-error focus:ring-error'
+                        : 'border-neutral-300 focus:ring-primary'
+                        }`}
+                      required
+                    />
+                    {maxDaysError && (
+                      <p className="mt-1 text-sm text-error flex items-center">
+                        <i className="fas fa-exclamation-circle mr-1"></i>
+                        {maxDaysError}
+                      </p>
+                    )}
+                  </div>
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Max Days Per Month <span className="text-neutral-400 text-xs">(Optional)</span>
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="31"
-                  value={formData.max_days_per_month === '' || formData.max_days_per_month === null ? '' : formData.max_days_per_month}
-                  onChange={(e) => {
-                    const inputValue = e.target.value
-                    if (inputValue === '') {
-                      setFormData({ ...formData, max_days_per_month: '' })
-                      setMaxDaysPerMonthError(null)
-                      return
-                    }
-                    const value = parseInt(inputValue)
-                    if (isNaN(value)) return
-                    if (value > 31) return
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                      Max Days Per Month <span className="text-neutral-400 text-xs">(Optional)</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="31"
+                      value={formData.max_days_per_month === '' || formData.max_days_per_month === null ? '' : formData.max_days_per_month}
+                      onChange={(e) => {
+                        const inputValue = e.target.value
+                        if (inputValue === '') {
+                          setFormData({ ...formData, max_days_per_month: '' })
+                          setMaxDaysPerMonthError(null)
+                          return
+                        }
+                        const value = parseInt(inputValue)
+                        if (isNaN(value)) return
+                        if (value > 31) return
 
-                    setFormData(prev => {
-                      const updated = { ...prev, max_days_per_month: value }
-                      // Auto-fill yearly if not manually set or if current yearly is less than required minimum
-                      const minYearly = value * 12
-                      const currentYearly = typeof prev.max_days_per_year === 'number' ? prev.max_days_per_year : 0
-                      if (currentYearly < minYearly) {
-                        updated.max_days_per_year = minYearly
-                      }
-                      return updated
-                    })
+                        setFormData(prev => {
+                          const updated = { ...prev, max_days_per_month: value }
+                          // Auto-fill yearly if not manually set or if current yearly is less than required minimum
+                          const minYearly = value * 12
+                          const currentYearly = typeof prev.max_days_per_year === 'number' ? prev.max_days_per_year : 0
+                          if (currentYearly < minYearly) {
+                            updated.max_days_per_year = minYearly
+                          }
+                          return updated
+                        })
 
-                    if (maxDaysPerMonthError) {
-                      setMaxDaysPerMonthError(null)
-                    }
-                    if (maxDaysError) {
-                      setMaxDaysError(null)
-                    }
-                  }}
-                  placeholder="e.g., 1"
-                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${maxDaysPerMonthError
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-primary'
-                    }`}
-                />
-                {maxDaysPerMonthError && (
-                  <p className="mt-1 text-sm text-error flex items-center">
-                    <i className="fas fa-exclamation-circle mr-1"></i>
-                    {maxDaysPerMonthError}
-                  </p>
-                )}
-                <p className="mt-1 text-xs text-neutral-500">
-                  <i className="fas fa-info-circle mr-1"></i>
-                  Leave blank for no monthly limit. If set, employees can only use this many days of this leave type per month.
-                  {typeof formData.max_days_per_month === 'number' && formData.max_days_per_month > 0 && (
-                    <span className="block mt-1 text-primary font-medium">
-                      Min yearly quota needed: {formData.max_days_per_month * 12} days ({formData.max_days_per_month} × 12 months)
-                    </span>
-                  )}
-                </p>
-              </div>
+                        if (maxDaysPerMonthError) {
+                          setMaxDaysPerMonthError(null)
+                        }
+                        if (maxDaysError) {
+                          setMaxDaysError(null)
+                        }
+                      }}
+                      placeholder="e.g., 1"
+                      className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${maxDaysPerMonthError
+                        ? 'border-error focus:ring-error'
+                        : 'border-neutral-300 focus:ring-primary'
+                        }`}
+                    />
+                    {maxDaysPerMonthError && (
+                      <p className="mt-1 text-sm text-error flex items-center">
+                        <i className="fas fa-exclamation-circle mr-1"></i>
+                        {maxDaysPerMonthError}
+                      </p>
+                    )}
+                    <p className="mt-1 text-xs text-neutral-500">
+                      <i className="fas fa-info-circle mr-1"></i>
+                      Leave blank for no monthly limit. If set, employees can only use this many days of this leave type per month.
+                      {typeof formData.max_days_per_month === 'number' && formData.max_days_per_month > 0 && (
+                        <span className="block mt-1 text-primary font-medium">
+                          Min yearly quota needed: {formData.max_days_per_month * 12} days ({formData.max_days_per_month} × 12 months)
+                        </span>
+                      )}
+                    </p>
+                  </div>
                 </>
               )}
 
@@ -3612,22 +4103,21 @@ function LeaveTypesTab({
                     (editingType !== null && !hasFormChanges) ||
                     (formData.is_short_leave
                       ? (formData.max_hours_per_leave === '' || formData.max_hours_per_leave === null || (typeof formData.max_hours_per_leave === 'number' && formData.max_hours_per_leave <= 0) ||
-                         formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null || (typeof formData.max_leaves_per_month === 'number' && formData.max_leaves_per_month <= 0))
+                        formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null || (typeof formData.max_leaves_per_month === 'number' && formData.max_leaves_per_month <= 0))
                       : (formData.max_days_per_year === '' || typeof formData.max_days_per_year !== 'number' || formData.max_days_per_year <= 0)
                     )
                   }
-                  className={`px-4 py-2 rounded-lg transition-colors ${
-                    !formData.name.trim() ||
-                    !!nameError ||
-                    !!maxDaysError ||
-                    (editingType !== null && !hasFormChanges) ||
-                    (formData.is_short_leave
-                      ? (formData.max_hours_per_leave === '' || formData.max_hours_per_leave === null || (typeof formData.max_hours_per_leave === 'number' && formData.max_hours_per_leave <= 0) ||
-                         formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null || (typeof formData.max_leaves_per_month === 'number' && formData.max_leaves_per_month <= 0))
-                      : (formData.max_days_per_year === '' || typeof formData.max_days_per_year !== 'number' || formData.max_days_per_year <= 0)
-                    )
-                    ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                    : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
+                  className={`px-4 py-2 rounded-lg transition-colors ${!formData.name.trim() ||
+                      !!nameError ||
+                      !!maxDaysError ||
+                      (editingType !== null && !hasFormChanges) ||
+                      (formData.is_short_leave
+                        ? (formData.max_hours_per_leave === '' || formData.max_hours_per_leave === null || (typeof formData.max_hours_per_leave === 'number' && formData.max_hours_per_leave <= 0) ||
+                          formData.max_leaves_per_month === '' || formData.max_leaves_per_month === null || (typeof formData.max_leaves_per_month === 'number' && formData.max_leaves_per_month <= 0))
+                        : (formData.max_days_per_year === '' || typeof formData.max_days_per_year !== 'number' || formData.max_days_per_year <= 0)
+                      )
+                      ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                      : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
                     }`}
                 >
                   {editingType ? 'Update' : 'Create'}
@@ -3636,6 +4126,218 @@ function LeaveTypesTab({
             </form>
           </div>
         </div>
+      )}
+    </div>
+  )
+}
+
+function MonthLeavesTab({
+  leaveRequests,
+  globalSelectedEmployee,
+  globalEmployees,
+}: {
+  leaveRequests: LeaveRequest[]
+  profile: CrmUserProfile | null | undefined
+  globalSelectedEmployee?: string | null
+  globalEmployees?: CrmUserProfile[]
+}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
+    const fromParams = getItemsPerPageFromSearchParams(searchParams)
+    return searchParams.has('perPage') ? fromParams : 5
+  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null);
+  const [showLeaveModal, setShowLeaveModal] = useState(false);
+
+  const today = new Date();
+  const currentMonthStart = format(startOfMonth(today), 'yyyy-MM-dd');
+  const currentMonthEnd = format(endOfMonth(today), 'yyyy-MM-dd');
+
+  const monthLeaveRequests = useMemo(() => {
+    return leaveRequests.filter((request) => {
+      if ((request.status || '').toLowerCase() !== 'approved') return false;
+
+      let isInMonth = false;
+      if (request.is_short_leave) {
+        isInMonth = !!(request.sl_date && request.sl_date >= currentMonthStart && request.sl_date <= currentMonthEnd);
+      } else {
+        // Leave overlaps with current month if start is before end of month AND end is after start of month
+        isInMonth = !!(request.start_date && request.end_date &&
+          request.start_date <= currentMonthEnd && request.end_date >= currentMonthStart);
+      }
+
+      if (!isInMonth) return false;
+
+      // Filter by globalSelectedEmployee
+      if (globalSelectedEmployee && request.user_id !== globalSelectedEmployee) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [leaveRequests, currentMonthStart, currentMonthEnd, globalSelectedEmployee]);
+
+  const totalPages = Math.ceil(monthLeaveRequests.length / itemsPerPage);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [monthLeaveRequests.length, itemsPerPage]);
+
+  const currentRequests = monthLeaveRequests.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-4">
+        <h2 className="text-lg font-semibold text-neutral-900">Leaves This Month</h2>
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-neutral-600">Show</span>
+          <select
+            value={itemsPerPage}
+            onChange={(e) => {
+              const nextValue = Number(e.target.value)
+              setItemsPerPage(nextValue)
+              const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+              if (nextSearchParams.toString() !== searchParams.toString()) {
+                setSearchParams(nextSearchParams, { replace: true })
+              }
+            }}
+            className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+          >
+            <option value={5}>5 items</option>
+            <option value={10}>10 items</option>
+            <option value={20}>20 items</option>
+            <option value={50}>50 items</option>
+          </select>
+        </div>
+      </div>
+
+      {monthLeaveRequests.length === 0 ? (
+        <p className="text-neutral-600">No employees have approved leaves this month</p>
+      ) : (
+        <>
+          <div className='grid grid-cols-1 md:grid-cols-5 items-center px-6 py-2 gap-5 bg-neutral-50 rounded-t-lg border-b border-neutral-200'>
+            <h2 className='text-neutral-600 text-sm font-semibold'>Employee Name</h2>
+            <h2 className='text-neutral-600 text-sm font-semibold'>Type</h2>
+            <h2 className='text-neutral-600 text-sm font-semibold'>Date Start</h2>
+            <h2 className='text-neutral-600 text-sm font-semibold'>Date End</h2>
+            <h2 className='text-neutral-600 text-sm font-semibold'>Approved By</h2>
+          </div>
+          <div className="space-y-4 mt-4">
+            {currentRequests.map((request) => {
+              const userProfile = globalEmployees?.find(emp => emp.id === request.user_id);
+              const employeeRole = userProfile?.role || 'Employee';
+              const dateStartString = request.is_short_leave && request.sl_date
+                ? `${format(parseISO(request.sl_date), 'dd MMM yyyy')}`
+                : `${format(parseISO(request.start_date), 'dd MMM yyyy')}`;
+              const dateEndString = request.is_short_leave && request.sl_date
+                ? `${format(parseISO(request.sl_date), 'dd MMM yyyy')} (${request.sl_start_time || ''})`
+                : `${format(parseISO(request.end_date), 'dd MMM yyyy')}`;
+
+              return (
+                <div
+                  key={request.id}
+                  onClick={() => {
+                    setSelectedLeave(request);
+                    setShowLeaveModal(true);
+                  }}
+                  className="bg-white border border-neutral-200 rounded-lg p-5 shadow-sm hover:shadow-md transition-shadow cursor-pointer hover:bg-neutral-50"
+                >
+                  <div className="grid grid-cols-1 md:grid-cols-5 gap-4 items-center">
+                    <div className='pl-1'>
+                      <p className="font-medium text-neutral-900">{request.user?.name || 'Unknown User'}</p>
+                      <p className="text-xs text-neutral-500 capitalize mt-0.5">{employeeRole}</p>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <span className={`text-sm px-2 py-1 rounded-md font-bold ${request.is_short_leave ? 'bg-amber-100 text-amber-800' : 'bg-info-light text-primary'}`}>{request.leave_type?.name || 'Leave'}</span>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-neutral-700 font-medium">{dateStartString}</p>
+                    </div>
+                    <div>
+                      <p className="text-neutral-700 font-medium">{dateEndString}</p>
+                    </div>
+                    <div>
+                      {request.approver ? (
+                        <p className="text-sm text-neutral-600 flex items-center gap-1.5">
+                          <i className="fas fa-check-circle text-success text-base"></i>
+                          <span>
+                            <span className="font-semibold text-neutral-800">{request.approver.name}</span>
+                            <span className="text-neutral-500 capitalize whitespace-nowrap ml-1">({request.approver.role})</span>
+                          </span>
+                        </p>
+                      ) : (
+                        <span className="text-sm text-neutral-400 italic">—</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Pagination Controls */}
+          <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-double-left mr-1"></i>
+                  First
+                </button>
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-left mr-1"></i>
+                  Previous
+                </button>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <span className="text-sm text-neutral-600">
+                  Page {currentPage} of {totalPages}
+                </span>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Next
+                  <i className="fas fa-angle-right ml-1"></i>
+                </button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Last
+                  <i className="fas fa-angle-double-right ml-1"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Leave Details Modal */}
+      {showLeaveModal && selectedLeave && (
+        <LeaveDetailsModal
+          leave={selectedLeave}
+          onClose={() => {
+            setShowLeaveModal(false);
+            setSelectedLeave(null);
+          }}
+        />
       )}
     </div>
   )

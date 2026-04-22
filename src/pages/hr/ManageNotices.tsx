@@ -15,6 +15,10 @@ export default function ManageNotices() {
     const [loading, setLoading] = useState(false)
     const [notices, setNotices] = useState<Notice[]>([])
     const [searchTerm, setSearchTerm] = useState('')
+
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1)
+    const [itemsPerPage, setItemsPerPage] = useState(10)
     const [showAddModal, setShowAddModal] = useState(false)
     const [formData, setFormData] = useState({
         notice_type: 'notice' as NoticeType,
@@ -172,6 +176,17 @@ export default function ManageNotices() {
                (n.celebrant_name?.toLowerCase().includes(searchLower) ?? false)
     })
 
+    // Pagination logic
+    const totalPages = Math.ceil(filteredNotices.length / itemsPerPage)
+    const paginatedNotices = filteredNotices.slice(
+        (currentPage - 1) * itemsPerPage,
+        currentPage * itemsPerPage
+    )
+
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [searchTerm, itemsPerPage])
+
     if (profileLoading || loading) return <Loader />
 
     return (
@@ -221,10 +236,25 @@ export default function ManageNotices() {
 
             {/* Notices List */}
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <h2 className="text-lg font-semibold text-neutral-900 mb-6 flex items-center">
-                    <i className="fas fa-list-ul mr-2 text-neutral-600"></i>
-                    Recent Notices & Birthdays
-                </h2>
+                <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                        <i className="fas fa-list-ul mr-2 text-neutral-600"></i>
+                        Recent Notices & Birthdays
+                    </h2>
+                    <div className="flex items-center space-x-2">
+                        <span className="text-sm text-neutral-600">Show:</span>
+                        <select
+                            value={itemsPerPage}
+                            onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                            className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+                        >
+                            <option value={5}>5 items</option>
+                            <option value={10}>10 items</option>
+                            <option value={20}>20 items</option>
+                            <option value={50}>50 items</option>
+                        </select>
+                    </div>
+                </div>
 
                 {notices.length === 0 ? (
                     <div className="text-center py-12">
@@ -249,7 +279,7 @@ export default function ManageNotices() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredNotices.map((notice) => (
+                                {paginatedNotices.map((notice) => (
                                     <tr key={notice.id} className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors">
                                         <td className="py-4 px-4">
                                             <div>
@@ -301,6 +331,57 @@ export default function ManageNotices() {
                                 ))}
                             </tbody>
                         </table>
+                    </div>
+                )}
+
+                {/* Pagination Controls */}
+                {totalPages > 0 && (
+                    <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center space-x-2">
+                                <button
+                                    onClick={() => setCurrentPage(1)}
+                                    disabled={currentPage === 1}
+                                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                >
+                                    <i className="fas fa-angle-double-left mr-1"></i>
+                                    First
+                                </button>
+                                <button
+                                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                    disabled={currentPage === 1}
+                                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                >
+                                    <i className="fas fa-angle-left mr-1"></i>
+                                    Previous
+                                </button>
+                            </div>
+
+                            <div className="flex items-center space-x-2">
+                                <span className="text-sm text-neutral-600">
+                                    Page {currentPage} of {totalPages}
+                                </span>
+                            </div>
+
+                            <div className="flex items-center space-x-2">
+                                <button
+                                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                    disabled={currentPage === totalPages || totalPages === 0}
+                                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                >
+                                    Next
+                                    <i className="fas fa-angle-right ml-1"></i>
+                                </button>
+                                <button
+                                    onClick={() => setCurrentPage(totalPages)}
+                                    disabled={currentPage === totalPages || totalPages === 0}
+                                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                >
+                                    Last
+                                    <i className="fas fa-angle-double-right ml-1"></i>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 )}
             </div>

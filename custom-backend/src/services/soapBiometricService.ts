@@ -497,138 +497,230 @@ export class SoapBiometricService {
             
             if (!empId || !dateStr || punches.length === 0) continue;
 
+            // Sort punches chronologically
             punches.sort((a, b) => a.getTime() - b.getTime());
-
-            const checkIn = punches[0];
-            if (!checkIn) continue;
-
-            let checkOut: Date | null = null;
             
-            // Step 6: First log -> checkIn, Last log -> checkOut
-            // Only consider last as checkOut if at least 4 hours apart (to avoid duplicate taps)
-            if (punches.length > 1) {
-                const last = punches[punches.length - 1];
-                if (last) {
-                    const diffHours = (last.getTime() - checkIn.getTime()) / (1000 * 60 * 60);
-                    if (diffHours >= 5) {
-                        checkOut = last;
+            if (punches.length === 0) continue;
+            const earliestPunch = punches[0];
+            if (!earliestPunch) continue;
+
+            // Find User ID (Strict Match on employee_id)
+            const normalizedEmpId = normalizeId(empId);
+            console.log(`Searching for user with employee_id: '${normalizedEmpId}'`);
+
+            let userData: { id: string; employee_id: string; shift_id: string | null } | null = null;
+
+            // 1. Initial Strict Search (Check both employee_id and biometric_id)
+            const { data: directMatches } = await supabase
+                .from('users')
+                .select('id, employee_id, biometric_id, shift_id')
+                .or(`employee_id.ilike.${normalizedEmpId},biometric_id.ilike.${normalizedEmpId}`)
+                .limit(1);
+
+            if (directMatches && directMatches.length > 0) {
+                userData = directMatches[0] as { id: string; employee_id: string; shift_id: string | null };
+            } else {
+                // 2. Intelligent Fallback (e.g. XML "25" -> DB "MG25")
+                if (/^\d+$/.test(normalizedEmpId)) {
+                    console.log(`Direct match failed for numeric ID '${normalizedEmpId}'. Trying 'MG' prefixes...`);
+                    const variants = [`MG${normalizedEmpId}`];
+                    if (normalizedEmpId.length < 2) {
+                        variants.push(`MG${normalizedEmpId.padStart(2, '0')}`);
+                    }
+
+                    const { data: fallbackMatches } = await supabase
+                        .from('users')
+                        .select('id, employee_id, biometric_id, shift_id')
+                        .in('employee_id', variants)
+                        .limit(1);
+
+                    if (fallbackMatches && fallbackMatches.length > 0) {
+                        const match = fallbackMatches[0] as { id: string; employee_id: string; shift_id: string | null };
+                        console.log(`Fallback successful: '${normalizedEmpId}' -> '${match.employee_id}'`);
+                        userData = match;
                     }
                 }
-            }
-
-            // 3. Map to CRM User (Intelligent Fallback)
-            let userData: { id: string; name: string; shift_id?: string | null } | null = null;
-            const { data: directMatch } = await supabase.from('users').select('id, name, shift_id').ilike('employee_id', empId).maybeSingle();
-            
-            if (directMatch) {
-                userData = directMatch;
-            } else if (/^\d+$/.test(empId)) {
-                // Numeric ID fallback (e.g. 25 -> MG25)
-                const variants = [`MG${empId}`, `MG${empId.padStart(2, '0')}`];
-                const { data: fallbackMatch } = await supabase.from('users').select('id, name, shift_id').in('employee_id', variants).maybeSingle();
-                if (fallbackMatch) userData = fallbackMatch;
             }
 
             if (!userData) {
-                report?.push({ employee_id: empId, date: dateStr, user_found: false, action: 'skip', reason: 'Employee ID not found in CRM' });
+                console.log(`User NOT found for employee_id: '${normalizedEmpId}' (including fallbacks) - Skipping.`);
+                if (report) {
+                    report.push({
+                        employee_id: normalizedEmpId,
+                        date: dateStr,
+                        user_found: false,
+                        action: 'skip',
+                        reason: 'Employee ID not found in CRM'
+                    });
+                }
                 continue;
             }
 
-            // 4. Calculate Remarks (Early/Late/Incomplete)
-            let baseRemarks = checkOut ? 'Biometric Sync' : 'Incomplete (Missing Check-out)';
-            let shiftDetails = '';
+            const userId = userData.id;
 
+            // --- Shift-aware check-in / check-out logic ---
+            let shiftInfo: { start_time: string; end_time: string; grace_minutes: number } | null = null;
             if (userData.shift_id) {
-                const { data: shift } = await supabase.from('working_shifts').select('start_time, end_time, grace_minutes').eq('id', userData.shift_id).single();
-                if (shift) {
-                    // Check if "Incomplete" is premature
-                    if (!checkOut) {
-                        const [eH, eM] = shift.end_time.split(':').map(Number);
-                        const shiftEnd = new Date(checkIn);
-                        shiftEnd.setHours(eH || 0, eM || 0, 0, 0);
+                const { data: shiftData } = await supabase
+                    .from('working_shifts')
+                    .select('start_time, end_time, grace_minutes')
+                    .eq('id', userData.shift_id)
+                    .single();
 
-                        const [sH, sM] = shift.start_time.split(':').map(Number);
-                        const shiftStart = new Date(checkIn);
-                        shiftStart.setHours(sH || 0, sM || 0, 0, 0);
-
-                        // Handle cross-day shifts (e.g. 10 PM to 6 AM)
-                        if (shiftEnd <= shiftStart) {
-                            shiftEnd.setDate(shiftEnd.getDate() + 1);
-                        }
-
-                        const now = new Date();
-                        if (now < shiftEnd) {
-                            baseRemarks = 'Biometric Sync';
-                        }
-                    }
-
-                    const timeParts = shift.start_time.split(':');
-                    const sH = parseInt(timeParts[0] || '0', 10);
-                    const sM = parseInt(timeParts[1] || '0', 10);
-                    
-                    const shiftStart = new Date(checkIn);
-                    shiftStart.setHours(sH, sM, 0, 0);
-                    const graceEnd = new Date(shiftStart.getTime() + (shift.grace_minutes || 0) * 60 * 1000);
-
-                    if (checkIn < shiftStart) shiftDetails = ' - Arrived Early';
-                    else if (checkIn <= graceEnd) shiftDetails = ' - On Time';
-                    else shiftDetails = ' - Late';
-                }
-            } else if (!checkOut) {
-                // If no shift assigned, don't show "Incomplete" for today's current date
-                const todayStr = new Date().toISOString().split('T')[0];
-                if (dateStr === todayStr) {
-                    baseRemarks = 'Biometric Sync';
+                if (shiftData) {
+                    shiftInfo = shiftData as { start_time: string; end_time: string; grace_minutes: number };
                 }
             }
 
-            const statusRemarks = `${baseRemarks}${shiftDetails}`;
+            let shiftMidpoint: Date | null = null;
+            if (shiftInfo) {
+                const startParts = shiftInfo.start_time.split(':');
+                const endParts = shiftInfo.end_time.split(':');
+                const shiftStartH = parseInt(startParts[0] || '0', 10);
+                const shiftStartM = parseInt(startParts[1] || '0', 10);
+                const shiftEndH = parseInt(endParts[0] || '0', 10);
+                const shiftEndM = parseInt(endParts[1] || '0', 10);
 
-            // 5. Build Payload
-            const workHours = checkOut ? parseFloat(((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60)).toFixed(2)) : 0;
-            const payload = {
-                user_id: userData.id,
-                date: dateStr,
-                check_in_time: checkIn.toISOString(),
-                check_out_time: checkOut ? checkOut.toISOString() : null,
-                total_work_hours: workHours,
-                status: 'present',
-                attendance_source: 'biometric',
-                biometric_device_id: device.id,
-                remarks: statusRemarks
-            };
+                const shiftStartDate = new Date(earliestPunch);
+                shiftStartDate.setHours(shiftStartH, shiftStartM, 0, 0);
 
-            // 6. DB Sync (Upsert/Update)
-            const { data: existing } = await supabase.from('attendance').select('id, check_out_time, remarks').eq('user_id', userData.id).eq('date', dateStr).maybeSingle();
+                const shiftEndDate = new Date(earliestPunch);
+                shiftEndDate.setHours(shiftEndH, shiftEndM, 0, 0);
 
-            let action: 'insert' | 'update' | 'skip' = 'insert';
-            let error;
+                if (shiftEndDate <= shiftStartDate) {
+                    shiftEndDate.setDate(shiftEndDate.getDate() + 1);
+                }
+
+                const midMs = (shiftStartDate.getTime() + shiftEndDate.getTime()) / 2;
+                shiftMidpoint = new Date(midMs);
+            }
+
+            // Check existing attendance record for this user+date
+            const { data: existing } = await supabase
+                .from('attendance')
+                .select('id, attendance_source, check_in_time, check_out_time')
+                .eq('user_id', userId)
+                .eq('date', dateStr)
+                .single();
+
+            if (existing && existing.attendance_source !== 'biometric' && existing.attendance_source !== null) {
+                if (report) {
+                    report.push({
+                        employee_id: empId,
+                        date: dateStr,
+                        user_found: true,
+                        user_id: userId,
+                        action: 'skip',
+                        reason: `Existing record source is ${existing.attendance_source}`
+                    });
+                }
+                continue;
+            }
+
+            const isAfterMidpoint = shiftMidpoint ? earliestPunch.getTime() > shiftMidpoint.getTime() : false;
+            const hasExistingCheckIn = (existing?.check_in_time && existing?.attendance_source !== 'biometric') ? true : false;
+
+            let finalCheckIn: Date | null = null;
+            let finalCheckOut: Date | null = null;
+            let attendanceRemarks = 'Biometric check-in';
+
+            if (isAfterMidpoint && !hasExistingCheckIn) {
+                finalCheckIn = null;
+                finalCheckOut = punches[punches.length - 1] ?? earliestPunch;
+                attendanceRemarks = 'Biometric check-out only (no check-in)';
+            } else {
+                finalCheckIn = earliestPunch;
+                const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+                const validCheckOuts = punches.filter(p => p.getTime() >= (earliestPunch.getTime() + FOUR_HOURS_MS));
+                finalCheckOut = validCheckOuts.length > 0 ? validCheckOuts[validCheckOuts.length - 1] ?? null : null;
+
+                if (shiftInfo) {
+                    const startParts = shiftInfo.start_time.split(':');
+                    const shiftH = parseInt(startParts[0] || '0', 10);
+                    const shiftM = parseInt(startParts[1] || '0', 10);
+
+                    const shiftStart = new Date(finalCheckIn);
+                    shiftStart.setHours(shiftH, shiftM, 0, 0);
+
+                    const graceEnd = new Date(shiftStart.getTime() + shiftInfo.grace_minutes * 60 * 1000);
+
+                    if (finalCheckIn < shiftStart) {
+                        attendanceRemarks = 'Arrived Early';
+                    } else if (finalCheckIn <= graceEnd) {
+                        attendanceRemarks = 'Arrived On Time';
+                    } else {
+                        attendanceRemarks = 'Arrived Late';
+                    }
+                } else {
+                    const checkInHours = finalCheckIn.getHours();
+                    const checkInMinutes = finalCheckIn.getMinutes();
+                    const isEarly = checkInHours < 9 || (checkInHours === 9 && checkInMinutes < 40);
+                    attendanceRemarks = isEarly ? 'Arrived Early' : 'Arrived Late';
+                }
+            }
+
+            let workHours = 0;
+            if (finalCheckIn && finalCheckOut) {
+                const diffMs = finalCheckOut.getTime() - finalCheckIn.getTime();
+                workHours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
+            }
+
+            let action: 'insert' | 'update' | 'error' | 'skip' = 'insert';
+            let errorMsg = null;
 
             if (existing) {
-                const remarksChanged = existing.remarks !== statusRemarks;
-                // Update if we have a checkout now AND didn't before
-                // OR if the remarks have changed (e.g. shift reached the end)
-                if ((!existing.check_out_time && checkOut) || remarksChanged) {
-                    const res = await supabase.from('attendance').update(payload).eq('id', existing.id);
-                    error = res.error;
-                    action = 'update';
+                // When updating...
+                if (hasExistingCheckIn && !existing.check_out_time && finalCheckOut) {
+                    const existingCheckInTime = new Date(existing.check_in_time as string);
+                    const mergedWorkHours = parseFloat(((finalCheckOut.getTime() - existingCheckInTime.getTime()) / (1000 * 60 * 60)).toFixed(2));
+                    const res = await supabase.from('attendance').update({
+                        check_out_time: finalCheckOut.toISOString(),
+                        total_work_hours: mergedWorkHours,
+                        remarks: existing.check_in_time ? attendanceRemarks : 'Biometric check-out only (no check-in)'
+                    }).eq('id', existing.id);
+                    if (res.error) errorMsg = res.error.message;
                 } else {
-                    action = 'skip';
+                    const res = await supabase.from('attendance').update({
+                        check_in_time: finalCheckIn ? finalCheckIn.toISOString() : null,
+                        check_out_time: finalCheckOut ? finalCheckOut.toISOString() : null,
+                        attendance_source: 'biometric',
+                        status: 'present',
+                        total_work_hours: workHours,
+                        biometric_device_id: device.id,
+                        remarks: attendanceRemarks
+                    }).eq('id', existing.id);
+                    if (res.error) errorMsg = res.error.message;
                 }
+                action = errorMsg ? 'error' : 'update';
             } else {
+                const payload = {
+                    user_id: userId,
+                    date: dateStr,
+                    check_in_time: finalCheckIn ? finalCheckIn.toISOString() : null,
+                    check_out_time: finalCheckOut ? finalCheckOut.toISOString() : null,
+                    attendance_source: 'biometric',
+                    status: 'present',
+                    total_work_hours: workHours,
+                    biometric_device_id: device.id,
+                    remarks: attendanceRemarks
+                };
                 const res = await supabase.from('attendance').insert(payload);
-                error = res.error;
+                if (res.error) errorMsg = res.error.message;
+                action = errorMsg ? 'error' : 'insert';
             }
 
-            if (!error && action !== 'skip') successfulUpdates++;
-            report?.push({ 
-                employee_id: empId, 
-                date: dateStr, 
-                user_found: true, 
-                user_id: userData.id, 
-                action: error ? 'error' : action, 
-                reason: error ? error.message : (action === 'skip' ? 'Already up to date' : 'Success')
-            });
+            if (!errorMsg) successfulUpdates++;
+
+            if (report) {
+                report.push({ 
+                    employee_id: empId, 
+                    date: dateStr, 
+                    user_found: true, 
+                    user_id: userId, 
+                    action: action, 
+                    reason: errorMsg ? errorMsg : 'Success'
+                });
+            }
         }
 
         return successfulUpdates;

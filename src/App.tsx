@@ -113,6 +113,7 @@ import NativePayrollDashboard from './pages/hrms/NativePayrollDashboard'
 import PayrollIntegration from './pages/hrms/PayrollIntegration'
 import BiometricIntegration from './pages/hrms/BiometricIntegration'
 import MyPerformance from './pages/hrms/performance/MyPerformance'
+import EmployeePerformancePage from './pages/hrms/performance/EmployeePerformancePage'
 import OrganizationAnalytics from './pages/hrms/performance/OrganizationAnalytics'
 import OrganizationAnalyticsCRM from './pages/organizations/Analytics'
 import OrganizationHrList from './pages/organizations/hr/HrList'
@@ -235,6 +236,13 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent', 'other']}>
                                 <MyPerformance />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/performance/employee/:employeeId" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager']}>
+                                <EmployeePerformancePage />
                               </RoleGuard>
                             </FeatureGuard>
                           } />
