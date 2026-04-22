@@ -381,7 +381,7 @@ export class LeaveService {
           *,
           leave_type:leave_types (*),
           user:users!leave_requests_user_id_fkey (id, name, email),
-          approver:users!leave_requests_approved_by_fkey (id, name, email)
+          approver:users!leave_requests_approved_by_fkey (id, name, email, role)
         `
         )
 

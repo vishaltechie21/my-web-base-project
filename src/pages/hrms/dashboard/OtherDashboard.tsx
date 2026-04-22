@@ -11,6 +11,7 @@ import { AttendanceService } from '../../../services/attendanceService'
 import { LeaveService } from '../../../services/leaveService'
 import { DocumentService } from '../../../services/documentService'
 import Loader from '../../../components/Loader'
+import { StatCard } from './components/StatCard'
 
 interface OtherDashboardProps {
   profile: CrmUserProfile
@@ -278,107 +279,53 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         </div>
       </div>
 
-      {/* KPI Stats Strip */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Work Hours Card */}
-        <div
+        <StatCard
+          title={config.statLabels.hours}
+          value={`${stats.workHours.toFixed(1)} hrs`}
+          icon="fas fa-clock"
           onClick={() => navigate('/hrms/attendance')}
-          className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-neutral-600 mb-1">{config.statLabels.hours}</p>
-              <div className="flex items-baseline gap-1">
-                <p className="text-3xl font-bold text-blue-600">{stats.workHours.toFixed(1)}</p>
-                <span className="text-sm font-medium text-neutral-400">hrs</span>
-              </div>
-            </div>
-            <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center">
-              <i className="fas fa-clock text-blue-600 text-xl"></i>
-            </div>
-          </div>
-          <p className="text-xs text-neutral-500 mt-2">
-            This month's productivity
-          </p>
-        </div>
+          variant="info"
+          subtext="This month's productivity"
+        />
 
-        {/* Leave Balance Card */}
-        <div
+        <StatCard
+          title={config.statLabels.leaves}
+          value={`${stats.leaveBalance} days`}
+          icon="fas fa-umbrella-beach"
           onClick={() => navigate('/hrms/leaves')}
-          className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-neutral-600 mb-1">{config.statLabels.leaves}</p>
-              <div className="flex items-baseline gap-1">
-                <p className="text-3xl font-bold text-emerald-600">{stats.leaveBalance}</p>
-                <span className="text-sm font-medium text-neutral-400">days</span>
-              </div>
-            </div>
-            <div className="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center">
-              <i className="fas fa-umbrella-beach text-emerald-600 text-xl"></i>
-            </div>
-          </div>
-          <p className="text-xs text-neutral-500 mt-2">Available Balance</p>
-        </div>
+          variant="success"
+          subtext="Available Balance"
+        />
 
-        {/* Pending Tasks / Team Stats Card */}
         {isManager && managerStats ? (
-          <div
+          <StatCard
+            title="Team Presence"
+            value={`${managerStats?.presentToday} / ${managerStats?.totalTeamMembers}`}
+            icon="fas fa-users"
             onClick={() => navigate('/hrms/employees')}
-            className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-neutral-600 mb-1">Team Presence</p>
-                <div className="flex items-baseline gap-1">
-                  <p className="text-3xl font-bold text-amber-600">{managerStats?.presentToday}</p>
-                  <span className="text-sm font-medium text-neutral-400">/ {managerStats?.totalTeamMembers}</span>
-                </div>
-              </div>
-              <div className="w-12 h-12 bg-amber-50 rounded-xl flex items-center justify-center">
-                <i className="fas fa-users text-amber-600 text-xl"></i>
-              </div>
-            </div>
-            <p className="text-xs text-neutral-500 mt-2">Active Now</p>
-          </div>
+            variant="warning"
+            subtext="Active Now"
+          />
         ) : (
-          <div
+          <StatCard
+            title={config.statLabels.tasks}
+            value={stats.pendingTasks}
+            icon="fas fa-tasks"
             onClick={() => navigate('/hrms/tasks')}
-            className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-neutral-600 mb-1">{config.statLabels.tasks}</p>
-                <p className="text-3xl font-bold text-amber-600">{stats.pendingTasks}</p>
-              </div>
-              <div className="w-12 h-12 bg-amber-50 rounded-xl flex items-center justify-center">
-                <i className="fas fa-tasks text-amber-600 text-xl"></i>
-              </div>
-            </div>
-            <p className="text-xs text-neutral-500 mt-2">Action Required</p>
-          </div>
+            variant="warning"
+            subtext="Action Required"
+          />
         )}
 
-        {/* KPI Score Card */}
-        <div
+        <StatCard
+          title={config.statLabels.score}
+          value={`${stats.performanceScore} / 100`}
+          icon="fas fa-chart-pie"
           onClick={() => navigate('/hrms/performance')}
-          className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 cursor-pointer hover:shadow-xl transition-shadow"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-neutral-600 mb-1">{config.statLabels.score}</p>
-              <div className="flex items-baseline gap-1">
-                <p className="text-3xl font-bold text-purple-600">{stats.performanceScore}</p>
-                <span className="text-sm font-medium text-neutral-400">/ 100</span>
-              </div>
-            </div>
-            <div className="w-12 h-12 bg-purple-50 rounded-xl flex items-center justify-center">
-              <i className="fas fa-chart-pie text-purple-600 text-xl"></i>
-            </div>
-          </div>
-          <p className="text-xs text-neutral-500 mt-2">Good Standing</p>
-        </div>
+          variant="primary"
+          subtext="Good Standing"
+        />
       </div>
 
       {/* Main Layout Split */}
@@ -389,16 +336,22 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           {/* Manager Specific: Team Overview */}
           {isManager && managerStats && (
             <div className="grid grid-cols-2 gap-6">
-              <div className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 text-center hover:shadow-xl transition-shadow cursor-pointer" onClick={() => navigate('/hrms/employees')}>
-                <div className="text-neutral-600 text-sm font-medium mb-1">Total Team</div>
-                <div className="text-3xl font-bold text-primary">{managerStats?.totalTeamMembers}</div>
-                <div className="text-xs text-neutral-500 mt-2">Manage Team</div>
-              </div>
-              <div className="bg-white p-6 rounded-lg shadow-lg border border-neutral-200 text-center hover:shadow-xl transition-shadow cursor-pointer" onClick={() => navigate('/hrms/leaves')}>
-                <div className="text-neutral-600 text-sm font-medium mb-1">Pending Leaves</div>
-                <div className="text-3xl font-bold text-warning">{managerStats?.pendingTeamLeaveRequests}</div>
-                <div className="text-xs text-neutral-500 mt-2">Review Requests</div>
-              </div>
+              <StatCard
+                title="Total Team"
+                value={managerStats?.totalTeamMembers}
+                icon="fas fa-users"
+                onClick={() => navigate('/hrms/employees')}
+                variant="primary"
+                subtext="Manage Team"
+              />
+              <StatCard
+                title="Pending Leaves"
+                value={managerStats?.pendingTeamLeaveRequests}
+                icon="fas fa-calendar-check"
+                onClick={() => navigate('/hrms/leaves')}
+                variant="warning"
+                subtext="Review Requests"
+              />
             </div>
           )}
 

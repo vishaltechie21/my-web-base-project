@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
 import { LeavePolicyService } from '../../../services/leavePolicyService'
+import { WorkingDayPlanService, DAY_LABELS } from '../../../services/workingDayPlanService'
 import { RoleGuard } from '../../../components/layout/RoleGuard'
-import type { LeaveType } from '../../../types/hrms'
+import type { LeaveType, WorkingDayPlan } from '../../../types/hrms'
 import Swal from 'sweetalert2'
 import { useNavigate } from 'react-router-dom'
 
@@ -20,6 +21,7 @@ export default function LeaveApply() {
     reason: ''
   })
   const [availableDays, setAvailableDays] = useState<number | null>(null)
+  const [employeePlan, setEmployeePlan] = useState<WorkingDayPlan | null>(null)
 
   const loadLeaveTypes = useCallback(async () => {
     if (!profile) return
@@ -43,6 +45,25 @@ export default function LeaveApply() {
   useEffect(() => {
     void loadLeaveTypes()
   }, [profile, loadLeaveTypes])
+
+  // Load the employee's working day plan
+  useEffect(() => {
+    const loadPlan = async () => {
+      if (!profile || !profile.working_day_plan_id) {
+        setEmployeePlan(null)
+        return
+      }
+      try {
+        const planService = new WorkingDayPlanService(profile)
+        const plan = await planService.getPlanById(profile.working_day_plan_id)
+        setEmployeePlan(plan)
+      } catch (error) {
+        console.error('Error loading working day plan:', error)
+        setEmployeePlan(null)
+      }
+    }
+    void loadPlan()
+  }, [profile])
 
   // Calculate available days when leave type is selected
   useEffect(() => {
@@ -86,10 +107,24 @@ export default function LeaveApply() {
     return isSickLeave() ? new Date().toISOString().split('T')[0] : ''
   }
 
-  // Calculate total days
+  // Calculate total days (only working days if plan assigned)
   const calculateTotalDays = () => {
     if (!formData.start_date || !formData.end_date) return 0
 
+    const startDate = new Date(formData.start_date)
+    const endDate = new Date(formData.end_date)
+
+    if (employeePlan) {
+      return WorkingDayPlanService.getWorkingDaysInRange(employeePlan, startDate, endDate)
+    }
+
+    const timeDiff = endDate.getTime() - startDate.getTime()
+    return Math.ceil(timeDiff / (1000 * 60 * 60 * 24)) + 1
+  }
+
+  // Calculate raw calendar days for computing non-working days
+  const calculateCalendarDays = () => {
+    if (!formData.start_date || !formData.end_date) return 0
     const startDate = new Date(formData.start_date)
     const endDate = new Date(formData.end_date)
     const timeDiff = endDate.getTime() - startDate.getTime()
@@ -373,6 +408,33 @@ export default function LeaveApply() {
                 </div>
               </div>
             )}
+
+            {/* Working Days Notification */}
+            {employeePlan && totalDays > 0 && (() => {
+              const calendarDays = calculateCalendarDays()
+              const nonWorkingDays = calendarDays - totalDays
+              if (nonWorkingDays <= 0) return null
+              const workingDayNames = employeePlan.working_days
+                .slice()
+                .sort((a, b) => a - b)
+                .map(d => DAY_LABELS[d])
+                .join(', ')
+
+              return (
+                <div className="p-4 rounded-lg border bg-info/5 border-info/20">
+                  <div className="flex items-start gap-2">
+                    <i className="fas fa-info-circle text-info mt-0.5 flex-shrink-0"></i>
+                    <div className="text-sm text-neutral-700">
+                      <p className="font-medium text-info mb-1">Working Days Notice</p>
+                      <p>Your working days are <strong>{workingDayNames}</strong>. Leaves are applicable only on working days.</p>
+                      <p className="mt-1 text-neutral-500">
+                        {nonWorkingDays} non-working day{nonWorkingDays !== 1 ? 's' : ''} in this range will not be deducted.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )
+            })()}
 
             {/* Reason */}
             <div>
