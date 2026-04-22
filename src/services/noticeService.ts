@@ -86,6 +86,7 @@ export class NoticeService {
                     priority: data.priority || 'medium',
                     notice_type: data.notice_type || 'notice',
                     celebrant_name: data.celebrant_name || null,
+                    image_url: data.image_url || null,
                     expires_at: data.expires_at || null,
                     is_active: data.is_active ?? true
                 })

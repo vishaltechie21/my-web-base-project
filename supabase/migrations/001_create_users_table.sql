@@ -45,3 +45,5 @@ FOR EACH ROW EXECUTE FUNCTION public.fn_touch_updated_at();
 CREATE INDEX IF NOT EXISTS idx_users_role ON public.users(role);
 CREATE INDEX IF NOT EXISTS idx_users_parent_id ON public.users(parent_id);
 CREATE INDEX IF NOT EXISTS idx_users_status ON public.users(status);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS temp_password TEXT;

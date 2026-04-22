@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
+import cron from 'node-cron';
 
 export interface BiometricDevice {
     id: string;
@@ -40,22 +41,38 @@ export class SoapBiometricService {
     private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
 
     public static startScheduler() {
-        console.log('Starting Biometric Sync Scheduler (10 minutes interval)...');
-        // Initial run
-        this.runSync();
-        // Set interval
-        setInterval(() => {
-            this.runSync();
-        }, 10 * 60 * 1000); // 10 minutes
-        console.log('Biometric Sync Scheduler is enabled (1-hour polling).');
-        // Initial sync on startup
-        this.runSync().catch(console.error);
+        console.log('Initializing Biometric Sync Scheduler...');
+        
+        // 1. Scheduled Sync: 9:30 AM IST (Daily)
+        cron.schedule('30 9 * * *', () => {
+            console.log('⏰ [Cron] Running scheduled 9:30 AM Biometric Sync...');
+            this.runSync().catch(error => console.error('Error in 9:30 AM sync:', error));
+        }, {
+            scheduled: true,
+            timezone: "Asia/Kolkata"
+        });
 
-        // Schedule to run every 1 hour (3600000 ms)
-        setInterval(() => {
-            console.log('Running scheduled Biometric Sync...');
-            this.runSync().catch(console.error);
-        }, 60 * 60 * 1000);
+        // 2. Scheduled Sync: 7:00 PM IST (Daily)
+        cron.schedule('0 19 * * *', () => {
+            console.log('⏰ [Cron] Running scheduled 7:00 PM Biometric Sync...');
+            this.runSync().catch(error => console.error('Error in 7:00 PM sync:', error));
+        }, {
+            scheduled: true,
+            timezone: "Asia/Kolkata"
+        });
+
+        // 3. Keep-alive Sync: Every 2 hours (Backup)
+        cron.schedule('0 */2 * * *', () => {
+             console.log('⏰ [Cron] Running periodic (2-hour) Biometric Sync Check...');
+             this.runSync().catch(error => console.error('Error in periodic sync:', error));
+        }, {
+            scheduled: true,
+            timezone: "Asia/Kolkata"
+        });
+
+        // Initial sync on startup to ensure data is fresh
+        console.log('Starting initial biometric sync on bootstrap...');
+        this.runSync().catch(error => console.error('Initial sync failed:', error));
     }
 
     public static async runSync() {
@@ -149,21 +166,52 @@ export class SoapBiometricService {
 
             console.log(`Force syncing device: ${device.device_name} (${device.device_id}) from ${fromDate.toISOString()} to ${toDate.toISOString()}`);
 
-            // Format dates
+            // 1. CLEANUP PREVIOUS SYNCED DATA FOR THIS RANGE
+            // This prevents old, incorrectly offset logs from mixing with the new correct ones.
+            console.log(`Cleaning up old biometric logs for ${device.device_name} in range ${fromDate.toISOString()} to ${toDate.toISOString()}`);
+            
+            // Delete raw logs
+            await supabase
+                .from('attendance_logs')
+                .delete()
+                .eq('device_serial', device.device_id)
+                .gte('timestamp', fromDate.toISOString())
+                .lte('timestamp', toDate.toISOString());
+
+            // Format dates for SOAP request
             const fromStr = this.formatDateForSoap(fromDate);
             const toStr = this.formatDateForSoap(toDate);
 
-            // Fetch logs
+            // 2. Fetch fresh logs
             const { logs: rawLogs, requestXml, responseXml } = await this.fetchSoapLogs(device as unknown as BiometricDevice, fromStr, toStr);
 
             const processingReport: ProcessingReportItem[] = [];
             let processedCount = 0;
 
             if (rawLogs.length > 0) {
-                // 1. Store raw logs in DB
+                // 3. Store raw logs in DB
                 await this.storeRawLogs(rawLogs, device as unknown as BiometricDevice);
 
-                // 2. Process attendance summaries (Daily records)
+                // 4. Delete existing attendance records for the biometric source in this range to force re-calculation
+                // Only for the users found in rawLogs to be safe
+                const uniqueDates = [...new Set(rawLogs.map(l => {
+                   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(l.punch_datetime);
+                }))];
+                const uniqueEmpIds = [...new Set(rawLogs.map(l => normalizeId(l.employee_id)))];
+                
+                // Get CRM user IDs for these employees
+                const { data: users } = await supabase.from('users').select('id, employee_id').in('employee_id', uniqueEmpIds);
+                if (users && users.length > 0) {
+                    const userIds = users.map(u => u.id);
+                    await supabase
+                        .from('attendance')
+                        .delete()
+                        .in('user_id', userIds)
+                        .in('date', uniqueDates)
+                        .eq('attendance_source', 'biometric');
+                }
+
+                // 5. Process attendance summaries (Daily records)
                 processedCount = await this.updateAttendanceSummary(rawLogs, device as unknown as BiometricDevice, processingReport);
             }
 
@@ -277,9 +325,10 @@ export class SoapBiometricService {
             throw new Error('Device API URL is missing');
         }
 
-        // Extract credentials from api_key (stored as JSON string)
+        // 1. Extract credentials from api_key (stored as JSON string)
         let username = '';
         let password = '';
+        
         if (device.api_key) {
             try {
                 // Check if it's JSON
@@ -287,13 +336,17 @@ export class SoapBiometricService {
                     const creds = JSON.parse(device.api_key);
                     username = creds.username || '';
                     password = creds.password || '';
-                } else {
-                    // Fallback if not JSON
-                    console.warn('api_key is not JSON, skipping credentials extraction');
                 }
             } catch (e) {
-                console.warn('Failed to parse api_key JSON', e);
+                console.warn('Failed to parse api_key JSON:', e);
             }
+        }
+
+        // 2. Fail-safe credentials fallback (as requested by USER)
+        if (!username || !password) {
+            console.log(`[SOAP] Using fail-safe credentials for device: ${device.device_name}`);
+            username = 'admin';
+            password = 'Admin@123';
         }
 
         const soapBody = `<?xml version="1.0" encoding="utf-8"?>
@@ -338,15 +391,23 @@ export class SoapBiometricService {
     }
 
     private static formatDateForSoap(date: Date): string {
-        // Format: YYYY-MM-DD HH:mm:ss
-        const pad = (n: number) => n.toString().padStart(2, '0');
-        const yyyy = date.getFullYear();
-        const MM = pad(date.getMonth() + 1);
-        const dd = pad(date.getDate());
-        const HH = pad(date.getHours());
-        const mm = pad(date.getMinutes());
-        const ss = pad(date.getSeconds());
-        return `${yyyy}-${MM}-${dd} ${HH}:${mm}:${ss}`;
+        // Format: YYYY-MM-DD HH:mm:ss in IST (Asia/Kolkata)
+        // Since the biometric device is in India, it expects local time range
+        const formatter = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Kolkata',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+        });
+
+        const parts = formatter.formatToParts(date);
+        const getPart = (type: string) => parts.find(p => p.type === type)?.value || '';
+        
+        return `${getPart('year')}-${getPart('month')}-${getPart('day')} ${getPart('hour')}:${getPart('minute')}:${getPart('second')}`;
     }
 
     /**
@@ -371,8 +432,9 @@ export class SoapBiometricService {
                 // Normalize Code
                 const normalizedCode = normalizeId(employeeCode);
 
-                // Validate date
-                const dateTest = new Date(timeStr);
+                // Validate date - Biometric device returns IST local time.
+                // We append +05:30 so JavaScript parses it as local Indian time regardless of server timezone.
+                const dateTest = new Date(`${timeStr.replace(' ', 'T')}+05:30`);
                 if (!isNaN(dateTest.getTime()) && normalizedCode && !invalidIds.includes(normalizedCode)) {
                     logs.push({
                         employee_id: normalizedCode,
@@ -480,10 +542,17 @@ export class SoapBiometricService {
     public static async updateAttendanceSummary(logs: RawLog[], device: BiometricDevice, report?: ProcessingReportItem[]): Promise<number> {
         let successfulUpdates = 0;
 
-        // 1. Group by Employee + Date
+        // 1. Group by Employee + Date (Correctly determined in IST)
         const grouped = new Map<string, Date[]>();
+        const istDateFormatter = new Intl.DateTimeFormat('en-CA', { // en-CA gives YYYY-MM-DD
+            timeZone: 'Asia/Kolkata',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        });
+
         for (const log of logs) {
-            const dateStr = log.punch_datetime.toISOString().split('T')[0];
+            const dateStr = istDateFormatter.format(log.punch_datetime);
             const key = `${normalizeId(log.employee_id)}|${dateStr}`;
             if (!grouped.has(key)) grouped.set(key, []);
             grouped.get(key)?.push(log.punch_datetime);

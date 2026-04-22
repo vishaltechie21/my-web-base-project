@@ -10,6 +10,7 @@
     "build:dev": "tsc -b && vite build --mode development",
     "build:prod": "tsc -b && vite build --mode production",
     "lint": "eslint .",
+    "validate": "node scripts/validate-project.mjs",
     "create:admin": "node scripts/create-administrator.mjs",
     "create:admin:prod": "NODE_ENV=production node scripts/create-administrator.mjs",
     "gen:types:dev": "npx supabase gen types typescript --linked --schema public > supabase/types/database.types.ts",
