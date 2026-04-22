@@ -53,6 +53,10 @@ export default function Leaves() {
   };
   const [requestSubView, setRequestSubView] = useState<RequestSubView>(getInitialSubView);
 
+  // Remember the last requests sub-view & status filter so switching back to the tab restores them
+  const lastRequestSubViewRef = useRef<RequestSubView>(getInitialSubView());
+  const lastStatusFilterRef = useRef<string | null>(statusFromUrl);
+
   // Dynamic tab label based on active sub-view
   const requestsTabLabel = useMemo(() => {
     switch (requestSubView) {
@@ -73,13 +77,27 @@ export default function Leaves() {
     if (tab === 'monthLeaves') {
       setActiveTab('requests');
       setRequestSubView('monthLeaves');
+      lastRequestSubViewRef.current = 'monthLeaves';
+      lastStatusFilterRef.current = null;
     } else if (tab === 'todayLeaves') {
       setActiveTab('requests');
       setRequestSubView('todayLeaves');
+      lastRequestSubViewRef.current = 'todayLeaves';
+      lastStatusFilterRef.current = null;
     } else if (tab === 'requests') {
       const status = searchParams.get('status');
-      if (status === 'pending') setRequestSubView('pendingRequests');
-      else if (status === 'approved') setRequestSubView('approvedRequests');
+      if (status === 'pending') {
+        setRequestSubView('pendingRequests');
+        lastRequestSubViewRef.current = 'pendingRequests';
+        lastStatusFilterRef.current = 'pending';
+      } else if (status === 'approved') {
+        setRequestSubView('approvedRequests');
+        lastRequestSubViewRef.current = 'approvedRequests';
+        lastStatusFilterRef.current = 'approved';
+      } else {
+        // Also sync when user changes status dropdown to 'all' or other values
+        lastStatusFilterRef.current = status;
+      }
     }
   }, [searchParams]);
   const [filteredTeamMemberId, setFilteredTeamMemberId] = useState<string | null>(null)
@@ -174,7 +192,10 @@ export default function Leaves() {
     const teamMemberId = searchParams.get('teamMemberId')
     if (teamMemberId) {
       setFilteredTeamMemberId(teamMemberId)
-      setActiveTab('requests')
+      // Don't force setActiveTab('requests') here — the tab is already
+      // determined by the 'tab' search param and the useEffect above.
+      // Forcing it caused every tab switch to snap back to 'requests'
+      // whenever teamMemberId was present in the URL.
     }
   }, [searchParams, isHrSelfMode])
 
@@ -834,6 +855,8 @@ export default function Leaves() {
                     return sp;
                   }, { replace: true });
                   setRequestSubView('allLeaves');
+                  lastRequestSubViewRef.current = 'allLeaves';
+                  lastStatusFilterRef.current = null;
                 } else {
                   setSearchParams(prev => {
                     const sp = new URLSearchParams(prev);
@@ -843,6 +866,8 @@ export default function Leaves() {
                   }, { replace: true });
                   setActiveTab('requests');
                   setRequestSubView('pendingRequests');
+                  lastRequestSubViewRef.current = 'pendingRequests';
+                  lastStatusFilterRef.current = 'pending';
                 }
               }}
             />
@@ -864,6 +889,8 @@ export default function Leaves() {
                     return sp;
                   }, { replace: true });
                   setRequestSubView('allLeaves');
+                  lastRequestSubViewRef.current = 'allLeaves';
+                  lastStatusFilterRef.current = null;
                 } else {
                   setSearchParams(prev => {
                     const sp = new URLSearchParams(prev);
@@ -873,6 +900,8 @@ export default function Leaves() {
                   }, { replace: true });
                   setActiveTab('requests');
                   setRequestSubView('monthLeaves');
+                  lastRequestSubViewRef.current = 'monthLeaves';
+                  lastStatusFilterRef.current = null;
                 }
               }}
             />
@@ -894,6 +923,8 @@ export default function Leaves() {
                     return sp;
                   }, { replace: true });
                   setRequestSubView('allLeaves');
+                  lastRequestSubViewRef.current = 'allLeaves';
+                  lastStatusFilterRef.current = null;
                 } else {
                   setSearchParams(prev => {
                     const sp = new URLSearchParams(prev);
@@ -903,6 +934,8 @@ export default function Leaves() {
                   }, { replace: true });
                   setActiveTab('requests');
                   setRequestSubView('approvedRequests');
+                  lastRequestSubViewRef.current = 'approvedRequests';
+                  lastStatusFilterRef.current = 'approved';
                 }
               }}
             />
@@ -925,6 +958,8 @@ export default function Leaves() {
                       return sp;
                     }, { replace: true });
                     setRequestSubView('allLeaves');
+                    lastRequestSubViewRef.current = 'allLeaves';
+                    lastStatusFilterRef.current = null;
                   } else {
                     setSearchParams(prev => {
                       const sp = new URLSearchParams(prev);
@@ -934,6 +969,8 @@ export default function Leaves() {
                     }, { replace: true });
                     setActiveTab('requests');
                     setRequestSubView('todayLeaves');
+                    lastRequestSubViewRef.current = 'todayLeaves';
+                    lastStatusFilterRef.current = null;
                   }
                 } else {
                   setSearchParams(prev => {
@@ -954,32 +991,50 @@ export default function Leaves() {
         <div className="flex space-x-1">
           {[
             { id: 'requests', label: requestsTabLabel, icon: 'fas fa-list' },
-            ...(canManageLeaveTypes ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : []),
             // Show Leave Balance tab for everyone (including organizations)
             ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
+            ...(canManageLeaveTypes ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : []),
           ].map((tab) => (
             <button
               key={tab.id}
               onClick={() => {
-                setSearchParams(prev => {
-                  const sp = new URLSearchParams(prev);
-                  sp.set('tab', tab.id);
-                  if (tab.id !== 'requests') sp.delete('status');
-                  return sp;
-                }, { replace: true });
-                setActiveTab(tab.id as 'requests' | 'calendar' | 'balance' | 'types');
-                // Reset sub-view to default when clicking the All Leaves tab
                 if (tab.id === 'requests') {
-                  setRequestSubView('allLeaves');
-                  // Also clear status filter
+                  // Restore the last sub-view & status filter the user had
+                  const savedSubView = lastRequestSubViewRef.current;
+                  const savedStatus = lastStatusFilterRef.current;
+                  setRequestSubView(savedSubView);
                   setSearchParams(prev => {
                     const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
+                    // Map sub-views that use a different tab key in the URL
+                    if (savedSubView === 'monthLeaves') {
+                      sp.set('tab', 'monthLeaves');
+                    } else if (savedSubView === 'todayLeaves') {
+                      sp.set('tab', 'todayLeaves');
+                    } else {
+                      sp.set('tab', 'requests');
+                    }
+                    if (savedStatus && savedStatus !== 'all') {
+                      sp.set('status', savedStatus);
+                    } else {
+                      sp.delete('status');
+                    }
+                    return sp;
+                  }, { replace: true });
+                } else {
+                  // Save current requests state before leaving
+                  if (activeTab === 'requests') {
+                    lastRequestSubViewRef.current = requestSubView;
+                    lastStatusFilterRef.current = searchParams.get('status');
+                  }
+                  setSearchParams(prev => {
+                    const sp = new URLSearchParams(prev);
+                    sp.set('tab', tab.id);
                     sp.delete('status');
                     return sp;
                   }, { replace: true });
                 }
+                setActiveTab(tab.id as 'requests' | 'calendar' | 'balance' | 'types');
               }}
               className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors cursor-pointer ${activeTab === tab.id
                 ? 'border-primary text-primary'
@@ -1450,52 +1505,51 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile, 
 
           {/* Pagination Controls */}
           {totalPages > 1 && (
-            <div className="flex flex-col sm:flex-row justify-between items-center sm:hidden md:flex mt-6 gap-4">
-              <span className="text-sm text-neutral-600 w-full sm:w-auto text-center sm:text-left">
-                Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, requests.length)} of {requests.length} entries
-              </span>
-              <div className="flex space-x-2 w-full sm:w-auto justify-center">
-                <button
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={currentPage === 1}
-                  className="px-3 py-1 border border-neutral-300 rounded text-sm disabled:opacity-50 hover:bg-neutral-50 transition-colors"
-                >
-                  Previous
-                </button>
-                <div className="flex space-x-1 max-w-[150px] sm:max-w-none overflow-x-auto">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
-                    // Show max 5 pages logic: show first, last, current, and adjacent to current
-                    if (
-                      totalPages <= 5 ||
-                      page === 1 ||
-                      page === totalPages ||
-                      (page >= currentPage - 1 && page <= currentPage + 1)
-                    ) {
-                      return (
-                        <button
-                          key={page}
-                          onClick={() => setCurrentPage(page)}
-                          className={`min-w-[32px] h-8 rounded text-sm flex items-center justify-center flex-shrink-0 ${currentPage === page ? 'bg-primary text-white border border-primary' : 'border border-neutral-300 hover:bg-neutral-50'}`}
-                        >
-                          {page}
-                        </button>
-                      );
-                    } else if (
-                      (page === currentPage - 2 && currentPage > 3) ||
-                      (page === currentPage + 2 && currentPage < totalPages - 2)
-                    ) {
-                      return <span key={page} className="px-1 text-neutral-500 self-end select-none">...</span>;
-                    }
-                    return null;
-                  })}
+            <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => setCurrentPage(1)}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <i className="fas fa-angle-double-left mr-1"></i>
+                    First
+                  </button>
+                  <button
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <i className="fas fa-angle-left mr-1"></i>
+                    Previous
+                  </button>
                 </div>
-                <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={currentPage === totalPages}
-                  className="px-3 py-1 border border-neutral-300 rounded text-sm disabled:opacity-50 hover:bg-neutral-50 transition-colors"
-                >
-                  Next
-                </button>
+
+                <div className="flex items-center space-x-2">
+                  <span className="text-sm text-neutral-600">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                </div>
+
+                <div className="flex items-center space-x-2">
+                  <button
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Next
+                    <i className="fas fa-angle-right ml-1"></i>
+                  </button>
+                  <button
+                    onClick={() => setCurrentPage(totalPages)}
+                    disabled={currentPage === totalPages}
+                    className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    Last
+                    <i className="fas fa-angle-double-right ml-1"></i>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -1771,25 +1825,52 @@ function TodayLeavesTab({
             })}
           </div>
 
-          <div className="mt-6 flex items-center justify-between">
-            <p className="text-sm text-neutral-600">
-              Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, todayLeaveRequests.length)} of {todayLeaveRequests.length} leaves
-            </p>
-            <div className="flex space-x-2">
-              <button
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="px-3 py-1 border rounded text-sm hover:bg-neutral-50 disabled:opacity-50"
-              >
-                Previous
-              </button>
-              <button
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages || totalPages === 0}
-                className="px-3 py-1 border rounded text-sm hover:bg-neutral-50 disabled:opacity-50"
-              >
-                Next
-              </button>
+          {/* Pagination Controls */}
+          <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-double-left mr-1"></i>
+                  First
+                </button>
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-left mr-1"></i>
+                  Previous
+                </button>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <span className="text-sm text-neutral-600">
+                  Page {currentPage} of {totalPages}
+                </span>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Next
+                  <i className="fas fa-angle-right ml-1"></i>
+                </button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Last
+                  <i className="fas fa-angle-double-right ml-1"></i>
+                </button>
+              </div>
             </div>
           </div>
         </>
@@ -4198,39 +4279,51 @@ function MonthLeavesTab({
           </div>
 
           {/* Pagination Controls */}
-          <div className="mt-6 flex flex-col sm:flex-row justify-between items-center gap-4">
-            <span className="text-sm text-neutral-600">
-              Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, monthLeaveRequests.length)} of {monthLeaveRequests.length} leaves
-            </span>
-            <div className="flex space-x-2">
-              <button
-                onClick={() => setCurrentPage(1)}
-                disabled={currentPage === 1}
-                className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                First
-              </button>
-              <button
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                Previous
-              </button>
-              <button
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages || totalPages === 0}
-                className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                Next
-              </button>
-              <button
-                onClick={() => setCurrentPage(totalPages)}
-                disabled={currentPage === totalPages || totalPages === 0}
-                className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                Last
-              </button>
+          <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-double-left mr-1"></i>
+                  First
+                </button>
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-left mr-1"></i>
+                  Previous
+                </button>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <span className="text-sm text-neutral-600">
+                  Page {currentPage} of {totalPages}
+                </span>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Next
+                  <i className="fas fa-angle-right ml-1"></i>
+                </button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Last
+                  <i className="fas fa-angle-double-right ml-1"></i>
+                </button>
+              </div>
             </div>
           </div>
         </>

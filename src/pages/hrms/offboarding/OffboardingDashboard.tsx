@@ -291,7 +291,6 @@ export default function OffboardingDashboard() {
               value={stats.total}
               icon="fas fa-users"
               onClick={() => setFilterStatus('all')}
-              isActive={filterStatus === 'all'}
               variant="primary"
             />
 

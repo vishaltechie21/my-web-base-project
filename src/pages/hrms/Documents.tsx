@@ -564,7 +564,6 @@ export default function Documents() {
               value={documentCounts.total}
               icon="fas fa-file"
               onClick={() => setSelectedDocTypeFilter('all')}
-              isActive={selectedDocTypeFilter === 'all'}
               variant="primary"
             />
 

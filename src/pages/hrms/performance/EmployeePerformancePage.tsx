@@ -6,6 +6,8 @@ import type { HrmsTask } from '../../../types/hrms'
 import type { CrmUserProfile } from '../../../types/user'
 import { supabase } from '../../../../supabase/lib/supabase'
 import Loader from '../../../components/Loader'
+import { StatCard } from '../dashboard/components/StatCard'
+import InfoTooltip from '../../../components/Tooltip'
 import { format, parseISO, subDays, startOfDay } from 'date-fns'
 import {
   LineChart, Line, PieChart, Pie, Cell,
@@ -302,76 +304,82 @@ export default function EmployeePerformancePage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
         {/* Total Tasks */}
-        <button
+        <StatCard
+          title="Total Tasks"
+          value={metrics.total}
+          icon="fas fa-tasks"
           onClick={() => handleCardClick('all')}
-          className={`p-4 rounded-lg border shadow-sm transition-all cursor-pointer text-left bg-background-secondary hover:shadow-md border-neutral-200`}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <i className="fas fa-tasks text-primary text-lg"></i>
-            <span className="text-2xl font-bold text-neutral-900">{metrics.total}</span>
-          </div>
-          <p className="text-xs font-medium text-neutral-500 uppercase">Total Tasks</p>
-        </button>
+          variant="primary"
+        />
 
         {/* Completed Tasks */}
-        <button
+        <StatCard
+          title="Completed"
+          value={metrics.completed}
+          icon="fas fa-check-circle"
           onClick={() => handleCardClick('completed')}
-          className={`p-4 rounded-lg border shadow-sm transition-all cursor-pointer text-left ${cardFilter === 'completed' ? 'ring-2 ring-success border-success bg-success/5' : 'bg-background-secondary hover:shadow-md border-neutral-200'}`}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <i className="fas fa-check-circle text-success text-lg"></i>
-            <span className="text-2xl font-bold text-neutral-900">{metrics.completed}</span>
-          </div>
-          <p className="text-xs font-medium text-neutral-500 uppercase">Completed</p>
-        </button>
+          isActive={cardFilter === 'completed'}
+          variant="success"
+        />
 
         {/* Open Tasks */}
-        <button
+        <StatCard
+          title="Open Tasks"
+          value={metrics.open}
+          icon="fas fa-folder-open"
           onClick={() => handleCardClick('open')}
-          className={`p-4 rounded-lg border shadow-sm transition-all cursor-pointer text-left ${cardFilter === 'open' ? 'ring-2 ring-primary border-primary bg-primary/5' : 'bg-background-secondary hover:shadow-md border-neutral-200'}`}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <i className="fas fa-folder-open text-primary text-lg"></i>
-            <span className="text-2xl font-bold text-neutral-900">{metrics.open}</span>
-          </div>
-          <p className="text-xs font-medium text-neutral-500 uppercase">Open Tasks</p>
-        </button>
+          isActive={cardFilter === 'open'}
+          variant="primary"
+        />
 
         {/* Overdue Tasks */}
-        <button
+        <StatCard
+          title="Overdue"
+          value={metrics.overdue}
+          icon="fas fa-exclamation-triangle"
           onClick={() => handleCardClick('overdue')}
-          className={`p-4 rounded-lg border shadow-sm transition-all cursor-pointer text-left ${cardFilter === 'overdue' ? 'ring-2 ring-error border-error bg-error/5' : 'bg-background-secondary hover:shadow-md border-neutral-200'}`}
-        >
-          <div className="flex items-center justify-between mb-2">
-            <i className="fas fa-exclamation-triangle text-error text-lg"></i>
-            <span className="text-2xl font-bold text-neutral-900">{metrics.overdue}</span>
-          </div>
-          <p className="text-xs font-medium text-neutral-500 uppercase">Overdue</p>
-        </button>
+          isActive={cardFilter === 'overdue'}
+          variant="error"
+        />
 
         {/* KPI Score */}
-        <div className="p-4 rounded-lg border shadow-sm bg-background-secondary border-neutral-200">
-          <div className="flex items-center justify-between mb-2">
-            <i className="fas fa-chart-line text-warning text-lg"></i>
-            <span className="text-2xl font-bold text-neutral-900">{metrics.kpiScore.toFixed(1)}</span>
-          </div>
-          <div className="w-full bg-neutral-200 rounded-full h-1.5 mb-1">
-            <div className="bg-warning h-1.5 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, metrics.kpiScore)}%` }} />
-          </div>
-          <p className="text-xs font-medium text-neutral-500 uppercase">KPI / 100</p>
-        </div>
+        <StatCard
+          title={
+            <div className="flex items-center gap-1.5">
+              KPI/100
+              <InfoTooltip 
+                content="Key Performance Indicator (KPI).
+                A score based on task completion and punctuality." 
+                maxLength={0}
+              >
+                <i className="fas fa-info-circle text-neutral-400 group-hover:text-primary transition-colors cursor-help text-xs"></i>
+              </InfoTooltip>
+            </div>
+          }
+          value={metrics.kpiScore.toFixed(1)}
+          icon="fas fa-chart-line"
+          variant="warning"
+          hoverEffect={false}
+          subtext={
+            <div className="w-full bg-neutral-200 rounded-full overflow-hidden">
+              <div className="bg-warning h-1.5 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, metrics.kpiScore)}%` }} />
+            </div>
+          }
+        />
 
         {/* Completion % */}
-        <div className="p-4 rounded-lg border shadow-sm bg-background-secondary border-neutral-200">
-          <div className="flex items-center justify-between mb-2">
-            <i className="fas fa-percentage text-success text-lg"></i>
-            <span className="text-2xl font-bold text-neutral-900">{metrics.completionPct.toFixed(0)}%</span>
-          </div>
-          <div className="w-full bg-neutral-200 rounded-full h-1.5 mb-1">
-            <div className="bg-success h-1.5 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, metrics.completionPct)}%` }} />
-          </div>
-          <p className="text-xs font-medium text-neutral-500 uppercase">Completion</p>
-        </div>
+        <StatCard
+          title="Completion"
+          value={`${metrics.completionPct.toFixed(0)}%`}
+          icon="fas fa-percentage"
+          variant="success"
+          hoverEffect={false}
+          subtext={
+            <div className="w-full bg-neutral-200 rounded-full h-1.5 mt-2 overflow-hidden">
+              <div className="bg-success h-1.5 rounded-full transition-all duration-500" style={{ width: `${Math.min(100, metrics.completionPct)}%` }} />
+            </div>
+          }
+        />
       </div>
 
       {/* Charts Section */}

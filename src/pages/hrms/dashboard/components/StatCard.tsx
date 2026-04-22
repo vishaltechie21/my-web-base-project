@@ -1,7 +1,7 @@
 import React from 'react';
 
 interface StatCardProps {
-    title: string;
+    title: React.ReactNode;
     value: React.ReactNode;
     icon?: string;
     subtext?: React.ReactNode;
@@ -32,12 +32,12 @@ export function StatCard({ title, value, icon, subtext, onClick, isActive, varia
                 }`}
         >
             {/* Left Colored Accent Bar */}
-            <div className={`absolute z-10 left-0 top-0 bottom-0 w-[4px] ${style.accent}`}></div>
+            <div className={`absolute z-1 left-0 top-0 bottom-0 w-[4px] ${style.accent}`}></div>
 
             {/* Background decoration circles */}
             <div className={`absolute -top-6 -right-6 w-25 h-25 rounded-full pointer-events-none transition-transform duration-400 ease ${hoverEffect ? 'group-hover:scale-[15]' : ''} ${style.circle}`}></div>
 
-            <div className="relative z-10 flex justify-between items-start w-full gap-4">
+            <div className="flex z-1 justify-between items-start w-full gap-4">
                 <div className="flex-1">
                     <p className={`text-[0.8rem] font-bold ${style.text} uppercase mb-2.5`}>{title}</p>
                     <p className="text-3xl font-bold text-neutral-800 leading-none">{value}</p>

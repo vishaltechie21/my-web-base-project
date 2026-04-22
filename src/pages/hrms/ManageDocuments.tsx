@@ -60,6 +60,10 @@ export default function ManageDocuments() {
     // Document type filter state for stat cards
     const [selectedDocTypeFilter, setSelectedDocTypeFilter] = useState<string>('all')
 
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1)
+    const [itemsPerPage, setItemsPerPage] = useState(10)
+
     // Debounce search term
     const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
@@ -257,6 +261,18 @@ export default function ManageDocuments() {
 
         return filtered
     }, [documents, zohoFilters, debouncedSearchTerm, employees, selectedDocTypeFilter])
+
+    // Pagination logic
+    const totalPages = Math.ceil(filteredDocuments.length / itemsPerPage)
+    const paginatedDocuments = useMemo(() => {
+        const startIndex = (currentPage - 1) * itemsPerPage
+        return filteredDocuments.slice(startIndex, startIndex + itemsPerPage)
+    }, [filteredDocuments, currentPage, itemsPerPage])
+
+    // Reset pagination when filters change
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [debouncedSearchTerm, selectedDocTypeFilter, zohoFilters, selectedEmployee, itemsPerPage])
 
     const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
         setZohoFilters(filters)
@@ -570,7 +586,6 @@ export default function ManageDocuments() {
               value={documentCounts.total}
               icon="fas fa-file"
               onClick={() => setSelectedDocTypeFilter('all')}
-              isActive={selectedDocTypeFilter === 'all'}
               variant="primary"
             />
 
@@ -635,11 +650,19 @@ export default function ManageDocuments() {
                     <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
-                            {filteredDocuments.length > 0 && (
-                                <p className="text-sm text-neutral-600">
-                                    Showing {filteredDocuments.length} of {documents.length} documents
-                                </p>
-                            )}
+                            <div className="flex items-center space-x-2">
+                                <span className="text-sm text-neutral-600">Show:</span>
+                                <select
+                                    value={itemsPerPage}
+                                    onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                                    className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+                                >
+                                    <option value={5}>5 items</option>
+                                    <option value={10}>10 items</option>
+                                    <option value={20}>20 items</option>
+                                    <option value={50}>50 items</option>
+                                </select>
+                            </div>
                         </div>
                         {filteredDocuments.length === 0 ? (
                             <div className="text-center py-12">
@@ -669,7 +692,7 @@ export default function ManageDocuments() {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {filteredDocuments.map((doc) => {
+                                        {paginatedDocuments.map((doc) => {
                                             const employee = employees.find(e => e.id === doc.user_id)
                                             return (
                                                 <tr key={doc.id} className="border-b border-neutral-100 hover:bg-neutral-50">
@@ -726,6 +749,57 @@ export default function ManageDocuments() {
                                         })}
                                     </tbody>
                                 </table>
+                            </div>
+                        )}
+
+                        {/* Pagination Controls */}
+                        {totalPages > 1 && (
+                            <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center space-x-2">
+                                        <button
+                                            onClick={() => setCurrentPage(1)}
+                                            disabled={currentPage === 1}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            <i className="fas fa-angle-double-left mr-1"></i>
+                                            First
+                                        </button>
+                                        <button
+                                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                            disabled={currentPage === 1}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            <i className="fas fa-angle-left mr-1"></i>
+                                            Previous
+                                        </button>
+                                    </div>
+
+                                    <div className="flex items-center space-x-2">
+                                        <span className="text-sm text-neutral-600">
+                                            Page {currentPage} of {totalPages}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center space-x-2">
+                                        <button
+                                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                            disabled={currentPage === totalPages || totalPages === 0}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            Next
+                                            <i className="fas fa-angle-right ml-1"></i>
+                                        </button>
+                                        <button
+                                            onClick={() => setCurrentPage(totalPages)}
+                                            disabled={currentPage === totalPages || totalPages === 0}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            Last
+                                            <i className="fas fa-angle-double-right ml-1"></i>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         )}
                     </div>

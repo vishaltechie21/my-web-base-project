@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
-import { type EmployeeKpi, type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
+import { type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
 import { EmployeeService } from '../../../services/employeeService'
 import { HrmsTaskService } from '../../../services/hrmsTaskService'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell, PieChart, Pie, Label } from 'recharts'
@@ -11,13 +11,13 @@ import { type CrmUserProfile } from '../../../types/user'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import EmployeePerformancePage from './EmployeePerformancePage'
 import { StatCard } from '../dashboard/components/StatCard'
+import InfoTooltip from '../../../components/Tooltip'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
   const { organizationId, loading: orgLoading } = useHRMSOrganization()
   const [period, setPeriod] = useState<PeriodType>('monthly')
-  const [data, setData] = useState<EmployeeKpi | null>(null)
   const [employeeData, setEmployeeData] = useState<OrganizationKpi[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -144,71 +144,7 @@ export default function MyPerformance() {
           }
 
         } else {
-          // Load personal performance data
-          // Reuse the same logic for consistency, or keep API if it works?
-          // Let's switch to direct calculation for consistency.
-          const taskService = new HrmsTaskService(profile)
-          const tasks = await taskService.getTasks({ assignedTo: profile.id })
-
-          const now = new Date()
-          let startDate = startOfMonth(now)
-          if (period === 'weekly') startDate = startOfWeek(now)
-          if (period === 'daily') startDate = startOfDay(now)
-
-          const userTasks = tasks.filter(t => {
-            const taskDate = new Date(t.created_at)
-            return isAfter(taskDate, startDate)
-          })
-
-          const total = userTasks.length
-          const completed = userTasks.filter(t => t.status === 'completed').length
-          const overdue = userTasks.filter(t => {
-            if (t.status === 'overdue') return true
-            if (t.status === 'completed' || t.status === 'cancelled') return false
-            return new Date(t.due_date) < now
-          }).length
-          // Score Calculation:
-          // - On-time completion: 1.0 points
-          // - Late completion <= 3 hours: 0.7 points (Good category)
-          // - Late completion > 3 hours and <= 12 hours: 0.5 points (Needs Improvement category)
-          // - Late completion > 12 hours: 0.3 points (Poor category)
-          let weightedPoints = 0
-          userTasks.forEach(t => {
-            if (t.status === 'completed') {
-              if (t.completed_at && t.due_date) {
-                const completedAt = new Date(t.completed_at).getTime()
-                const dueDate = new Date(t.due_date).getTime()
-
-                if (completedAt <= dueDate) {
-                  weightedPoints += 1.0
-                } else {
-                  const diffInHours = (completedAt - dueDate) / (1000 * 60 * 60)
-                  if (diffInHours <= 3) {
-                    weightedPoints += 0.7
-                  } else if (diffInHours <= 12) {
-                    weightedPoints += 0.5
-                  } else {
-                    weightedPoints += 0.3
-                  }
-                }
-              } else {
-                weightedPoints += 1.0
-              }
-            }
-          })
-
-          const score = total > 0 ? (weightedPoints / total) * 100 : 0
-
           if (isMounted) {
-            setData({
-              user_id: profile.id,
-              period_type: period,
-              period_value: startDate.toISOString(),
-              total_tasks: total,
-              completed_tasks: completed,
-              overdue_tasks: overdue,
-              performance_score: Number(score.toFixed(1))
-            })
             setError(null)
           }
         }
@@ -216,7 +152,6 @@ export default function MyPerformance() {
         const message = err instanceof Error ? err.message : 'Failed to load performance'
         if (isMounted) {
           setError(message)
-          setData(null)
           setEmployeeData([])
         }
       } finally {
@@ -457,7 +392,18 @@ export default function MyPerformance() {
             {/* Overall Performance Summary Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
               <StatCard
-                title="Overall KPI Score"
+                title={
+                  <div className="flex items-center gap-1.5">
+                    Overall KPI Score
+                    <InfoTooltip 
+                      content="Key Performance Indicator (KPI).
+                      A score based on task completion and punctuality." 
+                      maxLength={0}
+                    >
+                      <i className="fas fa-info-circle text-neutral-400 group-hover:text-primary transition-colors cursor-help text-xs"></i>
+                    </InfoTooltip>
+                  </div>
+                }
                 value={`${overallMetrics.averageKpiScore} / 100`}
                 icon="fas fa-chart-line"
                 subtext={
@@ -755,39 +701,51 @@ export default function MyPerformance() {
                     </div>
 
                     {/* Pagination Controls */}
-                    <div className="mt-6 flex flex-col sm:flex-row justify-between items-center gap-4">
-                      <span className="text-sm text-neutral-600">
-                        Showing {(pipelineCurrentPage - 1) * pipelineItemsPerPage + 1} to {Math.min(pipelineCurrentPage * pipelineItemsPerPage, allEmployees.length)} of {allEmployees.length} employees
-                      </span>
-                      <div className="flex space-x-2">
-                        <button
-                          onClick={() => setPipelineCurrentPage(1)}
-                          disabled={pipelineCurrentPage === 1}
-                          className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
-                        >
-                          First
-                        </button>
-                        <button
-                          onClick={() => setPipelineCurrentPage(p => Math.max(1, p - 1))}
-                          disabled={pipelineCurrentPage === 1}
-                          className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
-                        >
-                          Previous
-                        </button>
-                        <button
-                          onClick={() => setPipelineCurrentPage(p => Math.min(totalPages, p + 1))}
-                          disabled={pipelineCurrentPage === totalPages || totalPages === 0}
-                          className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
-                        >
-                          Next
-                        </button>
-                        <button
-                          onClick={() => setPipelineCurrentPage(totalPages)}
-                          disabled={pipelineCurrentPage === totalPages || totalPages === 0}
-                          className="px-3 py-1 border border-neutral-300 rounded text-sm hover:bg-neutral-50 disabled:opacity-50 transition-colors cursor-pointer"
-                        >
-                          Last
-                        </button>
+                    <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => setPipelineCurrentPage(1)}
+                            disabled={pipelineCurrentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <i className="fas fa-angle-double-left mr-1"></i>
+                            First
+                          </button>
+                          <button
+                            onClick={() => setPipelineCurrentPage(p => Math.max(1, p - 1))}
+                            disabled={pipelineCurrentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            <i className="fas fa-angle-left mr-1"></i>
+                            Previous
+                          </button>
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <span className="text-sm text-neutral-600">
+                            Page {pipelineCurrentPage} of {totalPages}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={() => setPipelineCurrentPage(p => Math.min(totalPages, p + 1))}
+                            disabled={pipelineCurrentPage === totalPages || totalPages === 0}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            Next
+                            <i className="fas fa-angle-right ml-1"></i>
+                          </button>
+                          <button
+                            onClick={() => setPipelineCurrentPage(totalPages)}
+                            disabled={pipelineCurrentPage === totalPages || totalPages === 0}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                          >
+                            Last
+                            <i className="fas fa-angle-double-right ml-1"></i>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </>

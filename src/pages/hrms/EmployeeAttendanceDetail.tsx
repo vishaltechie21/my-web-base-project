@@ -40,6 +40,7 @@ import { toast } from 'react-toastify'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
 import type { CrmUserProfile } from '../../types/user'
+import { StatCard } from './dashboard/components/StatCard'
 
 /** A virtual row representing an off-day (holiday) in the table */
 interface HolidayRow {
@@ -868,7 +869,7 @@ export default function EmployeeAttendanceDetail() {
               <button
                 onClick={fetchBiometricAnalysis}
                 disabled={isSyncing || !employee?.employee_id}
-                className="inline-flex items-center hidden px-4 py-2 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-sm font-semibold shadow-sm active:scale-95 disabled:opacity-50 h-10"
+                className="items-center hidden px-4 py-2 bg-primary/10 text-primary border border-primary/30 rounded-lg hover:bg-primary/20 transition-all text-sm font-semibold shadow-sm active:scale-95 disabled:opacity-50 h-10"
               >
                 <i className={`fas ${isSyncing ? 'fa-spinner fa-spin' : 'fa-microchip'} mr-2`}></i>
                 Biometric Analysis
@@ -885,41 +886,41 @@ export default function EmployeeAttendanceDetail() {
           {/* Summary Cards */}
           {summary && (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
-              <SummaryCard
-                label="Present"
+              <StatCard
+                title="Present"
                 value={summary.present_days}
                 icon="fas fa-check-circle"
-                color="success"
+                variant="success"
               />
-              <SummaryCard
-                label="Absent"
+              <StatCard
+                title="Absent"
                 value={summary.absent_days}
                 icon="fas fa-times-circle"
-                color="error"
+                variant="error"
               />
-              <SummaryCard
-                label="On Leave"
+              <StatCard
+                title="On Leave"
                 value={summary.on_leave_days}
                 icon="fas fa-calendar-minus"
-                color="warning"
+                variant="warning"
               />
-              <SummaryCard
-                label="Total Hours"
+              <StatCard
+                title="Total Hours"
                 value={`${effectiveTotalHours.toFixed(1)}h`}
                 icon="fas fa-hourglass-half"
-                color="primary"
+                variant="primary"
               />
-              <SummaryCard
-                label="Arrived Late"
+              <StatCard
+                title="Arrived Late"
                 value={summary.late_days}
                 icon="fas fa-arrow-down"
-                color="error"
+                variant="error"
               />
-              <SummaryCard
-                label="Penalty Hours"
+              <StatCard
+                title="Penalty Hours"
                 value={`${penaltyHours.toFixed(1)}h`}
                 icon="fas fa-exclamation-circle"
-                color="error"
+                variant="info"
               />
             </div>
           )}
@@ -1275,50 +1276,4 @@ export default function EmployeeAttendanceDetail() {
   )
 }
 
-function SummaryCard({
-  label,
-  value,
-  icon,
-  color
-}: {
-  label: string
-  value: number | string
-  icon: string
-  color: 'primary' | 'success' | 'error' | 'warning' | 'info'
-}) {
-  const colorClasses: Record<string, string> = {
-    primary: 'border-primary',
-    success: 'border-success',
-    error: 'border-error',
-    warning: 'border-warning',
-    info: 'border-info'
-  }
 
-  const iconBgClasses: Record<string, string> = {
-    primary: 'bg-primary',
-    success: 'bg-success',
-    error: 'bg-error',
-    warning: 'bg-warning',
-    info: 'bg-info'
-  }
-
-  const iconColorClasses: Record<string, string> = {
-    primary: 'text-primary',
-    success: 'text-success',
-    error: 'text-error',
-    warning: 'text-warning',
-    info: 'text-info'
-  }
-
-  return (
-    <div className={`p-4 rounded-lg border bg-white flex justify-between items-center gap-3 ${colorClasses[color]}`}>
-      <div className={`w-10 h-10 ${iconBgClasses[color]} rounded-md flex items-center justify-center flex-shrink-0`}>
-        <i className={`${icon} text-white text-xl`}></i>
-      </div>
-      <div>
-        <p className="text-xs font-semibold text-neutral-500">{label}</p>
-        <p className={`text-xl font-bold ${iconColorClasses[color]}`}>{value}</p>
-      </div>
-    </div>
-  )
-}
