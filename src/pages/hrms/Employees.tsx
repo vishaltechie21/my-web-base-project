@@ -12,6 +12,8 @@ import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 import { StatCard } from './dashboard/components/StatCard'
+import { supabase } from '../../../supabase/lib/supabase'
+import Swal from 'sweetalert2'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
