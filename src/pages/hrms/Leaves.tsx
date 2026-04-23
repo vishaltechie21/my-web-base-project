@@ -40,7 +40,7 @@ export default function Leaves() {
   const [activeTab, setActiveTab] = useState<'requests' | 'calendar' | 'balance' | 'types'>(tabFromUrl || 'requests');
 
   // Sub-view inside the combined "All Leaves" tab — controlled by stat cards
-  type RequestSubView = 'allLeaves' | 'pendingRequests' | 'approvedRequests' | 'monthLeaves' | 'todayLeaves';
+  type RequestSubView = 'allLeaves' | 'pendingRequests' | 'approvedRequests' | 'rejectedRequests' | 'monthLeaves' | 'todayLeaves';
   const subViewFromUrl = searchParams.get('tab');
   const statusFromUrl = searchParams.get('status');
   const getInitialSubView = (): RequestSubView => {
@@ -48,6 +48,7 @@ export default function Leaves() {
     if (subViewFromUrl === 'todayLeaves') return 'todayLeaves';
     if (subViewFromUrl === 'requests' && statusFromUrl === 'pending') return 'pendingRequests';
     if (subViewFromUrl === 'requests' && statusFromUrl === 'approved') return 'approvedRequests';
+    if (subViewFromUrl === 'requests' && statusFromUrl === 'rejected') return 'rejectedRequests';
     return 'allLeaves';
   };
   const [requestSubView, setRequestSubView] = useState<RequestSubView>(getInitialSubView);
@@ -61,6 +62,7 @@ export default function Leaves() {
     switch (requestSubView) {
       case 'pendingRequests': return 'Pending Requests';
       case 'approvedRequests': return 'Approved Requests';
+      case 'rejectedRequests': return 'Rejected Requests';
       case 'monthLeaves': return 'Leaves This Month';
       case 'todayLeaves': return "Today's Leaves";
       default: return 'All Leaves';
@@ -93,8 +95,14 @@ export default function Leaves() {
         setRequestSubView('approvedRequests');
         lastRequestSubViewRef.current = 'approvedRequests';
         lastStatusFilterRef.current = 'approved';
+      } else if (status === 'rejected') {
+        setRequestSubView('rejectedRequests');
+        lastRequestSubViewRef.current = 'rejectedRequests';
+        lastStatusFilterRef.current = 'rejected';
       } else {
-        // Also sync when user changes status dropdown to 'all' or other values
+        // Fallback for 'all' or empty status
+        setRequestSubView('allLeaves');
+        lastRequestSubViewRef.current = 'allLeaves';
         lastStatusFilterRef.current = status;
       }
     }
@@ -946,7 +954,7 @@ export default function Leaves() {
               icon="fas fa-calendar-times"
               subtext={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Total employees on leave today' : 'Total days used this year'}
               variant="info"
-              isActive={activeTab === 'requests' && requestSubView === 'todayLeaves'}
+              isActive={activeTab === 'requests' && requestSubView === 'todayLeaves' || activeTab == 'balance'}
               onClick={() => {
                 if (profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) {
                   if (activeTab === 'requests' && requestSubView === 'todayLeaves') {
@@ -978,6 +986,17 @@ export default function Leaves() {
                     return sp;
                   }, { replace: true });
                   setActiveTab('balance');
+                  if (activeTab == 'balance') {
+                    setSearchParams(prev => {
+                      const sp = new URLSearchParams(prev);
+                      sp.set('tab', 'requests');
+                      sp.delete('status');
+                      return sp;
+                    }, { replace: true });
+                    setRequestSubView('allLeaves');
+                    lastRequestSubViewRef.current = 'allLeaves';
+                    lastStatusFilterRef.current = null;
+                  }
                 }
               }}
             />
@@ -1049,14 +1068,14 @@ export default function Leaves() {
 
       {/* Tab Content */}
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        {activeTab === 'requests' && (requestSubView === 'allLeaves' || requestSubView === 'pendingRequests' || requestSubView === 'approvedRequests') && (
+        {activeTab === 'requests' && (requestSubView === 'allLeaves' || requestSubView === 'pendingRequests' || requestSubView === 'approvedRequests' || requestSubView === 'rejectedRequests') && (
           <LeaveRequestsTab
             requests={leaveRequests}
             onApprove={handleApproveLeave}
             onReject={handleRejectLeave}
             canApprove={canApproveRequests}
             profile={profile}
-            title={requestSubView === 'pendingRequests' ? 'Pending Leave Requests' : requestSubView === 'approvedRequests' ? 'Approved Requests' : 'All Leaves'}
+            title={requestSubView === 'pendingRequests' ? 'Pending Leave Requests' : requestSubView === 'approvedRequests' ? 'Approved Requests' : requestSubView === 'rejectedRequests' ? 'Rejected Requests' : 'All Leaves'}
           />
         )}
         {activeTab === 'requests' && requestSubView === 'monthLeaves' && (
