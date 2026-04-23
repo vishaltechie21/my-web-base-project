@@ -227,8 +227,8 @@ export class EmployeeService {
       const isManager = this.user.role === 'manager';
 
       if (isHr && this.user.id) {
-        // HR: only show employees assigned to them specifically via hr_manager_id
-        query = query.eq('hr_manager_id', this.user.id)
+        // HR: show employees assigned to them specifically via hr_manager_id OR reporting_manager_id
+        query = query.or(`hr_manager_id.eq.${this.user.id},reporting_manager_id.eq.${this.user.id}`)
       } else if (isManager && this.user.id) {
         // Manager: only show team members (agents who report to them)
         query = query.or(`reporting_manager_id.eq.${this.user.id},parent_id.eq.${this.user.id}`)

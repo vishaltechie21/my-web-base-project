@@ -5,7 +5,6 @@ import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
-import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
@@ -130,23 +129,23 @@ export default function ManageDocuments() {
                 if (profile.role === 'administrator') {
                     // Administrator can see employees of selected organization
                     if (effectiveOrgId) {
-                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { roles: ['manager', 'agent', 'hr'] })
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { 
+                            roles: ['manager', 'agent', 'hr', 'organization', 'other'] 
+                        })
                     }
                 } else if (profile.role === 'organization') {
-                    // Organization can see all their employees
+                    // Organization can see all their employees and themselves
                     if (effectiveOrgId) {
-                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { roles: ['manager', 'agent', 'hr'] })
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { 
+                            roles: ['manager', 'agent', 'hr', 'organization', 'other'] 
+                        })
                     }
                 } else if (profile.role === 'hr') {
-                    // HR can see employees assigned to them
-                    const { data: hrEmployees, error } = await supabase
-                        .from('users')
-                        .select('*')
-                        .eq('hr_manager_id', profile.id)
-                        .in('role', ['manager', 'agent'])
-
-                    if (!error && hrEmployees) {
-                        loadedEmployees = hrEmployees as CrmUserProfile[]
+                    // HR can see employees assigned to them (via service)
+                    if (effectiveOrgId) {
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { 
+                            roles: ['manager', 'agent', 'hr', 'other'] 
+                        })
                     }
                 }
                 setEmployees(loadedEmployees)
@@ -158,6 +157,11 @@ export default function ManageDocuments() {
                 } else {
                     // Get all employee IDs
                     userIds = loadedEmployees.map(e => e.id)
+                    // Also include organization themselves if not already in the list
+                    const orgIdToInclude = profile.role === 'organization' ? profile.id : (profile.role === 'administrator' ? effectiveOrgId : null)
+                    if (orgIdToInclude && !userIds.includes(orgIdToInclude)) {
+                        userIds.push(orgIdToInclude)
+                    }
                 }
 
                 // Load documents for all user IDs
