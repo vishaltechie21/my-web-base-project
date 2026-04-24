@@ -61,11 +61,11 @@ export class SoapBiometricService {
             timezone: "Asia/Kolkata"
         });
 
-        // 3. Keep-alive Sync: Every 2 hours (Full Today Sync)
-        // This runs the same logic as the "Sync Logs" button in the UI
+        // 3. Keep-alive Sync: Every 2 hours (Today + Yesterday Sync)
+        // This ensures that any late check-outs from yesterday or early logs from today are captured
         cron.schedule('0 */2 * * *', () => {
-             console.log('⏰ [Cron] Running automated 2nd-hour full day Biometric Sync...');
-             this.runTodaySyncForAllDevices().catch((error: unknown) => console.error('Error in 2-hour sync:', error));
+             console.log('⏰ [Cron] Running automated 2-hour Biometric Sync (Today + Yesterday)...');
+             this.runDeepSyncForAllDevices(1).catch((error: unknown) => console.error('Error in 2nd-hour sync:', error));
         }, {
             scheduled: true,
             timezone: "Asia/Kolkata"
@@ -134,10 +134,11 @@ export class SoapBiometricService {
     }
 
     /**
-     * Runs a sync for today (0 days back) for all active devices.
+     * Runs a sync for today and yesterday (1 day back) for all active devices.
+     * This ensures that any logs from the previous 24-48 hours are always kept in sync.
      */
     public static async runTodaySyncForAllDevices() {
-        return this.runDeepSyncForAllDevices(0);
+        return this.runDeepSyncForAllDevices(1);
     }
 
     /**
@@ -324,16 +325,18 @@ export class SoapBiometricService {
             const now = new Date();
             
             if (device.last_sync_at) {
-                fromDate = new Date(device.last_sync_at);
-                // Safety check: if last_sync_at is in the future or weird, reset to today
+                // Safety Overlap: Start sync from 4 hours BEFORE the last sync
+                // This captures logs that might have been uploaded to the device API with a delay
+                const lastSyncDate = new Date(device.last_sync_at);
+                fromDate = new Date(lastSyncDate.getTime() - (4 * 60 * 60 * 1000));
+                
+                // Safety check: if fromDate is still in the future (unlikely), reset to today
                 if (fromDate > now) {
-                    console.warn(`[Biometric] last_sync_at for ${device.device_name} is in the future (${device.last_sync_at}). Resetting start range to today.`);
                     fromDate = new Date(now);
                     fromDate.setHours(0, 0, 0, 0);
                 }
             } else {
-                // If never synced, default to last 7 days instead of just today
-                // This ensures new devices pick up some historical context
+                // If never synced, default to last 7 days
                 fromDate = new Date(now);
                 fromDate.setDate(fromDate.getDate() - 7);
                 fromDate.setHours(0, 0, 0, 0);

@@ -43,7 +43,7 @@ export interface Feedback {
   updated_at: string;
   rating?: number;
   sender_type?: string;
-  metadata?: any;
+  metadata?: Record<string, unknown>;
   
   // Joins
   sender?: {
@@ -69,7 +69,7 @@ export interface CreateFeedbackDTO {
   attachments?: FeedbackAttachment[];
   rating?: number;
   sender_type?: string;
-  metadata?: any;
+  metadata?: Record<string, unknown>;
 }
 
 export interface CreateMessageDTO {

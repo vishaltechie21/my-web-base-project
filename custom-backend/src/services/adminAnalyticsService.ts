@@ -225,7 +225,7 @@ export class AdminAnalyticsService {
       // Fetch seller name and image
       let sellerName = 'Anonymous Seller';
       let sellerImage = null;
-      let sellerId = p.user_id || null;
+      const sellerId = p.user_id || null;
       if (p.user_id) {
         const { data: seller } = await supabase
           .from('clients')

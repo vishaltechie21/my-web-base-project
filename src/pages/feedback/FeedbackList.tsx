@@ -24,7 +24,7 @@ export default function FeedbackList() {
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [activeTab, setActiveTab] = useState<'all' | 'internal' | 'erp'>('all');
 
-  const isAdminOrOrg = user?.role === 'administrator' || user?.role === 'organization';
+  const isAdminOrOrgOrHR = user?.role === 'administrator' || user?.role === 'organization' || user?.role === 'hr';
 
   const loadFeedbacks = React.useCallback(async () => {
     if (!user) return;
@@ -51,6 +51,14 @@ export default function FeedbackList() {
   }, [loadFeedbacks]);
 
   const filteredFeedbacks = feedbacks.filter(fb => {
+    // HR visibility restriction: Only see internal feedback sent to them
+    if (user?.role === 'hr') {
+      const isInternal = fb.sender_type === 'user' || fb.sender_type === null;
+      if (isInternal && fb.recipient_id !== user.id) {
+        return false;
+      }
+    }
+
     // Tab filtering
     if (activeTab === 'internal' && fb.sender_type !== 'user' && fb.sender_type !== null) return false;
     if (activeTab === 'erp' && fb.sender_type !== 'client') return false;
@@ -154,7 +162,7 @@ export default function FeedbackList() {
       </div>
 
       {/* Role-based Tabs */}
-      {isAdminOrOrg && (
+      {isAdminOrOrgOrHR && (
         <div className="flex space-x-1 p-1 bg-neutral-100 rounded-xl mb-6 max-w-md">
           <button
             onClick={() => setActiveTab('all')}
@@ -364,8 +372,18 @@ export default function FeedbackList() {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        <i className="far fa-clock text-gray-400 mr-1"></i>
-                        {new Date(item.updated_at).toLocaleDateString()}
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <i className="far fa-clock text-gray-400 mr-1"></i>
+                            {new Date(item.updated_at).toLocaleDateString()}
+                          </div>
+                          {item.messages && item.messages.length > 0 && (
+                            <div className="flex items-center bg-primary/10 text-primary px-2 py-0.5 rounded-full text-xs font-bold" title={`${item.messages.length} messages`}>
+                              <i className="fas fa-comment-dots mr-1.5"></i>
+                              {item.messages.length}
+                            </div>
+                          )}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <button
