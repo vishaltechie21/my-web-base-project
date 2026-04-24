@@ -22,6 +22,9 @@ export default function FeedbackList() {
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [activeTab, setActiveTab] = useState<'all' | 'internal' | 'erp'>('all');
+
+  const isAdminOrOrgOrHR = user?.role === 'administrator' || user?.role === 'organization' || user?.role === 'hr';
 
   const loadFeedbacks = React.useCallback(async () => {
     if (!user) return;
@@ -48,6 +51,18 @@ export default function FeedbackList() {
   }, [loadFeedbacks]);
 
   const filteredFeedbacks = feedbacks.filter(fb => {
+    // HR visibility restriction: Only see internal feedback sent to them
+    if (user?.role === 'hr') {
+      const isInternal = fb.sender_type === 'user' || fb.sender_type === null;
+      if (isInternal && fb.recipient_id !== user.id) {
+        return false;
+      }
+    }
+
+    // Tab filtering
+    if (activeTab === 'internal' && fb.sender_type !== 'user' && fb.sender_type !== null) return false;
+    if (activeTab === 'erp' && fb.sender_type !== 'client') return false;
+
     const searchLower = searchTerm.toLowerCase().trim();
     if (!searchLower) return true;
 
@@ -145,6 +160,45 @@ export default function FeedbackList() {
           </button>
         </div>
       </div>
+
+      {/* Role-based Tabs */}
+      {isAdminOrOrgOrHR && (
+        <div className="flex space-x-1 p-1 bg-neutral-100 rounded-xl mb-6 max-w-md">
+          <button
+            onClick={() => setActiveTab('all')}
+            className={`flex-1 flex items-center justify-center py-2 px-4 text-sm font-medium rounded-lg transition-all ${
+              activeTab === 'all'
+                ? 'bg-white text-primary shadow-sm'
+                : 'text-neutral-500 hover:text-neutral-700 hover:bg-white/50'
+            }`}
+          >
+            <i className="fas fa-th-list mr-2"></i>
+            All
+          </button>
+          <button
+            onClick={() => setActiveTab('internal')}
+            className={`flex-1 flex items-center justify-center py-2 px-4 text-sm font-medium rounded-lg transition-all ${
+              activeTab === 'internal'
+                ? 'bg-white text-primary shadow-sm'
+                : 'text-neutral-500 hover:text-neutral-700 hover:bg-white/50'
+            }`}
+          >
+            <i className="fas fa-user-shield mr-2"></i>
+            Internal
+          </button>
+          <button
+            onClick={() => setActiveTab('erp')}
+            className={`flex-1 flex items-center justify-center py-2 px-4 text-sm font-medium rounded-lg transition-all ${
+              activeTab === 'erp'
+                ? 'bg-white text-primary shadow-sm'
+                : 'text-neutral-500 hover:text-neutral-700 hover:bg-white/50'
+            }`}
+          >
+            <i className="fas fa-external-link-alt mr-2"></i>
+            ERP
+          </button>
+        </div>
+      )}
 
       {/* Filters Section */}
       <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 mb-6 flex flex-wrap gap-4 justify-between items-center">
@@ -318,8 +372,18 @@ export default function FeedbackList() {
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        <i className="far fa-clock text-gray-400 mr-1"></i>
-                        {new Date(item.updated_at).toLocaleDateString()}
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <i className="far fa-clock text-gray-400 mr-1"></i>
+                            {new Date(item.updated_at).toLocaleDateString()}
+                          </div>
+                          {item.messages && item.messages.length > 0 && (
+                            <div className="flex items-center bg-primary/10 text-primary px-2 py-0.5 rounded-full text-xs font-bold" title={`${item.messages.length} messages`}>
+                              <i className="fas fa-comment-dots mr-1.5"></i>
+                              {item.messages.length}
+                            </div>
+                          )}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <button

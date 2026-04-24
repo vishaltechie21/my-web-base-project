@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { useProfile } from '../../hooks/useProfile'
 import { AdminAnalyticsService, type TopProperty } from '../../services/adminAnalyticsService'
 
 export default function PropertyAnalyticsDetail() {
@@ -8,6 +9,7 @@ export default function PropertyAnalyticsDetail() {
   const [property, setProperty] = useState<TopProperty | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const { data: profile } = useProfile()
 
   useEffect(() => {
     const load = async () => {
@@ -160,8 +162,16 @@ export default function PropertyAnalyticsDetail() {
                   <div>
                     <p className="text-xs font-bold text-neutral-400 uppercase tracking-widest mb-3 font-mono">Seller Identity</p>
                     <div className="flex items-center p-5 bg-primary/5 rounded-2xl border border-primary/10 shadow-inner">
-                       <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center mr-4 shadow-sm border border-primary/20">
-                          <i className="fas fa-user-circle text-primary text-3xl" />
+                       <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center mr-4 shadow-sm border border-primary/20 overflow-hidden">
+                          {property.seller_image && profile?.id === property.seller_id ? (
+                            <img 
+                              src={property.seller_image} 
+                              alt={property.seller_name || 'Seller'} 
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <i className="fas fa-user-circle text-primary text-3xl" />
+                          )}
                        </div>
                        <div>
                           <p className="text-neutral-900 font-black text-xl">{property.seller_name}</p>

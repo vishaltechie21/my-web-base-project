@@ -41,6 +41,9 @@ export interface Feedback {
   messages: FeedbackMessage[];
   created_at: string;
   updated_at: string;
+  rating?: number | null;
+  sender_type?: 'user' | 'client' | null;
+  metadata?: Record<string, unknown> | null;
   
   // Joins
   sender?: {
@@ -64,6 +67,9 @@ export interface CreateFeedbackDTO {
   recipient_id?: string;
   is_anonymous?: boolean;
   attachments?: FeedbackAttachment[];
+  rating?: number;
+  sender_type?: 'user' | 'client';
+  metadata?: Record<string, unknown>;
 }
 
 export interface CreateMessageDTO {
