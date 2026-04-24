@@ -34,13 +34,11 @@ export class FeedbackController {
 
       // Fallback derivation for orgId
       if (!orgId) {
-        if (userRole === 'organization') {
+        const headerOrgId = req.headers['x-organization-id'] as string;
+        if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
+          orgId = headerOrgId;
+        } else if (userRole === 'organization') {
           orgId = userId;
-        } else if (userRole === 'administrator') {
-          const headerOrgId = req.headers['x-organization-id'] as string;
-          if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
-            orgId = headerOrgId;
-          }
         }
       }
 
@@ -92,13 +90,11 @@ export class FeedbackController {
 
       // Fallback derivation
       if (!orgId) {
-        if (userRole === 'organization') {
+        const headerOrgId = req.headers['x-organization-id'] as string;
+        if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
+          orgId = headerOrgId;
+        } else if (userRole === 'organization') {
           orgId = userId;
-        } else if (userRole === 'administrator') {
-          const headerOrgId = req.headers['x-organization-id'] as string;
-          if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
-            orgId = headerOrgId;
-          }
         }
       }
 

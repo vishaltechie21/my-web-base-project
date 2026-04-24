@@ -32,6 +32,8 @@ export interface TopProperty {
   popularity_score?: number;
   admin_boost?: number;
   seller_name?: string;
+  seller_image?: string;
+  seller_id?: string;
   status?: string;
 }
 
