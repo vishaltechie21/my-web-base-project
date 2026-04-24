@@ -762,8 +762,8 @@ export class SoapBiometricService {
             if (shiftInfo) {
                 const sP = shiftInfo.start_time.split(':');
                 const eP = shiftInfo.end_time.split(':');
-                const sS = new Date(earliestPunch); sS.setHours(parseInt(sP[0]), parseInt(sP[1]), 0, 0);
-                const sE = new Date(earliestPunch); sE.setHours(parseInt(eP[0]), parseInt(eP[1]), 0, 0);
+                const sS = new Date(earliestPunch); sS.setHours(parseInt(sP[0] || '0'), parseInt(sP[1] || '0'), 0, 0);
+                const sE = new Date(earliestPunch); sE.setHours(parseInt(eP[0] || '0'), parseInt(eP[1] || '0'), 0, 0);
                 if (sE <= sS) sE.setDate(sE.getDate() + 1);
                 shiftMidpoint = new Date((sS.getTime() + sE.getTime()) / 2);
             }
@@ -786,7 +786,7 @@ export class SoapBiometricService {
 
                 if (shiftInfo) {
                     const sP = shiftInfo.start_time.split(':');
-                    const sT = new Date(earliestPunch); sT.setHours(parseInt(sP[0]), parseInt(sP[1]), 0, 0);
+                    const sT = new Date(earliestPunch); sT.setHours(parseInt(sP[0] || '0'), parseInt(sP[1] || '0'), 0, 0);
                     const gE = new Date(sT.getTime() + shiftInfo.grace_minutes * 60000);
                     remarks = finalCheckIn < sT ? 'Arrived Early' : (finalCheckIn <= gE ? 'Arrived On Time' : 'Arrived Late');
                 } else {
@@ -801,8 +801,8 @@ export class SoapBiometricService {
 
             // Update vs Insert decision
             if (existing) {
-                if (hasExistingCheckIn && !existing.check_out_time && finalCheckOut) {
-                    const existingCheckInTime = new Date(existing.check_in_time);
+                if (hasExistingCheckIn && !existing.check_out_time && finalCheckOut && existing.check_in_time) {
+                    const existingCheckInTime = new Date(existing.check_in_time); 
                     const mergedWorkHours = parseFloat(((finalCheckOut.getTime() - existingCheckInTime.getTime()) / 3600000).toFixed(2));
                     updatePayloads.push({
                         id: existing.id,
