@@ -72,7 +72,7 @@ export default function ManualAttendance() {
     }
 
     void loadEmployees()
-  }, [profile, isHr]) // Removed form.employee_id to prevent loop if it resets
+  }, [profile, isHr, form.employee_id])
 
   // Check if attendance already exists for the selected employee and date
   useEffect(() => {
@@ -426,5 +426,3 @@ export default function ManualAttendance() {
     </div>
   )
 }
-
-

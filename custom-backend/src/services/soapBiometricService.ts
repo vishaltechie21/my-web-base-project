@@ -46,7 +46,7 @@ export class SoapBiometricService {
         // 1. Scheduled Sync: 9:30 AM IST (Daily)
         cron.schedule('30 9 * * *', () => {
             console.log('⏰ [Cron] Running scheduled 9:30 AM Biometric Sync...');
-            this.runSync().catch(error => console.error('Error in 9:30 AM sync:', error));
+            this.runSync().catch((error: unknown) => console.error('Error in 9:30 AM sync:', error));
         }, {
             scheduled: true,
             timezone: "Asia/Kolkata"
@@ -55,7 +55,7 @@ export class SoapBiometricService {
         // 2. Scheduled Sync: 7:00 PM IST (Daily)
         cron.schedule('0 19 * * *', () => {
             console.log('⏰ [Cron] Running scheduled 7:00 PM Biometric Sync...');
-            this.runSync().catch(error => console.error('Error in 7:00 PM sync:', error));
+            this.runSync().catch((error: unknown) => console.error('Error in 7:00 PM sync:', error));
         }, {
             scheduled: true,
             timezone: "Asia/Kolkata"
@@ -65,7 +65,7 @@ export class SoapBiometricService {
         // This runs the same logic as the "Sync Logs" button in the UI
         cron.schedule('0 */2 * * *', () => {
              console.log('⏰ [Cron] Running automated 2nd-hour full day Biometric Sync...');
-             this.runTodaySyncForAllDevices().catch(error => console.error('Error in 2-hour sync:', error));
+             this.runTodaySyncForAllDevices().catch((error: unknown) => console.error('Error in 2-hour sync:', error));
         }, {
             scheduled: true,
             timezone: "Asia/Kolkata"
@@ -75,7 +75,7 @@ export class SoapBiometricService {
         // Ensures any delayed uploads from devices are captured
         cron.schedule('0 1 * * *', () => {
             console.log('⏰ [Cron] Running Daily Deep Biometric Sync (Last 3 Days)...');
-            this.runDeepSyncForAllDevices(3).catch(error => console.error('Error in daily deep sync:', error));
+            this.runDeepSyncForAllDevices(3).catch((error: unknown) => console.error('Error in daily deep sync:', error));
         }, {
             scheduled: true,
             timezone: "Asia/Kolkata"
@@ -85,7 +85,7 @@ export class SoapBiometricService {
         // Absolute safety check for current month / historical data consistency
         cron.schedule('0 3 * * 0', () => {
             console.log('⏰ [Cron] Running Weekly Recovery Biometric Sync (Last 30 Days)...');
-            this.runDeepSyncForAllDevices(30).catch(error => console.error('Error in weekly recovery sync:', error));
+            this.runDeepSyncForAllDevices(30).catch((error: unknown) => console.error('Error in weekly recovery sync:', error));
         }, {
             scheduled: true,
             timezone: "Asia/Kolkata"
@@ -93,7 +93,7 @@ export class SoapBiometricService {
 
         // Initial sync on startup to ensure data is fresh
         console.log('Starting initial biometric sync on bootstrap...');
-        this.runSync().catch(error => console.error('Initial sync failed:', error));
+        this.runSync().catch((error: unknown) => console.error('Initial sync failed:', error));
     }
 
     public static async runSync() {
@@ -131,6 +131,13 @@ export class SoapBiometricService {
         } finally {
             this.isRunning = false;
         }
+    }
+
+    /**
+     * Runs a sync for today (0 days back) for all active devices.
+     */
+    public static async runTodaySyncForAllDevices() {
+        return this.runDeepSyncForAllDevices(0);
     }
 
     /**
@@ -654,7 +661,14 @@ export class SoapBiometricService {
             .select('id, employee_id, biometric_id, shift_id')
             .or(`employee_id.in.(${Array.from(empIdsSet).map(id => `"${id}"`).join(',')}),biometric_id.in.(${Array.from(empIdsSet).map(id => `"${id}"`).join(',')})`);
 
-        const userMap = new Map<string, any>();
+        interface UserData {
+            id: string;
+            employee_id: string | null;
+            biometric_id: string | null;
+            shift_id: string | null;
+        }
+
+        const userMap = new Map<string, UserData>();
         const shiftIdsSet = new Set<string>();
         const userIdsSet = new Set<string>();
 
@@ -668,7 +682,14 @@ export class SoapBiometricService {
         }
 
         // 3. BULK FETCH: Shifts
-        const shiftMap = new Map<string, any>();
+        interface ShiftMapInfo {
+            id: string;
+            start_time: string;
+            end_time: string;
+            grace_minutes: number;
+        }
+
+        const shiftMap = new Map<string, ShiftMapInfo>();
         if (shiftIdsSet.size > 0) {
             const { data: allShifts } = await supabase
                 .from('working_shifts')
@@ -680,7 +701,16 @@ export class SoapBiometricService {
         }
 
         // 4. BULK FETCH: Existing Attendance
-        const existingAttendanceMap = new Map<string, any>();
+        interface ExistingAttendance {
+            id: string;
+            user_id: string;
+            date: string;
+            attendance_source: string | null;
+            check_in_time: string | null;
+            check_out_time: string | null;
+        }
+
+        const existingAttendanceMap = new Map<string, ExistingAttendance>();
         if (userIdsSet.size > 0 && uniqueDatesSet.size > 0) {
             const { data: allExisting } = await supabase
                 .from('attendance')
@@ -692,8 +722,8 @@ export class SoapBiometricService {
             }
         }
 
-        const upsertPayloads: any[] = [];
-        const updatePayloads: { id: string, data: any }[] = [];
+        const upsertPayloads: Record<string, unknown>[] = [];
+        const updatePayloads: { id: string, data: Record<string, unknown> }[] = [];
 
         // 5. Process each group in memory
         for (const [key, punches] of grouped.entries()) {
@@ -752,7 +782,7 @@ export class SoapBiometricService {
             } else {
                 const FOUR_HOURS = 4 * 60 * 60 * 1000;
                 const checkOuts = punches.filter(p => p.getTime() >= (earliestPunch.getTime() + FOUR_HOURS));
-                finalCheckOut = checkOuts.length > 0 ? checkOuts[checkOuts.length - 1] : null;
+                finalCheckOut = checkOuts.length > 0 ? (checkOuts[checkOuts.length - 1] ?? null) : null;
 
                 if (shiftInfo) {
                     const sP = shiftInfo.start_time.split(':');

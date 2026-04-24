@@ -4,7 +4,7 @@ import type { CrmUserProfile } from '../../types/user'
 import { ShiftService } from '../../services/shiftService'
 import { WorkingDayPlanService, DAY_LABELS } from '../../services/workingDayPlanService'
 import Swal from 'sweetalert2'
-import { hashPassword, generateTempPassword } from '../../utils/hash'
+import { hashPassword } from '../../utils/hash'
 import { supabase } from '../../../supabase/lib/supabase'
 
 const { previewDocument } = await import('../../utils/documentPreview');
