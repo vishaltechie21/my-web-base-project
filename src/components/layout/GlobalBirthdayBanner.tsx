@@ -187,7 +187,6 @@ export default function GlobalBirthdayBanner({
         return
       }
 
-     
       const headerBlock =
         heading.closest('.justify-between') ||
         heading.closest('.mb-8') ||

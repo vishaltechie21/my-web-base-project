@@ -4,7 +4,6 @@ import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
-import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
@@ -84,22 +83,20 @@ export default function Documents() {
         } else if (profile.role === 'organization') {
           // Organization can see all their employees
           if (organizationId) {
-            loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
+            loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId, {
+              roles: ['manager', 'agent', 'hr', 'organization', 'other']
+            })
           }
         } else if (profile.role === 'manager') {
-          // Manager can see their team (agents under them) and themselves
-          const { data: teamData, error: teamError } = await supabase
-            .from('users')
-            .select('*')
-            .eq('parent_id', profile.id)
-            .eq('role', 'agent')
-            .order('name')
-
-          if (!teamError && teamData) {
-            loadedEmployees = teamData as CrmUserProfile[]
+          // Manager can only see themselves
+          loadedEmployees = [profile]
+        } else if (profile.role === 'hr') {
+          // HR can see their assigned employees
+          if (organizationId) {
+            loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId, { 
+              roles: ['manager', 'agent', 'hr', 'other'] 
+            })
           }
-          // Include manager themselves in the employees list for document viewing
-          loadedEmployees = [profile, ...loadedEmployees]
         } else if (profile.role === 'agent') {
           // Agent can only see themselves
           loadedEmployees = [profile]
@@ -125,15 +122,14 @@ export default function Documents() {
           } else {
             // Get all employee IDs
             userIds = loadedEmployees.map(e => e.id)
+            // Include organization's own ID if they are the organization
+            if (profile.role === 'organization' && !userIds.includes(profile.id)) {
+              userIds.push(profile.id)
+            }
           }
         } else if (profile.role === 'manager') {
-          // Manager can see their team's documents and their own
-          if (selectedEmployee) {
-            userIds = [selectedEmployee]
-          } else {
-            // Include manager's own ID along with team members
-            userIds = [profile.id, ...loadedEmployees.map(e => e.id)]
-          }
+          // Manager can only see their own documents
+          userIds = [profile.id]
         } else {
           // Agent can only see their own documents
           userIds = [profile.id]

@@ -42,8 +42,29 @@ export class DocumentService {
     }
   ): Promise<HRMSDocument> {
     try {
-      // ... (permissions and size keys same)
+      // Check permissions
+      if (this.user.role === 'agent' || this.user.role === 'manager') {
+        if (this.user.id !== userId) {
+          throw new Error('You can only upload your own documents')
+        }
+      } else if (this.user.role === 'organization' || this.user.role === 'hr') {
+        const organizationId = this.user.role === 'organization' ? this.user.id : this.user.organization_id
+        if (!organizationId) {
+          throw new Error('Organization ID not found')
+        }
 
+        // Verify target user belongs to the organization or is the organization itself
+        const { data: orgUser } = await supabase
+          .from('users')
+          .select('id')
+          .or(`organization_id.eq.${organizationId},id.eq.${organizationId}`)
+          .eq('id', userId)
+          .single()
+
+        if (!orgUser) {
+          throw new Error('You can only upload documents for your organization employees')
+        }
+      }
       // Upload file to Cloudinary
       const cloudinaryUrl = await UploadService.uploadFile(file, 'documents')
 
@@ -112,40 +133,9 @@ export class DocumentService {
           throw new Error('You can only view your own documents')
         }
       } else if (this.user.role === 'manager') {
-        // Manager can view documents for their team and themselves
-        if (Array.isArray(userId)) {
-          // Check if all user IDs are in manager's team or are the manager themselves
-          const { data: teamMembers } = await supabase
-            .from('users')
-            .select('id')
-            .eq('parent_id', this.user.id)
-            .eq('role', 'agent')
-            .in('id', userId)
-
-          const teamMemberIds = teamMembers?.map(m => m.id) || []
-          // Allow manager's own ID
-          const allowedIds = [...teamMemberIds, this.user.id]
-          const invalidIds = userId.filter(id => !allowedIds.includes(id))
-          if (invalidIds.length > 0) {
-            throw new Error('You can only view documents for your team members or yourself')
-          }
-        } else {
-          // Check if single user is in manager's team or is the manager themselves
-          if (userId === this.user.id) {
-            // Manager viewing their own documents - allowed
-          } else {
-            const { data: teamMember } = await supabase
-              .from('users')
-              .select('id')
-              .eq('id', userId)
-              .eq('parent_id', this.user.id)
-              .eq('role', 'agent')
-              .single()
-
-            if (!teamMember) {
-              throw new Error('You can only view documents for your team members or yourself')
-            }
-          }
+        // Manager can only view their own documents
+        if (Array.isArray(userId) || this.user.id !== userId) {
+          throw new Error('You can only view your own documents')
         }
       } else if (this.user.role === 'organization' || this.user.role === 'hr') {
         // Organization and HR can view documents for their organization's employees
@@ -156,11 +146,11 @@ export class DocumentService {
         }
 
         if (Array.isArray(userId)) {
-          // Verify all user IDs belong to the organization
+          // Verify all user IDs belong to the organization or are the organization itself
           const { data: orgUsers } = await supabase
             .from('users')
             .select('id')
-            .eq('organization_id', organizationId)
+            .or(`organization_id.eq.${organizationId},id.eq.${organizationId}`)
             .in('id', userId)
 
           const orgUserIds = orgUsers?.map(u => u.id) || []
@@ -169,12 +159,12 @@ export class DocumentService {
             throw new Error('You can only view documents for your organization employees')
           }
         } else {
-          // Verify single user belongs to the organization
+          // Verify single user belongs to the organization or is the organization itself
           const { data: orgUser } = await supabase
             .from('users')
             .select('id')
+            .or(`organization_id.eq.${organizationId},id.eq.${organizationId}`)
             .eq('id', userId)
-            .eq('organization_id', organizationId)
             .single()
 
           if (!orgUser) {
