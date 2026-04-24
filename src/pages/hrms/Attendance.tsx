@@ -12,6 +12,7 @@ import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFi
 import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+import { supabase } from '../../../supabase/lib/supabase'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 import StatCard from './dashboard/components/StatCard'
@@ -58,6 +59,8 @@ export default function Attendance() {
   const [totalEmployees, setTotalEmployees] = useState(0)
   const [todayPresent, setTodayPresent] = useState(0)
   const [todayAbsent, setTodayAbsent] = useState(0)
+  const [todayOnLeave, setTodayOnLeave] = useState(0)
+  const [todayOnLeaveIds, setTodayOnLeaveIds] = useState<Set<string>>(new Set())
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null)
   const [employeeTodayAttendance, setEmployeeTodayAttendance] = useState<Map<string, AttendanceRecord>>(new Map())
@@ -241,6 +244,7 @@ export default function Attendance() {
       try {
         const attendanceService = new AttendanceService(profile)
         const employeeService = new EmployeeService(profile)
+        let allEmpIds: string[] = []
 
         // Get today's date
         const today = new Date()
@@ -358,6 +362,7 @@ export default function Attendance() {
           setTotalEmployees(emps.length)
 
           const empIds = emps.map(e => e.id)
+          allEmpIds = empIds
 
           if (empIds.length > 0) {
             // BULK FETCH: Today's Attendance
@@ -421,6 +426,7 @@ export default function Attendance() {
           setTotalEmployees(emps.length)
 
           const empIds = emps.map(e => e.id)
+          allEmpIds = empIds
 
           if (empIds.length > 0) {
             // BULK FETCH: Today's Attendance
@@ -485,6 +491,7 @@ export default function Attendance() {
             setTotalEmployees(emps.length)
 
             const empIds = emps.map(e => e.id)
+            allEmpIds = empIds
 
             if (empIds.length > 0) {
               // BULK FETCH: Today's Attendance
@@ -542,6 +549,24 @@ export default function Attendance() {
             // No organization selected
             setEmployees([])
             setTotalEmployees(0)
+          }
+        }
+
+        if (allEmpIds.length > 0) {
+          const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+          try {
+            const { data: leaves } = await supabase
+              .from('leave_requests')
+              .select('user_id')
+              .in('user_id', allEmpIds)
+              .eq('status', 'approved')
+              .lte('start_date', todayStr)
+              .gte('end_date', todayStr);
+            const leaveIds = new Set(leaves?.map(l => l.user_id) || []);
+            setTodayOnLeave(leaveIds.size);
+            setTodayOnLeaveIds(leaveIds);
+          } catch (error) {
+            console.error('Error loading today leaves:', error)
           }
         }
 
@@ -642,8 +667,10 @@ export default function Attendance() {
         const todayRecord = employeeTodayAttendance.get(emp.id)
         if (selectedStatusFilter === 'present') {
           return todayRecord?.status === 'present' || todayRecord?.status === 'half_day'
+        } else if (selectedStatusFilter === 'on_leave') {
+          return todayOnLeaveIds.has(emp.id) || todayRecord?.status === 'on_leave'
         } else if (selectedStatusFilter === 'absent') {
-          return !todayRecord || todayRecord.status === 'absent'
+          return (!todayRecord || todayRecord.status === 'absent') && !todayOnLeaveIds.has(emp.id)
         }
         return true
       })
@@ -725,7 +752,7 @@ export default function Attendance() {
     }
 
     return filtered
-  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds])
+  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds, todayOnLeaveIds])
 
   // Pagination calculations
   const totalItems = filteredEmployees.length
@@ -1525,7 +1552,7 @@ export default function Attendance() {
 
             {/* Summary Cards */}
             {!isEmployee && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-6">
                 <StatCard
                   title="Total Employees"
                   value={totalEmployees}
@@ -1538,7 +1565,7 @@ export default function Attendance() {
                   value={todayPresent}
                   icon="fas fa-check-circle"
                   variant="success"
-                  onClick={() => setSelectedStatusFilter('present')}
+                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'present' ? 'all' : 'present')}
                   isActive={selectedStatusFilter === 'present'}
                 />
                 <StatCard
@@ -1546,8 +1573,16 @@ export default function Attendance() {
                   value={todayAbsent}
                   icon="fas fa-times-circle"
                   variant="error"
-                  onClick={() => setSelectedStatusFilter('absent')}
+                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'absent' ? 'all' : 'absent')}
                   isActive={selectedStatusFilter === 'absent'}
+                />
+                <StatCard
+                  title="On Leave Today"
+                  value={todayOnLeave}
+                  icon="fas fa-times-circle"
+                  variant="warning"
+                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'on_leave' ? 'all' : 'on_leave')}
+                  isActive={selectedStatusFilter === 'on_leave'}
                 />
               </div>
             )}

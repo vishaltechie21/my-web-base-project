@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
@@ -83,6 +83,7 @@ export default function MyOrganization() {
 
 
   const [searchTerm, setSearchTerm] = useState('');
+  const savedManagerSearchTermRef = useRef('');
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] })
@@ -287,6 +288,8 @@ export default function MyOrganization() {
   const handleViewAgents = async (manager: CrmUserProfile) => {
     setSelectedManager(manager)
     setShowAgents(true)
+    savedManagerSearchTermRef.current = searchTerm
+    setSearchTerm('')
 
 
     try {
@@ -430,6 +433,7 @@ export default function MyOrganization() {
     setSelectedManager(null)
     setAgents([]) // Clear agents when closing the view
     setAgentLeadCounts({})
+    setSearchTerm(savedManagerSearchTermRef.current)
   }
 
   // Create Manager - Using Backend API (secure password hashing on backend)
@@ -1071,6 +1075,10 @@ export default function MyOrganization() {
       // Refresh users list if we're currently viewing users
       if (showAgents && selectedManager) {
         await handleViewAgents(selectedManager)
+      } else if (showAgents) {
+        // Viewing all agents — remove the deleted agent from the local state
+        setAgents(prev => prev.filter(a => a.id !== agent.id))
+        setAllOrganizationAgents(prev => prev.filter(a => a.id !== agent.id))
       }
 
       // Refresh the complete organization agents list
@@ -1473,8 +1481,17 @@ export default function MyOrganization() {
                       placeholder={!showAgents ? 'Search managers by name, email, phone...' : 'Search agents by name, email, phone...'}
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                      className="pl-10 pr-8 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
                     />
+                    {searchTerm && (
+                      <button
+                        onClick={() => setSearchTerm('')}
+                        className="absolute right-2.5 top-1/2 transform -translate-y-1/2 text-neutral-400 hover:text-neutral-600 transition-colors cursor-pointer"
+                        title="Clear search"
+                      >
+                        <i className="fas fa-times"></i>
+                      </button>
+                    )}
                   </div>
                   <button
                     data-filter-toggle="true"
@@ -1506,8 +1523,10 @@ export default function MyOrganization() {
                 setShowAgents(false)
                 setSelectedManager(null)
                 setAgents([])
+                setSearchTerm(savedManagerSearchTermRef.current)
               }}
               variant='success'
+              isActive={!showAgents}
               />
         
               <StatCard
@@ -1518,9 +1537,11 @@ export default function MyOrganization() {
                 setSelectedManager(null)
                 setShowAgents(true)
                 setAgents(allOrganizationAgents)
+                setSearchTerm('')
                 await fetchAgentLeadCounts(allOrganizationAgents)
               }}
               variant='info'
+              isActive={showAgents}
               />
 
           </div>
@@ -1693,7 +1714,7 @@ export default function MyOrganization() {
                       return (
                     <div
                       key={agent.id}
-                      className={`relative overflow-hidden bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group ${isAIAgent ? 'border-primary/40 ring-2 ring-primary/10 bg-gradient-to-br from-primary/5 via-white to-info/5' : ''}`}
+                      className={`relative overflow-hidden bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group ${isAIAgent ? 'border-3 border-primary' : ''}`}
                       onClick={() => navigate(`/leads/agent/${agent.id}`)}
                     >
                       {isAIAgent && (

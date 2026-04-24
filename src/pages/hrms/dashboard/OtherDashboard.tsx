@@ -293,7 +293,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           title={config.statLabels.leaves}
           value={`${stats.leaveBalance} days`}
           icon="fas fa-umbrella-beach"
-          onClick={() => navigate('/hrms/leaves')}
+          onClick={() => navigate('/hrms/leaves?tab=balance')}
           variant="success"
           subtext="Available Balance"
         />
