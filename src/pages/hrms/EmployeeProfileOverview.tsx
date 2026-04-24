@@ -7,7 +7,7 @@ import Swal from 'sweetalert2'
 import { hashPassword } from '../../utils/hash'
 import { supabase } from '../../../supabase/lib/supabase'
 
-const { previewDocument } = await import('../../utils/documentPreview');
+import { previewDocument } from '../../utils/documentPreview'
 
 export default function EmployeeProfileOverview({
   employee,
