@@ -96,6 +96,7 @@ export default function EmployeeAttendanceDetail() {
   const [isSyncing, setIsSyncing] = useState(false)
   const [showBioDetails, setShowBioDetails] = useState(false)
   const [payrollRecord, setPayrollRecord] = useState<EmployeePayroll | null>(null)
+  const [activeFilter, setActiveFilter] = useState<'present' | 'absent' | 'leave' | 'late' | null>(null)
 
   // Generate month options (last 12 months)
   const monthOptions = Array.from({ length: 12 }, (_, i) => {
@@ -758,6 +759,17 @@ export default function EmployeeAttendanceDetail() {
     ? Math.max(0, summary.total_work_hours + paidHolidayHours - penaltyHours)
     : 0
 
+  const filteredTableRows = useMemo(() => {
+    if (!activeFilter) return tableRows
+    return tableRows.filter(row => {
+      if (activeFilter === 'leave') return row.type === 'leave'
+      if (activeFilter === 'present') return row.type === 'attendance' && row.record.status === 'present'
+      if (activeFilter === 'absent') return row.type === 'attendance' && row.record.status === 'absent'
+      if (activeFilter === 'late') return row.type === 'attendance' && row.record.remarks?.includes('Late')
+      return false
+    })
+  }, [tableRows, activeFilter])
+
   if (profileLoading || organizationLoading) {
     return <Loader />
   }
@@ -892,36 +904,46 @@ export default function EmployeeAttendanceDetail() {
                 value={summary.present_days}
                 icon="fas fa-check-circle"
                 variant="success"
+                isActive={activeFilter === 'present'}
+                onClick={() => setActiveFilter(prev => prev === 'present' ? null : 'present')}
               />
               <StatCard
                 title="Absent"
                 value={summary.absent_days}
                 icon="fas fa-times-circle"
                 variant="error"
+                isActive={activeFilter === 'absent'}
+                onClick={() => setActiveFilter(prev => prev === 'absent' ? null : 'absent')}
               />
               <StatCard
                 title="On Leave"
-                value={summary.on_leave_days}
+                value={tableRows.filter(row => row.type === 'leave').length}
                 icon="fas fa-calendar-minus"
                 variant="warning"
+                isActive={activeFilter === 'leave'}
+                onClick={() => setActiveFilter(prev => prev === 'leave' ? null : 'leave')}
               />
               <StatCard
                 title="Total Hours"
                 value={`${effectiveTotalHours.toFixed(1)}h`}
                 icon="fas fa-hourglass-half"
                 variant="primary"
+                hoverEffect={false}
               />
               <StatCard
                 title="Arrived Late"
                 value={summary.late_days}
                 icon="fas fa-arrow-down"
                 variant="error"
+                isActive={activeFilter === 'late'}
+                onClick={() => setActiveFilter(prev => prev === 'late' ? null : 'late')}
               />
               <StatCard
                 title="Penalty Hours"
                 value={`${penaltyHours.toFixed(1)}h`}
                 icon="fas fa-exclamation-circle"
                 variant="info"
+                hoverEffect={false}
               />
             </div>
           )}
@@ -956,12 +978,12 @@ export default function EmployeeAttendanceDetail() {
                 Day-wise Attendance
               </h2>
               <span className="text-sm text-neutral-500">
-                {tableRows.length} record{tableRows.length !== 1 ? 's' : ''}
+                {filteredTableRows.length} record{filteredTableRows.length !== 1 ? 's' : ''}
                 {offDayCount > 0 && <span className="text-info ml-1">(incl. {offDayCount} holiday{offDayCount !== 1 ? 's' : ''})</span>}
               </span>
             </div>
 
-            {tableRows.length === 0 ? (
+            {filteredTableRows.length === 0 ? (
               <div className="text-center py-12">
                 <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <i className="fas fa-calendar-check text-neutral-400 text-2xl"></i>
@@ -983,7 +1005,7 @@ export default function EmployeeAttendanceDetail() {
                     </tr>
                   </thead>
                   <tbody>
-                    {tableRows.map((row, index) => {
+                    {filteredTableRows.map((row, index) => {
                       if (row.type === 'holiday') {
                         const holidayDate = new Date(row.date + 'T00:00:00')
                         return (
