@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { CrmUserProfile } from '../types/user';
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../lib/supabase';
 
 interface TransferAgentsModalProps {
   show: boolean;
@@ -40,7 +40,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
         const counts: Record<string, number> = {};
         managerIds.forEach(id => counts[id] = 0);
         
-        data?.forEach(user => {
+        data?.forEach((user: { parent_id: string | null }) => {
           if (user.parent_id) {
             counts[user.parent_id] = (counts[user.parent_id] || 0) + 1;
           }

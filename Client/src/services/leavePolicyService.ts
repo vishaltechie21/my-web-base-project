@@ -24,7 +24,6 @@ export interface StandardResponse<T = unknown> {
 }
 
 export class LeavePolicyService {
-  deleteLeaveType: unknown
   constructor(private user: CrmUserProfile) { }
 
   private getHeaders() {
@@ -166,5 +165,9 @@ export class LeavePolicyService {
         message: error instanceof Error ? error.message : 'Failed to deactivate leave type'
       }
     }
+  }
+
+  async deleteLeaveType(leaveTypeId: string): Promise<StandardResponse<LeaveType>> {
+    return this.deactivateLeaveType(leaveTypeId)
   }
 }

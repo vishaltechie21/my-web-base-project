@@ -791,6 +791,7 @@ export type Database = {
           gst_number: string | null
           id: string
           is_approved: boolean | null
+          onboarding_status: string | null
           pan_number: string | null
           password_hash: string
           phone: string
@@ -815,6 +816,7 @@ export type Database = {
           gst_number?: string | null
           id: string
           is_approved?: boolean | null
+          onboarding_status?: string | null
           pan_number?: string | null
           password_hash: string
           phone: string
@@ -839,6 +841,7 @@ export type Database = {
           gst_number?: string | null
           id?: string
           is_approved?: boolean | null
+          onboarding_status?: string | null
           pan_number?: string | null
           password_hash?: string
           phone?: string
@@ -1198,7 +1201,7 @@ export type Database = {
           is_anonymous?: boolean | null
           messages?: Json | null
           metadata?: Json | null
-          organization_id: string
+          organization_id?: string
           priority?: Database["public"]["Enums"]["feedback_priority"]
           rating?: number | null
           recipient_id?: string | null
@@ -2591,11 +2594,14 @@ export type Database = {
       notices: {
         Row: {
           author_id: string
+          celebrant_name: string | null
           content: string
           created_at: string
           expires_at: string | null
           id: string
+          image_url: string | null
           is_active: boolean
+          notice_type: string
           organization_id: string
           priority: string
           title: string
@@ -2603,11 +2609,14 @@ export type Database = {
         }
         Insert: {
           author_id: string
+          celebrant_name?: string | null
           content: string
           created_at?: string
           expires_at?: string | null
           id?: string
+          image_url?: string | null
           is_active?: boolean
+          notice_type?: string
           organization_id: string
           priority?: string
           title: string
@@ -2615,11 +2624,14 @@ export type Database = {
         }
         Update: {
           author_id?: string
+          celebrant_name?: string | null
           content?: string
           created_at?: string
           expires_at?: string | null
           id?: string
+          image_url?: string | null
           is_active?: boolean
+          notice_type?: string
           organization_id?: string
           priority?: string
           title?: string
@@ -4257,6 +4269,7 @@ export type Database = {
           state: string | null
           status: Database["public"]["Enums"]["crm_user_status"]
           tata_extension: string | null
+          temp_password: string | null
           token_active: boolean | null
           updated_at: string
           user_agent: string | null
@@ -4345,6 +4358,7 @@ export type Database = {
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
           tata_extension?: string | null
+          temp_password?: string | null
           token_active?: boolean | null
           updated_at?: string
           user_agent?: string | null
@@ -4433,6 +4447,7 @@ export type Database = {
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
           tata_extension?: string | null
+          temp_password?: string | null
           token_active?: boolean | null
           updated_at?: string
           user_agent?: string | null

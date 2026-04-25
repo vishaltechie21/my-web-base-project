@@ -12,7 +12,7 @@ export class NoticeService {
     /**
      * Get all active notices for an organization
      */
-    async getActiveNotices(organizationId: string): Promise<Notice[]> {
+    async getActiveNotices(organizationId: string, _noticeType?: 'notice' | 'birthday'): Promise<Notice[]> {
         try {
             const response = await fetch(`${API_BASE_URL}/api/notices/active/${organizationId}`, {
                 headers: this.getHeaders()

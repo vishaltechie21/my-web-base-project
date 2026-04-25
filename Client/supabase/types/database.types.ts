@@ -791,6 +791,7 @@ export type Database = {
           gst_number: string | null
           id: string
           is_approved: boolean | null
+          onboarding_status: string | null
           pan_number: string | null
           password_hash: string
           phone: string
@@ -815,6 +816,7 @@ export type Database = {
           gst_number?: string | null
           id: string
           is_approved?: boolean | null
+          onboarding_status?: string | null
           pan_number?: string | null
           password_hash: string
           phone: string
@@ -839,6 +841,7 @@ export type Database = {
           gst_number?: string | null
           id?: string
           is_approved?: boolean | null
+          onboarding_status?: string | null
           pan_number?: string | null
           password_hash?: string
           phone?: string
@@ -1198,7 +1201,7 @@ export type Database = {
           is_anonymous?: boolean | null
           messages?: Json | null
           metadata?: Json | null
-          organization_id: string
+          organization_id?: string
           priority?: Database["public"]["Enums"]["feedback_priority"]
           rating?: number | null
           recipient_id?: string | null

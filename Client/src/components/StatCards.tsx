@@ -1,10 +1,10 @@
 import React from 'react';
 
 interface StatCardProps {
-    title: string;
+    title: React.ReactNode;
     value: React.ReactNode;
     icon?: string;
-    subtext?: string;
+    subtext?: React.ReactNode;
     onClick?: () => void;
     isActive?: boolean;
     variant?: string;
