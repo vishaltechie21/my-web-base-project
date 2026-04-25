@@ -54,7 +54,8 @@ export default function FeedbackList() {
     // HR visibility restriction: Only see internal feedback sent to them
     if (user?.role === 'hr') {
       const isInternal = fb.sender_type === 'user' || fb.sender_type === null;
-      if (isInternal && fb.recipient_id !== user.id) {
+      // If it's not internal, or if it's internal but not sent to this HR user, hide it.
+      if (!isInternal || fb.recipient_id !== user.id) {
         return false;
       }
     }
@@ -186,17 +187,20 @@ export default function FeedbackList() {
             <i className="fas fa-user-shield mr-2"></i>
             Internal
           </button>
-          <button
-            onClick={() => setActiveTab('erp')}
-            className={`flex-1 flex items-center justify-center py-2 px-4 text-sm font-medium rounded-lg transition-all ${
-              activeTab === 'erp'
-                ? 'bg-white text-primary shadow-sm'
-                : 'text-neutral-500 hover:text-neutral-700 hover:bg-white/50'
-            }`}
-          >
-            <i className="fas fa-external-link-alt mr-2"></i>
-            ERP
-          </button>
+          {/* Only show ERP tab for Admin and Organization */}
+          {(user?.role === 'administrator' || user?.role === 'organization') && (
+            <button
+              onClick={() => setActiveTab('erp')}
+              className={`flex-1 flex items-center justify-center py-2 px-4 text-sm font-medium rounded-lg transition-all ${
+                activeTab === 'erp'
+                  ? 'bg-white text-primary shadow-sm'
+                  : 'text-neutral-500 hover:text-neutral-700 hover:bg-white/50'
+              }`}
+            >
+              <i className="fas fa-external-link-alt mr-2"></i>
+              ERP
+            </button>
+          )}
         </div>
       )}
 
