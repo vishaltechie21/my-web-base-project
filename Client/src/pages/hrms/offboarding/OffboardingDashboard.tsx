@@ -7,7 +7,7 @@ import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersInd
 import type { OffboardingListItem, OnboardingStatus } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
 import Loader from '../../../components/Loader'
-import { StatCard } from '../../../components/StatCards'
+import { StatCard } from '../dashboard/components/StatCard'
 
 const STATUS_BADGE: Record<OnboardingStatus, string> = {
   pending: 'bg-warning/10 text-warning',
@@ -286,32 +286,38 @@ export default function OffboardingDashboard() {
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
             <StatCard
-              title="Total"
+              title="All Offboardings"
               value={stats.total}
               icon="fas fa-users"
-              isActive={filterStatus === 'all'}
               onClick={() => setFilterStatus('all')}
+              variant="primary"
             />
+
             <StatCard
               title="Pending"
               value={stats.pending}
               icon="fas fa-hourglass-start"
-              isActive={filterStatus === 'pending'}
               onClick={() => setFilterStatus('pending')}
+              isActive={filterStatus === 'pending'}
+              variant="info"
             />
+
             <StatCard
               title="In Progress"
               value={stats.in_progress}
               icon="fas fa-spinner"
-              isActive={filterStatus === 'in_progress'}
               onClick={() => setFilterStatus('in_progress')}
+              isActive={filterStatus === 'in_progress'}
+              variant="warning"
             />
+
             <StatCard
               title="Completed"
               value={stats.completed}
               icon="fas fa-check-circle"
-              isActive={filterStatus === 'completed'}
               onClick={() => setFilterStatus('completed')}
+              isActive={filterStatus === 'completed'}
+              variant="success"
             />
           </div>
 

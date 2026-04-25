@@ -13,6 +13,7 @@ export interface InitiateCallRequest {
   apiKey?: string;
   accountPhoneNumber?: string;
   memberId?: string;
+  bypassAvailability?: boolean;
 }
 
 export interface InitiateCallResponse {

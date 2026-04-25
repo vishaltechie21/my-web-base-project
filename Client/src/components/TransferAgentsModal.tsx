@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import type { CrmUserProfile } from '../types/user';
+import { supabase } from '../../supabase/lib/supabase';
 
 interface TransferAgentsModalProps {
   show: boolean;
@@ -20,6 +21,39 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
 }) => {
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
   const [newManagerId, setNewManagerId] = useState<string>('');
+  const [managerAgentCounts, setManagerAgentCounts] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    if (!show || allManagers.length === 0) return;
+    
+    const fetchManagerAgentCounts = async () => {
+      try {
+        const managerIds = allManagers.map(m => m.id);
+        const { data, error } = await supabase
+          .from('users')
+          .select('parent_id')
+          .in('parent_id', managerIds)
+          .eq('role', 'agent');
+          
+        if (error) throw error;
+        
+        const counts: Record<string, number> = {};
+        managerIds.forEach(id => counts[id] = 0);
+        
+        data?.forEach(user => {
+          if (user.parent_id) {
+            counts[user.parent_id] = (counts[user.parent_id] || 0) + 1;
+          }
+        });
+        
+        setManagerAgentCounts(counts);
+      } catch (err) {
+        console.error('Error fetching manager agent counts:', err);
+      }
+    };
+    
+    fetchManagerAgentCounts();
+  }, [show, allManagers]);
 
   useEffect(() => {
     if (show && agents.length === 1) {
@@ -183,11 +217,15 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
                   className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary text-neutral-900"
                 >
                   <option value="">Select a manager...</option>
-                  {availableManagers.map((mgr) => (
-                    <option key={mgr.id} value={mgr.id}>
-                      {mgr.name} ({mgr.email})
-                    </option>
-                  ))}
+                  {availableManagers.map((mgr) => {
+                    const agentCount = managerAgentCounts[mgr.id];
+                    const countText = agentCount !== undefined ? ` - ${agentCount} agent${agentCount !== 1 ? 's' : ''}` : '';
+                    return (
+                      <option className='w-36' key={mgr.id} value={mgr.id}>
+                        {mgr.name} ({mgr.email}){countText}
+                      </option>
+                    );
+                  })}
                 </select>
               )}
             </div>

@@ -9,7 +9,7 @@ import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersInd
 import type { OnboardingDashboardStats, OnboardingListItem, OnboardingStatus, ChecklistItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../../utils/pagination'
-import { StatCard } from '../../../components/StatCards'
+import { StatCard } from '../dashboard/components/StatCard'
 
 export default function OnboardingDashboard() {
   const { data: profile } = useProfile()
@@ -364,39 +364,47 @@ export default function OnboardingDashboard() {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 mb-8">
             <StatCard
-              title="Total Onboardings"
+              title="All Onboardings"
               value={stats.total}
               icon="fas fa-users"
-              isActive={filterStatus === 'all'}
               onClick={() => setFilterStatus('all')}
+              variant="primary"
             />
+
             <StatCard
               title="Pending"
               value={stats.pending}
               icon="fas fa-clock"
-              isActive={filterStatus === 'pending'}
               onClick={() => setFilterStatus('pending')}
+              isActive={filterStatus === 'pending'}
+              variant="info"
             />
+
             <StatCard
               title="In Progress"
               value={stats.in_progress}
               icon="fas fa-spinner"
-              isActive={filterStatus === 'in_progress'}
               onClick={() => setFilterStatus('in_progress')}
+              isActive={filterStatus === 'in_progress'}
+              variant="warning"
             />
+
             <StatCard
               title="Completed"
               value={stats.completed}
               icon="fas fa-check-circle"
-              isActive={filterStatus === 'completed'}
               onClick={() => setFilterStatus('completed')}
+              isActive={filterStatus === 'completed'}
+              variant="success"
             />
+
             <StatCard
               title="Rejected"
               value={stats.rejected}
               icon="fas fa-times-circle"
-              isActive={filterStatus === 'rejected'}
               onClick={() => setFilterStatus('rejected')}
+              isActive={filterStatus === 'rejected'}
+              variant="error"
             />
           </div>
 

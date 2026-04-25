@@ -41,6 +41,9 @@ export interface Feedback {
   messages: FeedbackMessage[];       // JSONB
   created_at: string;
   updated_at: string;
+  rating?: number;
+  sender_type?: string;
+  metadata?: Record<string, unknown>;
   
   // Joins
   sender?: {
@@ -64,6 +67,9 @@ export interface CreateFeedbackDTO {
   recipient_id?: string;
   is_anonymous?: boolean;
   attachments?: FeedbackAttachment[];
+  rating?: number;
+  sender_type?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface CreateMessageDTO {

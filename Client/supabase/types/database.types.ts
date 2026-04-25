@@ -415,7 +415,7 @@ export type Database = {
           attendance_source: Database["public"]["Enums"]["attendance_source"]
           biometric_device_id: string | null
           break_duration_minutes: number
-          check_in_time: string
+          check_in_time: string | null
           check_out_time: string | null
           created_at: string
           date: string
@@ -431,7 +431,7 @@ export type Database = {
           attendance_source?: Database["public"]["Enums"]["attendance_source"]
           biometric_device_id?: string | null
           break_duration_minutes?: number
-          check_in_time: string
+          check_in_time?: string | null
           check_out_time?: string | null
           created_at?: string
           date: string
@@ -447,7 +447,7 @@ export type Database = {
           attendance_source?: Database["public"]["Enums"]["attendance_source"]
           biometric_device_id?: string | null
           break_duration_minutes?: number
-          check_in_time?: string
+          check_in_time?: string | null
           check_out_time?: string | null
           created_at?: string
           date?: string
@@ -787,6 +787,7 @@ export type Database = {
           created_at: string | null
           email: string
           full_name: string
+          google_id: string | null
           gst_number: string | null
           id: string
           is_approved: boolean | null
@@ -810,6 +811,7 @@ export type Database = {
           created_at?: string | null
           email: string
           full_name: string
+          google_id?: string | null
           gst_number?: string | null
           id: string
           is_approved?: boolean | null
@@ -833,6 +835,7 @@ export type Database = {
           created_at?: string | null
           email?: string
           full_name?: string
+          google_id?: string | null
           gst_number?: string | null
           id?: string
           is_approved?: boolean | null
@@ -2588,11 +2591,14 @@ export type Database = {
       notices: {
         Row: {
           author_id: string
+          celebrant_name: string | null
           content: string
           created_at: string
           expires_at: string | null
           id: string
+          image_url: string | null
           is_active: boolean
+          notice_type: string
           organization_id: string
           priority: string
           title: string
@@ -2600,11 +2606,14 @@ export type Database = {
         }
         Insert: {
           author_id: string
+          celebrant_name?: string | null
           content: string
           created_at?: string
           expires_at?: string | null
           id?: string
+          image_url?: string | null
           is_active?: boolean
+          notice_type?: string
           organization_id: string
           priority?: string
           title: string
@@ -2612,11 +2621,14 @@ export type Database = {
         }
         Update: {
           author_id?: string
+          celebrant_name?: string | null
           content?: string
           created_at?: string
           expires_at?: string | null
           id?: string
+          image_url?: string | null
           is_active?: boolean
+          notice_type?: string
           organization_id?: string
           priority?: string
           title?: string
@@ -3714,6 +3726,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string
+          expected_registry_date: string | null
           id: string
           lead_id: string
           notes: string | null
@@ -3727,6 +3740,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by: string
+          expected_registry_date?: string | null
           id?: string
           lead_id: string
           notes?: string | null
@@ -3740,6 +3754,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string
+          expected_registry_date?: string | null
           id?: string
           lead_id?: string
           notes?: string | null
@@ -4251,6 +4266,7 @@ export type Database = {
           state: string | null
           status: Database["public"]["Enums"]["crm_user_status"]
           tata_extension: string | null
+          temp_password: string | null
           token_active: boolean | null
           updated_at: string
           user_agent: string | null
@@ -4339,6 +4355,7 @@ export type Database = {
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
           tata_extension?: string | null
+          temp_password?: string | null
           token_active?: boolean | null
           updated_at?: string
           user_agent?: string | null
@@ -4427,6 +4444,7 @@ export type Database = {
           state?: string | null
           status?: Database["public"]["Enums"]["crm_user_status"]
           tata_extension?: string | null
+          temp_password?: string | null
           token_active?: boolean | null
           updated_at?: string
           user_agent?: string | null

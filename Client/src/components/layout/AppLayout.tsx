@@ -15,6 +15,7 @@ import { SessionContextApi } from '../../services/sessionContextService'
 import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
+import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -32,7 +33,7 @@ export default function AppLayout() {
   const [selectedOrgForHRMS, setSelectedOrgForHRMS] = useState<CrmUserProfile | null>(null)
   const [availableOrgsCount, setAvailableOrgsCount] = useState<number>(0)
   const { data: profile } = useProfile()
-  const { guardState, attemptNavigation } = useNavigationGuard()
+  const { attemptNavigation } = useNavigationGuard()
   const { activeModule } = useModule()
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
@@ -289,6 +290,10 @@ export default function AppLayout() {
 
   const isHRMSModule = activeModule === 'hrms'
   const sidebarBrand = isHRMSModule ? 'Maxpine HRMS' : 'Maxpine CRM'
+  const birthdayOrganizationId =
+    profile?.role === 'organization'
+      ? profile.id
+      : profile?.organization_id || (profile?.role === 'administrator' ? selectedOrgForHRMS?.id || null : null)
 
   const handleSidebarLogoClick = async () => {
     const targetPath = isHRMSModule ? '/hrms' : '/dashboard'
@@ -396,7 +401,7 @@ export default function AppLayout() {
                 onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to Dashboard"
               >
-                <img src="/logo.png" alt="Maxpine CRM" className="w-10 h-10 object-contain" />
+                <img src="/logo.png" alt="Maxpine CRM" className="w-14 h-14 object-contain ml-1" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
               </div>
               
@@ -458,7 +463,7 @@ export default function AppLayout() {
                 onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to HRMS Dashboard"
               >
-                <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                <img src="/logo.png" alt="Maxpine CRM" className="w-14 h-14 object-contain ml-1" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
               </div>
               
@@ -602,9 +607,7 @@ export default function AppLayout() {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => { void attemptNavigation('/hrms') }}
-                          disabled={guardState.disabled}
-                          aria-disabled={guardState.disabled}
-                          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'hrms'
                             ? 'bg-primary text-white'
                             : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                             }`}
@@ -616,9 +619,7 @@ export default function AppLayout() {
                         {availableOrgsCount > 1 && (
                           <button
                             onClick={async () => await handleSelectOrganizationForHRMS()}
-                            disabled={guardState.disabled}
-                            aria-disabled={guardState.disabled}
-                            className={`px-2 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                            className={`px-2 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'hrms'
                               ? 'bg-primary/20 text-primary hover:bg-primary/30'
                               : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                               }`}
@@ -638,9 +639,7 @@ export default function AppLayout() {
                             void attemptNavigation('/hrms')
                           }
                         }}
-                        disabled={guardState.disabled}
-                        aria-disabled={guardState.disabled}
-                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'hrms'
                           ? 'bg-primary text-white'
                           : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                           }`}
@@ -658,7 +657,16 @@ export default function AppLayout() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-neutral-50 w-full">
-            <Outlet />
+            {profile && (
+              <GlobalBirthdayBanner
+                profile={profile}
+                organizationId={birthdayOrganizationId}
+                contentRootId="app-layout-content-root"
+              />
+            )}
+            <div id="app-layout-content-root">
+              <Outlet />
+            </div>
           </div>
           <CallOverlay />
         </main>

@@ -8,7 +8,8 @@ import { HrmsDashboardService } from '../../../services/hrmsDashboardService'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import Loader from '../../../components/Loader'
-import { StatCard } from '../../../components/StatCards'
+import { StatCard } from './components/StatCard'
+
 interface OtherDashboardProps {
   profile: CrmUserProfile
 }
@@ -262,57 +263,52 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         </div>
       </div>
 
-
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {/* Work Hours Card */}
         <StatCard
           title={config.statLabels.hours}
-          value={<>{stats.workHours.toFixed(1)} <span className="text-sm font-medium opacity-70">hrs</span></>}
+          value={`${stats.workHours.toFixed(1)} hrs`}
           icon="fas fa-clock"
-          subtext="This month's productivity"
           onClick={() => navigate('/hrms/attendance')}
-          color="info"
+          variant="info"
+          subtext="This month's productivity"
         />
 
-        {/* Leave Balance Card */}
         <StatCard
           title={config.statLabels.leaves}
-          value={<>{stats.leaveBalance} <span className="text-sm font-medium opacity-70">days</span></>}
+          value={`${stats.leaveBalance} days`}
           icon="fas fa-umbrella-beach"
+          onClick={() => navigate('/hrms/leaves?tab=balance')}
+          variant="success"
           subtext="Available Balance"
-          onClick={() => navigate('/hrms/leaves')}
-          color="success"
         />
-
 
         {isManager && managerStats ? (
           <StatCard
             title="Team Presence"
-            value={<>{managerStats?.presentToday} <span className="text-sm font-medium opacity-70">/ {managerStats?.totalTeamMembers}</span></>}
+            value={`${managerStats?.presentToday} / ${managerStats?.totalTeamMembers}`}
             icon="fas fa-users"
-            subtext="Active Now"
             onClick={() => navigate('/hrms/employees')}
-            color="warning"
+            variant="warning"
+            subtext="Active Now"
           />
         ) : (
           <StatCard
             title={config.statLabels.tasks}
             value={stats.pendingTasks}
             icon="fas fa-tasks"
-            subtext="Action Required"
             onClick={() => navigate('/hrms/tasks')}
-            color="warning"
+            variant="warning"
+            subtext="Action Required"
           />
         )}
 
-        {/* KPI Score Card */}
         <StatCard
           title={config.statLabels.score}
-          value={<>{stats.performanceScore} <span className="text-sm font-medium opacity-70">/ 100</span></>}
+          value={`${stats.performanceScore} / 100`}
           icon="fas fa-chart-pie"
-          subtext="Good Standing"
           onClick={() => navigate('/hrms/performance')}
-          color="primary"
+          variant="primary"
+          subtext="Good Standing"
         />
       </div>
 
@@ -328,16 +324,16 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
                 title="Total Team"
                 value={managerStats?.totalTeamMembers}
                 icon="fas fa-users"
-                color="primary"
                 onClick={() => navigate('/hrms/employees')}
+                variant="primary"
                 subtext="Manage Team"
               />
               <StatCard
                 title="Pending Leaves"
                 value={managerStats?.pendingTeamLeaveRequests}
-                icon="fas fa-calendar-times"
-                color="warning"
+                icon="fas fa-calendar-check"
                 onClick={() => navigate('/hrms/leaves')}
+                variant="warning"
                 subtext="Review Requests"
               />
             </div>

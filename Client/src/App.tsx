@@ -113,6 +113,7 @@ import NativePayrollDashboard from './pages/hrms/NativePayrollDashboard'
 import PayrollIntegration from './pages/hrms/PayrollIntegration'
 import BiometricIntegration from './pages/hrms/BiometricIntegration'
 import MyPerformance from './pages/hrms/performance/MyPerformance'
+import EmployeePerformancePage from './pages/hrms/performance/EmployeePerformancePage'
 import OrganizationAnalytics from './pages/hrms/performance/OrganizationAnalytics'
 import OrganizationAnalyticsCRM from './pages/organizations/Analytics'
 import OrganizationHrList from './pages/organizations/hr/HrList'
@@ -139,7 +140,9 @@ import AnalyticsMetricDetail from './pages/organizations/AnalyticsMetricDetail'
 import AppraisalDashboard from './pages/hrms/AppraisalDashboard'
 import EmployeeAppraisalView from './pages/hrms/EmployeeAppraisalView'
 import PerformanceDashboard from './pages/performance/PerformanceDashboard'
+import AgentPerformanceReport from './pages/performance/AgentPerformanceReport'
 import CommunicationsTest from './pages/tools/CommunicationsTest'
+import CreateNotice from './pages/hr/CreateNotice'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -237,6 +240,13 @@ export default function App() {
                               </RoleGuard>
                             </FeatureGuard>
                           } />
+                          <Route path="/hrms/performance/employee/:employeeId" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager']}>
+                                <EmployeePerformancePage />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
                           <Route path="/hrms/performance/analytics" element={
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['administrator', 'organization']}>
@@ -249,6 +259,14 @@ export default function App() {
                             <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                               <FeatureGuard feature="tasks">
                                 <PerformanceDashboard />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+
+                          <Route path="/performance/agent/:agentId" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                              <FeatureGuard feature="tasks">
+                                <AgentPerformanceReport />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
@@ -979,6 +997,13 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
                                 <ManageNotices />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hr/notices/create" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
+                                <CreateNotice />
                               </RoleGuard>
                             </FeatureGuard>
                           } />

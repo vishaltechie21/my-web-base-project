@@ -135,7 +135,11 @@ io.on('connection', (socket: Socket) => {
 
 // Middleware
 
-app.use(cors());
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-user-role', 'x-user-id', 'Accept']
+}));
 
 // Global logger to track incoming requests
 app.use((req, res, next) => {

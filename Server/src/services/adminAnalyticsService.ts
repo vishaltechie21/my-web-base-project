@@ -32,6 +32,8 @@ export interface TopProperty {
   popularity_score?: number | null;
   admin_boost?: number | null;
   seller_name?: string | null;
+  seller_image?: string | null;
+  seller_id?: string | null;
   status?: string | null;
 }
 
@@ -155,17 +157,20 @@ export class AdminAnalyticsService {
       // Get unique seller IDs
       const sellerIds = [...new Set(props.map(p => p.user_id).filter(Boolean))];
       
-      // Fetch seller names
-      const sellerMap: Record<string, string> = {};
+      // Fetch seller names and images
+      const sellerMap: Record<string, { name: string; image: string | null }> = {};
       if (sellerIds.length > 0) {
         const { data: sellers, error: sellersError } = await supabase
           .from('clients')
-          .select('id, full_name')
+          .select('id, full_name, profile_image')
           .in('id', sellerIds);
         
         if (!sellersError && sellers) {
           sellers.forEach(s => {
-            sellerMap[s.id] = s.full_name;
+            sellerMap[s.id] = { 
+              name: s.full_name, 
+              image: s.profile_image 
+            };
           });
         }
       }
@@ -194,7 +199,9 @@ export class AdminAnalyticsService {
           images: p.images || null,
           popularity_score: p.popularity_score || (calculatedScore as number),
           admin_boost: boost,
-          seller_name: p.user_id ? (sellerMap[p.user_id] || 'Anonymous Seller') : 'Anonymous Seller',
+          seller_name: p.user_id ? (sellerMap[p.user_id]?.name || 'Anonymous Seller') : 'Anonymous Seller',
+          seller_image: p.user_id ? (sellerMap[p.user_id]?.image || null) : null,
+          seller_id: p.user_id || null,
           status: p.status || 'available'
         };
       });
@@ -215,16 +222,19 @@ export class AdminAnalyticsService {
       if (propError) throw propError;
       if (!p) return null;
 
-      // Fetch seller name
+      // Fetch seller name and image
       let sellerName = 'Anonymous Seller';
+      let sellerImage = null;
+      const sellerId = p.user_id || null;
       if (p.user_id) {
         const { data: seller } = await supabase
           .from('clients')
-          .select('full_name')
+          .select('full_name, profile_image')
           .eq('id', p.user_id)
           .single();
         if (seller) {
           sellerName = seller.full_name;
+          sellerImage = seller.profile_image;
         }
       }
 
@@ -251,6 +261,8 @@ export class AdminAnalyticsService {
         popularity_score: p.popularity_score || (calculatedScore as number),
         admin_boost: boost,
         seller_name: sellerName,
+        seller_image: sellerImage,
+        seller_id: sellerId,
         status: p.status || 'available'
       };
     } catch (error) {

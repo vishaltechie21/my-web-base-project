@@ -3,9 +3,9 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../../../lib/supabase";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
-import { StatCard } from '../../../components/StatCards';
 import type { CrmUserProfile } from "../../../types/user";
 import { mapToCrmUserProfile } from "../../../types/user";
+import { StatCard } from "../dashboard/components/StatCard";
 
 export interface Department {
   id: string;
@@ -226,13 +226,13 @@ export default function Departments() {
                     placeholder="Search departments..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary w-64"
+                    className="pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:ring-2 focus:ring-primary w-64"
                   />
                 </div>
 
                 <button
                   onClick={() => setShowAddModal(true)}
-                  className="px-4 py-2 bg-success text-white rounded-md hover:bg-success-dark transition-colors"
+                  className="px-4 py-2 bg-primary text-white rounded-md hover:bg-primary-dark"
                 >
                   <i className="fas fa-plus mr-2"></i>
                   Add Department
@@ -250,16 +250,19 @@ export default function Departments() {
               title="Total Departments"
               value={departments.length.toString()}
               icon="fas fa-building"
+              variant="primary"
             />
             <StatCard
               title="Active Departments"
               value={departments.filter((d) => d.is_active).length.toString()}
               icon="fas fa-check-circle"
+              variant="success"
             />
             <StatCard
               title="Total Members"
               value={totalMembers.toString()}
               icon="fas fa-users"
+              variant="info"
             />
           </div>
 
@@ -415,8 +418,6 @@ export default function Departments() {
     </div>
   );
 }
-
-
 
 //add department modal
 

@@ -22,7 +22,9 @@ export class FeedbackService {
         is_anonymous: data.is_anonymous || false,
         status: 'new',
         attachments: data.attachments || [],
-        messages: []
+        messages: [],
+        sender_type: data.sender_type || 'user',
+        rating: data.rating || null
       })
       .select()
       .single();

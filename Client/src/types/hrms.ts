@@ -37,7 +37,7 @@ export interface AttendanceRecord {
   id: string
   user_id: string
   date: string // date
-  check_in_time: string
+  check_in_time: string | null
   check_out_time: string | null
   break_duration_minutes: number
   total_work_hours: number | null
@@ -96,6 +96,29 @@ export interface UpdateShiftData {
   grace_minutes?: number
 }
 
+// Working Day Plans
+export type WeekDay = 0 | 1 | 2 | 3 | 4 | 5 | 6 // 0=Sun, 1=Mon, ..., 6=Sat
+
+export interface WorkingDayPlan {
+  id: string
+  organization_id: string
+  plan_name: string
+  working_days: WeekDay[] // e.g. [1,2,3,4,5] for Mon-Fri
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateWorkingDayPlanData {
+  plan_name: string
+  working_days: WeekDay[]
+}
+
+export interface UpdateWorkingDayPlanData {
+  plan_name?: string
+  working_days?: WeekDay[]
+}
+
 // Leave Management
 export interface LeaveType {
   id: string
@@ -140,7 +163,7 @@ export interface LeaveRequest {
   // Joined data
   leave_type?: LeaveType
   user?: { id: string; name: string; email: string }
-  approver?: { id: string; name: string; email: string }
+  approver?: { id: string; name: string; email: string; role: string }
 }
 
 export type LeaveRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
@@ -766,6 +789,7 @@ export interface BiometricDeviceFormData {
 
 // Notices & Announcements
 export type NoticePriority = 'low' | 'medium' | 'high'
+export type NoticeType = 'notice' | 'birthday'
 
 export interface Notice {
   id: string
@@ -774,6 +798,9 @@ export interface Notice {
   title: string
   content: string
   priority: NoticePriority
+  notice_type: NoticeType
+  celebrant_name: string | null
+  image_url: string | null
   is_active: boolean
   expires_at: string | null
   created_at: string
@@ -786,6 +813,9 @@ export interface CreateNoticeData {
   title: string
   content: string
   priority?: NoticePriority
+  notice_type?: NoticeType
+  celebrant_name?: string | null
+  image_url?: string | null
   expires_at?: string | null
   is_active?: boolean
 }

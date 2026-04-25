@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { useNavigate, type NavigateOptions, type To } from 'react-router-dom'
 import Swal, { type SweetAlertIcon } from 'sweetalert2'
 
@@ -6,6 +6,7 @@ type GuardCallback = (to: To | number, options?: NavigateOptions) => Promise<boo
 
 export interface NavigationGuardDetail {
   disabled?: boolean
+  soft?: boolean
   message?: string
   confirmText?: string
   denyText?: string
@@ -17,6 +18,7 @@ export interface NavigationGuardDetail {
 
 interface GuardState {
   disabled: boolean
+  visualDisabled: boolean
   message: string
   confirmText?: string
   denyText?: string
@@ -39,11 +41,37 @@ export const UNSAVED_CHANGES_EVENT = 'lead-profile-edit-state-change' as const
  */
 export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
   const navigate = useNavigate()
-  const [guardState, setGuardState] = useState<GuardState>({
-    disabled: false,
-    message: defaultMessage,
-    icon: 'info'
-  })
+  const [guardMap, setGuardMap] = useState<Record<string, NavigationGuardDetail & { source?: string }>>({})
+
+  const guardState = useMemo<GuardState>(() => {
+    // Find the most "important" guard. For now, just the first active one.
+    const activeGuards = Object.values(guardMap).filter(g => g.disabled)
+    
+    if (activeGuards.length === 0) {
+      return {
+        disabled: false,
+        visualDisabled: false,
+        message: defaultMessage,
+        icon: 'info'
+      }
+    }
+
+    // Prefer a guard with a message or custom buttons
+    const bestGuard = activeGuards.find(g => g.message || g.onConfirm) || activeGuards[0]
+
+    return {
+      disabled: true,
+      visualDisabled: activeGuards.some(g => !g.soft),
+      message: bestGuard.message?.trim() || defaultMessage,
+      confirmText: bestGuard.confirmText ?? undefined,
+      denyText: bestGuard.denyText ?? undefined,
+      cancelText: bestGuard.cancelText ?? undefined,
+      icon: bestGuard.icon ?? 'warning',
+      onConfirm: bestGuard.onConfirm ?? null,
+      onDeny: bestGuard.onDeny ?? null
+    }
+  }, [guardMap, defaultMessage])
+
   const guardStateRef = useRef(guardState)
 
   useEffect(() => {
@@ -52,18 +80,17 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
 
   useEffect(() => {
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent<NavigationGuardDetail>).detail ?? {}
-      const disabled = Boolean(detail.disabled)
-
-      setGuardState({
-        disabled,
-        message: detail.message?.trim() || defaultMessage,
-        confirmText: detail.confirmText ?? undefined,
-        denyText: detail.denyText ?? undefined,
-        cancelText: detail.cancelText ?? undefined,
-        icon: detail.icon ?? (disabled ? 'warning' : 'info'),
-        onConfirm: detail.onConfirm ?? null,
-        onDeny: detail.onDeny ?? null
+      const detail = (event as CustomEvent<NavigationGuardDetail & { source?: string }>).detail ?? {}
+      const source = detail.source || 'default'
+      
+      setGuardMap(prev => {
+        const next = { ...prev }
+        if (detail.disabled === false) {
+          delete next[source]
+        } else {
+          next[source] = detail
+        }
+        return next
       })
     }
 
@@ -71,7 +98,7 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
     return () => {
       window.removeEventListener(UNSAVED_CHANGES_EVENT, handler as EventListener)
     }
-  }, [defaultMessage])
+  }, [])
 
   const waitForGuardToSettle = useCallback(
     () => new Promise<void>((resolve) => {

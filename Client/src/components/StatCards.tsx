@@ -14,12 +14,12 @@ interface StatCardProps {
 }
 
 export function StatCard({ title, value, icon, subtext, onClick, isActive, variant, hoverEffect = true }: StatCardProps) {
-    const colors: Record<string, { bg: string, hoverBg: string, accent: string, text: string, circle: string }> = {
-        primary: { bg: 'bg-primary/5', hoverBg: 'hover:bg-primary/10', accent: 'bg-primary', text: 'text-primary', circle: 'bg-[#E4EAF4]' },
-        success: { bg: 'bg-success/5', hoverBg: 'hover:bg-success/10', accent: 'bg-success', text: 'text-success', circle: 'bg-[#E0ECE8]' },
-        error: { bg: 'bg-error/5', hoverBg: 'hover:bg-error/10', accent: 'bg-error', text: 'text-error', circle: 'bg-[#F4E5E6]' },
-        warning: { bg: 'bg-warning/5', hoverBg: 'hover:bg-warning/10', accent: 'bg-warning', text: 'text-warning', circle: 'bg-[#F6ECE1]' },
-        info: { bg: 'bg-info/5', hoverBg: 'hover:bg-info/10', accent: 'bg-info', text: 'text-info', circle: 'bg-[#E0F0F8]' },
+    const colors: Record<string, { bg: string, hoverBg: string, accent: string, text: string, circle: string, border:string }> = {
+        primary: { bg: 'bg-primary/5', hoverBg: 'hover:bg-primary/10', accent: 'bg-primary', text: 'text-primary', circle: 'bg-[#E4EAF4]', border:'border border-primary' },
+        success: { bg: 'bg-success/5', hoverBg: 'hover:bg-success/10', accent: 'bg-success', text: 'text-success', circle: 'bg-[#E0ECE8]', border:'border border-success' },
+        error: { bg: 'bg-error/5', hoverBg: 'hover:bg-error/10', accent: 'bg-error', text: 'text-error', circle: 'bg-[#F4E5E6]', border:'border border-error' },
+        warning: { bg: 'bg-warning/5', hoverBg: 'hover:bg-warning/10', accent: 'bg-warning', text: 'text-warning', circle: 'bg-[#F6ECE1]', border:'border border-warning' },
+        info: { bg: 'bg-info/5', hoverBg: 'hover:bg-info/10', accent: 'bg-info', text: 'text-info', circle: 'bg-[#E0F0F8]', border:'border border-info' },
     };
 
     const selectedVariant = variant || 'primary';
@@ -28,7 +28,7 @@ export function StatCard({ title, value, icon, subtext, onClick, isActive, varia
     return (
         <div
             onClick={onClick}
-            className={`group relative overflow-hidden p-5 rounded-xl transition-all duration-200 min-h-[90px] flex flex-col justify-center border border-neutral-200 shadow-sm ${isActive ? `${style.circle}` : onClick ? `cursor-pointer hover:shadow-md` : ''
+            className={`group relative overflow-hidden p-5 rounded-xl transition-all duration-200 min-h-[90px] flex flex-col justify-center ${style.border} shadow-sm ${isActive ? `${style.circle}` : onClick ? `cursor-pointer hover:shadow-md` : ''
                 }`}
         >
             {/* Left Colored Accent Bar */}

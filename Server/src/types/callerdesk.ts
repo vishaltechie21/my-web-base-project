@@ -72,6 +72,7 @@ export interface CallInitiationRequest {
   campaignId?: string;
   campaignName?: string;
   memberId?: string;
+  bypassAvailability?: boolean;
 }
 
 export interface CallInitiationResponse {

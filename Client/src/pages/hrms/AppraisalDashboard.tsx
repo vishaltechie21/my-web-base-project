@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import type { CrmUserProfile } from '../../types/user';
 import type { Appraisal } from '../../types/hrms';
-import { StatCard } from '../../components/StatCards';
+import { StatCard } from './dashboard/components/StatCard';
 
 export default function AppraisalDashboard() {
   const navigate = useNavigate();
@@ -15,6 +15,8 @@ export default function AppraisalDashboard() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDept, setSelectedDept] = useState('All');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'completed'>('all');
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
 
   useEffect(() => {
     const fetchEmployees = async () => {
@@ -72,6 +74,14 @@ export default function AppraisalDashboard() {
     return matchesSearch && matchesDept && matchesStatus;
   });
 
+  const totalPages = Math.ceil(filteredEmployees.length / itemsPerPage);
+  const currentEmployees = filteredEmployees.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedDept, statusFilter]);
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8">
       {/* Header Section */}
@@ -94,7 +104,7 @@ export default function AppraisalDashboard() {
             <input
               type="text"
               placeholder="Search employee..."
-              className="w-full pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+              className="w-full pl-10 pr-4 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -108,7 +118,6 @@ export default function AppraisalDashboard() {
             )}
           </div>
         </div>
-        <p className="text-neutral-600 text-lg">Manage employee performance evaluations and salary increments.</p>
       </div>
 
       {/* Stats Cards */}
@@ -117,27 +126,30 @@ export default function AppraisalDashboard() {
           title="Total Employees"
           value={employees.length}
           icon="fas fa-users"
-          isActive={statusFilter === 'all'}
           onClick={() => setStatusFilter('all')}
-          subtext={statusFilter === 'all' ? 'Active Filter' : undefined}
+          isActive={statusFilter === 'all'}
+          variant="primary"
+          subtext={statusFilter === 'all' ? "Active Filter" : '-'}
         />
-
+        
         <StatCard
           title="Pending Appraisals"
           value={employees.length - Object.keys(appraisals).length}
           icon="fas fa-clock"
-          isActive={statusFilter === 'pending'}
           onClick={() => setStatusFilter('pending')}
-          subtext={statusFilter === 'pending' ? 'Active Filter' : undefined}
+          isActive={statusFilter === 'pending'}
+          variant="warning"
+          subtext={statusFilter === 'pending' ? "Active Filter" : '-'}
         />
 
         <StatCard
           title="Completed (This Quarter)"
           value={Object.values(appraisals).filter(a => a.status === 'completed').length}
           icon="fas fa-check-circle"
-          isActive={statusFilter === 'completed'}
           onClick={() => setStatusFilter('completed')}
-          subtext={statusFilter === 'completed' ? 'Active Filter' : undefined}
+          isActive={statusFilter === 'completed'}
+          variant="success"
+          subtext={statusFilter === 'completed' ? "Active Filter" : '-'}
         />
       </div>
 
@@ -165,9 +177,27 @@ export default function AppraisalDashboard() {
 
       {/* Employee List Section */}
       <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
-        <div className="p-6 border-b border-neutral-100 flex items-center">
-          <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
-          <h2 className="text-lg font-semibold text-neutral-900">Workforce Overview</h2>
+        <div className="p-6 border-b border-neutral-100 flex items-center justify-between">
+          <div className="flex items-center">
+            <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
+            <h2 className="text-lg font-semibold text-neutral-900">Workforce Overview</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-neutral-600">Show</span>
+            <select
+              value={itemsPerPage}
+              onChange={(e) => {
+                setItemsPerPage(Number(e.target.value));
+                setCurrentPage(1);
+              }}
+              className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+            >
+              <option value={5}>5 items</option>
+              <option value={10}>10 items</option>
+              <option value={20}>20 items</option>
+              <option value={50}>50 items</option>
+            </select>
+          </div>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left">
@@ -196,7 +226,7 @@ export default function AppraisalDashboard() {
                   </td>
                 </tr>
               ) : (
-                filteredEmployees.map((emp) => {
+                currentEmployees.map((emp) => {
                   const lastApp = appraisals[emp.id];
                   return (
                     <tr
@@ -258,6 +288,57 @@ export default function AppraisalDashboard() {
             </tbody>
           </table>
         </div>
+        
+        {/* Pagination Footer */}
+        {!loading && filteredEmployees.length > 0 && (
+          <div className="px-6 py-4 border-t border-neutral-100 bg-background-secondary flex-shrink-0">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-double-left mr-1"></i>
+                  First
+                </button>
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={currentPage === 1}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-angle-left mr-1"></i>
+                  Previous
+                </button>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <span className="text-sm text-neutral-600">
+                  Page {currentPage} of {totalPages}
+                </span>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Next
+                  <i className="fas fa-angle-right ml-1"></i>
+                </button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={currentPage === totalPages || totalPages === 0}
+                  className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  Last
+                  <i className="fas fa-angle-double-right ml-1"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

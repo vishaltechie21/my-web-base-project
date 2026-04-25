@@ -5,13 +5,12 @@ import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
-import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/StatCards'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '../../utils/inputSanitizers'
+import { StatCard } from './dashboard/components/StatCard'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -59,6 +58,10 @@ export default function ManageDocuments() {
 
     // Document type filter state for stat cards
     const [selectedDocTypeFilter, setSelectedDocTypeFilter] = useState<string>('all')
+
+    // Pagination state
+    const [currentPage, setCurrentPage] = useState(1)
+    const [itemsPerPage, setItemsPerPage] = useState(10)
 
     // Debounce search term
     const debouncedSearchTerm = useDebounce(searchTerm, 300)
@@ -126,23 +129,23 @@ export default function ManageDocuments() {
                 if (profile.role === 'administrator') {
                     // Administrator can see employees of selected organization
                     if (effectiveOrgId) {
-                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { roles: ['manager', 'agent', 'hr'] })
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { 
+                            roles: ['manager', 'agent', 'hr', 'organization', 'other'] 
+                        })
                     }
                 } else if (profile.role === 'organization') {
-                    // Organization can see all their employees
+                    // Organization can see all their employees and themselves
                     if (effectiveOrgId) {
-                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { roles: ['manager', 'agent', 'hr'] })
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { 
+                            roles: ['manager', 'agent', 'hr', 'organization', 'other'] 
+                        })
                     }
                 } else if (profile.role === 'hr') {
-                    // HR can see employees assigned to them
-                    const { data: hrEmployees, error } = await supabase
-                        .from('users')
-                        .select('*')
-                        .eq('hr_manager_id', profile.id)
-                        .in('role', ['manager', 'agent'])
-
-                    if (!error && hrEmployees) {
-                        loadedEmployees = hrEmployees as unknown as CrmUserProfile[]
+                    // HR can see employees assigned to them (via service)
+                    if (effectiveOrgId) {
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { 
+                            roles: ['manager', 'agent', 'hr', 'other'] 
+                        })
                     }
                 }
                 setEmployees(loadedEmployees)
@@ -154,6 +157,11 @@ export default function ManageDocuments() {
                 } else {
                     // Get all employee IDs
                     userIds = loadedEmployees.map(e => e.id)
+                    // Also include organization themselves if not already in the list
+                    const orgIdToInclude = profile.role === 'organization' ? profile.id : (profile.role === 'administrator' ? effectiveOrgId : null)
+                    if (orgIdToInclude && !userIds.includes(orgIdToInclude)) {
+                        userIds.push(orgIdToInclude)
+                    }
                 }
 
                 // Load documents for all user IDs
@@ -257,6 +265,18 @@ export default function ManageDocuments() {
 
         return filtered
     }, [documents, zohoFilters, debouncedSearchTerm, employees, selectedDocTypeFilter])
+
+    // Pagination logic
+    const totalPages = Math.ceil(filteredDocuments.length / itemsPerPage)
+    const paginatedDocuments = useMemo(() => {
+        const startIndex = (currentPage - 1) * itemsPerPage
+        return filteredDocuments.slice(startIndex, startIndex + itemsPerPage)
+    }, [filteredDocuments, currentPage, itemsPerPage])
+
+    // Reset pagination when filters change
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [debouncedSearchTerm, selectedDocTypeFilter, zohoFilters, selectedEmployee, itemsPerPage])
 
     const handleApplyFilters = (filters: ZohoFilterData, isAutoApply = false) => {
         setZohoFilters(filters)
@@ -562,49 +582,53 @@ export default function ManageDocuments() {
                         />
                     )}
 
+                    {/* Stat Cards */}
+                    {/* Stat Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+            <StatCard
+              title="Total Documents"
+              value={documentCounts.total}
+              icon="fas fa-file"
+              onClick={() => setSelectedDocTypeFilter('all')}
+              variant="primary"
+            />
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-                        <StatCard
-                            title="Total Documents"
-                            value={documentCounts.total}
-                            icon="fas fa-file"
-                            color="primary"
-                            isActive={selectedDocTypeFilter === 'all'}
-                            onClick={() => setSelectedDocTypeFilter('all')}
-                        />
-                        <StatCard
-                            title="Offer Letters"
-                            value={documentCounts.offer_letter}
-                            icon="fas fa-file-contract"
-                            color="info"
-                            isActive={selectedDocTypeFilter === 'offer_letter'}
-                            onClick={() => setSelectedDocTypeFilter('offer_letter')}
-                        />
-                        <StatCard
-                            title="ID Proofs"
-                            value={documentCounts.id_proof}
-                            icon="fas fa-id-card"
-                            color="success"
-                            isActive={selectedDocTypeFilter === 'id_proof'}
-                            onClick={() => setSelectedDocTypeFilter('id_proof')}
-                        />
-                        <StatCard
-                            title="Policies"
-                            value={documentCounts.policy}
-                            icon="fas fa-file-alt"
-                            color="primary"
-                            isActive={selectedDocTypeFilter === 'policy'}
-                            onClick={() => setSelectedDocTypeFilter('policy')}
-                        />
-                        <StatCard
-                            title="Others"
-                            value={documentCounts.other}
-                            icon="fas fa-folder"
-                            color="warning"
-                            isActive={selectedDocTypeFilter === 'other'}
-                            onClick={() => setSelectedDocTypeFilter('other')}
-                        />
-                    </div>
+            <StatCard
+              title="Offer Letters"
+              value={documentCounts.offer_letter}
+              icon="fas fa-file-contract"
+              onClick={() => setSelectedDocTypeFilter('offer_letter')}
+              isActive={selectedDocTypeFilter === 'offer_letter'}
+              variant="info"
+            />
+
+            <StatCard
+              title="ID Proofs"
+              value={documentCounts.id_proof}
+              icon="fas fa-id-card"
+              onClick={() => setSelectedDocTypeFilter('id_proof')}
+              isActive={selectedDocTypeFilter === 'id_proof'}
+              variant="success"
+            />
+
+            <StatCard
+              title="Policies"
+              value={documentCounts.policy}
+              icon="fas fa-file-alt"
+              onClick={() => setSelectedDocTypeFilter('policy')}
+              isActive={selectedDocTypeFilter === 'policy'}
+              variant="primary"
+            />
+
+            <StatCard
+              title="Others"
+              value={documentCounts.other}
+              icon="fas fa-folder"
+              onClick={() => setSelectedDocTypeFilter('other')}
+              isActive={selectedDocTypeFilter === 'other'}
+              variant="warning"
+            />
+          </div>
 
 
                     {employees.length > 0 && (
@@ -630,11 +654,19 @@ export default function ManageDocuments() {
                     <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
-                            {filteredDocuments.length > 0 && (
-                                <p className="text-sm text-neutral-600">
-                                    Showing {filteredDocuments.length} of {documents.length} documents
-                                </p>
-                            )}
+                            <div className="flex items-center space-x-2">
+                                <span className="text-sm text-neutral-600">Show:</span>
+                                <select
+                                    value={itemsPerPage}
+                                    onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                                    className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+                                >
+                                    <option value={5}>5 items</option>
+                                    <option value={10}>10 items</option>
+                                    <option value={20}>20 items</option>
+                                    <option value={50}>50 items</option>
+                                </select>
+                            </div>
                         </div>
                         {filteredDocuments.length === 0 ? (
                             <div className="text-center py-12">
@@ -664,7 +696,7 @@ export default function ManageDocuments() {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {filteredDocuments.map((doc) => {
+                                        {paginatedDocuments.map((doc) => {
                                             const employee = employees.find(e => e.id === doc.user_id)
                                             return (
                                                 <tr key={doc.id} className="border-b border-neutral-100 hover:bg-neutral-50">
@@ -721,6 +753,57 @@ export default function ManageDocuments() {
                                         })}
                                     </tbody>
                                 </table>
+                            </div>
+                        )}
+
+                        {/* Pagination Controls */}
+                        {totalPages > 1 && (
+                            <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center space-x-2">
+                                        <button
+                                            onClick={() => setCurrentPage(1)}
+                                            disabled={currentPage === 1}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            <i className="fas fa-angle-double-left mr-1"></i>
+                                            First
+                                        </button>
+                                        <button
+                                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                            disabled={currentPage === 1}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            <i className="fas fa-angle-left mr-1"></i>
+                                            Previous
+                                        </button>
+                                    </div>
+
+                                    <div className="flex items-center space-x-2">
+                                        <span className="text-sm text-neutral-600">
+                                            Page {currentPage} of {totalPages}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center space-x-2">
+                                        <button
+                                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                            disabled={currentPage === totalPages || totalPages === 0}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            Next
+                                            <i className="fas fa-angle-right ml-1"></i>
+                                        </button>
+                                        <button
+                                            onClick={() => setCurrentPage(totalPages)}
+                                            disabled={currentPage === totalPages || totalPages === 0}
+                                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        >
+                                            Last
+                                            <i className="fas fa-angle-double-right ml-1"></i>
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         )}
                     </div>

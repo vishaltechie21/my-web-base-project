@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react'
-import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, WorkingShift } from '../../types/hrms'
+import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, WorkingShift, WorkingDayPlan } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import { ShiftService } from '../../services/shiftService'
+import { WorkingDayPlanService, DAY_LABELS } from '../../services/workingDayPlanService'
 import Swal from 'sweetalert2'
-const { previewDocument } = await import('../../utils/documentPreview');
+import { hashPassword } from '../../utils/hash'
+import { supabase } from '../../lib/supabase'
+
+import { previewDocument } from '../../utils/documentPreview'
 
 export default function EmployeeProfileOverview({
   employee,
@@ -23,8 +27,10 @@ export default function EmployeeProfileOverview({
   availableManagers = [],
   canManageManagers = false,
   onUpdateManager,
+  onTransfer,
   viewerProfile,
-  onTransfer
+  workingDayPlans = [],
+  canManageWorkingDays = false
 }: EmployeeProfileOverviewProps) {
   const handleDocumentPreview = async (doc: HRMSDocument) => {
     let url = ''
@@ -267,7 +273,7 @@ export default function EmployeeProfileOverview({
                   {attendanceRecords.slice(0, 5).map((record) => (
                     <tr key={record.id} className="border-b border-neutral-200">
                       <td className="py-3 px-4">{new Date(record.date).toLocaleDateString()}</td>
-                      <td className="py-3 px-4">{new Date(record.check_in_time).toLocaleTimeString()}</td>
+                      <td className="py-3 px-4">{record.check_in_time ? new Date(record.check_in_time).toLocaleTimeString() : <span className="text-warning italic text-sm">Not checked in</span>}</td>
                       <td className="py-3 px-4">{record.check_out_time ? new Date(record.check_out_time).toLocaleTimeString() : '-'}</td>
                       <td className="py-3 px-4">{record.total_work_hours || '-'}</td>
                       <td className="py-3 px-4">
@@ -378,14 +384,24 @@ export default function EmployeeProfileOverview({
           onUpdateManager={onUpdateManager}
           onTransfer={onTransfer}
         />
+        {/* Shift & Working Days Assignment (not shown for Org/Admin profiles) */}
+        {employee.role !== 'organization' && employee.role !== 'administrator' && (
+          <>
+            <ShiftSection
+              employee={employee}
+              shifts={shifts}
+              canManageShifts={canManageShifts}
+              viewerProfile={viewerProfile}
+            />
 
-        {/* Shift Assignment */}
-        <ShiftSection
-          employee={employee}
-          shifts={shifts}
-          canManageShifts={canManageShifts}
-          viewerProfile={viewerProfile}
-        />
+            <WorkingDaysSection
+              employee={employee}
+              plans={workingDayPlans}
+              canManage={canManageWorkingDays}
+              viewerProfile={viewerProfile}
+            />
+          </>
+        )}
 
         {/* Documents */}
         {documents.length > 0 && (
@@ -446,7 +462,134 @@ export default function EmployeeProfileOverview({
           </div>
         )}
 
-        
+        {/* Security Settings - Only for Organization and Administrator */}
+        {(viewerProfile?.role === 'organization' || viewerProfile?.role === 'administrator') && (
+          <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+              <i className="fas fa-shield-alt w-5 h-5 mr-2 text-neutral-600"></i>
+              Security Settings
+            </h2>
+            <div className="space-y-3">
+              <button
+                onClick={async () => {
+                  const { value: newPassword } = await Swal.fire({
+                    title: 'Change Password',
+                    input: 'password',
+                    inputLabel: 'Enter new password',
+                    inputPlaceholder: 'New Password',
+                    inputAttributes: {
+                      autocapitalize: 'off',
+                      autocorrect: 'off'
+                    },
+                    showCancelButton: true,
+                    confirmButtonText: 'Change',
+                    confirmButtonColor: 'var(--color-primary)',
+                    cancelButtonText: 'Cancel',
+                    inputValidator: (value) => {
+                      if (!value) {
+                        return 'You need to write something!'
+                      }
+                      if (value.length < 8) {
+                        return 'Password must be at least 8 characters long'
+                      }
+                      return null
+                    }
+                  })
+
+                  if (newPassword) {
+                    try {
+                      Swal.fire({
+                        title: 'Updating...',
+                        didOpen: () => {
+                          Swal.showLoading()
+                        }
+                      })
+
+                      const hashed = await hashPassword(newPassword)
+                      const { error } = await supabase
+                        .from('users')
+                        .update({ 
+                          password_hash: hashed,
+                          temp_password: newPassword, // Store plain text for "View Password" as requested
+                          updated_at: new Date().toISOString()
+                        })
+                        .eq('id', employee.id)
+
+                      if (error) throw error
+
+                      await Swal.fire({
+                        title: 'Success!',
+                        text: 'Password updated successfully.',
+                        icon: 'success',
+                        timer: 2000,
+                        showConfirmButton: false
+                      })
+                    } catch (err) {
+                      console.error('Error updating password:', err)
+                      Swal.fire('Error', 'Failed to update password', 'error')
+                    }
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm font-medium"
+              >
+                <i className="fas fa-key"></i>
+                Change Password
+              </button>
+
+              {viewerProfile?.role === 'organization' && (
+                <button
+                  onClick={async () => {
+                    // Fetch fresh data for temp_password
+                    const { data, error } = await supabase
+                      .from('users')
+                      .select('temp_password, email')
+                      .eq('id', employee.id)
+                      .single()
+
+                    if (error) {
+                      Swal.fire('Error', 'Failed to fetch password info', 'error')
+                      return
+                    }
+
+                    if (!data?.temp_password) {
+                      await Swal.fire({
+                        title: 'No Password Set',
+                        text: 'No temporary password found for this employee. You can set one using "Change Password".',
+                        icon: 'info'
+                      })
+                      return
+                    }
+
+                    await Swal.fire({
+                      title: 'Employee Password',
+                      html: `
+                        <div class="text-left p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+                          <p class="text-sm text-neutral-600 mb-2">Login Email:</p>
+                          <p class="font-mono font-bold text-neutral-900 mb-4 select-all">${data.email}</p>
+                          <p class="text-sm text-neutral-600 mb-2">Current Password:</p>
+                          <div class="flex items-center justify-between">
+                            <p class="font-mono font-bold text-primary text-lg select-all">${data.temp_password}</p>
+                            <button onclick="navigator.clipboard.writeText('${data.temp_password}')" class="p-2 text-neutral-400 hover:text-primary transition-colors">
+                              <i class="fas fa-copy"></i>
+                            </button>
+                          </div>
+                        </div>
+                      `,
+                      confirmButtonText: 'Close',
+                      confirmButtonColor: 'var(--color-primary)'
+                    })
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-white border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors text-sm font-medium"
+                >
+                  <i className="fas fa-eye"></i>
+                  View Password
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Leave Summary */}
         {leaveRequests.length > 0 && (
           <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
@@ -576,6 +719,8 @@ type EmployeeProfileOverviewProps = {
   onUpdateManager: (managerId: string | null) => Promise<void>
   viewerProfile?: CrmUserProfile | null
   onTransfer?: () => void
+  workingDayPlans?: WorkingDayPlan[]
+  canManageWorkingDays?: boolean
 }
 
 function ShiftSection({
@@ -697,6 +842,9 @@ function ManagerSection({
     setSaving(true)
     try {
       await onUpdateManager(managerId || null)
+    } catch (error) {
+      console.error('Error assigning manager:', error)
+      await Swal.fire('Error', 'Failed to assign manager', 'error')
     } finally {
       setSaving(false)
     }
@@ -761,5 +909,209 @@ function ManagerSection({
         <p className="text-sm text-neutral-500 italic">No reporting manager assigned</p>
       )}
     </div>
+  )
+}
+
+function WorkingDaysSection({
+  employee,
+  plans,
+  canManage,
+  viewerProfile
+}: {
+  employee: CrmUserProfile
+  plans: WorkingDayPlan[]
+  canManage: boolean
+  viewerProfile?: CrmUserProfile | null
+}) {
+  const [showModal, setShowModal] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [assignedPlanId, setAssignedPlanId] = useState<string | null>(employee.working_day_plan_id ?? null)
+
+  useEffect(() => {
+    setAssignedPlanId(employee.working_day_plan_id ?? null)
+  }, [employee.working_day_plan_id])
+
+  const currentPlan = plans.find(p => p.id === assignedPlanId) ?? null
+
+  const handleAssign = async (planId: string) => {
+    if (!viewerProfile) return
+    setSaving(true)
+    try {
+      const service = new WorkingDayPlanService(viewerProfile)
+      await service.assignPlanToEmployee(employee.id, planId || null)
+      setAssignedPlanId(planId || null)
+      setShowModal(false)
+      await Swal.fire({
+        title: 'Success!',
+        text: planId ? 'Working day plan assigned successfully' : 'Plan unassigned',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+    } catch (error) {
+      console.error('Error assigning plan:', error)
+      await Swal.fire('Error', 'Failed to assign plan', 'error')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+        <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+          <i className="fas fa-calendar-week w-5 h-5 mr-2 text-neutral-600"></i>
+          Working Days
+        </h2>
+
+        {canManage ? (
+          <div className="space-y-3">
+            {currentPlan ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-base font-semibold text-neutral-800">{currentPlan.plan_name}</span>
+                  <button
+                    onClick={() => setShowModal(true)}
+                    className="text-xs bg-primary py-1 px-2 rounded-md text-white hover:bg-primary-light cursor-pointer"
+                  >
+                    Change
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {currentPlan.working_days
+                    .slice()
+                    .sort((a, b) => a - b)
+                    .map(day => (
+                      <span key={day} className="px-2 py-1 rounded-md bg-success-light text-success font-semibold text-xs">
+                        {DAY_LABELS[day]}
+                      </span>
+                    ))}
+                </div>
+                {WorkingDayPlanService.getHolidayDays(currentPlan).length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 mt-4">
+                    <span className="text-sm font-semibold text-neutral-500 mr-1">Off:</span>
+                    {WorkingDayPlanService.getHolidayDays(currentPlan)
+                      .sort((a, b) => a - b)
+                      .map(day => (
+                        <span key={day} className="px-2 py-1 rounded-md bg-warning-light text-warning font-semibold text-xs">
+                          {DAY_LABELS[day]}
+                        </span>
+                      ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-neutral-500 italic">Not assigned</p>
+                <button
+                  onClick={() => setShowModal(true)}
+                  className="px-3 py-1.5 bg-success text-white rounded-lg text-xs font-medium hover:bg-success/90 transition-colors cursor-pointer"
+                >
+                  <i className="fas fa-plus mr-1"></i>
+                  Assign
+                </button>
+              </div>
+            )}
+          </div>
+        ) : currentPlan ? (
+          <div className="space-y-2">
+            <p className='text-md font-semibold'>{currentPlan.plan_name}</p>
+            <div className="flex flex-wrap gap-1.5 animate-in slide-in-from-top-1">
+                {currentPlan.working_days
+                  .slice()
+                  .sort((a, b) => a - b)
+                  .map(day => (
+                    <span key={day} className="px-2 py-1 rounded-md bg-success-light text-success w-10 text-center font-semibold text-xs">
+                      {DAY_LABELS[day]}
+                    </span>
+                  ))}
+              </div>
+          </div>
+        ) : (
+          <p className="text-sm text-neutral-500 italic">No plan assigned</p>
+        )}
+      </div>
+
+      {/* Assignment Modal */}
+      {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 backdrop-blur-sm"
+            style={{ backgroundColor: 'var(--color-background-overlay)', backdropFilter: 'blur(4px)' }}
+            onClick={() => setShowModal(false)}
+            aria-hidden="true"
+          />
+          <div className="relative bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[80vh] overflow-hidden flex flex-col">
+            <div className="bg-gradient-to-r from-success to-success/80 px-6 py-4 text-white flex-shrink-0">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl text-neutral-900 font-bold">Assign Working Day Plan</h2>
+                  <p className="text-success font-semibold mt-4 text-sm">{employee.name}</p>
+                </div>
+                <button onClick={() => setShowModal(false)} className="text-white hover:text-neutral-200">
+                  <i className="fas fa-times text-xl"></i>
+                </button>
+              </div>
+            </div>
+            <div className="px-6 py-3 overflow-y-auto flex-1 min-h-0 space-y-3">
+              {plans.length === 0 ? (
+                <p className="text-neutral-500 text-center py-8">No working day plans available. Please create one first.</p>
+              ) : (
+                plans.map(plan => (
+                  <div
+                    key={plan.id}
+                    className={`px-4 py-2 rounded-lg border-2 transition-all ${
+                      assignedPlanId === plan.id
+                        ? 'border-success bg-success/5'
+                        : 'border-neutral-200 hover:border-success/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <h3 className="font-bold text-neutral-900 flex items-center">
+                        <span className="w-2.5 h-2.5 bg-success rounded-full mr-2"></span>
+                        {plan.plan_name}
+                      </h3>
+                      <button
+                        onClick={() => handleAssign(plan.id)}
+                        disabled={saving || assignedPlanId === plan.id}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                          assignedPlanId === plan.id
+                            ? 'bg-success/20 text-success cursor-default'
+                            : 'bg-success text-white hover:bg-success/90 cursor-pointer'
+                        } disabled:opacity-50`}
+                      >
+                        {saving ? <i className="fas fa-spinner fa-spin"></i> : assignedPlanId === plan.id ? 'Assigned' : 'Assign'}
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 mb-1">
+                      {plan.working_days
+                        .slice()
+                        .sort((a, b) => a - b)
+                        .map(day => (
+                          <span key={day} className="px-2 py-1 rounded-md bg-success-light text-success font-semibold text-xs">
+                            {DAY_LABELS[day]}
+                          </span>
+                        ))}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            {assignedPlanId && (
+              <div className="px-6 py-3 border-t border-neutral-200 bg-neutral-50">
+                <button
+                  onClick={() => handleAssign('')}
+                  disabled={saving}
+                  className="text-xs text-white font-semibold bg-error py-1 px-2 rounded-md hover:bg-error-light cursor-pointer disabled:opacity-50"
+                >
+                  <i className="fas fa-times-circle mr-1"></i>
+                  Remove
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   )
 }

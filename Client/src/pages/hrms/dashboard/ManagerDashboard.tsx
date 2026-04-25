@@ -93,21 +93,21 @@ export default function ManagerDashboard() {
           value={stats.presentToday}
           icon="fas fa-check-circle"
           variant="success"
-          onClick={() => navigate('/hrms/attendance')}
+          onClick={() => navigate('/hrms/attendance?status=present')}
         />
         <StatCard
           title="On Leave"
           value={stats.onLeave}
           icon="fas fa-calendar-minus"
           variant="warning"
-          onClick={() => navigate('/hrms/leaves')}
+          onClick={() => navigate('/hrms/leaves?tab=todayLeaves')}
         />
         <StatCard
           title="Pending Team Leaves"
           value={stats.pendingTeamLeaveRequests}
           icon="fas fa-clock"
           variant="info"
-          onClick={() => navigate('/hrms/leaves')}
+          onClick={() => navigate('/hrms/leaves?tab=requests&status=pending')}
         />
         <StatCard
           title="Upcoming Appraisals"

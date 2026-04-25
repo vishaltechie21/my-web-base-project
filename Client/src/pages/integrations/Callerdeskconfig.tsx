@@ -293,7 +293,8 @@ export default function CallerDeskConfig() {
         agentNumber: testAgentNumber,
         agentId: user?.id || 'test-agent',
         apiKey: formData.api_key,
-        accountPhoneNumber: formData.phone_number
+        accountPhoneNumber: formData.phone_number,
+        bypassAvailability: true // Allows testing even if agent is offline
       });
 
       if (result.success) {

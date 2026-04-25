@@ -8,6 +8,7 @@ import Loader from '../../components/Loader';
 import Swal from 'sweetalert2';
 import * as XLSX from 'xlsx';
 import { supabase } from '../../lib/supabase';
+import { StatCard } from './dashboard/components/StatCard';
 
 export default function NativePayrollDashboard() {
   const { data: profile } = useProfile();
@@ -26,6 +27,10 @@ export default function NativePayrollDashboard() {
   const [searchTerm, setSearchTerm] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   useEffect(() => {
     setSearchParams({ month: month.toString(), year: year.toString() }, { replace: true });
@@ -74,6 +79,17 @@ export default function NativePayrollDashboard() {
       return searchableFields.some((value) => value?.toLowerCase().includes(query));
     });
   }, [records, searchTerm, statusFilter]);
+
+  // Pagination logic
+  const totalPages = Math.ceil(filteredRecords.length / itemsPerPage);
+  const paginatedRecords = filteredRecords.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, itemsPerPage]);
 
   const loadRecords = useCallback(async () => {
     if (!profile) return;
@@ -363,32 +379,35 @@ export default function NativePayrollDashboard() {
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
         <StatCard 
-          label="Total Records" 
+          title="Total Records" 
           value={records.length.toString()} 
-          icon="fa-users" 
+          icon="fas fa-users" 
           onClick={() => setStatusFilter(null)}
-          isActive={statusFilter === null}
+          variant="primary"
         />
         <StatCard 
-          label="Total Net Payable" 
+          title="Total Net Payable" 
           value={`₹${records.reduce((acc, r) => acc + r.net_salary, 0).toLocaleString()}`} 
-          icon="fa-indian-rupee-sign" 
+          icon="fas fa-indian-rupee-sign" 
           onClick={() => setStatusFilter(null)}
           isActive={false}
+          variant="info"
         />
         <StatCard 
-          label="Pending Approvals" 
+          title="Pending Approvals" 
           value={records.filter(r => r.status === 'generated' || r.status === 'admin_approved').length.toString()} 
-          icon="fa-clock" 
+          icon="fas fa-clock" 
           onClick={() => setStatusFilter('pending')}
           isActive={statusFilter === 'pending'}
+          variant="warning"
         />
         <StatCard 
-          label="Paid Records" 
+          title="Paid Records" 
           value={records.filter(r => r.status === 'paid').length.toString()} 
-          icon="fa-check-circle" 
+          icon="fas fa-check-circle" 
           onClick={() => setStatusFilter('paid')}
           isActive={statusFilter === 'paid'}
+          variant="success"
         />
       </div>
 
@@ -399,13 +418,28 @@ export default function NativePayrollDashboard() {
             <i className="fas fa-list-ul w-5 h-5 mr-2 text-neutral-600"></i>
             Monthly Payroll Records
           </h2>
-          <button 
-            onClick={exportBankStatement}
-            className="self-start rounded-lg bg-neutral-800 px-3 py-2 text-sm text-white transition-colors hover:bg-neutral-700 sm:self-auto"
-          >
-            <i className="fas fa-file-excel mr-2"></i>
-            Export Bank Statement
-          </button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex items-center space-x-2">
+                <span className="text-sm text-neutral-600">Show:</span>
+                <select
+                    value={itemsPerPage}
+                    onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                    className="border border-neutral-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary bg-white text-neutral-800 cursor-pointer shadow-sm"
+                >
+                    <option value={5}>5 items</option>
+                    <option value={10}>10 items</option>
+                    <option value={20}>20 items</option>
+                    <option value={50}>50 items</option>
+                </select>
+              </div>
+              <button 
+                onClick={exportBankStatement}
+                className="self-start rounded-lg bg-neutral-800 px-3 py-2 text-sm text-white transition-colors hover:bg-neutral-700 sm:self-auto"
+              >
+                <i className="fas fa-file-excel mr-2"></i>
+                Export Bank Statement
+              </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -421,7 +455,7 @@ export default function NativePayrollDashboard() {
               </tr>
             </thead>
             <tbody>
-              {filteredRecords.map((record) => (
+              {paginatedRecords.map((record) => (
                 <tr
                   key={record.id}
                   onClick={() => {
@@ -541,37 +575,57 @@ export default function NativePayrollDashboard() {
             </tbody>
           </table>
         </div>
-      </div>
-    </div>
-  );
-}
 
-interface StatCardProps {
-  label: string;
-  value: string;
-  icon: string;
-  onClick?: () => void;
-  isActive?: boolean;
-}
+        {/* Pagination Controls */}
+        {totalPages > 0 && (
+            <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0 mt-6 rounded-b-lg">
+                <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                        <button
+                            onClick={() => setCurrentPage(1)}
+                            disabled={currentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            <i className="fas fa-angle-double-left mr-1"></i>
+                            First
+                        </button>
+                        <button
+                            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                            disabled={currentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            <i className="fas fa-angle-left mr-1"></i>
+                            Previous
+                        </button>
+                    </div>
 
-function StatCard({ label, value, icon, onClick, isActive }: StatCardProps) {
-  return (
-    <div 
-      className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 ${
-        isActive 
-          ? 'border-primary ring-2 ring-primary/20 shadow-xl' 
-          : onClick 
-            ? 'cursor-pointer hover:shadow-xl hover:border-primary/20' 
-            : ''
-      } flex items-center`}
-      onClick={onClick}
-    >
-      <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-        <i className={`fas ${icon} text-xl text-primary`}></i>
-      </div>
-      <div>
-        <p className="text-sm font-medium text-neutral-600">{label}</p>
-        <p className="text-2xl font-bold text-neutral-900">{value}</p>
+                    <div className="flex items-center space-x-2">
+                        <span className="text-sm text-neutral-600">
+                            Page {currentPage} of {totalPages}
+                        </span>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                        <button
+                            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                            disabled={currentPage === totalPages || totalPages === 0}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            Next
+                            <i className="fas fa-angle-right ml-1"></i>
+                        </button>
+                        <button
+                            onClick={() => setCurrentPage(totalPages)}
+                            disabled={currentPage === totalPages || totalPages === 0}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        >
+                            Last
+                            <i className="fas fa-angle-double-right ml-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )}
       </div>
     </div>
   );

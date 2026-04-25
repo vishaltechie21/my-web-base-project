@@ -1550,8 +1550,8 @@ export default function Leads() {
     return null
   }, [leadSourceFilter, zohoFilters])
 
-  // Check if filter bar should be shown (includes status selection even if 'all')
-  const shouldShowFilterBar = searchTerm || statusFilter !== '' || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || activeZohoFiltersCount > 0
+  // Check if filter bar should be shown
+  const shouldShowFilterBar = searchTerm || (statusFilter !== '' && statusFilter !== 'all') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || activeZohoFiltersCount > 0
 
   const hasClientOnlyFilters = Boolean(searchTerm) || (advancedFilters.conditions.length > 0) || activeZohoFiltersCount > 0
   const displayCount = hasClientOnlyFilters ? filteredRows.length : (filteredCount > 0 ? filteredCount : filteredRows.length)

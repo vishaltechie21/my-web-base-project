@@ -7,9 +7,9 @@ import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndica
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import Loader from '../../components/Loader'
-import { StatCard } from '../../components/StatCards'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
+import { StatCard } from './dashboard/components/StatCard'
 
 export default function EmployeeDocuments() {
   const { data: profile } = useProfile()
@@ -451,41 +451,45 @@ export default function EmployeeDocuments() {
               title="Total Documents"
               value={documentCounts.total}
               icon="fas fa-file"
-              color="primary"
-              isActive={selectedDocTypeFilter === 'all'}
               onClick={() => setSelectedDocTypeFilter('all')}
+              isActive={selectedDocTypeFilter === 'all'}
+              variant="primary"
             />
+
             <StatCard
               title="Offer Letters"
               value={documentCounts.offer_letter}
               icon="fas fa-file-contract"
-              color="info"
-              isActive={selectedDocTypeFilter === 'offer_letter'}
               onClick={() => setSelectedDocTypeFilter('offer_letter')}
+              isActive={selectedDocTypeFilter === 'offer_letter'}
+              variant="info"
             />
+
             <StatCard
               title="ID Proofs"
               value={documentCounts.id_proof}
               icon="fas fa-id-card"
-              color="success"
-              isActive={selectedDocTypeFilter === 'id_proof'}
               onClick={() => setSelectedDocTypeFilter('id_proof')}
+              isActive={selectedDocTypeFilter === 'id_proof'}
+              variant="success"
             />
+
             <StatCard
               title="Policies"
               value={documentCounts.policy}
               icon="fas fa-file-alt"
-              color="primary"
-              isActive={selectedDocTypeFilter === 'policy'}
               onClick={() => setSelectedDocTypeFilter('policy')}
+              isActive={selectedDocTypeFilter === 'policy'}
+              variant="primary"
             />
+
             <StatCard
               title="Others"
               value={documentCounts.other}
               icon="fas fa-folder"
-              color="warning"
-              isActive={selectedDocTypeFilter === 'other'}
               onClick={() => setSelectedDocTypeFilter('other')}
+              isActive={selectedDocTypeFilter === 'other'}
+              variant="warning"
             />
           </div>
 

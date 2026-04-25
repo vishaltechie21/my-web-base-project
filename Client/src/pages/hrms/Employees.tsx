@@ -1,6 +1,8 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
+import Swal from 'sweetalert2'
+import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
@@ -9,7 +11,8 @@ import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndica
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
-import { StatCard } from '../../components/StatCards'
+import { StatCard } from './dashboard/components/StatCard'
+
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -488,7 +491,7 @@ export default function Employees() {
                       placeholder="Search employee..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-10 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 shadow-sm text-sm"
+                      className="pl-10 pr-10 py-2 border border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 shadow-sm text-sm"
                     />
                     {searchTerm && (
                       <button
@@ -580,56 +583,56 @@ export default function Employees() {
                 title="Total Employees"
                 value={roleCounts.total}
                 icon="fas fa-users"
-                color="primary"
-                isActive={selectedRoleFilter === 'all'}
                 onClick={() => {
                   setSelectedRoleFilter('all')
                   setCurrentPage(1)
                 }}
+                isActive={selectedRoleFilter === 'all'}
+                variant="primary"
               />
               <StatCard
                 title="Managers"
                 value={roleCounts.manager}
                 icon="fas fa-user-tie"
-                color="info"
-                isActive={selectedRoleFilter === 'manager'}
                 onClick={() => {
                   setSelectedRoleFilter('manager')
                   setCurrentPage(1)
                 }}
+                isActive={selectedRoleFilter === 'manager'}
+                variant="info"
               />
               <StatCard
                 title="Agents"
                 value={roleCounts.agent}
                 icon="fas fa-user-tie"
-                color="success"
-                isActive={selectedRoleFilter === 'agent'}
                 onClick={() => {
                   setSelectedRoleFilter('agent')
                   setCurrentPage(1)
                 }}
+                isActive={selectedRoleFilter === 'agent'}
+                variant="success"
               />
               <StatCard
                 title="HR"
                 value={roleCounts.hr}
                 icon="fas fa-user-shield"
-                color="primary"
-                isActive={selectedRoleFilter === 'hr'}
                 onClick={() => {
                   setSelectedRoleFilter('hr')
                   setCurrentPage(1)
                 }}
+                isActive={selectedRoleFilter === 'hr'}
+                variant="error"
               />
               <StatCard
                 title="Others"
                 value={roleCounts.other}
                 icon="fas fa-user-circle"
-                color="warning"
-                isActive={selectedRoleFilter === 'other'}
                 onClick={() => {
                   setSelectedRoleFilter('other')
                   setCurrentPage(1)
                 }}
+                isActive={selectedRoleFilter === 'other'}
+                variant="warning"
               />
             </div>
 
@@ -798,7 +801,7 @@ export default function Employees() {
                               </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
-                              <div className="flex items-center justify-center">
+                              <div className="flex items-center justify-center gap-2">
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation()
@@ -809,6 +812,59 @@ export default function Employees() {
                                   <i className="fas fa-eye mr-2"></i>
                                   View
                                 </button>
+                                {profile?.role === 'organization' && (
+                                  <button
+                                    onClick={async (e) => {
+                                      e.stopPropagation()
+                                      try {
+                                        const { data, error } = await supabase
+                                          .from('users')
+                                          .select('temp_password, email, name')
+                                          .eq('id', employee.id)
+                                          .single()
+
+                                        if (error) throw error
+
+                                        if (!data?.temp_password) {
+                                          await Swal.fire({
+                                            title: 'No Password Set',
+                                            text: `No temporary password found for ${data.name || 'this employee'}. You can set one from their profile.`,
+                                            icon: 'info'
+                                          })
+                                          return
+                                        }
+
+                                        await Swal.fire({
+                                          title: 'Employee Password',
+                                          html: `
+                                            <div class="text-left p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+                                              <p class="text-sm text-neutral-600 mb-1">Employee:</p>
+                                              <p class="font-bold text-neutral-900 mb-3">${data.name}</p>
+                                              <p class="text-sm text-neutral-600 mb-1">Login Email:</p>
+                                              <p class="font-mono font-bold text-neutral-900 mb-3 select-all">${data.email}</p>
+                                              <p class="text-sm text-neutral-600 mb-1">Current Password:</p>
+                                              <div class="flex items-center justify-between">
+                                                <p class="font-mono font-bold text-primary text-lg select-all">${data.temp_password}</p>
+                                                <button onclick="navigator.clipboard.writeText('${data.temp_password}')" class="p-2 text-neutral-400 hover:text-primary transition-colors">
+                                                  <i class="fas fa-copy"></i>
+                                                </button>
+                                              </div>
+                                            </div>
+                                          `,
+                                          confirmButtonText: 'Close',
+                                          confirmButtonColor: 'var(--color-primary)'
+                                        })
+                                      } catch (err) {
+                                        console.error('Error fetching password:', err)
+                                        Swal.fire('Error', 'Failed to fetch password info', 'error')
+                                      }
+                                    }}
+                                    className="px-3 py-2 bg-white border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors duration-200 text-xs font-semibold flex items-center cursor-pointer"
+                                  >
+                                    <i className="fas fa-key mr-2"></i>
+                                    Password
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>

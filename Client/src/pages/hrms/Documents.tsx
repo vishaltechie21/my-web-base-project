@@ -4,13 +4,13 @@ import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
-import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { StatCard } from '../../components/StatCards'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
+
 // Extended type for documents with joined user relations
 interface HRMSDocumentWithRelations extends HRMSDocument {
   user?: { id: string; name: string; email?: string } | null
@@ -83,22 +83,20 @@ export default function Documents() {
         } else if (profile.role === 'organization') {
           // Organization can see all their employees
           if (organizationId) {
-            loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
+            loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId, {
+              roles: ['manager', 'agent', 'hr', 'organization', 'other']
+            })
           }
         } else if (profile.role === 'manager') {
-          // Manager can see their team (agents under them) and themselves
-          const { data: teamData, error: teamError } = await supabase
-            .from('users')
-            .select('*')
-            .eq('parent_id', profile.id)
-            .eq('role', 'agent')
-            .order('name')
-
-          if (!teamError && teamData) {
-            loadedEmployees = teamData as unknown as CrmUserProfile[]
+          // Manager can only see themselves
+          loadedEmployees = [profile]
+        } else if (profile.role === 'hr') {
+          // HR can see their assigned employees
+          if (organizationId) {
+            loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId, { 
+              roles: ['manager', 'agent', 'hr', 'other'] 
+            })
           }
-          // Include manager themselves in the employees list for document viewing
-          loadedEmployees = [profile, ...loadedEmployees]
         } else if (profile.role === 'agent') {
           // Agent can only see themselves
           loadedEmployees = [profile]
@@ -124,15 +122,14 @@ export default function Documents() {
           } else {
             // Get all employee IDs
             userIds = loadedEmployees.map(e => e.id)
+            // Include organization's own ID if they are the organization
+            if (profile.role === 'organization' && !userIds.includes(profile.id)) {
+              userIds.push(profile.id)
+            }
           }
         } else if (profile.role === 'manager') {
-          // Manager can see their team's documents and their own
-          if (selectedEmployee) {
-            userIds = [selectedEmployee]
-          } else {
-            // Include manager's own ID along with team members
-            userIds = [profile.id, ...loadedEmployees.map(e => e.id)]
-          }
+          // Manager can only see their own documents
+          userIds = [profile.id]
         } else {
           // Agent can only see their own documents
           userIds = [profile.id]
@@ -562,41 +559,44 @@ export default function Documents() {
               title="Total Documents"
               value={documentCounts.total}
               icon="fas fa-file"
-              color="primary"
-              isActive={selectedDocTypeFilter === 'all'}
               onClick={() => setSelectedDocTypeFilter('all')}
+              variant="primary"
             />
+
             <StatCard
               title="Offer Letters"
               value={documentCounts.offer_letter}
               icon="fas fa-file-contract"
-              color="info"
-              isActive={selectedDocTypeFilter === 'offer_letter'}
               onClick={() => setSelectedDocTypeFilter('offer_letter')}
+              isActive={selectedDocTypeFilter === 'offer_letter'}
+              variant="info"
             />
+
             <StatCard
               title="ID Proofs"
               value={documentCounts.id_proof}
               icon="fas fa-id-card"
-              color="success"
-              isActive={selectedDocTypeFilter === 'id_proof'}
               onClick={() => setSelectedDocTypeFilter('id_proof')}
+              isActive={selectedDocTypeFilter === 'id_proof'}
+              variant="success"
             />
+
             <StatCard
               title="Policies"
               value={documentCounts.policy}
               icon="fas fa-file-alt"
-              color="primary"
-              isActive={selectedDocTypeFilter === 'policy'}
               onClick={() => setSelectedDocTypeFilter('policy')}
+              isActive={selectedDocTypeFilter === 'policy'}
+              variant="primary"
             />
+
             <StatCard
               title="Others"
               value={documentCounts.other}
               icon="fas fa-folder"
-              color="warning"
-              isActive={selectedDocTypeFilter === 'other'}
               onClick={() => setSelectedDocTypeFilter('other')}
+              isActive={selectedDocTypeFilter === 'other'}
+              variant="warning"
             />
           </div>
 

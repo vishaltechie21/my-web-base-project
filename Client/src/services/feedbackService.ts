@@ -12,7 +12,9 @@ export class FeedbackService {
   private baseUrl: string;
 
   constructor(private user: CrmUserProfile, private organizationId?: string | null) {
-    this.baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:3002';
+    const isLocalhost = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    this.baseUrl = import.meta.env.VITE_API_BASE_URL || 
+      (isLocalhost ? 'http://127.0.0.1:3002' : (import.meta.env.VITE_APP_URL || 'https://crm.maxpinetechnology.com'));
   }
 
   private async getHeaders() {

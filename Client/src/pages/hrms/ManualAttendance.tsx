@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { AttendanceService } from '../../services/attendanceService'
+import { EmployeeService } from '../../services/employeeService'
 import type { AttendanceStatus } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
@@ -30,13 +31,15 @@ export default function ManualAttendance() {
     remarks: ''
   }))
 
-  const isHr = profile?.role === 'hr'
+  const isHr = profile?.role === 'hr' || (profile?.role === 'other' && profile?.profile_type?.toLowerCase().includes('hr'))
+  const [employeeSearch, setEmployeeSearch] = useState('')
 
   useEffect(() => {
     const loadEmployees = async () => {
       if (!profile) return
-      if (!isHr) {
-        setError('Only HR users can access manual attendance.')
+      const canAccess = isHr || profile?.role === 'organization' || profile?.role === 'administrator'
+      if (!canAccess) {
+        setError('You do not have permission to access manual attendance.')
         setLoading(false)
         return
       }
@@ -45,18 +48,13 @@ export default function ManualAttendance() {
       setError(null)
 
       try {
-        const { data, error: queryError } = await supabase
-          .from('users')
-          .select('*')
-          .eq('hr_manager_id', profile.id)
-          .in('role', ['manager', 'agent'])
-          .order('name', { ascending: true })
+        const employeeService = new EmployeeService(profile)
+        const organizationId = profile.organization_id || profile.id
+        
+        const list = await employeeService.getEmployeesByOrganization(organizationId, {
+          roles: ['manager', 'agent', 'hr', 'other']
+        })
 
-        if (queryError) {
-          throw queryError
-        }
-
-        const list = (data || []) as unknown as CrmUserProfile[]
         if (profile && !list.find(e => e.id === profile.id)) {
           list.unshift(profile)
         }
@@ -250,6 +248,18 @@ export default function ManualAttendance() {
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Employee <span className="text-error">*</span>
                 </label>
+                <div className="relative mb-2">
+                  <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-neutral-400">
+                    <i className="fas fa-search"></i>
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Search employee by name or email..."
+                    value={employeeSearch}
+                    onChange={(e) => setEmployeeSearch(e.target.value)}
+                    className="w-full pl-10 pr-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                  />
+                </div>
                 <select
                   value={form.employee_id}
                   onChange={(e) => {
@@ -260,12 +270,24 @@ export default function ManualAttendance() {
                   required
                 >
                   <option value="">Select employee</option>
-                  {employees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.name}
-                    </option>
-                  ))}
+                  {employees
+                    .filter(emp => 
+                      !employeeSearch || 
+                      emp.name?.toLowerCase().includes(employeeSearch.toLowerCase()) ||
+                      emp.email?.toLowerCase().includes(employeeSearch.toLowerCase())
+                    )
+                    .map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.name} ({emp.email})
+                      </option>
+                    ))}
                 </select>
+                {employeeSearch && employees.filter(emp => 
+                  emp.name?.toLowerCase().includes(employeeSearch.toLowerCase()) || 
+                  emp.email?.toLowerCase().includes(employeeSearch.toLowerCase())
+                ).length === 0 && (
+                  <p className="mt-1 text-sm text-error">No employees match your search.</p>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -404,5 +426,3 @@ export default function ManualAttendance() {
     </div>
   )
 }
-
-

@@ -394,12 +394,12 @@ export class CallerDeskService {
     try {
 
       // Get organization by token
-      const { data: organization, error: orgError } = await supabase
+        const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
         .or(`organization_token.eq.${request.organizationToken},callerdesk_token.eq.${request.organizationToken}`)
         .eq('role', 'organization')
-        .single();
+        .maybeSingle();
 
       if (orgError || !organization) {
         console.error('❌ [CallerDeskService] Organization not found');
@@ -508,18 +508,23 @@ export class CallerDeskService {
         }
       }
 
-      // If agent is not available and not assigned to the lead, return error
-      if (!agentData.is_available_for_calls && !shouldAutoEnableAvailability) {
+      // Priority: Allow bypass for test calls (explicitly requested)
+      const bypassCheck = request.bypassAvailability === true;
+
+      // If agent is not available and not bypass, return error
+      if (!agentData.is_available_for_calls && !shouldAutoEnableAvailability && !bypassCheck) {
+        console.warn(`⚠️ [CallerDeskService] Call blocked: Agent ${request.agentId} is offline and bypassAvailability is false.`);
         return {
           success: false,
           callId: '',
-          message: 'Agent is not marked as available for calls. Please update the agent\'s availability status or assign a different agent.',
+          message: 'Agent is not marked as available for calls. Please go online or enable "Available for calls" status.',
           error: 'AGENT_NOT_AVAILABLE'
         };
       }
 
-      // Auto-enable availability if agent is assigned to the lead
-      if (shouldAutoEnableAvailability) {
+      // Auto-enable availability if agent is assigned to the lead or if it's a test to be helpful
+      if (shouldAutoEnableAvailability || bypassCheck) {
+        console.log(`🔄 [CallerDeskService] Auto-enabling availability for agent ${request.agentId} (Bypass/Assignment)`);
         await supabase
           .from('users')
           .update({ is_available_for_calls: true })
@@ -694,9 +699,14 @@ export class CallerDeskService {
 
       let deskphone = deskphoneValue;
       // CallerDesk deskphone parameter handling
-      // If starts with 91 and > 10, strip 91. But if starts with 0 and 11 digits, keep 0.
+      // 1. If starts with 91 and length > 10, strip 91
       if (deskphone.length > 10 && deskphone.startsWith('91')) {
         deskphone = deskphone.substring(2);
+      }
+      // 2. If starts with 0 and length == 11, strip leading 0 to get 10 digits
+      else if (deskphone.length === 11 && deskphone.startsWith('0')) {
+        console.log(`ℹ️ [CallerDeskService] Stripping leading 0 from 11-digit deskphone: ${deskphone}`);
+        deskphone = deskphone.substring(1);
       }
 
       const baseUrl = this.getBaseUrl();
@@ -711,25 +721,29 @@ export class CallerDeskService {
         };
       }
 
-      const v4Url = memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null;
+      // Broad range of formatting attempts for maximum compatibility
+      const makeCallUrls: (string | null)[] = [
+        // 1. V4 with Member ID & Original Deskphone (Entered by user, e.g. 080...)
+        memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphoneValue)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null,
+        
+        // 2. V4 with Member ID & Normalized Deskphone (10 digits)
+        memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null,
 
-      // Priority 2: click_to_call_v2 with calling_party_a/b (Standard 10-digit)
-      const makeCallUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`;
+        // 3. V2 with Calling Party A/B & Original Deskphone
+        `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphoneValue)}&call_from_did=${encodeURIComponent(callFromDid)}`,
 
-      // Priority 3: click_to_call_v2 with 91 prefix (Some accounts require country code)
-      const agentNumberWithPrefix = `91${agentNumber}`;
-      const destinationNumberWithPrefix = `91${destinationNumber}`;
-      const makeCallUrlWithPrefix = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumberWithPrefix)}&calling_party_b=${encodeURIComponent(destinationNumberWithPrefix)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`;
+        // 4. V2 with Calling Party A/B & Normalized Deskphone
+        `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`,
 
-      // Fallback endpoints
-      const fallbackUrls = [
-        // Variant with member_num and calling_party_b (10 digits)
+        // 5. V2 with 91 Prefix & Original Deskphone
+        `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(`91${agentNumber}`)}&calling_party_b=${encodeURIComponent(`91${destinationNumber}`)}&deskphone=${encodeURIComponent(deskphoneValue)}&call_from_did=${encodeURIComponent(callFromDid)}`,
+
+        // 6. Generic Fallbacks
         `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&member_num=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`,
-        // Legacy with destination_number
         `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(agentNumber)}&destination_number=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`
       ];
 
-      const makeCallUrls = [v4Url, makeCallUrl, makeCallUrlWithPrefix, ...fallbackUrls].filter(Boolean) as string[];
+      const validMakeCallUrls = makeCallUrls.filter(Boolean) as string[];
 
       let apiCallId = callId;
       let callResponseData = null;
@@ -737,8 +751,8 @@ export class CallerDeskService {
       let lastErrorMessage = '';
 
       // Try each endpoint until one works
-      for (let i = 0; i < makeCallUrls.length; i++) {
-        const callUrl = makeCallUrls[i];
+      for (let i = 0; i < validMakeCallUrls.length; i++) {
+        const callUrl = validMakeCallUrls[i];
         if (!callUrl) {
           console.warn(
             `⚠️ [CallerDeskService] Skipping empty call URL for method ${i + 1}`
