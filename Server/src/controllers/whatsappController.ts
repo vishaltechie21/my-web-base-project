@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { whatsappService } from '../services/whatsappService.js';
 import { supabase } from '../config/database.js';
+import { CustomRequest } from '../middleware/auth.js';
 
 export class WhatsAppController {
 
@@ -420,6 +421,173 @@ export class WhatsAppController {
       res.status(500).json({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to fetch WhatsApp data'
+      });
+    }
+  }
+
+  // Workflows
+  async getWorkflows(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const orgId = req.organizationId;
+      if (!orgId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('whatsapp_workflows')
+        .select('*')
+        .eq('organization_id', orgId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error: unknown) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch workflows'
+      });
+    }
+  }
+
+  async getWorkflowById(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase
+        .from('whatsapp_workflows')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error: unknown) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch workflow'
+      });
+    }
+  }
+
+  async createWorkflow(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const orgId = req.organizationId;
+      if (!orgId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      const workflow = req.body;
+      const { data, error } = await supabase
+        .from('whatsapp_workflows')
+        .insert({ ...workflow, organization_id: orgId })
+        .select()
+        .single();
+
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error: unknown) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to create workflow'
+      });
+    }
+  }
+
+  async updateWorkflow(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      const { data, error } = await supabase
+        .from('whatsapp_workflows')
+        .update(updates)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error: unknown) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to update workflow'
+      });
+    }
+  }
+
+  async deleteWorkflow(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { error } = await supabase
+        .from('whatsapp_workflows')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+      res.json({ success: true });
+    } catch (error: unknown) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to delete workflow'
+      });
+    }
+  }
+
+  // Steps
+  async getWorkflowSteps(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const { workflowId } = req.params;
+      const { data, error } = await supabase
+        .from('whatsapp_workflow_steps')
+        .select('*')
+        .eq('workflow_id', workflowId)
+        .order('step_order', { ascending: true });
+
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error: unknown) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch workflow steps'
+      });
+    }
+  }
+
+  async saveWorkflowSteps(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const { workflowId } = req.params;
+      const steps = req.body.steps || [];
+
+      // Delete existing steps
+      const { error: deleteError } = await supabase
+        .from('whatsapp_workflow_steps')
+        .delete()
+        .eq('workflow_id', workflowId);
+
+      if (deleteError) throw deleteError;
+
+      if (steps.length === 0) {
+        res.json({ success: true, data: [] });
+        return;
+      }
+
+      const stepsToInsert = steps.map((s: any, index: number) => ({
+        ...s,
+        workflow_id: workflowId,
+        step_order: index
+      }));
+
+      const { data, error } = await supabase
+        .from('whatsapp_workflow_steps')
+        .insert(stepsToInsert)
+        .select();
+
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error: unknown) {
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to save workflow steps'
       });
     }
   }

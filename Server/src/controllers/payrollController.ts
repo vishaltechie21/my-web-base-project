@@ -238,7 +238,7 @@ export class PayrollController {
         .from('payroll')
         .select(`
           *,
-          user:user_id (
+          user:users!user_id (
             id, name, email, employee_id, department, designation, bank_account_number, bank_ifsc
           )
         `)
@@ -247,14 +247,8 @@ export class PayrollController {
       if (user_id) {
         query = query.eq('user_id', user_id);
       } else {
-        // Filter by organization via joining users table
-        const { data: orgUsers } = await supabase
-          .from('users')
-          .select('id')
-          .eq('organization_id', organization_id);
-        
-        const userIds = (orgUsers || []).map(u => u.id);
-        query = query.in('user_id', userIds);
+        // Filter by organization
+        query = query.eq('organization_id', organization_id);
       }
 
       if (month) query = query.eq('month', parseInt(month as string));

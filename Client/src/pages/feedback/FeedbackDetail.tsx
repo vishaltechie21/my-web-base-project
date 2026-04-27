@@ -306,13 +306,6 @@ export default function FeedbackDetail() {
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage(e as unknown as React.FormEvent);
-    }
-  };
-
   const canManageStatus = ['administrator', 'hr', 'manager', 'organization'].includes(user?.role || '');
 
   if (loading && !feedback) return (

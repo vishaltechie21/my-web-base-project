@@ -98,102 +98,51 @@ export const whatsappService = {
 
     // Workflows
     async getWorkflows() {
-        const orgId = getOrganizationId();
-        if (!orgId) {
-            return [];
-        }
-
-        const { data, error } = await supabase
-            .from('whatsapp_workflows')
-            .select('*')
-            .eq('organization_id', orgId)
-            .order('created_at', { ascending: false });
-
-        if (error) throw error;
-        return data;
+        const response = await axios.get(`${WHATSAPP_API_URL}/workflows`, {
+            headers: getAuthHeaders()
+        });
+        return response.data.data;
     },
 
     async getWorkflowById(id: string) {
-        const { data, error } = await supabase
-            .from('whatsapp_workflows')
-            .select('*')
-            .eq('id', id)
-            .single();
-
-        if (error) throw error;
-        return data;
+        const response = await axios.get(`${WHATSAPP_API_URL}/workflows/${id}`, {
+            headers: getAuthHeaders()
+        });
+        return response.data.data;
     },
 
     async createWorkflow(workflow: Omit<WhatsAppWorkflowInsert, 'id' | 'created_at' | 'updated_at' | 'organization_id'>) {
-        const orgId = getOrganizationId();
-        if (!orgId) throw new Error('Organization ID not found');
-
-        const { data, error } = await supabase
-            .from('whatsapp_workflows')
-            .insert({ ...workflow, organization_id: orgId })
-            .select()
-            .single();
-
-        if (error) throw error;
-        return data;
+        const response = await axios.post(`${WHATSAPP_API_URL}/workflows`, workflow, {
+            headers: getAuthHeaders()
+        });
+        return response.data.data;
     },
 
     async updateWorkflow(id: string, updates: WhatsAppWorkflowUpdate) {
-        const { data, error } = await supabase
-            .from('whatsapp_workflows')
-            .update(updates)
-            .eq('id', id)
-            .select()
-            .single();
-
-        if (error) throw error;
-        return data;
+        const response = await axios.put(`${WHATSAPP_API_URL}/workflows/${id}`, updates, {
+            headers: getAuthHeaders()
+        });
+        return response.data.data;
     },
 
     async deleteWorkflow(id: string) {
-        const { error } = await supabase
-            .from('whatsapp_workflows')
-            .delete()
-            .eq('id', id);
-
-        if (error) throw error;
+        await axios.delete(`${WHATSAPP_API_URL}/workflows/${id}`, {
+            headers: getAuthHeaders()
+        });
     },
 
     // Steps
     async getWorkflowSteps(workflowId: string) {
-        const { data, error } = await supabase
-            .from('whatsapp_workflow_steps')
-            .select('*')
-            .eq('workflow_id', workflowId)
-            .order('step_order', { ascending: true });
-
-        if (error) throw error;
-        return data;
+        const response = await axios.get(`${WHATSAPP_API_URL}/workflows/${workflowId}/steps`, {
+            headers: getAuthHeaders()
+        });
+        return response.data.data;
     },
 
     async saveWorkflowSteps(workflowId: string, steps: Omit<WhatsAppWorkflowStepInsert, 'workflow_id' | 'id' | 'created_at' | 'updated_at'>[]) {
-        // Delete existing steps
-        const { error: deleteError } = await supabase
-            .from('whatsapp_workflow_steps')
-            .delete()
-            .eq('workflow_id', workflowId);
-
-        if (deleteError) throw deleteError;
-
-        if (steps.length === 0) return [];
-
-        const stepsToInsert = steps.map((s, index) => ({
-            ...s,
-            workflow_id: workflowId,
-            step_order: index
-        }));
-
-        const { data, error } = await supabase
-            .from('whatsapp_workflow_steps')
-            .insert(stepsToInsert)
-            .select();
-
-        if (error) throw error;
-        return data;
+        const response = await axios.post(`${WHATSAPP_API_URL}/workflows/${workflowId}/steps`, { steps }, {
+            headers: getAuthHeaders()
+        });
+        return response.data.data;
     }
 };

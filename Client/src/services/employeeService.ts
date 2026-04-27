@@ -1,5 +1,4 @@
 import { API_BASE_URL, getAuthHeaders } from '../api'
-import { supabase } from '../lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import { normalizeRole } from '../types/user'
 import type {
@@ -7,10 +6,6 @@ import type {
   EmploymentType,
   EmploymentStatus
 } from '../types/hrms'
-
-import type { Database } from '../../supabase/types/database.types'
-
-type UserRole = Database['public']['Tables']['users']['Row']['role']
 
 interface RawUser {
   id: string
@@ -113,55 +108,6 @@ export class EmployeeService {
       roles?: string[]
     }
   ): Promise<CrmUserProfile[]> {
-    const normalizeRolesForDb = (roles?: string[]): string[] => {
-      if (!roles || roles.length === 0) return []
-
-      const mapped = roles
-        .map((rawRole) => {
-          const role = String(rawRole || '').trim().toLowerCase()
-          if (!role) return null
-          if (role === 'subadmin') return 'sub_admin'
-          if (role === 'employee' || role === 'hr_manager') return 'user'
-          return role
-        })
-        .filter((role): role is string => Boolean(role))
-
-      return Array.from(new Set(mapped))
-    }
-
-    const fetchFromSupabaseFallback = async (): Promise<CrmUserProfile[]> => {
-      let query = supabase
-        .from('users')
-        .select('*')
-        .eq('organization_id', organizationId)
-
-      if (filters?.department) query = query.eq('department', filters.department)
-      if (filters?.designation) query = query.eq('designation', filters.designation)
-      if (filters?.employment_type) query = query.eq('employment_type', filters.employment_type)
-      if (filters?.employment_status) query = query.eq('employment_status', filters.employment_status)
-
-      const normalizedRoles = normalizeRolesForDb(filters?.roles)
-      if (normalizedRoles.length > 0) {
-        query = query.in('role', normalizedRoles as UserRole[])
-      }
-
-      if (filters?.search) {
-        const search = filters.search.trim()
-        if (search) {
-          query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%`)
-        }
-      }
-
-      const { data, error } = await query.order('name')
-      if (error) throw error
-
-      const rawData = (data as RawUser[]) || []
-      return rawData.map(userData => ({
-        ...(userData as unknown as CrmUserProfile),
-        role: normalizeRole(userData.role)
-      })) as CrmUserProfile[]
-    }
-
     try {
       const params = new URLSearchParams()
       params.append('organizationId', organizationId)
@@ -177,13 +123,8 @@ export class EmployeeService {
       })
 
       if (!response.ok) {
-        try {
-          const result = await response.json()
-          console.warn('Falling back to Supabase employee query:', result.error || 'API request failed')
-        } catch {
-          console.warn('Falling back to Supabase employee query: API request failed')
-        }
-        return await fetchFromSupabaseFallback()
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch employees')
       }
 
       const result = await response.json()
@@ -194,13 +135,8 @@ export class EmployeeService {
         role: normalizeRole(userData.role)
       })) as CrmUserProfile[]
     } catch (error) {
-      try {
-        return await fetchFromSupabaseFallback()
-      } catch (fallbackError) {
-        console.error('Error in getEmployeesByOrganization:', error)
-        console.error('Supabase fallback failed:', fallbackError)
-        throw fallbackError
-      }
+      console.error('Error in getEmployeesByOrganization:', error)
+      throw error
     }
   }
 

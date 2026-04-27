@@ -1,8 +1,5 @@
 import { API_BASE_URL } from '../api'
-import { supabase } from '../lib/supabase'
 import type { CrmRole, OrganizationPermission } from '../types/user'
-import { hashPassword } from '../utils/hash'
-
 export interface HrUser {
   id: string
   name: string
@@ -224,155 +221,25 @@ export class HrManagementService {
       throw new Error('Password is required')
     }
 
-    try {
-      return await this.request<{ hr: HrUser; tempPassword?: string }>('/users', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      })
-    } catch (error) {
-      const message = error instanceof Error ? error.message : ''
-      const shouldFallback = /cannot\s+post/i.test(message) || /404/.test(message)
-      if (!shouldFallback) {
-        throw error instanceof Error ? error : new Error('Failed to create HR user')
-      }
-      return this.createHrUserViaSupabase(payload)
-    }
-  }
-
-  private static async createHrUserViaSupabase(
-    payload: CreateHrPayload
-  ): Promise<{ hr: HrUser; tempPassword?: string }> {
-    const { organizationId, role } = this.getSessionContext()
-
-    if (!organizationId || role !== 'organization') {
-      throw new Error('Only organization accounts can create HR executives')
-    }
-
-    const normalizedEmail = payload.email.trim().toLowerCase()
-    const trimmedName = payload.name.trim()
-
-    const { data: existing } = await supabase
-      .from('users')
-      .select('id')
-      .eq('email', normalizedEmail)
-      .maybeSingle()
-
-    if (existing) {
-      throw new Error('Email already exists')
-    }
-
-    const passwordHash = await hashPassword(payload.password!.trim())
-
-    const { data, error } = await supabase
-      .from('users')
-      .insert({
-        name: trimmedName,
-        email: normalizedEmail,
-        password_hash: passwordHash,
-        role: 'hr',
-        parent_id: organizationId,
-        organization_id: organizationId,
-        status: 'active',
-        permissions: payload.permissions || [],
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      })
-      .select(this.USER_FIELDS)
-      .single()
-
-    if (error) {
-      throw new Error(error.message)
-    }
-
-    return { hr: this.mapUserRow(data as UserRow) }
+    return this.request<{ hr: HrUser; tempPassword?: string }>('/users', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    })
   }
 
   static async getHrUsers(): Promise<HrUser[]> {
-    const { role, organizationId } = this.getSessionContext()
-
-    if (!organizationId || role !== 'organization') {
-      throw new Error('Only organization accounts can view HR executives')
-    }
-
-    const { data, error } = await supabase
-      .from('users')
-      .select(this.USER_FIELDS)
-      .eq('organization_id', organizationId)
-      .eq('role', 'hr')
-      .order('created_at', { ascending: true })
-
-    if (error) {
-      throw new Error(error.message)
-    }
-
-    return (data ?? []).map((row) => this.mapUserRow(row as UserRow))
+    const body = await this.request<ApiResponse<HrUser[]>>('/users', {
+      method: 'GET'
+    })
+    return body?.data ?? []
   }
 
   static async updateHrPermissions(hrId: string, permissions: OrganizationPermission[]): Promise<HrUser> {
-    const { organizationId, role } = this.getSessionContext()
-
-    if (!organizationId || role !== 'organization') {
-      throw new Error('Only organization accounts can update HR permissions')
-    }
-
-    try {
-      const response = await this.request<{ hr: HrUser }>(`/users/${hrId}/permissions`, {
-        method: 'PUT',
-        body: JSON.stringify({ permissions })
-      })
-      return response.hr
-    } catch (error) {
-      // Fallback to Supabase if backend doesn't support it
-      const message = error instanceof Error ? error.message : ''
-      const shouldFallback = /cannot\s+put/i.test(message) || /404/.test(message)
-      if (!shouldFallback) {
-        throw error instanceof Error ? error : new Error('Failed to update HR permissions')
-      }
-      return this.updateHrPermissionsViaSupabase(hrId, permissions)
-    }
-  }
-
-  private static async updateHrPermissionsViaSupabase(
-    hrId: string,
-    permissions: OrganizationPermission[]
-  ): Promise<HrUser> {
-    const { organizationId, role } = this.getSessionContext()
-
-    if (!organizationId || role !== 'organization') {
-      throw new Error('Only organization accounts can update HR permissions')
-    }
-
-    // Verify HR belongs to organization
-    const { data: hrData, error: fetchError } = await supabase
-      .from('users')
-      .select('id, organization_id, role')
-      .eq('id', hrId)
-      .eq('role', 'hr')
-      .single()
-
-    if (fetchError || !hrData) {
-      throw new Error('HR user not found')
-    }
-
-    if (hrData.organization_id !== organizationId) {
-      throw new Error('HR user does not belong to this organization')
-    }
-
-    const { data, error } = await supabase
-      .from('users')
-      .update({
-        permissions,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', hrId)
-      .select(this.USER_FIELDS)
-      .single()
-
-    if (error) {
-      throw new Error(error.message)
-    }
-
-    return this.mapUserRow(data as UserRow)
+    const response = await this.request<{ hr: HrUser }>(`/users/${hrId}/permissions`, {
+      method: 'PUT',
+      body: JSON.stringify({ permissions })
+    })
+    return response.hr
   }
 
   static async assignEmployee(employeeId: string, hrId: string): Promise<void> {
@@ -390,35 +257,16 @@ export class HrManagementService {
   }
 
   static async getHrEmployees(hrId?: string): Promise<HrEmployee[]> {
-    const { role, userId, organizationId } = this.getSessionContext()
-
-    let targetHrId = hrId ?? null
-
-    if (!targetHrId && role === 'hr' && userId) {
-      targetHrId = userId
+    const query = new URLSearchParams()
+    if (hrId) {
+      query.set('hrId', hrId)
     }
 
-    if (!targetHrId) {
-      throw new Error('HR account not specified')
-    }
-
-    const query = supabase
-      .from('users')
-      .select(this.USER_FIELDS)
-      .eq('hr_manager_id', targetHrId)
-      .order('name', { ascending: true })
-
-    if (role === 'organization' && organizationId) {
-      query.eq('organization_id', organizationId)
-    }
-
-    const { data, error } = await query
-
-    if (error) {
-      throw new Error(error.message)
-    }
-
-    return (data ?? []).map((row) => this.mapUserRow(row as UserRow))
+    const path = query.toString() ? `/employees?${query.toString()}` : '/employees'
+    const body = await this.request<ApiResponse<HrEmployee[]>>(path, {
+      method: 'GET'
+    })
+    return body?.data ?? []
   }
 
   static async getHrLeaveRequests(): Promise<HrLeaveRequest[]> {

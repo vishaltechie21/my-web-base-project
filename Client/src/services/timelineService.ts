@@ -1,4 +1,4 @@
-import type { Database } from '../../supabase/types/database.types';
+import type { Database, Json } from '../../supabase/types/database.types';
 import { API_BASE_URL, getAuthHeaders } from '../api';
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline';
 
@@ -25,7 +25,7 @@ export interface CreateTimelineEventData {
   event_subtype: TimelineEventSubtype;
   title: string;
   description?: string;
-  metadata?: any;
+  metadata?: Json;
   outcome?: TimelineEventOutcome;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   is_private?: boolean;

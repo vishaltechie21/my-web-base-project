@@ -39,9 +39,9 @@ export function StatCard({ title, value, icon, subtext, onClick, isActive, varia
 
             <div className="relative z-10 flex justify-between items-start w-full gap-4">
                 <div className="flex-1">
-                    <p className={`text-[11px] font-bold ${style.text} tracking-[0.1em] uppercase mb-1`}>{title}</p>
-                    <p className="text-3xl font-bold text-neutral-800 leading-none">{value}</p>
-                    {subtext && <p className="text-xs font-medium text-neutral-500 mt-2">{subtext}</p>}
+                    <div className={`text-[11px] font-bold ${style.text} tracking-[0.1em] uppercase mb-1`}>{title}</div>
+                    <div className="text-3xl font-bold text-neutral-800 leading-none">{value}</div>
+                    {subtext && <div className="text-xs font-medium text-neutral-500 mt-2">{subtext}</div>}
                 </div>
                 {icon && (
                     <div className={`flex-shrink-0 opacity-80 mt-1`}>

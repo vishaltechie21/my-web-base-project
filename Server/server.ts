@@ -85,6 +85,13 @@ import callLogRoutes from './src/routes/callLogs.js';
 import paymentRoutes from './src/routes/payments.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
 import { NotificationSocketService } from './src/services/notificationSocketService.js';
+import workingDayPlanRoutes from './src/routes/workingDayPlan.js';
+import workingShiftRoutes from './src/routes/workingShift.js';
+import assignmentRuleRoutes from './src/routes/assignmentRule.js';
+import taskRoutes from './src/routes/task.js';
+import userNotificationRoutes from './src/routes/userNotifications.js';
+import projectAgentRoutes from './src/routes/projectAgents.js';
+import managerRoutes from './src/routes/manager.js';
 
 
 
@@ -442,6 +449,13 @@ app.use('/', hrmsDocumentRoutes);
 app.use('/', employeeTimelineRoutes);
 app.use('/', noticeRoutes);
 app.use('/', hrmsTaskRoutes);
+app.use('/', workingDayPlanRoutes);
+app.use('/', workingShiftRoutes);
+app.use('/api/assignment-rules', assignmentRuleRoutes);
+app.use('/api/tasks', taskRoutes);
+app.use('/api/notifications', userNotificationRoutes);
+app.use('/api/project-agents', projectAgentRoutes);
+app.use('/api/manager', managerRoutes);
 app.use('/api/call-logs', callLogRoutes);
 
 // WhatsApp Integration Webhook (Tokenized)

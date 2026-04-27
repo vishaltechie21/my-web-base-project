@@ -1,5 +1,4 @@
 import { API_BASE_URL, getAuthHeaders } from '../api'
-import { supabase } from '../lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type {
   PayrollConfig,
@@ -9,23 +8,6 @@ import type {
   EmployeeSalaryStructure,
   EmployeePayroll
 } from '../types/hrms'
-
-// Helper for tables not in the generated Supabase schema.
-// Wraps supabase.from() to bypass strict table-name checking.
-function fromUntypedTable(table: string) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (supabase as unknown as { from: (t: string) => ReturnType<(typeof supabase)['from']> }).from(table) as any
-}
-
-interface PayrollApprovalUpdate {
-  status: string
-  updated_at: string
-  admin_approved_at?: string
-  admin_approved_by?: string
-  org_approved_at?: string
-  org_approved_by?: string
-  paid_at?: string
-}
 
 export class PayrollService {
   constructor(private user: CrmUserProfile) { }
@@ -198,51 +180,63 @@ export class PayrollService {
    * Get employee salary structure
    */
   async getEmployeeSalaryStructure(userId: string): Promise<EmployeeSalaryStructure> {
-    const { data, error } = await fromUntypedTable('employee_salary_structures')
-      .select('*')
-      .eq('user_id', userId)
-      .single()
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payroll/native/structure/${userId}`, {
+        headers: this.getHeaders()
+      })
 
-    if (error && error.code !== 'PGRST116') {
+      if (!response.ok) {
+        if (response.status === 404) {
+          // Default structure if not found
+          return {
+            user_id: userId,
+            base_salary: 0,
+            per_day_salary: 0,
+            per_hour_salary: 0,
+            overtime_rate: 0,
+            deduction_per_late: 0,
+            pf_enabled: false,
+            pf_amount: 0,
+            esi_enabled: false,
+            esi_amount: 0,
+            allowances: [],
+            deductions: [],
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          }
+        }
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch salary structure')
+      }
+
+      const result = await response.json()
+      // Note: The API might return fields mapped differently, ensure alignment with EmployeeSalaryStructure type
+      return result.data as EmployeeSalaryStructure
+    } catch (error) {
+      console.error('Error in getEmployeeSalaryStructure:', error)
       throw error
     }
-
-    if (!data) {
-      // Default structure
-      return {
-        user_id: userId,
-        base_salary: 0,
-        per_day_salary: 0,
-        per_hour_salary: 0,
-        overtime_rate: 0,
-        deduction_per_late: 0,
-        pf_enabled: false,
-        pf_amount: 0,
-        esi_enabled: false,
-        esi_amount: 0,
-        allowances: [],
-        deductions: [],
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      }
-    }
-
-    return data as unknown as EmployeeSalaryStructure
   }
 
   /**
    * Update employee salary structure
    */
   async updateEmployeeSalaryStructure(userId: string, structure: Partial<EmployeeSalaryStructure>): Promise<void> {
-    const { error } = await fromUntypedTable('employee_salary_structures')
-      .upsert({
-        user_id: userId,
-        ...structure,
-        updated_at: new Date().toISOString()
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payroll/native/structure/${userId}`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(structure)
       })
 
-
-    if (error) throw error
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to update salary structure')
+      }
+    } catch (error) {
+      console.error('Error in updateEmployeeSalaryStructure:', error)
+      throw error
+    }
   }
 
   /**
@@ -254,26 +248,27 @@ export class PayrollService {
     year?: number
     userId?: string
   }): Promise<EmployeePayroll[]> {
-    let query = fromUntypedTable('payroll')
-      .select('*, user:users(id, name, email, employee_id, department, designation, bank_account_number, bank_ifsc)')
-      .eq('organization_id', params.organizationId)
+    try {
+      const queryParams = new URLSearchParams()
+      if (params.month) queryParams.append('month', params.month.toString())
+      if (params.year) queryParams.append('year', params.year.toString())
+      if (params.userId) queryParams.append('user_id', params.userId)
 
-    if (typeof params.month === 'number') {
-      query = query.eq('month', params.month)
+      const response = await fetch(`${API_BASE_URL}/api/payroll/native/records/${params.organizationId}?${queryParams.toString()}`, {
+        headers: this.getHeaders()
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch payroll records')
+      }
+
+      const result = await response.json()
+      return (result.data as EmployeePayroll[]) || []
+    } catch (error) {
+      console.error('Error in getPayrollRecords:', error)
+      throw error
     }
-
-    if (typeof params.year === 'number') {
-      query = query.eq('year', params.year)
-    }
-
-    if (params.userId) {
-      query = query.eq('user_id', params.userId)
-    }
-
-    const { data, error } = await query.order('created_at', { ascending: false })
-
-    if (error) throw error
-    return (data as unknown as EmployeePayroll[]) || []
   }
 
   /**
@@ -285,25 +280,17 @@ export class PayrollService {
     year: number
     user_id?: string
   }): Promise<void> {
-    // This would typically involve a complex calculation logic, usually on the backend.
-    // However, if we're doing it client-side as per instructions, we might need a separate utility.
-    // For now, we'll assume there's an RPC or a sophisticated query, or we just call the API.
-    // If there's an API for this, we use it. Looking at the code in NativePayrollDashboard, 
-    // it calls payrollService.generatePayroll.
-    
-    // Attempt to call backend API first if it exists
     try {
-      const response = await fetch(`${API_BASE_URL}/api/payroll/generate`, {
+      const response = await fetch(`${API_BASE_URL}/api/payroll/native/generate`, {
         method: 'POST',
         headers: this.getHeaders(),
         body: JSON.stringify(params)
       })
 
-      if (response.ok) return
-
-      // Fallback or error handling
-      const result = await response.json()
-      throw new Error(result.error || 'Failed to generate payroll via API')
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to generate payroll')
+      }
     } catch (error) {
       console.error('Error in generatePayroll:', error)
       throw error
@@ -317,34 +304,21 @@ export class PayrollService {
     level: string
     approved_by: string
   }): Promise<void> {
-    const statusMap: Record<string, string> = {
-      admin: 'admin_approved',
-      org: 'org_approved',
-      paid: 'paid'
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payroll/native/approve/${recordId}`, {
+        method: 'PATCH',
+        headers: this.getHeaders(),
+        body: JSON.stringify(params)
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to approve payroll')
+      }
+    } catch (error) {
+      console.error('Error in approvePayroll:', error)
+      throw error
     }
-
-    const nextStatus = statusMap[params.level] || params.level
-
-    const updateData: PayrollApprovalUpdate = {
-      status: nextStatus,
-      updated_at: new Date().toISOString()
-    }
-
-    if (params.level === 'admin') {
-      updateData.admin_approved_at = new Date().toISOString()
-      updateData.admin_approved_by = params.approved_by
-    } else if (params.level === 'org') {
-      updateData.org_approved_at = new Date().toISOString()
-      updateData.org_approved_by = params.approved_by
-    } else if (params.level === 'paid') {
-      updateData.paid_at = new Date().toISOString()
-    }
-
-    const { error } = await fromUntypedTable('payroll')
-      .update(updateData)
-      .eq('id', recordId)
-
-    if (error) throw error
   }
 
   /**
@@ -355,38 +329,21 @@ export class PayrollService {
     total_days: number
     updated_by?: string
   }): Promise<void> {
-    // We need to fetch the current record to recalculate net salary
-    const { data: record, error: fetchError } = await fromUntypedTable('payroll')
-      .select('*')
-      .eq('id', recordId)
-      .single()
-
-    if (fetchError) throw fetchError
-
-    const payrollRecord = record as unknown as EmployeePayroll
-    const baseSalary = payrollRecord.base_pay || 0
-    const totalDays = params.total_days || 30
-    const workingDays = params.present_days // Here we assume this includes paid leaves if they were already added
-    
-    const recalculatedNet = (baseSalary / totalDays) * workingDays
-    // This is a simplified calculation. Real one might include OT, Deductions etc.
-    // But for a manual override, we'll update the fields.
-
-    const { error } = await fromUntypedTable('payroll')
-      .update({
-        present_days: params.present_days,
-        net_salary: recalculatedNet,
-        metadata: {
-          ...payrollRecord.metadata,
-          total_days: params.total_days,
-          updated_at: new Date().toISOString(),
-          updated_by_user: params.updated_by
-        },
-        updated_at: new Date().toISOString()
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payroll/native/working-days/${recordId}`, {
+        method: 'PATCH',
+        headers: this.getHeaders(),
+        body: JSON.stringify(params)
       })
-      .eq('id', recordId)
 
-    if (error) throw error
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to update working days')
+      }
+    } catch (error) {
+      console.error('Error in updatePayrollWorkingDays:', error)
+      throw error
+    }
   }
 }
 

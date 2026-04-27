@@ -163,7 +163,18 @@ class UnitReleaseRequestService {
       headers: this.getHeaders()
     })
 
-    const body = await res.json() as { success?: boolean; data?: any; error?: string }
+    const body = await res.json() as {
+      success?: boolean
+      data?: {
+        project_id: string | null
+        project_name: string | null
+        plot_number: string | null
+        status: string | null
+        hold_by: string | null
+        hold_valid_till: string | null
+      }
+      error?: string
+    }
     if (!res.ok || !body.success || !body.data) {
       throw new Error(body.error || 'Failed to fetch unit information')
     }

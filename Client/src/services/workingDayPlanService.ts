@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type {
   WorkingDayPlan,
@@ -33,22 +33,28 @@ export class WorkingDayPlanService {
     )
   }
 
+  private getHeaders() {
+    return {
+      ...getAuthHeaders(),
+      'Content-Type': 'application/json'
+    }
+  }
+
   // ── CRUD ────────────────────────────────────────────────────
 
   async getPlans(organizationId: string): Promise<WorkingDayPlan[]> {
     try {
-      const { data, error } = await supabase
-        .from('working_day_plans')
-        .select('*')
-        .eq('organization_id', organizationId)
-        .order('created_at', { ascending: false })
+      const response = await fetch(`${API_BASE_URL}/api/working-day-plans/${organizationId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        console.error('Error fetching working day plans:', error)
-        throw new Error(`Failed to fetch plans: ${error.message}`)
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch plans')
       }
 
-      return (data as WorkingDayPlan[]) || []
+      const result = await response.json()
+      return (result.data as WorkingDayPlan[]) || []
     } catch (error) {
       console.error('Error in getPlans:', error)
       throw error
@@ -57,19 +63,19 @@ export class WorkingDayPlanService {
 
   async getPlanById(planId: string): Promise<WorkingDayPlan | null> {
     try {
-      const { data, error } = await supabase
-        .from('working_day_plans')
-        .select('*')
-        .eq('id', planId)
-        .single()
+      const response = await fetch(`${API_BASE_URL}/api/working-day-plans/plan/${planId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        if (error.code === 'PGRST116') return null
-        console.error('Error fetching plan:', error)
-        throw new Error(`Failed to fetch plan: ${error.message}`)
+      if (response.status === 404) return null
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch plan')
       }
 
-      return data as WorkingDayPlan
+      const result = await response.json()
+      return result.data as WorkingDayPlan
     } catch (error) {
       console.error('Error in getPlanById:', error)
       throw error
@@ -85,23 +91,23 @@ export class WorkingDayPlanService {
     }
 
     try {
-      const { data: created, error } = await supabase
-        .from('working_day_plans')
-        .insert({
+      const response = await fetch(`${API_BASE_URL}/api/working-day-plans`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
           organization_id: organizationId,
-          plan_name: data.plan_name,
-          working_days: data.working_days,
+          ...data,
           created_by: this.user.id
         })
-        .select()
-        .single()
+      })
 
-      if (error) {
-        console.error('Error creating plan:', error)
-        throw new Error(`Failed to create plan: ${error.message}`)
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to create plan')
       }
 
-      return created as WorkingDayPlan
+      const result = await response.json()
+      return result.data as WorkingDayPlan
     } catch (error) {
       console.error('Error in createPlan:', error)
       throw error
@@ -117,24 +123,19 @@ export class WorkingDayPlanService {
     }
 
     try {
-      const updatePayload: any = {}
-      if (data.plan_name !== undefined) updatePayload.plan_name = data.plan_name
-      if (data.working_days !== undefined) updatePayload.working_days = data.working_days
-      updatePayload.updated_at = new Date().toISOString()
+      const response = await fetch(`${API_BASE_URL}/api/working-day-plans/${planId}`, {
+        method: 'PUT',
+        headers: this.getHeaders(),
+        body: JSON.stringify(data)
+      })
 
-      const { data: updated, error } = await supabase
-        .from('working_day_plans')
-        .update(updatePayload)
-        .eq('id', planId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Error updating plan:', error)
-        throw new Error(`Failed to update plan: ${error.message}`)
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to update plan')
       }
 
-      return updated as WorkingDayPlan
+      const result = await response.json()
+      return result.data as WorkingDayPlan
     } catch (error) {
       console.error('Error in updatePlan:', error)
       throw error
@@ -147,24 +148,14 @@ export class WorkingDayPlanService {
     }
 
     try {
-      // Unassign this plan from all employees first
-      const { error: unassignError } = await supabase
-        .from('users')
-        .update({ working_day_plan_id: null })
-        .eq('working_day_plan_id', planId)
+      const response = await fetch(`${API_BASE_URL}/api/working-day-plans/${planId}`, {
+        method: 'DELETE',
+        headers: this.getHeaders()
+      })
 
-      if (unassignError) {
-        console.error('Error unassigning plan from employees:', unassignError)
-      }
-
-      const { error } = await supabase
-        .from('working_day_plans')
-        .delete()
-        .eq('id', planId)
-
-      if (error) {
-        console.error('Error deleting plan:', error)
-        throw new Error(`Failed to delete plan: ${error.message}`)
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to delete plan')
       }
     } catch (error) {
       console.error('Error in deletePlan:', error)
@@ -183,14 +174,18 @@ export class WorkingDayPlanService {
     }
 
     try {
-      const { error } = await supabase
-        .from('users')
-        .update({ working_day_plan_id: planId, updated_at: new Date().toISOString() })
-        .eq('id', employeeId)
+      const response = await fetch(`${API_BASE_URL}/api/working-day-plans/assign`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
+          employeeId,
+          planId
+        })
+      })
 
-      if (error) {
-        console.error('Error assigning plan:', error)
-        throw new Error(`Failed to assign plan: ${error.message}`)
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to assign plan')
       }
     } catch (error) {
       console.error('Error in assignPlanToEmployee:', error)
@@ -201,17 +196,14 @@ export class WorkingDayPlanService {
   /** Count how many employees are assigned a given plan */
   async getEmployeeCountByPlan(planId: string): Promise<number> {
     try {
-      const { count, error } = await supabase
-        .from('users')
-        .select('id', { count: 'exact', head: true })
-        .eq('working_day_plan_id', planId)
+      const response = await fetch(`${API_BASE_URL}/api/working-day-plans/count/${planId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        console.error('Error counting plan employees:', error)
-        return 0
-      }
+      if (!response.ok) return 0
 
-      return count ?? 0
+      const result = await response.json()
+      return result.count ?? 0
     } catch (error) {
       console.error('Error in getEmployeeCountByPlan:', error)
       return 0

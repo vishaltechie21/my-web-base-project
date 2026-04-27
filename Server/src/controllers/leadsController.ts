@@ -541,4 +541,78 @@ export class LeadsController {
       return res.status(500).json({ success: false, error: message });
     }
   }
+
+  static async hasLeadsData(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId } = req.params;
+      const { count, error } = await supabase
+        .from('leads')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', organizationId)
+        .or('is_deal.is.null,is_deal.eq.false');
+
+      if (error) throw error;
+      return res.json({ success: true, hasData: (count || 0) > 0 });
+    } catch (error) {
+      return res.status(500).json({ success: false, error: (error as Error).message });
+    }
+  }
+
+  static async hasDealsData(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId } = req.params;
+      const { count, error } = await supabase
+        .from('leads')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', organizationId)
+        .eq('is_deal', true);
+
+      if (error) throw error;
+      return res.json({ success: true, hasData: (count || 0) > 0 });
+    } catch (error) {
+      return res.status(500).json({ success: false, error: (error as Error).message });
+    }
+  }
+
+  static async getLeadsForExport(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId } = req.params;
+      const { data, error } = await supabase
+        .from('leads')
+        .select(`
+          *,
+          organization:users!leads_organization_id_fkey(name, email),
+          assigned_user:users!leads_assigned_to_fkey(name, email)
+        `)
+        .eq('organization_id', organizationId)
+        .or('is_deal.is.null,is_deal.eq.false')
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return res.json({ success: true, data: data || [] });
+    } catch (error) {
+      return res.status(500).json({ success: false, error: (error as Error).message });
+    }
+  }
+
+  static async getDealsForExport(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId } = req.params;
+      const { data, error } = await supabase
+        .from('leads')
+        .select(`
+          *,
+          organization:users!leads_organization_id_fkey(name, email),
+          assigned_user:users!leads_assigned_to_fkey(name, email)
+        `)
+        .eq('organization_id', organizationId)
+        .eq('is_deal', true)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return res.json({ success: true, data: data || [] });
+    } catch (error) {
+      return res.status(500).json({ success: false, error: (error as Error).message });
+    }
+  }
 }

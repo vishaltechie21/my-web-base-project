@@ -19,6 +19,21 @@ interface TaskStats {
   rate: number
 }
 
+interface AttendanceSummaryRecord {
+  user_id: string
+  remarks?: string | null
+}
+
+interface MonthlyLeaveRecord {
+  user_id: string
+  total_days?: number | string | null
+}
+
+interface MonthlyTaskRecord {
+  assigned_to: string
+  status?: string | null
+}
+
 const getMonthKey = (date = new Date()) => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -112,13 +127,13 @@ export default function TodayAttendanceManagement() {
       const monthlyAttendance = employeeIds.length > 0
         ? await attendanceService.getBulkAttendanceRecords(employeeIds, monthStart, monthEnd)
         : []
-      const attendanceMap = monthlyAttendance.reduce<Record<string, number>>((acc: Record<string, number>, record: any) => {
+      const attendanceMap = monthlyAttendance.reduce<Record<string, number>>((acc: Record<string, number>, record: AttendanceSummaryRecord) => {
         acc[record.user_id] = (acc[record.user_id] || 0) + 1
         return acc
       }, {})
       setAttendanceCountMap(attendanceMap)
 
-      const lateMap = monthlyAttendance.reduce<Record<string, number>>((acc: Record<string, number>, record: any) => {
+      const lateMap = monthlyAttendance.reduce<Record<string, number>>((acc: Record<string, number>, record: AttendanceSummaryRecord) => {
         const isLate = typeof record.remarks === 'string' && record.remarks.toLowerCase().includes('late')
         if (isLate) {
           acc[record.user_id] = (acc[record.user_id] || 0) + 1
@@ -137,7 +152,7 @@ export default function TodayAttendanceManagement() {
 
       if (leaveError) throw leaveError
 
-      const leaveMap = (monthlyLeaves || []).reduce<Record<string, number>>((acc: Record<string, number>, leave: any) => {
+      const leaveMap = (monthlyLeaves || []).reduce<Record<string, number>>((acc: Record<string, number>, leave: MonthlyLeaveRecord) => {
         const userId = leave.user_id as string
         const totalDays = Number(leave.total_days || 0)
         acc[userId] = (acc[userId] || 0) + totalDays
@@ -155,7 +170,7 @@ export default function TodayAttendanceManagement() {
 
       if (taskError) throw taskError
 
-      const taskMap = (monthlyTasks || []).reduce<Record<string, TaskStats>>((acc: Record<string, TaskStats>, task: any) => {
+      const taskMap = (monthlyTasks || []).reduce<Record<string, TaskStats>>((acc: Record<string, TaskStats>, task: MonthlyTaskRecord) => {
         const userId = task.assigned_to as string
         if (!acc[userId]) {
           acc[userId] = { total: 0, completed: 0, rate: 0 }
