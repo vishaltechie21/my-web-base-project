@@ -12,6 +12,7 @@ router.put('/:id', AssignmentRuleController.updateRule);
 router.delete('/:id', AssignmentRuleController.deleteRule);
 router.post('/add-agent', AssignmentRuleController.addAgentToRule);
 router.post('/remove-agent', AssignmentRuleController.removeAgentFromRule);
+router.post('/initialize', AssignmentRuleController.initializeDefaultRules);
 router.get('/performance/:managerId', AssignmentRuleController.getManagerPerformance);
 
 export default router;

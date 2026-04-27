@@ -1,5 +1,5 @@
 import { API_BASE_URL, getAuthHeaders } from '../api';
-import type { AssignmentMethod, AssignmentRule, ManagerAgentPerformance } from '../types/assignment';
+import type { AssignmentMethod, AssignmentRule, ManagerAgentPerformance, Manager, Agent } from '../types/assignment';
 import type { CrmUserProfile } from '../types/user';
 import { ProjectAgentService } from './projectAgentService';
 
@@ -9,6 +9,50 @@ const getHeaders = () => ({
 });
 
 export class RuleManagementService {
+  private static readonly ASSIGNABLE_AGENT_ROLES: Agent['role'][] = ['agent', 'independent_agent', 'channel_partner'];
+
+  private static isAssignableAgentRole(role: unknown): role is Agent['role'] {
+    return typeof role === 'string' && this.ASSIGNABLE_AGENT_ROLES.includes(role as Agent['role']);
+  }
+
+  private static async fetchUsers(params: {
+    organizationId: string;
+    roles?: string[];
+    parentId?: string;
+    status?: string;
+  }): Promise<Array<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>>> {
+    const query = new URLSearchParams();
+    query.append('organization_id', params.organizationId);
+    if (params.status) {
+      query.append('status', params.status);
+    }
+    if (params.parentId) {
+      query.append('reporting_manager_id', params.parentId);
+    }
+    if (params.roles && params.roles.length > 0) {
+      params.roles.forEach((role) => query.append('role', role));
+    }
+
+    const response = await fetch(`${API_BASE_URL}/api/users?${query.toString()}`, {
+      headers: getHeaders()
+    });
+
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || 'Failed to fetch users');
+    }
+
+    const result = await response.json();
+    const rows = (result?.data as Array<Record<string, unknown>> | undefined) || [];
+    return rows.map((row) => ({
+      id: String(row.id || ''),
+      name: String(row.name || ''),
+      email: String(row.email || ''),
+      role: String(row.role || 'other') as CrmUserProfile['role'],
+      status: String(row.status || 'inactive') as CrmUserProfile['status'],
+      parent_id: row.parent_id ? String(row.parent_id) : null
+    }));
+  }
 
   // Get all rules for an organization
   static async getOrganizationRules(organizationId: string): Promise<AssignmentRule[]> {
@@ -198,11 +242,125 @@ export class RuleManagementService {
 
   // Expansion and Helper methods - These can still use other services or local logic if they are complex UI helpers
 
-  static async getAvailableAgents(_organizationId: string): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
-    // This could also be an API call to a users list, but for now we'll keep it as a helper or move it to UserService
-    // If it's a direct Supabase call, we should ideally move it.
-    // For now, let's keep it as is or move to a general UserService if available.
-    return []; // Placeholder - should call an API
+  static async getAvailableAgents(organizationId: string): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
+    const users = await this.fetchUsers({
+      organizationId,
+      roles: [...this.ASSIGNABLE_AGENT_ROLES],
+      status: 'active'
+    });
+
+    return users.filter((user) => this.isAssignableAgentRole(user.role));
+  }
+
+  static async getManagersWithAgentCounts(organizationId: string): Promise<Manager[]> {
+    const managers = await this.fetchUsers({
+      organizationId,
+      roles: ['manager'],
+      status: 'active'
+    });
+
+    const enrichedManagers = await Promise.all(
+      managers.map(async (manager) => {
+        const agents = await this.getAgentsUnderManager(manager.id);
+        return {
+          id: manager.id,
+          name: manager.name,
+          email: manager.email,
+          role: 'manager' as const,
+          status: manager.status,
+          agentCount: agents.length,
+          agents
+        };
+      })
+    );
+
+    return enrichedManagers;
+  }
+
+  static async getAgentsUnderManager(managerId: string): Promise<Agent[]> {
+    const response = await fetch(`${API_BASE_URL}/api/users?reporting_manager_id=${managerId}`, {
+      headers: getHeaders()
+    });
+
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || 'Failed to fetch manager agents');
+    }
+
+    const result = await response.json();
+    const rows = (result?.data as Array<Record<string, unknown>> | undefined) || [];
+
+    return rows
+      .map((row) => ({
+        id: String(row.id || ''),
+        name: String(row.name || ''),
+        email: String(row.email || ''),
+        role: String(row.role || ''),
+        status: String(row.status || 'inactive'),
+        parent_id: row.parent_id ? String(row.parent_id) : null
+      }))
+      .filter((user): user is Omit<Agent, 'parent_id'> & { parent_id: string | null } => this.isAssignableAgentRole(user.role))
+      .map((user) => ({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+        parent_id: user.parent_id
+      }));
+  }
+
+  static async getAvailableIndividualAgents(organizationId: string, selectedManagers: string[]): Promise<Agent[]> {
+    const allAgents = await this.getAvailableAgents(organizationId);
+    const assignableAgents: Agent[] = allAgents
+      .filter((agent) => this.isAssignableAgentRole(agent.role))
+      .map((agent) => ({
+        id: agent.id,
+        name: agent.name,
+        email: agent.email,
+        role: agent.role as Agent['role'],
+        status: agent.status,
+        parent_id: agent.parent_id ?? null
+      }));
+
+    return assignableAgents.filter((agent) => !agent.parent_id || !selectedManagers.includes(agent.parent_id));
+  }
+
+  static async expandManagerSelections(
+    _organizationId: string,
+    selectedManagers: string[],
+    selectedIndividualAgents: string[]
+  ): Promise<string[]> {
+    const managerAgents = await Promise.all(
+      selectedManagers.map((managerId) => this.getAgentsUnderManager(managerId))
+    );
+    const managerAgentIds = managerAgents.flat().map((agent) => agent.id);
+    return Array.from(new Set([...managerAgentIds, ...selectedIndividualAgents]));
+  }
+
+  static async createCustomRuleWithManagers(
+    organizationId: string,
+    ruleName: string,
+    description: string,
+    selectedManagers: string[],
+    selectedIndividualAgents: string[],
+    assignmentMethod: AssignmentMethod = 'round_robin',
+    projectId?: string | null
+  ): Promise<AssignmentRule> {
+    const finalAgentIds = await this.expandManagerSelections(
+      organizationId,
+      selectedManagers,
+      selectedIndividualAgents
+    );
+
+    return this.createCustomRule(
+      organizationId,
+      ruleName,
+      description,
+      finalAgentIds,
+      assignmentMethod,
+      projectId
+    );
   }
 
   static getAvailableAlgorithms(): Array<{ value: AssignmentMethod, label: string, description: string, implemented: boolean }> {

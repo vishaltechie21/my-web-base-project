@@ -8,6 +8,29 @@ const getHeaders = () => ({
 });
 
 export class ProjectAgentService {
+  static AgentProtectionDefault = { isProtected: false, reason: null as string | null };
+
+  static mapProjectAgentDetails(row: Record<string, unknown>): ProjectAgent & {
+    users?: { id: string; name: string; email: string } | null;
+  } {
+    const usersRaw = row.users as Record<string, unknown> | null | undefined;
+    return {
+      id: String(row.id || ''),
+      project_id: String(row.project_id || ''),
+      agent_id: String(row.agent_id || ''),
+      is_active: Boolean(row.is_active),
+      created_at: String(row.created_at || ''),
+      updated_at: String(row.updated_at || ''),
+      users: usersRaw
+        ? {
+            id: String(usersRaw.id || ''),
+            name: String(usersRaw.name || ''),
+            email: String(usersRaw.email || '')
+          }
+        : null
+    };
+  }
+
   static async getProjectAgents(projectId: string): Promise<ProjectAgent[]> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/project-agents/project/${projectId}`, {
@@ -78,7 +101,7 @@ export class ProjectAgentService {
     }
   }
 
-  static async assignAgentsToProject(projectId: string, agentIds: string[], user: CrmUserProfile): Promise<void> {
+  static async assignAgentsToProject(projectId: string, agentIds: string[], _user: CrmUserProfile): Promise<void> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/project-agents/assign-bulk`, {
         method: 'POST',
@@ -105,7 +128,9 @@ export class ProjectAgentService {
     }
   }
 
-  static async getProjectAgentsWithDetails(projectId: string): Promise<any[]> {
+  static async getProjectAgentsWithDetails(projectId: string): Promise<Array<ProjectAgent & {
+    users?: { id: string; name: string; email: string } | null;
+  }>> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/project-agents/project/${projectId}/details`, {
         headers: getHeaders()
@@ -115,7 +140,8 @@ export class ProjectAgentService {
         throw new Error(result.error || 'Failed to fetch project agents with details');
       }
       const result = await response.json();
-      return result.data || [];
+      const rows = (result.data as Array<Record<string, unknown>> | undefined) || [];
+      return rows.map((row) => this.mapProjectAgentDetails(row));
     } catch (error) {
       console.error('Error in getProjectAgentsWithDetails:', error);
       throw error;
@@ -139,7 +165,11 @@ export class ProjectAgentService {
     }
   }
 
-  static async isAgentProtected(agentId: string): Promise<any> {
+  static async isAgentProtected(agentId: string): Promise<{
+    isProtected: boolean;
+    reason: string | null;
+    details?: { projectIds?: string[] };
+  }> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/project-agents/agent/${agentId}/protected`, {
         headers: getHeaders()
@@ -152,7 +182,7 @@ export class ProjectAgentService {
       return result.data;
     } catch (error) {
       console.error('Error in isAgentProtected:', error);
-      return { isProtected: false, reason: null };
+      return this.AgentProtectionDefault;
     }
   }
 }

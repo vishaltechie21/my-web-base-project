@@ -1,4 +1,6 @@
 import { API_BASE_URL, getAuthHeaders } from '../api'
+import type { CrmUserProfile } from '../types/user'
+import type { CreateShiftData, ShiftRemarkType, UpdateShiftData, WorkingShift } from '../types/hrms'
 
 export class ShiftService {
   constructor(private user: CrmUserProfile) {}

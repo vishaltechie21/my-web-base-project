@@ -12,7 +12,7 @@ import {
   fetchBlockNameForDeal,
   fetchPendingReleaseRequestsForPlots
 } from '../services/dealInventoryReadApi'
-import { QuotationExpiryService } from '../services/quotationExpiryService.ts'
+import { QuotationService } from '../services/quotationService'
 import { UnitSelectionList } from './UnitSelectionList'
 import { formatDate } from '../utils/dateFormat'
 import type { Project, ProjectWithPlots, HoldEntry } from '../types/project'
@@ -308,7 +308,7 @@ export default function DealNegotiationPlotModal({
       loadingProjectsRef.current = true
       setLoadingProjects(true)
 
-      void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed: boolean) => {
+      void QuotationService.checkExpiry(leadId).then((wasProcessed: boolean) => {
         if (wasProcessed) onSuccessRef.current()
       }).catch((error: unknown) => {
         console.error('Error checking quotation expiry:', error)

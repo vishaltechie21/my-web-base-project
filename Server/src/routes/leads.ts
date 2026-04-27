@@ -31,6 +31,12 @@ router.post('/:id/convert-to-sale', LeadsController.convertToSale);
 router.get('/:id/plots', LeadsController.getLeadPlots);
 router.put('/:id/release-hold', LeadsController.releaseLeadHold);
 
+// Export routes
+router.get('/export/leads/:organizationId', extractUserFromHeaders, LeadsController.getLeadsForExport);
+router.get('/export/deals/:organizationId', extractUserFromHeaders, LeadsController.getDealsForExport);
+router.get('/export/has-leads/:organizationId', extractUserFromHeaders, LeadsController.hasLeadsData);
+router.get('/export/has-deals/:organizationId', extractUserFromHeaders, LeadsController.hasDealsData);
+
 // Standard CRUD
 router.get('/', LeadsController.getLeads);
 router.get('/:id', LeadsController.getLeadById);

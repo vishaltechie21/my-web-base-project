@@ -304,4 +304,78 @@ export class AssignmentRuleController {
       });
     }
   }
+
+  /**
+   * Initialize default rules for an organization and add agents to General Team
+   */
+  static async initializeDefaultRules(req: CustomRequest, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.body;
+      if (!organizationId) {
+        res.status(400).json({ success: false, error: 'Organization ID is required' });
+        return;
+      }
+
+      // 1. Ensure default rules exist
+      const { data: existingRules } = await supabase
+        .from('assignment_rules')
+        .select('id, rule_name')
+        .eq('organization_id', organizationId)
+        .eq('is_default', true);
+
+      if (!existingRules || existingRules.length === 0) {
+        const defaultRules = [
+          { rule_name: 'Sales Team', description: 'Default sales team', is_default: true, organization_id: organizationId, is_active: true },
+          { rule_name: 'Support Team', description: 'Default support team', is_default: true, organization_id: organizationId, is_active: true },
+          { rule_name: 'General Team', description: 'Default general team', is_default: true, organization_id: organizationId, is_active: true }
+        ];
+        await supabase.from('assignment_rules').insert(defaultRules);
+      }
+
+      // 2. Add agents to General Team
+      const { data: generalTeam } = await supabase
+        .from('assignment_rules')
+        .select('id')
+        .eq('organization_id', organizationId)
+        .eq('rule_name', 'General Team')
+        .single();
+
+      if (generalTeam) {
+        const { data: agents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('organization_id', organizationId)
+          .eq('role', 'agent')
+          .eq('status', 'active');
+
+        if (agents && agents.length > 0) {
+          const { data: existingAgents } = await supabase
+            .from('assignment_rule_agents')
+            .select('agent_id')
+            .eq('rule_id', generalTeam.id);
+
+          const existingIds = existingAgents?.map(a => a.agent_id) || [];
+          const newAgents = agents.filter(a => !existingIds.includes(a.id));
+
+          if (newAgents.length > 0) {
+            const ruleAgents = newAgents.map((a, i) => ({
+              rule_id: generalTeam.id,
+              agent_id: a.id,
+              is_active: true,
+              assignment_order: i
+            }));
+            await supabase.from('assignment_rule_agents').insert(ruleAgents);
+          }
+        }
+      }
+
+      res.json({ success: true, message: 'Default rules initialized' });
+    } catch (error) {
+      console.error('Error in initializeDefaultRules:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
 }

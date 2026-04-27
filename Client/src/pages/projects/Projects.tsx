@@ -13,11 +13,11 @@ interface ProjectAgent {
   id: string
   agent_id: string
   is_active: boolean
-  users: {
+  users?: {
     id: string
     name: string
     email: string
-  }
+  } | null
 }
 
 interface ProjectWithAgents extends Project {
@@ -129,11 +129,11 @@ export default function Projects() {
         ${project.agents.map(agent => `
           <div class="flex items-center p-3 rounded-lg bg-neutral-50 border border-neutral-100 mb-2">
             <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold mr-3">
-              ${agent.users.name.charAt(0).toUpperCase()}
+              ${(agent.users?.name || 'U').charAt(0).toUpperCase()}
             </div>
             <div class="flex-1 min-w-0">
-              <div class="text-sm font-semibold text-neutral-900 truncate">${agent.users.name}</div>
-              <div class="text-xs text-neutral-500 truncate">${agent.users.email}</div>
+              <div class="text-sm font-semibold text-neutral-900 truncate">${agent.users?.name || 'Unknown Agent'}</div>
+              <div class="text-xs text-neutral-500 truncate">${agent.users?.email || 'No email'}</div>
             </div>
             <div class="ml-2">
               <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-success/10 text-success border border-success/20">
@@ -479,7 +479,7 @@ export default function Projects() {
                         className="w-8 h-8 rounded-full bg-white border-2 border-white shadow-sm flex items-center justify-center overflow-hidden"
                       >
                         <div className="bg-primary/20 w-full h-full flex items-center justify-center text-[10px] font-bold text-primary">
-                          {agent.users.name.charAt(0).toUpperCase()}
+                          {(agent.users?.name || 'U').charAt(0).toUpperCase()}
                         </div>
                       </div>
                     ))}

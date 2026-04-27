@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import { CustomRequest } from '../middleware/auth.js'
 import { CrmQuotationService } from '../services/crmQuotationService.js'
+import { QuotationExpiryService } from '../services/quotationExpiryService.js'
 
 export class QuotationsController {
   static async create(req: CustomRequest, res: Response) {
@@ -109,6 +110,28 @@ export class QuotationsController {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown error'
       return res.status(400).json({ success: false, error: message })
+    }
+  }
+
+  static async checkExpiry(req: CustomRequest, res: Response) {
+    try {
+      const { leadId } = req.params
+      if (!leadId) return res.status(400).json({ success: false, error: 'leadId is required' })
+      const result = await QuotationExpiryService.checkAndProcessExpiredQuotation(leadId)
+      return res.status(200).json({ success: true, ...result })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      return res.status(500).json({ success: false, error: message })
+    }
+  }
+
+  static async checkAllExpiry(_req: CustomRequest, res: Response) {
+    try {
+      const result = await QuotationExpiryService.checkAllExpiredQuotations()
+      return res.status(200).json({ success: true, results: result })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      return res.status(500).json({ success: false, error: message })
     }
   }
 }

@@ -1,10 +1,44 @@
 import * as XLSX from 'xlsx'
-import { supabase } from '../lib/supabase'
-import type { Database } from '../../supabase/types/database.types'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 
-type LeadRow = Database['public']['Tables']['leads']['Row'] & {
-  organization?: { name: string; email: string } | null
-  assigned_user?: { name: string; email: string } | null
+type LeadRow = {
+  id?: string | number | null
+  full_name?: string | null
+  first_name?: string | null
+  last_name?: string | null
+  email?: string | null
+  secondary_email?: string | null
+  phone?: string | null
+  mobile?: string | null
+  company?: string | null
+  title?: string | null
+  industry?: string | null
+  web_page?: string | null
+  website?: string | null
+  street?: string | null
+  city?: string | null
+  state?: string | null
+  postal_code?: string | null
+  country?: string | null
+  lead_source?: string | null
+  status?: string | null
+  is_deal?: boolean | null
+  deal_stage?: string | null
+  deal_value?: number | string | null
+  deal_start_date?: string | null
+  deal_end_date?: string | null
+  deal_loss_reason?: string | null
+  priority?: string | null
+  assigned_user?: { name?: string | null; email?: string | null } | null
+  organization?: { name?: string | null } | null
+  description?: string | null
+  created_at?: string | null
+  activity_time?: string | null
+  date_of_birth?: string | null
+  currency?: string | number | null
+  email_opt_out?: boolean | null
+  private?: boolean | null
+  [key: string]: unknown
 }
 
 type ExcelRow = Record<string, string | number | null>
@@ -18,18 +52,11 @@ export class ExportService {
    */
   static async hasLeadsData(organizationId: string): Promise<boolean> {
     try {
-      const { count, error } = await supabase
-        .from('leads')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', organizationId)
-        .or('is_deal.is.null,is_deal.eq.false')
-
-      if (error) {
-        console.error('Error checking leads data:', error)
-        return false
-      }
-
-      return (count || 0) > 0
+      const res = await fetch(`${API_BASE_URL}/api/leads/export/has-leads/${organizationId}`, {
+        headers: getAuthHeaders()
+      })
+      const body = await res.json()
+      return body.success && body.hasData
     } catch (error) {
       console.error('Error in hasLeadsData:', error)
       return false
@@ -41,18 +68,11 @@ export class ExportService {
    */
   static async hasDealsData(organizationId: string): Promise<boolean> {
     try {
-      const { count, error } = await supabase
-        .from('leads')
-        .select('id', { count: 'exact', head: true })
-        .eq('organization_id', organizationId)
-        .eq('is_deal', true)
-
-      if (error) {
-        console.error('Error checking deals data:', error)
-        return false
-      }
-
-      return (count || 0) > 0
+      const res = await fetch(`${API_BASE_URL}/api/leads/export/has-deals/${organizationId}`, {
+        headers: getAuthHeaders()
+      })
+      const body = await res.json()
+      return body.success && body.hasData
     } catch (error) {
       console.error('Error in hasDealsData:', error)
       return false
@@ -64,19 +84,12 @@ export class ExportService {
    */
   static async fetchLeads(organizationId: string): Promise<LeadRow[]> {
     try {
-      const { data, error } = await supabase
-        .from('leads')
-        .select(`
-          *,
-          organization:users!leads_organization_id_fkey(name, email),
-          assigned_user:users!leads_assigned_to_fkey(name, email)
-        `)
-        .eq('organization_id', organizationId)
-        .or('is_deal.is.null,is_deal.eq.false')
-        .order('created_at', { ascending: false })
-
-      if (error) throw error
-      return data || []
+      const res = await fetch(`${API_BASE_URL}/api/leads/export/leads/${organizationId}`, {
+        headers: getAuthHeaders()
+      })
+      const body = await res.json()
+      if (!res.ok || !body.success) throw new Error(body.error || 'Failed to fetch leads')
+      return body.data || []
     } catch (error) {
       console.error('Error fetching leads:', error)
       throw error
@@ -88,19 +101,12 @@ export class ExportService {
    */
   static async fetchDeals(organizationId: string): Promise<LeadRow[]> {
     try {
-      const { data, error } = await supabase
-        .from('leads')
-        .select(`
-          *,
-          organization:users!leads_organization_id_fkey(name, email),
-          assigned_user:users!leads_assigned_to_fkey(name, email)
-        `)
-        .eq('organization_id', organizationId)
-        .eq('is_deal', true)
-        .order('created_at', { ascending: false })
-
-      if (error) throw error
-      return data || []
+      const res = await fetch(`${API_BASE_URL}/api/leads/export/deals/${organizationId}`, {
+        headers: getAuthHeaders()
+      })
+      const body = await res.json()
+      if (!res.ok || !body.success) throw new Error(body.error || 'Failed to fetch deals')
+      return body.data || []
     } catch (error) {
       console.error('Error fetching deals:', error)
       throw error
@@ -112,7 +118,7 @@ export class ExportService {
    */
   private static formatRowForExcel(row: LeadRow, isDealExport: boolean = false): ExcelRow {
     const formattedRow: ExcelRow = {
-      'Lead ID': row.id,
+      'Lead ID': row.id ?? null,
       'Full Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim() || null,
       'First Name': row.first_name || null,
       'Last Name': row.last_name || null,
@@ -150,7 +156,7 @@ export class ExportService {
     formattedRow['Created Date'] = row.created_at ? new Date(row.created_at).toLocaleString() : null
     formattedRow['Activity Time'] = row.activity_time ? new Date(row.activity_time).toLocaleString() : null
     formattedRow['Date of Birth'] = row.date_of_birth || null
-    formattedRow['Currency'] = row.currency || null
+    formattedRow['Currency'] = row.currency ?? null
     formattedRow['Email Opt Out'] = row.email_opt_out ? 'Yes' : 'No'
     formattedRow['Private'] = row.private ? 'Yes' : 'No'
 

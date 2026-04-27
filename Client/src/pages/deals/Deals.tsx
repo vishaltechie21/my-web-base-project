@@ -5,7 +5,7 @@ import { fetchDealsBoardRows, fetchDealsStageCounts } from '../../services/deals
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
-import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
+import { QuotationService } from '../../services/quotationService'
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import Tooltip from '../../components/Tooltip'
@@ -310,10 +310,8 @@ export default function Deals() {
           setRows(rawRows as DealRow[])
 
           if (viewType !== 'won' && viewType !== 'lost' && viewType !== 'reopen') {
-            void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
-              if (processedCount > 0 && isMounted) {
-                // Background expiry processing (same as before)
-              }
+            void QuotationService.checkAllExpiry().then(() => {
+              // Successfully checked expiry
             }).catch((error: unknown) => {
               console.error('Error checking expired quotations:', error)
             })
@@ -380,10 +378,8 @@ export default function Deals() {
       // The useEffect above will handle the actual refresh
       if (profile?.id && profile?.role && profile?.organization_id) {
         // Force re-render by updating a dependency or just re-check expired quotations
-        void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
-          if (processedCount > 0) {
-            // The deals list will be refreshed automatically via Socket.IO event
-          }
+        void QuotationService.checkAllExpiry().then(() => {
+          // The deals list will be refreshed automatically via Socket.IO event
         }).catch((error: unknown) => {
           console.error('Error checking expired quotations:', error)
         })

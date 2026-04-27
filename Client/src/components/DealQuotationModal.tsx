@@ -10,7 +10,6 @@ import {
   fetchBlockNameForDeal,
   fetchPendingReleaseRequestsForPlots
 } from '../services/dealInventoryReadApi'
-import { QuotationExpiryService } from '../services/quotationExpiryService'
 import { QuotationService } from '../services/quotationService'
 import { useProfile } from '../hooks/useProfile'
 import { NumberInput } from './NumberInput'
@@ -532,7 +531,7 @@ export default function DealQuotationModal({
       const today = new Date().toISOString().split('T')[0]
       setQuotationDate(today)
 
-      void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed) => {
+      void QuotationService.checkExpiry(leadId).then((wasProcessed) => {
         if (wasProcessed) onSuccessRef.current()
       }).catch((error) => {
         console.error('Error checking quotation expiry:', error)

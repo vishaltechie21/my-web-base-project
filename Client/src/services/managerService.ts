@@ -46,6 +46,14 @@ export interface ManagerTeamMember extends CrmUserProfile {
   performance: AgentPerformanceMetrics;
 }
 
+type LeadSummary = {
+  id: string;
+  status?: string;
+  [key: string]: unknown;
+};
+
+type TeamAgent = Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>;
+
 export class ManagerService {
   private user: CrmUserProfile | null;
 
@@ -53,7 +61,7 @@ export class ManagerService {
     this.user = user;
   }
 
-  async getAssignedLeads(): Promise<any[]> {
+  async getAssignedLeads(): Promise<LeadSummary[]> {
     const response = await fetch(`${API_BASE_URL}/api/manager/leads/assigned`, {
       headers: getHeaders()
     });
@@ -62,7 +70,7 @@ export class ManagerService {
     return result.data || [];
   }
 
-  async getUnassignedLeads(): Promise<any[]> {
+  async getUnassignedLeads(): Promise<LeadSummary[]> {
     const response = await fetch(`${API_BASE_URL}/api/manager/leads/unassigned`, {
       headers: getHeaders()
     });
@@ -91,7 +99,7 @@ export class ManagerService {
     const agents = result.data || [];
 
     const agentsWithPerformance = await Promise.all(
-      agents.map(async (agent: any) => {
+      agents.map(async (agent: TeamAgent) => {
         const performance = await this.getAgentPerformance(agent.id);
         return { ...agent, performance };
       })
@@ -160,7 +168,7 @@ export class ManagerService {
     return result.success;
   }
 
-  async getLeadsForQualification(): Promise<any[]> {
+  async getLeadsForQualification(): Promise<LeadSummary[]> {
     const leads = await this.getAssignedLeads();
     const priorityOrder: Record<string, number> = {
       'Not Contacted': 1,
@@ -171,6 +179,10 @@ export class ManagerService {
       'Lost Lead': 6
     };
 
-    return leads.sort((a, b) => (priorityOrder[a.status] || 7) - (priorityOrder[b.status] || 7));
+    return leads.sort((a, b) => {
+      const aStatus = typeof a.status === 'string' ? a.status : '';
+      const bStatus = typeof b.status === 'string' ? b.status : '';
+      return (priorityOrder[aStatus] || 7) - (priorityOrder[bStatus] || 7);
+    });
   }
 }

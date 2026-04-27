@@ -1,6 +1,5 @@
 import axios from 'axios';
-import { API_BASE_URL } from '../api';
-import { supabase } from '../lib/supabase';
+import { API_BASE_URL, getAuthHeaders } from '../api';
 import type { Database } from '../../supabase/types/database.types';
 
 export interface WhatsAppTemplate {
@@ -38,20 +37,6 @@ export type WhatsAppTemplateComponent =
     | { type: 'BUTTONS'; buttons: WhatsAppButton[] };
 
 const WHATSAPP_API_URL = `${API_BASE_URL}/api/whatsapp`;
-
-const getOrganizationId = () => {
-    try {
-        const sessionStr = localStorage.getItem('user_session');
-        if (!sessionStr) return null;
-        const session = JSON.parse(sessionStr);
-        if (session.organization?.id) return session.organization.id;
-        if (session.organization_id) return session.organization_id;
-        if (session.role === 'organization') return session.id || session.user_id;
-        return null;
-    } catch {
-        return null;
-    }
-};
 
 export const whatsappService = {
     async getStatus() {

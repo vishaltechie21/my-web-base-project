@@ -18,7 +18,7 @@ import TimelineView from '../../components/TimelineView'
 import { createLeadUpdateTimelineEvent, createAutoTimelineEvent } from '../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { timelineService } from '../../services/timelineService'
-import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
+import { QuotationService } from '../../services/quotationService'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
@@ -561,7 +561,7 @@ export default function LeadProfile() {
 
             // Check for expired quotation (async, don't block UI)
             if (leadRecord.is_deal && leadRecord.deal_stage === 'Quotation') {
-                void QuotationExpiryService.checkAndProcessExpiredQuotation(leadRecord.id).then((wasProcessed: boolean) => {
+                void QuotationService.checkExpiry(leadRecord.id).then((wasProcessed: boolean) => {
                     if (wasProcessed) {
                         // Refresh lead data to reflect released units
                         void refreshLead()

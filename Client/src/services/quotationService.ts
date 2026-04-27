@@ -95,4 +95,27 @@ export class QuotationService {
     }
     return body.quotation
   }
+
+  static async checkExpiry(leadId: string): Promise<boolean> {
+    const res = await fetch(`${API_BASE_URL}/api/quotations/check-expiry/${encodeURIComponent(leadId)}`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    })
+    const body = (await res.json()) as { success?: boolean; processed?: boolean; error?: string }
+    if (!res.ok || !body.success) {
+      throw new Error(await readError(res, body))
+    }
+    return !!body.processed
+  }
+
+  static async checkAllExpiry(): Promise<void> {
+    const res = await fetch(`${API_BASE_URL}/api/quotations/check-all-expiry`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    })
+    const body = (await res.json()) as { success?: boolean; error?: string }
+    if (!res.ok || !body.success) {
+      throw new Error(await readError(res, body))
+    }
+  }
 }
