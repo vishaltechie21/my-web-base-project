@@ -152,17 +152,21 @@ export class AttendanceService {
    * Update attendance status
    */
   static async updateAttendanceStatus(attendanceId: string, status: string, remarks?: string): Promise<unknown> {
-    const { data, error } = await supabase
+    return this.updateAttendance(attendanceId, { status, remarks: remarks || null });
+  }
+
+  /**
+   * Update attendance record (generic)
+   */
+  static async updateAttendance(attendanceId: string, data: Partial<{ status: string; remarks: string | null; check_in_time: string; check_out_time: string; break_duration_minutes: number; total_work_hours: number }>): Promise<unknown> {
+    const { data: updated, error } = await supabase
       .from('attendance')
-      .update({
-        status,
-        remarks: remarks || null
-      })
+      .update(data)
       .eq('id', attendanceId)
       .select()
       .single();
 
     if (error) throw error;
-    return data;
+    return updated;
   }
 }

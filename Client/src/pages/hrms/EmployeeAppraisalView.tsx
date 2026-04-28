@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios, { type AxiosError } from 'axios';
-import { supabase } from '../../lib/supabase';
+import { EmployeeService } from '../../services/employeeService';
 import { useProfile } from '../../hooks/useProfile';
 import { toast } from 'sonner';
 import type { AppraisalMetrics } from '../../types/hrms';
@@ -61,9 +61,10 @@ export default function EmployeeAppraisalView() {
         toast.info('No historical performance data found. Please use manual inputs.', { id: 'appraisal-data-missing' });
         // Still fetch user if metrics fail
         try {
-          const { data: user } = await supabase.from('users').select('*').eq('id', employeeId!).single();
+          const employeeService = new EmployeeService(profile!);
+          const user = await employeeService.getEmployeeById(employeeId!);
           if (user) {
-            setEmployeeData(user as unknown as CrmUserProfile);
+            setEmployeeData(user);
             setEditableSalary(user.salary || 0);
           }
         } catch (_e) {
@@ -117,13 +118,13 @@ export default function EmployeeAppraisalView() {
       
       if (res.data.success) {
         // Update user salary if approved
-        const { error: userUpdateError } = await supabase
-          .from('users')
-          .update({ salary: appraisalData.salary_after })
-          .eq('id', employeeId);
-
-        if (userUpdateError) {
-          console.warn('Salary update failed:', userUpdateError);
+        try {
+          const employeeService = new EmployeeService(profile!);
+          await employeeService.updateEmployeeProfile(employeeId, {
+            salary: appraisalData.salary_after
+          } as Record<string, unknown>);
+        } catch (salaryErr) {
+          console.warn('Salary update failed:', salaryErr);
         }
 
         toast.success('Appraisal submitted successfully!');

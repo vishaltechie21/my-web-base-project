@@ -212,4 +212,36 @@ export class AttendanceService {
       throw error
     }
   }
+  /**
+   * Update attendance record (generic)
+   */
+  async updateAttendance(
+    attendanceId: string,
+    data: Partial<{
+      status: AttendanceStatus;
+      remarks: string | null;
+      check_in_time: string;
+      check_out_time: string;
+      break_duration_minutes: number;
+      total_work_hours: number;
+    }>
+  ): Promise<AttendanceRecord> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/attendance/${attendanceId}`, {
+        method: 'PATCH',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(data)
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update attendance record')
+      }
+      const result = await response.json()
+      return result.data
+    } catch (error) {
+      console.error('Error in updateAttendance:', error)
+      throw error
+    }
+  }
 }

@@ -16,6 +16,7 @@ router.post('/api/payroll/native/generate', PayrollController.generateNativePayr
 router.get('/api/payroll/native/records/:organization_id', PayrollController.getPayrollRecords);
 router.patch('/api/payroll/native/approve/:id', PayrollController.approvePayroll);
 router.patch('/api/payroll/native/working-days/:id', PayrollController.updatePayrollWorkingDays);
+router.patch('/api/payroll/native/record/:id', PayrollController.updatePayrollRecord);
 router.get('/api/payroll/native/structure/:userId', PayrollController.getSalaryStructure);
 router.post('/api/payroll/native/structure/:userId', PayrollController.updateSalaryStructure);
 

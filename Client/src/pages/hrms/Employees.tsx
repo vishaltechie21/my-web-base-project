@@ -2,7 +2,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
-import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
@@ -817,13 +816,8 @@ export default function Employees() {
                                     onClick={async (e) => {
                                       e.stopPropagation()
                                       try {
-                                        const { data, error } = await supabase
-                                          .from('users')
-                                          .select('temp_password, email, name')
-                                          .eq('id', employee.id)
-                                          .single()
-
-                                        if (error) throw error
+                                        const { UserService } = await import('../../services/userService')
+                                        const data = await UserService.getUserById(employee.id)
 
                                         if (!data?.temp_password) {
                                           await Swal.fire({

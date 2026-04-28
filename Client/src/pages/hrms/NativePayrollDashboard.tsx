@@ -7,7 +7,7 @@ import type { EmployeePayroll } from '../../types/hrms';
 import Loader from '../../components/Loader';
 import Swal from 'sweetalert2';
 import * as XLSX from 'xlsx';
-import { supabase } from '../../lib/supabase';
+
 import { StatCard } from './dashboard/components/StatCard';
 
 export default function NativePayrollDashboard() {
@@ -180,17 +180,12 @@ export default function NativePayrollDashboard() {
     if (!confirm.isConfirmed) return;
 
     try {
-      const { error } = await supabase
-        .from('payroll')
-        .update({
-          metadata: {
-            ...(record.metadata || {}),
-            employee_slip_enabled: nextEnabled
-          }
-        })
-        .eq('id', record.id);
-
-      if (error) throw error;
+      await payrollService.updatePayroll(record.id, {
+        metadata: {
+          ...(record.metadata || {}),
+          employee_slip_enabled: nextEnabled
+        }
+      });
 
       await loadRecords();
       await Swal.fire(

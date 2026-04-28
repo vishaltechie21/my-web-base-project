@@ -5,7 +5,7 @@ import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
 import { DocumentService } from '../../services/documentService'
-import { supabase } from '../../lib/supabase'
+
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
@@ -124,17 +124,10 @@ export default function Tasks() {
               }))
             setEmployees(mappedHrEmployees)
           } else if (profile.role === 'manager') {
-            // Load manager's team members (agents who report to this manager via reporting_manager_id or parent_id) + manager themselves
-            const { data: teamMembers, error: teamError } = await supabase
-              .from('users')
-              .select('id, name, email, role, organization_id')
-              .or(`reporting_manager_id.eq.${profile.id},parent_id.eq.${profile.id}`)
-              .eq('role', 'agent')
-              .order('name', { ascending: true })
-
-            if (teamError) {
-              console.error('Error loading team members:', teamError)
-            }
+            const teamMembers = await employeeService.getEmployeesByOrganization(
+              profile.organization_id || profile.id,
+              { roles: ['agent'], reporting_manager_id: profile.id }
+            )
 
             // Include manager themselves in the list so they can assign tasks to themselves
             const mappedTeamMembers: TaskAssignableUser[] = [
@@ -160,27 +153,21 @@ export default function Tasks() {
             setEmployees(mappedTeamMembers)
           } else if (profile.role === 'administrator') {
             // Administrators can see all employees from all organizations
-            const { data: allEmployees, error: empError } = await supabase
-              .from('users')
-              .select('id, name, email, role, organization_id, hr_manager_id')
-              .in('role', ['agent', 'manager', 'other'])
-              .eq('status', 'active')
-              .order('name', { ascending: true })
+            const allEmployees = await employeeService.getEmployeesByOrganization(
+              '',
+              { roles: ['agent', 'manager', 'other'] }
+            )
 
-            if (empError) {
-              console.error('Error loading employees for administrator:', empError)
-            } else {
-              const mappedEmployees: TaskAssignableUser[] = (allEmployees || [])
-                .map((emp) => ({
-                  id: emp.id,
-                  name: emp.name,
-                  email: emp.email,
-                  role: emp.role,
-                  hr_manager_id: emp.hr_manager_id,
-                  organization_id: emp.organization_id
-                }))
-              setEmployees(mappedEmployees)
-            }
+            const mappedEmployees: TaskAssignableUser[] = (allEmployees || [])
+              .map((emp) => ({
+                id: emp.id,
+                name: emp.name,
+                email: emp.email,
+                role: emp.role,
+                hr_manager_id: emp.hr_manager_id,
+                organization_id: emp.organization_id
+              }))
+            setEmployees(mappedEmployees)
           } else if (organizationId) {
             const loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
             const mappedEmployees: TaskAssignableUser[] = loadedEmployees

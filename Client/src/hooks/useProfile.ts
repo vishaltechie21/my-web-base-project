@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import { supabase } from '../lib/supabase'
+import { UserService } from '../services/userService'
 import type { CrmUserProfile } from '../types/user'
 import { mapToCrmUserProfile } from '../types/user'
 
@@ -32,31 +32,26 @@ export function useProfile() {
         return
       }
 
-      // Get user profile from database
-      const { data: rows, error: qErr } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', userId)
-        .limit(1)
+      // Get user profile from backend API
+      const user = await UserService.getUserById(userId);
 
-      if (qErr) {
-        console.error('Database error:', qErr)
-        throw qErr
+      if (!user) {
+        setData(null)
+        setLoading(false)
+        return
       }
 
-      const profile: CrmUserProfile | null = rows?.[0] ? mapToCrmUserProfile(rows[0]) : null;
+      const profile: CrmUserProfile | null = mapToCrmUserProfile(user);
 
       // If user doesn't have organization_token but has organization_id, fetch it from organization
       if (profile && !profile.organization_token && profile.organization_id) {
-        const { data: orgData, error: orgErr } = await supabase
-          .from('users')
-          .select('organization_token')
-          .eq('id', profile.organization_id)
-          .eq('role', 'organization')
-          .single();
-
-        if (!orgErr && orgData?.organization_token) {
-          profile.organization_token_inherited = orgData.organization_token;
+        try {
+          const orgData = await UserService.getUserById(profile.organization_id);
+          if (orgData?.organization_token) {
+            profile.organization_token_inherited = orgData.organization_token;
+          }
+        } catch (orgErr) {
+          console.error('Error fetching org token inherited:', orgErr);
         }
       }
 

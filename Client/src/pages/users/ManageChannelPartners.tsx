@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../../components/Loader'
@@ -8,6 +7,7 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import StatCard from '../../components/StatCards'
+import { UserService } from '../../services/userService'
 
 interface ChannelPartnerUser {
   id: string
@@ -60,19 +60,14 @@ export default function ManageChannelPartners() {
     }
 
     try {
-      const { data, error: countsError } = await supabase
-        .from('users')
-        .select('id, parent_id')
-        .eq('role', 'agent')
-        .in('parent_id', partnerIds)
-
-      if (countsError) {
-        throw countsError
-      }
+      // Fetch all agents that belong to these partners
+      const data = await UserService.listUsers({
+        role: 'agent'
+      })
 
       const counts = (data || []).reduce<Record<string, number>>((acc, agent) => {
-        const parentId = agent.parent_id as string | null
-        if (!parentId) return acc
+        const parentId = (agent.parent_id || agent.reporting_manager_id) as string | null
+        if (!parentId || !partnerIds.includes(parentId)) return acc
         acc[parentId] = (acc[parentId] || 0) + 1
         return acc
       }, {})
@@ -94,15 +89,9 @@ export default function ManageChannelPartners() {
       setLoading(true)
       setError(null)
 
-      const { data, error: usersError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('role', 'channel_partner')
-        .order('created_at', { ascending: false })
-
-      if (usersError) {
-        throw usersError
-      }
+      const data = await UserService.listUsers({
+        role: 'channel_partner'
+      })
 
       const nextPartners = data || []
       setPartners(nextPartners)
@@ -119,14 +108,7 @@ export default function ManageChannelPartners() {
       setUpdatingId(id)
       setError(null)
 
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({ is_approved: true })
-        .eq('id', id)
-
-      if (updateError) {
-        throw updateError
-      }
+      await UserService.updateEmployeeProfile(id, { is_approved: true })
 
       setPartners((prev) =>
         prev.map((partner) =>
@@ -158,16 +140,10 @@ export default function ManageChannelPartners() {
       setPartnerAgentsLoadingId(partnerId)
       setPartnerAgentsErrors((prev) => ({ ...prev, [partnerId]: null }))
 
-      const { data, error: agentsError } = await supabase
-        .from('users')
-        .select('id, name, email, phone, role, status, created_at')
-        .eq('parent_id', partnerId)
-        .eq('role', 'agent')
-        .order('created_at', { ascending: false })
-
-      if (agentsError) {
-        throw agentsError
-      }
+      const data = await UserService.listUsers({
+        role: 'agent',
+        reporting_manager_id: partnerId
+      })
 
       const agentsList = data || []
       setPartnerAgents((prev) => ({ ...prev, [partnerId]: agentsList }))

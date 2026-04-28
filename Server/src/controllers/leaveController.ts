@@ -90,7 +90,8 @@ export class LeaveController {
       const filters: any = {
         status: req.query.status as any,
         startDate: req.query.startDate as string,
-        endDate: req.query.endDate as string
+        endDate: req.query.endDate as string,
+        userIds: req.query.userIds as string[]
       };
 
       if (userRole === 'agent') {

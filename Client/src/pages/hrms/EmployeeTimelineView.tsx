@@ -3,7 +3,7 @@ import { useProfile } from '../../hooks/useProfile'
 import EmployeeTimelineService from '../../services/employeeTimelineService'
 import EmployeeTimelineEvent from './EmployeeTimelineEvent'
 import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
-import { supabase } from '../../lib/supabase'
+
 import { EmployeeService } from '../../services/employeeService'
 import type { Database, Json } from '../../../supabase/types/database.types'
 
@@ -31,20 +31,17 @@ export default function EmployeeTimelineView({
     if (!profile || !employeeId || hasSyncedInitialEventsRef.current) return
 
     try {
-      // Check if employee created event exists
-      const { data: existingCreated } = await supabase
-        .from('employee_timeline_events')
-        .select('id')
-        .eq('employee_id', employeeId)
-        .eq('event_type', 'employee_created')
-        .limit(1)
+      // Check if employee created event exists via the timeline service
+      const service = new EmployeeTimelineService(profile)
+      const existingEvents = await service.getEmployeeTimelineEvents(employeeId)
+      const hasCreatedEvent = existingEvents.some(e => e.event_type === 'employee_created')
 
-      if (existingCreated && existingCreated.length > 0) {
+      if (hasCreatedEvent) {
         hasSyncedInitialEventsRef.current = true
         return
       }
 
-      if (!existingCreated || existingCreated.length === 0) {
+      if (!hasCreatedEvent) {
         // Get employee data to create initial event
         const employeeService = new EmployeeService(profile)
         const employee = await employeeService.getEmployeeById(employeeId)

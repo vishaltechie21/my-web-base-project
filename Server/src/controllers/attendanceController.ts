@@ -157,6 +157,25 @@ export class AttendanceController {
   }
 
   /**
+   * Update attendance record (generic)
+   * PATCH /api/attendance/:id
+   */
+  static async updateAttendance(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole } = getRequestContext(req);
+      if (userRole === 'agent') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      const { id } = req.params;
+      const data = await AttendanceService.updateAttendance(id as string, req.body);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
    * Fetch processed attendance for an individual employee
    * GET /api/attendance/:employeeId?range=current|previous|both
    */

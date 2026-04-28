@@ -201,11 +201,31 @@ export class UserService {
   }
 
   /**
-   * List all users for current organization scope
+   * List all users with optional filters
    */
-  static async listUsers(): Promise<Array<{ id: string; name: string; email: string; organization_id: string }>> {
+  static async listUsers(filters?: { 
+    role?: string | string[]; 
+    status?: string; 
+    organization_id?: string;
+    reporting_manager_id?: string;
+  }): Promise<any[]> {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/users`, {
+      const queryParams = new URLSearchParams();
+      if (filters) {
+        if (filters.role) {
+          if (Array.isArray(filters.role)) {
+            filters.role.forEach(r => queryParams.append('role', r));
+          } else {
+            queryParams.append('role', filters.role);
+          }
+        }
+        if (filters.status) queryParams.append('status', filters.status);
+        if (filters.organization_id) queryParams.append('organization_id', filters.organization_id);
+        if (filters.reporting_manager_id) queryParams.append('reporting_manager_id', filters.reporting_manager_id);
+      }
+
+      const url = `${API_BASE_URL}/api/users${queryParams.toString() ? `?${queryParams.toString()}` : ''}`;
+      const response = await fetch(url, {
         method: 'GET',
         headers: this.getAuthHeaders(),
       });
@@ -216,11 +236,57 @@ export class UserService {
         throw new Error(result.error || `Failed to list users: ${response.statusText}`);
       }
 
-      return result;
+      return result.data || result;
     } catch (error) {
       console.error('Error listing users:', error);
       throw error;
     }
   }
-}
 
+  /**
+   * Update employee profile
+   */
+  static async updateEmployeeProfile(id: string, data: any): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/profile/${id}`, {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to update profile: ${response.statusText}`);
+      }
+
+      return result.data || result;
+    } catch (error) {
+      console.error('Error updating profile:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get user by ID
+   */
+  static async getUserById(id: string): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/${id}`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to fetch user: ${response.statusText}`);
+      }
+
+      return result.data || result;
+    } catch (error) {
+      console.error('Error fetching user:', error);
+      throw error;
+    }
+  }
+}

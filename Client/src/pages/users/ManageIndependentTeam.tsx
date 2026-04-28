@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../../components/Loader'
+import { UserService } from '../../services/userService'
 
 interface IndependentUser {
   id: string
@@ -43,15 +43,9 @@ export default function ManageIndependentTeam() {
       setLoading(true)
       setError(null)
 
-      const { data, error: usersError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('role', 'independent_agent')
-        .order('created_at', { ascending: false })
-
-      if (usersError) {
-        throw usersError
-      }
+      const data = await UserService.listUsers({
+        role: 'independent_agent'
+      })
 
       setUsers(data || [])
     } catch (err) {
@@ -66,14 +60,7 @@ export default function ManageIndependentTeam() {
       setUpdatingId(id)
       setError(null)
 
-      const { error: updateError } = await supabase
-        .from('users')
-        .update({ is_approved: true })
-        .eq('id', id)
-
-      if (updateError) {
-        throw updateError
-      }
+      await UserService.updateEmployeeProfile(id, { is_approved: true })
 
       setUsers((prev) =>
         prev.map((user) =>

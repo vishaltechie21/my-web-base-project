@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { DocumentService } from '../../services/documentService'
-import { supabase } from '../../lib/supabase'
+import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
@@ -58,17 +58,17 @@ export default function EmployeeDocuments() {
 
         if (profile.role === 'manager') {
           // Manager can see their team's documents and their own
-          const { data: teamData, error: teamError } = await supabase
-            .from('users')
-            .select('*')
-            .eq('parent_id', profile.id)
-            .eq('role', 'agent')
-            .order('name')
-
-          if (!teamError && teamData) {
+          try {
+            const employeeService = new EmployeeService(profile)
+            const teamData = await employeeService.getEmployeesByOrganization(profile.organization_id || profile.id, {
+              reporting_manager_id: profile.id,
+              roles: ['agent']
+            })
+            
             const teamMemberIds = teamData.map(m => m.id)
             userIds = [profile.id, ...teamMemberIds]
-          } else {
+          } catch (teamError) {
+            console.error('Error loading team member IDs:', teamError)
             userIds = [profile.id]
           }
         } else {
