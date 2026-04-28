@@ -7,7 +7,7 @@ export class HrmsTaskController {
    */
   static async getTasks(req: Request, res: Response): Promise<void> {
     try {
-      const { assignedTo, assignedBy, status, priority, organizationId } = req.query;
+      const { assignedTo, assignedBy, status, priority, organizationId, startDate, endDate } = req.query;
 
       let query = supabase
         .from('hrms_tasks')
@@ -20,11 +20,19 @@ export class HrmsTaskController {
         `)
         .order('created_at', { ascending: false });
 
-      if (assignedTo) query = query.eq('assigned_to', assignedTo);
+      if (assignedTo) {
+        if (Array.isArray(assignedTo)) {
+          query = query.in('assigned_to', assignedTo);
+        } else {
+          query = query.eq('assigned_to', assignedTo);
+        }
+      }
       if (assignedBy) query = query.eq('assigned_by', assignedBy);
       if (status) query = query.eq('status', status);
       if (priority) query = query.eq('priority', priority);
       if (organizationId) query = query.eq('organization_id', organizationId);
+      if (startDate) query = query.gte('created_at', startDate);
+      if (endDate) query = query.lte('created_at', endDate);
 
       const { data, error } = await query;
       if (error) throw error;

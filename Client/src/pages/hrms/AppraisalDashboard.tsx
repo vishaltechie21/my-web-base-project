@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
+import { EmployeeService } from '../../services/employeeService';
+import { PerformanceService } from '../../services/performanceService';
 import { useProfile } from '../../hooks/useProfile';
 import type { CrmUserProfile } from '../../types/user';
 import type { Appraisal } from '../../types/hrms';
@@ -23,31 +24,27 @@ export default function AppraisalDashboard() {
       if (!profile) return;
       try {
         setLoading(true);
+        const orgId = profile.organization_id || profile.id;
+        const employeeService = new EmployeeService(profile);
+        const performanceService = new PerformanceService(profile);
+
         // Fetch employees under this organization (or all if admin)
-        let query = supabase
-          .from('users')
-          .select('*')
-          .in('role', ['agent', 'manager', 'other']);
+        const empData = await employeeService.getEmployeesByOrganization(
+          profile.role === 'administrator' ? '' : orgId,
+          { roles: ['agent', 'manager', 'other'] }
+        );
+        setEmployees(empData || []);
 
-        if (profile.role !== 'administrator') {
-          query = query.eq('organization_id', profile.organization_id || profile.id);
-        }
+        // Fetch latest appraisal for each employee via performance service
+        const appraisalData = await performanceService.getAppraisals({
+          organizationId: profile.role === 'administrator' ? undefined : orgId
+        });
 
-        const { data, error } = await query;
-        if (error) throw error;
-        setEmployees((data as unknown as CrmUserProfile[]) || []);
-
-        // Fetch latest appraisal for each employee
-        const { data: appraisalData, error: appraisalError } = await supabase
-          .from('appraisals')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (!appraisalError && appraisalData) {
+        if (appraisalData) {
           const latestAppraisals: Record<string, Appraisal> = {};
           appraisalData.forEach((app) => {
             if (!latestAppraisals[app.user_id]) {
-              latestAppraisals[app.user_id] = app as Appraisal;
+              latestAppraisals[app.user_id] = app;
             }
           });
           setAppraisals(latestAppraisals);

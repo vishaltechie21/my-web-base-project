@@ -14,6 +14,7 @@ router.post('/check-in', AttendanceController.markAttendance);
 router.post('/check-out', AttendanceController.markCheckOut);
 router.get('/summary', AttendanceController.getAttendanceSummary);
 router.patch('/:id/status', AttendanceController.updateAttendanceStatus);
+router.patch('/:id', AttendanceController.updateAttendance);
 
 // Processed Attendance API routes (for advanced UI)
 router.get('/:employeeId', AttendanceController.getProcessedAttendance);

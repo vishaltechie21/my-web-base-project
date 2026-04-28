@@ -234,4 +234,39 @@ export class DealsBoardService {
       otherDealsCount: otherDeals || 0
     }
   }
+
+  static async bulkDeleteDeals(ids: string[]): Promise<void> {
+    // 1. Delete call logs
+    const { error: callLogsError } = await supabase
+      .from('call_logs')
+      .delete()
+      .in('lead_id', ids)
+
+    if (callLogsError) {
+      console.error('Error deleting call logs:', callLogsError)
+      throw new Error('Failed to delete related call logs')
+    }
+
+    // 2. Delete timeline events
+    const { error: timelineError } = await supabase
+      .from('timeline_events')
+      .delete()
+      .in('lead_id', ids)
+
+    if (timelineError) {
+      console.error('Error deleting timeline events:', timelineError)
+      throw new Error('Failed to delete related timeline events')
+    }
+
+    // 3. Delete leads
+    const { error: deleteError } = await supabase
+      .from('leads')
+      .delete()
+      .in('id', ids)
+
+    if (deleteError) {
+      console.error('Error deleting deals:', deleteError)
+      throw new Error('Failed to delete selected deals')
+    }
+  }
 }

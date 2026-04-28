@@ -87,7 +87,7 @@ export default function LeadProfileOverview({
                                 <div>
                                     <label className="block text-sm font-medium text-neutral-600 mb-1">Salutation</label>
                                     <select
-                                        value={formData.salutation || ''}
+                                        value={formData?.salutation || ''}
                                         onChange={(e) => setFormData(prev => ({ ...prev, salutation: e.target.value }))}
                                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                                     >
@@ -103,7 +103,7 @@ export default function LeadProfileOverview({
                                     <label className="block text-sm font-medium text-neutral-600 mb-1">First Name</label>
                                     <input
                                         type="text"
-                                        value={formData.first_name || ''}
+                                        value={formData?.first_name || ''}
                                         maxLength={MAX_NAME_LENGTH}
                                         onChange={(e) => {
                                             const firstName = sanitizeAlphaInput(e.target.value)
@@ -130,7 +130,7 @@ export default function LeadProfileOverview({
                                     <label className="block text-sm font-medium text-neutral-600 mb-1">Last Name</label>
                                     <input
                                         type="text"
-                                        value={formData.last_name || ''}
+                                        value={formData?.last_name || ''}
                                         maxLength={MAX_NAME_LENGTH}
                                         onChange={(e) => {
                                             const lastName = sanitizeAlphaInput(e.target.value)
@@ -153,13 +153,13 @@ export default function LeadProfileOverview({
                                         </p>
                                     )}
                                 </div>
-                                {renderEditableField('Title', lead.title, 'title')}
-                                {renderEditableField('Email', lead.email, 'email', 'email')}
-                                {renderEditableField('Secondary Email', lead.secondary_email, 'secondary_email', 'email')}
-                                {renderEditableField('Phone', lead.phone, 'phone', 'tel')}
-                                {renderEditableField('Mobile', lead.mobile, 'mobile', 'tel')}
-                                {renderEditableField('Date of Birth', lead.date_of_birth, 'date_of_birth', 'date')}
-                                {renderEditableField('Fax', lead.fax, 'fax', 'tel')}
+                                {renderEditableField('Title', formData?.title, 'title')}
+                                {renderEditableField('Email', formData?.email, 'email', 'email')}
+                                {renderEditableField('Secondary Email', formData?.secondary_email, 'secondary_email', 'email')}
+                                {renderEditableField('Phone', formData?.phone || lead.phone, 'phone', 'tel')}
+                                {renderEditableField('Mobile', formData?.mobile, 'mobile', 'tel')}
+                                {renderEditableField('Date of Birth', formData?.date_of_birth, 'date_of_birth', 'date')}
+                                {renderEditableField('Fax', formData?.fax, 'fax', 'tel')}
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -341,8 +341,8 @@ export default function LeadProfileOverview({
 
                         {isEditing ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {renderEditableField('Company', lead.company, 'company')}
-                                {renderEditableField('Industry', lead.industry, 'industry')}
+                                {renderEditableField('Company', formData?.company, 'company')}
+                                {renderEditableField('Industry', formData?.industry, 'industry')}
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -363,12 +363,12 @@ export default function LeadProfileOverview({
                         {isEditing ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="md:col-span-2">
-                                    {renderEditableField('Street Address', lead.street, 'street')}
+                                    {renderEditableField('Street Address', formData?.street, 'street')}
                                 </div>
-                                {renderEditableField('City', lead.city, 'city')}
-                                {renderEditableField('State', lead.state, 'state')}
-                                {renderEditableField('Postal Code', lead.postal_code, 'postal_code')}
-                                {renderEditableField('Country', lead.country, 'country')}
+                                {renderEditableField('City', formData?.city, 'city')}
+                                {renderEditableField('State', formData?.state, 'state')}
+                                {renderEditableField('Postal Code', formData?.postal_code, 'postal_code')}
+                                {renderEditableField('Country', formData?.country, 'country')}
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -395,8 +395,8 @@ export default function LeadProfileOverview({
 
                         {isEditing ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {renderEditableField('Twitter', lead.twitter, 'twitter')}
-                                {renderEditableField('WhatsApp No.', lead.skype_id, 'skype_id')}
+                                {renderEditableField('Twitter', formData?.twitter, 'twitter')}
+                                {renderEditableField('WhatsApp No.', formData?.skype_id, 'skype_id')}
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -427,7 +427,7 @@ export default function LeadProfileOverview({
                         {isEditing ? (
                             <div>
                                 <textarea
-                                    value={formData.description ?? lead.description ?? ''}
+                                    value={formData?.description ?? lead.description ?? ''}
                                     onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
                                     placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"

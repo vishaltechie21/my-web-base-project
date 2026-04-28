@@ -106,6 +106,8 @@ export class EmployeeService {
       employment_status?: EmploymentStatus
       search?: string
       roles?: string[]
+      reporting_manager_id?: string
+      hr_manager_id?: string
     }
   ): Promise<CrmUserProfile[]> {
     try {
@@ -117,6 +119,8 @@ export class EmployeeService {
       if (filters?.employment_status) params.append('employment_status', filters.employment_status)
       if (filters?.search) params.append('search', filters.search)
       if (filters?.roles) filters.roles.forEach(r => params.append('role', r))
+      if (filters?.reporting_manager_id) params.append('reporting_manager_id', filters.reporting_manager_id)
+      if (filters?.hr_manager_id) params.append('hr_manager_id', filters.hr_manager_id)
 
       const response = await fetch(`${API_BASE_URL}/api/users?${params.toString()}`, {
         headers: this.getHeaders()

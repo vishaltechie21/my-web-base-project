@@ -5,7 +5,6 @@ import { LeaveService } from '../../services/leaveService'
 import { EmployeeService } from '../../services/employeeService'
 import { LeavePolicyService } from '../../services/leavePolicyService'
 import { LeaveBalanceService } from '../../services/leaveBalanceService'
-import { supabase } from '../../lib/supabase'
 import type { LeaveRequest, LeaveType, LeaveBalance } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
@@ -229,31 +228,15 @@ export default function Leaves() {
           })
           setEmployees(orgEmployees)
         } else if (profile.role === 'manager') {
-          // Manager sees their team members (parent_id or reporting_manager_id)
-          const { data: teamData } = await supabase
-            .from('users')
-            .select('*')
-            .or(`parent_id.eq.${profile.id},reporting_manager_id.eq.${profile.id}`)
-            .order('name')
-
-          if (teamData) {
-            setEmployees([profile, ...(teamData as unknown as CrmUserProfile[])])
-          } else {
-            setEmployees([profile])
-          }
+          const teamData = await employeeService.getEmployeesByOrganization(organizationId, {
+            reporting_manager_id: profile.id
+          })
+          setEmployees([profile, ...teamData])
         } else if (profile.role === 'hr') {
-          // HR sees their assigned employees
-          const { data: hrTeam } = await supabase
-            .from('users')
-            .select('*')
-            .eq('hr_manager_id', profile.id)
-            .order('name')
-
-          if (hrTeam) {
-            setEmployees([profile, ...(hrTeam as unknown as CrmUserProfile[])])
-          } else {
-            setEmployees([profile])
-          }
+          const hrTeam = await employeeService.getEmployeesByOrganization(organizationId, {
+            hr_manager_id: profile.id
+          })
+          setEmployees([profile, ...hrTeam])
         }
       } catch (error) {
         console.error('Error loading employees for leave management:', error)

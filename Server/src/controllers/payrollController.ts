@@ -659,5 +659,31 @@ export class PayrollController {
       });
     }
   }
+  static async updatePayrollRecord(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const updateData = req.body;
+
+      const { data, error } = await supabase
+        .from('payroll')
+        .update(updateData)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      res.json({
+        success: true,
+        data
+      });
+    } catch (error) {
+      console.error('Error in updatePayrollRecord:', error);
+      res.status(500).json({ 
+        error: 'Internal server error',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
 }
 

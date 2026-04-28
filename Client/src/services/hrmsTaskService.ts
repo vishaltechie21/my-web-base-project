@@ -146,20 +146,30 @@ export class HrmsTaskService {
    */
   async getTasks(
     filters?: {
-      assignedTo?: string
+      assignedTo?: string | string[]
       assignedBy?: string
       status?: HrmsTaskStatus
       priority?: string
       organizationId?: string
+      startDate?: string
+      endDate?: string
     }
   ): Promise<HrmsTask[]> {
     try {
       const params = new URLSearchParams()
-      if (filters?.assignedTo) params.append('assignedTo', filters.assignedTo)
+      if (filters?.assignedTo) {
+        if (Array.isArray(filters.assignedTo)) {
+          filters.assignedTo.forEach(id => params.append('assignedTo', id))
+        } else {
+          params.append('assignedTo', filters.assignedTo)
+        }
+      }
       if (filters?.assignedBy) params.append('assignedBy', filters.assignedBy)
       if (filters?.status) params.append('status', filters.status)
       if (filters?.priority) params.append('priority', filters.priority)
       if (filters?.organizationId) params.append('organizationId', filters.organizationId)
+      if (filters?.startDate) params.append('startDate', filters.startDate)
+      if (filters?.endDate) params.append('endDate', filters.endDate)
 
       // Role-based filtering handled by backend controller (this matches original logic's goals)
       const response = await fetch(`${API_BASE_URL}/api/hrms-tasks?${params.toString()}`, {

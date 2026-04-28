@@ -1037,7 +1037,7 @@ export class UserController {
          return;
        }
 
-      const { role, organization_id, organizationId, reporting_manager_id, status } = req.query;
+      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status } = req.query;
 
        let query = supabase.from('users').select('*');
 
@@ -1080,6 +1080,7 @@ export class UserController {
        }
        if (status) query = query.eq('status', status);
        if (reporting_manager_id) query = query.eq('reporting_manager_id', reporting_manager_id);
+       if (hr_manager_id) query = query.eq('hr_manager_id', hr_manager_id);
 
        const { data, error } = await query.order('name');
        if (error) throw error;
@@ -1143,14 +1144,21 @@ export class UserController {
       const { id } = req.params;
       
       // Safely strip non-database fields from frontend payloads (e.g. document collections)
-      const { documents, ...updateData } = req.body;
+      const { documents, password, ...updateFields } = req.body;
+      
+      const updateData: any = {
+        ...updateFields,
+        updated_at: new Date().toISOString()
+      };
+
+      if (password) {
+        updateData.password_hash = hashPassword(password);
+        updateData.temp_password = password; // Preserve existing behavior of storing temp password
+      }
       
       const { data, error } = await supabase
         .from('users')
-        .update({
-            ...updateData,
-            updated_at: new Date().toISOString()
-        })
+        .update(updateData)
         .eq('id', id)
         .select()
         .single();

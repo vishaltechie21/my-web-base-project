@@ -345,5 +345,26 @@ export class PayrollService {
       throw error
     }
   }
+
+  /**
+   * Update payroll record
+   */
+  async updatePayroll(recordId: string, params: Partial<EmployeePayroll>): Promise<void> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/payroll/native/record/${recordId}`, {
+        method: 'PATCH',
+        headers: this.getHeaders(),
+        body: JSON.stringify(params)
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to update payroll record')
+      }
+    } catch (error) {
+      console.error('Error in updatePayroll:', error)
+      throw error
+    }
+  }
 }
 

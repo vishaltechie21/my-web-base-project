@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 import { normalizeRole } from '../../types/user'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../../components/Loader'
+import { UserService } from '../../services/userService'
 
 interface UserWithOrganization extends CrmUserProfile {
   organization_name?: string | null
@@ -36,14 +36,10 @@ export default function UsersList() {
       setLoading(true)
       setError(null)
 
-      // Fetch all managers and agents
-      const { data: managersAndAgents, error: usersError } = await supabase
-        .from('users')
-        .select('*')
-        .in('role', ['manager', 'agent', 'sub_admin', 'user'])
-        .order('name')
-
-      if (usersError) throw usersError
+      // Fetch all managers and agents via backend API
+      const managersAndAgents = await UserService.listUsers({
+        role: ['manager', 'agent', 'sub_admin', 'user']
+      })
 
       if (!managersAndAgents || managersAndAgents.length === 0) {
         setUsers([])
@@ -60,19 +56,22 @@ export default function UsersList() {
         )
       )
 
-      // Fetch organization names
+      // Fetch organization names via backend API
       const organizationMap: Record<string, string> = {}
       if (organizationIds.length > 0) {
-        const { data: organizations, error: orgError } = await supabase
-          .from('users')
-          .select('id, name')
-          .eq('role', 'organization')
-          .in('id', organizationIds)
-
-        if (!orgError && organizations) {
-          organizations.forEach((org) => {
-            organizationMap[org.id] = org.name || 'Unknown Organization'
+        try {
+          const organizations = await UserService.listUsers({
+            role: 'organization'
           })
+
+          if (organizations) {
+            organizations.forEach((org) => {
+              organizationMap[org.id] = org.name || 'Unknown Organization'
+            })
+          }
+        } catch (orgErr) {
+          console.error('Error fetching organizations:', orgErr)
+          // Continue anyway, just without org names
         }
       }
 

@@ -136,6 +136,7 @@ export class LeaveService {
    */
   static async getLeaveRequests(filters: {
     userId?: string;
+    userIds?: string[];
     organizationId?: string;
     managerId?: string;
     hrManagerId?: string;
@@ -154,6 +155,8 @@ export class LeaveService {
 
     if (filters.userId) {
       query = query.eq('user_id', filters.userId);
+    } else if (filters.userIds && Array.isArray(filters.userIds) && filters.userIds.length > 0) {
+      query = query.in('user_id', filters.userIds);
     } else if (filters.managerId) {
       // Get team members first
       const { data: members } = await supabase

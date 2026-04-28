@@ -5,7 +5,6 @@ import { EmployeeService } from '../../services/employeeService'
 import type { AttendanceStatus } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
-import { supabase } from '../../lib/supabase'
 
 interface ManualFormState {
   employee_id: string
@@ -138,10 +137,9 @@ export default function ManualAttendance() {
 
         // Update check-in time if different
         if (existingRecords[0].check_in_time !== checkInDateTime.toISOString()) {
-          await supabase
-            .from('attendance')
-            .update({ check_in_time: checkInDateTime.toISOString() })
-            .eq('id', existingRecords[0].id)
+          await attendanceService.updateAttendance(existingRecords[0].id, {
+            check_in_time: checkInDateTime.toISOString()
+          })
         }
       } else {
         // Create new attendance record

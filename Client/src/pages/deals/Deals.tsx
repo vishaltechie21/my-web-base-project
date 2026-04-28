@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
-import type { Database } from '../../../supabase/types/database.types'
-import { fetchDealsBoardRows, fetchDealsStageCounts } from '../../services/dealsBoardApi'
+import { fetchDealsBoardRows, fetchDealsStageCounts, bulkDeleteDeals } from '../../services/dealsBoardApi'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
@@ -30,11 +29,9 @@ type ReopenRequestInfo = {
   requestedAt: string;
 }
 
-type DealRow = Database['public']['Tables']['leads']['Row'] & {
-  organization?: { name: string; email: string } | null;
-  assigned_user?: { name: string; email: string } | null;
-  reopenRequest?: ReopenRequestInfo | null;
-}
+// Removed Database dependency, using any temporarily for DealRow to avoid type errors
+// In a full migration, we would define local interfaces for Leads/Deals.
+type DealRow = any;
 
 const MAX_REASON_PREVIEW_LENGTH = 140
 
@@ -50,8 +47,6 @@ const truncateReasonText = (text: string, maxLength = MAX_REASON_PREVIEW_LENGTH)
   const safeLength = Math.max(maxLength - 3, 0)
   return `${text.slice(0, safeLength)}...`
 }
-
-import { supabase } from '../../lib/supabase'
 
 export default function Deals() {
   const navigate = useNavigate()
@@ -187,35 +182,7 @@ export default function Deals() {
         setLoading(true)
         const dealsToDelete: string[] = Array.from(selectedDeals)
 
-        // 1. Delete call logs for all selected deals
-        const { error: callLogsError } = await supabase
-          .from('call_logs')
-          .delete()
-          .in('lead_id', dealsToDelete)
-
-        if (callLogsError) {
-          console.error('Error deleting call logs:', callLogsError)
-          throw new Error('Failed to delete related call logs')
-        }
-
-        // 2. Delete timeline events for all selected deals
-        const { error: timelineError } = await supabase
-          .from('timeline_events')
-          .delete()
-          .in('lead_id', dealsToDelete)
-
-        if (timelineError) {
-          console.error('Error deleting timeline events:', timelineError)
-          throw new Error('Failed to delete related timeline events')
-        }
-
-        // 3. Finally delete the deals (leads with is_deal = true)
-        const { error: deleteError } = await supabase
-          .from('leads')
-          .delete()
-          .in('id', dealsToDelete)
-
-        if (deleteError) throw deleteError
+        await bulkDeleteDeals(dealsToDelete)
 
         // Update local state by removing deleted deals
         const deletedSet = new Set(dealsToDelete)

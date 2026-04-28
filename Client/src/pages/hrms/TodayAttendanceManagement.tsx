@@ -7,10 +7,11 @@ import Loader from '../../components/Loader'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { PayrollService } from '../../services/payrollService'
+import { LeaveRequestService } from '../../services/leaveRequestService'
+import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { generatePayslipPDF } from '../../utils/payslipGenerator'
 import type { CrmUserProfile } from '../../types/user'
 import type { EmployeeSalaryStructure } from '../../types/hrms'
-import { supabase } from '../../lib/supabase'
 import { StatCard } from './dashboard/components/StatCard'
 
 interface TaskStats {
@@ -142,17 +143,17 @@ export default function TodayAttendanceManagement() {
       }, {})
       setLateCountMap(lateMap)
 
-      const { data: monthlyLeaves, error: leaveError } = await supabase
-        .from('leave_requests')
-        .select('user_id, total_days, status, start_date')
-        .in('user_id', employeeIds)
-        .eq('status', 'approved')
-        .gte('start_date', monthStartKey)
-        .lte('start_date', monthEndKey)
+      const leaveRequestService = new LeaveRequestService(profile)
+      const { data: monthlyLeaves, success: leaveSuccess } = await leaveRequestService.getLeaveRequests({
+        userIds: employeeIds,
+        status: 'approved',
+        startDate: monthStartKey,
+        endDate: monthEndKey
+      })
 
-      if (leaveError) throw leaveError
+      if (!leaveSuccess) throw new Error('Failed to fetch leave requests')
 
-      const leaveMap = (monthlyLeaves || []).reduce<Record<string, number>>((acc: Record<string, number>, leave: MonthlyLeaveRecord) => {
+      const leaveMap = (monthlyLeaves || []).reduce<Record<string, number>>((acc: Record<string, number>, leave: any) => {
         const userId = leave.user_id as string
         const totalDays = Number(leave.total_days || 0)
         acc[userId] = (acc[userId] || 0) + totalDays
@@ -161,16 +162,14 @@ export default function TodayAttendanceManagement() {
       setLeaveDaysMap(leaveMap)
 
       const nextMonthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1)
-      const { data: monthlyTasks, error: taskError } = await supabase
-        .from('hrms_tasks')
-        .select('assigned_to, status, created_at')
-        .in('assigned_to', employeeIds)
-        .gte('created_at', monthStart.toISOString())
-        .lt('created_at', nextMonthStart.toISOString())
+      const hrmsTaskService = new HrmsTaskService(profile)
+      const monthlyTasks = await hrmsTaskService.getTasks({
+        assignedTo: employeeIds,
+        startDate: monthStart.toISOString(),
+        endDate: nextMonthStart.toISOString()
+      })
 
-      if (taskError) throw taskError
-
-      const taskMap = (monthlyTasks || []).reduce<Record<string, TaskStats>>((acc: Record<string, TaskStats>, task: MonthlyTaskRecord) => {
+      const taskMap = (monthlyTasks || []).reduce<Record<string, TaskStats>>((acc: Record<string, TaskStats>, task: any) => {
         const userId = task.assigned_to as string
         if (!acc[userId]) {
           acc[userId] = { total: 0, completed: 0, rate: 0 }

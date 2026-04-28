@@ -2,7 +2,7 @@ import type { FormEvent, ChangeEvent } from 'react'
 import { useState, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
-import { supabase } from '../../lib/supabase'
+import { UserService } from '../../services/userService'
 import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function Login() {
@@ -31,12 +31,10 @@ export default function Login() {
   async function checkUser(email: string): Promise<boolean> {
     if (!email) return false
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('id')
-        .eq('email', email)
-        .single()
-      return !!data && !error
+      const result = await UserService.checkEmailAvailability(email);
+      // checkEmailAvailability returns { available: boolean } where available=true means it's NOT taken.
+      // So if available=false, then user exists.
+      return !result.available;
     } catch {
       return false
     }

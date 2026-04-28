@@ -52,3 +52,16 @@ export async function fetchDealsStageCounts(): Promise<{
     otherDealsCount: body.otherDealsCount ?? 0
   }
 }
+
+export async function bulkDeleteDeals(ids: string[]): Promise<void> {
+  const res = await fetch(`${API_BASE_URL}/api/deals/bulk-delete`, {
+    method: 'POST',
+    headers: {
+      ...getAuthHeaders(),
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ ids })
+  })
+  const body = (await res.json()) as { success?: boolean; error?: string }
+  if (!res.ok || !body.success) throw new Error(await readError(res, body))
+}

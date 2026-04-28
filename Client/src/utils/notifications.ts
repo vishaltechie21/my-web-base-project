@@ -1,6 +1,6 @@
 import { NotificationService } from '../services/notificationService'
+import { UserService } from '../services/userService'
 import type { CreateNotificationRequest } from '../types/notification'
-import { supabase } from '../lib/supabase'
 
 /**
  * Comprehensive notification utilities for Maxpine CRM
@@ -119,19 +119,19 @@ export interface UnitNotificationData {
  */
 async function getOrganizationStakeholders(organizationId: string): Promise<string[]> {
   try {
-    const [managersRes, adminsRes] = await Promise.all([
-      supabase.from('users').select('id').eq('organization_id', organizationId).eq('role', 'manager').eq('status', 'active'),
-      supabase.from('users').select('id').eq('role', 'administrator').eq('status', 'active')
+    const [managers, admins] = await Promise.all([
+      UserService.listUsers({ organization_id: organizationId, role: 'manager', status: 'active' }),
+      UserService.listUsers({ role: 'administrator', status: 'active' })
     ])
 
     const recipients = new Set<string>([organizationId])
     
-    if (managersRes.data) {
-      managersRes.data.forEach((m: { id: string }) => recipients.add(m.id))
+    if (managers) {
+      managers.forEach((m: { id: string }) => recipients.add(m.id))
     }
     
-    if (adminsRes.data) {
-      adminsRes.data.forEach((a: { id: string }) => recipients.add(a.id))
+    if (admins) {
+      admins.forEach((a: { id: string }) => recipients.add(a.id))
     }
 
     return Array.from(recipients)
@@ -147,8 +147,8 @@ async function getOrganizationStakeholders(organizationId: string): Promise<stri
  */
 async function getAgentStakeholders(agentId: string, organizationId: string): Promise<string[]> {
   try {
-    const { data: agent } = await supabase.from('users').select('parent_id').eq('id', agentId).single()
-    const { data: admins } = await supabase.from('users').select('id').eq('role', 'administrator').eq('status', 'active')
+    const agent = await UserService.getUserById(agentId)
+    const admins = await UserService.listUsers({ role: 'administrator', status: 'active' })
     
     const recipients = new Set<string>([agentId, organizationId])
     

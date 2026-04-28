@@ -4,8 +4,7 @@ import type { CrmUserProfile } from '../../types/user'
 import { ShiftService } from '../../services/shiftService'
 import { WorkingDayPlanService, DAY_LABELS } from '../../services/workingDayPlanService'
 import Swal from 'sweetalert2'
-import { hashPassword } from '../../utils/hash'
-import { supabase } from '../../lib/supabase'
+import { UserService } from '../../services/userService'
 
 import { previewDocument } from '../../utils/documentPreview'
 
@@ -505,17 +504,9 @@ export default function EmployeeProfileOverview({
                         }
                       })
 
-                      const hashed = await hashPassword(newPassword)
-                      const { error } = await supabase
-                        .from('users')
-                        .update({ 
-                          password_hash: hashed,
-                          temp_password: newPassword, // Store plain text for "View Password" as requested
-                          updated_at: new Date().toISOString()
-                        })
-                        .eq('id', employee.id)
-
-                      if (error) throw error
+                      await UserService.updateEmployeeProfile(employee.id, { 
+                        password: newPassword
+                      })
 
                       await Swal.fire({
                         title: 'Success!',
@@ -540,13 +531,9 @@ export default function EmployeeProfileOverview({
                 <button
                   onClick={async () => {
                     // Fetch fresh data for temp_password
-                    const { data, error } = await supabase
-                      .from('users')
-                      .select('temp_password, email')
-                      .eq('id', employee.id)
-                      .single()
+                    const data = await UserService.getUserById(employee.id)
 
-                    if (error) {
+                    if (!data) {
                       Swal.fire('Error', 'Failed to fetch password info', 'error')
                       return
                     }

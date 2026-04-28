@@ -8,6 +8,7 @@ import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { ShiftService } from '../../services/shiftService'
 import { PayrollService } from '../../services/payrollService'
+import { BiometricService } from '../../services/biometricService'
 import { WorkingDayPlanService, DAY_LABELS } from '../../services/workingDayPlanService'
 
 import type {
@@ -40,7 +41,7 @@ import { toast } from 'react-toastify'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
 import type { CrmUserProfile } from '../../types/user'
-import { supabase } from '../../lib/supabase'
+import { LeaveRequestService } from '../../services/leaveRequestService'
 import { StatCard } from './dashboard/components/StatCard'
 
 /** A virtual row representing an off-day (holiday) in the table */
@@ -231,14 +232,17 @@ export default function EmployeeAttendanceDetail() {
       // Load approved leave requests that overlap with the selected month
       const monthStartStr = `${year}-${String(month).padStart(2, '0')}-01`
       const monthEndStr = `${year}-${String(month).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`
-      const { data: leaves } = await supabase
-        .from('leave_requests')
-        .select('*, leave_type:leave_types(name)')
-        .eq('user_id', employeeId)
-        .eq('status', 'approved')
-        .lte('start_date', monthEndStr)
-        .gte('end_date', monthStartStr)
-      setLeaveRequests((leaves as LeaveRequest[]) || [])
+      const leaveRequestService = new LeaveRequestService(profile)
+      const leaveResult = await leaveRequestService.getLeaveRequests({
+        userId: employeeId,
+        status: 'approved',
+        startDate: monthStartStr,
+        endDate: monthEndStr
+      })
+
+      if (leaveResult.success && leaveResult.data) {
+        setLeaveRequests(leaveResult.data)
+      }
     } catch (error) {
       console.error('Error loading employee attendance:', error)
     } finally {
@@ -320,11 +324,11 @@ export default function EmployeeAttendanceDetail() {
         // 2. Force status to present (if it was marked otherwise)
         // Note: The service typically handles this, but since we're in management mode
         // we want to ensure it's "present"
-        await supabase
-          .from('attendance')
-          .update({ status: 'present', remarks: formValues.remark || 'Manual entry' })
-          .eq('user_id', employeeId)
-          .eq('date', formValues.dateStr)
+        await attendanceService.updateAttendanceStatus(
+          createdRecord.id,
+          'present',
+          formValues.remark || 'Manual entry'
+        )
 
         // 3. Refresh payroll if it exists
         const [yearStr, monthStr] = selectedMonth.split('-')
@@ -411,23 +415,21 @@ export default function EmployeeAttendanceDetail() {
         const totalDeductions = payrollRecord.absent_deduction + payrollRecord.late_penalty_deduction + payrollRecord.statutory_deductions_total + formValues.fine
         const newNet = newGross - totalDeductions
 
-        const { error } = await supabase
-          .from('payroll')
-          .update({
-            allowances_total: formValues.allowance,
-            other_deductions_total: formValues.fine,
-            gross_salary: newGross,
-            net_salary: newNet,
-            metadata: {
-              ...(payrollRecord.metadata || {}),
-              edit_reason: formValues.note,
-              edited_at: new Date().toISOString(),
-              edited_by: profile!.id
-            }
-          })
-          .eq('id', payrollRecord.id)
+        if (!profile) {
+          throw new Error('User profile not found')
+        }
 
-        if (error) throw error
+        const payrollService = new PayrollService(profile)
+        await payrollService.updatePayroll(payrollRecord.id, {
+          allowances_total: formValues.allowance,
+          other_deductions_total: formValues.fine,
+          gross_salary: newGross,
+          net_salary: newNet,
+          metadata: {
+            ...(payrollRecord.metadata || {}),
+            edit_reason: formValues.note
+          }
+        })
 
         await Swal.fire('Updated', 'Salary record has been updated successfully.', 'success')
         loadPayrollData()
@@ -529,27 +531,25 @@ export default function EmployeeAttendanceDetail() {
         const toDateStr = endDate.toISOString().split('T')[0]
 
         // 2. Get Biometric Device ID
-        const { data: devices } = await supabase
-          .from('biometric_devices')
-          .select('id')
-          .eq('is_active', true)
-          .limit(1)
+        if (!organizationId) {
+          toast.error('Organization ID not found')
+          setIsSyncing(false)
+          return
+        }
+        const biometricServiceInstance = new BiometricService(profile!)
+        const devices = await biometricServiceInstance.getBiometricDevices(organizationId)
+        const activeDevice = devices.find((d: any) => d.is_active)
 
-        if (!devices || devices.length === 0) {
+        if (!activeDevice) {
           toast.warn('No active biometric device found for automated sync')
         } else {
-          const deviceId = devices[0]?.id
-          
-          // 3. Trigger Sync Range API
           toast.info(`Fetching latest logs for ${monthOptions.find(o => o.value === selectedMonth)?.label}...`, { autoClose: 2000 })
           
-          const syncResponse = await fetch(`${API_BASE_URL}/api/biometric/sync-range/${deviceId}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fromDate: fromDateStr, toDate: toDateStr })
-          })
-          
-          const syncResult = await syncResponse.json()
+          const syncResult = await biometricServiceInstance.syncBiometricDataRange(
+            activeDevice.id, 
+            startDate, 
+            endDate
+          )
           
           if (syncResult.success) {
             if (syncResult.records > 0) {
@@ -557,12 +557,7 @@ export default function EmployeeAttendanceDetail() {
               // Refresh main table data
               await loadData()
             } else {
-              const logCount = syncResult.logs?.length || 0
-              if (logCount > 0) {
-                toast.success('Attendance for this month is already up to date.')
-              } else {
-                toast.info('No biometric punch data found on device for this period.')
-              }
+              toast.success('Attendance for this month is already up to date.')
             }
           }
         }

@@ -7,14 +7,14 @@ import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { BiometricService } from '../../services/biometricService'
 import { ShiftService } from '../../services/shiftService'
+import { UserService } from '../../services/userService'
 
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShift } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
-import type { Database } from '../../../supabase/types/database.types'
-import { supabase } from '../../lib/supabase'
+import { LeaveRequestService } from '../../services/leaveRequestService'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 import { StatCard } from './dashboard/components/StatCard'
@@ -557,16 +557,23 @@ export default function Attendance() {
         if (allEmpIds.length > 0) {
           const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
           try {
-            const { data: leaves } = await supabase
-              .from('leave_requests')
-              .select('user_id')
-              .in('user_id', allEmpIds)
-              .eq('status', 'approved')
-              .lte('start_date', todayStr)
-              .gte('end_date', todayStr);
-            const leaveIds = new Set<string>((leaves ?? []).map((leave: { user_id: string }) => leave.user_id));
-            setTodayOnLeave(leaveIds.size);
-            setTodayOnLeaveIds(leaveIds);
+            const leaveRequestService = new LeaveRequestService(profile)
+            const result = await leaveRequestService.getLeaveRequests({
+              organizationId: effectiveOrgId as string,
+              status: 'approved',
+              startDate: todayStr,
+              endDate: todayStr
+            })
+
+            if (result.success && result.data) {
+              const leaveIds = new Set<string>(
+                result.data
+                  .filter(leave => allEmpIds.includes(leave.user_id))
+                  .map(leave => leave.user_id)
+              )
+              setTodayOnLeave(leaveIds.size)
+              setTodayOnLeaveIds(leaveIds)
+            }
           } catch (error) {
             console.error('Error loading today leaves:', error)
           }
@@ -1008,18 +1015,14 @@ export default function Attendance() {
         }
 
         if (needsUpdate) {
-          const { error } = await supabase
-            .from('attendance')
-            .update(updates as Database['public']['Tables']['attendance']['Update'])
-            .eq('id', record.id)
-
-          if (error) throw error
+          const attendanceService = new AttendanceService(profile!)
+          await attendanceService.updateAttendance(record.id, updates)
         }
         // Determine early/late remarks if none provided
         let remarks = manualForm.remarks
         if (!remarks) {
           // Attempt to fetch the employee's shift to compute accurate remarks
-          const { data: empData } = await supabase.from('users').select('shift_id').eq('id', manualForm.employee_id).single()
+          const empData = await UserService.getUserById(manualForm.employee_id)
           
           if (empData && empData.shift_id) {
             const shiftService = new ShiftService(profile)

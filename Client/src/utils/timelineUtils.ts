@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase'
 import { timelineService, type TimelineEventWithNotes } from '../services/timelineService'
+import { UserService } from '../services/userService'
 import type { Json } from '../../supabase/types/database.types'
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline'
 
@@ -324,12 +325,8 @@ export async function createLeadUpdateTimelineEvent(
       return
     }
 
-    // Get user details
-    const { data: profile } = await supabase
-      .from('users')
-      .select('id, name, email, role, organization_id')
-      .eq('id', userId)
-      .single()
+    // Get user details via backend API
+    const profile = await UserService.getUserById(userId)
 
     if (!profile) {
       console.error('User profile not found')

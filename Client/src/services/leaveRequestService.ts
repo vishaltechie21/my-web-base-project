@@ -61,6 +61,7 @@ export class LeaveRequestService {
    */
   async getLeaveRequests(filters: {
     userId?: string
+    userIds?: string[]
     status?: LeaveRequestStatus
     startDate?: string
     endDate?: string
@@ -69,7 +70,13 @@ export class LeaveRequestService {
     try {
       const params = new URLSearchParams()
       Object.entries(filters).forEach(([key, value]) => {
-        if (value) params.append(key, value)
+        if (value) {
+          if (Array.isArray(value)) {
+            value.forEach(v => params.append(key, v))
+          } else {
+            params.append(key, value)
+          }
+        }
       })
 
       const response = await fetch(`${API_BASE_URL}/api/leaves/requests?${params.toString()}`, {
