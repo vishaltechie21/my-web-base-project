@@ -2,7 +2,7 @@ import type { CrmUserProfile, CRMFeature } from '../types/user'
 import { SessionContextApi } from '../services/sessionContextService'
 
 // Features we explicitly hide from administrators (superadmins)
-const ADMIN_BLOCKED_FEATURES: CRMFeature[] = ['tasks', 'calling']
+const ADMIN_BLOCKED_FEATURES: CRMFeature[] = ['calling']
 
 // Feature descriptions for UI
 export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
