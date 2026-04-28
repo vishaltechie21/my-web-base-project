@@ -1077,7 +1077,7 @@ function ViewMembersModal({
 
         if (error) throw error;
         // Map raw user data to CrmUserProfile format
-        const mappedMembers = (data || []).map(mapToCrmUserProfile).filter((u): u is CrmUserProfile => u !== null);
+        const mappedMembers = (data || []).map(mapToCrmUserProfile).filter((u: CrmUserProfile | null): u is CrmUserProfile => u !== null);
         setMembers(mappedMembers);
       } catch (err) {
         console.error("Error fetching members:", err);
