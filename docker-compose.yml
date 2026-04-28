@@ -10,7 +10,7 @@ services:
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
         VITE_APP_URL: ${VITE_APP_URL}
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_API_BASE_URL: /api
         VITE_GOOGLE_ADS_CLIENT_ID: ${VITE_GOOGLE_ADS_CLIENT_ID}
         VITE_GOOGLE_ADS_CLIENT_SECRET: ${VITE_GOOGLE_ADS_CLIENT_SECRET}
         VITE_GOOGLE_ADS_DEVELOPER_TOKEN: ${VITE_GOOGLE_ADS_DEVELOPER_TOKEN}
@@ -40,8 +40,7 @@ services:
     build:
       context: .
       dockerfile: Server/Dockerfile
-      target: builder
-    image: maxpine-crm-backend:latest
+      image: maxpine-crm-backend:latest
     container_name: maxpine-crm-backend
     expose:
       - "3001"
@@ -66,7 +65,6 @@ services:
       FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-${VITE_FIREBASE_CLIENT_EMAIL}}
     networks:
       - maxpine-network
-    command: ["node", "custom-backend/dist/server.js"]
 networks:
   maxpine-network:
     driver: bridge
