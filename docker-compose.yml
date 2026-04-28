@@ -40,7 +40,7 @@ services:
     build:
       context: .
       dockerfile: Server/Dockerfile
-      image: maxpine-crm-backend:latest
+    image: maxpine-crm-backend:latest
     container_name: maxpine-crm-backend
     expose:
       - "3001"
