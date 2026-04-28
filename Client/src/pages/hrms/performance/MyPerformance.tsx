@@ -47,8 +47,11 @@ export default function MyPerformance() {
           const taskService = new HrmsTaskService(profile)
 
           try {
-            // 1. Get Employees
-            const employees: CrmUserProfile[] = await employeeService.getEmployeesByOrganization(organizationId)
+            // 1. Get Employees - Matching HR Directory and Dashboard roles
+            const employees: CrmUserProfile[] = await employeeService.getEmployeesByOrganization(organizationId, {
+              roles: ['manager', 'agent', 'hr', 'other', 'sub_admin', 'user'],
+              employment_status: 'active'
+            })
 
             // 2. Get All Tasks for Organization
             // We fetch all tasks and filter in memory for efficiency
@@ -537,8 +540,8 @@ export default function MyPerformance() {
                             const { cx, cy } = viewBox as { cx: number; cy: number };
                             return (
                               <text x={cx} y={cy} fill="#4b5563" textAnchor="middle" dominantBaseline="central">
-                                <tspan x={cx} dy="-8" fontSize="12" fontWeight="bold">Total Employees</tspan>
-                                <tspan x={cx} dy="22" fontSize="24" fontWeight="bold">{overallMetrics.totalEmployees}</tspan>
+                                <tspan x={cx} dy="-8" fontSize="12" fontWeight="bold">Tracked Employees</tspan>
+                                <tspan x={cx} dy="22" fontSize="24" fontWeight="bold">{pieChartData.reduce((sum, entry) => sum + entry.value, 0)}</tspan>
                               </text>
                             );
                           }}
