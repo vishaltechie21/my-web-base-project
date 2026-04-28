@@ -141,4 +141,61 @@ export class HrmsTaskController {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
+
+  /**
+   * Mark tasks as overdue and check performance impact
+   * POST /api/hrms-tasks/mark-overdue
+   */
+  static async markOverdue(req: Request, res: Response): Promise<void> {
+    try {
+      const now = new Date().toISOString();
+
+      // 1. Mark as overdue
+      const { error: overdueError } = await supabase
+        .from('hrms_tasks')
+        .update({ status: 'overdue' })
+        .lt('due_date', now)
+        .not('status', 'eq', 'completed')
+        .not('status', 'eq', 'cancelled');
+
+      if (overdueError) throw overdueError;
+
+      // 2. Performance impact check for all active tasks
+      const { data: tasks, error: fetchError } = await supabase
+        .from('hrms_tasks')
+        .select('id, last_updated_at, created_at, update_reminder_hours, performance_impacted, status')
+        .not('status', 'eq', 'completed')
+        .not('status', 'eq', 'cancelled');
+
+      if (fetchError) throw fetchError;
+
+      const nowTime = new Date().getTime();
+      const updates = [];
+
+      for (const task of tasks || []) {
+        const lastUpdated = task.last_updated_at || task.created_at;
+        const lastUpdateDate = new Date(lastUpdated);
+        const reminderHours = task.update_reminder_hours || 24;
+        const diffHours = (nowTime - lastUpdateDate.getTime()) / (1000 * 60 * 60);
+        const isImpacted = diffHours > reminderHours;
+
+        if (isImpacted !== task.performance_impacted) {
+          updates.push(
+            supabase
+              .from('hrms_tasks')
+              .update({ performance_impacted: isImpacted })
+              .eq('id', task.id)
+          );
+        }
+      }
+
+      if (updates.length > 0) {
+        await Promise.all(updates);
+      }
+
+      res.json({ success: true, message: 'Overdue and impact check completed', updated_count: updates.length });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
 }

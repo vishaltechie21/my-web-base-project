@@ -40,7 +40,34 @@ export class AttendanceService {
     const { checkInTime, source = 'manual', location, biometric_device_id, remarks } = data;
     const date = checkInTime.split('T')[0];
 
-    // Check if attendance already exists for this date
+    // 1. Working day validation
+    const { data: userData, error: userError } = await supabase
+      .from('users')
+      .select('working_day_plan_id')
+      .eq('id', userId)
+      .single();
+
+    if (userError) throw new Error('User not found');
+
+    if (userData?.working_day_plan_id) {
+      const { data: plan } = await supabase
+        .from('working_day_plans')
+        .select('*')
+        .eq('id', userData.working_day_plan_id)
+        .single();
+
+      if (plan) {
+        const checkInDate = new Date(checkInTime);
+        const dayOfWeek = checkInDate.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+        
+        if (!plan.working_days.includes(dayOfWeek)) {
+          const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+          throw new Error(`Cannot mark attendance on ${dayNames[dayOfWeek]} — it is a non-working day per your plan (${plan.plan_name}).`);
+        }
+      }
+    }
+
+    // 2. Check if attendance already exists for this date
     const { data: existing } = await supabase
       .from('attendance')
       .select('id')

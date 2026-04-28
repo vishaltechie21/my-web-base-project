@@ -244,4 +244,25 @@ export class AttendanceService {
       throw error
     }
   }
+  /**
+   * Sync attendance from biometric device
+   */
+  async syncBiometricAttendance(deviceId: string): Promise<any> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/biometric/sync/${deviceId}`, {
+        method: 'POST',
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.message || error.error || 'Failed to sync biometric data')
+      }
+
+      return await response.json()
+    } catch (error) {
+      console.error('Error in syncBiometricAttendance:', error)
+      throw error
+    }
+  }
 }
