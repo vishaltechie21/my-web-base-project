@@ -188,12 +188,14 @@ export function getRoleBasedRoute(
       manager: '/manager/tasks/open',
       channel_partner: '/channel-partner/tasks/open',
       organization: '/organization/tasks/open',
+      administrator: '/activities',
     },
     '/activities/closed': {
       agent: '/agent/tasks/closed',
       manager: '/manager/tasks/closed',
       channel_partner: '/channel-partner/tasks/closed',
       organization: '/organization/tasks/closed',
+      administrator: '/activities/closed',
     },
     '/my-organization': {
       organization: '/organization/team',

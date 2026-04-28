@@ -603,35 +603,35 @@ export default function App() {
                             </RoleGuard>
                           } />
                           <Route path="/activities" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
                               <FeatureGuard feature="tasks">
                                 <Activities />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
                           <Route path="/activities/closed" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
                               <FeatureGuard feature="tasks">
                                 <Activities />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
                           <Route path="/activities/:taskId" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
                               <FeatureGuard feature="tasks">
                                 <Activities />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
                           <Route path="/activities/new" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
                               <FeatureGuard feature="tasks">
                                 <Activities />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
                           <Route path="/activities/new/:taskType" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
                               <FeatureGuard feature="tasks">
                                 <Activities />
                               </FeatureGuard>
