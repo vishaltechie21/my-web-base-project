@@ -1,1 +1,0 @@
-ALTER TYPE crm_role ADD VALUE IF NOT EXISTS 'hr';

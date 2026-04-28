@@ -28,11 +28,10 @@ cat > "$PRE_COMMIT_TARGET" <<'EOF'
 #!/bin/bash
 set -e
 ROOT_DIR="$(git rev-parse --show-toplevel)"
-"${ROOT_DIR}/scripts/pre-commit-check.sh"
+"${ROOT_DIR}/Scripts/pre-commit-check.sh"
 EOF
 
 chmod +x "$PRE_COMMIT_TARGET"
 
 echo "✅ Pre-commit hook installed at ${PRE_COMMIT_TARGET}"
 echo "   It runs scripts/pre-commit-check.sh on every commit."
-
