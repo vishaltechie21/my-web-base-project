@@ -4,8 +4,8 @@
 services:
   web:
     build:
-      context: ./Client
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: Client/Dockerfile
       args:
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
@@ -38,8 +38,8 @@ services:
 
   api:
     build:
-      context: ./Server
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: Server/Dockerfile
       target: builder
     image: maxpine-crm-backend:latest
     container_name: maxpine-crm-backend
