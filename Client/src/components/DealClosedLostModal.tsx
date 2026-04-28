@@ -235,7 +235,8 @@ export default function DealClosedLostModal({
             await ProjectService.releaseUnitFromHold(
               plotId,
               profile,
-              agentName
+              agentName,
+              leadId  // ✅ Pass leadId to only remove this lead's hold entry
             )
 
             if (plotRecord?.plot_number) {
@@ -395,7 +396,7 @@ export default function DealClosedLostModal({
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-9999 flex items-center justify-center p-4">
       
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"

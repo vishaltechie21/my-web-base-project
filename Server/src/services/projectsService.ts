@@ -74,8 +74,8 @@ export class ProjectsService {
     }
 
     if (maxRows === 0 || maxCols === 0) {
-        maxRows = 1000; // Arbitrary large number as fallback
-        maxCols = 10;
+      maxRows = 1000; // Arbitrary large number as fallback
+      maxCols = 10;
     }
 
     // Create set of occupied positions
@@ -338,11 +338,21 @@ export class ProjectsService {
   }
 
   /**
-   * Release unit from hold
+   * Release unit from hold for a specific lead
+   * @param plotId - The plot/unit ID to release
+   * @param userId - The user ID performing the release
+   * @param requesterName - Optional: The name of the requester (for timeline event)
+   * @param leadId - REQUIRED: The lead ID to release hold for. Only removes that specific lead's hold entry
    */
-  static async releaseUnitFromHold(plotId: string, userId: string, requesterName?: string) {
+  static async releaseUnitFromHold(plotId: string, userId: string, requesterName?: string, leadId?: string) {
     const { data: plot } = await supabase.from('plots').select('*').eq('id', plotId).single();
     if (!plot || (plot.status !== 'hold' && plot.status !== 'strong_hold')) return;
+
+    // ✅ CRITICAL: leadId is REQUIRED to release hold
+    if (!leadId) {
+      console.warn(`⚠️ releaseUnitFromHold called without leadId for plot ${plotId}. Hold will NOT be released.`);
+      return;
+    }
 
     let newStatus: PlotStatus = 'available';
     let newHoldBy: string | null = null;
@@ -360,9 +370,15 @@ export class ProjectsService {
         console.error('Error parsing hold_by:', e);
       }
 
-      if (requesterName && holdEntries.length > 0) {
-        holdEntries = holdEntries.filter(h => h.name.toLowerCase() !== requesterName.trim().toLowerCase());
+      if (holdEntries.length > 0) {
+        // ✅ Filter by lead_id ONLY - removes only the specific lead's hold entry
+        const originalLength = holdEntries.length;
+        holdEntries = holdEntries.filter(h => h.lead_id !== leadId);
+
+        console.log(`📋 Unit ${plotId}: Removed hold for lead ${leadId}. Holds before: ${originalLength}, after: ${holdEntries.length}`);
+
         if (holdEntries.length > 0) {
+          // ✅ Other leads still have hold on this unit - keep it on hold
           shouldRelease = false;
           newStatus = plot.status as PlotStatus;
           newHoldBy = JSON.stringify(holdEntries);
@@ -371,6 +387,10 @@ export class ProjectsService {
             if (!max) return h.till;
             return new Date(h.till) > new Date(max) ? h.till : max;
           }, null as string | null);
+          console.log(`✅ Unit ${plotId} remains on ${newStatus} for ${holdEntries.length} other lead(s)`);
+        } else {
+          // ✅ No more holds - release the unit
+          console.log(`✅ Unit ${plotId} released to available - no more holds`);
         }
       }
     }
@@ -387,7 +407,7 @@ export class ProjectsService {
       plot_id: plotId,
       event_type: 'hold_released',
       title: 'Hold Released',
-      description: `Hold released by ${requesterName || 'System'}`,
+      description: `Hold released by ${requesterName || 'System'} for lead ${leadId}`,
       created_by: userId,
       event_date: new Date().toISOString()
     });
@@ -709,7 +729,7 @@ export class ProjectsService {
       ...data,
       updated_at: new Date().toISOString()
     };
-    
+
     // Remove properties that don't belong in the DB schema
     delete updatePayload.exclude_lead_id;
 
