@@ -300,6 +300,14 @@
     background: linear-gradient(to right, var(--color-error), var(--color-error));
   }
 
+  .bg-gradient-info {
+    background: linear-gradient(to right, var(--color-info), var(--color-info-dark));
+  }
+
+  .text-info-light {
+    color: var(--color-info-light);
+  }
+
   /* Social Media Brand Gradients */
   .bg-gradient-twitter {
     background: linear-gradient(to right, var(--color-twitter), var(--color-twitter-dark));

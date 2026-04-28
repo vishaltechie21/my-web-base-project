@@ -123,27 +123,34 @@ export class AttendanceService {
 
     const { data, error } = await supabase
       .from('attendance')
-      .select('status, total_work_hours')
+      .select('status, total_work_hours, remarks')
       .eq('user_id', userId)
       .gte('date', startDate)
       .lte('date', endDate);
 
     if (error) throw error;
 
-    const records = (data || []) as Array<{ status: string; total_work_hours: number | null }>;
+    const records = (data || []) as Array<{ status: string; total_work_hours: number | null; remarks: string | null }>;
+    const present_days = records.filter(r => r.status === 'present').length;
+    const total_work_hours = records.reduce((sum, r) => sum + (r.total_work_hours || 0), 0);
+
+    const late_days = records.filter(r => r.remarks?.includes('Late')).length;
+    const early_days = records.filter(r => r.remarks?.includes('Early')).length;
+    const on_time_days = records.filter(r => r.remarks?.includes('On Time')).length;
+
     const summary = {
       total_days: records.length,
-      present_days: records.filter(r => r.status === 'present').length,
+      present_days,
       absent_days: records.filter(r => r.status === 'absent').length,
       half_days: records.filter(r => r.status === 'half_day').length,
       on_leave_days: records.filter(r => r.status === 'on_leave').length,
-      total_work_hours: records.reduce((sum, r) => sum + (r.total_work_hours || 0), 0),
-      average_work_hours: 0
+      total_work_hours,
+      average_work_hours: present_days > 0 ? total_work_hours / present_days : 0,
+      early_days,
+      on_time_days,
+      late_days,
+      late_penalty_hours: 0 // calculated on the client using shift data
     };
-
-    if (summary.present_days > 0) {
-      summary.average_work_hours = summary.total_work_hours / summary.present_days;
-    }
 
     return summary;
   }
