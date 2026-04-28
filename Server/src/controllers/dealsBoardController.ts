@@ -57,4 +57,31 @@ export class DealsBoardController {
       return res.status(500).json({ success: false, error: message })
     }
   }
+
+  static async bulkDelete(req: CustomRequest, res: Response) {
+    try {
+      const { ids } = req.body
+      if (!ids || !Array.isArray(ids)) {
+        return res.status(400).json({ success: false, error: 'Deal IDs are required' })
+      }
+
+      const userId = req.userId
+      const userRole = req.userRole
+      if (!userId || !userRole) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      }
+
+      // Authorization check (same as frontend)
+      if (!(userRole === 'administrator' || userRole === 'organization' || userRole === 'manager' || userRole === 'super_admin')) {
+        return res.status(403).json({ success: false, error: 'You do not have permission to delete deals' })
+      }
+
+      await DealsBoardService.bulkDeleteDeals(ids)
+
+      return res.status(200).json({ success: true, message: 'Deals deleted successfully' })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      return res.status(500).json({ success: false, error: message })
+    }
+  }
 }

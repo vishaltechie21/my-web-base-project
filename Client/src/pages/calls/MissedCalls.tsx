@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
+import { CallLogService, type CallLog } from '../../services/callLogService';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
@@ -142,7 +142,6 @@ export default function MissedCalls() {
 
   const loadMissedCalls = useCallback(async () => {
     try {
-      // Only show full-page loader on initial load, not on filter/tab changes
       if (!initialLoadDone.current) {
         setLoading(true);
       } else {
@@ -150,151 +149,20 @@ export default function MissedCalls() {
       }
       setError(null);
 
-      // Build base query with filters
-      const organizationId = user?.organization_id || user?.id;
-      if (!organizationId) {
-        setCallLogs([]);
-        setTotalCallsCount(0);
-        return;
-      }
+      const params: any = {
+        status: 'missed',
+        platform: activePlatformTab,
+        callType: filters.callType,
+        agentId: filters.agentId,
+        leadId: filters.leadId,
+        searchTerm: filters.searchTerm,
+        startDate: filters.dateRange.start,
+        endDate: filters.dateRange.end,
+        page: currentPage,
+        limit: callLimit
+      };
 
-      let query = supabase
-        .from('call_logs')
-        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
-        .eq('organization_id', organizationId)
-        .eq('call_status', 'missed');
-
-      // Apply Platform Tab filter
-      if (activePlatformTab !== 'all') {
-        query = query.eq('calling_platform', activePlatformTab);
-      }
-
-      // Role-based visibility
-      if (user?.role === 'agent') {
-        // Agent: Show only calls where their phone number (in any common format)
-        // matches caller_number or called_number, OR agent_id matches.
-        const variants = user.phone ? buildPhoneVariants(user.phone) : [];
-
-        if (variants.length > 0) {
-          const orParts: string[] = [];
-          variants.forEach((v) => {
-            orParts.push(`caller_number.ilike.%${v}%`);
-            orParts.push(`called_number.ilike.%${v}%`);
-          });
-          orParts.push(`agent_id.eq.${user.id}`);
-          query = query.or(orParts.join(','));
-        } else {
-          // If no phone, only show calls where agent_id matches
-          query = query.eq('agent_id', user.id);
-        }
-      } else if (user?.role === 'manager') {
-        // Manager: calls from agents under this manager
-        const { data: teamAgents } = await supabase
-          .from('users')
-          .select('id')
-          .eq('parent_id', user.id)
-          .eq('role', 'agent');
-
-        const agentIds = (teamAgents || []).map(a => a.id);
-        if (agentIds.length > 0) {
-          query = query.in('agent_id', agentIds);
-        } else {
-          // No team agents → no calls
-          query = query.eq('id', 'no-matching-calls-manager-no-agents');
-        }
-      }
-
-      // Apply date range filter
-      if (filters.dateRange.start) {
-        query = query.gte('call_start_time', filters.dateRange.start);
-      }
-      if (filters.dateRange.end) {
-        query = query.lte('call_start_time', filters.dateRange.end + 'T23:59:59');
-      }
-
-      // Apply call type filter
-      if (filters.callType !== 'all') {
-        query = query.eq('call_type', filters.callType);
-      }
-
-      // Apply agent filter
-      if (filters.agentId) {
-        query = query.eq('agent_id', filters.agentId);
-      }
-
-      // Apply lead filter
-      if (filters.leadId) {
-        query = query.eq('lead_id', filters.leadId);
-      }
-
-      // Apply search term
-      if (filters.searchTerm) {
-        query = query.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%,tata_agent_name.ilike.%${filters.searchTerm}%`);
-      }
-
-      // Apply Zoho filters
-      if (zohoFilters && zohoFilters.fieldFilters) {
-        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
-          if (!filter.active) return;
-
-          // Call type filter (multiselect) - only handle include for now
-          if (filter.id === 'call_type' && filter.operator === 'include' && Array.isArray(filter.value) && filter.value.length > 0) {
-            query = query.in('call_type', filter.value);
-          }
-
-          // Caller number filter (text) - handle both include and exclude
-          else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
-            if (filter.operator === 'exclude') {
-              query = query.not('caller_number', 'ilike', `%${filter.value}%`);
-            } else {
-              query = query.ilike('caller_number', `%${filter.value}%`);
-            }
-          }
-
-          // Called number filter (text) - handle both include and exclude
-          else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
-            if (filter.operator === 'exclude') {
-              query = query.not('called_number', 'ilike', `%${filter.value}%`);
-            } else {
-              query = query.ilike('called_number', `%${filter.value}%`);
-            }
-          }
-
-          // Date range filter - handle both include and exclude
-          else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-            if (filter.operator === 'exclude') {
-              // For exclude, we want calls outside the date range
-              if (typeof filter.value.from === 'string' && filter.value.from && typeof filter.value.to === 'string' && filter.value.to) {
-                query = query.or(`call_start_time.lt.${filter.value.from},call_start_time.gt.${filter.value.to}T23:59:59`);
-              } else if (typeof filter.value.from === 'string' && filter.value.from) {
-                query = query.lt('call_start_time', filter.value.from);
-              } else if (typeof filter.value.to === 'string' && filter.value.to) {
-                query = query.gt('call_start_time', filter.value.to + 'T23:59:59');
-              }
-            } else {
-              // For include, use standard date range filtering
-              if (typeof filter.value.from === 'string' && filter.value.from) {
-                query = query.gte('call_start_time', filter.value.from);
-              }
-              if (typeof filter.value.to === 'string' && filter.value.to) {
-                query = query.lte('call_start_time', filter.value.to + 'T23:59:59');
-              }
-            }
-          }
-        });
-      }
-
-      // Apply pagination
-      const from = (currentPage - 1) * callLimit;
-      const to = from + callLimit - 1;
-
-      query = query
-        .order('created_at', { ascending: false })
-        .range(from, to);
-
-      const { data, error, count } = await query;
-
-      if (error) throw error;
+      const { data, count } = await CallLogService.listCallLogs(params);
 
       setCallLogs((data || []).map(call => ({
         ...call,
@@ -303,6 +171,7 @@ export default function MissedCalls() {
         call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
       })));
       setTotalCallsCount(count || 0);
+
     } catch (err) {
       console.error('Error loading missed calls:', err);
       setError('Failed to load missed calls');
@@ -311,7 +180,7 @@ export default function MissedCalls() {
       setTableLoading(false);
       initialLoadDone.current = true;
     }
-  }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
+  }, [user, filters, callLimit, currentPage, activePlatformTab]);
 
   const loadPlatformStats = useCallback(async () => {
     try {

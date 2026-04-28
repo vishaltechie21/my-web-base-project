@@ -1,22 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "../../../lib/supabase";
+import { UserService } from "../../../services/userService";
+import { DepartmentService, type Department } from "../../../services/departmentService";
 import Loader from "../../../components/Loader";
 import Swal from "sweetalert2";
 import type { CrmUserProfile } from "../../../types/user";
 import { mapToCrmUserProfile } from "../../../types/user";
 import { StatCard } from "../dashboard/components/StatCard";
-
-export interface Department {
-  id: string;
-  name: string;
-  description: string;
-  department_type: "calling" | "non_calling";
-  capacity: number;
-  current_strength: number;
-  is_active: boolean;
-  created_at: string;
-}
 
 type DepartmentType = "calling" | "non_calling";
 type UserRoleFilter = "administrator" | "organization" | "manager" | "hr" | "agent" | "other";
@@ -40,16 +30,12 @@ export default function Departments() {
     capacity: number;
   }) => {
     try {
-      const { error } = await supabase.from("departments").update(
-        {
-          name: data.name,
-          description: data.description,
-          department_type: data.department_type,
-          capacity: data.capacity,
-        }
-      ).eq("id", id);
-
-      if (error) throw error;
+      await DepartmentService.updateDepartment(id, {
+        name: data.name,
+        description: data.description,
+        department_type: data.department_type,
+        capacity: data.capacity,
+      });
 
       await Swal.fire({
         title: "Updated!",
@@ -73,23 +59,14 @@ export default function Departments() {
 
   const fetchDepartments = async () => {
     try {
-      const { data: depts, error: deptsError } = await supabase
-        .from("departments")
-        .select("*")
-        .order("created_at", { ascending: false });
-
-      if (deptsError) throw deptsError;
+      const depts = await DepartmentService.listDepartments();
 
       // Fetch all active users with department assignments to calculate real-time strength
-      const { data: users, error: usersError } = await supabase
-        .from("users")
-        .select("department");
-
-      if (usersError) throw usersError;
+      const users = await UserService.listUsers();
 
       // Group counts by department
       const counts: Record<string, number> = {};
-      users.forEach(u => {
+      (users || []).forEach(u => {
         if (u.department) {
           counts[u.department] = (counts[u.department] || 0) + 1;
         }
@@ -134,18 +111,13 @@ export default function Departments() {
     capacity: number;
   }) => {
     try {
-      const { error } = await supabase.from("departments").insert([
-        {
-          name: data.name,
-          description: data.description,
-          department_type: data.department_type,
-          capacity: data.capacity,
-          current_strength: 0,
-          is_active: true,
-        },
-      ]);
-
-      if (error) throw error;
+      await DepartmentService.createDepartment({
+        name: data.name,
+        description: data.description,
+        department_type: data.department_type,
+        capacity: data.capacity,
+        is_active: true,
+      });
 
       // success
       await Swal.fire({
@@ -185,12 +157,12 @@ export default function Departments() {
     });
 
     if (result.isConfirmed) {
-      const { error } = await supabase.from("departments").delete().eq("id", id);
-      if (error) {
-        Swal.fire("Error", "Could not delete department", "error");
-      } else {
+      try {
+        await DepartmentService.deleteDepartment(id);
         await Swal.fire("Deleted!", "Department has been deleted.", "success");
         fetchDepartments();
+      } catch (err) {
+        Swal.fire("Error", "Could not delete department", "error");
       }
     }
   };
