@@ -22,5 +22,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vite/client"]
   },
-  "include": ["src", "supabase/lib"]
+  "include": ["src", "supabase/lib", "supabase/types"]
 }

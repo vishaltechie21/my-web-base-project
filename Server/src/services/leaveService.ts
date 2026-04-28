@@ -57,14 +57,57 @@ export class LeaveService {
     start_date: string;
     end_date: string;
     reason: string;
+    // Short Leave fields
+    sl_date?: string;
+    sl_start_time?: string;
   }): Promise<LeaveRequest> {
     // 1. Get user and organization context
-    const { data: user } = await supabase.from('users').select('date_of_joining, organization_id').eq('id', userId).single();
+    const { data: user } = await supabase
+      .from('users')
+      .select('id, name, email, role, date_of_joining, organization_id, preferences')
+      .eq('id', userId)
+      .single();
+    
     if (!user) throw new Error('User not found');
 
-    // 2. Validate against joining date
+    // Fetch leave type info
+    const { data: leaveType } = await supabase
+      .from('leave_types')
+      .select('*')
+      .eq('id', data.leave_type_id)
+      .single();
+
+    if (!leaveType) throw new Error('Leave type not found');
+
+    // 2. Probation eligibility check
+    if (leaveType.probation_eligible === false) {
+      const isProbation = user.preferences && (user.preferences as any).is_probation === true;
+      const probationMonthsRequired = leaveType.probation_months_required || 3;
+
+      if (isProbation) {
+        throw new Error(`${leaveType.name} is not available during probation period. You need to complete ${probationMonthsRequired} months of service.`);
+      }
+
+      if (user.date_of_joining && probationMonthsRequired > 0) {
+        const joiningDate = new Date(user.date_of_joining);
+        const eligibleDate = new Date(joiningDate);
+        eligibleDate.setMonth(eligibleDate.getMonth() + probationMonthsRequired);
+
+        if (new Date() < eligibleDate) {
+          throw new Error(`${leaveType.name} requires ${probationMonthsRequired} months of service.`);
+        }
+      }
+    }
+
+    // 3. Short Leave Path
+    if (leaveType.is_short_leave) {
+      return await this.requestShortLeave(userId, data, leaveType as LeaveType);
+    }
+
+    // 4. Regular Leave Path
     const startDate = new Date(data.start_date);
     const endDate = new Date(data.end_date);
+    
     if (user.date_of_joining) {
       const joiningDate = new Date(user.date_of_joining);
       if (startDate < joiningDate) {
@@ -77,7 +120,7 @@ export class LeaveService {
     const timeDiff = endDate.getTime() - startDate.getTime();
     const totalDays = Math.ceil(timeDiff / (1000 * 60 * 60 * 24)) + 1;
 
-    // 3. Check for overlapping requests
+    // 5. Overlap Check
     const { data: overlapping } = await supabase
       .from('leave_requests')
       .select('id')
@@ -89,7 +132,29 @@ export class LeaveService {
     
     if (overlapping) throw new Error('Overlap with another leave request');
 
-    // 4. Check balance
+    // 6. Monthly limit check
+    if (leaveType.max_days_per_month && leaveType.max_days_per_month > 0) {
+      const reqMonth = startDate.getMonth();
+      const reqYear = startDate.getFullYear();
+      const monthStart = `${reqYear}-${String(reqMonth + 1).padStart(2, '0')}-01`;
+      const monthEndStr = `${reqYear}-${String(reqMonth + 1).padStart(2, '0')}-${new Date(reqYear, reqMonth + 1, 0).getDate()}`;
+
+      const { data: monthlyRequests } = await supabase
+        .from('leave_requests')
+        .select('total_days')
+        .eq('user_id', userId)
+        .eq('leave_type_id', data.leave_type_id)
+        .in('status', ['pending', 'approved'])
+        .gte('start_date', monthStart)
+        .lte('start_date', monthEndStr);
+
+      const usedThisMonth = (monthlyRequests || []).reduce((sum, r) => sum + (r.total_days || 0), 0);
+      if (usedThisMonth + totalDays > leaveType.max_days_per_month) {
+        throw new Error(`Monthly limit reached for ${leaveType.name}. Max ${leaveType.max_days_per_month} days/month.`);
+      }
+    }
+
+    // 7. Check balance
     const currentYear = new Date().getFullYear();
     const { data: balance } = await supabase
       .from('leave_balances')
@@ -105,11 +170,9 @@ export class LeaveService {
         throw new Error(`Insufficient leave balance. Available: ${available} days`);
       }
     } else {
-        // Find default days
-        const { data: type } = await supabase.from('leave_types').select('max_days_per_year').eq('id', data.leave_type_id).single();
-        if (type && (type.max_days_per_year || 0) < totalDays) {
-            throw new Error(`Insufficient leave balance. Max allowed: ${type.max_days_per_year} days`);
-        }
+      if (leaveType.max_days_per_year && leaveType.max_days_per_year < totalDays) {
+        throw new Error(`Insufficient leave balance. Max allowed: ${leaveType.max_days_per_year} days`);
+      }
     }
 
     const { data: leaveRequest, error } = await supabase
@@ -122,6 +185,7 @@ export class LeaveService {
         total_days: totalDays,
         reason: data.reason,
         status: 'pending',
+        is_short_leave: false,
         updated_at: new Date().toISOString()
       })
       .select()
@@ -252,22 +316,175 @@ export class LeaveService {
       // Create if missing
       const { data: leaveType } = await supabase
         .from('leave_types')
-        .select('max_days_per_year')
+        .select('max_days_per_year, is_short_leave, max_leaves_per_month')
         .eq('id', leaveRequest.leave_type_id)
         .single();
+
+      const allocDays = leaveType?.is_short_leave 
+        ? (leaveType.max_leaves_per_month || 0) * 12
+        : (leaveType?.max_days_per_year || 0);
 
       await supabase.from('leave_balances').insert({
         user_id: leaveRequest.user_id,
         leave_type_id: leaveRequest.leave_type_id,
         year: currentYear,
-        allocated_days: leaveType?.max_days_per_year || 0,
+        allocated_days: allocDays,
         used_days: leaveRequest.total_days,
         carried_forward_days: 0,
         updated_at: new Date().toISOString()
       });
     }
 
+    // ===== SHORT LEAVE AUTO-CHECKOUT LOGIC =====
+    if (leaveRequest.is_short_leave && leaveRequest.sl_date && leaveRequest.sl_start_time && leaveRequest.sl_hours) {
+      await this.handleSlAutoCheckout(
+        leaveRequest.user_id,
+        leaveRequest.sl_date,
+        leaveRequest.sl_start_time,
+        leaveRequest.sl_hours
+      );
+    }
+
     return data as LeaveRequest;
+  }
+
+  /**
+   * Internal: Request Short Leave (SL)
+   */
+  private static async requestShortLeave(
+    userId: string,
+    data: any,
+    leaveType: LeaveType
+  ): Promise<LeaveRequest> {
+    if (!data.sl_date) throw new Error('Leave date is required for Short Leave');
+    if (!data.sl_start_time) throw new Error('Start time is required for Short Leave');
+    if (!leaveType.max_hours_per_leave || leaveType.max_hours_per_leave <= 0) {
+      throw new Error('Short Leave type is not configured properly (max hours per leave is missing)');
+    }
+
+    // Check employee's shift
+    const { data: user } = await supabase
+      .from('users')
+      .select('shift_id')
+      .eq('id', userId)
+      .single();
+    
+    let shift = null;
+    if (user?.shift_id) {
+      const { data: shiftData } = await supabase
+        .from('working_shifts')
+        .select('*')
+        .eq('id', user.shift_id)
+        .single();
+      shift = shiftData;
+    }
+
+    let slHours = leaveType.max_hours_per_leave || 0;
+
+    if (shift) {
+      const [slH, slM] = data.sl_start_time.split(':').map(Number);
+      const [shiftEndH, shiftEndM] = shift.end_time.split(':').map(Number);
+
+      const slMinutes = (slH || 0) * 60 + (slM || 0);
+      const shiftEndMinutes = (shiftEndH || 0) * 60 + (shiftEndM || 0);
+
+      const remainingShiftMinutes = shiftEndMinutes - slMinutes;
+      if (remainingShiftMinutes <= 0) {
+        throw new Error('No shift time remaining after the selected start time');
+      }
+
+      slHours = Math.min(leaveType.max_hours_per_leave || 0, remainingShiftMinutes / 60);
+    }
+
+    // Monthly SL limit check
+    if (leaveType.max_leaves_per_month && leaveType.max_leaves_per_month > 0) {
+      const slDate = new Date(data.sl_date);
+      const reqMonth = slDate.getMonth();
+      const reqYear = slDate.getFullYear();
+      const monthStart = `${reqYear}-${String(reqMonth + 1).padStart(2, '0')}-01`;
+      const monthEndStr = `${reqYear}-${String(reqMonth + 1).padStart(2, '0')}-${new Date(reqYear, reqMonth + 1, 0).getDate()}`;
+
+      const { data: monthlySlRequests } = await supabase
+        .from('leave_requests')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('leave_type_id', leaveType.id)
+        .eq('is_short_leave', true)
+        .in('status', ['pending', 'approved'])
+        .gte('sl_date', monthStart)
+        .lte('sl_date', monthEndStr);
+
+      if (leaveType.max_leaves_per_month && (monthlySlRequests || []).length >= leaveType.max_leaves_per_month) {
+        throw new Error(`Monthly SL limit reached (${leaveType.max_leaves_per_month}).`);
+      }
+    }
+
+    // Insert SL request
+    const { data: leaveRequest, error } = await supabase
+      .from('leave_requests')
+      .insert({
+        user_id: userId,
+        leave_type_id: leaveType.id,
+        start_date: data.sl_date,
+        end_date: data.sl_date,
+        total_days: 1,
+        reason: data.reason,
+        status: 'pending',
+        is_short_leave: true,
+        sl_date: data.sl_date,
+        sl_start_time: data.sl_start_time,
+        sl_hours: slHours,
+        updated_at: new Date().toISOString()
+      })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return leaveRequest as LeaveRequest;
+  }
+
+  /**
+   * Handle auto-checkout for approved Short Leave
+   */
+  private static async handleSlAutoCheckout(
+    userId: string,
+    slDate: string,
+    slStartTime: string,
+    slHours: number
+  ): Promise<void> {
+    try {
+      // Find existing attendance for that date
+      const { data: attendance } = await supabase
+        .from('attendance')
+        .select('*')
+        .eq('user_id', userId)
+        .eq('date', slDate)
+        .maybeSingle();
+
+      if (!attendance) return; // No attendance record to update
+
+      // If already has checkout, don't overwrite if it's earlier than SL start
+      if (attendance.check_out_time) {
+        const existingCheckout = new Date(attendance.check_out_time);
+        const slStart = new Date(`${slDate}T${slStartTime}:00`);
+        if (existingCheckout < slStart) return;
+      }
+
+      // Perform auto-checkout at SL start time
+      const checkoutTime = new Date(`${slDate}T${slStartTime}:00`).toISOString();
+      
+      await supabase
+        .from('attendance')
+        .update({
+          check_out_time: checkoutTime,
+          remarks: (attendance.remarks ? attendance.remarks + ' ' : '') + `[SL Auto-Checkout: ${slHours}h]`,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', attendance.id);
+
+    } catch (error) {
+      console.error('Error in handleSlAutoCheckout:', error);
+    }
   }
 
   /**

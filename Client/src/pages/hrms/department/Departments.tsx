@@ -7,6 +7,7 @@ import Swal from "sweetalert2";
 import type { CrmUserProfile } from "../../../types/user";
 import { mapToCrmUserProfile } from "../../../types/user";
 import { StatCard } from "../dashboard/components/StatCard";
+import { supabase } from "../../../lib/supabase";
 
 type DepartmentType = "calling" | "non_calling";
 type UserRoleFilter = "administrator" | "organization" | "manager" | "hr" | "agent" | "other";
@@ -604,7 +605,7 @@ function AddMemberModal({
 
       if (error) throw error;
       // Map raw user data to CrmUserProfile format
-      const mappedUsers = (data || []).map(mapToCrmUserProfile).filter((u): u is CrmUserProfile => u !== null);
+      const mappedUsers = (data || []).map(mapToCrmUserProfile).filter((u: CrmUserProfile | null): u is CrmUserProfile => u !== null);
       setUsers(mappedUsers);
 
       // If we don't have available profile types yet, fetch all for filter
@@ -615,7 +616,7 @@ function AddMemberModal({
           .not("profile_type", "is", null);
 
         if (allTypes) {
-          const uniqueTypes = Array.from(new Set(allTypes.map(u => u.profile_type).filter(Boolean))) as string[];
+          const uniqueTypes = Array.from(new Set(allTypes.map((u: { profile_type: string | null }) => u.profile_type).filter(Boolean))) as string[];
           setAvailableProfileTypes(uniqueTypes);
         }
       }
