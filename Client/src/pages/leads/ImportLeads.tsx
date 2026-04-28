@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { API_BASE_URL } from '../../api'
+import { API_BASE_URL, getAuthHeaders } from '../../api'
 import * as XLSX from 'xlsx'
 import Swal from 'sweetalert2'
 import type { Database } from '../../../supabase/types/database.types'
@@ -1331,23 +1331,13 @@ export default function ImportLeads() {
         return { ...lead, id: uniqueId }
       })
 
-      const authData = localStorage.getItem('supabase.auth.token');
-      let token = '';
-      if (authData) {
-        const parsed = JSON.parse(authData);
-        token = parsed.currentSession?.access_token || '';
-      }
-
       let insertData: Database['public']['Tables']['leads']['Row'][] | undefined;
       let error = null;
 
       try {
         const response = await fetch(`${API_BASE_URL}/api/leads/import`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
+          headers: getAuthHeaders(),
           body: JSON.stringify({ leads: leadsToInsert, organization_id: organizationId })
         });
 

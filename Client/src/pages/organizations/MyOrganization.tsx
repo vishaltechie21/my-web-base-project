@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
 import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
-import type { Database, Json } from '../../../supabase/types/database.types'
+import type { Database } from '../../supabase/types/database.types'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
@@ -1311,7 +1311,7 @@ export default function MyOrganization() {
         status: 'active' | 'inactive' | 'suspended'
         phone?: string
         is_available_for_calls?: boolean
-        preferences?: Json
+        preferences?: any
         callerdesk_member_id?: number | null
         callerdesk_extension?: string | null
       }> = {
@@ -1334,7 +1334,7 @@ export default function MyOrganization() {
 
       // Add preferences if provided
       if (agentData.preferences !== undefined) {
-        updateData.preferences = agentData.preferences as Json;
+        updateData.preferences = agentData.preferences;
       }
 
       const { error } = await supabase

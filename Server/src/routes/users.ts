@@ -4,7 +4,10 @@ import { authenticateJWT, authorizeRole } from '../middleware/auth.js';
 
 const router = Router();
 
-// Apply auth middleware to all routes
+// Public routes (no auth required)
+router.get('/check-email', UserController.checkEmailAvailability);
+
+// Apply auth middleware to all routes below this line
 router.use(authenticateJWT);
 
 // User management routes
