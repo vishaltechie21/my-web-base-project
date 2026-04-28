@@ -1810,17 +1810,18 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
       return filters
     } else if (normalizedEntityType === 'attendance') {
+      const isEmployeeRole = userRole === 'agent' || userRole === 'manager' || userRole === 'other'
       const filters: FieldFilter[] = [
-        {
+        ...(!isEmployeeRole ? [{
           id: 'user_id',
           field: 'user_id',
           label: 'Employee',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
+          type: 'multiselect' as const,
+          operator: 'include' as const,
+          value: [] as string[],
           options: agents.length > 0 ? agents.map(a => a.name) : [],
           active: false
-        },
+        }] : []),
         {
           id: 'status',
           field: 'status',

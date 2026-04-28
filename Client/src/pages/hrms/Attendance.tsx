@@ -756,6 +756,26 @@ export default function Attendance() {
     return filtered
   }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds, todayOnLeaveIds])
 
+  // Filter attendance records for employee view based on status zoho filter
+  const filteredAttendanceRecords = useMemo(() => {
+    if (!isEmployee) return attendanceRecords
+    let filtered = [...attendanceRecords]
+
+    if (zohoFilters?.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+        if (!filter.active) return
+        if (filter.field === 'status' && filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+          const filterValues = filter.value as string[]
+          filtered = filter.operator === 'include'
+            ? filtered.filter(r => filterValues.includes(r.status))
+            : filtered.filter(r => !filterValues.includes(r.status))
+        }
+      })
+    }
+
+    return filtered
+  }, [attendanceRecords, zohoFilters, isEmployee])
+
   // Pagination calculations
   const totalItems = filteredEmployees.length
   const totalPages = Math.ceil(totalItems / itemsPerPage)
@@ -1605,7 +1625,7 @@ export default function Attendance() {
                 {isEmployee ? (
                   attendanceRecords.length > 0 && (
                     <p className="text-sm text-neutral-600">
-                      Showing {attendanceRecords.length} record{attendanceRecords.length !== 1 ? 's' : ''}
+                      Showing {filteredAttendanceRecords.length}{filteredAttendanceRecords.length !== attendanceRecords.length ? ` of ${attendanceRecords.length}` : ''} record{filteredAttendanceRecords.length !== 1 ? 's' : ''}
                     </p>
                   )
                 ) : employees.length > 0 && (
@@ -1695,7 +1715,16 @@ export default function Attendance() {
                         </tr>
                       </thead>
                       <tbody>
-                        {attendanceRecords.map((record, index) => {
+                        {filteredAttendanceRecords.length === 0 ? (
+                          <tr>
+                            <td colSpan={7} className="py-12 text-center">
+                              <div className="w-12 h-12 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                                <i className="fas fa-filter text-neutral-400 text-lg"></i>
+                              </div>
+                              <p className="text-neutral-500 text-sm">No records match the selected filter</p>
+                            </td>
+                          </tr>
+                        ) : filteredAttendanceRecords.map((record, index) => {
                           const recordDate = new Date(record.date)
                           const isToday = recordDate.toDateString() === new Date().toDateString()
 
