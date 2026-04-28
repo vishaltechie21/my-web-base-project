@@ -258,7 +258,17 @@ export class DealsBoardService {
       throw new Error('Failed to delete related timeline events')
     }
 
-    // 3. Delete leads
+    // 3. Delete tasks
+    const { error: tasksError } = await supabase
+      .from('tasks')
+      .delete()
+      .in('lead_id', ids)
+
+    if (tasksError) {
+      console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
+    }
+
+    // 4. Delete leads
     const { error: deleteError } = await supabase
       .from('leads')
       .delete()
