@@ -198,12 +198,34 @@ export default function EmployeeAttendanceDetail() {
       )
       setRecords(attendanceRecords)
 
-      // Load summary
-      const attendanceSummary = await attendanceService.getAttendanceSummary(
-        employeeId,
-        month,
-        year
-      )
+      // Load summary — fetch independently so a failure here doesn't block the rest
+      let attendanceSummary: AttendanceSummary | null = null
+      try {
+        attendanceSummary = await attendanceService.getAttendanceSummary(
+          employeeId,
+          month,
+          year
+        )
+      } catch (summaryError) {
+        console.error('Error loading attendance summary:', summaryError)
+        // Build a fallback summary from the already-loaded records
+        const presentRecords = attendanceRecords.filter(r => r.status === 'present')
+        const totalWorkHours = attendanceRecords.reduce((sum, r) => sum + (r.total_work_hours || 0), 0)
+        const lateCount = attendanceRecords.filter(r => r.remarks?.includes('Late')).length
+        attendanceSummary = {
+          total_days: attendanceRecords.length,
+          present_days: presentRecords.length,
+          absent_days: attendanceRecords.filter(r => r.status === 'absent').length,
+          half_days: attendanceRecords.filter(r => r.status === 'half_day').length,
+          on_leave_days: attendanceRecords.filter(r => r.status === 'on_leave').length,
+          total_work_hours: totalWorkHours,
+          average_work_hours: presentRecords.length > 0 ? totalWorkHours / presentRecords.length : 0,
+          early_days: attendanceRecords.filter(r => r.remarks?.includes('Early')).length,
+          on_time_days: attendanceRecords.filter(r => r.remarks?.includes('On Time')).length,
+          late_days: lateCount,
+          late_penalty_hours: 0,
+        }
+      }
       setSummary(attendanceSummary)
 
       // Load approved leave requests that overlap with the selected month
@@ -756,8 +778,15 @@ export default function EmployeeAttendanceDetail() {
     ? offDayCount * ShiftService.getShiftDurationHours(shift)
     : 0
 
-  const effectiveTotalHours = summary
-    ? Math.max(0, summary.total_work_hours + paidHolidayHours - penaltyHours)
+  // total_work_hours from summary may be 0 if no checkouts exist yet;
+  // fall back to summing directly from the loaded records
+  const totalWorkHoursFromRecords = records.reduce((sum, r) => sum + (r.total_work_hours || 0), 0)
+  const resolvedTotalWorkHours = summary
+    ? (summary.total_work_hours > 0 ? summary.total_work_hours : totalWorkHoursFromRecords)
+    : totalWorkHoursFromRecords
+
+  const effectiveTotalHours = resolvedTotalWorkHours > 0 || paidHolidayHours > 0
+    ? Math.max(0, resolvedTotalWorkHours + paidHolidayHours - penaltyHours)
     : 0
 
   const filteredTableRows = useMemo(() => {
