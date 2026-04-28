@@ -11,7 +11,7 @@ import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import StatCard from '../../components/StatCards';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
-import { CallLogService } from '../../services/CallLogService';
+import { CallLogService } from '../../services/callLogService';
 
 import {
   countActiveZohoFilters,
@@ -196,47 +196,7 @@ export default function CompletedCalls() {
   };
 
   const loadAgents = useCallback(async () => {
-    try {
-      const organizationId = user?.organization_id || user?.id;
-      if (!organizationId) return;
-
-      // Get unique agent IDs from call_logs - ONLY agents who have completed/answered calls
-      // This ensures filter shows only agents relevant to completed calls page
-      const { data: callLogsData, error: callLogsError } = await supabase
-        .from('call_logs')
-        .select('agent_id')
-        .eq('organization_id', organizationId)
-        .in('call_status', ['completed', 'answered'])
-        .not('agent_id', 'is', null);
-
-      if (callLogsError) {
-        console.error('Error loading agent IDs from calls:', callLogsError);
-        return;
-      }
-
-      // Extract unique agent IDs
-      const uniqueAgentIds = Array.from(
-        new Set((callLogsData || []).map(call => call.agent_id).filter(Boolean))
-      ) as string[];
-
-      if (uniqueAgentIds.length === 0) {
-        return;
-      }
-
-      // Fetch agent details for agents who have calls
-      const { error: agentsError } = await supabase
-        .from('users')
-        .select('id, name, phone')
-        .in('id', uniqueAgentIds)
-        .eq('role', 'agent')
-        .order('name');
-
-      if (agentsError) {
-        console.error('Error loading agents:', agentsError);
-      }
-    } catch (err) {
-      console.error('Error loading agents:', err);
-    }
+    // Agent loading is handled server-side; filter options are provided by ZohoStyleFilterPanel
   }, [user]);
 
   const loadCompletedCalls = useCallback(async () => {

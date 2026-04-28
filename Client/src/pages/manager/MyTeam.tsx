@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { UserService } from '../../services/UserService'
+import { UserService } from '../../services/userService'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 import { useNavigate } from 'react-router-dom'
@@ -28,7 +28,7 @@ export default function MyTeam() {
 
                 // Get all agents under this manager using the generic list endpoint
                 // The backend automatically filters by reporter/parent if the user is a manager
-                const agentData = await UserService.getUsers({ 
+                const agentData = await UserService.listUsers({ 
                     role: 'agent',
                     reporting_manager_id: profile.id
                 })
@@ -142,7 +142,7 @@ export default function MyTeam() {
                         preferences
                     }
 
-                    await UserService.updateUser(agent.id, updateData)
+                    await UserService.updateEmployeeProfile(agent.id, updateData)
 
                     // Update local state
                     setAgents(prev => prev.map(a => a.id === agent.id ? ({
