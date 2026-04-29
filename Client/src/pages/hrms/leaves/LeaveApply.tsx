@@ -328,7 +328,9 @@ export default function LeaveApply() {
                 required
               >
                 <option value="">Select leave type</option>
-                {visibleLeaveTypes.map((type) => (
+                {visibleLeaveTypes
+                  .filter(type => type.name && type.name.toLowerCase() !== 'select leave type')
+                  .map((type) => (
                   <option key={type.id} value={type.id}>
                     {type.name} (Max: {type.max_days_per_year} days/year)
                   </option>
