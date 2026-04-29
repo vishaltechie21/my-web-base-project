@@ -24,11 +24,10 @@ export interface CallLog {
   leads?: {
     phone: string | null;
   } | null;
-  [key: string]: any;
 }
 
 export class CallLogService {
-  static async listCallLogs(filters: any = {}): Promise<{ data: CallLog[], count: number }> {
+  static async listCallLogs(filters: Record<string, unknown> = {}): Promise<{ data: CallLog[], count: number }> {
     const qs = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {

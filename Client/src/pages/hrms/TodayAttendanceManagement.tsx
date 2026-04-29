@@ -25,16 +25,6 @@ interface AttendanceSummaryRecord {
   remarks?: string | null
 }
 
-interface MonthlyLeaveRecord {
-  user_id: string
-  total_days?: number | string | null
-}
-
-interface MonthlyTaskRecord {
-  assigned_to: string
-  status?: string | null
-}
-
 const getMonthKey = (date = new Date()) => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -153,7 +143,7 @@ export default function TodayAttendanceManagement() {
 
       if (!leaveSuccess) throw new Error('Failed to fetch leave requests')
 
-      const leaveMap = (monthlyLeaves || []).reduce<Record<string, number>>((acc: Record<string, number>, leave: any) => {
+      const leaveMap = (monthlyLeaves || []).reduce<Record<string, number>>((acc: Record<string, number>, leave: { user_id: string; total_days: number }) => {
         const userId = leave.user_id as string
         const totalDays = Number(leave.total_days || 0)
         acc[userId] = (acc[userId] || 0) + totalDays
@@ -169,7 +159,7 @@ export default function TodayAttendanceManagement() {
         endDate: nextMonthStart.toISOString()
       })
 
-      const taskMap = (monthlyTasks || []).reduce<Record<string, TaskStats>>((acc: Record<string, TaskStats>, task: any) => {
+      const taskMap = (monthlyTasks || []).reduce<Record<string, TaskStats>>((acc: Record<string, TaskStats>, task: { assigned_to: string; status: string }) => {
         const userId = task.assigned_to as string
         if (!acc[userId]) {
           acc[userId] = { total: 0, completed: 0, rate: 0 }

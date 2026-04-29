@@ -9,11 +9,10 @@ interface IndependentUser {
   id: string
   name: string | null
   email: string | null
-  phone: string | null
+  phone?: string | null
   role: string | null
-  is_approved: boolean | null
+  is_approved?: boolean | null
   created_at: string
-  [key: string]: unknown
 }
 
 export default function ManageIndependentTeam() {

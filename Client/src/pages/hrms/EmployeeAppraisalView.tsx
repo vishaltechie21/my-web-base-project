@@ -76,7 +76,7 @@ export default function EmployeeAppraisalView() {
     };
 
     if (employeeId) fetchData();
-  }, [employeeId]);
+  }, [employeeId, profile]);
 
   const handleMetricChange = (field: keyof AppraisalMetrics, value: number) => {
     setMetrics(prev => ({ ...prev, [field]: value }));

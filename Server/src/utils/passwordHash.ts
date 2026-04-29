@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import * as crypto from 'crypto';
 
 // Production-ready PBKDF2 password hashing
 // Matches client-side implementation in src/utils/hash.ts
