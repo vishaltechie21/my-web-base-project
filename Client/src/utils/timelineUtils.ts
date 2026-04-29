@@ -1,7 +1,6 @@
-import { supabase } from '../lib/supabase'
 import { timelineService, type TimelineEventWithNotes } from '../services/timelineService'
 import { UserService } from '../services/userService'
-import type { Json } from '../../supabase/types/database.types'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline'
 
 export interface AutoTimelineEventData {
@@ -20,77 +19,34 @@ export interface AutoTimelineEventData {
  */
 export async function createAutoTimelineEvent(data: AutoTimelineEventData): Promise<void> {
   try {
-    // Get current user profile from localStorage session or Supabase auth
-    let userId: string | null = null
-    const savedSession = localStorage.getItem('user_session')
+    // Use the backend API instead of direct database calls
+    const response = await fetch(`${API_BASE_URL}/api/timeline/auto-create`, {
+      method: 'POST',
+      headers: {
+        ...getAuthHeaders(),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(data)
+    });
 
-    if (savedSession) {
-      try {
-        const parsed = JSON.parse(savedSession)
-        userId = parsed.user_id
-      } catch (e) {
-        console.error('Error parsing session:', e)
-      }
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to create auto timeline event');
     }
 
-    // Fallback to Supabase auth if needed
-    if (!userId) {
-      const { data: { user } } = await supabase.auth.getUser()
-      userId = user?.id || null
-    }
-
-    if (!userId) {
-      console.error('No user ID found in session')
-      return
-    }
-
-    // Get user profile to get agent details
-    const { data: profile } = await supabase
-      .from('users')
-      .select('id, name, email, role, organization_id')
-      .eq('id', userId)
-      .single()
-
-    if (!profile) {
-      console.error('User profile not found')
-      return
-    }
-
-    // Create timeline event data
-    const timelineEventData = {
-      lead_id: data.leadId,
-      event_type: data.eventType,
-      event_subtype: (data.eventSubtype || 'outbound_call') as 'outbound_call' | 'inbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned',
-      title: data.title,
-      description: data.description,
-      metadata: (data.metadata ?? null) as Json,
-      outcome: data.outcome,
-      priority: 'normal' as const,
-      is_private: false,
-      duration: data.duration,
-      event_date: new Date().toISOString()
-    }
-
-    // Create timeline event in database
-    const eventId = await timelineService.createTimelineEvent(timelineEventData)
-
-    if (!eventId) {
-      console.error('Error creating timeline event: No event ID returned')
-      return
-    }
+    console.log('Auto timeline event created successfully');
 
     // Dispatch custom event to notify timeline components to refresh
     window.dispatchEvent(new CustomEvent('timelineEventCreated', {
       detail: {
         leadId: data.leadId,
-        eventId,
         eventType: data.eventType,
         eventSubtype: data.eventSubtype
       }
-    }))
-
+    }));
   } catch (error) {
-    console.error('Error creating timeline event:', error)
+    console.error('Error creating auto timeline event:', error);
+    // Don't throw - timeline events are supplementary, shouldn't break main flow
   }
 }
 
@@ -205,7 +161,6 @@ export function clearAllTimelineEventsFromStorage(): void {
   timelineKeys.forEach(key => {
     localStorage.removeItem(key)
   })
-
 }
 
 /**
@@ -302,7 +257,7 @@ export async function createLeadUpdateTimelineEvent(
       return
     }
 
-    // Get current user from session or Supabase auth
+    // Get current user from session (avoid direct supabase calls)
     let userId: string | null = null
     const savedSession = localStorage.getItem('user_session')
 
@@ -316,12 +271,7 @@ export async function createLeadUpdateTimelineEvent(
     }
 
     if (!userId) {
-      const { data: { user } } = await supabase.auth.getUser()
-      userId = user?.id || null
-    }
-
-    if (!userId) {
-      console.error('No user ID found')
+      console.error('No user ID found in session')
       return
     }
 
@@ -394,4 +344,3 @@ export async function createLeadUpdateTimelineEvent(
     console.error('Error creating lead update timeline event:', error)
   }
 }
-

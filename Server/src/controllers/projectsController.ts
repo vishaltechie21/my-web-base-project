@@ -16,13 +16,13 @@ export class ProjectsController {
 
       const includeHidden = req.query.includeHidden === 'true';
       const projects = await ProjectsService.getLeadsProjects(
-        organizationId || '', 
-        userRole || '', 
-        userId || '', 
+        organizationId || '',
+        userRole || '',
+        userId || '',
         includeHidden,
         req.query.organizationId as string
       );
-      
+
       return res.status(200).json(projects);
     } catch (error: unknown) {
       console.error('Error in getLeadsProjects controller:', error);
@@ -87,7 +87,7 @@ export class ProjectsController {
 
       const projectData = req.body;
       const project = await ProjectsService.createProject(projectData, organizationId, userId || '');
-      
+
       return res.status(201).json(project);
     } catch (error: unknown) {
       console.error('Error in createProject controller:', error);
@@ -153,11 +153,12 @@ export class ProjectsController {
    */
   static async releaseUnitFromHold(req: CustomRequest, res: Response) {
     try {
-      const { plotId, requesterName } = req.body;
+      const { plotId, requesterName, leadId } = req.body;
       const { userId } = req;
       if (!plotId) return res.status(400).json({ error: 'Plot ID is required' });
+      if (!leadId) return res.status(400).json({ error: 'Lead ID is required to release unit hold' });
 
-      await ProjectsService.releaseUnitFromHold(plotId, userId || '', requesterName);
+      await ProjectsService.releaseUnitFromHold(plotId, userId || '', requesterName, leadId);
       return res.status(200).json({ success: true });
     } catch (error: unknown) {
       console.error('Error in releaseUnitFromHold controller:', error);
@@ -320,11 +321,11 @@ export class ProjectsController {
   static async createPlot(req: CustomRequest, res: Response) {
     try {
       const { id } = req.params;
-      const { organizationId, userRole } = req;
+      const { organizationId, userRole, userId } = req;
       const plotData = req.body;
       if (!id) return res.status(400).json({ error: 'Project ID is required' });
 
-      const plot = await ProjectsService.createPlot(id, plotData, organizationId || null, userRole || '');
+      const plot = await ProjectsService.createPlot(id, plotData, organizationId || null, userRole || '', userId || undefined);
       return res.status(201).json(plot);
     } catch (error: unknown) {
       console.error('Error in createPlot controller:', error);
@@ -426,7 +427,7 @@ export class ProjectsController {
       if (!projectId) return res.status(400).json({ error: 'Project ID is required' });
 
       const position = await ProjectsService.findNextAvailableGridPosition(
-        projectId as string, 
+        projectId as string,
         blockId as string | undefined
       );
       return res.status(200).json(position);
