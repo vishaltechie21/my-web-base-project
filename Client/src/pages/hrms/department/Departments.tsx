@@ -7,6 +7,7 @@ import Swal from "sweetalert2";
 import type { CrmUserProfile } from "../../../types/user";
 import { mapToCrmUserProfile } from "../../../types/user";
 import { StatCard } from "../dashboard/components/StatCard";
+import { supabase } from "../../../lib/supabase";
 
 type DepartmentType = "calling" | "non_calling";
 type UserRoleFilter = "administrator" | "organization" | "manager" | "hr" | "agent" | "other";

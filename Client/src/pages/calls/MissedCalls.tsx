@@ -19,33 +19,6 @@ import {
 } from '../../utils/zohoFilters';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
 
-interface CallLog {
-  id: string;
-  organization_id: string;
-  lead_id: string | null;
-  agent_id: string | null;
-  smartflo_call_id: string;
-  call_type: 'inbound' | 'outbound';
-  caller_number: string;
-  called_number: string | null;
-  call_status: string;
-  call_duration: number | null;
-  call_start_time: string | null;
-  call_end_time: string | null;
-  call_outcome: string | null;
-  notes: string | null;
-  tata_agent_name: string | null;
-  created_at: string | null;
-  users?: {
-    name: string;
-    phone?: string | null;
-  } | null;
-  leads?: {
-    phone: string | null;
-  } | null;
-  [key: string]: unknown;
-}
-
 interface CallFilters {
   dateRange: {
     start: string;
