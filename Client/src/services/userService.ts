@@ -208,7 +208,7 @@ export class UserService {
     status?: string; 
     organization_id?: string;
     reporting_manager_id?: string;
-  }): Promise<any[]> {
+  }): Promise<CrmUserProfile[]> {
     try {
       const queryParams = new URLSearchParams();
       if (filters) {
@@ -246,7 +246,7 @@ export class UserService {
   /**
    * Update employee profile
    */
-  static async updateEmployeeProfile(id: string, data: any): Promise<any> {
+  static async updateEmployeeProfile(id: string, data: Partial<CrmUserProfile>): Promise<CrmUserProfile> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/users/profile/${id}`, {
         method: 'PUT',
@@ -270,7 +270,7 @@ export class UserService {
   /**
    * Get user by ID
    */
-  static async getUserById(id: string): Promise<any> {
+  static async getUserById(id: string): Promise<CrmUserProfile> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/users/${id}`, {
         method: 'GET',

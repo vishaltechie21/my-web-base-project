@@ -1,5 +1,5 @@
 import type { CrmUserProfile } from '../types/user'
-import { API_BASE_URL } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 
 export interface InventoryMetric {
   label: string
@@ -79,13 +79,15 @@ class InventoryDashboardService {
   }
 
     private getHeaders(): Record<string, string> {
-        if (!this.user) return { 'Content-Type': 'application/json' }
+        const authHeaders = getAuthHeaders()
+        if (!this.user) return authHeaders
+        
         const organizationId = this.user.organization_id || ''
         return {
+            ...authHeaders,
             'x-user-id': this.user.id,
             'x-user-role': this.user.role,
-            'x-organization-id': organizationId,
-            'Content-Type': 'application/json'
+            'x-organization-id': organizationId
         }
     }
 

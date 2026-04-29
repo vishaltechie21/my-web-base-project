@@ -162,7 +162,7 @@ export default function Departments() {
         await DepartmentService.deleteDepartment(id);
         await Swal.fire("Deleted!", "Department has been deleted.", "success");
         fetchDepartments();
-      } catch (err) {
+      } catch (_err) {
         Swal.fire("Error", "Could not delete department", "error");
       }
     }

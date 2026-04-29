@@ -4,8 +4,6 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
-import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
-import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
@@ -208,7 +206,7 @@ export default function CompletedCalls() {
       }
       setError(null);
 
-      const params: any = {
+      const params: Record<string, unknown> = {
         status: 'completed', // listCallLogs in backend will handle ['completed', 'answered']
         platform: activePlatformTab,
         callType: filters.callType,
@@ -238,7 +236,7 @@ export default function CompletedCalls() {
       setTableLoading(false);
       initialLoadDone.current = true;
     }
-  }, [user, filters, callLimit, currentPage, activePlatformTab]);
+  }, [filters, callLimit, currentPage, activePlatformTab]);
 
   const loadPlatformStats = useCallback(async () => {
     try {

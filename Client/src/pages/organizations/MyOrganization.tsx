@@ -1311,7 +1311,7 @@ export default function MyOrganization() {
         status: 'active' | 'inactive' | 'suspended'
         phone?: string
         is_available_for_calls?: boolean
-        preferences?: any
+        preferences?: Record<string, unknown>
         callerdesk_member_id?: number | null
         callerdesk_extension?: string | null
       }> = {

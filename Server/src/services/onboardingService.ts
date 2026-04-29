@@ -1,5 +1,5 @@
 import { supabase } from '../config/database.js';
-import crypto from 'crypto';
+import * as crypto from 'crypto';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 import { v4 as uuidv4 } from 'uuid';
 

@@ -18,20 +18,30 @@ import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { StatCard } from '../../components/StatCards.tsx'
 
-
-type ReopenRequestInfo = {
-  eventId: string;
-  requestedStage: string;
-  requestedBy: string;
-  requestedByRole: string;
-  requestedById: string | null;
-  reason: string;
-  requestedAt: string;
+export interface DealRow {
+  id: string
+  full_name?: string | null
+  first_name?: string | null
+  last_name?: string | null
+  email?: string | null
+  phone?: string | null
+  mobile?: string | null
+  company?: string | null
+  lead_source?: string | null
+  ad_platform?: string | null
+  deal_stage?: string | null
+  subsource?: string | null
+  deal_value?: number | string | null
+  assigned_user?: { name?: string | null } | null
+  created_at: string
+  reopenRequest?: {
+    requestedBy?: string | null
+    requestedByRole?: string | null
+    reason?: string | null
+    requestedStage?: string | null
+    requestedAt?: string | null
+  } | null
 }
-
-// Removed Database dependency, using any temporarily for DealRow to avoid type errors
-// In a full migration, we would define local interfaces for Leads/Deals.
-type DealRow = any;
 
 const MAX_REASON_PREVIEW_LENGTH = 140
 

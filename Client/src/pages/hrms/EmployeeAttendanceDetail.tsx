@@ -527,9 +527,6 @@ export default function EmployeeAttendanceDetail() {
         const endDate = new Date(year, month, 0)
         endDate.setHours(23, 59, 59, 999)
 
-        const fromDateStr = startDate.toISOString().split('T')[0]
-        const toDateStr = endDate.toISOString().split('T')[0]
-
         // 2. Get Biometric Device ID
         if (!organizationId) {
           toast.error('Organization ID not found')
@@ -538,7 +535,7 @@ export default function EmployeeAttendanceDetail() {
         }
         const biometricServiceInstance = new BiometricService(profile!)
         const devices = await biometricServiceInstance.getBiometricDevices(organizationId)
-        const activeDevice = devices.find((d: any) => d.is_active)
+        const activeDevice = devices.find((d: { id: string; is_active: boolean }) => d.is_active)
 
         if (!activeDevice) {
           toast.warn('No active biometric device found for automated sync')
