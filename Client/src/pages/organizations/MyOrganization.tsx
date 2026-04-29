@@ -1339,7 +1339,7 @@ export default function MyOrganization() {
 
       const { error } = await supabase
         .from('users')
-        .update(updateData)
+        .update(updateData as never)
         .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error

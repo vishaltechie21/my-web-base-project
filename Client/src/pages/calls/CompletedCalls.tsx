@@ -10,6 +10,7 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import StatCard from '../../components/StatCards';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 import { CallLogService } from '../../services/callLogService';
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 
 import {
   countActiveZohoFilters,
@@ -195,7 +196,7 @@ export default function CompletedCalls() {
 
   const loadAgents = useCallback(async () => {
     // Agent loading is handled server-side; filter options are provided by ZohoStyleFilterPanel
-  }, [user]);
+  }, []);
 
   const loadCompletedCalls = useCallback(async () => {
     try {

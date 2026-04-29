@@ -41,6 +41,7 @@ export interface DealRow {
     requestedStage?: string | null
     requestedAt?: string | null
   } | null
+  [key: string]: unknown
 }
 
 const MAX_REASON_PREVIEW_LENGTH = 140
@@ -972,7 +973,7 @@ export default function Deals() {
     zohoFilterPanelRef.current?.syncLeadSourceFilter(dealSourceFilter)
   }, [showZohoFilters, dealSourceFilter])
 
-  const getStageColor = (stage: string | null) => {
+  const getStageColor = (stage: string | null | undefined) => {
     switch (stage) {
       case 'Qualified':
         return 'bg-success-light text-success-dark border-success'

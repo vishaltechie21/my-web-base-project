@@ -134,6 +134,35 @@ Administrator (CRM Owner)
 - 📱 **Responsive Design** for all devices
 - 🔔 **Real-time Notifications** for assignments and updates
 
+## 📁 Project Structure
+
+```text
+MaxPine_CRM/
+├── Client/                 # Frontend React Application
+│   ├── src/
+│   │   ├── components/     # Reusable UI components
+│   │   ├── hooks/          # Custom React hooks
+│   │   ├── pages/          # Route components (Dashboard, Leads, etc.)
+│   │   ├── services/       # API integration services
+│   │   ├── store/          # State management
+│   │   ├── types/          # TypeScript interface definitions
+│   │   └── utils/          # Helper functions and utilities
+│   ├── package.json        # Frontend dependencies
+│   └── vite.config.ts      # Vite configuration
+├── Server/                 # Backend Node.js/Express Application
+│   ├── src/
+│   │   ├── controllers/    # Route controllers
+│   │   ├── middleware/     # Express middlewares (auth, validation, etc.)
+│   │   ├── routes/         # API route definitions
+│   │   ├── services/       # Business logic and external API integrations
+│   │   └── utils/          # Backend utilities
+│   ├── .env                # Server environment variables
+│   └── package.json        # Backend dependencies
+├── scripts/                # Deployment and utility scripts
+├── docker-compose.yml      # Docker compose configuration for services
+└── README.md               # Project documentation
+```
+
 ## 🚀 Setup & Installation
 
 ### Prerequisites

@@ -1,4 +1,5 @@
 import { API_BASE_URL, getAuthHeaders } from '../api';
+import type { CrmUserProfile } from '../types/user';
 
 interface CreateOrganizationRequest {
   name: string;
