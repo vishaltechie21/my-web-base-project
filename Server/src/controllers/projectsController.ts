@@ -321,11 +321,11 @@ export class ProjectsController {
   static async createPlot(req: CustomRequest, res: Response) {
     try {
       const { id } = req.params;
-      const { organizationId, userRole } = req;
+      const { organizationId, userRole, userId } = req;
       const plotData = req.body;
       if (!id) return res.status(400).json({ error: 'Project ID is required' });
 
-      const plot = await ProjectsService.createPlot(id, plotData, organizationId || null, userRole || '');
+      const plot = await ProjectsService.createPlot(id, plotData, organizationId || null, userRole || '', userId || undefined);
       return res.status(201).json(plot);
     } catch (error: unknown) {
       console.error('Error in createPlot controller:', error);

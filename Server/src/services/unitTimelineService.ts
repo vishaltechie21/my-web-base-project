@@ -33,6 +33,29 @@ export class UnitTimelineService {
    */
   static async getUnitTimelineEvents(plotId: string, organizationId: string | null, userRole: string): Promise<UnitTimelineEventWithCreator[]> {
     try {
+      // First, get the plot's organization_id to ensure proper authorization
+      const { data: plotData, error: plotError } = await supabase
+        .from('plots')
+        .select(`
+          project_id,
+          projects!inner (
+            organization_id
+          )
+        `)
+        .eq('id', plotId)
+        .single();
+
+      if (plotError || !plotData) {
+        throw new Error('Plot not found');
+      }
+
+      const plotOrgId = (plotData.projects as any)?.organization_id;
+
+      // Authorization check: user must be administrator or belong to the same organization
+      if (userRole !== 'administrator' && organizationId !== plotOrgId) {
+        throw new Error('Unauthorized to view timeline for this plot');
+      }
+
       let query = supabase
         .from('unit_timeline_events')
         .select(`
@@ -46,9 +69,9 @@ export class UnitTimelineService {
         .eq('plot_id', plotId)
         .order('event_date', { ascending: false });
 
-      // Apply organization filter if not administrator
-      if (userRole !== 'administrator' && organizationId) {
-        query = query.eq('organization_id', organizationId);
+      // Filter by the plot's organization_id for data consistency
+      if (plotOrgId) {
+        query = query.eq('organization_id', plotOrgId);
       }
 
       const { data: events, error: eventsError } = await query;
@@ -71,9 +94,9 @@ export class UnitTimelineService {
    * Create a new unit timeline event
    */
   static async createUnitTimelineEvent(
-    eventData: CreateUnitTimelineEventData, 
-    userId: string, 
-    userRole: string, 
+    eventData: CreateUnitTimelineEventData,
+    userId: string,
+    userRole: string,
     orgId: string | null
   ): Promise<string> {
     try {
@@ -94,7 +117,7 @@ export class UnitTimelineService {
       }
 
       const plotOrgId = (plotData.projects as any)?.organization_id;
-      
+
       // Permission check: must belong to the same organization or be administrator
       if (userRole !== 'administrator' && orgId !== plotOrgId) {
         throw new Error('Unauthorized to create timeline event for this plot');
@@ -144,7 +167,7 @@ export class UnitTimelineService {
    * Update a unit timeline event
    */
   static async updateUnitTimelineEvent(
-    eventId: string, 
+    eventId: string,
     updates: Partial<UnitTimelineEvent>,
     userId: string,
     userRole: string,
@@ -191,18 +214,18 @@ export class UnitTimelineService {
     orgId: string | null
   ): Promise<void> {
     try {
-       // Fetch event first to check ownership
-       const { data: event, error: fetchError } = await supabase
-       .from('unit_timeline_events')
-       .select('organization_id')
-       .eq('id', eventId)
-       .single();
+      // Fetch event first to check ownership
+      const { data: event, error: fetchError } = await supabase
+        .from('unit_timeline_events')
+        .select('organization_id')
+        .eq('id', eventId)
+        .single();
 
-     if (fetchError || !event) throw new Error('Event not found');
+      if (fetchError || !event) throw new Error('Event not found');
 
-     if (userRole !== 'administrator' && orgId !== event.organization_id) {
-       throw new Error('Unauthorized to delete this timeline event');
-     }
+      if (userRole !== 'administrator' && orgId !== event.organization_id) {
+        throw new Error('Unauthorized to delete this timeline event');
+      }
 
       const { error } = await supabase
         .from('unit_timeline_events')
