@@ -60,6 +60,13 @@ export interface LeaveType {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  // Advanced HR fields
+  probation_eligible?: boolean;
+  probation_months_required?: number;
+  is_short_leave?: boolean;
+  max_days_per_month?: number;
+  max_hours_per_leave?: number;
+  max_leaves_per_month?: number;
 }
 
 export type LeaveRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
@@ -78,6 +85,11 @@ export interface LeaveRequest {
   rejection_reason: string | null;
   created_at: string;
   updated_at: string;
+  // Short Leave fields
+  is_short_leave?: boolean;
+  sl_date?: string;
+  sl_start_time?: string;
+  sl_hours?: number;
   leave_type?: LeaveType;
   user?: { id: string; name: string; email: string };
   approver?: { id: string; name: string; email: string };

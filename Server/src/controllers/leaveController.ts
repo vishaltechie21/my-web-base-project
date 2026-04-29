@@ -76,6 +76,29 @@ export class LeaveController {
   }
 
   /**
+   * Cancel leave request
+   * POST /api/leaves/cancel/:id
+   */
+  static async cancelLeave(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, error: 'Request ID is required' });
+        return;
+      }
+      const data = await LeaveService.cancelLeave(id, userId);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
    * Get requests
    * GET /api/leaves/requests
    */
@@ -310,7 +333,7 @@ export class LeaveController {
       }
       const { organizationId: reqOrgId, ...holidayData } = req.body;
       const organizationId = reqOrgId || userId;
-      const data = await LeaveService.createHoliday(organizationId, userId, holidayData);
+      const data = await LeaveService.createHoliday(organizationId, holidayData);
       res.status(201).json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });

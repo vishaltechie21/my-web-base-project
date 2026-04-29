@@ -162,7 +162,7 @@ export default function Departments() {
         await DepartmentService.deleteDepartment(id);
         await Swal.fire("Deleted!", "Department has been deleted.", "success");
         fetchDepartments();
-      } catch (err) {
+      } catch (_err) {
         Swal.fire("Error", "Could not delete department", "error");
       }
     }
@@ -605,7 +605,7 @@ function AddMemberModal({
 
       if (error) throw error;
       // Map raw user data to CrmUserProfile format
-      const mappedUsers = (data || []).map(mapToCrmUserProfile).filter((u): u is CrmUserProfile => u !== null);
+      const mappedUsers = (data || []).map(mapToCrmUserProfile).filter((u: CrmUserProfile | null): u is CrmUserProfile => u !== null);
       setUsers(mappedUsers);
 
       // If we don't have available profile types yet, fetch all for filter
@@ -616,7 +616,7 @@ function AddMemberModal({
           .not("profile_type", "is", null);
 
         if (allTypes) {
-          const uniqueTypes = Array.from(new Set(allTypes.map(u => u.profile_type).filter(Boolean))) as string[];
+          const uniqueTypes = Array.from(new Set(allTypes.map((u: { profile_type: string | null }) => u.profile_type).filter(Boolean))) as string[];
           setAvailableProfileTypes(uniqueTypes);
         }
       }
@@ -1077,7 +1077,7 @@ function ViewMembersModal({
 
         if (error) throw error;
         // Map raw user data to CrmUserProfile format
-        const mappedMembers = (data || []).map(mapToCrmUserProfile).filter((u): u is CrmUserProfile => u !== null);
+        const mappedMembers = (data || []).map(mapToCrmUserProfile).filter((u: CrmUserProfile | null): u is CrmUserProfile => u !== null);
         setMembers(mappedMembers);
       } catch (err) {
         console.error("Error fetching members:", err);
