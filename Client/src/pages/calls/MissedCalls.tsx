@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CallLogService, type CallLog } from '../../services/callLogService';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
-import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
@@ -122,7 +121,7 @@ export default function MissedCalls() {
       }
       setError(null);
 
-      const params: any = {
+      const params: Record<string, unknown> = {
         status: 'missed',
         platform: activePlatformTab,
         callType: filters.callType,
@@ -153,7 +152,7 @@ export default function MissedCalls() {
       setTableLoading(false);
       initialLoadDone.current = true;
     }
-  }, [user, filters, callLimit, currentPage, activePlatformTab]);
+  }, [filters, callLimit, currentPage, activePlatformTab]);
 
   const loadPlatformStats = useCallback(async () => {
     try {

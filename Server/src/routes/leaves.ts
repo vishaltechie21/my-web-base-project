@@ -14,6 +14,7 @@ router.put('/types/:id', LeaveController.updateLeaveType);
 router.delete('/types/:id', LeaveController.deactivateLeaveType);
 
 router.post('/request', LeaveController.requestLeave);
+router.post('/cancel/:id', LeaveController.cancelLeave);
 router.get('/requests', LeaveController.getLeaveRequests);
 router.post('/approve', LeaveController.approveLeave);
 router.post('/reject', LeaveController.rejectLeave);

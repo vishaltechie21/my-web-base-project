@@ -674,16 +674,8 @@ export default function Leaves() {
                   : 'Manage leave requests and balances'}
             </p>
           </div>
-          {canRequestOwnLeave && (
-            <button
-              onClick={() => setShowRequestForm(true)}
-              className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
-            >
-              <i className="fas fa-plus mr-2"></i>
-              Request Leave
-            </button>
-          )}
         </div>
+
         <div className="flex items-center space-x-4">
           {(profile?.role === 'organization' || isHrControlMode) && (
             <div className="flex items-center space-x-2">
@@ -1161,8 +1153,10 @@ export default function Leaves() {
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="">Select leave type</option>
-                  {leaveTypes.map((type) => (
-                    <option key={type.id} value={type.id}>{type.name}</option>
+                  {leaveTypes
+                    .filter(type => type.name && type.name.toLowerCase() !== 'select leave type')
+                    .map((type) => (
+                      <option key={type.id} value={type.id}>{type.name}</option>
                   ))}
                 </select>
                 {(() => {

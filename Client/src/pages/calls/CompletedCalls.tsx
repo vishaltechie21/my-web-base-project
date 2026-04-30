@@ -4,14 +4,13 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
-import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
-import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import StatCard from '../../components/StatCards';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 import { CallLogService } from '../../services/callLogService';
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 
 import {
   countActiveZohoFilters,
@@ -197,7 +196,7 @@ export default function CompletedCalls() {
 
   const loadAgents = useCallback(async () => {
     // Agent loading is handled server-side; filter options are provided by ZohoStyleFilterPanel
-  }, [user]);
+  }, []);
 
   const loadCompletedCalls = useCallback(async () => {
     try {
@@ -208,7 +207,7 @@ export default function CompletedCalls() {
       }
       setError(null);
 
-      const params: any = {
+      const params: Record<string, unknown> = {
         status: 'completed', // listCallLogs in backend will handle ['completed', 'answered']
         platform: activePlatformTab,
         callType: filters.callType,
@@ -238,7 +237,7 @@ export default function CompletedCalls() {
       setTableLoading(false);
       initialLoadDone.current = true;
     }
-  }, [user, filters, callLimit, currentPage, activePlatformTab]);
+  }, [filters, callLimit, currentPage, activePlatformTab]);
 
   const loadPlatformStats = useCallback(async () => {
     try {
