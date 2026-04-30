@@ -17,7 +17,19 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 
-type Lead = Database['public']['Tables']['leads']['Row']
+// Simple Lead type definition (replace with proper Database type when available)
+type Lead = {
+  id: string
+  full_name?: string | null
+  first_name?: string | null
+  last_name?: string | null
+  email?: string | null
+  phone?: string | null
+  mobile?: string | null
+  company?: string | null
+  [key: string]: unknown
+}
+
 import TaskWidget from '../../components/TaskWidget'
 import { StatCard } from '../../components/StatCards'
 
@@ -40,7 +52,7 @@ const readFileAsDataUrl = (file: File): Promise<string> => {
 }
 
 const toCrmUserProfiles = (
-  users: Database['public']['Tables']['users']['Row'][] | null | undefined
+  users: unknown[] | null | undefined
 ): CrmUserProfile[] =>
   (users || [])
     .map((user) => mapToCrmUserProfile(user))
@@ -649,12 +661,12 @@ export default function MyOrganization() {
 
       // Send notifications asynchronously (non-blocking) after UI update
       if (updatedLead && profile) {
-        const leadName = leadToAssign?.full_name ||
+        const leadName: string = (leadToAssign?.full_name ||
           leadToAssign?.first_name ||
           leadToAssign?.last_name ||
           updatedLead.full_name ||
           `${updatedLead.first_name || ''} ${updatedLead.last_name || ''}`.trim() ||
-          'Unknown Lead'
+          'Unknown Lead') as string
 
         // Fire and forget - don't await to avoid blocking
         sendLeadAssignmentNotifications({
