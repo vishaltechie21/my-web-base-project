@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService } from '../../services/hrmsDashboardService'
 import { useProfile } from '../../hooks/useProfile'
+import Loader from '../../components/Loader'
 
 export interface UpcomingBirthday {
   id: string
@@ -77,9 +78,7 @@ export default function UpcomingBirthdaysWidget({
             Upcoming Birthdays
           </h2>
         </div>
-        <div className="flex items-center justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-        </div>
+        <Loader embedded label="Checking birthdays..." />
       </div>
     )
   }
@@ -184,4 +183,3 @@ export default function UpcomingBirthdaysWidget({
     </div>
   )
 }
-

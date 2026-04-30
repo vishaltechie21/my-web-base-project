@@ -17,6 +17,7 @@ import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { StatCard } from '../../components/StatCards.tsx'
+import Loader from '../../components/Loader'
 
 export interface DealRow {
   id: string
@@ -1321,17 +1322,12 @@ export default function Deals() {
           <div className="mb-8">
             <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
               {loading ? (
-                <div className="p-12 text-center">
-                  <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                    <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-                  </div>
-                  <p className="text-neutral-600 text-lg">
-                    {viewType === 'won' ? 'Loading won deals...' :
-                      viewType === 'lost' ? 'Loading lost deals...' :
-                        viewType === 'reopen' ? 'Loading reopen requests...' :
-                          'Loading deals...'}
-                  </p>
-                </div>
+                <Loader
+                  label={viewType === 'won' ? 'Loading won deals...' :
+                    viewType === 'lost' ? 'Loading lost deals...' :
+                      viewType === 'reopen' ? 'Loading reopen requests...' :
+                        'Loading deals...'}
+                />
               ) : error ? (
                 <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
                   <div className="flex items-center">
