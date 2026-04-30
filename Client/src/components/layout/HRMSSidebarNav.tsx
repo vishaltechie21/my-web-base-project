@@ -191,11 +191,11 @@ export default function HRMSSidebarNav({
 
   // Show sections based on permissions - strict permission control
   const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees;
-  const showAttendance = canManageAttendance || isHr || isManager || isAgent;
-  const showLeaves = canApproveLeaves || isHr || isManager || isAgent;
-  const showPerformance = canManagePerformance || isHr || isManager || isAgent;
-  const showDocuments = canManageDocuments || isHr || isManager || isAgent;
-  const showTasks = canManageHrTasks || isHr || isManager || isAgent;
+  const showAttendance = canManageAttendance || isHr || isManager || isAgent || isOther;
+  const showLeaves = canApproveLeaves || isHr || isManager || isAgent || isOther;
+  const showPerformance = canManagePerformance || isHr || isManager || isAgent || isOther;
+  const showDocuments = canManageDocuments || isHr || isManager || isAgent || isOther;
+  const showTasks = canManageHrTasks || isHr || isManager || isAgent || isOther;
   const showBoarding =
     (canManageOnboarding || canManageOffboarding) &&
     !isAgent &&

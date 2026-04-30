@@ -522,12 +522,12 @@ export class HrmsDashboardService {
 
     const leaveBalancesPromise = supabase
       .from(LEAVE_BALANCES_TABLE)
-      .select('*, leave_type:leave_type_id(name)')
+      .select('*, leave_type:leave_types(name)')
       .eq('user_id', agentId);
 
     const pendingLeavesPromise = supabase
       .from(LEAVE_REQUESTS_TABLE)
-      .select('*, leave_type:leave_type_id(name)')
+      .select('*, leave_type:leave_types(name)')
       .eq('user_id', agentId)
       .eq('status', 'pending')
       .order('created_at', { ascending: false })
