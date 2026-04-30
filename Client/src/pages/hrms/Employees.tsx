@@ -709,8 +709,14 @@ export default function Employees() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="bg-white divide-y divide-neutral-200">
-                    {paginatedEmployees.length === 0 ? (
+                  <tbody className="bg-white divide-y divide-neutral-200 relative min-h-[400px]">
+                    {isPaginating ? (
+                      <tr>
+                        <td colSpan={5} className="px-6 py-20 text-center">
+                          <Loader embedded label="Updating page..." />
+                        </td>
+                      </tr>
+                    ) : paginatedEmployees.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="px-6 py-12 text-center">
                           <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">

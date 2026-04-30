@@ -291,7 +291,7 @@ export default function LeaveApply() {
   });
 
   return (
-    <RoleGuard allowedRoles={['agent', 'manager', 'hr', 'organization', 'administrator']}>
+    <RoleGuard allowedRoles={['agent', 'manager', 'hr', 'organization', 'administrator', 'other']}>
       <div className="mx-auto w-full max-w-7xl p-6">
         
         <div className="mb-8 flex items-center justify-between">

@@ -40,21 +40,41 @@ export class HrmsDocumentController {
    */
   static async getDocuments(req: Request, res: Response): Promise<void> {
     try {
-      const { userId, documentType } = req.query;
+      const { userId, documentType, organizationId } = req.query;
 
       let query = supabase
         .from('hrms_documents')
         .select(`
           *,
           uploaded_by_user:users!hrms_documents_uploaded_by_fkey (id, name),
-          user:users!hrms_documents_user_id_fkey (id, name, email)
+          user:users!hrms_documents_user_id_fkey (id, name, email, organization_id)
         `);
-
-      if (userId) {
+      
+      if (organizationId) {
+        // Filter by organization via the joined users table
+        query = query.eq('user.organization_id', organizationId);
+      } else if (userId) {
         if (Array.isArray(userId)) {
-          query = query.in('user_id', userId);
+          const validIds = userId.filter(id => 
+            id && 
+            typeof id === 'string' && 
+            id !== '[object Object]' && 
+            !id.includes('[object') &&
+            id.length > 30
+          );
+          
+          if (validIds.length === 0) {
+            res.json({ success: true, data: [] });
+            return;
+          }
+          query = query.in('user_id', validIds);
         } else {
-          query = query.eq('user_id', userId);
+          const userIdStr = String(userId);
+          if (userIdStr === '[object Object]' || userIdStr.includes('[object') || userIdStr.length <= 30) {
+            res.json({ success: true, data: [] });
+            return;
+          }
+          query = query.eq('user_id', userIdStr);
         }
       }
 
@@ -66,8 +86,14 @@ export class HrmsDocumentController {
 
       if (error) throw error;
       res.json({ success: true, data: data || [] });
-    } catch (error) {
-      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    } catch (error: any) {
+      console.error('Error in getDocuments:', error);
+      res.status(500).json({ 
+        success: false, 
+        error: error.message || (typeof error === 'string' ? error : 'Internal server error'),
+        code: error.code,
+        details: error
+      });
     }
   }
 

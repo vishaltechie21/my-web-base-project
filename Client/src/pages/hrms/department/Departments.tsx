@@ -784,11 +784,10 @@ function AddMemberModal({
           </div>
         </div>
 
-        {/* User List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
           {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <div className="py-20">
+              <Loader embedded label="Loading members..." />
             </div>
           ) : users.length === 0 ? (
             <div className="text-center py-10">
@@ -1110,8 +1109,8 @@ function ViewMembersModal({
         {/* List */}
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <div className="py-20">
+              <Loader embedded label="Loading members..." />
             </div>
           ) : members.length === 0 ? (
             <div className="text-center py-12">

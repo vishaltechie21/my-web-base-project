@@ -34,11 +34,14 @@ export class OnboardingManagementService {
         }
       })
 
+      const headers = this.getAuthHeaders() as Record<string, string>;
+      if (headers['Content-Type']) {
+        delete headers['Content-Type'];
+      }
+
       const response = await fetch(`${API_BASE_URL}/api/onboarding/create`, {
         method: 'POST',
-        headers: this.getAuthHeaders(), // fetch correctly handles FormData with auth headers usually, but some browser/server combos need care.
-        // Actually, you MUST NOT set Content-Type if using FormData, 
-        // but 'getAuthHeaders' might have it.
+        headers,
         body: formData
       })
 

@@ -29,14 +29,21 @@ function getAutoLabel(pathname: string): string {
 
 const Loader: FC<LoaderProps> = ({ label, fullScreen = false, embedded = false, className }) => {
   const effectiveLabel = label ?? getAutoLabel(window.location.pathname)
+  
+  const Spinner = () => (
+    <div className="premium-loader">
+      <div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div>
+    </div>
+  )
+
   if (fullScreen) {
     return (
-      <div className={`min-h-screen flex items-center justify-center bg-neutral-50 ${className ?? ''}`}>
+      <div className={`loader-overlay ${className ?? ''}`}>
         <div className="text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl" aria-hidden></i>
+          <div className="mb-6 flex justify-center transform scale-75">
+            <Spinner />
           </div>
-          <p className="text-neutral-600 text-lg">{effectiveLabel}</p>
+          <p className="text-neutral-600 text-xl font-medium tracking-wide animate-pulse">{effectiveLabel}</p>
         </div>
       </div>
     )
@@ -44,25 +51,24 @@ const Loader: FC<LoaderProps> = ({ label, fullScreen = false, embedded = false, 
 
   if (embedded) {
     return (
-      <div className={`py-12 text-center ${className ?? ''}`}>
-        <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-          <i className="fas fa-spinner fa-spin text-primary text-2xl" aria-hidden></i>
+      <div className={`py-12 flex flex-col items-center justify-center text-center ${className ?? ''}`}>
+        <div className="mb-4 flex justify-center transform scale-50">
+          <Spinner />
         </div>
-        <p className="text-neutral-600">{effectiveLabel}</p>
+        <p className="text-neutral-500 font-medium">{effectiveLabel}</p>
       </div>
     )
   }
 
   return (
-    <div className={`mx-auto w-full max-w-7xl p-6 ${className ?? ''}`}>
-      <div className="p-12 text-center">
-        <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-          <i className="fas fa-spinner fa-spin text-primary text-2xl" aria-hidden></i>
-        </div>
-        <p className="text-neutral-600 text-lg">{effectiveLabel}</p>
+    <div className={`flex flex-col items-center justify-center py-12 ${className ?? ''}`}>
+      <div className="mb-4 flex justify-center transform scale-50">
+        <Spinner />
       </div>
+      <p className="text-neutral-500 font-medium">{effectiveLabel}</p>
     </div>
   )
 }
+
 
 export default Loader

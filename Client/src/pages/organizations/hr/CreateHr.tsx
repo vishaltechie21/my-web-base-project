@@ -8,6 +8,7 @@ import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from
 import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
 import { HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS, type OrganizationPermission } from '../../../utils/permissions'
+import Loader from '../../../components/Loader'
 
 interface FormState {
   name: string
@@ -174,13 +175,7 @@ export default function CreateHr() {
   }
 
   if (profileLoading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl">
-        <div className="bg-background-secondary p-8 rounded-lg shadow-lg border text-center">
-          <p className="text-neutral-600">Loading...</p>
-        </div>
-      </div>
-    )
+    return <Loader label="Verifying access..." />
   }
 
   return (

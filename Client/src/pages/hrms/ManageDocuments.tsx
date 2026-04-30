@@ -151,29 +151,25 @@ export default function ManageDocuments() {
                 setEmployees(loadedEmployees)
 
                 // Load documents
-                let userIds: string[] = []
-                if (selectedEmployee) {
-                    userIds = [selectedEmployee]
-                } else {
-                    // Get all employee IDs
-                    userIds = loadedEmployees.map(e => e.id)
-                    // Also include organization themselves if not already in the list
-                    const orgIdToInclude = profile.role === 'organization' ? profile.id : (profile.role === 'administrator' ? effectiveOrgId : null)
-                    if (orgIdToInclude && !userIds.includes(orgIdToInclude)) {
-                        userIds.push(orgIdToInclude)
-                    }
-                }
-
-                // Load documents for all user IDs
-                if (userIds.length > 0) {
-                    try {
-                        const docs = await documentService.getDocuments(userIds)
+                try {
+                    const organizationId = profile.role === 'organization' ? profile.id : (profile.role === 'administrator' ? effectiveOrgId : profile.organization_id);
+                    
+                    if (selectedEmployee) {
+                        console.log('Fetching documents for single employee:', selectedEmployee)
+                        const docs = await documentService.getDocuments(selectedEmployee)
                         setDocuments(docs)
-                    } catch (error) {
-                        console.error('Error loading documents:', error)
-                        setDocuments([])
+                    } else if (organizationId) {
+                        console.log('Fetching documents for organizationId:', organizationId)
+                        const docs = await documentService.getDocuments(undefined, undefined, organizationId)
+                        setDocuments(docs)
+                    } else {
+                        // Fallback: search for just the current user
+                        console.log('Fetching documents for current user:', profile.id)
+                        const docs = await documentService.getDocuments(profile.id)
+                        setDocuments(docs)
                     }
-                } else {
+                } catch (error) {
+                    console.error('Error loading documents:', error)
                     setDocuments([])
                 }
 
