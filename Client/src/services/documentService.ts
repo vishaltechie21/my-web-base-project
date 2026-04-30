@@ -88,16 +88,30 @@ export class DocumentService {
    * Get documents for user(s)
    */
   async getDocuments(
-    userId: string | string[],
-    documentType?: DocumentType
+    userId?: string | string[],
+    documentType?: DocumentType,
+    organizationId?: string
   ): Promise<HRMSDocument[]> {
     try {
       const params = new URLSearchParams()
-      if (Array.isArray(userId)) {
-        userId.forEach(id => params.append('userId', id))
-      } else {
-        params.append('userId', userId)
+      
+      if (organizationId) {
+        params.append('organizationId', organizationId)
+      } else if (userId) {
+        if (Array.isArray(userId)) {
+          userId
+            .filter(id => {
+              if (!id || typeof id !== 'string') return false;
+              if (id === '[object Object]' || id.includes('[object')) return false;
+              // Ensure it looks like a UUID (approximate check)
+              return id.length > 30; 
+            })
+            .forEach(id => params.append('userId', id))
+        } else if (typeof userId === 'string' && userId.length > 30 && userId !== '[object Object]') {
+          params.append('userId', userId)
+        }
       }
+      
       if (documentType) params.append('documentType', documentType)
 
       const response = await fetch(`${API_BASE_URL}/api/hrms-documents?${params.toString()}`, {
@@ -106,6 +120,7 @@ export class DocumentService {
 
       if (!response.ok) {
         const error = await response.json()
+        console.error('Document API Error Details:', error)
         throw new Error(error.error || 'Failed to fetch documents')
       }
 

@@ -93,8 +93,8 @@ export class OnboardingService {
     // Handle resume upload if provided (store as document)
     let resumePath: string | null = null;
     if (data.resume_file) {
-      // For now, store resume reference - actual file storage would be handled by frontend
-      resumePath = `resume_${crypto.randomUUID()}_${data.resume_file.originalname}`;
+      // Use the Cloudinary URL from the file object
+      resumePath = (data.resume_file as any).path || (data.resume_file as any).secure_url || null;
     }
 
     // Create user
@@ -126,6 +126,27 @@ export class OnboardingService {
 
     if (userError || !newUser) {
       throw new Error(`Failed to create user: ${userError?.message || 'Unknown error'}`);
+    }
+
+    // If there was a resume, also create a record in hrms_documents so it shows up in Manage Documents
+    if (resumePath && data.resume_file) {
+      try {
+        await supabase.from('hrms_documents').insert({
+          user_id: newUser.id,
+          document_type: 'other', // Or 'resume' if you add it to the enum
+          title: `Resume - ${data.name}`,
+          file_path: resumePath,
+          file_name: data.resume_file.originalname,
+          file_size: data.resume_file.size,
+          mime_type: data.resume_file.mimetype,
+          uploaded_by: currentUser.id,
+          is_confidential: false,
+          metadata: { onboarding_resume: true }
+        });
+      } catch (docError) {
+        console.error('Error creating hrms_document record for resume:', docError);
+        // We don't throw here as the user was created successfully
+      }
     }
 
     // Get default checklist
