@@ -418,6 +418,7 @@ export default function MyPerformance() {
                   </div>
                 }
                 variant="primary"
+                onClick={() => navigate('/hrms/performance/analytics')}
               />
 
               <StatCard
@@ -426,6 +427,7 @@ export default function MyPerformance() {
                 icon="fas fa-users"
                 subtext="Active employees tracked"
                 variant="success"
+                onClick={() => navigate('/hrms/employees')}
               />
 
               <StatCard
@@ -434,6 +436,7 @@ export default function MyPerformance() {
                 icon="fas fa-tasks"
                 subtext={`${overallMetrics.totalCompletedTasks} / ${overallMetrics.totalTasks} tasks`}
                 variant="warning"
+                onClick={() => navigate('/hrms/tasks')}
               />
 
               <StatCard
@@ -442,6 +445,7 @@ export default function MyPerformance() {
                 icon="fas fa-exclamation-triangle"
                 subtext="Requires attention"
                 variant="error"
+                onClick={() => navigate('/hrms/performance')}
               />
             </div>
 

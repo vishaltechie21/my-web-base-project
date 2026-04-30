@@ -46,8 +46,16 @@ export class OnboardingManagementService {
       })
 
       if (!response.ok) {
-        const result = await response.json()
-        throw new Error(result.error || 'Failed to create onboarding')
+        // Safely parse error — server may return plain text (e.g. multer/nginx "Bad Request")
+        let errorMessage = 'Failed to create onboarding'
+        try {
+          const result = await response.json()
+          errorMessage = result.error || errorMessage
+        } catch {
+          const text = await response.text().catch(() => '')
+          if (text) errorMessage = text
+        }
+        throw new Error(errorMessage)
       }
       const result = await response.json()
       return result.data

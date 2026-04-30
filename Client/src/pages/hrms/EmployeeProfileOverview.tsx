@@ -828,7 +828,7 @@ function ManagerSection({
   const handleManagerChange = async (managerId: string) => {
     setSaving(true)
     try {
-      await onUpdateManager(managerId || null)
+      await onUpdateManager(managerId && managerId !== '' ? managerId : null)
     } catch (error) {
       console.error('Error assigning manager:', error)
       await Swal.fire('Error', 'Failed to assign manager', 'error')

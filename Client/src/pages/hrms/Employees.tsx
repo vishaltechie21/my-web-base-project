@@ -202,9 +202,22 @@ export default function Employees() {
   // Employees list (gate for filtering)
   const baseEmployees = useMemo(() => employees, [employees])
 
+  // Capture special filters from URL
+  const filterType = useMemo(
+    () => new URLSearchParams(location.search).get('filter'),
+    [location.search]
+  )
+
   // Apply filters and search to employees
   const filteredEmployees = useMemo(() => {
     let filtered = [...baseEmployees]
+
+    // Apply URL filter types (e.g. from Assign HR dashboard)
+    if (filterType === 'assigned') {
+      filtered = filtered.filter(emp => Boolean(emp.hr_manager_id))
+    } else if (filterType === 'unassigned') {
+      filtered = filtered.filter(emp => !emp.hr_manager_id)
+    }
 
     // Apply search filter - search in name, email, and role
     if (debouncedSearchTerm) {
@@ -281,7 +294,7 @@ export default function Employees() {
     }
 
     return filtered
-  }, [baseEmployees, zohoFilters, debouncedSearchTerm, selectedRoleFilter, selectedDepartment])
+  }, [baseEmployees, zohoFilters, debouncedSearchTerm, selectedRoleFilter, selectedDepartment, filterType])
 
   // When highlighting birthdays, jump to the page that contains the first birthday employee
   useEffect(() => {

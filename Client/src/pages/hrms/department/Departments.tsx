@@ -218,18 +218,12 @@ export default function Departments() {
           </div>
 
           {/* ================= STATS ================= */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
             <StatCard
               title="Total Departments"
               value={departments.length.toString()}
               icon="fas fa-building"
               variant="primary"
-            />
-            <StatCard
-              title="Active Departments"
-              value={departments.filter((d) => d.is_active).length.toString()}
-              icon="fas fa-check-circle"
-              variant="success"
             />
             <StatCard
               title="Total Members"
