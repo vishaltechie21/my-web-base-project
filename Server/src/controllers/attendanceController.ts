@@ -92,6 +92,49 @@ export class AttendanceController {
   }
 
   /**
+   * Get attendance summary for multiple users within range
+   * GET /api/attendance/summary/range
+   */
+  static async getAttendanceSummaryRange(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole } = getRequestContext(req);
+      if (userRole === 'agent') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+      
+      const userIdsQuery = req.query.userIds as string;
+      const startDate = req.query.startDate as string;
+      const endDate = req.query.endDate as string;
+
+      if (!userIdsQuery || !startDate || !endDate) {
+        res.status(400).json({ success: false, error: 'userIds, startDate, and endDate are required' });
+        return;
+      }
+
+      const userIds = userIdsQuery.split(',').map(id => id.trim()).filter(Boolean);
+      
+      const results: Record<string, any> = {};
+      
+      // Fetch summaries for each user in the list
+      await Promise.all(userIds.map(async (uid) => {
+        const parts = startDate.split('-').map(Number);
+        const y = parts[0];
+        const m = parts[1];
+        if (typeof y !== 'number' || typeof m !== 'number' || isNaN(y) || isNaN(m)) {
+          results[uid] = { error: 'Invalid date format' };
+          return;
+        }
+        results[uid] = await AttendanceService.getAttendanceSummary(uid, m, y);
+      }));
+
+      res.json({ success: true, data: results });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
    * Mark check-out
    * POST /api/attendance/check-out
    */

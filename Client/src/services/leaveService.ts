@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type {
   LeaveType,
@@ -12,38 +12,19 @@ import type {
 export class LeaveService {
   constructor(private user: CrmUserProfile) { }
 
-  private getAuthHeaders(): HeadersInit {
-    const savedSession = localStorage.getItem('user_session')
-    let userId = ''
-    let userRole = ''
-
-    if (savedSession) {
-      try {
-        const session = JSON.parse(savedSession)
-        userId = session.user_id || ''
-        userRole = session.role || ''
-      } catch (e) {
-        console.error('Error parsing session:', e)
-      }
-    }
-
-    return {
-      'Content-Type': 'application/json',
-      'X-User-Id': userId,
-      'X-User-Role': userRole,
-    }
-  }
-
   /**
    * Get leave types for organization
    */
   async getLeaveTypes(organizationId: string): Promise<LeaveType[]> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/leaves/types?organizationId=${organizationId}`, {
-        headers: this.getAuthHeaders()
+        headers: getAuthHeaders()
       })
 
-      if (!response.ok) throw new Error('Failed to fetch leave types')
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to fetch leave types');
+      }
       const result = await response.json()
       return result.data || []
     } catch (error) {
@@ -67,7 +48,7 @@ export class LeaveService {
     try {
       const response = await fetch(`${API_BASE_URL}/api/leaves/types`, {
         method: 'POST',
-        headers: this.getAuthHeaders(),
+        headers: getAuthHeaders(),
         body: JSON.stringify({ organizationId, ...data })
       })
 
@@ -90,7 +71,7 @@ export class LeaveService {
     try {
       const response = await fetch(`${API_BASE_URL}/api/leaves/request`, {
         method: 'POST',
-        headers: this.getAuthHeaders(),
+        headers: getAuthHeaders(),
         body: JSON.stringify({ userId, ...data })
       })
 
@@ -127,10 +108,13 @@ export class LeaveService {
       }
 
       const response = await fetch(`${API_BASE_URL}/api/leaves/requests?${params.toString()}`, {
-        headers: this.getAuthHeaders()
+        headers: getAuthHeaders()
       })
 
-      if (!response.ok) throw new Error('Failed to fetch leave requests')
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to fetch leave requests');
+      }
       const result = await response.json()
       return result.data || []
     } catch (error) {
@@ -149,7 +133,7 @@ export class LeaveService {
     try {
       const response = await fetch(`${API_BASE_URL}/api/leaves/approve`, {
         method: 'POST',
-        headers: this.getAuthHeaders(),
+        headers: getAuthHeaders(),
         body: JSON.stringify({ requestId, approverId })
       })
 
@@ -176,7 +160,7 @@ export class LeaveService {
     try {
       const response = await fetch(`${API_BASE_URL}/api/leaves/reject`, {
         method: 'POST',
-        headers: this.getAuthHeaders(),
+        headers: getAuthHeaders(),
         body: JSON.stringify({ requestId, approverId, reason })
       })
 
@@ -202,7 +186,7 @@ export class LeaveService {
   ): Promise<LeaveBalance | null> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/leaves/balance?userId=${userId}&leaveTypeId=${leaveTypeId}&year=${year}`, {
-        headers: this.getAuthHeaders()
+        headers: getAuthHeaders()
       })
 
       if (!response.ok) return null
@@ -220,7 +204,7 @@ export class LeaveService {
   async getAllLeaveBalances(userId: string, year: number): Promise<LeaveBalance[]> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/leaves/balance?userId=${userId}&year=${year}`, {
-        headers: this.getAuthHeaders()
+        headers: getAuthHeaders()
       })
 
       if (!response.ok) throw new Error('Failed to fetch leave balances')
@@ -242,7 +226,7 @@ export class LeaveService {
   ): Promise<LeaveCalendarDay[]> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/leaves/calendar?organizationId=${organizationId}&month=${month}&year=${year}`, {
-        headers: this.getAuthHeaders()
+        headers: getAuthHeaders()
       })
 
       if (!response.ok) throw new Error('Failed to fetch leave calendar')

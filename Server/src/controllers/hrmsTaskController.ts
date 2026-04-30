@@ -74,12 +74,21 @@ export class HrmsTaskController {
     try {
       const { id } = req.params;
 
+      const updateData: any = {
+        ...req.body,
+        updated_at: new Date().toISOString()
+      };
+
+      if (req.body.status === 'completed') {
+        updateData.completed_at = new Date().toISOString();
+        // optionally set completed_by if we extract it from req context
+      } else if (req.body.status && req.body.status !== 'completed') {
+        updateData.completed_at = null;
+      }
+
       const { data, error } = await supabase
         .from('hrms_tasks')
-        .update({
-          ...req.body,
-          updated_at: new Date().toISOString()
-        })
+        .update(updateData)
         .eq('id', id)
         .select(`
           *,

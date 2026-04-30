@@ -1155,10 +1155,20 @@ export class UserController {
         updated_at: new Date().toISOString()
       };
 
+      // Sanitize UUID fields - convert empty strings to null to avoid Postgres errors
+      const uuidFields = ['parent_id', 'reporting_manager_id', 'hr_manager_id', 'organization_id', 'shift_id', 'working_day_plan_id'];
+      uuidFields.forEach(field => {
+        if (updateData[field] === '') {
+          updateData[field] = null;
+        }
+      });
+
       if (password) {
-        updateData.password_hash = hashPassword(password);
+        updateData.password_hash = await hashPassword(password);
         updateData.temp_password = password; // Preserve existing behavior of storing temp password
       }
+      
+      console.log(`[UserController] Updating profile ${id}:`, JSON.stringify(updateData, null, 2));
       
       const { data, error } = await supabase
         .from('users')
@@ -1167,7 +1177,10 @@ export class UserController {
         .select()
         .single();
       
-      if (error) throw error;
+      if (error) {
+        console.error(`[UserController] Error updating profile ${id}:`, error);
+        throw error;
+      }
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });

@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import Swal from 'sweetalert2';
 import { API_BASE_URL } from '../../api';
+import Loader from '../../components/Loader';
 
 interface OrganizationToken {
   id: string;
@@ -158,13 +159,7 @@ Example Integration:
       
       <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-primary-100 rounded-full mb-4">
-              <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-            </div>
-            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Loading...</h3>
-            <p className="text-neutral-600">Fetching organization tokens...</p>
-          </div>
+          <Loader label="Fetching organization tokens..." />
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-neutral-200">

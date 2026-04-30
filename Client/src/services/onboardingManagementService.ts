@@ -34,17 +34,28 @@ export class OnboardingManagementService {
         }
       })
 
+      const headers = this.getAuthHeaders() as Record<string, string>;
+      if (headers['Content-Type']) {
+        delete headers['Content-Type'];
+      }
+
       const response = await fetch(`${API_BASE_URL}/api/onboarding/create`, {
         method: 'POST',
-        headers: this.getAuthHeaders(), // fetch correctly handles FormData with auth headers usually, but some browser/server combos need care.
-        // Actually, you MUST NOT set Content-Type if using FormData, 
-        // but 'getAuthHeaders' might have it.
+        headers,
         body: formData
       })
 
       if (!response.ok) {
-        const result = await response.json()
-        throw new Error(result.error || 'Failed to create onboarding')
+        // Safely parse error — server may return plain text (e.g. multer/nginx "Bad Request")
+        let errorMessage = 'Failed to create onboarding'
+        try {
+          const result = await response.json()
+          errorMessage = result.error || errorMessage
+        } catch {
+          const text = await response.text().catch(() => '')
+          if (text) errorMessage = text
+        }
+        throw new Error(errorMessage)
       }
       const result = await response.json()
       return result.data

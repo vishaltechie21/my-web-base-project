@@ -255,7 +255,7 @@ export default function App() {
                           } />
                           <Route path="/hrms/performance/analytics" element={
                             <FeatureGuard feature="hrms">
-                              <RoleGuard allowedRoles={['administrator', 'organization']}>
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                                 <OrganizationAnalytics />
                               </RoleGuard>
                             </FeatureGuard>

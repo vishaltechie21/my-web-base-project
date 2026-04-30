@@ -4,7 +4,6 @@ import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
 import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
-import type { Database } from '../../../supabase/types/database.types'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
@@ -17,7 +16,19 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 
-type Lead = Database['public']['Tables']['leads']['Row']
+// Simple Lead type definition (replace with proper Database type when available)
+type Lead = {
+  id: string
+  full_name?: string | null
+  first_name?: string | null
+  last_name?: string | null
+  email?: string | null
+  phone?: string | null
+  mobile?: string | null
+  company?: string | null
+  [key: string]: unknown
+}
+
 import TaskWidget from '../../components/TaskWidget'
 import { StatCard } from '../../components/StatCards'
 
@@ -40,7 +51,7 @@ const readFileAsDataUrl = (file: File): Promise<string> => {
 }
 
 const toCrmUserProfiles = (
-  users: Database['public']['Tables']['users']['Row'][] | null | undefined
+  users: unknown[] | null | undefined
 ): CrmUserProfile[] =>
   (users || [])
     .map((user) => mapToCrmUserProfile(user))
@@ -649,12 +660,12 @@ export default function MyOrganization() {
 
       // Send notifications asynchronously (non-blocking) after UI update
       if (updatedLead && profile) {
-        const leadName = leadToAssign?.full_name ||
+        const leadName: string = (leadToAssign?.full_name ||
           leadToAssign?.first_name ||
           leadToAssign?.last_name ||
           updatedLead.full_name ||
           `${updatedLead.first_name || ''} ${updatedLead.last_name || ''}`.trim() ||
-          'Unknown Lead'
+          'Unknown Lead') as string
 
         // Fire and forget - don't await to avoid blocking
         sendLeadAssignmentNotifications({
@@ -1311,7 +1322,7 @@ export default function MyOrganization() {
         status: 'active' | 'inactive' | 'suspended'
         phone?: string
         is_available_for_calls?: boolean
-        preferences?: any
+        preferences?: Record<string, unknown>
         callerdesk_member_id?: number | null
         callerdesk_extension?: string | null
       }> = {
@@ -1339,7 +1350,7 @@ export default function MyOrganization() {
 
       const { error } = await supabase
         .from('users')
-        .update(updateData)
+        .update(updateData as never)
         .eq('id', selectedAgentForEdit.id)
 
       if (error) throw error

@@ -291,7 +291,7 @@ export default function LeaveApply() {
   });
 
   return (
-    <RoleGuard allowedRoles={['agent', 'manager', 'hr', 'organization', 'administrator']}>
+    <RoleGuard allowedRoles={['agent', 'manager', 'hr', 'organization', 'administrator', 'other']}>
       <div className="mx-auto w-full max-w-7xl p-6">
         
         <div className="mb-8 flex items-center justify-between">
@@ -328,7 +328,9 @@ export default function LeaveApply() {
                 required
               >
                 <option value="">Select leave type</option>
-                {visibleLeaveTypes.map((type) => (
+                {visibleLeaveTypes
+                  .filter(type => type.name && type.name.toLowerCase() !== 'select leave type')
+                  .map((type) => (
                   <option key={type.id} value={type.id}>
                     {type.name} (Max: {type.max_days_per_year} days/year)
                   </option>

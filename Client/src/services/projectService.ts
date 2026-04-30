@@ -298,7 +298,7 @@ export class ProjectService {
       }
 
       const plot = await response.json()
-      
+
       metaSocket.getSocket()?.emit('inventory-updated', {
         projectId,
         plotId: plot.id,
@@ -327,7 +327,7 @@ export class ProjectService {
       }
 
       const plot = await response.json()
-      
+
       metaSocket.getSocket()?.emit('inventory-updated', {
         projectId: plot.project_id,
         plotId,
@@ -348,7 +348,7 @@ export class ProjectService {
   static async uploadProjectLogo(projectId: string, file: File, user: CrmUserProfile): Promise<string> {
     const organizationId = this.getOrganizationId(user)
     const logoUrl = await UploadService.uploadFile(file, `projects/${organizationId || 'admin'}/logos`)
-    
+
     // Update project with logo URL
     const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
       method: 'PATCH',
@@ -366,18 +366,41 @@ export class ProjectService {
 
   /**
    * Release a unit from hold status
+   * @param plotId - The plot/unit ID to release
+   * @param user - The user profile performing the release
+   * @param requesterName - Optional: The name of the requester (for timeline event)
+   * @param leadId - REQUIRED: The lead ID to release hold for. Only removes that specific lead's hold entry
    */
-  static async releaseUnitFromHold(plotId: string, user: CrmUserProfile, _requesterName?: string): Promise<Plot> {
-    return this.updatePlot(
-      plotId,
-      {
-        status: 'available',
-        hold_by: null,
-        hold_valid_till: null,
-        updated_at: new Date().toISOString()
-      },
-      user
-    )
+  static async releaseUnitFromHold(plotId: string, user: CrmUserProfile, requesterName?: string, leadId?: string): Promise<Plot> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/projects/release-unit`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({
+          plotId,
+          requesterName: requesterName || user.name,
+          leadId
+        })
+      })
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ error: 'Failed to release unit hold' }))
+        throw new Error(error.error || 'Failed to release unit hold')
+      }
+
+      // Emit socket event for real-time updates
+      metaSocket.getSocket()?.emit('inventory-updated', {
+        plotId,
+        action: 'release_hold',
+        senderId: user.id
+      })
+
+      // Return a minimal plot object - the actual data will be refreshed by the calling component
+      return { id: plotId, status: 'available' } as Plot
+    } catch (error) {
+      console.error('Error in releaseUnitFromHold:', error)
+      throw error
+    }
   }
 
   static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
@@ -462,7 +485,7 @@ export class ProjectService {
       }
 
       const plot = await response.json()
-      
+
       metaSocket.getSocket()?.emit('inventory-updated', {
         projectId: plot.project_id,
         plotId,

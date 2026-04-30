@@ -122,6 +122,8 @@ export interface CrmUserProfile {
   per_day_salary?: number | null
   shift_id?: string | null
   working_day_plan_id?: string | null
+  password?: string | null
+  temp_password?: string | null
 }
 
 export const AI_AGENT_TYPE = 'ai'

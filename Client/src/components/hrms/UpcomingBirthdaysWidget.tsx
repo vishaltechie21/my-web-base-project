@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService } from '../../services/hrmsDashboardService'
+import { useProfile } from '../../hooks/useProfile'
+import Loader from '../../components/Loader'
 
 export interface UpcomingBirthday {
   id: string
@@ -25,9 +27,15 @@ export default function UpcomingBirthdaysWidget({
   userIds
 }: UpcomingBirthdaysWidgetProps) {
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
   const [birthdays, setBirthdays] = useState<UpcomingBirthday[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Only allow administrator, hr, and organization to navigate to profile
+  const canNavigateToProfile = profile?.role === 'administrator' || 
+                             profile?.role === 'hr' || 
+                             profile?.role === 'organization'
 
   useEffect(() => {
     let isMounted = true
@@ -70,9 +78,7 @@ export default function UpcomingBirthdaysWidget({
             Upcoming Birthdays
           </h2>
         </div>
-        <div className="flex items-center justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-        </div>
+        <Loader embedded label="Checking birthdays..." />
       </div>
     )
   }
@@ -123,8 +129,12 @@ export default function UpcomingBirthdaysWidget({
             return (
               <div
                 key={birthday.id}
-                className="bg-white p-4 rounded-lg border hover:shadow-md transition-shadow cursor-pointer"
-                onClick={() => navigate(`/hrms/employees/${birthday.id}`)}
+                className={`bg-white p-4 rounded-lg border hover:shadow-md transition-shadow ${canNavigateToProfile ? 'cursor-pointer' : ''}`}
+                onClick={() => {
+                  if (canNavigateToProfile) {
+                    navigate(`/hrms/employees/${birthday.id}`)
+                  }
+                }}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center flex-1 min-w-0">
@@ -173,4 +183,3 @@ export default function UpcomingBirthdaysWidget({
     </div>
   )
 }
-

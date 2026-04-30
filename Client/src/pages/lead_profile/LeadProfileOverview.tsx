@@ -56,9 +56,9 @@ export default function LeadProfileOverview({
     }
 
     const isAgent = profile?.role === 'agent'
-    const isManager = profile?.role === 'manager'
-    const isOrganization = profile?.role === 'organization'
-    const isAdministrator = profile?.role === 'administrator'
+    // const isManager = profile?.role === 'manager'
+    // const isOrganization = profile?.role === 'organization'
+    // const isAdministrator = profile?.role === 'administrator'
 
     const canEditRequirements = isAgent
 

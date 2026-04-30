@@ -173,7 +173,7 @@ export class UnitReleaseRequestService {
       throw new Error('Unable to validate existing release requests')
     }
 
-    if ( existingRequest) {
+    if (existingRequest) {
       throw new Error('A release request is already pending for this unit')
     }
 
@@ -397,13 +397,13 @@ export class UnitReleaseRequestService {
     for (const request of pendingRequests) {
       const unitName = request.plot?.plot_number ?? request.plot_id
       const unitData = await this.getUnitWithProjectInfo(request.plot_id)
-      
+
       // Release unit on server (handles lead stage reversion etc)
       try {
-        await this.releaseUnitForLeadOnServer(request.plot_id, leadId, { 
-          id: cancelledById, 
+        await this.releaseUnitForLeadOnServer(request.plot_id, leadId, {
+          id: cancelledById,
           role: userRole,
-          name: userName 
+          name: userName
         })
       } catch (releaseError) {
         console.error(`Error releasing unit ${request.plot_id} during cancellation:`, releaseError)
@@ -489,7 +489,7 @@ export class UnitReleaseRequestService {
     }
 
     if (pendingRequest.status !== 'requested') {
-        throw new Error('This release request was already processed')
+      throw new Error('This release request was already processed')
     }
 
     const requestRow = pendingRequest as UnitReleaseRequestRow
@@ -568,8 +568,8 @@ export class UnitReleaseRequestService {
     profile: { id: string; name: string; role: string; organizationId?: string },
     requesterName?: string
   ): Promise<void> {
-    // Release the unit from hold
-    await ProjectsService.releaseUnitFromHold(plotId, profile.id, requesterName)
+    // Release the unit from hold - pass leadId to only remove this lead's hold entry
+    await ProjectsService.releaseUnitFromHold(plotId, profile.id, requesterName, leadId)
 
     const { data: lead, error: leadError } = await supabase
       .from('leads')

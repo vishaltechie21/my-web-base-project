@@ -2,12 +2,13 @@ import { useProfile } from '../../../hooks/useProfile'
 import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
 import OtherDashboard from './OtherDashboard'
+import Loader from '../../../components/Loader'
 
 export default function DashboardRouter() {
   const { data: profile, loading } = useProfile()
 
   if (loading) {
-    return null
+    return <Loader />
   }
 
   if (!profile) {

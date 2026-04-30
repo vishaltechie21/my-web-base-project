@@ -17,21 +17,33 @@ import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { StatCard } from '../../components/StatCards.tsx'
+import Loader from '../../components/Loader'
 
-
-type ReopenRequestInfo = {
-  eventId: string;
-  requestedStage: string;
-  requestedBy: string;
-  requestedByRole: string;
-  requestedById: string | null;
-  reason: string;
-  requestedAt: string;
+export interface DealRow {
+  id: string
+  full_name?: string | null
+  first_name?: string | null
+  last_name?: string | null
+  email?: string | null
+  phone?: string | null
+  mobile?: string | null
+  company?: string | null
+  lead_source?: string | null
+  ad_platform?: string | null
+  deal_stage?: string | null
+  subsource?: string | null
+  deal_value?: number | string | null
+  assigned_user?: { name?: string | null } | null
+  created_at: string
+  reopenRequest?: {
+    requestedBy?: string | null
+    requestedByRole?: string | null
+    reason?: string | null
+    requestedStage?: string | null
+    requestedAt?: string | null
+  } | null
+  [key: string]: unknown
 }
-
-// Removed Database dependency, using any temporarily for DealRow to avoid type errors
-// In a full migration, we would define local interfaces for Leads/Deals.
-type DealRow = any;
 
 const MAX_REASON_PREVIEW_LENGTH = 140
 
@@ -962,7 +974,7 @@ export default function Deals() {
     zohoFilterPanelRef.current?.syncLeadSourceFilter(dealSourceFilter)
   }, [showZohoFilters, dealSourceFilter])
 
-  const getStageColor = (stage: string | null) => {
+  const getStageColor = (stage: string | null | undefined) => {
     switch (stage) {
       case 'Qualified':
         return 'bg-success-light text-success-dark border-success'
@@ -1310,17 +1322,12 @@ export default function Deals() {
           <div className="mb-8">
             <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
               {loading ? (
-                <div className="p-12 text-center">
-                  <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                    <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-                  </div>
-                  <p className="text-neutral-600 text-lg">
-                    {viewType === 'won' ? 'Loading won deals...' :
-                      viewType === 'lost' ? 'Loading lost deals...' :
-                        viewType === 'reopen' ? 'Loading reopen requests...' :
-                          'Loading deals...'}
-                  </p>
-                </div>
+                <Loader
+                  label={viewType === 'won' ? 'Loading won deals...' :
+                    viewType === 'lost' ? 'Loading lost deals...' :
+                      viewType === 'reopen' ? 'Loading reopen requests...' :
+                        'Loading deals...'}
+                />
               ) : error ? (
                 <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
                   <div className="flex items-center">

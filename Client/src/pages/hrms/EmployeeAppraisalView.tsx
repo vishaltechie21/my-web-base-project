@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import axios, { type AxiosError } from 'axios';
 import { EmployeeService } from '../../services/employeeService';
 import { useProfile } from '../../hooks/useProfile';
+import { API_BASE_URL, getAuthHeaders } from '../../api';
 import { toast } from 'sonner';
 import type { AppraisalMetrics } from '../../types/hrms';
 import type { CrmUserProfile } from '../../types/user';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002';
 
 export default function EmployeeAppraisalView() {
   const { id: employeeId } = useParams();
@@ -46,7 +44,8 @@ export default function EmployeeAppraisalView() {
         startDate.setMonth(startDate.getMonth() - 6);
         const startDateStr = startDate.toISOString().split('T')[0];
 
-        const res = await axios.get(`${API_BASE}/api/appraisal/data/${employeeId}?startDate=${startDateStr}&endDate=${endDate}`);
+        const response = await fetch(`${API_BASE_URL}/api/appraisal/data/${employeeId}?startDate=${startDateStr}&endDate=${endDate}`, { headers: getAuthHeaders() });
+        const res = { data: await response.json() };
         
         if (res.data.success) {
           setEmployeeData(res.data.data.user);
@@ -76,7 +75,7 @@ export default function EmployeeAppraisalView() {
     };
 
     if (employeeId) fetchData();
-  }, [employeeId]);
+  }, [employeeId, profile]);
 
   const handleMetricChange = (field: keyof AppraisalMetrics, value: number) => {
     setMetrics(prev => ({ ...prev, [field]: value }));
@@ -114,7 +113,12 @@ export default function EmployeeAppraisalView() {
         approved_at: new Date().toISOString()
       };
 
-      const res = await axios.post(`${API_BASE}/api/appraisal/submit`, appraisalData);
+      const rawRes = await fetch(`${API_BASE_URL}/api/appraisal/submit`, {
+        method: 'POST',
+        headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(appraisalData)
+      });
+      const res = { data: await rawRes.json() };
       
       if (res.data.success) {
         // Update user salary if approved
@@ -132,8 +136,7 @@ export default function EmployeeAppraisalView() {
       }
     } catch (_err) {
       console.error('Submission error:', _err);
-      const axiosError = _err as AxiosError<{ error?: string }>;
-      toast.error(axiosError.response?.data?.error || axiosError.message || 'Failed to submit appraisal');
+      toast.error(_err instanceof Error ? _err.message : 'Failed to submit appraisal');
     } finally {
       setSubmitting(false);
     }

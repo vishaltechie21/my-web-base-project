@@ -2,7 +2,7 @@ import { createEmployeeTimelineEvent, type EmployeeTimelineEventType } from './e
 import type { CrmUserProfile } from '../types/user'
 import type { AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../types/hrms'
 import { formatDate } from './dateFormat'
-import { supabase } from '../lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 
 interface SyncTimelineData {
   employee: CrmUserProfile
@@ -31,17 +31,25 @@ export async function syncEmployeeTimelineToDatabase(
   }
 
   try {
-    // Check if timeline events already exist for this employee
-    const { data: existingEvents } = await supabase
-      .from('employee_timeline_events')
-      .select('id, event_type')
-      .eq('employee_id', data.employee.id)
-      .limit(1)
+    // Use backend API to sync employee timeline data
+    const response = await fetch(`${API_BASE_URL}/api/employee-timeline/sync`, {
+      method: 'POST',
+      headers: {
+        ...getAuthHeaders(),
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        employeeId: data.employee.id,
+        syncData: data
+      })
+    });
 
-    // If events already exist, don't sync (to avoid duplicates)
-    if (existingEvents && existingEvents.length > 0) {
-      return
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to sync employee timeline');
     }
+
+    console.log('Employee timeline synced successfully');
 
     // 1. Sync Employee Created event
     if (data.employee.created_at) {
@@ -110,10 +118,10 @@ export async function syncEmployeeTimelineToDatabase(
     // 4. Sync Leave requests
     if (data.leaveRequests) {
       for (const request of data.leaveRequests) {
-        const eventType = request.status === 'approved' ? 'leave_approved' 
+        const eventType = request.status === 'approved' ? 'leave_approved'
           : request.status === 'rejected' ? 'leave_rejected'
-          : request.status === 'cancelled' ? 'leave_cancelled'
-          : 'leave_request'
+            : request.status === 'cancelled' ? 'leave_cancelled'
+              : 'leave_request'
 
         await createEmployeeTimelineEvent(user, {
           employee_id: data.employee.id,
@@ -199,5 +207,3 @@ export async function syncEmployeeTimelineToDatabase(
     // Don't throw - sync failures shouldn't break the UI
   }
 }
-
-

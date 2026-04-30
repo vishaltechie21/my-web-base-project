@@ -76,6 +76,29 @@ export class LeaveController {
   }
 
   /**
+   * Cancel leave request
+   * POST /api/leaves/cancel/:id
+   */
+  static async cancelLeave(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId } = getRequestContext(req);
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const { id } = req.params;
+      if (!id) {
+        res.status(400).json({ success: false, error: 'Request ID is required' });
+        return;
+      }
+      const data = await LeaveService.cancelLeave(id, userId);
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
    * Get requests
    * GET /api/leaves/requests
    */
@@ -91,7 +114,8 @@ export class LeaveController {
         status: req.query.status as any,
         startDate: req.query.startDate as string,
         endDate: req.query.endDate as string,
-        userIds: req.query.userIds as string[]
+        userIds: req.query.userIds as string[],
+        userId: req.query.userId as string
       };
 
       if (userRole === 'agent') {
@@ -304,7 +328,7 @@ export class LeaveController {
   static async createHoliday(req: Request, res: Response): Promise<void> {
     try {
       const { userRole, userId } = getRequestContext(req);
-      if (!userId || (userRole !== 'administrator' && userRole !== 'organization')) {
+      if (!userId || (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr')) {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
@@ -324,7 +348,7 @@ export class LeaveController {
   static async updateHoliday(req: Request, res: Response): Promise<void> {
     try {
       const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
@@ -347,7 +371,7 @@ export class LeaveController {
   static async deleteHoliday(req: Request, res: Response): Promise<void> {
     try {
       const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }

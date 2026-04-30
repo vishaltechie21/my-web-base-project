@@ -247,7 +247,7 @@ export class AttendanceService {
   /**
    * Sync attendance from biometric device
    */
-  async syncBiometricAttendance(deviceId: string): Promise<any> {
+  async syncBiometricAttendance(deviceId: string): Promise<Record<string, unknown>> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/biometric/sync/${deviceId}`, {
         method: 'POST',

@@ -162,7 +162,7 @@ export default function Departments() {
         await DepartmentService.deleteDepartment(id);
         await Swal.fire("Deleted!", "Department has been deleted.", "success");
         fetchDepartments();
-      } catch (err) {
+      } catch (_err) {
         Swal.fire("Error", "Could not delete department", "error");
       }
     }
@@ -218,18 +218,12 @@ export default function Departments() {
           </div>
 
           {/* ================= STATS ================= */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
             <StatCard
               title="Total Departments"
               value={departments.length.toString()}
               icon="fas fa-building"
               variant="primary"
-            />
-            <StatCard
-              title="Active Departments"
-              value={departments.filter((d) => d.is_active).length.toString()}
-              icon="fas fa-check-circle"
-              variant="success"
             />
             <StatCard
               title="Total Members"
@@ -784,11 +778,10 @@ function AddMemberModal({
           </div>
         </div>
 
-        {/* User List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
           {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <div className="py-20">
+              <Loader embedded label="Loading members..." />
             </div>
           ) : users.length === 0 ? (
             <div className="text-center py-10">
@@ -1110,8 +1103,8 @@ function ViewMembersModal({
         {/* List */}
         <div className="flex-1 overflow-y-auto p-6">
           {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+            <div className="py-20">
+              <Loader embedded label="Loading members..." />
             </div>
           ) : members.length === 0 ? (
             <div className="text-center py-12">

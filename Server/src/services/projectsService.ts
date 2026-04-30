@@ -74,8 +74,8 @@ export class ProjectsService {
     }
 
     if (maxRows === 0 || maxCols === 0) {
-        maxRows = 1000; // Arbitrary large number as fallback
-        maxCols = 10;
+      maxRows = 1000; // Arbitrary large number as fallback
+      maxCols = 10;
     }
 
     // Create set of occupied positions
@@ -338,11 +338,21 @@ export class ProjectsService {
   }
 
   /**
-   * Release unit from hold
+   * Release unit from hold for a specific lead
+   * @param plotId - The plot/unit ID to release
+   * @param userId - The user ID performing the release
+   * @param requesterName - Optional: The name of the requester (for timeline event)
+   * @param leadId - REQUIRED: The lead ID to release hold for. Only removes that specific lead's hold entry
    */
-  static async releaseUnitFromHold(plotId: string, userId: string, requesterName?: string) {
+  static async releaseUnitFromHold(plotId: string, userId: string, requesterName?: string, leadId?: string) {
     const { data: plot } = await supabase.from('plots').select('*').eq('id', plotId).single();
     if (!plot || (plot.status !== 'hold' && plot.status !== 'strong_hold')) return;
+
+    // ✅ CRITICAL: leadId is REQUIRED to release hold
+    if (!leadId) {
+      console.warn(`⚠️ releaseUnitFromHold called without leadId for plot ${plotId}. Hold will NOT be released.`);
+      return;
+    }
 
     let newStatus: PlotStatus = 'available';
     let newHoldBy: string | null = null;
@@ -360,9 +370,15 @@ export class ProjectsService {
         console.error('Error parsing hold_by:', e);
       }
 
-      if (requesterName && holdEntries.length > 0) {
-        holdEntries = holdEntries.filter(h => h.name.toLowerCase() !== requesterName.trim().toLowerCase());
+      if (holdEntries.length > 0) {
+        // ✅ Filter by lead_id ONLY - removes only the specific lead's hold entry
+        const originalLength = holdEntries.length;
+        holdEntries = holdEntries.filter(h => h.lead_id !== leadId);
+
+        console.log(`📋 Unit ${plotId}: Removed hold for lead ${leadId}. Holds before: ${originalLength}, after: ${holdEntries.length}`);
+
         if (holdEntries.length > 0) {
+          // ✅ Other leads still have hold on this unit - keep it on hold
           shouldRelease = false;
           newStatus = plot.status as PlotStatus;
           newHoldBy = JSON.stringify(holdEntries);
@@ -371,6 +387,10 @@ export class ProjectsService {
             if (!max) return h.till;
             return new Date(h.till) > new Date(max) ? h.till : max;
           }, null as string | null);
+          console.log(`✅ Unit ${plotId} remains on ${newStatus} for ${holdEntries.length} other lead(s)`);
+        } else {
+          // ✅ No more holds - release the unit
+          console.log(`✅ Unit ${plotId} released to available - no more holds`);
         }
       }
     }
@@ -383,12 +403,22 @@ export class ProjectsService {
     }).eq('id', plotId);
 
     // Add timeline event
+    // Get project organization_id for timeline event
+    const { data: plotWithProject } = await supabase
+      .from('plots')
+      .select('projects(organization_id)')
+      .eq('id', plotId)
+      .single();
+
+    const organizationId = (plotWithProject?.projects as any)?.organization_id;
+
     await supabase.from('unit_timeline_events').insert({
       plot_id: plotId,
       event_type: 'hold_released',
       title: 'Hold Released',
-      description: `Hold released by ${requesterName || 'System'}`,
+      description: `Hold released by ${requesterName || 'System'} for lead ${leadId}`,
       created_by: userId,
+      organization_id: organizationId,
       event_date: new Date().toISOString()
     });
   }
@@ -424,11 +454,22 @@ export class ProjectsService {
       }).eq('id', plot.id);
 
       // Add timeline event
+      // Get project organization_id for timeline event
+      const { data: plotWithProject } = await supabase
+        .from('plots')
+        .select('projects(organization_id)')
+        .eq('id', plot.id)
+        .single();
+
+      const organizationId = (plotWithProject?.projects as any)?.organization_id;
+
       await supabase.from('unit_timeline_events').insert({
         plot_id: plot.id,
         event_type: 'hold_expired',
         title: 'Hold Expired',
         description: 'Unit hold has expired automatically.',
+        created_by: null, // System generated
+        organization_id: organizationId,
         event_date: new Date().toISOString()
       });
       results.push(plot.id);
@@ -655,8 +696,8 @@ export class ProjectsService {
   /**
    * Create a new plot
    */
-  static async createPlot(projectId: string, data: CreatePlotData, organizationId: string | null, userRole: string) {
-    let checkQuery = supabase.from('projects').select('id').eq('id', projectId)
+  static async createPlot(projectId: string, data: CreatePlotData, organizationId: string | null, userRole: string, userId?: string) {
+    let checkQuery = supabase.from('projects').select('id, organization_id').eq('id', projectId)
     if (userRole !== 'administrator' && organizationId) {
       checkQuery = checkQuery.eq('organization_id', organizationId)
     }
@@ -677,6 +718,18 @@ export class ProjectsService {
       .single()
 
     if (error) throw error
+
+    // Create unit_created timeline event
+    await supabase.from('unit_timeline_events').insert({
+      plot_id: plot.id,
+      event_type: 'unit_created',
+      title: 'Unit Created',
+      description: `Unit ${plot.plot_number} was created`,
+      created_by: userId || null,
+      organization_id: project.organization_id,
+      event_date: new Date().toISOString()
+    });
+
     return plot as Plot
   }
 
@@ -709,7 +762,7 @@ export class ProjectsService {
       ...data,
       updated_at: new Date().toISOString()
     };
-    
+
     // Remove properties that don't belong in the DB schema
     delete updatePayload.exclude_lead_id;
 
@@ -845,16 +898,101 @@ export class ProjectsService {
       }
     }
 
-    // Unit timeline event
-    await supabase.from('unit_timeline_events').insert({
-      plot_id: plotId,
-      event_type: 'details_updated',
-      title: 'Unit Updated',
-      description: `Plot ${plotData.plot_number} details updated`,
-      metadata: { changes: data },
-      created_by: userId,
-      event_date: new Date().toISOString()
-    });
+    // Create timeline events for status changes
+    if (data.status && data.status !== previousStatus) {
+      // Status change timeline event
+      await supabase.from('unit_timeline_events').insert({
+        plot_id: plotId,
+        event_type: 'status_change',
+        title: 'Status Changed',
+        description: `Unit status changed from ${previousStatus} to ${data.status}`,
+        metadata: {
+          previous_status: previousStatus,
+          new_status: data.status,
+          previous_hold_by: previousHoldBy,
+          hold_by: data.hold_by,
+          previous_price: previousPrice,
+          new_price: data.price,
+          sold_to: data.sold_to,
+          sold_by: data.sold_by,
+          sold_date: data.sold_date,
+          registry_date: data.registry_date,
+          expected_registry_date: data.expected_registry_date,
+          registry_name: data.registry_name
+        },
+        created_by: userId,
+        organization_id: project.organization_id,
+        event_date: new Date().toISOString()
+      });
+
+      // Specific event types for certain status changes
+      if (data.status === 'sold' && previousStatus !== 'sold') {
+        await supabase.from('unit_timeline_events').insert({
+          plot_id: plotId,
+          event_type: 'sold',
+          title: 'Unit Sold',
+          description: `Unit ${plotData.plot_number} has been sold${data.sold_to ? ` to ${data.sold_to}` : ''}`,
+          metadata: {
+            sold_to: data.sold_to,
+            sold_by: data.sold_by,
+            sold_date: data.sold_date,
+            expected_registry_date: data.expected_registry_date
+          },
+          created_by: userId,
+          organization_id: project.organization_id,
+          event_date: new Date().toISOString()
+        });
+      }
+
+      if ((data.status === 'hold' || data.status === 'strong_hold') && (previousStatus !== 'hold' && previousStatus !== 'strong_hold')) {
+        await supabase.from('unit_timeline_events').insert({
+          plot_id: plotId,
+          event_type: 'hold_assigned',
+          title: `Unit Put on ${data.status === 'strong_hold' ? 'Strong ' : ''}Hold`,
+          description: `Unit ${plotData.plot_number} has been put on ${data.status === 'strong_hold' ? 'strong ' : ''}hold`,
+          metadata: {
+            hold_by: data.hold_by,
+            hold_valid_till: data.hold_valid_till,
+            previous_status: previousStatus
+          },
+          created_by: userId,
+          organization_id: project.organization_id,
+          event_date: new Date().toISOString()
+        });
+      }
+    }
+
+    // Price change timeline event
+    if (data.price !== undefined && data.price !== previousPrice) {
+      await supabase.from('unit_timeline_events').insert({
+        plot_id: plotId,
+        event_type: 'price_updated',
+        title: 'Price Updated',
+        description: `Unit price changed from ₹${previousPrice?.toLocaleString('en-IN') || 'N/A'} to ₹${data.price?.toLocaleString('en-IN') || 'N/A'}`,
+        metadata: {
+          previous_price: previousPrice,
+          new_price: data.price,
+          price_change: data.price && previousPrice ? data.price - previousPrice : null
+        },
+        created_by: userId,
+        organization_id: project.organization_id,
+        event_date: new Date().toISOString()
+      });
+    }
+
+    // Unit timeline event for general details update (only if not a status or price change)
+    if (!data.status && data.price === undefined) {
+      await supabase.from('unit_timeline_events').insert({
+        plot_id: plotId,
+        event_type: 'details_updated',
+        title: 'Unit Updated',
+        description: `Plot ${plotData.plot_number} details updated`,
+        metadata: { changes: data },
+        created_by: userId,
+        organization_id: project.organization_id,
+        event_date: new Date().toISOString()
+      });
+    }
 
     return plotData as Plot;
   }

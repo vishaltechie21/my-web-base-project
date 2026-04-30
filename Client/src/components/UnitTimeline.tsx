@@ -544,7 +544,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                 <div className="flex items-start gap-4">
                   
                   <div
-                    className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${getEventBgColor(event.event_type)}`}
+                    className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${getEventBgColor(event.event_type)}`}
                   >
                     <i className={`${getEventIcon(event.event_type)} ${getEventColor(event.event_type)} text-lg`}></i>
                   </div>
@@ -561,7 +561,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                           <p className="text-sm text-neutral-700 italic mb-2">{event.notes}</p>
                         )}
                       </div>
-                      <div className="text-right text-sm text-neutral-500 flex-shrink-0">
+                      <div className="text-right text-sm text-neutral-500 shrink-0">
                         <div>{formatRelativeDate(event.event_date || event.created_at || '')}</div>
                         <div className="text-xs mt-1">{formatDate(event.event_date || event.created_at || '')}</div>
                         {UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
