@@ -5,6 +5,7 @@ import { CRM_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../u
 import type { OrganizationPermission } from '../types/user'
 import type { CrmRole, CrmUserProfile } from '../types/user'
 import Loader from './Loader'
+import { supabase } from '../lib/supabase';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 
@@ -13,6 +14,17 @@ const ROLE_OPTIONS: { value: CrmRole; label: string }[] = [
   { value: 'manager', label: 'Manager' },
   { value: 'agent', label: 'Agent' }
 ]
+
+const getAuthToken = () => {
+  const session = localStorage.getItem('user_session')
+  if (!session) return null
+  try {
+    const parsed = JSON.parse(session)
+    return parsed.token || null
+  } catch (e) {
+    return null
+  }
+}
 
 export default function PermissionsPage() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -31,6 +43,8 @@ export default function PermissionsPage() {
 
   const userRole = profile?.role
 
+
+
   useEffect(() => {
     if (userRole === 'other' || userRole === 'manager' || userRole === 'agent') {
       setSelectedRole(userRole)
@@ -38,86 +52,60 @@ export default function PermissionsPage() {
   }, [userRole])
 
   useEffect(() => {
-    if (selectedUser) {
-      fetchUserPermissions(selectedUser.id)
-    } else {
-      fetchPermissions(selectedRole)
-    }
-  }, [selectedUser])
+    fetchPermissions(selectedRole, selectedUser?.id)
+  }, [selectedRole, selectedUser])
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as Element
-      if (!target.closest('.user-dropdown')) {
-        setShowUserDropdown(false)
-      }
+    if (selectedRole === 'other') {
+      fetchOtherUsers()
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
+  }, [selectedRole])
 
-  const fetchUsers = async (search?: string) => {
+  const fetchOtherUsers = async (search?: string) => {
     setLoadingUsers(true)
     try {
-      const token = localStorage.getItem('auth_token')
+      // NOTE: We MUST use the backend API here. Using `supabase.from('users')` natively
+      // gets blocked by Supabase Row Level Security (RLS) because the frontend uses the 'anon' key.
+      const token = getAuthToken()
       let url = `${API_BASE}/api/users?role=other`
       if (search && search.length > 0) {
         url += `&search=${encodeURIComponent(search)}`
       }
-      console.log('Fetching users from:', url)
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` }
       })
       const data = await res.json()
-      console.log('Users response:', data)
       if (data.success) {
         setOtherUsers(data.data || [])
       }
     } catch (err) {
-      console.error('Failed to fetch users:', err)
+      console.error('Failed to fetch other users:', err)
     } finally {
       setLoadingUsers(false)
-    }
-  }
-
-  const fetchUserPermissions = async (userId: string) => {
-    setLoading(true)
-    try {
-      const token = localStorage.getItem('auth_token')
-      const res = await fetch(`${API_BASE}/api/users/permissions/other?userId=${userId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      const data = await res.json()
-      if (data.success) {
-        setRolePermissions(data.data.permissions || [])
-      }
-    } catch (err) {
-      console.error('Failed to fetch user permissions:', err)
-    } finally {
-      setLoading(false)
+      setShowUserDropdown(true)
     }
   }
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value)
-    setShowUserDropdown(true)
+    setSelectedUser(null)
     if (searchTimeout) {
       clearTimeout(searchTimeout)
     }
     if (value.length > 0) {
       const timeout = setTimeout(() => {
-        fetchUsers(value)
+        fetchOtherUsers(value)
       }, 300)
       setSearchTimeout(timeout)
     } else {
-      fetchUsers()
+      fetchOtherUsers()
     }
   }
 
   const fetchPermissions = async (role: CrmRole, userId?: string) => {
     setLoading(true)
     try {
-      const token = localStorage.getItem('auth_token')
+      const token = getAuthToken()
       let url = `${API_BASE}/api/users/permissions/${role}`
       if (userId) {
         url += `?userId=${userId}`
@@ -148,7 +136,7 @@ export default function PermissionsPage() {
     setSaving(true)
     setMessage(null)
     try {
-      const token = localStorage.getItem('auth_token')
+      const token = getAuthToken()
       let url = `${API_BASE}/api/users/permissions/${selectedRole}`
       if (selectedUser) {
         url += `?userId=${selectedUser.id}`
@@ -236,10 +224,12 @@ export default function PermissionsPage() {
                 <input
                   type="text"
                   value={selectedUser ? selectedUser.name || selectedUser.email : searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
+                  onChange={(e) => {
+                    handleSearchChange(e.target.value)
+                  }}
                   onFocus={() => {
                     setShowUserDropdown(true)
-                    fetchUsers()
+                    if (otherUsers.length === 0) fetchOtherUsers()
                   }}
                   placeholder="Search users with role 'Other'..."
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
@@ -253,10 +243,8 @@ export default function PermissionsPage() {
 
               {/* User Dropdown */}
               {showUserDropdown && (
-                <div className="user-dropdown absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-60 overflow-auto">
-                  {loadingUsers ? (
-                    <div className="px-3 py-2 text-sm text-neutral-500">Loading...</div>
-                  ) : filteredUsers.length === 0 ? (
+                <div className="absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-60 overflow-auto">
+                  {filteredUsers.length === 0 ? (
                     <div className="px-3 py-2 text-sm text-neutral-500">No users found</div>
                   ) : (
                     filteredUsers.map(user => (
@@ -271,7 +259,7 @@ export default function PermissionsPage() {
                         className="w-full px-3 py-2 text-left hover:bg-neutral-50 flex flex-col"
                       >
                         <span className="text-sm font-medium text-neutral-700">{user.name || 'Unnamed'}</span>
-                        <span className="text-xs text-neutral-500">{user.email} • {user.role}</span>
+                        <span className="text-xs text-neutral-500">{user.email}</span>
                       </button>
                     ))
                   )}
