@@ -13,6 +13,7 @@ import { CallProvider } from './context/CallContext'
 import AppLayout from './components/layout/AppLayout'
 import Login from './pages/auth/Login'
 import Dashboard from './pages/dashboard/Dashboard'
+import PermissionsPage from './components/PermissionsPage'
 import Leads from './pages/leads/Leads'
 import LeadProfile from './pages/lead_profile/lead_profile'
 import LeadWhatsapp from './pages/lead_profile/lead_whatsapp'
@@ -174,8 +175,13 @@ export default function App() {
                           }
                         >
                           <Route path="/dashboard" element={<DashboardRoute />} />
+                          <Route path="/permission" element={
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'manager', 'other']}>
+                              <PermissionsPage />
+                            </RoleGuard>
+                          } />
                           <Route path="/leads" element={
-                            <FeatureGuard feature="leads">
+                            <FeatureGuard feature="leads" permissionBypass="access_leads">
                               <Leads />
                             </FeatureGuard>
                           } />
@@ -256,16 +262,16 @@ export default function App() {
                           } />
 
                           <Route path="/performance" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                              <FeatureGuard feature="tasks">
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
+                              <FeatureGuard feature="tasks" permissionBypass="access_performance">
                                 <PerformanceDashboard />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
 
                           <Route path="/performance/agent/:agentId" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                              <FeatureGuard feature="tasks">
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
+                              <FeatureGuard feature="tasks" permissionBypass="access_performance">
                                 <AgentPerformanceReport />
                               </FeatureGuard>
                             </RoleGuard>

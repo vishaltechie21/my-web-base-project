@@ -1037,7 +1037,7 @@ export class UserController {
          return;
        }
 
-      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status } = req.query;
+      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status, search } = req.query;
 
        let query = supabase.from('users').select('*');
 
@@ -1059,6 +1059,10 @@ export class UserController {
        } else {
          // Agents only see themselves
          query = query.eq('id', callerId);
+       }
+
+       if (search && typeof search === 'string') {
+         query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%`);
        }
 
        if (role) {
@@ -1272,6 +1276,132 @@ export class UserController {
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get permissions for a role within an organization
+   * GET /api/users/permissions/:role
+   */
+  static async getRolePermissions(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const userId = typed.userId;
+      const userRole = typed.userRole;
+      const organizationId = typed.organizationId;
+
+      const { role } = req.params;
+      const { userId: queryUserId } = req.query;
+
+      // Only organization, administrator, manager, and other role can view permissions
+      if (!['organization', 'administrator', 'manager', 'other'].includes(userRole)) {
+        res.status(403).json({ success: false, error: 'Unauthorized to view role permissions' });
+        return;
+      }
+
+      // If queryUserId is provided, get permissions for that specific user
+      if (queryUserId && typeof queryUserId === 'string') {
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('permissions')
+          .eq('id', queryUserId)
+          .single();
+
+        if (userError && userError.code !== 'PGRST116') {
+          throw userError;
+        }
+
+        const permissions = userData?.permissions || [];
+        res.json({ success: true, data: { role: 'other', permissions } });
+        return;
+      }
+
+      // Determine which organization to query
+      let targetOrgId = organizationId;
+      if (userRole === 'administrator') {
+        // Admin can view any org's permissions - use query param or default
+        targetOrgId = req.query.organizationId as string || null;
+      }
+
+      if (!targetOrgId && userRole !== 'administrator') {
+        res.status(400).json({ success: false, error: 'Organization ID is required' });
+        return;
+      }
+
+      // Query users of the specified role within the organization
+      const { data, error } = await supabase
+        .from('users')
+        .select('permissions')
+        .eq('role', role)
+        .eq('organization_id', targetOrgId)
+        .limit(1)
+        .single();
+
+      if (error && error.code !== 'PGRST116') { // PGRST116 = no rows found
+        throw error;
+      }
+
+      const permissions = data?.permissions || [];
+      res.json({ success: true, data: { role, permissions } });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Failed to get role permissions' });
+    }
+  }
+
+  /**
+   * Update permissions for a role within an organization
+   * PUT /api/users/permissions/:role
+   */
+  static async updateRolePermissions(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const userId = typed.userId;
+      const userRole = typed.userRole;
+      const organizationId = typed.organizationId;
+
+      const { role } = req.params;
+      const { permissions }: { permissions?: string[] } = req.body;
+
+      // Only organization, administrator, or the role itself can update permissions
+      const allowedRoles = ['organization', 'administrator', 'other'];
+      if (!allowedRoles.includes(userRole)) {
+        res.status(403).json({ success: false, error: 'Unauthorized to update role permissions' });
+        return;
+      }
+
+      // Determine which organization to update
+      let targetOrgId = organizationId;
+      if (userRole === 'administrator') {
+        targetOrgId = req.query.organizationId as string || null;
+      }
+
+      if (!targetOrgId && userRole !== 'administrator') {
+        res.status(400).json({ success: false, error: 'Organization ID is required' });
+        return;
+      }
+
+      if (!Array.isArray(permissions)) {
+        res.status(400).json({ success: false, error: 'Permissions must be an array' });
+        return;
+      }
+
+      // Update all users of the specified role within the organization
+      const { data, error } = await supabase
+        .from('users')
+        .update({ permissions, updated_at: new Date().toISOString() })
+        .eq('role', role)
+        .eq('organization_id', targetOrgId)
+        .select('id, name, email, role, permissions');
+
+      if (error) throw error;
+
+      res.json({
+        success: true,
+        data: { role, permissions, updatedCount: data?.length || 0 },
+        message: `Permissions updated for ${data?.length || 0} user(s)`
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Failed to update role permissions' });
     }
   }
 

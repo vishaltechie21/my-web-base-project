@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useFeatures } from '../../hooks/useFeatures'
-import type { CRMFeature } from '../../types/user'
+import { usePermissions } from './permissions-context'
+import type { CRMFeature, OrganizationPermission } from '../../types/user'
 import Loader from '../Loader'
 
 interface FeatureGuardProps {
@@ -9,16 +10,20 @@ interface FeatureGuardProps {
   children: ReactNode
   fallback?: ReactNode
   redirectTo?: string
+  permissionBypass?: OrganizationPermission
 }
 
-export function FeatureGuard({ feature, children, fallback, redirectTo = '/dashboard' }: FeatureGuardProps) {
+export function FeatureGuard({ feature, children, fallback, redirectTo = '/dashboard', permissionBypass }: FeatureGuardProps) {
   const { hasFeature, isLoading } = useFeatures()
+  const { hasPermission } = usePermissions()
 
   if (isLoading) {
     return <Loader label="Loading features..." fullScreen />
   }
 
-  if (!hasFeature(feature)) {
+  const hasDirectPermission = permissionBypass ? hasPermission(permissionBypass) : false
+
+  if (!hasFeature(feature) && !hasDirectPermission) {
     if (fallback) {
       return <>{fallback}</>
     }

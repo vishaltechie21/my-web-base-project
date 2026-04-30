@@ -29,8 +29,15 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   approve_payroll_org: 'Approve payroll at organization level',
   configure_biometric: 'Configure biometric attendance devices',
   manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses',
-  manage_departments:'create department management'
+  manage_departments: 'Create department management',
+  access_leads: 'Access Leads page and view leads list',
+  access_performance: 'Access Performance dashboard and view performance metrics'
 }
+
+export const CRM_PERMISSIONS: OrganizationPermission[] = [
+  'access_leads',
+  'access_performance'
+]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
   'add_managers',

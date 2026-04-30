@@ -68,7 +68,9 @@ export type OrganizationPermission =
   | 'approve_payroll_org'
   | 'configure_biometric'
   | 'manage_hr_tasks'
-  | 'manage_departments' 
+  | 'manage_departments'
+  | 'access_leads'
+  | 'access_performance' 
 
 export type CRMFeature =
   | 'leads'              // Lead Management Module
