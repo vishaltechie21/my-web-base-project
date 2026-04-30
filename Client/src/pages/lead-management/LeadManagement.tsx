@@ -51,6 +51,7 @@ export default function LeadManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [filterType, setFilterType] = useState<'all' | 'active' | 'default' | 'custom'>('all');
 
   const fetchRules = useCallback(async () => {
     if (!profile?.organization_id) return;
@@ -132,8 +133,13 @@ export default function LeadManagement() {
     }
   };
 
-  // Filter rules based on search term
+  // Filter rules based on search term and category
   const filteredRules = rules.filter(rule => {
+    // Category filter
+    if (filterType === 'active' && !rule.is_active) return false;
+    if (filterType === 'default' && !rule.is_default) return false;
+    if (filterType === 'custom' && rule.is_default) return false;
+
     if (!searchTerm.trim()) return true;
 
     const searchLower = searchTerm.toLowerCase();
@@ -236,7 +242,8 @@ export default function LeadManagement() {
           value={rules.filter(rule => rule.is_active).length}
           icon="fas fa-check-circle"
           variant="success"
-          hoverEffect={false}
+          onClick={() => setFilterType(prev => prev === 'active' ? 'all' : 'active')}
+          isActive={filterType === 'active'}
         />
 
         <StatCard
@@ -252,7 +259,7 @@ export default function LeadManagement() {
           })()}
           icon="fas fa-users"
           variant="primary"
-          hoverEffect={false}
+          onClick={() => navigate('/hrms/employees')}
         />
 
         <StatCard
@@ -260,7 +267,8 @@ export default function LeadManagement() {
           value={rules.filter(rule => rule.is_default).length}
           icon="fas fa-cog"
           variant="warning"
-          hoverEffect={false}
+          onClick={() => setFilterType(prev => prev === 'default' ? 'all' : 'default')}
+          isActive={filterType === 'default'}
         />
 
         <StatCard
@@ -268,7 +276,8 @@ export default function LeadManagement() {
           value={rules.filter(rule => !rule.is_default).length}
           icon="fas fa-plus-circle"
           variant="primary"
-          hoverEffect={false}
+          onClick={() => setFilterType(prev => prev === 'custom' ? 'all' : 'custom')}
+          isActive={filterType === 'custom'}
         />
       </div>
 

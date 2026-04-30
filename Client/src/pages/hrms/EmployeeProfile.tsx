@@ -135,7 +135,7 @@ export default function EmployeeProfile() {
         }
 
         // Load all available managers for the assignment dropdown
-        const canManageManagers = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
+        const canManageManagers = profile?.role === 'administrator' || profile?.role === 'organization'
         if (canManageManagers) {
           try {
             const orgId = profile.organization_id || profile.id
@@ -313,7 +313,7 @@ export default function EmployeeProfile() {
           reportingManager={reportingManager}
           hrManager={hrManager}
           availableManagers={availableManagers}
-          canManageManagers={profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'}
+          canManageManagers={profile?.role === 'administrator' || profile?.role === 'organization'}
           onTransfer={() => setShowTransferModal(true)}
           onUpdateManager={async (managerId: string | null) => {
             if (!profile || !employee) return
@@ -322,23 +322,23 @@ export default function EmployeeProfile() {
               
               // For Agents and other roles, parent_id must match reporting_manager_id to appear in My Team
               // If no manager is assigned, use organization_id to keep the agent in the organization
-              const targetParentId = managerId || employee.organization_id || profile.organization_id || profile.id
+              const targetParentId = (managerId && managerId !== '') ? managerId : (employee.organization_id || profile.organization_id || profile.id)
               
               console.log('Updating hierarchy:', { 
                 employeeId: employee.id, 
-                managerId, 
+                managerId: (managerId && managerId !== '') ? managerId : null, 
                 parentId: targetParentId 
               })
 
               await employeeService.updateEmployeeProfile(employee.id, { 
-                reporting_manager_id: managerId,
+                reporting_manager_id: (managerId && managerId !== '') ? managerId : null,
                 parent_id: targetParentId
               })
               
               // Update local state immediately for UI responsiveness
               setEmployee((prev) => prev ? { 
                 ...prev, 
-                reporting_manager_id: managerId, 
+                reporting_manager_id: (managerId && managerId !== '') ? managerId : null, 
                 parent_id: targetParentId 
               } : null)
 
@@ -379,8 +379,7 @@ export default function EmployeeProfile() {
               inputOptions: {
                 active: 'Active',
                 inactive: 'Inactive',
-                suspended: 'Suspended',
-                terminated: 'Terminated'
+                suspended: 'Suspended'
               },
               inputValue: employee.status || 'active',
               showCancelButton: true,
@@ -400,11 +399,7 @@ export default function EmployeeProfile() {
               let statusValue: 'active' | 'inactive' | 'suspended' = 'active'
               let employmentStatusValue: 'active' | 'on_leave' | 'terminated' | 'resigned' = 'active'
 
-              if (newStatus === 'terminated') {
-                // For terminated, set status to 'inactive' and employment_status to 'terminated'
-                statusValue = 'inactive'
-                employmentStatusValue = 'terminated'
-              } else if (newStatus === 'suspended') {
+              if (newStatus === 'suspended') {
                 // For suspended, set status to 'suspended' and employment_status to 'active' (still employed)
                 statusValue = 'suspended'
                 employmentStatusValue = 'active'
@@ -516,19 +511,16 @@ export default function EmployeeProfile() {
                 }
               })
 
-              const { error: updateError } = await supabase
-                .from('users')
-                .update({
-                  parent_id: newManagerId,
-                  reporting_manager_id: newManagerId,
-                  updated_at: new Date().toISOString()
+              const employeeService = new EmployeeService(profile)
+              
+              await Promise.all(selectedAgentIds.map(agentId => 
+                employeeService.updateEmployeeProfile(agentId, {
+                  parent_id: (newManagerId && newManagerId !== '') ? newManagerId : null,
+                  reporting_manager_id: (newManagerId && newManagerId !== '') ? newManagerId : null,
                 })
-                .in('id', selectedAgentIds)
-
-              if (updateError) throw updateError
+              ))
 
               // Reload data
-              const employeeService = new EmployeeService(profile)
               const updatedHierarchy = await employeeService.getEmployeeHierarchy(employee.id)
               setReportingManager(updatedHierarchy.reportingManager)
               setEmployee((prev) => prev ? { 

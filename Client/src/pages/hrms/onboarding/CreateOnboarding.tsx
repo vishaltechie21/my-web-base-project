@@ -652,7 +652,7 @@ export default function CreateOnboarding() {
             <select
               value={formData.reporting_manager_id || ''}
               onChange={(e) => setFormData({ ...formData, reporting_manager_id: e.target.value || undefined })}
-              disabled={formData.role === 'manager'}
+              disabled={formData.role === 'manager' || !['administrator', 'organization'].includes(profile?.role || '')}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-neutral-100"
             >
               <option value="">Select Reporting Manager (Optional)</option>

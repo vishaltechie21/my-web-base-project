@@ -323,7 +323,7 @@ export default function Tasks() {
       const day = subDays(today, i)
       const dayStr = format(day, 'yyyy-MM-dd')
       const created = tasks.filter(t => t.created_at.split('T')[0] === dayStr).length
-      const completed = tasks.filter(t => t.completed_at && t.completed_at.split('T')[0] === dayStr).length
+      const completed = tasks.filter(t => t.status === 'completed' && (t.completed_at || t.updated_at || t.created_at).split('T')[0] === dayStr).length
       days.push({ date: dayStr, created, completed })
     }
 
@@ -845,7 +845,7 @@ export default function Tasks() {
                 {canCreateTask && (
                   <button
                     onClick={() => setShowCreateModal(true)}
-                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
+                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors flex items-center whitespace-nowrap"
                   >
                     <i className="fas fa-plus mr-2"></i>
                     Create Task
@@ -1292,24 +1292,24 @@ export default function Tasks() {
                                   setSelectedTask(task)
                                   setShowTaskModal(true)
                                 }}
-                                className="px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm"
+                                className="px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm flex items-center justify-center whitespace-nowrap"
                               >
-                                <i className="fas fa-eye mr-1"></i>
+                                <i className="fas fa-eye mr-1.5"></i>
                                 View
                               </button>
                               {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other') && task.assigned_to === profile.id && task.status !== 'completed' && (
                                 <button
                                   onClick={() => handleUpdateTaskStatus(task.id, 'completed')}
-                                  className="px-3 py-1.5 bg-success text-white rounded-lg hover:bg-success/90 transition-colors text-sm"
+                                  className="px-3 py-1.5 bg-success text-white rounded-lg hover:bg-success/90 transition-colors text-sm flex items-center justify-center whitespace-nowrap"
                                 >
-                                  <i className="fas fa-check mr-1"></i>
+                                  <i className="fas fa-check mr-1.5"></i>
                                   Complete
                                 </button>
                               )}
                               {canDeleteTask && (
                                 <button
                                   onClick={() => handleDeleteTask(task.id)}
-                                  className="px-3 py-1.5 bg-error text-white rounded-lg hover:bg-error/90 transition-colors text-sm"
+                                  className="px-3 py-1.5 bg-error text-white rounded-lg hover:bg-error/90 transition-colors text-sm flex items-center justify-center"
                                 >
                                   <i className="fas fa-trash"></i>
                                 </button>

@@ -200,10 +200,8 @@ export class HrmsDashboardService {
       throw new Error(error.message || 'Failed to load team members');
     }
 
-    // Filter to only include active employees (status='active' or status is NULL)
-    return (data ?? [])
-      .filter((row) => !row.status || row.status === 'active')
-      .map((row) => row.id as string);
+    // Return all team members regardless of status
+    return (data ?? []).map((row) => row.id as string);
   }
 
   private static async countPresentToday(userIds: string[]): Promise<number> {

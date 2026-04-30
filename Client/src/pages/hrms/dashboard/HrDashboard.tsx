@@ -54,11 +54,9 @@ export default function HrDashboard() {
             .in('role', ['manager', 'agent', 'hr', 'other'])
 
           if (!empError && employees) {
-            // Include those with 'active' status or NULL status (treated as active)
-            const activeIds = employees
-              .filter(emp => !emp.status || emp.status === 'active')
-              .map(emp => emp.id);
-            setAssignedEmployeeIds(activeIds);
+            // Include ALL assigned employees regardless of status for accurate total count
+            const allIds = employees.map(emp => emp.id);
+            setAssignedEmployeeIds(allIds);
           }
         }
 
