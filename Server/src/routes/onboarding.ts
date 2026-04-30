@@ -9,22 +9,7 @@ const router = Router();
 // Apply auth middleware to all routes
 router.use(authenticateJWT);
 
-// Configure multer for file uploads (resume)
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 10 * 1024 * 1024 // 10MB limit
-  },
-  fileFilter: (req, file, cb) => {
-    // Accept PDF and DOC files
-    const allowedMimes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-    if (allowedMimes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Invalid file type. Only PDF and DOC files are allowed.'));
-    }
-  }
-});
+import { upload } from '../middleware/upload.js';
 
 const resumeUpload = upload.single('resume') as unknown as RequestHandler;
 

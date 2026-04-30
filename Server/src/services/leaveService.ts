@@ -260,15 +260,49 @@ export class LeaveService {
         approver:users!leave_requests_approved_by_fkey (id, name, email)
       `);
 
-    if (filters.userId) {
-      query = query.eq("user_id", filters.userId);
-    } else if (filters.userIds && filters.userIds.length > 0) {
-      query = query.in("user_id", filters.userIds);
+    let allowedUserIds: string[] | null = null;
+
+    if (filters.managerId) {
+      const { data: members } = await supabase.from("users").select("id").eq("reporting_manager_id", filters.managerId);
+      allowedUserIds = (members || []).map(m => m.id);
+      allowedUserIds.push(filters.managerId);
+    } else if (filters.hrManagerId) {
+      const { data: members } = await supabase.from("users").select("id").eq("hr_manager_id", filters.hrManagerId);
+      allowedUserIds = (members || []).map(m => m.id);
+      allowedUserIds.push(filters.hrManagerId);
     } else if (filters.organizationId) {
       const { data: members } = await supabase.from("users").select("id").eq("organization_id", filters.organizationId);
-      const ids = members?.map(m => m.id) || [];
-      if (ids.length > 0) query = query.in("user_id", ids);
-      else return [];
+      allowedUserIds = (members || []).map(m => m.id);
+      allowedUserIds.push(filters.organizationId);
+    }
+
+    if (allowedUserIds) {
+      if (filters.userId) {
+        if (allowedUserIds.includes(filters.userId)) {
+          query = query.eq("user_id", filters.userId);
+        } else {
+          query = query.eq("user_id", "00000000-0000-0000-0000-000000000000");
+        }
+      } else if (filters.userIds && filters.userIds.length > 0) {
+        const validIds = filters.userIds.filter(id => allowedUserIds!.includes(id));
+        if (validIds.length > 0) {
+          query = query.in("user_id", validIds);
+        } else {
+          query = query.eq("user_id", "00000000-0000-0000-0000-000000000000");
+        }
+      } else {
+        if (allowedUserIds.length > 0) {
+          query = query.in("user_id", allowedUserIds);
+        } else {
+          query = query.eq("user_id", "00000000-0000-0000-0000-000000000000");
+        }
+      }
+    } else {
+      if (filters.userId) {
+        query = query.eq("user_id", filters.userId);
+      } else if (filters.userIds && filters.userIds.length > 0) {
+        query = query.in("user_id", filters.userIds);
+      }
     }
 
     if (filters.status) query = query.eq("status", filters.status);
@@ -276,7 +310,10 @@ export class LeaveService {
     if (filters.endDate) query = query.lte("end_date", filters.endDate);
 
     const { data, error } = await query.order("created_at", { ascending: false });
-    if (error) throw error;
+    if (error) {
+      console.error("Error fetching leave requests:", error);
+      throw error;
+    }
     return (data as LeaveRequest[]) || [];
   }
 
@@ -463,8 +500,16 @@ export class LeaveService {
     return data as Holiday[];
   }
 
-  static async createHoliday(organizationId: string, data: CreateHolidayData): Promise<Holiday> {
-    const { data: holiday, error } = await supabase.from("holidays").insert({ organization_id: organizationId, ...data }).select().single();
+  static async createHoliday(organizationId: string, userId: string, data: CreateHolidayData): Promise<Holiday> {
+    const { data: holiday, error } = await supabase
+      .from("holidays")
+      .insert({
+        organization_id: organizationId,
+        created_by: userId,
+        ...data
+      })
+      .select()
+      .single();
     if (error) throw error;
     return holiday as Holiday;
   }

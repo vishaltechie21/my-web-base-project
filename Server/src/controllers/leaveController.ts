@@ -114,7 +114,8 @@ export class LeaveController {
         status: req.query.status as any,
         startDate: req.query.startDate as string,
         endDate: req.query.endDate as string,
-        userIds: req.query.userIds as string[]
+        userIds: req.query.userIds as string[],
+        userId: req.query.userId as string
       };
 
       if (userRole === 'agent') {
@@ -327,13 +328,13 @@ export class LeaveController {
   static async createHoliday(req: Request, res: Response): Promise<void> {
     try {
       const { userRole, userId } = getRequestContext(req);
-      if (!userId || (userRole !== 'administrator' && userRole !== 'organization')) {
+      if (!userId || (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr')) {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
       const { organizationId: reqOrgId, ...holidayData } = req.body;
       const organizationId = reqOrgId || userId;
-      const data = await LeaveService.createHoliday(organizationId, holidayData);
+      const data = await LeaveService.createHoliday(organizationId, userId, holidayData);
       res.status(201).json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
@@ -347,7 +348,7 @@ export class LeaveController {
   static async updateHoliday(req: Request, res: Response): Promise<void> {
     try {
       const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
@@ -370,7 +371,7 @@ export class LeaveController {
   static async deleteHoliday(req: Request, res: Response): Promise<void> {
     try {
       const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }

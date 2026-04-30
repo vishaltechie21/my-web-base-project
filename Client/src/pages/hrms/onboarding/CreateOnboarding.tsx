@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
+import { DepartmentService } from '../../../services/departmentService'
 import { supabase } from '../../../lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
@@ -82,65 +83,69 @@ export default function CreateOnboarding() {
       try {
         const organizationId = profile.organization_id || profile.id
 
-        // Load HR managers depending on role
-        let hrList: HrUser[] = []
-        if (profile.role === 'organization') {
-          hrList = await HrManagementService.getHrUsers()
-        } else if (profile.role === 'hr') {
-          hrList = [
-            {
+        const service = new OnboardingManagementService(profile)
+
+        // Prepare all promises for concurrent execution
+        const hrPromise = profile.role === 'organization' 
+          ? HrManagementService.getHrUsers() 
+          : Promise.resolve(profile.role === 'hr' ? [{
               id: profile.id,
               name: profile.name ?? 'HR Executive',
               email: profile.email ?? '',
-              role: 'hr',
-              status: 'active',
+              role: 'hr' as const,
+              status: 'active' as const,
               organization_id: organizationId,
               created_at: new Date().toISOString(),
               updated_at: new Date().toISOString()
-            }
-          ]
-        }
-        setHrManagers(hrList)
+            }] : [])
 
-        // Load managers
-        const { data: managersData } = await supabase
+        const managersPromise = supabase
           .from('users')
           .select('id, name, email')
           .eq('organization_id', organizationId)
           .eq('role', 'manager')
           .order('name')
-        if (managersData) {
-          const managerOptions: ManagerOption[] = managersData.map((manager) => ({
+
+        const deptsPromise = DepartmentService.listDepartments()
+
+        const nextIdPromise = service.getNextEmployeeId(organizationId)
+
+        // Execute all promises concurrently
+        const [hrList, managersRes, deptsRes, nextId] = await Promise.all([
+          hrPromise,
+          managersPromise,
+          deptsPromise,
+          nextIdPromise
+        ])
+
+        setHrManagers(hrList)
+
+        // Process managers
+        if (managersRes.data) {
+          const managerOptions: ManagerOption[] = managersRes.data.map((manager) => ({
             id: String(manager.id),
             name: String(manager.name ?? ''),
             email: String(manager.email ?? '')
           }))
           setManagers(managerOptions)
+        } else {
+          setManagers([])
+        }
 
-        // Load Departments
-        const { data: deptsData } = await supabase
-          .from('departments')
-          .select('id, name, is_active')
-          .order('name')
-        const normalizedDepartments: Department[] = (deptsData || []).map((dept) => ({
+        // Process departments
+        const normalizedDepartments: Department[] = (deptsRes || []).map((dept: any) => ({
           id: String(dept.id),
           name: String(dept.name ?? ''),
           is_active: dept.is_active ?? false
         }))
         setDepartments(normalizedDepartments)
-        } else {
-          setManagers([])
-        }
 
-        // Set default HR manager if user is HR
-        if (profile.role === 'hr' && hrList.length > 0) {
-          setFormData(prev => ({ ...prev, hr_manager_id: hrList[0].id }))
-        }
-
-        // Get next employee ID
-        const service = new OnboardingManagementService(profile)
-        const nextId = await service.getNextEmployeeId(organizationId)
-        setFormData(prev => ({ ...prev, employee_id: nextId }))
+        // Update form data (HR manager and next employee ID)
+        setFormData(prev => ({ 
+          ...prev, 
+          employee_id: nextId,
+          hr_manager_id: (profile.role === 'hr' && hrList.length > 0) ? hrList[0].id : prev.hr_manager_id 
+        }))
 
       } catch (error) {
         console.error('Error loading form data:', error)
@@ -647,7 +652,7 @@ export default function CreateOnboarding() {
             <select
               value={formData.reporting_manager_id || ''}
               onChange={(e) => setFormData({ ...formData, reporting_manager_id: e.target.value || undefined })}
-              disabled={formData.role === 'manager'}
+              disabled={formData.role === 'manager' || !['administrator', 'organization'].includes(profile?.role || '')}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-neutral-100"
             >
               <option value="">Select Reporting Manager (Optional)</option>

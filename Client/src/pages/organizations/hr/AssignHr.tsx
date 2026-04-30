@@ -165,18 +165,21 @@ export default function AssignHr() {
           value={employees.length}
           icon="fas fa-users"
           variant="primary"
+          onClick={() => navigate('/hrms/employees')}
         />
         <StatCard
           title="Assigned Employees"
           value={assignedCount}
           icon="fas fa-user-check"
           variant="success"
+          onClick={() => navigate('/hrms/employees?filter=assigned')}
         />
         <StatCard
           title="Active HR Executives"
           value={hrUsers.length}
           icon="fas fa-user-tie"
           variant="primary"
+          onClick={() => navigate('/org/hr/list')}
         />
       </div>
 

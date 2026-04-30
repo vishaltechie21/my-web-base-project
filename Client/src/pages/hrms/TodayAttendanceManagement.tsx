@@ -542,7 +542,7 @@ export default function TodayAttendanceManagement() {
 
         {loading ? (
           <div className="py-14 text-center text-neutral-500">
-            <Loader />
+            <Loader embedded label="Loading employee summary..." />
           </div>
         ) : employees.length === 0 ? (
           <div className="rounded-xl border border-dashed border-neutral-300 bg-neutral-50 px-6 py-12 text-center">

@@ -201,14 +201,14 @@ export default function OffboardingDashboard() {
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                 <i className="fas fa-user-minus text-white text-xl"></i>
               </div>
-              <div className="flex-1">
+              <div>
                 <h1 className="text-4xl font-bold text-neutral-800 mb-2">Offboarding Management</h1>
                 <p className="text-neutral-600 text-lg">Track exit workflows and checklist progress</p>
               </div>
-              <p className="text-neutral-600 text-lg">Track exit workflows and checklist progress</p>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3 flex-wrap">
+              {/* Search */}
               <div className="relative w-64 lg:w-80">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                   <i className="fas fa-search text-neutral-400"></i>
@@ -229,8 +229,7 @@ export default function OffboardingDashboard() {
                   </button>
                 )}
               </div>
-            </div>
-            <div className="flex items-center gap-3">
+
               {/* Filter Toggle Button */}
               <div className="flex items-center gap-2">
                 {activeFilterCount > 0 && (
@@ -260,6 +259,8 @@ export default function OffboardingDashboard() {
                   )}
                 </button>
               </div>
+
+              {/* Create Offboarding */}
               {canCreate && (
                 <button
                   type="button"

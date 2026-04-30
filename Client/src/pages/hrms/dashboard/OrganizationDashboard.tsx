@@ -90,6 +90,22 @@ export default function OrganizationDashboard() {
     return <Loader />
   }
 
+  if (profile?.role === 'administrator' && !organizationId) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="bg-white rounded-2xl shadow-lg border border-neutral-200 p-12 text-center">
+          <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
+            <i className="fas fa-building text-primary text-3xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-4">Select an Organization</h2>
+          <p className="text-neutral-600 mb-8 max-w-md mx-auto">
+            Please select an organization from the header to view its HRMS dashboard and employee insights.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   if (!stats) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
