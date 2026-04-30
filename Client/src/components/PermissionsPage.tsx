@@ -5,7 +5,6 @@ import { CRM_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../u
 import type { OrganizationPermission } from '../types/user'
 import type { CrmRole, CrmUserProfile } from '../types/user'
 import Loader from './Loader'
-import { supabase } from '../lib/supabase';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 
@@ -28,7 +27,6 @@ const getAuthToken = () => {
 
 export default function PermissionsPage() {
   const { data: profile, loading: profileLoading } = useProfile()
-  const { permissions: userPermissions, isLoading: permissionsLoading } = usePermissions()
   const [rolePermissions, setRolePermissions] = useState<OrganizationPermission[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -78,8 +76,8 @@ export default function PermissionsPage() {
       if (data.success) {
         setOtherUsers(data.data || [])
       }
-    } catch (err) {
-      console.error('Failed to fetch other users:', err)
+    } catch (_err) {
+      console.error('Failed to fetch other users:', _err)
     } finally {
       setLoadingUsers(false)
       setShowUserDropdown(true)
@@ -117,8 +115,8 @@ export default function PermissionsPage() {
       if (data.success) {
         setRolePermissions(data.data.permissions || [])
       }
-    } catch (err) {
-      console.error('Failed to fetch permissions:', err)
+    } catch (_err) {
+      console.error('Failed to fetch permissions:', _err)
     } finally {
       setLoading(false)
     }
