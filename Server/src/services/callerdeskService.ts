@@ -1431,81 +1431,150 @@ export class CallerDeskService {
       const io = (ioOverride || (this as unknown as { io?: unknown }).io) as { emit: (event: string, ...args: unknown[]) => void } | undefined;
       if (!io || typeof io.emit !== 'function') return;
 
-      const p = payload as {
-        call_id?: string;
-        CallSid?: string;
-        status?: string;
-        Status?: string;
-        direction?: string;
+      interface IncomingPayload {
         Direction?: string;
-        agent_id?: string;
-        from_number?: string;
+        direction?: string;
+        CallSid?: string;
+        call_id?: string;
+        Status?: string;
+        status?: string;
         SourceNumber?: string;
-        to_number?: string;
+        from_number?: string;
         DestinationNumber?: string;
-        duration?: string | number;
-        CallDuration?: string | number;
-        recording_url?: string;
+        to_number?: string;
+        DialWhomNumber?: string;
+        dial_whom_number?: string;
+        agent_number?: string;
+        agent_id?: string;
+        lead_id?: string;
+        member_name?: string;
+        MemberName?: string;
+        receiver_name?: string;
+        CallDuration?: number | string;
+        duration?: number | string;
         CallRecordingUrl?: string;
-      };
-      const callId = (p.call_id || p.CallSid) as string;
-      const callStatus = ((p.status || p.Status || '') as string).toLowerCase();
-      const direction = ((p.direction || p.Direction || 'outbound') as string).toLowerCase();
+        recording_url?: string;
+        answer_time?: string;
+        StartTime?: string;
+        start_time?: string;
+        EndTime?: string;
+        end_time?: string;
+        DeskPhone?: string;
+        deskphone?: string;
+        CallGroup?: string;
+        call_group?: string;
+        Channel?: string;
+        channel?: string;
+      }
 
-      // Resolve Agent & Lead (Simplified for speed)
+      const p = payload as IncomingPayload;
+      const rawDirection = (p.Direction || p.direction || '').toUpperCase();
+      const callId = p.CallSid || p.call_id;
+      const statusRaw = ((p.Status || p.status || '') as string).toLowerCase();
+
+      // Ensure strings for numbers
+      const sourceNum = p.SourceNumber ? String(p.SourceNumber) : p.from_number;
+      const destNum = p.DestinationNumber ? String(p.DestinationNumber) : p.to_number;
+      const dialWhomNum = p.DialWhomNumber ? String(p.DialWhomNumber) : (p.dial_whom_number || p.agent_number);
+
+      // Determine call type matching processWebhook logic
+      let callType: 'inbound' | 'outbound';
+      let customerPhone: string | null = null;
+      let agentPhone: string | null = null;
+
+      if (rawDirection === 'IVR' || rawDirection === 'INBOUND') {
+        callType = 'inbound';
+        customerPhone = sourceNum || null;
+        agentPhone = dialWhomNum || null;
+      } else if (rawDirection === 'WEBOBD') {
+        callType = 'outbound';
+        customerPhone = sourceNum || null;
+        agentPhone = dialWhomNum || destNum || null;
+      } else {
+        callType = 'outbound';
+        customerPhone = destNum || null;
+        agentPhone = dialWhomNum || sourceNum || null;
+      }
+
+      // Resolve Agent & Lead
       let agentId = p.agent_id;
-      let leadId = null;
-
-      // Find identifying phone number based on direction
-      const agentPhone = direction.includes('outbound')
-        ? (p.from_number || p.SourceNumber)
-        : (p.to_number || p.DestinationNumber);
-
-      const customerPhone = direction.includes('outbound')
-        ? (p.to_number || p.DestinationNumber)
-        : (p.from_number || p.SourceNumber);
+      let agentName = p.member_name || p.MemberName || p.receiver_name || null;
+      let leadId = p.lead_id;
+      let leadName = null;
 
       if (!agentId && agentPhone) {
         const cleanPhone = (agentPhone as string).replace(/\D/g, '').slice(-10);
         const { data: agent } = await supabase
           .from('users')
-          .select('id')
+          .select('id, name')
           .eq('organization_id', organizationId)
           .filter('phone', 'ilike', `%${cleanPhone}%`)
           .maybeSingle();
-        if (agent) agentId = agent.id;
+        if (agent) {
+          agentId = agent.id;
+          if (!agentName) agentName = agent.name;
+        }
       }
 
-      if (customerPhone) {
+      if (!leadId && customerPhone) {
         const cleanCustomer = (customerPhone as string).replace(/\D/g, '').slice(-10);
         const { data: lead } = await supabase
           .from('leads')
-          .select('id')
+          .select('id, full_name')
           .eq('organization_id', organizationId)
           .filter('phone', 'ilike', `%${cleanCustomer}%`)
           .maybeSingle();
-        if (lead) leadId = lead.id;
+        if (lead) {
+          leadId = lead.id;
+          leadName = lead.full_name;
+        }
       }
 
-      if (!agentId || !leadId) return;
+      // Final status mapping
+      let callStatus = statusRaw;
+      if (statusRaw.includes('cancel')) callStatus = 'missed';
+      else if (statusRaw === 'answered' || p.answer_time) callStatus = 'answered';
+      else if (['completed', 'ended'].includes(statusRaw) || p.EndTime || p.end_time) callStatus = 'completed';
 
       const isTerminal = ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callStatus);
       const eventName = isTerminal ? 'call-completed' : 'call-status-update';
 
+      // Resolution for Desk Phone (DID) vs Agent Phone
+      let deskPhone = p.DeskPhone || p.deskphone;
+      if (!deskPhone) {
+        if (callType === 'inbound') {
+          deskPhone = destNum; // On inbound, DID is the destination
+        } else {
+          // On outbound, we might not get it in the payload, fallback to source if it's the DID
+          deskPhone = p.DialWhomNumber; 
+        }
+      }
+
       const broadcastPayload = {
         leadId,
+        leadName,
         agentId,
+        agentName,
         organizationId,
         callId,
         callStatus,
-        callDuration: parseInt((p.duration || p.CallDuration || '0') as string, 10),
-        recordingUrl: p.recording_url || p.CallRecordingUrl || null,
-        timestamp: new Date().toISOString()
+        callDuration: parseInt((p.CallDuration || p.duration || '0') as string, 10),
+        recordingUrl: p.CallRecordingUrl || p.recording_url || null,
+        timestamp: p.StartTime || p.start_time || new Date().toISOString(),
+        // Extra fields for Live Call dashboard
+        callerNumber: customerPhone,
+        receiverNumber: agentPhone,
+        deskPhone: deskPhone,
+        callGroup: p.CallGroup || p.call_group || (rawDirection === 'IVR' ? 'IVR' : 'Outbound'),
+        channel: p.Channel || p.channel || rawDirection,
+        direction: callType,
+        rawPayload: p
       };
 
       io.emit(eventName, broadcastPayload);
+      
     } catch (err) {
-      console.error('❌ Error emitting realtime status:', err);
+      console.error('❌ [CallerDeskService] Error emitting realtime status:', err);
     }
   }
 
