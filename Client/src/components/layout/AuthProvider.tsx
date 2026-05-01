@@ -45,6 +45,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
             })
 
+            // Handle session revoked (403) or other auth errors
+            if (response.status === 403) {
+              localStorage.removeItem('user_session')
+              if (isMounted) setSession(null)
+              return
+            }
+
             if (response.ok) {
               const data = await response.json()
               if (data.success) {
@@ -100,6 +107,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     initializeNotifications()
   }, [session?.user_id, loading])
+
+  // Listen for session revocation events from the backend
+  useEffect(() => {
+    const handleAuthError = (event: CustomEvent) => {
+      const { status, message } = event.detail || {}
+      if (status === 403 || message?.includes('revoked')) {
+        console.log('🔴 Session revoked, logging out...')
+        setSession(null)
+        localStorage.removeItem('user_session')
+        window.dispatchEvent(new CustomEvent('sessionUpdated'))
+      }
+    }
+
+    window.addEventListener('authError' as any, handleAuthError)
+    return () => window.removeEventListener('authError' as any, handleAuthError)
+  }, [])
+
+  // Global fetch interceptor to catch 403 errors
+  useEffect(() => {
+    const originalFetch = window.fetch
+    window.fetch = async function(...args) {
+      try {
+        const response = await originalFetch.apply(this, args)
+        // If it's a 403 with "revoked" message, trigger logout
+        if (response.status === 403) {
+          const clone = response.clone()
+          try {
+            const data = await clone.json()
+            if (data.error?.includes('revoked')) {
+              console.log('🔴 Session revoked via API, logging out...')
+              setSession(null)
+              localStorage.removeItem('user_session')
+              window.dispatchEvent(new CustomEvent('sessionUpdated'))
+            }
+          } catch (e) {
+            // Ignore JSON parse errors
+          }
+        }
+        return response
+      } catch (error) {
+        return originalFetch.apply(this, args)
+      }
+    }
+
+    return () => {
+      window.fetch = originalFetch
+    }
+  }, [])
 
   const value = useMemo<AuthContextValue>(() => {
     const isAuthenticated = !!session

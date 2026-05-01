@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
+import { supabase } from '../config/database.js'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
 
@@ -7,17 +8,18 @@ export interface CustomRequest extends Request {
   userId?: string | undefined;
   userRole?: string | undefined;
   organizationId?: string | undefined;
-  user?: { 
-    id: string; 
-    role: string; 
-    organizationId?: string | undefined 
+  user?: {
+    id: string;
+    role: string;
+    organizationId?: string | undefined
   } | undefined;
 }
 
 /**
  * Validates JWT token and extracts user info
+ * Also checks if the session has been revoked (is_active = false in user_sessions)
  */
-export function authenticateJWT(req: CustomRequest, res: Response, next: NextFunction): void {
+export async function authenticateJWT(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization
 
   if (!authHeader) {
@@ -63,13 +65,34 @@ export function authenticateJWT(req: CustomRequest, res: Response, next: NextFun
     }
 
     console.log('✅ JWT verified successfully:', { userId: decoded.userId, role: decoded.role });
+
+    // Check if the session has been revoked (is_active = false in user_sessions)
+    // This is optional tracking - if the table doesn't exist or query fails, we allow the request
+    try {
+      const { data: sessionData } = await supabase
+        .from('user_sessions')
+        .select('id, is_active')
+        .eq('session_token', token)
+        .eq('user_id', decoded.userId)
+        .single()
+
+      if (sessionData && sessionData.is_active === false) {
+        console.log('❌ Session has been revoked:', { userId: decoded.userId });
+        res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' })
+        return
+      }
+    } catch (dbError) {
+      // Session tracking is optional - if database query fails, allow the request
+      console.log('⚠️ Session tracking query failed (table may not exist), allowing request:', dbError instanceof Error ? dbError.message : 'Unknown error');
+    }
+
     req.userId = decoded.userId
     req.userRole = decoded.role || decoded.userRole
     req.organizationId = decoded.organizationId
-    req.user = { 
-        id: decoded.userId, 
-        role: decoded.role || decoded.userRole, 
-        organizationId: decoded.organizationId 
+    req.user = {
+        id: decoded.userId,
+        role: decoded.role || decoded.userRole,
+        organizationId: decoded.organizationId
     }
 
     next()

@@ -93,7 +93,7 @@ import taskRoutes from './src/routes/task.js';
 import userNotificationRoutes from './src/routes/userNotifications.js';
 import projectAgentRoutes from './src/routes/projectAgents.js';
 import managerRoutes from './src/routes/manager.js';
-
+import sessionManagementRoutes from './src/routes/sessionManagement.js';
 
 
 
@@ -439,6 +439,7 @@ app.use('/api/projects', projectsRoutes);
 app.use('/api/leaves', leavesRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/session-management', sessionManagementRoutes);
 app.use('/api/payments', paymentRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts

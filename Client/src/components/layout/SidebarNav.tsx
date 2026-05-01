@@ -978,16 +978,30 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* ERP Analytics - Always at the bottom */}
       {/* {hasFeature('analytics') && (profile?.role === 'administrator' || profile?.role === 'organization') && (
         <div className={`mt-auto pt-4 border-t border-neutral-200 ${collapsed ? 'flex flex-col items-center' : ''}`}>
-          <NavItem 
-            to={getRoleBasedRoute('/organization-analytics', profile?.role)} 
-            icon={<i className="fas fa-chart-line" aria-hidden></i>} 
-            label="ERP Analytics" 
-            onClick={onNavigate} 
-            collapsed={collapsed} 
-            {...guardProps} 
+          <NavItem
+            to={getRoleBasedRoute('/organization-analytics', profile?.role)}
+            icon={<i className="fas fa-chart-line" aria-hidden></i>}
+            label="ERP Analytics"
+            onClick={onNavigate}
+            collapsed={collapsed}
+            {...guardProps}
           />
         </div>
       )} */}
+
+      {/* Active Sessions - Administrator only */}
+      {profile?.role === 'administrator' && (
+        <div className={`mt-auto pt-4 border-t border-neutral-200 ${collapsed ? 'flex flex-col items-center' : ''}`}>
+          <NavItem
+            to="/active-sessions"
+            icon={<i className="fas fa-user-clock" aria-hidden></i>}
+            label="Active Sessions"
+            onClick={onNavigate}
+            collapsed={collapsed}
+            {...guardProps}
+          />
+        </div>
+      )}
     </div >
   );
 }

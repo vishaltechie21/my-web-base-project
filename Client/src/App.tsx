@@ -143,6 +143,7 @@ import PerformanceDashboard from './pages/performance/PerformanceDashboard'
 import AgentPerformanceReport from './pages/performance/AgentPerformanceReport'
 import CommunicationsTest from './pages/tools/CommunicationsTest'
 import CreateNotice from './pages/hr/CreateNotice'
+import ActiveSessions from './pages/sessions/ActiveSessions'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -1671,7 +1672,13 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          
+                          {/* Active Sessions - Administrator only */}
+                          <Route path="/active-sessions" element={
+                            <RoleGuard allowedRoles={['administrator']}>
+                              <ActiveSessions />
+                            </RoleGuard>
+                          } />
+
                           <Route path="/dashboard" element={<RoleBasedRedirect />} />
                           <Route path="/leads" element={<RoleBasedRedirect />} />
                           <Route path="/leads/create-leads" element={<RoleBasedRedirect />} />
