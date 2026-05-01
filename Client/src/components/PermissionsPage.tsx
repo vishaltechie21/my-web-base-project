@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react'
 import { useProfile } from '../hooks/useProfile'
-import { usePermissions } from './layout/permissions-context'
 import { CRM_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../utils/permissions'
 import type { OrganizationPermission } from '../types/user'
 import type { CrmRole, CrmUserProfile } from '../types/user'
@@ -20,7 +19,7 @@ const getAuthToken = () => {
   try {
     const parsed = JSON.parse(session)
     return parsed.token || null
-  } catch (e) {
+  } catch (_e) {
     return null
   }
 }
@@ -153,7 +152,7 @@ export default function PermissionsPage() {
       } else {
         setMessage({ type: 'error', text: data.error || 'Failed to update permissions' })
       }
-    } catch (err) {
+    } catch (_err) {
       setMessage({ type: 'error', text: 'Failed to save permissions' })
     } finally {
       setSaving(false)
@@ -171,7 +170,7 @@ export default function PermissionsPage() {
     user.email?.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
-  if (loading || permissionsLoading || profileLoading) {
+  if (loading || profileLoading) {
     return <Loader />
   }
 
