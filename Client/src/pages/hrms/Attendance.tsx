@@ -17,7 +17,7 @@ import type { AttendanceRecord, AttendanceSummary, AttendanceStatus, WorkingShif
 import type { CrmUserProfile } from '../../types/user'
 import { LeaveRequestService } from '../../services/leaveRequestService'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import { getItemsPerPageFromSearchParams } from '../../utils/pagination'
 import { StatCard } from './dashboard/components/StatCard'
 
 // Import useDebounce hook
@@ -38,7 +38,7 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 export default function Attendance() {
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
@@ -161,7 +161,7 @@ export default function Attendance() {
 
     try {
       // Direct supabase update
-      const { data, error } = await supabase
+      const { error } = await supabase
         .from('attendance')
         .update({ remarks: editedAbsenceRemark || null })
         .eq('id', recordId)
@@ -752,9 +752,9 @@ export default function Attendance() {
 
   // Auto-mark employees as absent if their shift has ended and they haven't checked in (for admin/HR views)
   useEffect(() => {
-    if (profileLoading || isEmployee) return
+    if (profileLoading || !profile || isEmployee) return
     if (!employees || employees.length === 0) return
-    if (!organizationId && profile.role === 'administrator') return
+    if (profile.role === 'administrator' && !organizationId) return
 
     const autoMarkAbsent = async () => {
       const now = new Date()
@@ -1003,7 +1003,7 @@ export default function Attendance() {
     }
 
     return filtered
-  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds, todayOnLeaveIds])
+  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter, selectedShiftIds, todayOnLeaveIds, todayLateIds])
 
   // Filter attendance records for employee view based on status zoho filter
   const filteredAttendanceRecords = useMemo(() => {

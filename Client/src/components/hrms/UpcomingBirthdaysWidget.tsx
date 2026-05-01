@@ -73,7 +73,7 @@ export default function UpcomingBirthdaysWidget({
 
   if (loading) {
     return (
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+      <div className="p-6 rounded-xl shadow-xl premium-birthday-widget border border-neutral-200">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
             <i className="fas fa-birthday-cake w-5 h-5 mr-2 text-neutral-600" />
@@ -87,7 +87,7 @@ export default function UpcomingBirthdaysWidget({
 
   if (error) {
     return (
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+      <div className="p-6 rounded-xl shadow-xl premium-birthday-widget border border-neutral-200">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
             <i className="fas fa-birthday-cake w-5 h-5 mr-2 text-neutral-600" />
@@ -102,14 +102,23 @@ export default function UpcomingBirthdaysWidget({
   }
 
   return (
-    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-      <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-          <i className="fas fa-birthday-cake w-5 h-5 mr-2 text-neutral-600" />
+    <div className={`p-6 rounded-xl shadow-xl premium-birthday-widget ${birthdaysThisWeek > 0 ? 'premium-birthday-widget-festive' : ''}`}>
+      <div className="widget-decoration-corner" />
+      {/* Background Decorations */}
+      <div className="widget-confetti-particle" style={{ top: '10%', left: '5%' }}>✨</div>
+      <div className="widget-confetti-particle" style={{ bottom: '15%', right: '10%', animationDelay: '2s' }}>🎊</div>
+      <div className="widget-confetti-particle" style={{ top: '40%', right: '5%', animationDelay: '4s' }}>🎈</div>
+      <div className="widget-confetti-particle" style={{ bottom: '30%', left: '10%', animationDelay: '1s' }}>✨</div>
+
+      <div className="mb-6 flex items-center justify-between relative z-10">
+        <h2 className="text-lg font-bold text-neutral-900 flex items-center">
+          <div className="birthday-header-icon-container">
+            <i className="fas fa-birthday-cake text-sm" />
+          </div>
           Upcoming Birthdays
         </h2>
         {birthdaysThisWeek > 0 && (
-          <span className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm font-semibold">
+          <span className="px-3 py-1 birthday-count-badge rounded-full text-xs font-bold uppercase tracking-wider">
             {birthdaysThisWeek} this week
           </span>
         )}
@@ -135,9 +144,9 @@ export default function UpcomingBirthdaysWidget({
                   canNavigateToProfile ? 'cursor-pointer' : ''
                 } ${
                   isToday 
-                    ? 'gold-vibrant-border scale-[1.03] z-20' 
+                    ? 'gold-vibrant-border birthday-card-premium-festive scale-[1.03] z-20' 
                     : isThisWeek 
-                      ? 'blue-vibrant-border' 
+                      ? 'blue-vibrant-border birthday-card-premium-week' 
                       : 'bg-white hover:shadow-md'
                 }`}
                 onClick={() => {
