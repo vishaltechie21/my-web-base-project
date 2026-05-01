@@ -193,6 +193,30 @@ export class AttendanceService {
    * Update attendance record (generic)
    */
   static async updateAttendance(attendanceId: string, data: Partial<{ status: string; remarks: string | null; check_in_time: string; check_out_time: string; break_duration_minutes: number; total_work_hours: number }>): Promise<unknown> {
+    // If times are being updated, we should recalculate work hours if possible
+    if (data.check_in_time || data.check_out_time) {
+      // Fetch current record to get missing time if only one is provided
+      const { data: current } = await supabase
+        .from('attendance')
+        .select('check_in_time, check_out_time, break_duration_minutes')
+        .eq('id', attendanceId)
+        .single();
+
+      if (current) {
+        const checkIn = new Date(data.check_in_time || current.check_in_time);
+        const checkOutStr = data.check_out_time || current.check_out_time;
+        
+        if (checkOutStr) {
+          const checkOut = new Date(checkOutStr);
+          const breakMinutes = data.break_duration_minutes !== undefined ? data.break_duration_minutes : (current.break_duration_minutes || 0);
+          
+          const workMinutes = (checkOut.getTime() - checkIn.getTime()) / (1000 * 60) - breakMinutes;
+          const workHours = workMinutes / 60;
+          data.total_work_hours = Math.max(0, Math.round(workHours * 100) / 100);
+        }
+      }
+    }
+
     const { data: updated, error } = await supabase
       .from('attendance')
       .update(data)

@@ -1,68 +1,8 @@
--- 1) Create Enums
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'crm_role') THEN
-    CREATE TYPE public.crm_role AS ENUM ('administrator', 'organization', 'manager', 'agent');
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'crm_user_status') THEN
-    CREATE TYPE public.crm_user_status AS ENUM ('active', 'inactive', 'suspended');
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'employment_type') THEN
-    CREATE TYPE public.employment_type AS ENUM ('full_time', 'part_time', 'contract', 'intern');
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'employment_status') THEN
-    CREATE TYPE public.employment_status AS ENUM ('active', 'on_leave', 'terminated', 'resigned');
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'onboarding_status') THEN
-    CREATE TYPE public.onboarding_status AS ENUM ('pending', 'in_progress', 'completed', 'rejected');
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'plot_status') THEN
-    CREATE TYPE public.plot_status AS ENUM ('available', 'sold', 'hold', 'strong_hold', 'registry', 'resell');
-  END IF;
-END $$;
-
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'crm_lead_priority') THEN
-    CREATE TYPE public.crm_lead_priority AS ENUM ('Normal', 'High', 'Urgent');
-  END IF;
-END $$;
-
--- 2) Create Functions
-CREATE OR REPLACE FUNCTION public.fn_touch_updated_at()
-RETURNS trigger AS $$
-BEGIN
-  NEW.updated_at := now();
-  RETURN NEW;
-END; $$ LANGUAGE plpgsql;
-
-CREATE OR REPLACE FUNCTION public.fn_validate_user_hierarchy()
-RETURNS trigger AS $$
-BEGIN
-  IF NEW.parent_id IS NOT NULL AND NEW.id = NEW.parent_id THEN
-    RAISE EXCEPTION 'User cannot be their own parent';
-  END IF;
-  RETURN NEW;
-END; $$ LANGUAGE plpgsql;
-
 create table public.users (
   id uuid not null default gen_random_uuid (),
   name text not null,
   email text not null,
-  role public.crm_role not null default 'agent'::crm_role,
+  role public.crm_role not null default 'other'::crm_role,
   permissions text[] null default array[]::text[],
   parent_id uuid null,
   status public.crm_user_status not null default 'active'::crm_user_status,
@@ -116,14 +56,42 @@ create table public.users (
   callerdesk_token text null,
   callerdesk_extension text null,
   tata_extension text null,
+  agent_type text null default 'human'::text,
+  department_id uuid null,
+  google_id character varying(255) null,
+  auth_provider character varying(50) null default 'email'::character varying,
+  email_verified boolean null default false,
+  last_login timestamp without time zone null,
+  last_logout timestamp without time zone null,
+  picture character varying(500) null,
+  expo_push_token text null,
+  expo_token_active boolean null default true,
+  expo_token_updated_at timestamp with time zone null default now(),
+  shift_id uuid null,
+  working_day_plan_id uuid null,
+  per_day_salary numeric(12, 2) null default 0,
+  per_hour_salary numeric(12, 2) null default 0,
+  overtime_rate numeric(12, 2) null default 0,
+  deduction_per_late numeric(12, 2) null default 0,
+  salary_allowances jsonb null default '[]'::jsonb,
+  salary_deductions jsonb null default '[]'::jsonb,
+  pf_enabled boolean null default false,
+  pf_amount numeric(12, 2) null default 0,
+  esi_enabled boolean null default false,
+  esi_amount numeric(12, 2) null default 0,
+  temp_password text null,
   constraint users_pkey primary key (id),
-  constraint users_employee_id_key unique (employee_id),
-  constraint users_email_key unique (email),
   constraint users_organization_token_key unique (organization_token),
-  constraint users_parent_id_fkey foreign KEY (parent_id) references users (id) on delete set null,
+  constraint users_google_id_key unique (google_id),
+  constraint users_email_key unique (email),
+  constraint users_employee_id_key unique (employee_id),
+  constraint users_shift_id_fkey foreign KEY (shift_id) references working_shifts (id),
+  constraint users_working_day_plan_id_fkey foreign KEY (working_day_plan_id) references working_day_plans (id) on delete set null,
   constraint users_hr_manager_id_fkey foreign KEY (hr_manager_id) references users (id) on delete set null,
-  constraint users_reporting_manager_id_fkey foreign KEY (reporting_manager_id) references users (id) on delete set null,
   constraint users_organization_id_fkey foreign KEY (organization_id) references users (id) on delete set null,
+  constraint users_parent_id_fkey foreign KEY (parent_id) references users (id) on delete set null,
+  constraint users_reporting_manager_id_fkey foreign KEY (reporting_manager_id) references users (id) on delete set null,
+  constraint users_department_id_fkey foreign KEY (department_id) references departments (id) on delete set null,
   constraint users_source_check check (
     (
       (
@@ -135,6 +103,14 @@ create table public.users (
     )
   )
 ) TABLESPACE pg_default;
+
+create index IF not exists idx_users_google_id on public.users using btree (google_id) TABLESPACE pg_default;
+
+create index IF not exists idx_users_email on public.users using btree (email) TABLESPACE pg_default;
+
+create index IF not exists idx_users_auth_provider on public.users using btree (auth_provider) TABLESPACE pg_default;
+
+create index IF not exists idx_users_working_day_plan on public.users using btree (working_day_plan_id) TABLESPACE pg_default;
 
 create index IF not exists idx_users_role on public.users using btree (role) TABLESPACE pg_default;
 
@@ -163,8 +139,6 @@ create index IF not exists idx_users_organization_id on public.users using btree
 create index IF not exists idx_users_features on public.users using gin (features) TABLESPACE pg_default;
 
 create index IF not exists idx_users_lead_statuses on public.users using gin (lead_statuses) TABLESPACE pg_default;
-
-create index IF not exists idx_users_callerdesk_extension on public.users using btree (callerdesk_extension) TABLESPACE pg_default;
 
 create index IF not exists idx_users_employee_id on public.users using btree (employee_id) TABLESPACE pg_default
 where
@@ -198,21 +172,31 @@ create index IF not exists idx_users_biometric_id on public.users using btree (b
 where
   (biometric_id is not null);
 
-create index IF not exists idx_users_onboarding_status on public.users using btree (onboarding_status) TABLESPACE pg_default
-where
-  (onboarding_status is not null);
-
 create index IF not exists idx_users_source on public.users using btree (source) TABLESPACE pg_default
 where
   (source is not null);
+
+create index IF not exists idx_users_onboarding_status on public.users using btree (onboarding_status) TABLESPACE pg_default
+where
+  (onboarding_status is not null);
 
 create index IF not exists idx_users_resume_path on public.users using btree (resume_path) TABLESPACE pg_default
 where
   (resume_path is not null);
 
+create index IF not exists idx_users_callerdesk_extension on public.users using btree (callerdesk_extension) TABLESPACE pg_default;
+
 create index IF not exists idx_users_tata_extension on public.users using btree (tata_extension) TABLESPACE pg_default;
 
 create index IF not exists idx_users_profile_type on public.users using btree (profile_type) TABLESPACE pg_default;
+
+create index IF not exists idx_users_expo_push_token on public.users using btree (expo_push_token) TABLESPACE pg_default
+where
+  (expo_push_token is not null);
+
+create index IF not exists idx_users_expo_token_active on public.users using btree (expo_token_active) TABLESPACE pg_default
+where
+  (expo_token_active = true);
 
 create trigger trg_users_touch_updated_at BEFORE
 update on users for EACH row

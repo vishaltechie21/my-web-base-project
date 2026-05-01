@@ -2,14 +2,18 @@ import { useEffect, useState } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
-import type { AttendanceStatus } from '../../types/hrms'
+import { LeaveService } from '../../services/leaveService'
+import { LeaveBalanceService } from '../../services/leaveBalanceService'
+import type { AttendanceStatus, LeaveType, LeaveBalance } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
 
 interface ManualFormState {
   employee_id: string
   date: string
-  check_in_time: string
+  time: string
+  action_type: 'check_in' | 'check_out'
+  form_mode: 'attendance' | 'leave'
   status: AttendanceStatus
   remarks: string
 }
@@ -25,7 +29,9 @@ export default function ManualAttendance() {
   const [form, setForm] = useState<ManualFormState>(() => ({
     employee_id: '',
     date: new Date().toLocaleDateString('en-CA'),
-    check_in_time: new Date().toTimeString().slice(0, 5),
+    time: new Date().toTimeString().slice(0, 5),
+    action_type: 'check_in',
+    form_mode: 'attendance',
     status: 'present',
     remarks: ''
   }))
@@ -93,7 +99,13 @@ export default function ManualAttendance() {
           selectedDate
         )
 
-        setAttendanceMarked(existingRecords.length > 0)
+        // For separate actions, we check based on the type
+        const existing = existingRecords[0]
+        if (form.action_type === 'check_in') {
+          setAttendanceMarked(!!existing?.check_in_time)
+        } else {
+          setAttendanceMarked(!!existing?.check_out_time)
+        }
       } catch (err) {
         console.error('Error checking existing attendance:', err)
         setAttendanceMarked(false)
@@ -103,22 +115,25 @@ export default function ManualAttendance() {
     }
 
     void checkExistingAttendance()
-  }, [profile, isHr, form.employee_id, form.date])
+  }, [profile, isHr, form.employee_id, form.date, form.action_type, form.form_mode])
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!profile || !isHr || !form.employee_id) return
 
+    const attendanceService = new AttendanceService(profile)
+    const leaveService = new LeaveService(profile)
+    const leaveBalanceService = new LeaveBalanceService(profile)
+    const selectedDate = new Date(form.date)
+    selectedDate.setHours(0, 0, 0, 0)
+
     setSubmitting(true)
     setError(null)
 
     try {
-      const attendanceService = new AttendanceService(profile)
-      const selectedDate = new Date(form.date)
-      selectedDate.setHours(0, 0, 0, 0)
-      const [hours, minutes] = form.check_in_time.split(':').map(Number)
-      const checkInDateTime = new Date(selectedDate)
-      checkInDateTime.setHours(hours, minutes, 0, 0)
+      const [hours, minutes] = form.time.split(':').map(Number)
+      const actionDateTime = new Date(selectedDate)
+      actionDateTime.setHours(hours, minutes, 0, 0)
 
       // Check if attendance already exists for this date
       const existingRecords = await attendanceService.getAttendanceRecords(
@@ -127,38 +142,148 @@ export default function ManualAttendance() {
         selectedDate
       )
 
-      if (existingRecords.length > 0) {
-        // Update existing record
-        await attendanceService.updateAttendanceStatus(
-          existingRecords[0].id,
-          form.status,
-          form.remarks || undefined
-        )
-
-        // Update check-in time if different
-        if (existingRecords[0].check_in_time !== checkInDateTime.toISOString()) {
-          await attendanceService.updateAttendance(existingRecords[0].id, {
-            check_in_time: checkInDateTime.toISOString()
-          })
+      if (form.form_mode === 'attendance') {
+        if (form.action_type === 'check_in') {
+          if (existingRecords.length > 0) {
+            // Update existing record
+            await attendanceService.updateAttendance(existingRecords[0].id, {
+              check_in_time: actionDateTime.toISOString(),
+              remarks: form.remarks || undefined
+            })
+          } else {
+            // Create new attendance record
+            await attendanceService.markAttendance(
+              form.employee_id,
+              actionDateTime,
+              'manual',
+              {
+                remarks: form.remarks || undefined
+              }
+            )
+          }
+        } else {
+          // Check-out action
+          if (existingRecords.length > 0) {
+            await attendanceService.updateAttendance(existingRecords[0].id, {
+              check_out_time: actionDateTime.toISOString(),
+              remarks: form.remarks || undefined
+            })
+          } else {
+            throw new Error('No attendance record found for this employee on the selected date. Please mark check-in first.')
+          }
         }
       } else {
-        // Create new attendance record
-        const createdRecord = await attendanceService.markAttendance(
-          form.employee_id,
-          checkInDateTime,
-          'manual',
-          {
-            remarks: form.remarks || undefined
+        // LEAVE/STATUS MODE
+        if (existingRecords.length > 0) {
+          // Prepare remarks: append [Short Leave] if it's short leave
+          let finalRemarks = form.remarks
+          if (form.status === 'short_leave') {
+            const currentRemarks = existingRecords[0].remarks || ''
+            const shortLeaveTag = `[Short Leave @ ${form.time}]`
+            if (!currentRemarks.includes('[Short Leave]')) {
+              finalRemarks = `${currentRemarks} ${shortLeaveTag} ${form.remarks}`.trim()
+            } else {
+              // Replace existing short leave tag or just append
+              finalRemarks = `${currentRemarks} ${form.remarks}`.trim()
+            }
           }
-        )
 
-        // Update status if not 'present'
-        if (form.status !== 'present') {
+          // Update status of existing record
+          await attendanceService.updateAttendanceStatus(
+            existingRecords[0].id,
+            form.status,
+            finalRemarks || undefined
+          )
+        } else {
+          // Create new record with specific status
+          const finalRemarks = form.status === 'short_leave' 
+            ? `[Short Leave @ ${form.time}] ${form.remarks}`.trim() 
+            : form.remarks
+
+          const createdRecord = await attendanceService.markAttendance(
+            form.employee_id,
+            new Date(selectedDate),
+            'manual',
+            {
+              remarks: finalRemarks || undefined
+            }
+          )
           await attendanceService.updateAttendanceStatus(
             createdRecord.id,
             form.status,
-            form.remarks || undefined
+            finalRemarks || undefined
           )
+        }
+
+        // Handle Short Leave deduction if status is short_leave
+        if (form.status === 'short_leave') {
+          try {
+            const organizationId = profile.organization_id || profile.id
+            const leaveTypes: LeaveType[] = await leaveService.getLeaveTypes(organizationId)
+            
+            // Look for short leave type by name variations (since types are dynamic)
+            const shortLeaveType = leaveTypes.find((t: LeaveType) => 
+              t.name.toLowerCase().includes('short leave') ||
+              t.name.toLowerCase() === 'sl'
+            )
+
+            if (shortLeaveType) {
+              const currentYear = new Date().getFullYear()
+              const balanceResponse = await leaveBalanceService.calculateLeaveBalance(form.employee_id, currentYear)
+              const balance = balanceResponse.data?.find((b: LeaveBalance) => b.leave_type_id === shortLeaveType.id)
+
+              if (balance) {
+                if (balance.available_days > 0) {
+                  const updateRes = await leaveBalanceService.overrideLeaveBalance(
+                    form.employee_id,
+                    shortLeaveType.id,
+                    balance.allocated_days,
+                    (balance.used_days || 0) + 1,
+                    balance.carried_forward_days,
+                    currentYear
+                  )
+                  
+                  if (updateRes.success) {
+                    Swal.fire({
+                      title: 'Balance Deducted',
+                      text: `Short leave marked and balance updated. Remaining: ${balance.available_days - 1}`,
+                      icon: 'success',
+                      toast: true,
+                      position: 'top-end',
+                      timer: 3000,
+                      showConfirmButton: false
+                    })
+                  }
+                } else {
+                  Swal.fire({
+                    title: 'Low Balance',
+                    text: 'Employee has no short leave balance left, but leave was marked.',
+                    icon: 'warning'
+                  })
+                }
+              } else {
+                Swal.fire({
+                  title: 'Deduction Skipped',
+                  text: 'Could not find a leave type named "Short Leave" to deduct from.',
+                  icon: 'info',
+                  toast: true,
+                  position: 'top-end',
+                  timer: 5000
+                })
+              }
+            } else {
+              Swal.fire({
+                title: 'Deduction Skipped',
+                text: 'Leave type "Short Leave" or "SL" not found. Please ensure it exists in Leave Settings.',
+                icon: 'warning',
+                toast: true,
+                position: 'top-end',
+                timer: 5000
+              })
+            }
+          } catch (slErr) {
+            console.error('Error deducting short leave balance:', slErr)
+          }
         }
       }
 
@@ -288,7 +413,34 @@ export default function ManualAttendance() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex bg-neutral-100 p-1 rounded-lg mb-6">
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, form_mode: 'attendance' })}
+                  className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all ${
+                    form.form_mode === 'attendance'
+                      ? 'bg-white text-primary shadow-sm'
+                      : 'text-neutral-600 hover:text-neutral-800'
+                  }`}
+                >
+                  <i className="fas fa-clock mr-2"></i>
+                  Mark Attendance
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm({ ...form, form_mode: 'leave' })}
+                  className={`flex-1 py-2 px-4 rounded-md text-sm font-medium transition-all ${
+                    form.form_mode === 'leave'
+                      ? 'bg-white text-primary shadow-sm'
+                      : 'text-neutral-600 hover:text-neutral-800'
+                  }`}
+                >
+                  <i className="fas fa-calendar-minus mr-2"></i>
+                  Mark Leave/Status
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Date <span className="text-error">*</span>
@@ -305,35 +457,88 @@ export default function ManualAttendance() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Check-in Time <span className="text-error">*</span>
-                  </label>
-                  <input
-                    type="time"
-                    value={form.check_in_time}
-                    onChange={(e) => setForm({ ...form, check_in_time: e.target.value })}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                    required
-                  />
+                  {form.form_mode === 'attendance' ? (
+                    <>
+                      <label className="block text-sm font-medium text-neutral-700 mb-2">
+                        Status <span className="text-error">*</span>
+                      </label>
+                      <div className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-lg text-neutral-600">
+                        Present
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <label className="block text-sm font-medium text-neutral-700 mb-2">
+                        Leave Status <span className="text-error">*</span>
+                      </label>
+                      <select
+                        value={form.status}
+                        onChange={(e) => setForm({ ...form, status: e.target.value as AttendanceStatus })}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                        required
+                      >
+                        <option value="absent">Absent</option>
+                        <option value="half_day">Half Day</option>
+                        <option value="on_leave">On Leave</option>
+                        <option value="short_leave">Short Leave</option>
+                      </select>
+                    </>
+                  )}
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">
-                  Status <span className="text-error">*</span>
-                </label>
-                <select
-                  value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value as AttendanceStatus })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  required
-                >
-                  <option value="present">Present</option>
-                  <option value="absent">Absent</option>
-                  <option value="half_day">Half Day</option>
-                  <option value="on_leave">On Leave</option>
-                </select>
-              </div>
+              {form.form_mode === 'leave' && form.status === 'short_leave' && (
+                <div className="mb-6">
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    Going Out Time <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="time"
+                    value={form.time}
+                    onChange={(e) => setForm({ ...form, time: e.target.value })}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    required
+                  />
+                  <p className="mt-1 text-xs text-neutral-500">
+                    <i className="fas fa-info-circle mr-1"></i>
+                    Enter the time the employee is leaving for short leave.
+                  </p>
+                </div>
+              )}
+
+              {form.form_mode === 'attendance' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                      Action Type <span className="text-error">*</span>
+                    </label>
+                    <select
+                      value={form.action_type}
+                      onChange={(e) => {
+                        setForm({ ...form, action_type: e.target.value as 'check_in' | 'check_out' })
+                        setAttendanceMarked(false)
+                      }}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      required
+                    >
+                      <option value="check_in">Check-in</option>
+                      <option value="check_out">Check-out</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                      Time <span className="text-error">*</span>
+                    </label>
+                    <input
+                      type="time"
+                      value={form.time}
+                      onChange={(e) => setForm({ ...form, time: e.target.value })}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      required
+                    />
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
@@ -349,9 +554,15 @@ export default function ManualAttendance() {
               </div>
 
               {attendanceMarked && (
-                <div className="rounded-lg border border-success/20 bg-success/10 px-4 py-3 text-success">
-                  <i className="fas fa-check-circle mr-2"></i>
-                  Attendance has already been marked for this employee on the selected date.
+                <div className="rounded-lg border border-warning/20 bg-warning/10 px-4 py-3 text-warning">
+                  <i className="fas fa-exclamation-triangle mr-2"></i>
+                  {form.form_mode === 'attendance' ? (
+                    form.action_type === 'check_in' 
+                      ? 'Check-in has already been marked for this employee on the selected date. Submitting will update the check-in time.'
+                      : 'Check-out has already been marked for this employee on the selected date. Submitting will update the check-out time.'
+                  ) : (
+                    'Attendance/Leave has already been marked for this employee on the selected date. Submitting will update the status.'
+                  )}
                 </div>
               )}
 
@@ -362,7 +573,9 @@ export default function ManualAttendance() {
                     setForm({
                       employee_id: employees[0]?.id ?? '',
                       date: new Date().toLocaleDateString('en-CA'),
-                      check_in_time: new Date().toTimeString().slice(0, 5),
+                      time: new Date().toTimeString().slice(0, 5),
+                      action_type: 'check_in',
+                      form_mode: 'attendance',
                       status: 'present',
                       remarks: ''
                     })
@@ -376,9 +589,9 @@ export default function ManualAttendance() {
                 <button
                   type="submit"
                   className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-60 disabled:cursor-not-allowed"
-                  disabled={submitting || attendanceMarked || checkingAttendance || !form.employee_id}
+                  disabled={submitting || checkingAttendance || !form.employee_id}
                 >
-                  {submitting ? 'Saving...' : checkingAttendance ? 'Checking...' : attendanceMarked ? 'Already Marked' : 'Mark Attendance'}
+                  {submitting ? 'Saving...' : checkingAttendance ? 'Checking...' : form.form_mode === 'attendance' ? `Mark ${form.action_type === 'check_in' ? 'Check-in' : 'Check-out'}` : 'Update Status'}
                 </button>
               </div>
             </form>
@@ -398,21 +611,24 @@ export default function ManualAttendance() {
                       <li><span className="font-medium">Absent:</span> Employee is absent</li>
                       <li><span className="font-medium">Half Day:</span> Employee worked half day</li>
                       <li><span className="font-medium">On Leave:</span> Employee is on leave</li>
+                      <li><span className="font-medium">Short Leave:</span> Employee is on short leave (deducts from balance)</li>
                     </ul>
                   </div>
                   <div className="pt-4 border-t border-neutral-200">
                     <p className="font-medium text-neutral-900 mb-1">Tips:</p>
                     <ul className="space-y-1 ml-4 list-disc">
                       <li>Select the employee from the dropdown</li>
-                      <li>Choose the date and check-in time</li>
-                      <li>Select appropriate status</li>
-                      <li>Add remarks if needed (optional)</li>
+                      <li>Toggle between <b>Mark Attendance</b> (Check-in/out) and <b>Mark Leave/Status</b></li>
+                      <li>For Attendance: Choose action type and enter time</li>
+                      <li>For Leave: Select appropriate status (Absent, Short Leave, etc.)</li>
+                      <li>If <b>Short Leave</b> is selected, enter the <b>Going Out Time</b></li>
+                      <li>Add remarks if needed and save</li>
                     </ul>
                   </div>
                   <div className="pt-4 border-t border-neutral-200">
                     <p className="font-medium text-neutral-900 mb-1">Note:</p>
                     <p className="text-neutral-600">
-                      If attendance already exists for the selected date, it will be updated instead of creating a new record.
+                      You must mark a check-in before you can mark a check-out for any given date.
                     </p>
                   </div>
                 </div>

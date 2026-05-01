@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
-import { DepartmentService } from '../../../services/departmentService'
+import { DepartmentService, type Department as DeptFromService } from '../../../services/departmentService'
 import { supabase } from '../../../lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
@@ -133,7 +133,7 @@ export default function CreateOnboarding() {
         }
 
         // Process departments
-        const normalizedDepartments: Department[] = (deptsRes || []).map((dept: any) => ({
+        const normalizedDepartments: Department[] = (deptsRes || []).map((dept: DeptFromService) => ({
           id: String(dept.id),
           name: String(dept.name ?? ''),
           is_active: dept.is_active ?? false
