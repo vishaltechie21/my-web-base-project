@@ -202,3 +202,321 @@
     font-size: 2rem;
   }
 }
+
+/* Festive highlights for cards and rows */
+.festive-birthday-highlight {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(212, 175, 55, 0.08) 100%) !important;
+  border-color: #D4AF37 !important;
+  position: relative;
+  overflow: hidden;
+}
+
+.festive-birthday-row-highlight {
+  background-color: rgba(212, 175, 55, 0.05) !important;
+  border-left: 4px solid #D4AF37 !important;
+}
+
+.birthday-badge-festive {
+  background: linear-gradient(135deg, #FFD700 0%, #D4AF37 100%);
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(212, 175, 55, 0.3);
+  animation: birthday-mini-bounce 2s infinite;
+}
+
+@keyframes birthday-mini-bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes birthday-pulse-glow {
+  0% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.4); }
+  70% { box-shadow: 0 0 0 10px rgba(212, 175, 55, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0); }
+}
+
+.birthday-glow-pulse {
+  animation: birthday-pulse-glow 2s infinite;
+}
+
+/* Premium Birthday Card v2 */
+.birthday-card-premium {
+  background: white;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.birthday-card-premium::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: linear-gradient(to bottom, #FFD700, #D4AF37);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.birthday-card-premium:hover::before {
+  opacity: 1;
+}
+
+.birthday-card-premium-festive {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(255, 248, 225, 1) 100%) !important;
+  border-color: #FFD700 !important;
+  box-shadow: 0 4px 15px rgba(212, 175, 55, 0.15);
+}
+
+.birthday-card-premium-festive::after {
+  content: '\f1fd'; /* fa-birthday-cake */
+  font-family: 'Font Awesome 5 Free';
+  font-weight: 900;
+  position: absolute;
+  right: 15px;
+  bottom: -10px;
+  font-size: 4rem;
+  color: #D4AF37;
+  opacity: 0.05;
+  transform: rotate(-15deg);
+  pointer-events: none;
+}
+
+.birthday-card-premium-festive .birthday-icon-container {
+  background: linear-gradient(135deg, #FFD700 0%, #D4AF37 100%) !important;
+}
+
+.birthday-card-premium-festive .birthday-icon-container i {
+  color: white !important;
+}
+
+.birthday-card-premium-week {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 1) 0%, rgba(240, 247, 255, 1) 100%) !important;
+  border-color: rgba(33, 150, 243, 0.3) !important;
+}
+
+.birthday-card-premium-week::after {
+  content: '\f1fd';
+  font-family: 'Font Awesome 5 Free';
+  font-weight: 900;
+  position: absolute;
+  right: 10px;
+  bottom: -5px;
+  font-size: 2.5rem;
+  color: #2196F3;
+  opacity: 0.03;
+  transform: rotate(-10deg);
+  pointer-events: none;
+}
+
+.birthday-sparkle {
+  position: absolute;
+  pointer-events: none;
+  animation: sparkle-anim 2s infinite;
+}
+
+@keyframes sparkle-anim {
+  0%, 100% { opacity: 0; transform: scale(0); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+.birthday-confetti-mini {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: fall-random 3s linear infinite;
+}
+
+/* Highly Visible Vibrant Effect */
+.vibrant-birthday-card {
+  position: relative;
+  background: white;
+  border: 2px solid transparent !important;
+  background-image: linear-gradient(white, white), 
+                    linear-gradient(90deg, #FFD700, #FF4D4D, #9C27B0, #2196F3, #4CAF50, #FFD700) !important;
+  background-origin: border-box !important;
+  background-clip: padding-box, border-box !important;
+  background-size: 200% 100% !important;
+  animation: border-gradient-move 3s linear infinite !important;
+  box-shadow: 0 10px 25px rgba(212, 175, 55, 0.2) !important;
+}
+
+@keyframes border-gradient-move {
+  0% { background-position: 0% 50%, 0% 50%; }
+  100% { background-position: 0% 50%, 200% 50%; }
+}
+
+.vibrant-birthday-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 215, 0, 0.1), transparent 70%);
+  pointer-events: none;
+}
+
+.floating-gift {
+  position: absolute;
+  font-size: 1.5rem;
+  pointer-events: none;
+  animation: float-around 4s ease-in-out infinite;
+  opacity: 0.6;
+}
+
+@keyframes float-around {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(10px, -15px) rotate(15deg); }
+  50% { transform: translate(-5px, -25px) rotate(-10deg); }
+  75% { transform: translate(-15px, -10px) rotate(5deg); }
+}
+
+.party-popper-active {
+  animation: pop-shake 0.5s ease-out;
+}
+
+@keyframes pop-shake {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.1) rotate(5deg); }
+  50% { transform: scale(0.9) rotate(-5deg); }
+  100% { transform: scale(1); }
+}
+
+/* Gold Vibrant Border - Visible but Professional */
+.gold-vibrant-border {
+  position: relative;
+  background: white;
+  border: 2px solid transparent !important;
+  background-image: linear-gradient(white, white), 
+                    linear-gradient(90deg, #FFD700, #B8860B, #FFD700) !important;
+  background-origin: border-box !important;
+  background-clip: padding-box, border-box !important;
+  background-size: 200% 100% !important;
+  animation: border-gradient-move 4s linear infinite !important;
+  box-shadow: 0 8px 20px rgba(212, 175, 55, 0.2) !important;
+}
+
+.blue-vibrant-border {
+  position: relative;
+  background: white;
+  border: 2px solid transparent !important;
+  background-image: linear-gradient(white, white), 
+                    linear-gradient(90deg, #2196F3, #64B5F6, #2196F3) !important;
+  background-origin: border-box !important;
+  background-clip: padding-box, border-box !important;
+  background-size: 200% 100% !important;
+  animation: border-gradient-move 4s linear infinite !important;
+  box-shadow: 0 8px 20px rgba(33, 150, 243, 0.15) !important;
+}
+
+.festive-shimmer-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, 
+    rgba(255, 255, 255, 0) 0%, 
+    rgba(255, 255, 255, 0.4) 50%, 
+    rgba(255, 255, 255, 0) 100%);
+  background-size: 200% 200%;
+  animation: shimmer-swipe 3s infinite;
+  pointer-events: none;
+  z-index: 5;
+}
+
+@keyframes shimmer-swipe {
+  0% { background-position: -200% -200%; }
+  100% { background-position: 200% 200%; }
+}
+
+.floating-ornament {
+  position: absolute;
+  pointer-events: none;
+  animation: ornament-float 3s ease-in-out infinite;
+  z-index: 1;
+  opacity: 0.7;
+}
+
+@keyframes ornament-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(10deg); }
+}
+
+/* Ultra Festive Effects */
+.festive-corner-ribbon {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  width: 50px;
+  height: 50px;
+  background: linear-gradient(135deg, #FFD700, #B8860B);
+  transform: rotate(45deg);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 3px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  z-index: 20;
+}
+
+.festive-corner-ribbon::after {
+  content: '🎉';
+  transform: rotate(-45deg);
+  font-size: 0.75rem;
+}
+
+.rotating-ring-container {
+  position: relative;
+  padding: 4px;
+}
+
+.rotating-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px dashed #FFD700;
+  border-radius: 50%;
+  animation: rotate-ring 8s linear infinite;
+}
+
+@keyframes rotate-ring {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.background-stars-twinkle {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    radial-gradient(white 1px, transparent 1px),
+    radial-gradient(white 1px, transparent 1px);
+  background-size: 40px 40px;
+  background-position: 0 0, 20px 20px;
+  animation: stars-fade 3s infinite alternate;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+@keyframes stars-fade {
+  from { opacity: 0.1; transform: scale(1); }
+  to { opacity: 0.3; transform: scale(1.1); }
+}
+
+.birthday-card-premium:hover .party-popper-pop {
+  transform: scale(1.5) rotate(20deg);
+  opacity: 1;
+}
+
+.party-popper-pop {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  font-size: 1.5rem;
+  opacity: 0;
+  transition: all 0.3s ease;
+  pointer-events: none;
+  z-index: 30;
+}
+
+@keyframes fall-random {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100px) rotate(360deg); opacity: 0; }
+}
+

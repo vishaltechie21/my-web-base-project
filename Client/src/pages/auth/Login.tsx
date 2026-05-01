@@ -21,7 +21,7 @@ export default function Login() {
 
   // Debounced checkUser
   function handleEmailChange(e: ChangeEvent<HTMLInputElement>) {
-    setEmail(e.target.value)
+    setEmail(e.target.value.toLowerCase())
     // reset state when email changes
     setUserExists(null)
     setPassword('')
