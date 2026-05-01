@@ -560,9 +560,9 @@ export const crmDataService = {
           return {
             unit_number: p.plot_number,
             size: p.plot_size,
-          rate_per_sq_yard: p.rate_per_sq_yard,
-          estimated_total_budget: p.estimated_total_budget,
-          area_sq_yard: p.area_sq_yard,
+            rate_per_sq_yard: p.rate_per_sq_yard,
+            estimated_total_budget: p.estimated_total_budget,
+            area_sq_yard: p.area_sq_yard,
             description: p.unit_description,
             block_name: blockMap.get(p.block_id) || null,
           };

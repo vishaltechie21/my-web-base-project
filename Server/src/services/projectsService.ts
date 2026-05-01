@@ -159,18 +159,51 @@ export class ProjectsService {
 
     // Fetch plots (paginated if needed, but for service we might want all or use range)
     // For now get all
+    // Note: plot_number is text, so we fetch all and sort numerically in code
     const { data: plots, error: plotsError } = await supabase
       .from('plots')
       .select('*')
-      .eq('project_id', projectId)
-      .order('plot_number', { ascending: true });
+      .eq('project_id', projectId);
 
     if (plotsError) throw plotsError;
+
+    // Debug: Log total plots fetched and their plot numbers
+    console.log(`Fetched ${plots?.length || 0} plots for project ${projectId}`);
+    if (plots && plots.length > 0) {
+      const plotNumbers = plots.map(p => p.plot_number).sort();
+      console.log(`Plot numbers: ${plotNumbers.join(', ')}`);
+
+      // Check for plot 8 specifically
+      const plot8 = plots.find(p => String(p.plot_number).trim() === '8');
+      if (plot8) {
+        console.log(`Plot 8 found:`, {
+          id: plot8.id,
+          plot_number: plot8.plot_number,
+          block_id: plot8.block_id,
+          grid_row: plot8.grid_row,
+          grid_col: plot8.grid_col,
+          status: plot8.status
+        });
+      } else {
+        console.log(`Plot 8 NOT found in fetched data`);
+      }
+    }
+
+    // Sort plots numerically by plot_number (handle text-to-number conversion)
+    const sortedPlots = (plots || []).sort((a, b) => {
+      // Extract numeric part from plot_number for proper sorting
+      // Trim whitespace and handle edge cases
+      const cleanA = String(a.plot_number || '').trim();
+      const cleanB = String(b.plot_number || '').trim();
+      const numA = parseInt(cleanA) || 0;
+      const numB = parseInt(cleanB) || 0;
+      return numA - numB;
+    });
 
     const result = {
       ...(projectData as Project),
       blocks: (blocks as Block[]) || [],
-      plots: (plots as Plot[]) || [],
+      plots: sortedPlots as Plot[],
       assigned_agents: []
     } as ProjectWithPlots;
 
@@ -586,8 +619,7 @@ export class ProjectsService {
             updated_at,
             projects!inner (id, name, organization_id),
             blocks (name)
-        `)
-      .order('plot_number', { ascending: true });
+        `);
 
     if (targetStatus) {
       query = query.eq('status', targetStatus);
@@ -604,7 +636,14 @@ export class ProjectsService {
     const { data, error } = await query;
     if (error) throw error;
 
-    return (data || []).map(plot => ({
+    // Sort plots numerically by plot_number
+    const sortedData = (data || []).sort((a, b) => {
+      const numA = parseInt(a.plot_number) || 0;
+      const numB = parseInt(b.plot_number) || 0;
+      return numA - numB;
+    });
+
+    return sortedData.map(plot => ({
       id: plot.id,
       plot_number: plot.plot_number,
       status: plot.status,
@@ -1090,15 +1129,21 @@ export class ProjectsService {
     // Get unassigned plots
     const { data: unassignedPlots } = await supabase
       .from('plots')
-      .select('id')
+      .select('id, plot_number')
       .eq('project_id', projectId)
       .is('block_id', null)
-      .order('plot_number', { ascending: true })
       .limit(blockData.number_of_plots);
 
     if (!unassignedPlots || unassignedPlots.length === 0) return 0;
 
-    const reassignments = unassignedPlots.map((plot, index) => ({
+    // Sort plots numerically by plot_number
+    const sortedPlots = unassignedPlots.sort((a, b) => {
+      const numA = parseInt(a.plot_number) || 0;
+      const numB = parseInt(b.plot_number) || 0;
+      return numA - numB;
+    });
+
+    const reassignments = sortedPlots.map((plot, index) => ({
       plotId: plot.id,
       blockId,
       newGridRow: Math.floor(index / blockData.grid_cols),

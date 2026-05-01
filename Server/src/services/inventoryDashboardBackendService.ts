@@ -3,9 +3,9 @@ import { endOfDay, format, startOfDay, subDays, parseISO } from 'date-fns';
 
 /** Loaded from DB — organization users use id as org scope (matches client). */
 export interface InventoryDashboardActor {
-  id: string;
-  role: string;
-  organization_id: string | null;
+    id: string;
+    role: string;
+    organization_id: string | null;
 }
 
 export interface InventoryMetric {
@@ -159,7 +159,7 @@ export class InventoryDashboardBackendService {
                 .select('project_id')
                 .eq('agent_id', this.user.id)
                 .eq('is_active', true)
-            
+
             const assignedIds = (assignments || []).map(a => a.project_id)
             if (assignedIds.length === 0) return this.getEmptyDashboardData()
             projectsQuery = projectsQuery.in('id', assignedIds)
@@ -179,7 +179,7 @@ export class InventoryDashboardBackendService {
 
         // 3. Get real counts using ID-based count queries (more reliable than head-only in some environments)
         const basePlotRangeQuery = () => supabase.from('plots').select('id', { count: 'exact' }).in('project_id', targetProjectIds)
-        
+
         // Total counts (current status of all units)
         const [availableRes, holdRes, strongHoldRes, soldRes, registryRes] = await Promise.all([
             basePlotRangeQuery().eq('status', 'available'),
@@ -235,13 +235,13 @@ export class InventoryDashboardBackendService {
         const touchedPlotIds = new Set<string>()
         const plotStatusMap = new Map<string, string>()
 
-        ;(events || []).forEach(event => {
-            const plot = event.plot as unknown as { id: string, status: string }
-            if (plot) {
-                touchedPlotIds.add(plot.id)
-                plotStatusMap.set(plot.id, plot.status)
-            }
-        })
+            ; (events || []).forEach(event => {
+                const plot = event.plot as unknown as { id: string, status: string }
+                if (plot) {
+                    touchedPlotIds.add(plot.id)
+                    plotStatusMap.set(plot.id, plot.status)
+                }
+            })
 
         touchedPlotIds.forEach(id => {
             const status = plotStatusMap.get(id)
@@ -332,40 +332,40 @@ export class InventoryDashboardBackendService {
                     trend: 0,
                     trendDirection: 'neutral'
                 },
-                availableUnits: { 
-                    label: 'Total Available Unit', 
-                    value: statusCounts.available || 0, 
+                availableUnits: {
+                    label: 'Total Available Unit',
+                    value: statusCounts.available || 0,
                     periodValue: periodCounts.available || 0,
-                    trend: 0, 
-                    trendDirection: 'neutral' 
+                    trend: 0,
+                    trendDirection: 'neutral'
                 },
-                bookedUnits: { 
-                    label: 'Total Booked Unit', 
-                    value: statusCounts.sold || 0, 
+                bookedUnits: {
+                    label: 'Total Booked Unit',
+                    value: statusCounts.sold || 0,
                     periodValue: periodCounts.sold || 0,
-                    trend: 0, 
-                    trendDirection: 'neutral' 
+                    trend: 0,
+                    trendDirection: 'neutral'
                 },
-                holdUnits: { 
-                    label: 'Total On Hold Unit', 
-                    value: statusCounts.hold || 0, 
+                holdUnits: {
+                    label: 'Total On Hold Unit',
+                    value: statusCounts.hold || 0,
                     periodValue: periodCounts.hold || 0,
-                    trend: 0, 
-                    trendDirection: 'neutral' 
+                    trend: 0,
+                    trendDirection: 'neutral'
                 },
-                strongHoldUnits: { 
-                    label: 'Total Strong Hold Unit', 
-                    value: statusCounts.strong_hold || 0, 
+                strongHoldUnits: {
+                    label: 'Total Strong Hold Unit',
+                    value: statusCounts.strong_hold || 0,
                     periodValue: periodCounts.strong_hold || 0,
-                    trend: 0, 
-                    trendDirection: 'neutral' 
+                    trend: 0,
+                    trendDirection: 'neutral'
                 },
-                soldUnits: { 
-                    label: 'Total Registered Unit', 
-                    value: statusCounts.registry || 0, 
+                soldUnits: {
+                    label: 'Total Registered Unit',
+                    value: statusCounts.registry || 0,
                     periodValue: periodCounts.registry || 0,
-                    trend: 0, 
-                    trendDirection: 'neutral' 
+                    trend: 0,
+                    trendDirection: 'neutral'
                 }
             },
             actionTrends,
@@ -384,7 +384,7 @@ export class InventoryDashboardBackendService {
             'availableUnits': 'available',
             'holdUnits': 'hold',
             'strongHoldUnits': 'strong_hold',
-            'bookedUnits': 'sold', 
+            'bookedUnits': 'sold',
             'soldUnits': 'registry'
         }
 
@@ -395,7 +395,7 @@ export class InventoryDashboardBackendService {
         if (days !== undefined) {
             const now = new Date()
             const startDate = subDays(startOfDay(now), days)
-            
+
             // Get plot IDs touched in this period via timeline events
             let timelineQuery = supabase
                 .from('unit_timeline_events')
@@ -409,7 +409,7 @@ export class InventoryDashboardBackendService {
             if (!isAdministrator) {
                 timelineQuery = timelineQuery.eq('organization_id', organization_id)
             }
-            
+
             const { data: timelineData } = await timelineQuery
             const plotIdToDate = new Map<string, string>()
             timelineData?.forEach(t => {
@@ -420,11 +420,11 @@ export class InventoryDashboardBackendService {
 
             const plotIds = Array.from(plotIdToDate.keys())
             if (plotIds.length === 0) return [] // No events today, no units to list
-            
+
             touchedPlotIds.push(...plotIds)
             this._tempEventDates = plotIdToDate
         }
-        
+
         interface RawPlotData {
             id: string
             plot_number: string
@@ -456,7 +456,6 @@ export class InventoryDashboardBackendService {
                     projects!inner (id, name, organization_id),
                     blocks (name)
                 `)
-                .order('plot_number', { ascending: true })
                 .range(from, from + step - 1)
 
             if (targetStatus) {
@@ -484,6 +483,13 @@ export class InventoryDashboardBackendService {
                 hasMore = false
             }
         }
+
+        // Sort plots numerically by plot_number after fetching all data
+        allData.sort((a, b) => {
+            const numA = parseInt(a.plot_number) || 0;
+            const numB = parseInt(b.plot_number) || 0;
+            return numA - numB;
+        });
 
         return allData.map(plot => ({
             id: plot.id,
