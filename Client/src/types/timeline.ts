@@ -1,4 +1,4 @@
-import type { Json } from '../../supabase/types/database.types'
+import type { Json } from './db'
 import type { CrmRole } from './user'
 
 export type TimelineEventType =

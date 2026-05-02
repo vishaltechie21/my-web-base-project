@@ -1,6 +1,6 @@
 import { mapToCrmUserProfile, type CrmUserProfile } from '../types/user'
 import { normalizeRole } from '../types/user'
-import type { Database } from '../../supabase/types/database.types'
+import type { Database } from '../types/db'
 import { API_BASE_URL, getAuthHeaders } from '../api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
