@@ -854,12 +854,23 @@ export default function Attendance() {
   useEffect(() => {
     const lateIds = new Set<string>()
     employeeTodayAttendance.forEach((record, userId) => {
-      if (record.check_in_time) {
+      // An employee is considered late if:
+      // 1. Their remark explicitly mentions "late" (most accurate)
+      // 2. OR they checked in after 9:30 AM AND don't have an "early" or "on time" remark (fallback)
+      const remarks = record.remarks?.toLowerCase() || ''
+      const isLateRemark = remarks.includes('late')
+      const isEarlyRemark = remarks.includes('early')
+      const isOnTimeRemark = remarks.includes('on time') || remarks.includes('on-time')
+
+      if (isLateRemark) {
+        lateIds.add(userId)
+      } else if (!isEarlyRemark && !isOnTimeRemark && record.check_in_time) {
         const checkInTime = new Date(record.check_in_time)
         const today = new Date()
-        const expectedTime = new Date(today)
-        expectedTime.setHours(9, 30, 0, 0) // 9:30 AM threshold
-        if (checkInTime > expectedTime || record.remarks?.toLowerCase().includes('late')) {
+        const thresholdTime = new Date(today)
+        thresholdTime.setHours(9, 30, 0, 0) // 9:30 AM default threshold
+        
+        if (checkInTime > thresholdTime) {
           lateIds.add(userId)
         }
       }
