@@ -48,8 +48,6 @@ export class ProjectsService {
       const batchSize = 1000;
       let hasMore = true;
 
-      console.log(`Fetching ${totalPlotsCount} plots for project ${projectId} using pagination`);
-
       while (hasMore) {
         let query = supabase
           .from('plots')
@@ -68,7 +66,6 @@ export class ProjectsService {
 
         if (plotBatch && plotBatch.length > 0) {
           allPlots = allPlots.concat(plotBatch);
-          console.log(`Fetched batch ${Math.floor(from / batchSize) + 1}: ${plotBatch.length} plots (total so far: ${allPlots.length})`);
           from += batchSize;
 
           if (plotBatch.length < batchSize) {
@@ -238,36 +235,6 @@ export class ProjectsService {
 
     // Fetch plots using helper function with pagination support
     const plots = await this.fetchAllPlotsForProject(projectId);
-
-    // Debug: Log total plots fetched and their plot numbers
-    console.log(`Fetched ${plots?.length || 0} plots for project ${projectId} (using pagination for >1000 plots)`);
-    if (plots && plots.length > 0) {
-      const plotNumbers = plots.map(p => p.plot_number).sort();
-      console.log(`Plot numbers range: ${plotNumbers[0]} to ${plotNumbers[plotNumbers.length - 1]} (total: ${plotNumbers.length})`);
-
-      // Log first few and last few plot numbers for verification
-      if (plotNumbers.length > 10) {
-        console.log(`First 5 plots: ${plotNumbers.slice(0, 5).join(', ')}`);
-        console.log(`Last 5 plots: ${plotNumbers.slice(-5).join(', ')}`);
-      } else {
-        console.log(`All plot numbers: ${plotNumbers.join(', ')}`);
-      }
-
-      // Check for plot 8 specifically (if it exists)
-      const plot8 = plots.find(p => String(p.plot_number).trim() === '8');
-      if (plot8) {
-        console.log(`Plot 8 found:`, {
-          id: plot8.id,
-          plot_number: plot8.plot_number,
-          block_id: plot8.block_id,
-          grid_row: plot8.grid_row,
-          grid_col: plot8.grid_col,
-          status: plot8.status
-        });
-      } else {
-        console.log(`Plot 8 NOT found in fetched data`);
-      }
-    }
 
     // Sort plots numerically by plot_number (handle text-to-number conversion)
     const sortedPlots = (plots || []).sort((a, b) => {
@@ -533,8 +500,6 @@ export class ProjectsService {
         const originalLength = holdEntries.length;
         holdEntries = holdEntries.filter(h => h.lead_id !== leadId);
 
-        console.log(`📋 Unit ${plotId}: Removed hold for lead ${leadId}. Holds before: ${originalLength}, after: ${holdEntries.length}`);
-
         if (holdEntries.length > 0) {
           // ✅ Other leads still have hold on this unit - keep it on hold
           shouldRelease = false;
@@ -545,10 +510,8 @@ export class ProjectsService {
             if (!max) return h.till;
             return new Date(h.till) > new Date(max) ? h.till : max;
           }, null as string | null);
-          console.log(`✅ Unit ${plotId} remains on ${newStatus} for ${holdEntries.length} other lead(s)`);
         } else {
           // ✅ No more holds - release the unit
-          console.log(`✅ Unit ${plotId} released to available - no more holds`);
         }
       }
     }
