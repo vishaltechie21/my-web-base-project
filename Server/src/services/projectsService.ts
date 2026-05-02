@@ -20,6 +20,85 @@ import {
 
 export class ProjectsService {
   /**
+   * Helper function to fetch all plots for a project with pagination support
+   * Handles projects with >1000 plots by using Supabase range queries
+   */
+  private static async fetchAllPlotsForProject(
+    projectId: string,
+    selectFields: string = '*',
+    additionalFilters?: (query: any) => any
+  ): Promise<any[]> {
+    let allPlots: any[] = [];
+
+    // Get count first to determine if pagination is needed
+    let countQuery = supabase
+      .from('plots')
+      .select('*', { count: 'exact', head: true })
+      .eq('project_id', projectId);
+
+    if (additionalFilters) {
+      countQuery = additionalFilters(countQuery);
+    }
+
+    const { count: totalPlotsCount } = await countQuery;
+
+    if (totalPlotsCount && totalPlotsCount > 1000) {
+      // Use pagination for large projects
+      let from = 0;
+      const batchSize = 1000;
+      let hasMore = true;
+
+      console.log(`Fetching ${totalPlotsCount} plots for project ${projectId} using pagination`);
+
+      while (hasMore) {
+        let query = supabase
+          .from('plots')
+          .select(selectFields)
+          .eq('project_id', projectId)
+          .range(from, from + batchSize - 1)
+          .order('created_at', { ascending: true }); // Consistent ordering for pagination
+
+        if (additionalFilters) {
+          query = additionalFilters(query);
+        }
+
+        const { data: plotBatch, error } = await query;
+
+        if (error) throw error;
+
+        if (plotBatch && plotBatch.length > 0) {
+          allPlots = allPlots.concat(plotBatch);
+          console.log(`Fetched batch ${Math.floor(from / batchSize) + 1}: ${plotBatch.length} plots (total so far: ${allPlots.length})`);
+          from += batchSize;
+
+          if (plotBatch.length < batchSize) {
+            hasMore = false;
+          }
+        } else {
+          hasMore = false;
+        }
+      }
+    } else {
+      // Use single query for smaller projects
+      let query = supabase
+        .from('plots')
+        .select(selectFields)
+        .eq('project_id', projectId);
+
+      if (additionalFilters) {
+        query = additionalFilters(query);
+      }
+
+      const { data: plotsData, error } = await query;
+
+      if (error) throw error;
+      allPlots = plotsData || [];
+    }
+
+    return allPlots;
+  }
+
+  /**
    * Calculate grid dimensions for projects without blocks
    */
   private static calculateGridDimensions(numPlots: number): { rows: number; cols: number } {
@@ -157,23 +236,24 @@ export class ProjectsService {
 
     if (blocksError) console.error('Error fetching blocks:', blocksError);
 
-    // Fetch plots (paginated if needed, but for service we might want all or use range)
-    // For now get all
-    // Note: plot_number is text, so we fetch all and sort numerically in code
-    const { data: plots, error: plotsError } = await supabase
-      .from('plots')
-      .select('*')
-      .eq('project_id', projectId);
-
-    if (plotsError) throw plotsError;
+    // Fetch plots using helper function with pagination support
+    const plots = await this.fetchAllPlotsForProject(projectId);
 
     // Debug: Log total plots fetched and their plot numbers
-    console.log(`Fetched ${plots?.length || 0} plots for project ${projectId}`);
+    console.log(`Fetched ${plots?.length || 0} plots for project ${projectId} (using pagination for >1000 plots)`);
     if (plots && plots.length > 0) {
       const plotNumbers = plots.map(p => p.plot_number).sort();
-      console.log(`Plot numbers: ${plotNumbers.join(', ')}`);
+      console.log(`Plot numbers range: ${plotNumbers[0]} to ${plotNumbers[plotNumbers.length - 1]} (total: ${plotNumbers.length})`);
 
-      // Check for plot 8 specifically
+      // Log first few and last few plot numbers for verification
+      if (plotNumbers.length > 10) {
+        console.log(`First 5 plots: ${plotNumbers.slice(0, 5).join(', ')}`);
+        console.log(`Last 5 plots: ${plotNumbers.slice(-5).join(', ')}`);
+      } else {
+        console.log(`All plot numbers: ${plotNumbers.join(', ')}`);
+      }
+
+      // Check for plot 8 specifically (if it exists)
       const plot8 = plots.find(p => String(p.plot_number).trim() === '8');
       if (plot8) {
         console.log(`Plot 8 found:`, {
@@ -336,15 +416,60 @@ export class ProjectsService {
       cols = dimensions.cols;
     }
 
-    // 2. Fetch and sort plots
-    let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+    // 2. Fetch and sort plots with pagination support
+    let allPlots: any[] = [];
+
+    // Get count first to determine if pagination is needed
+    let countQuery = supabase.from('plots').select('*', { count: 'exact', head: true }).eq('project_id', projectId);
     if (blockId) {
-      query = query.eq('block_id', blockId);
+      countQuery = countQuery.eq('block_id', blockId);
     } else {
-      query = query.is('block_id', null);
+      countQuery = countQuery.is('block_id', null);
     }
 
-    const { data: plots } = await query;
+    const { count: totalPlotsCount } = await countQuery;
+
+    if (totalPlotsCount && totalPlotsCount > 1000) {
+      // Use pagination for large datasets
+      let from = 0;
+      const batchSize = 1000;
+      let hasMore = true;
+
+      while (hasMore) {
+        let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+        if (blockId) {
+          query = query.eq('block_id', blockId);
+        } else {
+          query = query.is('block_id', null);
+        }
+
+        const { data: plotBatch } = await query.range(from, from + batchSize - 1).order('created_at', { ascending: true });
+
+        if (plotBatch && plotBatch.length > 0) {
+          allPlots = allPlots.concat(plotBatch);
+          from += batchSize;
+
+          if (plotBatch.length < batchSize) {
+            hasMore = false;
+          }
+        } else {
+          hasMore = false;
+        }
+      }
+    } else {
+      // Use single query for smaller datasets
+      let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+      if (blockId) {
+        query = query.eq('block_id', blockId);
+      } else {
+        query = query.is('block_id', null);
+      }
+
+      const { data: plotsData } = await query;
+      allPlots = plotsData || [];
+    }
+
+    const plots = allPlots;
     if (!plots || plots.length === 0) return;
 
     plots.sort((a, b) => {

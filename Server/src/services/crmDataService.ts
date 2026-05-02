@@ -278,13 +278,51 @@ export const crmDataService = {
     if (!supabase) return {};
 
     try {
-      const [blocksRes, plotsRes] = await Promise.all([
-        supabase.from('blocks').select('id, name, number_of_plots, grid_rows, grid_cols').eq('project_id', projectId),
-        supabase.from('plots').select('id, status, block_id, plot_number, plot_size, price, unit_description').eq('project_id', projectId),
-      ]);
+      // Fetch blocks and plots with pagination support for large projects
+      const blocksRes = await supabase.from('blocks').select('id, name, number_of_plots, grid_rows, grid_cols').eq('project_id', projectId);
+
+      // Fetch plots with pagination if needed
+      let allPlots: any[] = [];
+
+      // Get count first to determine if pagination is needed
+      const { count: totalPlotsCount } = await supabase
+        .from('plots')
+        .select('*', { count: 'exact', head: true })
+        .eq('project_id', projectId);
+
+      if (totalPlotsCount && totalPlotsCount > 1000) {
+        // Use pagination for large projects
+        let from = 0;
+        const batchSize = 1000;
+        let hasMore = true;
+
+        while (hasMore) {
+          const { data: plotBatch } = await supabase
+            .from('plots')
+            .select('id, status, block_id, plot_number, plot_size, price, unit_description')
+            .eq('project_id', projectId)
+            .range(from, from + batchSize - 1)
+            .order('created_at', { ascending: true });
+
+          if (plotBatch && plotBatch.length > 0) {
+            allPlots = allPlots.concat(plotBatch);
+            from += batchSize;
+
+            if (plotBatch.length < batchSize) {
+              hasMore = false;
+            }
+          } else {
+            hasMore = false;
+          }
+        }
+      } else {
+        // Use single query for smaller projects
+        const plotsRes = await supabase.from('plots').select('id, status, block_id, plot_number, plot_size, price, unit_description').eq('project_id', projectId);
+        allPlots = plotsRes.data || [];
+      }
 
       const blocks = blocksRes.data || [];
-      const plots = plotsRes.data || [];
+      const plots = allPlots;
 
       const total = plots.length;
       const availablePlots = plots.filter(p => p.status === AVAILABLE_PLOT_STATUS);
