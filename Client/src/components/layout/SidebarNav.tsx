@@ -358,7 +358,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
-      {(hasLeadsFeature || (profile?.role === 'other' && hasPermission('access_leads'))) && (
+      {(hasLeadsFeature || hasPermission('access_leads') || hasPermission('access_leads_readonly')) && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('leads')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Lead Management"
@@ -520,7 +520,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {(hasTasksFeature || (profile?.role === 'other' && hasPermission('access_performance'))) && (
+      {(hasTasksFeature || hasPermission('access_performance') || hasPermission('access_performance_readonly')) && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('tasks')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Task Management"

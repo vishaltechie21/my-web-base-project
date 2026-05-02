@@ -33,6 +33,7 @@ import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 import { StatCard } from '../../components/StatCards'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -48,6 +49,9 @@ export default function Leads() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { agentId } = useParams<{ agentId?: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
+  
+  const isReadOnly = hasPermission('access_leads_readonly') && !hasPermission('access_leads')
   const [rows, setRows] = useState<LeadRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -129,7 +133,14 @@ export default function Leads() {
   };
 
   // Check if user has permission to view leads
-  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'independent_agent' || profile?.role === 'channel_partner'
+  const canViewLeads = profile?.role === 'administrator' || 
+                      profile?.role === 'organization' || 
+                      profile?.role === 'manager' || 
+                      profile?.role === 'agent' || 
+                      profile?.role === 'independent_agent' || 
+                      profile?.role === 'channel_partner' ||
+                      hasPermission('access_leads') ||
+                      hasPermission('access_leads_readonly')
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
@@ -1858,7 +1869,7 @@ export default function Leads() {
                   {(profile?.role === 'organization' || profile?.role === 'administrator') && (
                     <button
                       onClick={handleRefreshHousingLeads}
-                      disabled={isRefreshingHousing}
+                      disabled={isRefreshingHousing || isReadOnly}
                       className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Refresh Housing.com Leads"
                     >
@@ -2120,7 +2131,7 @@ export default function Leads() {
                     </button>
 
 
-                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                    {!isReadOnly && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleOpenBulkAssignModal}
                         disabled={!canBulkAssign}
@@ -2132,7 +2143,7 @@ export default function Leads() {
                     )}
 
 
-                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                    {!isReadOnly && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleBulkDelete}
                         className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md">
@@ -2367,7 +2378,7 @@ export default function Leads() {
                               </th>
                             )}
                             <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
-                              {(profile?.role === 'organization' || profile?.role === 'administrator') ? (
+                              {!isReadOnly && (profile?.role === 'organization' || profile?.role === 'administrator') ? (
                                 <>
                                   <i className="fas fa-cog mr-2"></i>
                                   Actions
@@ -2488,7 +2499,7 @@ export default function Leads() {
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
 
-                                  {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
+                                  {!isReadOnly && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
                                     <div className="flex flex-col items-center space-y-3">
 
                                       {row.assigned_user ? (

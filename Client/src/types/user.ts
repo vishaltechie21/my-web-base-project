@@ -71,7 +71,8 @@ export type OrganizationPermission =
   | 'manage_departments'
   | 'access_leads'
   | 'access_performance' 
-
+  | 'access_leads_readonly'
+  | 'access_performance_readonly'
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

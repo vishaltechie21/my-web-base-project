@@ -31,12 +31,16 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses',
   manage_departments: 'Create department management',
   access_leads: 'Access Leads page and view leads list',
-  access_performance: 'Access Performance dashboard and view performance metrics'
+  access_performance: 'Access Performance dashboard and view performance metrics',
+  access_leads_readonly: 'Read-only access to Leads page (view only)',
+  access_performance_readonly: 'Read-only access to Performance dashboard (view only)'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_leads',
-  'access_performance'
+  'access_leads_readonly',
+  'access_performance',
+  'access_performance_readonly'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -208,12 +212,18 @@ export async function getUserPermissions(user: CrmUserProfile | null): Promise<O
     return user.permissions || []
   }
 
-  // Managers and Agents inherit permissions from their organization
+  // Managers, Agents, and Other roles check their own permissions first (user-specific overrides)
+  // then fallback to organization permissions (for managers/agents)
+  const userSpecificPermissions = user.permissions || []
+  
   if (user.role === 'manager' || user.role === 'agent') {
-    return await getOrganizationPermissions(user.organization_id)
+    const orgPermissions = await getOrganizationPermissions(user.organization_id)
+    // Merge user permissions with org permissions
+    return Array.from(new Set([...userSpecificPermissions, ...orgPermissions]))
   }
 
-  return []
+  // For 'other' role, only use their assigned permissions
+  return userSpecificPermissions
 }
 
 // Check if user can perform action

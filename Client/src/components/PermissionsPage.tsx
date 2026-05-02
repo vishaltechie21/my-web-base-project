@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useProfile } from '../hooks/useProfile'
 import { CRM_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../utils/permissions'
 import type { OrganizationPermission } from '../types/user'
@@ -8,9 +8,11 @@ import Loader from './Loader'
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 
 const ROLE_OPTIONS: { value: CrmRole; label: string }[] = [
-  { value: 'other', label: 'Other' },
+  { value: 'organization', label: 'Organization' },
   { value: 'manager', label: 'Manager' },
-  { value: 'agent', label: 'Agent' }
+  { value: 'agent', label: 'Agent' },
+  { value: 'hr', label: 'HR' },
+  { value: 'other', label: 'Other' }
 ]
 
 const getAuthToken = () => {
@@ -37,6 +39,21 @@ export default function PermissionsPage() {
   const [showUserDropdown, setShowUserDropdown] = useState(false)
   const [loadingUsers, setLoadingUsers] = useState(false)
   const [searchTimeout, setSearchTimeout] = useState<ReturnType<typeof setTimeout> | null>(null)
+  const userDropdownRef = useRef<HTMLDivElement>(null)
+
+  // Handle click outside to close user dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (userDropdownRef.current && !userDropdownRef.current.contains(event.target as Node)) {
+        setShowUserDropdown(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
 
   const userRole = profile?.role
 
@@ -53,9 +70,7 @@ export default function PermissionsPage() {
   }, [selectedRole, selectedUser])
 
   useEffect(() => {
-    if (selectedRole === 'other') {
-      fetchOtherUsers()
-    }
+    fetchOtherUsers()
   }, [selectedRole])
 
   const fetchOtherUsers = async (search?: string) => {
@@ -64,7 +79,7 @@ export default function PermissionsPage() {
       // NOTE: We MUST use the backend API here. Using `supabase.from('users')` natively
       // gets blocked by Supabase Row Level Security (RLS) because the frontend uses the 'anon' key.
       const token = getAuthToken()
-      let url = `${API_BASE}/api/users?role=other`
+      let url = `${API_BASE}/api/users?role=${selectedRole}`
       if (search && search.length > 0) {
         url += `&search=${encodeURIComponent(search)}`
       }
@@ -79,7 +94,6 @@ export default function PermissionsPage() {
       console.error('Failed to fetch other users:', _err)
     } finally {
       setLoadingUsers(false)
-      setShowUserDropdown(true)
     }
   }
 
@@ -122,11 +136,43 @@ export default function PermissionsPage() {
   }
 
   const togglePermission = (permission: OrganizationPermission) => {
-    setRolePermissions(prev =>
-      prev.includes(permission)
+    setRolePermissions(prev => {
+      // Logic for mutually exclusive Full vs Read-Only for CRM
+      if (permission === 'access_leads') {
+        if (prev.includes('access_leads')) {
+          return prev.filter(p => p !== 'access_leads');
+        } else {
+          // If turning on Full, turn off Read-Only
+          return [...prev.filter(p => p !== 'access_leads_readonly'), 'access_leads'];
+        }
+      }
+      if (permission === 'access_leads_readonly') {
+        if (prev.includes('access_leads_readonly')) {
+          return prev.filter(p => p !== 'access_leads_readonly');
+        } else {
+          // If turning on Read-Only, turn off Full
+          return [...prev.filter(p => p !== 'access_leads'), 'access_leads_readonly'];
+        }
+      }
+      if (permission === 'access_performance') {
+        if (prev.includes('access_performance')) {
+          return prev.filter(p => p !== 'access_performance');
+        } else {
+          return [...prev.filter(p => p !== 'access_performance_readonly'), 'access_performance'];
+        }
+      }
+      if (permission === 'access_performance_readonly') {
+        if (prev.includes('access_performance_readonly')) {
+          return prev.filter(p => p !== 'access_performance_readonly');
+        } else {
+          return [...prev.filter(p => p !== 'access_performance'), 'access_performance_readonly'];
+        }
+      }
+
+      return prev.includes(permission)
         ? prev.filter(p => p !== permission)
         : [...prev, permission]
-    )
+    })
   }
 
   const savePermissions = async () => {
@@ -175,12 +221,19 @@ export default function PermissionsPage() {
   }
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-neutral-800">Role Permissions</h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Manage CRM and HRMS permissions for each role
-        </p>
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-shield-alt text-white text-xl"></i>
+          </div>
+          <div className="flex-1">
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Role Permissions</h1>
+            <p className="text-neutral-600 text-lg">
+              Manage CRM and HRMS permissions for each role
+            </p>
+          </div>
+        </div>
       </div>
 
       {message && (
@@ -190,7 +243,13 @@ export default function PermissionsPage() {
       )}
 
       {/* Role and User Selector */}
-      <div className="mb-6 bg-white border border-neutral-200 rounded-xl p-5">
+      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+            <i className="fas fa-users-cog w-5 h-5 mr-2 text-neutral-600"></i>
+            Role Configuration
+          </h2>
+        </div>
         <div className="flex flex-col md:flex-row gap-4">
           {/* Role Selector */}
           <div className="flex-1">
@@ -213,10 +272,9 @@ export default function PermissionsPage() {
             </select>
           </div>
 
-          {/* User Selector (only for 'other' role) */}
-          {selectedRole === 'other' && (
-            <div className="flex-1 relative">
-              <label className="block text-sm font-medium text-neutral-700 mb-2">Select User</label>
+          {/* User Selector */}
+          <div className="flex-1 relative" ref={userDropdownRef}>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Select User (Optional)</label>
               <div className="relative">
                 <input
                   type="text"
@@ -228,7 +286,7 @@ export default function PermissionsPage() {
                     setShowUserDropdown(true)
                     if (otherUsers.length === 0) fetchOtherUsers()
                   }}
-                  placeholder="Search users with role 'Other'..."
+                  placeholder={`Search users with role '${ROLE_OPTIONS.find(r => r.value === selectedRole)?.label}'...`}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
                 {loadingUsers && (
@@ -277,45 +335,87 @@ export default function PermissionsPage() {
                 </button>
               )}
             </div>
+          </div>
+
+          {!canManageRole(selectedRole) && (
+            <p className="mt-3 text-xs text-amber-600">
+              You can only manage permissions for your own role.
+            </p>
+          )}
+
+          {selectedUser && (
+            <p className="mt-3 text-xs text-green-600">
+              Managing permissions for: <span className="font-medium">{selectedUser.name || selectedUser.email}</span>
+            </p>
           )}
         </div>
 
-        {!canManageRole(selectedRole) && (
-          <p className="mt-3 text-xs text-amber-600">
-            You can only manage permissions for your own role.
-          </p>
-        )}
-
-        {selectedUser && (
-          <p className="mt-3 text-xs text-green-600">
-            Managing permissions for: <span className="font-medium">{selectedUser.name || selectedUser.email}</span>
-          </p>
-        )}
-      </div>
-
       <div className="space-y-6">
         {/* CRM Permissions */}
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <h2 className="text-lg font-medium text-neutral-700 mb-3">CRM Permissions</h2>
-          <p className="text-sm text-neutral-500 mb-4">Control access to Leads and Performance pages</p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {CRM_PERMISSIONS.map(permission => (
-              <PermissionToggle
-                key={permission}
-                permission={permission}
-                description={PERMISSION_DESCRIPTIONS[permission]}
-                enabled={rolePermissions.includes(permission)}
-                onToggle={() => togglePermission(permission)}
-                disabled={!canManageRole(selectedRole)}
-              />
-            ))}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+            <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600"></i>
+            CRM Permissions
+          </h2>
+          <p className="text-sm text-neutral-500 mb-6">Control access to Leads and Performance pages</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Leads Permission */}
+            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+              <h3 className="text-sm font-semibold text-neutral-800 mb-3 flex items-center">
+                <i className="fas fa-users-cog mr-2 text-primary"></i>
+                Leads Module Access
+              </h3>
+              <div className="space-y-3">
+                <PermissionToggle
+                  permission="access_leads"
+                  description="Full access to view, create, edit and delete leads"
+                  enabled={rolePermissions.includes('access_leads')}
+                  onToggle={() => togglePermission('access_leads')}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
+                  permission="access_leads_readonly"
+                  description="Read-only access: View leads only, no actions allowed"
+                  enabled={rolePermissions.includes('access_leads_readonly')}
+                  onToggle={() => togglePermission('access_leads_readonly')}
+                  disabled={!canManageRole(selectedRole)}
+                />
+              </div>
+            </div>
+
+            {/* Performance Permission */}
+            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+              <h3 className="text-sm font-semibold text-neutral-800 mb-3 flex items-center">
+                <i className="fas fa-chart-line mr-2 text-primary"></i>
+                Performance Module Access
+              </h3>
+              <div className="space-y-3">
+                <PermissionToggle
+                  permission="access_performance"
+                  description="Full access to view and manage performance metrics"
+                  enabled={rolePermissions.includes('access_performance')}
+                  onToggle={() => togglePermission('access_performance')}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
+                  permission="access_performance_readonly"
+                  description="Read-only access: View performance data only"
+                  enabled={rolePermissions.includes('access_performance_readonly')}
+                  onToggle={() => togglePermission('access_performance_readonly')}
+                  disabled={!canManageRole(selectedRole)}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
         {/* HRMS Permissions */}
-        <div className="bg-white border border-neutral-200 rounded-xl p-5">
-          <h2 className="text-lg font-medium text-neutral-700 mb-3">HRMS Permissions</h2>
-          <p className="text-sm text-neutral-500 mb-4">Control access to HRMS features</p>
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+            <i className="fas fa-user-shield w-5 h-5 mr-2 text-neutral-600"></i>
+            HRMS Permissions
+          </h2>
+          <p className="text-sm text-neutral-500 mb-6">Control access to HRMS features</p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {HRMS_PERMISSIONS
               .filter(permission => {
