@@ -639,7 +639,7 @@ export class ProjectsService {
         availableUnits: { label: 'Available', value: 0, trend: 0, trendDirection: 'neutral' },
         holdUnits: { label: 'Hold', value: 0, trend: 0, trendDirection: 'neutral' },
         strongHoldUnits: { label: 'Strong Hold', value: 0, trend: 0, trendDirection: 'neutral' },
-        soldUnits: { label: 'Sold', value: 0, trend: 0, trendDirection: 'neutral' },
+        soldUnits: { label: 'Registry', value: 0, trend: 0, trendDirection: 'neutral' },
         bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' }
       },
       actionTrends: [],
@@ -649,18 +649,37 @@ export class ProjectsService {
 
     const targetProjectIds = projectId ? [projectId] : allProjectIds;
 
-    // Status counts
-    const { data: plotStatuses } = await supabase
-      .from('plots')
-      .select('status')
-      .in('project_id', targetProjectIds);
+    // Get all plot statuses with pagination support for large projects
+    let allPlotStatuses: any[] = [];
+
+    if (targetProjectIds.length === 1 && targetProjectIds[0]) {
+      // Single project - use the pagination helper
+      allPlotStatuses = await this.fetchAllPlotsForProject(
+        targetProjectIds[0],
+        'status',
+        undefined
+      );
+    } else if (targetProjectIds.length > 1) {
+      // Multiple projects - fetch each project separately to handle pagination
+      for (const currentProjectId of targetProjectIds) {
+        if (currentProjectId) {
+          const projectPlots = await this.fetchAllPlotsForProject(
+            currentProjectId,
+            'status',
+            undefined
+          );
+          allPlotStatuses = allPlotStatuses.concat(projectPlots);
+        }
+      }
+    }
 
     const counts = {
-      total: (plotStatuses || []).length || 0,
-      available: (plotStatuses || []).filter(p => p.status === 'available').length || 0,
-      hold: (plotStatuses || []).filter(p => p.status === 'hold').length || 0,
-      strong_hold: (plotStatuses || []).filter(p => p.status === 'strong_hold').length || 0,
-      sold: (plotStatuses || []).filter(p => (p.status === 'sold' || p.status === 'registry')).length || 0
+      total: allPlotStatuses.length || 0,
+      available: allPlotStatuses.filter(p => p.status === 'available').length || 0,
+      hold: allPlotStatuses.filter(p => p.status === 'hold').length || 0,
+      strong_hold: allPlotStatuses.filter(p => p.status === 'strong_hold').length || 0,
+      booked: allPlotStatuses.filter(p => p.status === 'sold').length || 0,
+      sold: allPlotStatuses.filter(p => p.status === 'registry').length || 0
     };
 
     return {
@@ -669,15 +688,16 @@ export class ProjectsService {
         availableUnits: { label: 'Available', value: counts.available, trend: 0, trendDirection: 'neutral' },
         holdUnits: { label: 'Hold', value: counts.hold, trend: 0, trendDirection: 'neutral' },
         strongHoldUnits: { label: 'Strong Hold', value: counts.strong_hold, trend: 0, trendDirection: 'neutral' },
-        soldUnits: { label: 'Sold', value: counts.sold, trend: 0, trendDirection: 'neutral' },
-        bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' }
+        soldUnits: { label: 'Registry', value: counts.sold, trend: 0, trendDirection: 'neutral' },
+        bookedUnits: { label: 'Booked', value: counts.booked, trend: 0, trendDirection: 'neutral' }
       },
       actionTrends: [],
       statusDistribution: [
         { name: 'Available', value: counts.available, color: '#10B981' },
+        { name: 'Booked', value: counts.booked, color: '#EF4444' },
         { name: 'Hold', value: counts.hold, color: '#F59E0B' },
-        { name: 'Strong Hold', value: counts.strong_hold, color: '#EF4444' },
-        { name: 'Sold', value: counts.sold, color: '#3B82F6' }
+        { name: 'Strong Hold', value: counts.strong_hold, color: '#8B5CF6' },
+        { name: 'Registry', value: counts.sold, color: '#3B82F6' }
       ],
       recentActions: []
     } as InventoryDashboardData;
@@ -697,35 +717,47 @@ export class ProjectsService {
 
     const targetStatus = statusMap[statusLabel];
 
-    let query = supabase
-      .from('plots')
-      .select(`
-            id,
-            plot_number,
-            project_id,
-            status,
-            updated_at,
-            projects!inner (id, name, organization_id),
-            blocks (name)
-        `);
-
-    if (targetStatus) {
-      query = query.eq('status', targetStatus);
-    }
-
-    if (projectId) {
-      query = query.eq('project_id', projectId);
-    }
-
+    // Get all projects for the organization first
+    let projectsQuery = supabase.from('projects').select('id');
     if (userRole !== 'administrator' && organizationId) {
-      query = query.eq('projects.organization_id', organizationId);
+      projectsQuery = projectsQuery.eq('organization_id', organizationId);
     }
+    const { data: allProjectData } = await projectsQuery;
+    const allProjectIds = (allProjectData as Project[])?.map(p => p.id) || [];
 
-    const { data, error } = await query;
-    if (error) throw error;
+    if (allProjectIds.length === 0) return [];
+
+    const targetProjectIds = projectId ? [projectId] : allProjectIds;
+    let allUnits: any[] = [];
+
+    // Fetch units from each project with pagination support
+    for (const currentProjectId of targetProjectIds) {
+      const projectUnits = await this.fetchAllPlotsForProject(
+        currentProjectId,
+        `
+          id,
+          plot_number,
+          project_id,
+          status,
+          updated_at,
+          projects!inner (id, name, organization_id),
+          blocks (name)
+        `,
+        (query) => {
+          if (targetStatus) {
+            query = query.eq('status', targetStatus);
+          }
+          if (userRole !== 'administrator' && organizationId) {
+            query = query.eq('projects.organization_id', organizationId);
+          }
+          return query;
+        }
+      );
+      allUnits = allUnits.concat(projectUnits);
+    }
 
     // Sort plots numerically by plot_number
-    const sortedData = (data || []).sort((a, b) => {
+    const sortedData = allUnits.sort((a, b) => {
       const numA = parseInt(a.plot_number) || 0;
       const numB = parseInt(b.plot_number) || 0;
       return numA - numB;

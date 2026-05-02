@@ -1,5 +1,5 @@
-import { Outlet } from 'react-router-dom'
-import { useEffect, useState, useCallback } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import SidebarNav from './SidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
 import NotificationCentre from '../NotificationCentre'
@@ -38,6 +38,26 @@ export default function AppLayout() {
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
   const hasHRMSFeature = hasFeature('hrms')
+  const location = useLocation()
+
+  const pageHint = useMemo(() => {
+    const path = location.pathname
+    if (path === '/dashboard') return 'Overview'
+    if (path === '/hrms' || path === '/hrms/') return 'HRMS overview'
+    if (path.startsWith('/leads/profile/')) return 'Lead profile'
+    if (path.startsWith('/hrms/')) {
+      const seg = path.replace(/\/hrms\/?/, '').split('/').filter(Boolean)[0]
+      if (!seg) return 'HRMS overview'
+      return seg.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    }
+    const parts = path.split('/').filter(Boolean)
+    const last = parts[parts.length - 1]
+    if (last && /^[0-9a-f-]{8,}$/i.test(last) && parts.length > 1) {
+      const prev = parts[parts.length - 2]
+      return prev ? prev.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'Details'
+    }
+    return (last ?? 'Home').replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+  }, [location.pathname])
 
   const normalizeRole = useCallback((role: string | null | undefined): Database['public']['Enums']['crm_role'] => {
     if (role === 'subadmin') return 'sub_admin'
@@ -459,7 +479,7 @@ export default function AppLayout() {
           >
             <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-between relative bg-gradient-to-r from-primary/5 to-primary/10">
               <div
-                className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+                className={`flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200 ${isSidebarExpanded ? '' : 'justify-center w-full'}`}
                 onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to HRMS Dashboard"
               >
@@ -567,65 +587,83 @@ export default function AppLayout() {
         )}
 
         
-        <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div
-            className="flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 px-3 lg:px-6 shadow-sm relative z-50 w-full"
-            style={{ opacity: 1, filter: 'none', backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
-          >
-            <div className="flex items-center gap-3">
+        <main className="flex-1 flex flex-col min-h-0 overflow-hidden min-w-0">
+          <header className="relative z-50 flex h-[4.25rem] shrink-0 w-full items-center justify-between gap-3 border-b border-neutral-200/80 bg-white/75 px-3 shadow-[0_1px_0_rgba(15,23,42,0.04)] backdrop-blur-xl supports-[backdrop-filter]:bg-white/65 lg:px-6">
+            <div
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent"
+              aria-hidden
+            />
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
               <button
                 aria-label="Open sidebar"
-                className="rounded-lg p-3 hover:bg-neutral-100 lg:hidden transition-colors duration-200 cursor-pointer"
+                className="rounded-xl border border-transparent p-2.5 text-neutral-600 transition-all duration-200 hover:border-neutral-200/80 hover:bg-white/90 hover:shadow-sm lg:hidden cursor-pointer disabled:opacity-40"
                 onClick={() => setSidebarOpen(true)}
                 disabled={shouldDisableNavigation}
               >
-                <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
+                <i className="fa-solid fa-bars text-lg" aria-hidden></i>
               </button>
-              <div className="hidden lg:flex items-center text-sm font-semibold text-neutral-800 gap-2">
-                <Avatar name={displayName} imageSrc={displayImage} size="sm" />
-                <span>Welcome, {displayName}</span>
+              <div className="hidden min-w-0 lg:flex items-center gap-3">
+                <div className="relative">
+                  <span className="absolute -inset-0.5 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 opacity-80 blur-sm" aria-hidden />
+                  <span className="relative flex rounded-2xl bg-white p-0.5 shadow-sm ring-1 ring-neutral-200/80">
+                    <Avatar name={displayName} imageSrc={displayImage} size="sm" />
+                  </span>
+                </div>
+                <div className="min-w-0 flex flex-col justify-center">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-semibold tracking-tight text-neutral-900">
+                      Welcome back, {displayName}
+                    </span>
+                    {profile && (
+                      <span className="hidden xl:inline-flex items-center rounded-full border border-primary/15 bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                        {formatRoleLabel(normalizeRole(profile.role))}
+                      </span>
+                    )}
+                  </div>
+                  <span className="truncate text-xs text-neutral-500">{pageHint}</span>
+                </div>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               
               
               {hasHRMSFeature && profile?.role !== 'hr' && (
                 (profile?.role !== 'other' || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
-                  <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
+                  <div className="mr-1 flex items-center gap-1 rounded-full border border-neutral-200/70 bg-neutral-100/80 p-1 shadow-inner sm:mr-2">
                     <button
                       onClick={() => { void attemptNavigation('/dashboard') }}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'crm'
-                        ? 'bg-primary text-white'
-                        : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'crm'
+                        ? 'bg-white text-primary shadow-sm ring-1 ring-primary/15'
+                        : 'text-neutral-600 hover:text-neutral-900'
                         }`}
                       title="Switch to CRM"
                     >
-                      <i className="fas fa-briefcase mr-1.5"></i>
+                      <i className="fas fa-briefcase text-xs opacity-90 sm:text-sm"></i>
                       <span className="hidden sm:inline">CRM</span>
                     </button>
                     {profile?.role === 'administrator' && selectedOrgForHRMS ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-0.5">
                         <button
                           onClick={() => { void attemptNavigation('/hrms') }}
-                          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'hrms'
-                            ? 'bg-primary text-white'
-                            : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
+                            ? 'bg-white text-primary shadow-sm ring-1 ring-primary/15'
+                            : 'text-neutral-600 hover:text-neutral-900'
                             }`}
                           title={`HRMS - ${selectedOrgForHRMS.name}`}
                         >
-                          <i className="fas fa-user-tie mr-1.5"></i>
+                          <i className="fas fa-user-tie text-xs opacity-90 sm:text-sm"></i>
                           <span className="hidden sm:inline">HRMS</span>
                         </button>
                         {availableOrgsCount > 1 && (
                           <button
                             onClick={async () => await handleSelectOrganizationForHRMS()}
-                            className={`px-2 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'hrms'
-                              ? 'bg-primary/20 text-primary hover:bg-primary/30'
-                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                            className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-medium transition-all duration-200 cursor-pointer ${activeModule === 'hrms'
+                              ? 'bg-primary/15 text-primary hover:bg-primary/25'
+                              : 'text-neutral-600 hover:bg-white/80'
                               }`}
                             title="Change Organization"
                           >
-                            <i className="fas fa-exchange-alt"></i>
+                            <i className="fas fa-exchange-alt text-sm"></i>
                           </button>
                         )}
                       </div>
@@ -639,13 +677,13 @@ export default function AppLayout() {
                             void attemptNavigation('/hrms')
                           }
                         }}
-                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'hrms'
-                          ? 'bg-primary text-white'
-                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'hrms'
+                          ? 'bg-white text-primary shadow-sm ring-1 ring-primary/15'
+                          : 'text-neutral-600 hover:text-neutral-900'
                           }`}
                         title="Switch to HRMS"
                       >
-                        <i className="fas fa-user-tie mr-1.5"></i>
+                        <i className="fas fa-user-tie text-xs opacity-90 sm:text-sm"></i>
                         <span className="hidden sm:inline">HRMS</span>
                       </button>
                     )}
@@ -655,7 +693,7 @@ export default function AppLayout() {
               <NotificationCentre />
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
             </div>
-          </div>
+          </header>
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-neutral-50 w-full">
             {profile && (
               <GlobalBirthdayBanner
