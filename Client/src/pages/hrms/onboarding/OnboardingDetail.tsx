@@ -401,7 +401,7 @@ export default function OnboardingDetail() {
   const totalItems = checklistItems.length
   const progressPercent = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0
 
-  const canManage = profile && (profile.role === 'organization' || (profile.role === 'hr' && onboarding.assigned_hr_id === profile.id))
+  const canManage = profile && (['administrator', 'organization'].includes(profile.role) || (profile.role === 'hr' && onboarding.assigned_hr_id === profile.id))
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
