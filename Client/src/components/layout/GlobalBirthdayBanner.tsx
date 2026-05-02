@@ -13,7 +13,7 @@ interface GlobalBirthdayBannerProps {
   contentRootId?: string
 }
 
-const Balloon = ({ delay = 0, color = '#FF4D4D', className = '' }) => (
+export const Balloon = ({ delay = 0, color = '#FF4D4D', className = '' }) => (
   <motion.div
     initial={{ y: '110vh', opacity: 0, x: -20 }}
     animate={{ 
@@ -44,7 +44,7 @@ const Balloon = ({ delay = 0, color = '#FF4D4D', className = '' }) => (
   </motion.div>
 )
 
-const Confetti = () => {
+export const Confetti = () => {
   const colors = ['#FF4D4D', '#FFD700', '#4CAF50', '#2196F3', '#9C27B0', '#FF9800']
   return (
     <div className="fixed inset-0 overflow-hidden pointer-events-none z-[9998]">
