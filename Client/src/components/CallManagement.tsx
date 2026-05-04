@@ -3,6 +3,7 @@ import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { useAuth } from './layout/auth-context';
+import { usePermissions } from './layout/permissions-context';
 
 import type { TataTeleCallLog, TataTeleAgent } from '../lib/tata-tele-api';
 import CallOutcomeUpdate from './CallOutcomeUpdate';
@@ -90,6 +91,7 @@ interface CallLogQueryResult {
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const { hasPermission } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams()
@@ -1665,13 +1667,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   )}
                 </div>
                 <div className="flex items-center space-x-2 sm:ml-4">
-                  <button
-                    onClick={() => handleExportFilteredResults('csv')}
-                    className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                  >
-                    <i className="fas fa-download mr-1"></i>
-                    Export Results
-                  </button>
+                  {(user?.role === 'administrator' || user?.role === 'organization' || hasPermission('export_calls')) && (
+                    <button
+                      onClick={() => handleExportFilteredResults('csv')}
+                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                    >
+                      <i className="fas fa-download mr-1"></i>
+                      Export Results
+                    </button>
+                  )}
                   <button
                     data-filter-toggle="true"
                     onMouseDown={(e) => e.stopPropagation()}

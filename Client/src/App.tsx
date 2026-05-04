@@ -10,6 +10,7 @@ import { FeatureGuard } from './components/layout/FeatureGuard'
 import { CRMLeadGuard } from './components/layout/CRMLeadGuard'
 import { CRMTaskGuard } from './components/layout/CRMTaskGuard'
 import { CRMCallGuard } from './components/layout/CRMCallGuard'
+import { CRMDealGuard } from './components/layout/CRMDealGuard'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { SocketProvider } from './components/layout/SocketProvider'
 import { CallProvider } from './context/CallContext'
@@ -212,29 +213,29 @@ export default function App() {
                             </RoleGuard>
                           } />
                           <Route path="/deals" element={
-                            <FeatureGuard feature="deals">
+                            <CRMDealGuard type="all">
                               <Deals />
-                            </FeatureGuard>
+                            </CRMDealGuard>
                           } />
                           <Route path="/deals/profile/:id" element={
-                            <FeatureGuard feature="deals">
+                            <CRMDealGuard type="all">
                               <LeadProfile />
-                            </FeatureGuard>
+                            </CRMDealGuard>
                           } />
                           <Route path="/deals/won" element={
-                            <FeatureGuard feature="deals">
+                            <CRMDealGuard type="won">
                               <Deals />
-                            </FeatureGuard>
+                            </CRMDealGuard>
                           } />
                           <Route path="/deals/lost" element={
-                            <FeatureGuard feature="deals">
+                            <CRMDealGuard type="lost">
                               <Deals />
-                            </FeatureGuard>
+                            </CRMDealGuard>
                           } />
                           <Route path="/deals/reopen" element={
-                            <FeatureGuard feature="deals">
+                            <CRMDealGuard type="reopen">
                               <Deals />
-                            </FeatureGuard>
+                            </CRMDealGuard>
                           } />
                           <Route path="/deals/unit-release-requests" element={
                             <RoleGuard allowedRoles={['agent']}>
@@ -296,21 +297,21 @@ export default function App() {
                           } />
                           <Route path="/lead-management" element={
                             <RoleGuard allowedRoles={['organization', 'other', 'manager']}>
-                              <FeatureGuard feature="assignment_rules" permissionBypass={['access_leads', 'access_leads_readonly']}>
+                              <FeatureGuard feature="assignment_rules" permissionBypass={['manage_assignment_rules']}>
                                 <LeadManagement />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
                           <Route path="/lead-management/create" element={
                             <RoleGuard allowedRoles={['organization', 'other', 'manager']}>
-                              <FeatureGuard feature="assignment_rules" permissionBypass={['access_leads', 'access_leads_readonly']}>
+                              <FeatureGuard feature="assignment_rules" permissionBypass={['manage_assignment_rules']}>
                                 <CreateAssignmentRule />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
                           <Route path="/lead-management/edit/:ruleId" element={
                             <RoleGuard allowedRoles={['organization', 'other', 'manager']}>
-                              <FeatureGuard feature="assignment_rules" permissionBypass={['access_leads', 'access_leads_readonly']}>
+                              <FeatureGuard feature="assignment_rules" permissionBypass={['manage_assignment_rules']}>
                                 <CreateAssignmentRule />
                               </FeatureGuard>
                             </RoleGuard>

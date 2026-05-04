@@ -38,7 +38,15 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_task_performance: 'Access to view task performance analytics',
   access_call_history: 'Access to view call logs and history',
   access_caller_desk: 'Access to Caller Desk for making and receiving calls',
-  export_leads: 'Allow exporting lead data to CSV/Excel'
+  export_leads: 'Allow exporting lead data to CSV/Excel',
+  export_calls: 'Allow exporting call history data',
+  export_tasks: 'Allow exporting task and performance data',
+  export_deals: 'Allow exporting deal data',
+  manage_assignment_rules: 'Create and manage lead assignment rules',
+  access_deals: 'Access to view and manage active deals',
+  access_won_deals: 'Access to view won deals history',
+  access_lost_deals: 'Access to view lost deals history',
+  access_reopen_requests: 'Access to view and manage deal reopen requests'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -50,7 +58,15 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_task_performance',
   'access_call_history',
   'access_caller_desk',
-  'export_leads'
+  'export_leads',
+  'export_calls',
+  'export_tasks',
+  'export_deals',
+  'manage_assignment_rules',
+  'access_deals',
+  'access_won_deals',
+  'access_lost_deals',
+  'access_reopen_requests'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -194,8 +210,8 @@ export function hasPermissionSync(
     return true
   }
 
-  // ✅ Fallback to cache for manager/agent if orgPermissions not provided
-  if ((user.role === 'manager' || user.role === 'agent') && user.organization_id) {
+  // ✅ Fallback to cache for manager/agent/other if orgPermissions not provided
+  if (['manager', 'agent', 'other'].includes(user.role) && user.organization_id) {
     const cached = organizationPermissionsCache.get(user.organization_id)
     if (cached) {
       return cached.permissions.includes(permission)
@@ -220,17 +236,14 @@ export async function getUserPermissions(user: CrmUserProfile | null): Promise<O
   }
 
   // Managers, Agents, and Other roles check their own permissions first (user-specific overrides)
-  // then fallback to organization permissions (for managers/agents)
+  // then fallback to organization permissions
   const userSpecificPermissions = user.permissions || []
   
-  if (user.role === 'manager' || user.role === 'agent') {
+  if (['manager', 'agent', 'other'].includes(user.role)) {
     const orgPermissions = await getOrganizationPermissions(user.organization_id)
     // Merge user permissions with org permissions
     return Array.from(new Set([...userSpecificPermissions, ...orgPermissions]))
   }
-
-  // For 'other' role, only use their assigned permissions
-  return userSpecificPermissions
 }
 
 // Check if user can perform action

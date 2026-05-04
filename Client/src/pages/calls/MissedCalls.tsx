@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CallLogService, type CallLog } from '../../services/callLogService';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
+import { usePermissions } from '../../components/layout/permissions-context';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
@@ -32,6 +33,7 @@ interface CallFilters {
 export default function MissedCalls() {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const { hasPermission } = usePermissions();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
@@ -685,13 +687,15 @@ export default function MissedCalls() {
                     )}
                   </div>
                   <div className="flex items-center space-x-2 sm:ml-4">
-                    <button
-                      onClick={() => handleExportFilteredResults('csv')}
-                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                    >
-                      <i className="fas fa-download mr-1"></i>
-                      Export Results
-                    </button>
+                    {(user?.role === 'administrator' || user?.role === 'organization' || hasPermission('export_calls')) && (
+                      <button
+                        onClick={() => handleExportFilteredResults('csv')}
+                        className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                      >
+                        <i className="fas fa-download mr-1"></i>
+                        Export Results
+                      </button>
+                    )}
                     <button
                       data-filter-toggle="true"
                       onMouseDown={(e) => e.stopPropagation()}

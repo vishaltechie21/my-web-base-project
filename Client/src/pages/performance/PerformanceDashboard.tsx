@@ -62,13 +62,15 @@ export default function PerformanceDashboard() {
       )
       setTasks(allTasks)
 
-      // 2. Fetch team members if Org or Manager
-      if (profile.role === 'organization' || profile.role === 'manager') {
+      // 2. Fetch team members if Org, Manager, or Other (Trainer)
+      if (profile.role === 'organization' || profile.role === 'manager' || profile.role === 'other') {
         let query = supabase.from('users').select('*')
 
-        if (profile.role === 'organization') {
-          query = query.eq('organization_id', profile.id)
+        if (profile.role === 'organization' || profile.role === 'other') {
+          // Organizations and Other roles (like Trainers) see everyone in the organization
+          query = query.eq('organization_id', profile.organization_id || profile.id)
         } else {
+          // Managers only see their direct reports
           query = query.eq('parent_id', profile.id)
         }
 
@@ -143,7 +145,7 @@ export default function PerformanceDashboard() {
   // Aggregate stats per user for leaderboard
   const memberPerformance = useMemo(() => {
     return teamMembers
-      .filter(m => m.role !== 'administrator' && m.role !== 'organization')
+      .filter(m => m.role !== 'administrator' && m.role !== 'organization' && m.role !== 'other')
       .map(member => {
         const userTasks = tasks.filter(t => t.agent_id === member.id || t.task_metadata.assigned_to === member.id)
         const total = userTasks.length
@@ -159,7 +161,6 @@ export default function PerformanceDashboard() {
           completionRate
         }
       })
-      .filter(member => member.total > 0)
       .sort((a, b) => b.completionRate - a.completionRate)
   }, [teamMembers, tasks])
 
@@ -357,13 +358,13 @@ export default function PerformanceDashboard() {
           </div>
         </div>
 
-        {/* Leaderboard / Team List (Only for Org/Manager) */}
-        {(profile?.role === 'organization' || profile?.role === 'manager') && (
+        {/* Leaderboard / Team List (Only for Org/Manager/Other) */}
+        {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
           <div className="lg:col-span-2 bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                 <i className="fas fa-trophy mr-2 text-neutral-600"></i>
-                {profile.role === 'organization' ? 'Manager & Agent Rankings' : 'Team Performance'}
+                {(profile.role === 'organization' || profile.role === 'other') ? 'Manager & Agent Rankings' : 'Team Performance'}
               </h2>
             </div>
             <div className="overflow-x-auto overflow-y-auto max-h-[500px] pr-2 custom-scrollbar">

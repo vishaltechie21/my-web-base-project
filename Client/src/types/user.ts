@@ -78,6 +78,14 @@ export type OrganizationPermission =
   | 'access_call_history'
   | 'access_caller_desk'
   | 'export_leads'
+  | 'export_calls'
+  | 'export_tasks'
+  | 'export_deals'
+  | 'manage_assignment_rules'
+  | 'access_deals'
+  | 'access_won_deals'
+  | 'access_lost_deals'
+  | 'access_reopen_requests'
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

@@ -186,7 +186,7 @@ export function canUserViewCallHistory(
   // Administrators always have full access
   if (profile.role === 'administrator') return true;
 
-  // Organization and Manager always have access if feature is enabled
+  // Organization and Manager roles always have access if feature is enabled
   if (['organization', 'manager'].includes(profile.role) && hasFeature('calling')) return true;
 
   // Check for explicit call permissions
@@ -206,10 +206,90 @@ export function canUserViewCallerDesk(
   // Administrators always have full access
   if (profile.role === 'administrator') return true;
 
-  // Organization and Manager always have access if feature is enabled
+  // Organization and Manager roles always have access if feature is enabled
   if (['organization', 'manager'].includes(profile.role) && hasFeature('calling')) return true;
 
   // Check for explicit call permissions
   return hasPermission('access_caller_desk');
+}
+
+/**
+ * Checks if a user has access to view all active deals
+ */
+export function canUserViewDeals(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+
+  // Administrators always have full access
+  if (profile.role === 'administrator') return true;
+
+  // Organization, Manager, and Agent roles always have access if the feature is enabled
+  if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('deals')) return true;
+
+  // Check for explicit deals permission
+  return hasPermission('access_deals');
+}
+
+/**
+ * Checks if a user has access to view won deals
+ */
+export function canUserViewWonDeals(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+
+  // Administrators always have full access
+  if (profile.role === 'administrator') return true;
+
+  // Organization, Manager, and Agent roles always have access if the feature is enabled
+  if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('deals')) return true;
+
+  // Check for explicit won deals permission
+  return hasPermission('access_won_deals');
+}
+
+/**
+ * Checks if a user has access to view lost deals
+ */
+export function canUserViewLostDeals(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+
+  // Administrators always have full access
+  if (profile.role === 'administrator') return true;
+
+  // Organization, Manager, and Agent roles always have access if the feature is enabled
+  if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('deals')) return true;
+
+  // Check for explicit lost deals permission
+  return hasPermission('access_lost_deals');
+}
+
+/**
+ * Checks if a user has access to view deal reopen requests
+ */
+export function canUserViewReopenRequests(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+
+  // Administrators always have full access
+  if (profile.role === 'administrator') return true;
+
+  // Organization, Manager, and Agent roles always have access if the feature is enabled
+  if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('deals')) return true;
+
+  // Check for explicit reopen requests permission
+  return hasPermission('access_reopen_requests');
 }
 

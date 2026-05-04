@@ -59,6 +59,7 @@ export default function PermissionsPage() {
     leads: true,
     tasks: true,
     calls: true,
+    deals: true
   });
 
   const toggleSection = (section: string) => {
@@ -603,6 +604,38 @@ export default function PermissionsPage() {
                       description="Allow exporting call history data"
                       enabled={rolePermissions.includes("export_calls")}
                       onToggle={() => togglePermission("export_calls")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Deals Module Permission */}
+            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
+                  <i className="fas fa-handshake mr-2 text-primary"></i>
+                  Deals Module Access
+                </h3>
+                <button
+                  onClick={() => toggleSection("deals")}
+                  className="p-1 hover:bg-neutral-200 rounded transition-colors text-neutral-500"
+                >
+                  <i
+                    className={`fas fa-chevron-${expandedSections.deals ? "up" : "down"} text-xs`}
+                  ></i>
+                </button>
+              </div>
+
+              {expandedSections.deals && (
+                <div className="space-y-3">
+                  <div className="pt-2">
+                    <PermissionToggle
+                      permission="export_deals"
+                      description="Allow exporting deal data"
+                      enabled={rolePermissions.includes("export_deals")}
+                      onToggle={() => togglePermission("export_deals")}
                       disabled={!canManageRole(selectedRole)}
                     />
                   </div>
