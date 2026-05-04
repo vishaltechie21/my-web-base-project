@@ -233,7 +233,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   
   const showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
   const showCallerDesk = canUserViewCallerDesk(profile || null, hasPermission, hasFeature)
-  const canAccessCalling = showCallHistory || showCallerDesk
+  const canAccessCalling = (showCallHistory || showCallerDesk) && profile?.role !== 'administrator'
 
   const showDeals = canUserViewDeals(profile || null, hasPermission, hasFeature)
   const showWonDeals = canUserViewWonDeals(profile || null, hasPermission, hasFeature)
@@ -678,7 +678,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
       {
-        hasAssignmentRulesFeature && (profile?.role === 'organization' || hasPermission('manage_assignment_rules')) && (
+        hasAssignmentRulesFeature && (profile?.role === 'organization' || hasPermission('manage_assignment_rules')) && profile?.role !== 'administrator' && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('rules')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Rules Management"
