@@ -86,6 +86,7 @@ export type OrganizationPermission =
   | 'access_won_deals'
   | 'access_lost_deals'
   | 'access_reopen_requests'
+  | 'create_task';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

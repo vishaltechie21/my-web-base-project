@@ -174,6 +174,26 @@ export function canUserViewTaskPerformance(
 }
 
 /**
+ * Checks if a user has access to create new tasks
+ */
+export function canUserCreateTask(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+
+  // Administrators always have full access
+  if (profile.role === 'administrator') return true;
+
+  // Organization, Manager, and Agent roles always have access if the feature is enabled
+  if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('tasks')) return true;
+
+  // Check for explicit create task permissions
+  return hasPermission('create_task');
+}
+
+/**
  * Checks if a user has access to Call History
  */
 export function canUserViewCallHistory(

@@ -552,6 +552,13 @@ export default function PermissionsPage() {
                     onToggle={() => togglePermission("access_task_performance")}
                     disabled={!canManageRole(selectedRole)}
                   />
+                  <PermissionToggle
+                    permission="create_task"
+                    description="Allow creating new tasks on leads and deals"
+                    enabled={rolePermissions.includes("create_task")}
+                    onToggle={() => togglePermission("create_task")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
                   <div className="pt-2 border-t border-neutral-200 mt-2">
                     <PermissionToggle
                       permission="export_tasks"

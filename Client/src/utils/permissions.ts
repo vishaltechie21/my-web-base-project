@@ -46,7 +46,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_deals: 'Access to view and manage active deals',
   access_won_deals: 'Access to view won deals history',
   access_lost_deals: 'Access to view lost deals history',
-  access_reopen_requests: 'Access to view and manage deal reopen requests'
+  access_reopen_requests: 'Access to view and manage deal reopen requests',
+  create_task: 'Allow creating new tasks on leads and deals'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -66,7 +67,8 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_deals',
   'access_won_deals',
   'access_lost_deals',
-  'access_reopen_requests'
+  'access_reopen_requests',
+  'create_task'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -197,20 +199,20 @@ export function hasPermissionSync(
 ): boolean {
   if (!user) return false
 
-  // ✅ Administrator has full access
+  // âœ… Administrator has full access
   if (user.role === 'administrator') return true
 
-  // ✅ Use the provided list if available (this is the most fresh data from context)
+  // âœ… Use the provided list if available (this is the most fresh data from context)
   if (orgPermissions) {
     return orgPermissions.includes(permission)
   }
 
-  // ✅ Fallback to user's own permissions (for Organization, HR, and custom overrides)
+  // âœ… Fallback to user's own permissions (for Organization, HR, and custom overrides)
   if (user.permissions?.includes(permission)) {
     return true
   }
 
-  // ✅ Fallback to cache for manager/agent/other if orgPermissions not provided
+  // âœ… Fallback to cache for manager/agent/other if orgPermissions not provided
   if (['manager', 'agent', 'other'].includes(user.role) && user.organization_id) {
     const cached = organizationPermissionsCache.get(user.organization_id)
     if (cached) {

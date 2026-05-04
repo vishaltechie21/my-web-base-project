@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AuthContext } from './auth-context.tsx'
-import type { AuthContextValue } from './auth-context.tsx'
+import { AuthContext } from './auth-context'
+import type { AuthContextValue } from './auth-context'
 import { requestNotificationPermission } from '../../notifications/firebase'
 import { API_BASE_URL } from '../../api'
 
