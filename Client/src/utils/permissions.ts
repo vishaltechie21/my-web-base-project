@@ -244,6 +244,8 @@ export async function getUserPermissions(user: CrmUserProfile | null): Promise<O
     // Merge user permissions with org permissions
     return Array.from(new Set([...userSpecificPermissions, ...orgPermissions]))
   }
+
+  return userSpecificPermissions
 }
 
 // Check if user can perform action

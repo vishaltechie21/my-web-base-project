@@ -193,6 +193,14 @@ export function getRoleBasedRoute(
       organization: '/organization/calls/missed',
       other: '/calls/missed',
     },
+    '/calls/caller-desk': {
+      agent: '/calls/caller-desk',
+      manager: '/calls/caller-desk',
+      channel_partner: '/calls/caller-desk',
+      organization: '/organization/calls/caller-desk',
+      other: '/calls/caller-desk',
+      administrator: '/calls/caller-desk',
+    },
     '/activities': {
       agent: '/agent/tasks/open',
       manager: '/manager/tasks/open',

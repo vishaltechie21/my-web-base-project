@@ -630,7 +630,35 @@ export default function PermissionsPage() {
 
               {expandedSections.deals && (
                 <div className="space-y-3">
-                  <div className="pt-2">
+                  <PermissionToggle
+                    permission="access_deals"
+                    description="Access to view and manage active deals"
+                    enabled={rolePermissions.includes("access_deals")}
+                    onToggle={() => togglePermission("access_deals")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_won_deals"
+                    description="Access to view won deals history"
+                    enabled={rolePermissions.includes("access_won_deals")}
+                    onToggle={() => togglePermission("access_won_deals")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_lost_deals"
+                    description="Access to view lost deals history"
+                    enabled={rolePermissions.includes("access_lost_deals")}
+                    onToggle={() => togglePermission("access_lost_deals")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_reopen_requests"
+                    description="Access to view and manage deal reopen requests"
+                    enabled={rolePermissions.includes("access_reopen_requests")}
+                    onToggle={() => togglePermission("access_reopen_requests")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
                     <PermissionToggle
                       permission="export_deals"
                       description="Allow exporting deal data"

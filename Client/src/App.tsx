@@ -586,6 +586,11 @@ export default function App() {
                               <CompletedCalls />
                             </CRMCallGuard>
                           } />
+                          <Route path="/calls/caller-desk" element={
+                            <CRMCallGuard type="caller-desk">
+                              <CallerDeskPage />
+                            </CRMCallGuard>
+                          } />
 
                           <Route path="/organization/calls/tata-tele" element={
                             <CRMCallGuard type="history">
