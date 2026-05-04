@@ -177,18 +177,21 @@ export function getRoleBasedRoute(
       manager: '/manager/calls/history',
       channel_partner: '/channel-partner/calls/history',
       organization: '/organization/calls',
+      other: '/calls',
     },
     '/calls/completed': {
       agent: '/agent/calls/completed',
       manager: '/manager/calls/completed',
       channel_partner: '/channel-partner/calls/completed',
       organization: '/organization/calls/completed',
+      other: '/calls/completed',
     },
     '/calls/missed': {
       agent: '/agent/calls/missed',
       manager: '/manager/calls/missed',
       channel_partner: '/channel-partner/calls/missed',
       organization: '/organization/calls/missed',
+      other: '/calls/missed',
     },
     '/activities': {
       agent: '/agent/tasks/open',

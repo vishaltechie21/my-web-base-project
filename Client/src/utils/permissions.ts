@@ -31,25 +31,25 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses',
   manage_departments: 'Create department management',
   access_leads: 'Access Leads page and view leads list',
-  access_performance: 'Access Performance dashboard and view performance metrics',
   access_leads_readonly: 'Read-only access to Leads page (view only)',
-  access_performance_readonly: 'Read-only access to Performance dashboard (view only)',
   access_lead_profile: 'Access to view detailed lead profile and timeline',
   access_open_tasks: 'Access to view and manage open tasks',
   access_closed_tasks: 'Access to view closed task history',
   access_task_performance: 'Access to view task performance analytics',
+  access_call_history: 'Access to view call logs and history',
+  access_caller_desk: 'Access to Caller Desk for making and receiving calls',
   export_leads: 'Allow exporting lead data to CSV/Excel'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_leads',
   'access_leads_readonly',
-  'access_performance',
-  'access_performance_readonly',
   'access_lead_profile',
   'access_open_tasks',
   'access_closed_tasks',
   'access_task_performance',
+  'access_call_history',
+  'access_caller_desk',
   'export_leads'
 ]
 

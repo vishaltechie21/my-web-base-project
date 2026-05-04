@@ -9,6 +9,7 @@ import { RoleGuard } from './components/layout/RoleGuard'
 import { FeatureGuard } from './components/layout/FeatureGuard'
 import { CRMLeadGuard } from './components/layout/CRMLeadGuard'
 import { CRMTaskGuard } from './components/layout/CRMTaskGuard'
+import { CRMCallGuard } from './components/layout/CRMCallGuard'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { SocketProvider } from './components/layout/SocketProvider'
 import { CallProvider } from './context/CallContext'
@@ -242,13 +243,13 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-                          <Route path="/hrms/performance" element={
-                            <FeatureGuard feature="hrms" permissionBypass={['access_performance', 'access_performance_readonly']}>
-                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent', 'other']}>
-                                <MyPerformance />
-                              </RoleGuard>
-                            </FeatureGuard>
-                          } />
+                           <Route path="/hrms/performance" element={
+                             <FeatureGuard feature="hrms">
+                               <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent', 'other']}>
+                                 <MyPerformance />
+                               </RoleGuard>
+                             </FeatureGuard>
+                           } />
                           <Route path="/hrms/performance/employee/:employeeId" element={
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager']}>
@@ -565,47 +566,35 @@ export default function App() {
                             </RoleGuard>
                           } />
                           <Route path="/calls" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
-                              <FeatureGuard feature="calling">
-                                <CallManagementPage />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMCallGuard type="history">
+                              <CallManagementPage />
+                            </CRMCallGuard>
                           } />
                           <Route path="/calls/:callId" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
-                              <FeatureGuard feature="calling">
-                                <CallDetails />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMCallGuard type="history">
+                              <CallDetails />
+                            </CRMCallGuard>
                           } />
                           <Route path="/calls/missed" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
-                              <FeatureGuard feature="calling">
-                                <MissedCalls />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMCallGuard type="history">
+                              <MissedCalls />
+                            </CRMCallGuard>
                           } />
                           <Route path="/calls/completed" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
-                              <FeatureGuard feature="calling">
-                                <CompletedCalls />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMCallGuard type="history">
+                              <CompletedCalls />
+                            </CRMCallGuard>
                           } />
 
                           <Route path="/organization/calls/tata-tele" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
-                              <FeatureGuard feature="calling">
-                                <TataTelePage />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMCallGuard type="history">
+                              <TataTelePage />
+                            </CRMCallGuard>
                           } />
                           <Route path="/organization/calls/caller-desk" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
-                              <FeatureGuard feature="calling">
-                                <CallerDeskPage />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMCallGuard type="caller-desk">
+                              <CallerDeskPage />
+                            </CRMCallGuard>
                           } />
                           <Route path="/activities" element={
                             <CRMTaskGuard type="open">
@@ -803,20 +792,6 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['administrator', 'organization', 'hr', "manager", "agent", "other"]}>
                                 <Performance />
-                              </RoleGuard>
-                            </FeatureGuard>
-                          } />
-                          <Route path="/hrms/recordings" element={
-                            <FeatureGuard feature="hrms">
-                              <RoleGuard allowedRoles={['other']}>
-                                <CallManagementPage />
-                              </RoleGuard>
-                            </FeatureGuard>
-                          } />
-                          <Route path="/hrms/recordings/:callId" element={
-                            <FeatureGuard feature="hrms">
-                              <RoleGuard allowedRoles={['other']}>
-                                <CallDetails />
                               </RoleGuard>
                             </FeatureGuard>
                           } />

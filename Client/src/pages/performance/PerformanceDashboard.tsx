@@ -40,10 +40,9 @@ export default function PerformanceDashboard() {
   const canViewPerformance = profile?.role === 'administrator' || 
                             profile?.role === 'organization' || 
                             profile?.role === 'manager' || 
-                            hasPermission('access_performance') || 
-                            hasPermission('access_performance_readonly')
+                            hasPermission('access_task_performance')
   
-  const isReadOnly = hasPermission('access_performance_readonly') && !hasPermission('access_performance')
+  const isReadOnly = false // Defaulting to false as we removed performance_readonly
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<TaskWithDetails[]>([])
   const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])

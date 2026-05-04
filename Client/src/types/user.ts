@@ -70,13 +70,13 @@ export type OrganizationPermission =
   | 'manage_hr_tasks'
   | 'manage_departments'
   | 'access_leads'
-  | 'access_performance'
   | 'access_leads_readonly'
-  | 'access_performance_readonly'
   | 'access_lead_profile'
   | 'access_open_tasks'
   | 'access_closed_tasks'
   | 'access_task_performance'
+  | 'access_call_history'
+  | 'access_caller_desk'
   | 'export_leads'
 export type CRMFeature =
   | 'leads'              // Lead Management Module

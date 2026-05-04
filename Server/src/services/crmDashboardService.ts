@@ -1183,18 +1183,6 @@ export class CrmDashboardService {
     }
   }
 
-  /**
-   * Get default metrics when data is unavailable
-   */
-  private getDefaultMetrics(): DashboardMetrics {
-    return {
-      leads: { total: 0, trend: 0, trendDirection: 'neutral' },
-      deals: { total: 0, trend: 0, trendDirection: 'neutral' },
-      revenue: { total: 0, trend: 0, trendDirection: 'neutral' },
-      activities: { total: 0, trend: 0, trendDirection: 'neutral' },
-      projects: { total: 0, trend: 0, trendDirection: 'neutral' }
-    }
-  }
 
   /**
    * Get default pipeline stages when data is unavailable

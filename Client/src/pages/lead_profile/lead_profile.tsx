@@ -373,6 +373,10 @@ export default function LeadProfile() {
         }
     }, [])
 
+    // Permission-based access controls
+    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission), [profile, hasPermission])
+    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission), [profile, hasPermission])
+
     const canEditLeadStatus = profile?.role === 'agent' && canEditLead
     const hasSiteVisitData = Boolean(
         lead?.date ||
@@ -412,9 +416,6 @@ export default function LeadProfile() {
         setShowReopenDealModal(false)
     }, [lead?.id])
 
-    // Permission-based access controls
-    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission), [profile, hasPermission])
-    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission), [profile, hasPermission])
 
     // Fetch pending reopen request when lead loads and deal is closed lost
     // Only fetch existing requests, never create new ones automatically
@@ -2662,6 +2663,7 @@ export default function LeadProfile() {
                 onToggleConvertModal={setShowConvertModal}
                 onToggleReassignModal={setShowReassignModal}
                 canAssignLead={canAssignLead}
+                canEditLead={canEditLead}
                 onBack={() => {
                     const state = location.state as { backTo?: string } | null
                     if (state?.backTo && typeof state.backTo === 'string') {

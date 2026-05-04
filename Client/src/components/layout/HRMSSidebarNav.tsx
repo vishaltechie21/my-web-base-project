@@ -197,13 +197,12 @@ export default function HRMSSidebarNav({
   const showAttendance = canManageAttendance || isHr || isManager || isAgent || isOther;
   const showLeaves = canApproveLeaves || isHr || isManager || isAgent || isOther;
   
-  // CRM-linked permissions - prioritize context-based hasPermission
-  const hasAccessPerformance = hasPermission('access_performance') || hasPermission('access_performance_readonly');
-  const hasAccessOpenTasks = hasPermission('access_open_tasks') || hasAccessPerformance;
-  const hasAccessClosedTasks = hasPermission('access_closed_tasks') || hasAccessPerformance;
-  const hasAccessTaskPerformance = hasPermission('access_task_performance') || hasAccessPerformance;
+  // CRM-linked permissions - strictly independent checks
+  const hasAccessOpenTasks = hasPermission('access_open_tasks');
+  const hasAccessClosedTasks = hasPermission('access_closed_tasks');
+  const hasAccessTaskPerformance = hasPermission('access_task_performance');
   
-  const showPerformance = (canManagePerformance || isHr || isManager || isAgent || isOther) && hasAccessPerformance;
+  const showPerformance = (canManagePerformance || isHr || isManager || isAgent || isOther) && hasAccessTaskPerformance;
   const showDocuments = canManageDocuments || isHr || isManager || isAgent || isOther;
   const showTasks = (canManageHrTasks || isHr || isManager || isAgent || isOther) && (hasAccessOpenTasks || hasAccessClosedTasks || hasAccessTaskPerformance);
   const showBoarding =
@@ -255,18 +254,6 @@ export default function HRMSSidebarNav({
         </div>
       </div>
 
-      {isOther && profile?.profile_type === "trainer" && (
-        <div>
-          <NavItem
-            to="/hrms/recordings"
-            icon={<i className="fas fa-microphone-alt" aria-hidden></i>}
-            label="Recording"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            {...guardProps}
-          />
-        </div>
-      )}
 
       
 

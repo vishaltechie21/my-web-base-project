@@ -1,4 +1,4 @@
-import type { CrmUserProfile, OrganizationPermission } from '../types/user';
+import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../types/user';
 
 /**
  * Checks if a user has access to the Leads module (table view)
@@ -6,7 +6,7 @@ import type { CrmUserProfile, OrganizationPermission } from '../types/user';
 export function canUserViewLeads(
   profile: CrmUserProfile | null,
   hasPermission: (permission: OrganizationPermission) => boolean,
-  hasFeature: (feature: string) => boolean
+  hasFeature: (feature: CRMFeature) => boolean
 ): boolean {
   if (!profile) return false;
 
@@ -29,7 +29,7 @@ export function canUserViewLeads(
 export function canUserViewLeadProfile(
   profile: CrmUserProfile | null,
   hasPermission: (permission: OrganizationPermission) => boolean,
-  hasFeature: (feature: string) => boolean
+  hasFeature: (feature: CRMFeature) => boolean
 ): boolean {
   if (!profile) return false;
 
@@ -119,7 +119,7 @@ export function canUserExportLeads(
 export function canUserViewOpenTasks(
   profile: CrmUserProfile | null,
   hasPermission: (permission: OrganizationPermission) => boolean,
-  hasFeature: (feature: string) => boolean
+  hasFeature: (feature: CRMFeature) => boolean
 ): boolean {
   if (!profile) return false;
 
@@ -130,7 +130,7 @@ export function canUserViewOpenTasks(
   if (['organization', 'manager'].includes(profile.role) && hasFeature('tasks')) return true;
 
   // Check for explicit task permissions
-  return hasPermission('access_open_tasks') || hasPermission('access_performance') || hasPermission('access_performance_readonly');
+  return hasPermission('access_open_tasks');
 }
 
 /**
@@ -139,7 +139,7 @@ export function canUserViewOpenTasks(
 export function canUserViewClosedTasks(
   profile: CrmUserProfile | null,
   hasPermission: (permission: OrganizationPermission) => boolean,
-  hasFeature: (feature: string) => boolean
+  hasFeature: (feature: CRMFeature) => boolean
 ): boolean {
   if (!profile) return false;
 
@@ -150,7 +150,7 @@ export function canUserViewClosedTasks(
   if (['organization', 'manager'].includes(profile.role) && hasFeature('tasks')) return true;
 
   // Check for explicit task permissions
-  return hasPermission('access_closed_tasks') || hasPermission('access_performance') || hasPermission('access_performance_readonly');
+  return hasPermission('access_closed_tasks');
 }
 
 /**
@@ -159,7 +159,7 @@ export function canUserViewClosedTasks(
 export function canUserViewTaskPerformance(
   profile: CrmUserProfile | null,
   hasPermission: (permission: OrganizationPermission) => boolean,
-  hasFeature: (feature: string) => boolean
+  hasFeature: (feature: CRMFeature) => boolean
 ): boolean {
   if (!profile) return false;
 
@@ -170,6 +170,46 @@ export function canUserViewTaskPerformance(
   if (['organization', 'manager'].includes(profile.role) && hasFeature('tasks')) return true;
 
   // Check for explicit task performance permissions
-  return hasPermission('access_task_performance') || hasPermission('access_performance') || hasPermission('access_performance_readonly');
+  return hasPermission('access_task_performance');
+}
+
+/**
+ * Checks if a user has access to Call History
+ */
+export function canUserViewCallHistory(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+
+  // Administrators always have full access
+  if (profile.role === 'administrator') return true;
+
+  // Organization and Manager always have access if feature is enabled
+  if (['organization', 'manager'].includes(profile.role) && hasFeature('calling')) return true;
+
+  // Check for explicit call permissions
+  return hasPermission('access_call_history');
+}
+
+/**
+ * Checks if a user has access to Caller Desk
+ */
+export function canUserViewCallerDesk(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+
+  // Administrators always have full access
+  if (profile.role === 'administrator') return true;
+
+  // Organization and Manager always have access if feature is enabled
+  if (['organization', 'manager'].includes(profile.role) && hasFeature('calling')) return true;
+
+  // Check for explicit call permissions
+  return hasPermission('access_caller_desk');
 }
 
