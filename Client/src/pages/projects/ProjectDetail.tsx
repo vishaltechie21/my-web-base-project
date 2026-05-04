@@ -171,10 +171,10 @@ export default function ProjectDetail() {
     if (project.plots && project.plots.length > 0) {
       console.log('=== ALL PLOTS IN PROJECT ===')
       const plotsByBlock = new Map<string, Array<{
-        plot_number: string
-        grid_row: number | null
-        grid_col: number | null
-        status: string
+        plot_number: string;
+        grid_row: number;
+        grid_col: number;
+        status: string;
       }>>()
       
       project.plots.forEach(plot => {

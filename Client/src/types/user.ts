@@ -1,4 +1,4 @@
-import type { Database } from '../../supabase/types/database.types'
+import type { Database } from './db'
 
 type UserRow = Database['public']['Tables']['users']['Row']
 

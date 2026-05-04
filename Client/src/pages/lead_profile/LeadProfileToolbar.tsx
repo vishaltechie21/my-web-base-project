@@ -1,5 +1,5 @@
 import React from 'react'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import type { CrmUserProfile } from '../../types/user'
 import { useFeatures } from '../../hooks/useFeatures'
 import { usePermissions } from '../../components/layout/permissions-context'

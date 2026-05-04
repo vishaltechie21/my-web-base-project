@@ -1,5 +1,5 @@
 import { API_BASE_URL, getAuthHeaders } from '../api';
-import type { Database, Json } from '../../supabase/types/database.types';
+import type { Database, Json } from '../types/db';
 
 export type UnitTimelineEvent = Database['public']['Tables']['unit_timeline_events']['Row'];
 export type UnitTimelineEventInsert = Database['public']['Tables']['unit_timeline_events']['Insert'];

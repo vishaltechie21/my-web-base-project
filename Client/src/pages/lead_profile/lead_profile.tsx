@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import {
     deleteLeadApi,
     fetchLeadByIdApi,

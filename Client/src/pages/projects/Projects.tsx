@@ -354,10 +354,10 @@ export default function Projects() {
               switch (key) {
                 case 'totalUnits': return 'primary'
                 case 'availableUnits': return 'success'
-                case 'bookedUnits': return 'info'
+                case 'bookedUnits': return 'error'
                 case 'holdUnits': return 'warning'
                 case 'strongHoldUnits': return 'primary'
-                case 'soldUnits': return 'error'
+                case 'soldUnits': return 'info'
                 default: return 'primary'
               }
             }
