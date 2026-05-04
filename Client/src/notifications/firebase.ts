@@ -4,7 +4,6 @@ import {
   getToken,
   onMessage,
   isSupported,
-  type Messaging,
 } from "firebase/messaging";
 import { supabase } from "../lib/supabase";
 import { getRuntimePublicConfig } from "../config/runtimeConfig";
@@ -22,7 +21,7 @@ const firebaseConfig: FirebaseOptions = {
 
 const app = initializeApp(firebaseConfig);
 
-let messaging: Messaging | null = null;
+let messaging: any = null;
 let messagingInitialized = false;
 
 async function ensureMessagingInitialized(): Promise<void> {
@@ -47,7 +46,7 @@ async function ensureMessagingInitialized(): Promise<void> {
   try {
     messaging = getMessaging(app);
 
-    onMessage(messaging, (_payload) => {
+    onMessage(messaging, (_payload: any) => {
       // You can show in-app notifications here
     });
   } catch (error) {
