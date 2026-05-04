@@ -241,7 +241,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const showReopenRequests = canUserViewReopenRequests(profile || null, hasPermission, hasFeature)
   const canAccessDealsMenu = showDeals || showWonDeals || showLostDeals || showReopenRequests || profile?.role === 'agent'
 
-  const canAccessPermissions = ['administrator', 'organization', 'manager'].includes(profile?.role || '')
 
   // Specific Action Permissions
   const canCreateLeads = profile?.role !== 'administrator' && !hasPermission('access_leads_readonly')
@@ -377,18 +376,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       </div>
 
-      {canAccessPermissions && (
-        <div className={`mt-2 ${collapsed ? 'flex flex-col items-center' : ''}`}>
-          <NavItem
-            to="/permission"
-            icon={<i className="fas fa-chalkboard-teacher" aria-hidden></i>}
-            label="Role Permission"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            {...guardProps}
-          />
-        </div>
-      )}
 
       {canAccessLeads && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('leads')} onMouseLeave={handleMouseLeave}>
