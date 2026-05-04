@@ -24,6 +24,7 @@ import {
 } from '../utils/zohoFilters';
 import TaskWidget from './TaskWidget';
 import StatCard from './StatCards';
+import { CallLogService } from '../services/callLogService';
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -304,8 +305,16 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   const loadCallDataFromDatabase = useCallback(async () => {
     try {
-      const organizationId = user?.organization_id || user?.id;
+      // Strict organizationId derivation
+      let organizationId = user?.organization_id;
+      
+      // Administrators and Organizations can use their own ID as organizationId
+      if (!organizationId && (user?.role === 'administrator' || user?.role === 'organization')) {
+        organizationId = user?.id;
+      }
+
       if (!organizationId) {
+        console.warn('CallManagement: No organizationId found for user');
         setCallLogs([]);
         setAvailableAgents([]);
         setTotalCallsCount(0);
@@ -896,9 +905,27 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         loadStatisticsData()
       ]);
 
-    } catch (err) {
+    } catch (err: any) {
       console.error('❌ Error loading call data:', err);
-      setError('Failed to load call data');
+      
+      if (err.message?.includes('SecurityError')) {
+        setError('Security Error: Browser settings or permissions may be blocking database access. Try disabling Brave Shields or checking your role permissions.');
+        
+        // Attempt a fallback: Fetch simplified data from the backend if the primary joined query failed
+        try {
+          const { data: fallbackData } = await CallLogService.listCallLogs({ limit: 20 });
+            
+          if (fallbackData && fallbackData.length > 0) {
+            setCallLogs(fallbackData as any);
+            setTotalCallsCount(fallbackData.length);
+            // We don't clear the error but we show what we can
+          }
+        } catch (fallbackErr) {
+          console.error('❌ Fallback failed:', fallbackErr);
+        }
+      } else {
+        setError('Failed to load call data');
+      }
     } finally {
       setLoading(false);
       setTableLoading(false);
@@ -1283,8 +1310,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       navigate(`/agent/calls/${call.id}`);
     } else if (user?.role === 'manager') {
       navigate(`/manager/calls/${call.id}`);
-    } else if (user?.role === 'other') {
-      navigate(`/hrms/recordings/${call.id}`);
+    } else if (user?.role === 'organization') {
+      navigate(`/organization/calls/${call.id}`);
     } else {
       navigate(`/calls/${call.id}`);
     }

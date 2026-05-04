@@ -895,6 +895,8 @@ export default function MissedCalls() {
                                     navigate(`/agent/calls/${call.id}`);
                                   } else if (user?.role === 'manager') {
                                     navigate(`/manager/calls/${call.id}`);
+                                  } else if (user?.role === 'organization') {
+                                    navigate(`/organization/calls/${call.id}`);
                                   } else {
                                     navigate(`/calls/${call.id}`);
                                   }

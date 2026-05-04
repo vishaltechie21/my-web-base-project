@@ -170,7 +170,12 @@ export default function ProjectDetail() {
     // Debug: Log all plots with their block assignments
     if (project.plots && project.plots.length > 0) {
       console.log('=== ALL PLOTS IN PROJECT ===')
-      const plotsByBlock = new Map<string, any[]>()
+      const plotsByBlock = new Map<string, Array<{
+        plot_number: string
+        grid_row: number | null
+        grid_col: number | null
+        status: string
+      }>>()
       
       project.plots.forEach(plot => {
         const blockId = plot.block_id || 'no-block'

@@ -212,8 +212,8 @@ export function hasPermissionSync(
     return true
   }
 
-  // âœ… Fallback to cache for manager/agent/other if orgPermissions not provided
-  if (['manager', 'agent', 'other'].includes(user.role) && user.organization_id) {
+  // âœ… Fallback to cache for manager/agent if orgPermissions not provided
+  if (['manager', 'agent'].includes(user.role) && user.organization_id) {
     const cached = organizationPermissionsCache.get(user.organization_id)
     if (cached) {
       return cached.permissions.includes(permission)
@@ -241,10 +241,15 @@ export async function getUserPermissions(user: CrmUserProfile | null): Promise<O
   // then fallback to organization permissions
   const userSpecificPermissions = user.permissions || []
   
-  if (['manager', 'agent', 'other'].includes(user.role)) {
+  if (['manager', 'agent'].includes(user.role)) {
     const orgPermissions = await getOrganizationPermissions(user.organization_id)
     // Merge user permissions with org permissions
     return Array.from(new Set([...userSpecificPermissions, ...orgPermissions]))
+  }
+
+  // Other role: ONLY use their own permissions (no organization inheritance)
+  if (user.role === 'other') {
+    return userSpecificPermissions
   }
 
   return userSpecificPermissions

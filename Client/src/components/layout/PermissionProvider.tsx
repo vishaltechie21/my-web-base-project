@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import type { OrganizationPermission } from '../../types/user'
@@ -13,7 +13,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<OrganizationPermission[]>([])
   const [permissionsLoading, setPermissionsLoading] = useState(true)
 
-  const loadPermissions = async () => {
+  const loadPermissions = useCallback(async () => {
     if (!user) {
       setPermissions([])
       setPermissionsLoading(false)
@@ -38,7 +38,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     } finally {
       setPermissionsLoading(false)
     }
-  }
+  }, [user])
 
   // Load permissions when user changes
   useEffect(() => {
@@ -67,7 +67,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [user])
+  }, [user, loadPermissions])
 
   const checkPermission = (permission: OrganizationPermission): boolean => {
     return hasPermissionSync(user, permission, permissions)

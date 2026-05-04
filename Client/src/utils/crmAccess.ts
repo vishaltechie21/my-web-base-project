@@ -206,8 +206,8 @@ export function canUserViewCallHistory(
   // Administrators always have full access
   if (profile.role === 'administrator') return true;
 
-  // Organization and Manager roles always have access if feature is enabled
-  if (['organization', 'manager'].includes(profile.role) && hasFeature('calling')) return true;
+  // Organization, Manager, and Agent roles always have access if feature is enabled
+  if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('calling')) return true;
 
   // Check for explicit call permissions
   return hasPermission('access_call_history');
@@ -226,8 +226,8 @@ export function canUserViewCallerDesk(
   // Administrators always have full access
   if (profile.role === 'administrator') return true;
 
-  // Organization and Manager roles always have access if feature is enabled
-  if (['organization', 'manager'].includes(profile.role) && hasFeature('calling')) return true;
+  // Organization, Manager, and Agent roles always have access if feature is enabled
+  if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('calling')) return true;
 
   // Check for explicit call permissions
   return hasPermission('access_caller_desk');

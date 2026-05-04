@@ -95,7 +95,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     }
 
     setActiveModuleState(module)
-  }, [location.pathname, determineModuleFromRoute, storedRole, navigate])
+  }, [location.pathname, determineModuleFromRoute, storedRole, navigate, profile, hasPermission, hasFeature])
 
   const setActiveModule = useCallback((module: ModuleType) => {
     setActiveModuleState(module)
@@ -118,7 +118,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     }
 
     navigate(getRoleBasedRoute('/dashboard', profile?.role))
-  }, [navigate, storedRole, profile?.role])
+  }, [navigate, storedRole, profile, hasPermission, hasFeature])
 
   return (
     <ModuleContext.Provider

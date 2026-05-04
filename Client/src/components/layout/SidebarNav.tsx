@@ -216,9 +216,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
   // Feature-based access
   const hasLeadsFeature = hasFeature('leads')
-  const hasDealsFeature = hasFeature('deals')
-  const hasCallingFeature = hasFeature('calling')
-  const hasTasksFeature = hasFeature('tasks')
   const hasIntegrationsFeature = hasFeature('integrations')
   const hasAssignmentRulesFeature = hasFeature('assignment_rules')
   const hasTeamManagementFeature = hasFeature('team_management')

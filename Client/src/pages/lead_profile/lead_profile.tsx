@@ -217,7 +217,7 @@ export default function LeadProfile() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
     const location = useLocation()
-    const { data: profile, loading: profileLoading } = useProfile()
+    const { data: profile } = useProfile()
     const { hasPermission } = usePermissions()
     const { hasFeature } = useFeatures()
     const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()

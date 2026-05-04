@@ -1,7 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useProfile } from "../hooks/useProfile";
 import {
-  CRM_PERMISSIONS,
   HRMS_PERMISSIONS,
   PERMISSION_DESCRIPTIONS,
 } from "../utils/permissions";
@@ -100,15 +99,9 @@ export default function PermissionsPage() {
     }
   }, [userRole]);
 
-  useEffect(() => {
-    fetchPermissions(selectedRole, selectedUser?.id);
-  }, [selectedRole, selectedUser]);
 
-  useEffect(() => {
-    fetchOtherUsers();
-  }, [selectedRole]);
 
-  const fetchOtherUsers = async (search?: string) => {
+  const fetchOtherUsers = useCallback(async (search?: string) => {
     setLoadingUsers(true);
     try {
       // NOTE: We MUST use the backend API here. Using `supabase.from('users')` natively
@@ -130,7 +123,7 @@ export default function PermissionsPage() {
     } finally {
       setLoadingUsers(false);
     }
-  };
+  }, [selectedRole]);
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
@@ -148,7 +141,7 @@ export default function PermissionsPage() {
     }
   };
 
-  const fetchPermissions = async (role: CrmRole, userId?: string) => {
+  const fetchPermissions = useCallback(async (role: CrmRole, userId?: string) => {
     setLoading(true);
     try {
       const token = getAuthToken();
@@ -168,7 +161,15 @@ export default function PermissionsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedRole, selectedUser]);
+
+  useEffect(() => {
+    fetchPermissions(selectedRole, selectedUser?.id);
+  }, [selectedRole, selectedUser, fetchPermissions]);
+
+  useEffect(() => {
+    fetchOtherUsers();
+  }, [selectedRole, fetchOtherUsers]);
 
   const togglePermission = (permission: OrganizationPermission) => {
     setRolePermissions((prev) => {
@@ -663,6 +664,13 @@ export default function PermissionsPage() {
                     description="Access to view and manage deal reopen requests"
                     enabled={rolePermissions.includes("access_reopen_requests")}
                     onToggle={() => togglePermission("access_reopen_requests")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="create_task"
+                    description="Allow creating new tasks on deals"
+                    enabled={rolePermissions.includes("create_task")}
+                    onToggle={() => togglePermission("create_task")}
                     disabled={!canManageRole(selectedRole)}
                   />
                   <div className="pt-2 border-t border-neutral-200 mt-2">

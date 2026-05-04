@@ -1,5 +1,4 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-
 import { AuthProvider } from './components/layout/AuthProvider'
 import { PermissionProvider } from './components/layout/PermissionProvider'
 import { FeatureProvider } from './components/layout/FeatureProvider'
@@ -1309,6 +1308,13 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          <Route path="/manager/calls/:callId" element={
+                            <RoleGuard allowedRoles={['manager']}>
+                              <FeatureGuard feature="calling">
+                                <CallDetails />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
                           <Route path="/manager/tasks/open" element={
                             <RoleGuard allowedRoles={['manager']}>
                               <FeatureGuard feature="tasks">
@@ -1425,6 +1431,13 @@ export default function App() {
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="calling">
                                 <MissedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/calls/:callId" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="calling">
+                                <CallDetails />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
@@ -1691,6 +1704,7 @@ export default function App() {
 
 function RootRedirect() {
   const { data: profile, loading } = useProfile()
+  const { hasPermission } = usePermissions();
 
   if (loading) {
     return null
@@ -1704,7 +1718,6 @@ function RootRedirect() {
     return <Navigate to="/hrms" replace />
   }
 
-  const { hasPermission } = usePermissions();
   const hasLeadsAccess = profile.role === 'other' && (
     hasPermission('access_leads') || 
     hasPermission('access_leads_readonly')
@@ -1726,6 +1739,7 @@ function RootRedirect() {
 
 function DashboardRoute() {
   const { data: profile, loading } = useProfile()
+  const { hasPermission } = usePermissions();
 
   if (loading) {
     return null
@@ -1735,7 +1749,6 @@ function DashboardRoute() {
     return <Navigate to="/hrms" replace />
   }
 
-  const { hasPermission } = usePermissions();
   const hasLeadsAccess = profile?.role === 'other' && (
     hasPermission('access_leads') || 
     hasPermission('access_leads_readonly')
