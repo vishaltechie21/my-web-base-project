@@ -15,6 +15,7 @@ import { SessionContextApi } from '../../services/sessionContextService'
 import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
+import { usePermissions } from './permissions-context'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 
 export default function AppLayout() {
@@ -37,7 +38,9 @@ export default function AppLayout() {
   const { activeModule } = useModule()
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
+  const { hasPermission } = usePermissions()
   const hasHRMSFeature = hasFeature('hrms')
+  const canAccessLeads = hasPermission('access_leads') || hasPermission('access_leads_readonly')
 
   const normalizeRole = useCallback((role: string | null | undefined): Database['public']['Enums']['crm_role'] => {
     if (role === 'subadmin') return 'sub_admin'
@@ -590,7 +593,7 @@ export default function AppLayout() {
               
               
               {hasHRMSFeature && profile?.role !== 'hr' && (
-                (profile?.role !== 'other' || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
+                (profile?.role !== 'other' || canAccessLeads || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
                   <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                     <button
                       onClick={() => { void attemptNavigation('/dashboard') }}

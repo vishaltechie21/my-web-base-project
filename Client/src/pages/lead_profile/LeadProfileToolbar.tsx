@@ -16,12 +16,13 @@ export default function LeadProfileToolbar({
     onCreateTask,
     onShowOpenTasks,
     onShowClosedTasks,
-    onEditLead
+    onEditLead,
+    canEditLead
 }: LeadProfileToolbarProps) {
     const { hasFeature } = useFeatures()
     const isDealClosed = lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')
     const hasTaskButtons = !isDealClosed && profile?.role !== 'administrator' && hasFeature('tasks')
-    const hasEditButton = activeTab === 'overview' && !isDealClosed
+    const hasEditButton = canEditLead && activeTab === 'overview' && !isDealClosed
 
     if (!hasTaskButtons && !hasEditButton) {
         return null
@@ -108,6 +109,7 @@ type LeadProfileToolbarProps = {
     onShowOpenTasks: () => void
     onShowClosedTasks: () => void
     onEditLead: () => void
+    canEditLead: boolean
 }
 
 type LeadRow = Database['public']['Tables']['leads']['Row']

@@ -2,6 +2,8 @@ import { NavLink } from "react-router-dom";
 import { useState, type MouseEvent, useMemo } from "react";
 import { useProfile } from "../../hooks/useProfile";
 import { hasPermissionSync } from "../../utils/permissions";
+import { getRoleBasedRoute } from "../../utils/roleBasedRoutes";
+import { usePermissions } from "./permissions-context";
 import { useNavigationGuard } from "../../hooks/useNavigationGuard";
 
 type DisabledAttemptHandler = (to?: string) => void;
@@ -131,6 +133,7 @@ export default function HRMSSidebarNav({
   const [boardingOpen, setBoardingOpen] = useState(false);
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [departmentOpen, setDepartmentOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
 
   const isAdministrator = profile?.role === "administrator";
   const isOrganization = profile?.role === "organization";
@@ -138,7 +141,7 @@ export default function HRMSSidebarNav({
   const isManager = profile?.role === "manager";
   const isAgent = profile?.role === "agent";
   const isOther = profile?.role === "other";
-  const orgPermissions = profile?.permissions ?? undefined;
+  const { hasPermission, permissions: contextPermissions } = usePermissions();
 
   const { guardState: navigationGuard, attemptNavigation: attemptGuardNavigation } = useNavigationGuard();
   const guardProps = useMemo(() => ({
@@ -152,50 +155,57 @@ export default function HRMSSidebarNav({
   const canViewEmployees =
     isAdministrator ||
     isHr ||
-    hasPermissionSync(profile, "view_employees", orgPermissions) ||
-    hasPermissionSync(profile, "create_employees", orgPermissions);
+    hasPermissionSync(profile, "view_employees", contextPermissions) ||
+    hasPermissionSync(profile, "create_employees", contextPermissions);
   const canManageAttendance =
     isAdministrator ||
-    hasPermissionSync(profile, "manage_attendance", orgPermissions);
+    hasPermissionSync(profile, "manage_attendance", contextPermissions);
   const canApproveLeaves =
     isAdministrator ||
-    hasPermissionSync(profile, "approve_leaves", orgPermissions);
+    hasPermissionSync(profile, "approve_leaves", contextPermissions);
   const canManagePerformance =
     isAdministrator ||
-    hasPermissionSync(profile, "manage_performance", orgPermissions);
+    hasPermissionSync(profile, "manage_performance", contextPermissions);
   const canManageDocuments =
     isAdministrator ||
-    hasPermissionSync(profile, "manage_documents", orgPermissions);
+    hasPermissionSync(profile, "manage_documents", contextPermissions);
   const canManageHrTasks =
     isAdministrator ||
-    hasPermissionSync(profile, "manage_hr_tasks", orgPermissions);
+    hasPermissionSync(profile, "manage_hr_tasks", contextPermissions);
   const canManageOnboarding =
     isAdministrator ||
-    hasPermissionSync(profile, "manage_onboarding", orgPermissions);
+    hasPermissionSync(profile, "manage_onboarding", contextPermissions);
   const canManageOffboarding =
     isAdministrator ||
-    hasPermissionSync(profile, "manage_offboarding", orgPermissions);
+    hasPermissionSync(profile, "manage_offboarding", contextPermissions);
   const _canConfigurePayroll =
     isAdministrator ||
-    hasPermissionSync(profile, "configure_payroll", orgPermissions);
+    hasPermissionSync(profile, "configure_payroll", contextPermissions);
   const _canConfigureBiometric =
     isAdministrator ||
-    hasPermissionSync(profile, "configure_biometric", orgPermissions);
+    hasPermissionSync(profile, "configure_biometric", contextPermissions);
   const canViewPayrollNative =
     isAdministrator ||
     isOrganization ||
-    hasPermissionSync(profile, "manage_payroll_management", orgPermissions);
+    hasPermissionSync(profile, "manage_payroll_management", contextPermissions);
   const canManageDepartments =
     isAdministrator ||
-    hasPermissionSync(profile, "manage_departments", orgPermissions);
+    hasPermissionSync(profile, "manage_departments", contextPermissions);
 
   // Show sections based on permissions - strict permission control
   const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees;
   const showAttendance = canManageAttendance || isHr || isManager || isAgent || isOther;
   const showLeaves = canApproveLeaves || isHr || isManager || isAgent || isOther;
-  const showPerformance = canManagePerformance || isHr || isManager || isAgent || isOther;
+  
+  // CRM-linked permissions - prioritize context-based hasPermission
+  const hasAccessPerformance = hasPermission('access_performance') || hasPermission('access_performance_readonly');
+  const hasAccessOpenTasks = hasPermission('access_open_tasks') || hasAccessPerformance;
+  const hasAccessClosedTasks = hasPermission('access_closed_tasks') || hasAccessPerformance;
+  const hasAccessTaskPerformance = hasPermission('access_task_performance') || hasAccessPerformance;
+  
+  const showPerformance = (canManagePerformance || isHr || isManager || isAgent || isOther) && hasAccessPerformance;
   const showDocuments = canManageDocuments || isHr || isManager || isAgent || isOther;
-  const showTasks = canManageHrTasks || isHr || isManager || isAgent || isOther;
+  const showTasks = (canManageHrTasks || isHr || isManager || isAgent || isOther) && (hasAccessOpenTasks || hasAccessClosedTasks || hasAccessTaskPerformance);
   const showBoarding =
     (canManageOnboarding || canManageOffboarding) &&
     !isAgent &&
@@ -259,6 +269,7 @@ export default function HRMSSidebarNav({
       )}
 
       
+
       {showEmployees && (
         <div>
           <NavItem
@@ -415,15 +426,51 @@ export default function HRMSSidebarNav({
 
       
       {showTasks && (
-        <div>
-          <NavItem
-            to="/hrms/tasks"
-            icon={<i className="fas fa-tasks" aria-hidden></i>}
-            label="Task Management"
-            onClick={onNavigate}
+        <div className="relative">
+          <SectionHeader
+            title="Task Management"
+            icon={<i className="fas fa-list-check"></i>}
+            isOpen={tasksOpen}
+            onClick={() => setTasksOpen(!tasksOpen)}
             collapsed={collapsed}
-            {...guardProps}
+            disabled={navigationGuard.visualDisabled}
+            guardActive={navigationGuard.disabled}
+            onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
+          {!collapsed && tasksOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              {hasAccessOpenTasks && (
+                <NavItem 
+                  to={getRoleBasedRoute('/activities', profile?.role)} 
+                  icon={<i className="fas fa-list-check" aria-hidden></i>} 
+                  label="Open Tasks" 
+                  onClick={onNavigate} 
+                  collapsed={collapsed} 
+                  {...guardProps} 
+                />
+              )}
+              {hasAccessClosedTasks && (
+                <NavItem 
+                  to={getRoleBasedRoute('/activities/closed', profile?.role)} 
+                  icon={<i className="fas fa-check-circle" aria-hidden></i>} 
+                  label="Closed Tasks" 
+                  onClick={onNavigate} 
+                  collapsed={collapsed} 
+                  {...guardProps} 
+                />
+              )}
+              {hasAccessTaskPerformance && (
+                <NavItem 
+                  to="/hrms/performance" 
+                  icon={<i className="fas fa-chart-bar" aria-hidden></i>} 
+                  label="Task Performance" 
+                  onClick={onNavigate} 
+                  collapsed={collapsed} 
+                  {...guardProps} 
+                />
+              )}
+            </div>
+          )}
         </div>
       )}
 

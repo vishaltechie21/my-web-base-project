@@ -32,7 +32,9 @@ export default function LeadProfileHeader({
     onNavigateToWhatsapp,
     onInitiateStatusChange,
     onToggleStatusChangeModal,
-    onDelete
+    onDelete,
+    canAssignLead,
+    canEditLead
 }: LeadProfileHeaderProps) {
     const handleBackClick = () => {
         if (shouldBlockTopAction()) {
@@ -312,10 +314,10 @@ export default function LeadProfileHeader({
                                 leadName={displayName}
                                 assignedAgentId={assignedUser?.id}
                                 currentStatus={lead.status}
-                                onStatusChangeInitiated={(oldS: string, newS: string) => {
+                                onStatusChangeInitiated={canEditLead ? (oldS: string, newS: string) => {
                                     onInitiateStatusChange({ oldStatus: oldS, newStatus: newS })
                                     onToggleStatusChangeModal(true)
-                                }}
+                                } : undefined}
                                 disabled={areTopActionsTemporarilyDisabled}
                             />
                         </>
@@ -343,7 +345,7 @@ export default function LeadProfileHeader({
                         <i className="fas fa-envelope text-lg"></i>
                     </button>
 
-                    {profile?.role === 'agent' && lead.assigned_to === profile.id && !lead.is_deal && lead.status === 'Contacted' && (
+                    {canEditLead && profile?.role === 'agent' && lead.assigned_to === profile.id && !lead.is_deal && lead.status === 'Contacted' && (
                         <button
                             data-top-action-button="convert"
                             onClick={handleConvertClick}
@@ -356,7 +358,7 @@ export default function LeadProfileHeader({
                         </button>
                     )}
 
-                    {!assignedUser && profile?.role !== 'administrator' && (profile?.role === 'organization' || profile?.role === 'manager') && !isDealClosed && (
+                    {canAssignLead && !assignedUser && profile?.role !== 'administrator' && (profile?.role === 'organization' || profile?.role === 'manager') && !isDealClosed && (
                         <button
                             data-top-action-button="assign"
                             onClick={handleAssignClick}
@@ -429,6 +431,8 @@ type LeadProfileHeaderProps = {
     onInitiateStatusChange: (change: { oldStatus: string; newStatus: string }) => void
     onToggleStatusChangeModal: (open: boolean) => void
     onDelete: () => void
+    canAssignLead: boolean
+    canEditLead: boolean
 }
 
 type LeadRow = Database['public']['Tables']['leads']['Row']

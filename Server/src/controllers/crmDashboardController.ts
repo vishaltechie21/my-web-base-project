@@ -13,7 +13,7 @@ async function resolveActor(req: Request): Promise<{ actor: DashboardActor } | {
 
   const { data: userRow, error } = await supabase
     .from('users')
-    .select('id, role, organization_id')
+    .select('id, role, organization_id, permissions')
     .eq('id', userId)
     .maybeSingle();
 
@@ -31,6 +31,7 @@ async function resolveActor(req: Request): Promise<{ actor: DashboardActor } | {
       id: userRow.id as string,
       role: userRow.role as string,
       organization_id: userRow.organization_id as string,
+      permissions: userRow.permissions as string[],
     },
   };
 }

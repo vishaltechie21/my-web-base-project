@@ -7,6 +7,8 @@ import { FormProvider } from './components/layout/FormContext'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { RoleGuard } from './components/layout/RoleGuard'
 import { FeatureGuard } from './components/layout/FeatureGuard'
+import { CRMLeadGuard } from './components/layout/CRMLeadGuard'
+import { CRMTaskGuard } from './components/layout/CRMTaskGuard'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { SocketProvider } from './components/layout/SocketProvider'
 import { CallProvider } from './context/CallContext'
@@ -145,6 +147,7 @@ import AgentPerformanceReport from './pages/performance/AgentPerformanceReport'
 import CommunicationsTest from './pages/tools/CommunicationsTest'
 import CreateNotice from './pages/hr/CreateNotice'
 import { useProfile } from './hooks/useProfile'
+import { usePermissions } from './components/layout/permissions-context'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
 
@@ -181,24 +184,24 @@ export default function App() {
                             </RoleGuard>
                           } />
                           <Route path="/leads" element={
-                            <FeatureGuard feature="leads" permissionBypass="access_leads">
+                            <CRMLeadGuard>
                               <Leads />
-                            </FeatureGuard>
+                            </CRMLeadGuard>
                           } />
                           <Route path="/leads/agent/:agentId" element={
-                            <FeatureGuard feature="leads">
+                            <CRMLeadGuard>
                               <Leads />
-                            </FeatureGuard>
+                            </CRMLeadGuard>
                           } />
                           <Route path="/leads/profile/:id" element={
-                            <FeatureGuard feature="leads">
+                            <CRMLeadGuard requireProfile={true}>
                               <LeadProfile />
-                            </FeatureGuard>
+                            </CRMLeadGuard>
                           } />
                           <Route path="/lead_whatsapp/:phoneNumber" element={
-                            <FeatureGuard feature="leads">
+                            <CRMLeadGuard>
                               <LeadWhatsapp />
-                            </FeatureGuard>
+                            </CRMLeadGuard>
                           } />
                           <Route path="/live-messages" element={
                             <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
@@ -240,7 +243,7 @@ export default function App() {
                             </RoleGuard>
                           } />
                           <Route path="/hrms/performance" element={
-                            <FeatureGuard feature="hrms">
+                            <FeatureGuard feature="hrms" permissionBypass={['access_performance', 'access_performance_readonly']}>
                               <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent', 'other']}>
                                 <MyPerformance />
                               </RoleGuard>
@@ -262,19 +265,15 @@ export default function App() {
                           } />
 
                           <Route path="/performance" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
-                              <FeatureGuard feature="tasks" permissionBypass="access_performance">
-                                <PerformanceDashboard />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMTaskGuard type="performance">
+                              <PerformanceDashboard />
+                            </CRMTaskGuard>
                           } />
 
                           <Route path="/performance/agent/:agentId" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
-                              <FeatureGuard feature="tasks" permissionBypass="access_performance">
-                                <AgentPerformanceReport />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMTaskGuard type="performance">
+                              <AgentPerformanceReport />
+                            </CRMTaskGuard>
                           } />
 
                           <Route path="/tools/notification" element={
@@ -295,30 +294,30 @@ export default function App() {
                             </RoleGuard>
                           } />
                           <Route path="/lead-management" element={
-                            <RoleGuard allowedRoles={['organization']}>
-                              <FeatureGuard feature="assignment_rules">
+                            <RoleGuard allowedRoles={['organization', 'other', 'manager']}>
+                              <FeatureGuard feature="assignment_rules" permissionBypass={['access_leads', 'access_leads_readonly']}>
                                 <LeadManagement />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
                           <Route path="/lead-management/create" element={
-                            <RoleGuard allowedRoles={['organization']}>
-                              <FeatureGuard feature="assignment_rules">
+                            <RoleGuard allowedRoles={['organization', 'other', 'manager']}>
+                              <FeatureGuard feature="assignment_rules" permissionBypass={['access_leads', 'access_leads_readonly']}>
                                 <CreateAssignmentRule />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
                           <Route path="/lead-management/edit/:ruleId" element={
-                            <RoleGuard allowedRoles={['organization']}>
-                              <FeatureGuard feature="assignment_rules">
+                            <RoleGuard allowedRoles={['organization', 'other', 'manager']}>
+                              <FeatureGuard feature="assignment_rules" permissionBypass={['access_leads', 'access_leads_readonly']}>
                                 <CreateAssignmentRule />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
                           <Route path="/leads/new" element={<RoleBasedRedirect />} />
                           <Route path="/leads/create-leads" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
-                              <FeatureGuard feature="leads">
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
+                              <FeatureGuard feature="leads" permissionBypass={['access_leads']}>
                                 <LeadForm />
                               </FeatureGuard>
                             </RoleGuard>
@@ -609,39 +608,29 @@ export default function App() {
                             </RoleGuard>
                           } />
                           <Route path="/activities" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
-                              <FeatureGuard feature="tasks">
-                                <Activities />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMTaskGuard type="open">
+                              <Activities />
+                            </CRMTaskGuard>
                           } />
                           <Route path="/activities/closed" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
-                              <FeatureGuard feature="tasks">
-                                <Activities />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMTaskGuard type="closed">
+                              <Activities />
+                            </CRMTaskGuard>
                           } />
                           <Route path="/activities/:taskId" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
-                              <FeatureGuard feature="tasks">
-                                <Activities />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMTaskGuard type="open">
+                              <Activities />
+                            </CRMTaskGuard>
                           } />
                           <Route path="/activities/new" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
-                              <FeatureGuard feature="tasks">
-                                <Activities />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMTaskGuard type="open">
+                              <Activities />
+                            </CRMTaskGuard>
                           } />
                           <Route path="/activities/new/:taskType" element={
-                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'administrator']}>
-                              <FeatureGuard feature="tasks">
-                                <Activities />
-                              </FeatureGuard>
-                            </RoleGuard>
+                            <CRMTaskGuard type="open">
+                              <Activities />
+                            </CRMTaskGuard>
                           } />
                           <Route path="/manager/my-team" element={
                             <RoleGuard allowedRoles={['manager']}>
@@ -1249,6 +1238,11 @@ export default function App() {
                               <Dashboard />
                             </RoleGuard>
                           } />
+                          <Route path="/other/dashboard" element={
+                            <RoleGuard allowedRoles={['other']}>
+                              <Dashboard />
+                            </RoleGuard>
+                          } />
                           <Route path="/manager/leads" element={
                             <RoleGuard allowedRoles={['manager']}>
                               <FeatureGuard feature="leads">
@@ -1678,14 +1672,7 @@ export default function App() {
                           } />
 
                           
-                          <Route path="/dashboard" element={<RoleBasedRedirect />} />
-                          <Route path="/leads" element={<RoleBasedRedirect />} />
                           <Route path="/leads/create-leads" element={<RoleBasedRedirect />} />
-                          <Route path="/deals" element={<RoleBasedRedirect />} />
-                          <Route path="/deals/won" element={<RoleBasedRedirect />} />
-                          <Route path="/deals/lost" element={<RoleBasedRedirect />} />
-                          <Route path="/deals/reopen" element={<RoleBasedRedirect />} />
-                          <Route path="/deals/unit-release-requests" element={<RoleBasedRedirect />} />
                           <Route path="/calls" element={<RoleBasedRedirect />} />
 
                           <Route path="/activities" element={<RoleBasedRedirect />} />
@@ -1731,7 +1718,17 @@ function RootRedirect() {
     return <Navigate to="/login" replace />
   }
 
-  if (profile.role === 'hr' || profile.role === 'other') {
+  if (profile.role === 'hr') {
+    return <Navigate to="/hrms" replace />
+  }
+
+  const { hasPermission } = usePermissions();
+  const hasLeadsAccess = profile.role === 'other' && (
+    hasPermission('access_leads') || 
+    hasPermission('access_leads_readonly')
+  )
+
+  if (profile.role === 'other' && !hasLeadsAccess) {
     return <Navigate to="/hrms" replace />
   }
 
@@ -1740,7 +1737,8 @@ function RootRedirect() {
     profile?.role === 'manager' ? '/manager' :
       profile?.role === 'channel_partner' ? '/channel-partner' :
         profile?.role === 'organization' ? '/organization' :
-          profile?.role === 'administrator' ? '/superadmin' : '/dashboard'
+          profile?.role === 'administrator' ? '/superadmin' : 
+            profile?.role === 'other' ? '/other' : '/dashboard'
   return <Navigate to={`${rolePrefix}/dashboard`} replace />
 }
 
@@ -1751,7 +1749,17 @@ function DashboardRoute() {
     return null
   }
 
-  if (profile?.role === 'hr' || profile?.role === 'other') {
+  if (profile?.role === 'hr') {
+    return <Navigate to="/hrms" replace />
+  }
+
+  const { hasPermission } = usePermissions();
+  const hasLeadsAccess = profile?.role === 'other' && (
+    hasPermission('access_leads') || 
+    hasPermission('access_leads_readonly')
+  )
+
+  if (profile?.role === 'other' && !hasLeadsAccess) {
     return <Navigate to="/hrms" replace />
   }
 
@@ -1760,7 +1768,8 @@ function DashboardRoute() {
     profile?.role === 'manager' ? '/manager' :
       profile?.role === 'channel_partner' ? '/channel-partner' :
         profile?.role === 'organization' ? '/organization' :
-          profile?.role === 'administrator' ? '/superadmin' : '/dashboard'
+          profile?.role === 'administrator' ? '/superadmin' : 
+            profile?.role === 'other' ? '/other' : '/dashboard'
   return <Navigate to={`${rolePrefix}/dashboard`} replace />
 }
 

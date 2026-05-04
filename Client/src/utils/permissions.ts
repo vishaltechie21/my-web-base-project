@@ -33,14 +33,24 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_leads: 'Access Leads page and view leads list',
   access_performance: 'Access Performance dashboard and view performance metrics',
   access_leads_readonly: 'Read-only access to Leads page (view only)',
-  access_performance_readonly: 'Read-only access to Performance dashboard (view only)'
+  access_performance_readonly: 'Read-only access to Performance dashboard (view only)',
+  access_lead_profile: 'Access to view detailed lead profile and timeline',
+  access_open_tasks: 'Access to view and manage open tasks',
+  access_closed_tasks: 'Access to view closed task history',
+  access_task_performance: 'Access to view task performance analytics',
+  export_leads: 'Allow exporting lead data to CSV/Excel'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_leads',
   'access_leads_readonly',
   'access_performance',
-  'access_performance_readonly'
+  'access_performance_readonly',
+  'access_lead_profile',
+  'access_open_tasks',
+  'access_closed_tasks',
+  'access_task_performance',
+  'export_leads'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -174,25 +184,22 @@ export function hasPermissionSync(
   // ✅ Administrator has full access
   if (user.role === 'administrator') return true
 
-  // ✅ Organization & HR check their own permissions
-  if (user.role === 'organization' || user.role === 'hr') {
-    return user.permissions?.includes(permission) ?? false
+  // ✅ Use the provided list if available (this is the most fresh data from context)
+  if (orgPermissions) {
+    return orgPermissions.includes(permission)
   }
 
-  // ✅ Manager / Agent
-  if (user.role === 'manager' || user.role === 'agent') {
-    if (orgPermissions) {
-      return orgPermissions.includes(permission)
-    }
+  // ✅ Fallback to user's own permissions (for Organization, HR, and custom overrides)
+  if (user.permissions?.includes(permission)) {
+    return true
+  }
 
-    if (user.organization_id) {
-      const cached = organizationPermissionsCache.get(user.organization_id)
-      if (cached) {
-        return cached.permissions.includes(permission)
-      }
+  // ✅ Fallback to cache for manager/agent if orgPermissions not provided
+  if ((user.role === 'manager' || user.role === 'agent') && user.organization_id) {
+    const cached = organizationPermissionsCache.get(user.organization_id)
+    if (cached) {
+      return cached.permissions.includes(permission)
     }
-
-    return false
   }
 
   return false
@@ -233,7 +240,7 @@ export function canPerformAction(user: CrmUserProfile | null, action: Organizati
 
 // Get available permissions for Organization
 export function getAvailablePermissions(): OrganizationPermission[] {
-  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS]
+  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS, ...CRM_PERMISSIONS]
 }
 
 // Validate permissions array

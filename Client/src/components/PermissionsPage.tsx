@@ -4,6 +4,8 @@ import { CRM_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../u
 import type { OrganizationPermission } from '../types/user'
 import type { CrmRole, CrmUserProfile } from '../types/user'
 import Loader from './Loader'
+import Swal from 'sweetalert2'
+import { usePermissions } from './layout/permissions-context'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 
@@ -28,6 +30,7 @@ const getAuthToken = () => {
 
 export default function PermissionsPage() {
   const { data: profile, loading: profileLoading } = useProfile()
+  const { refreshPermissions } = usePermissions()
   const [rolePermissions, setRolePermissions] = useState<OrganizationPermission[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -169,9 +172,21 @@ export default function PermissionsPage() {
         }
       }
 
-      return prev.includes(permission)
+      if (permission === 'access_lead_profile') {
+        const hasLeadsAccess = prev.includes('access_leads') || prev.includes('access_leads_readonly');
+        if (!hasLeadsAccess) return prev; // Cannot enable if leads access is off
+      }
+
+      const next = prev.includes(permission)
         ? prev.filter(p => p !== permission)
         : [...prev, permission]
+
+      // Auto-disable profile access if both leads access are gone
+      if (!next.includes('access_leads') && !next.includes('access_leads_readonly')) {
+        return next.filter(p => p !== 'access_lead_profile');
+      }
+
+      return next;
     })
   }
 
@@ -194,12 +209,29 @@ export default function PermissionsPage() {
       })
       const data = await res.json()
       if (data.success) {
-        setMessage({ type: 'success', text: 'Permissions updated successfully' })
+        // Refresh local permissions context to update sidebar immediately
+        await refreshPermissions()
+        
+        Swal.fire({
+          title: 'Success!',
+          text: 'Permissions updated successfully',
+          icon: 'success',
+          timer: 2000,
+          showConfirmButton: false
+        })
       } else {
-        setMessage({ type: 'error', text: data.error || 'Failed to update permissions' })
+        Swal.fire({
+          title: 'Error!',
+          text: data.error || 'Failed to update permissions',
+          icon: 'error'
+        })
       }
     } catch (_err) {
-      setMessage({ type: 'error', text: 'Failed to save permissions' })
+      Swal.fire({
+        title: 'Error!',
+        text: 'Failed to save permissions',
+        icon: 'error'
+      })
     } finally {
       setSaving(false)
     }
@@ -380,6 +412,27 @@ export default function PermissionsPage() {
                   onToggle={() => togglePermission('access_leads_readonly')}
                   disabled={!canManageRole(selectedRole)}
                 />
+                <div className="pt-2 border-t border-neutral-200 mt-2">
+                  <PermissionToggle
+                    permission="access_lead_profile"
+                    description="Allow viewing detailed lead profile, timeline, and history"
+                    enabled={rolePermissions.includes('access_lead_profile')}
+                    onToggle={() => togglePermission('access_lead_profile')}
+                    disabled={!canManageRole(selectedRole) || (!rolePermissions.includes('access_leads') && !rolePermissions.includes('access_leads_readonly'))}
+                  />
+                  {(!rolePermissions.includes('access_leads') && !rolePermissions.includes('access_leads_readonly')) && (
+                    <p className="text-[10px] text-amber-600 mt-1 italic">Requires Leads Module Access</p>
+                  )}
+                </div>
+                <div className="pt-2 border-t border-neutral-200 mt-2">
+                  <PermissionToggle
+                    permission="export_leads"
+                    description="Allow exporting filtered lead results to CSV/Excel"
+                    enabled={rolePermissions.includes('export_leads')}
+                    onToggle={() => togglePermission('export_leads')}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                </div>
               </div>
             </div>
 
@@ -402,6 +455,37 @@ export default function PermissionsPage() {
                   description="Read-only access: View performance data only"
                   enabled={rolePermissions.includes('access_performance_readonly')}
                   onToggle={() => togglePermission('access_performance_readonly')}
+                  disabled={!canManageRole(selectedRole)}
+                />
+              </div>
+            </div>
+
+            {/* Task Management Permission */}
+            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+              <h3 className="text-sm font-semibold text-neutral-800 mb-3 flex items-center">
+                <i className="fas fa-list-check mr-2 text-primary"></i>
+                Task Management Access
+              </h3>
+              <div className="space-y-3">
+                <PermissionToggle
+                  permission="access_open_tasks"
+                  description="Access to view and manage open tasks"
+                  enabled={rolePermissions.includes('access_open_tasks')}
+                  onToggle={() => togglePermission('access_open_tasks')}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
+                  permission="access_closed_tasks"
+                  description="Access to view closed task history"
+                  enabled={rolePermissions.includes('access_closed_tasks')}
+                  onToggle={() => togglePermission('access_closed_tasks')}
+                  disabled={!canManageRole(selectedRole)}
+                />
+                <PermissionToggle
+                  permission="access_task_performance"
+                  description="Access to view task performance analytics"
+                  enabled={rolePermissions.includes('access_task_performance')}
+                  onToggle={() => togglePermission('access_task_performance')}
                   disabled={!canManageRole(selectedRole)}
                 />
               </div>

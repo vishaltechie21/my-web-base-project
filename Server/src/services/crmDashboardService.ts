@@ -6,6 +6,7 @@ export interface DashboardActor {
   organization_id: string;
   id: string;
   role: string;
+  permissions?: string[];
 }
 
 const DATE_FORMATTER = new Intl.DateTimeFormat('en-GB', {
@@ -210,8 +211,26 @@ export class CrmDashboardService {
         return await this.getManagerMetrics()
       case 'agent':
         return await this.getAgentMetrics()
+      case 'other':
+        if (this.user?.permissions?.includes('access_leads') || this.user?.permissions?.includes('access_leads_readonly')) {
+          return await this.getOrganizationMetrics()
+        }
+        return this.getDefaultMetrics()
       default:
         return this.getDefaultMetrics()
+    }
+  }
+
+  /**
+   * Default metrics when role is not recognized or no access
+   */
+  private getDefaultMetrics(): DashboardMetrics {
+    return {
+      leads: { total: 0, trend: 0, trendDirection: 'neutral' },
+      deals: { total: 0, trend: 0, trendDirection: 'neutral' },
+      revenue: { total: 0, trend: 0, trendDirection: 'neutral' },
+      activities: { total: 0, trend: 0, trendDirection: 'neutral' },
+      projects: { total: 0, trend: 0, trendDirection: 'neutral' }
     }
   }
 

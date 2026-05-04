@@ -10,18 +10,22 @@ interface FeatureGuardProps {
   children: ReactNode
   fallback?: ReactNode
   redirectTo?: string
-  permissionBypass?: OrganizationPermission
+  permissionBypass?: OrganizationPermission | OrganizationPermission[]
 }
 
 export function FeatureGuard({ feature, children, fallback, redirectTo = '/dashboard', permissionBypass }: FeatureGuardProps) {
-  const { hasFeature, isLoading } = useFeatures()
-  const { hasPermission } = usePermissions()
+  const { hasFeature, isLoading: featuresLoading } = useFeatures()
+  const { hasPermission, isLoading: permissionsLoading } = usePermissions()
 
-  if (isLoading) {
-    return <Loader label="Loading features..." fullScreen />
+  if (featuresLoading || permissionsLoading) {
+    return <Loader label="Loading access..." fullScreen />
   }
 
-  const hasDirectPermission = permissionBypass ? hasPermission(permissionBypass) : false
+  const hasDirectPermission = permissionBypass
+    ? Array.isArray(permissionBypass)
+      ? permissionBypass.some(p => hasPermission(p))
+      : hasPermission(permissionBypass)
+    : false
 
   if (!hasFeature(feature) && !hasDirectPermission) {
     if (fallback) {
