@@ -200,10 +200,8 @@ export class HrmsDashboardService {
       throw new Error(error.message || 'Failed to load team members');
     }
 
-    // Filter to only include active employees (status='active' or status is NULL)
-    return (data ?? [])
-      .filter((row) => !row.status || row.status === 'active')
-      .map((row) => row.id as string);
+    // Return all team members regardless of status
+    return (data ?? []).map((row) => row.id as string);
   }
 
   private static async countPresentToday(userIds: string[]): Promise<number> {
@@ -522,12 +520,12 @@ export class HrmsDashboardService {
 
     const leaveBalancesPromise = supabase
       .from(LEAVE_BALANCES_TABLE)
-      .select('*, leave_type:leave_type_id(name)')
+      .select('*, leave_type:leave_types(name)')
       .eq('user_id', agentId);
 
     const pendingLeavesPromise = supabase
       .from(LEAVE_REQUESTS_TABLE)
-      .select('*, leave_type:leave_type_id(name)')
+      .select('*, leave_type:leave_types(name)')
       .eq('user_id', agentId)
       .eq('status', 'pending')
       .order('created_at', { ascending: false })

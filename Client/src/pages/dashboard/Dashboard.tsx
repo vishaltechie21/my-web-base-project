@@ -2,7 +2,7 @@ import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
@@ -16,6 +16,7 @@ import MissedCallNotifications from '../../components/MissedCallNotifications'
 import TaskWidget from '../../components/TaskWidget'
 import { formatDate } from '../../utils/dateFormat'
 import StatCard from '../../components/StatCards'
+import Loader from '../../components/Loader'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -250,47 +251,7 @@ export default function Dashboard() {
   }, [dateRange, pipelineDateRange, user, loadAnalyticsData, loadPipelineAnalyticsData])
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl">
-        <div className="animate-pulse">
-
-          <div className="mb-8">
-            <div className="bg-neutral-200 rounded-lg p-6 h-24"></div>
-          </div>
-
-
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4 mb-8">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="bg-background-secondary rounded-2xl shadow-lg overflow-hidden">
-                <div className="bg-gradient-to-r from-neutral-200 to-neutral-300 p-6 h-32"></div>
-              </div>
-            ))}
-          </div>
-
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-            <div className="lg:col-span-2 h-full">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg h-full flex flex-col">
-                <div className="bg-neutral-100 px-6 py-4 h-16 rounded-lg mb-6"></div>
-                <div className="flex-1">
-                  <div className="h-full rounded-xl bg-neutral-100"></div>
-                </div>
-              </div>
-            </div>
-            <div className="h-full">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg h-full flex flex-col">
-                <div className="bg-neutral-100 px-6 py-4 h-16 rounded-lg mb-6"></div>
-                <div className="flex-1 space-y-3">
-                  {[...Array(4)].map((_, i) => (
-                    <div key={i} className="h-16 bg-neutral-100 rounded-xl"></div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   if (error) {
@@ -535,10 +496,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
     return (
       <div className="h-full flex flex-col">
         <div className="flex-1 bg-neutral-50 p-6 border border-neutral-200 rounded-lg min-h-[350px] flex items-center justify-center">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-            <p className="text-neutral-600 font-medium">Loading pipeline data...</p>
-          </div>
+          <Loader embedded label="Loading pipeline data..." />
         </div>
       </div>
     )

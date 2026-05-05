@@ -48,7 +48,12 @@ export class OnboardingController {
         return;
       }
 
-      const result = await OnboardingService.createOnboarding(currentUser as unknown as { id: string; name: string; email: string; role: string; organization_id: string | null }, req.body);
+      const onboardingData = {
+        ...req.body,
+        resume_file: req.file
+      };
+
+      const result = await OnboardingService.createOnboarding(currentUser as unknown as { id: string; name: string; email: string; role: string; organization_id: string | null }, onboardingData);
       res.status(201).json({ success: true, data: result });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });

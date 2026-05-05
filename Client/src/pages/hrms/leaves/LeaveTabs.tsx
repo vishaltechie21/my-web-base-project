@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { LeaveRequest, LeaveType, LeaveBalance, LeaveRequestStatus, Holiday } from '../../../types/hrms'
 import type { CrmUserProfile } from '../../../types/user'
@@ -739,7 +739,7 @@ export function LeaveCalendarTab({
   // Get holidays for a specific date
   const getHolidaysForDate = (date: Date) => {
     const dateStr = format(date, 'yyyy-MM-dd')
-    return holidays.filter(holiday => holiday.date === dateStr)
+    return holidays.filter(holiday => holiday.date === dateStr || holiday.date.startsWith(dateStr))
   }
 
   // Get calendar grid days

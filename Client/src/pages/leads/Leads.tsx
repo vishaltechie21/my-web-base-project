@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
@@ -29,6 +29,7 @@ import {
 import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../utils/pagination'
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
+import Loader from '../../components/Loader'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
@@ -1806,13 +1807,7 @@ export default function Leads() {
 
         {profileLoading ? (
           <div className="flex items-center justify-center min-h-[400px]">
-            <div className="text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-              </div>
-              <h3 className="text-lg font-semibold text-neutral-900 mb-2">Loading...</h3>
-              <p className="text-neutral-600">Checking permissions...</p>
-            </div>
+            <Loader label="Checking permissions..." />
           </div>
         ) : !canViewLeads ? (
           <div className="flex items-center justify-center min-h-[400px]">
@@ -2172,22 +2167,14 @@ export default function Leads() {
 
               {isPaginating && (
                 <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center rounded-lg">
-                  <div className="flex items-center gap-3 text-primary">
-                    <div className="animate-spin rounded-full h-6 w-6 border-2 border-primary border-t-transparent"></div>
-                    <span className="text-sm font-medium">Loading...</span>
-                  </div>
+                  <Loader embedded label="Updating page..." />
                 </div>
               )}
 
 
               <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
                 {loading ? (
-                  <div className="p-12 text-center">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                      <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-                    </div>
-                    <p className="text-neutral-600 text-lg">Loading leads...</p>
-                  </div>
+                  <Loader label="Loading leads..." />
                 ) : error ? (
                   <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
                     <div className="flex items-center">

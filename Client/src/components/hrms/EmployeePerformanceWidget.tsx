@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService } from '../../services/hrmsDashboardService'
+import Loader from '../../components/Loader'
 
 export interface EmployeePerformanceSummary {
   topPerformers: Array<{
@@ -83,9 +84,7 @@ export default function EmployeePerformanceWidget({
             Employee Performance
           </h2>
         </div>
-        <div className="flex items-center justify-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-        </div>
+        <Loader embedded label="Analyzing performance..." />
       </div>
     )
   }
@@ -300,4 +299,3 @@ export default function EmployeePerformanceWidget({
     </div>
   )
 }
-

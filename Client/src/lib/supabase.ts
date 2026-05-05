@@ -1,6 +1,5 @@
 
 import { createClient } from '@supabase/supabase-js';
-import type { Database } from '../../supabase/types/database.types';
 import { getRuntimePublicConfig } from '../config/runtimeConfig';
 
 const runtimeConfig = getRuntimePublicConfig();
@@ -13,7 +12,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
   console.warn('[supabase] Missing SUPABASE_URL or SUPABASE_ANON_KEY');
 }
 
-export const supabase = createClient<Database>(resolvedSupabaseUrl, resolvedSupabaseAnonKey, {
+export const supabase = createClient(resolvedSupabaseUrl, resolvedSupabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
