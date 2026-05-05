@@ -1,6 +1,7 @@
 import { Request, Response } from 'express'
 import { supabase } from '../config/database.js'
 import { CustomRequest } from '../middleware/auth.js'
+import { NotificationSocketService } from '../services/notificationSocketService.js'
 
 export class SessionManagementController {
   /**
@@ -17,25 +18,32 @@ export class SessionManagementController {
         return
       }
 
-      // Only administrator role can access all sessions
-      if (userRole !== 'administrator') {
+      // Only organization role can access all sessions
+      if (userRole !== 'organization') {
         res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' })
         return
       }
 
       // Fetch all sessions with user profile info
-      const { data: sessions, error } = await supabase
+      let query = supabase
         .from('user_sessions')
         .select(`
           *,
-          profiles:user_id (
+          profiles:user_id!inner (
             id,
             name,
             email,
-            role
+            role,
+            organization_id
           )
         `)
         .order('login_at', { ascending: false })
+
+      if (userRole === 'organization') {
+        query = query.eq('profiles.organization_id', userId)
+      }
+
+      const { data: sessions, error } = await query
 
       if (error) {
         console.error('Error fetching sessions:', error)
@@ -67,7 +75,7 @@ export class SessionManagementController {
         return
       }
 
-      if (userRole !== 'administrator') {
+      if (userRole !== 'organization') {
         res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' })
         return
       }
@@ -77,19 +85,26 @@ export class SessionManagementController {
         return
       }
 
-      const { data: sessions, error } = await supabase
+      let query = supabase
         .from('user_sessions')
         .select(`
           *,
-          profiles:user_id (
+          profiles:user_id!inner (
             id,
             name,
             email,
-            role
+            role,
+            organization_id
           )
         `)
         .eq('user_id', targetUserId)
         .order('login_at', { ascending: false })
+
+      if (userRole === 'organization') {
+        query = query.eq('profiles.organization_id', userId)
+      }
+
+      const { data: sessions, error } = await query
 
       if (error) {
         console.error('Error fetching user sessions:', error)
@@ -122,7 +137,7 @@ export class SessionManagementController {
         return
       }
 
-      if (userRole !== 'administrator') {
+      if (userRole !== 'organization') {
         res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' })
         return
       }
@@ -135,12 +150,23 @@ export class SessionManagementController {
       // Check if session exists
       const { data: session, error: fetchError } = await supabase
         .from('user_sessions')
-        .select('id, user_id, is_active, login_at')
+        .select(`
+          id, user_id, is_active, login_at,
+          profiles:user_id!inner(organization_id)
+        `)
         .eq('id', sessionId)
         .single()
 
       if (fetchError || !session) {
         res.status(404).json({ success: false, error: 'Session not found' })
+        return
+      }
+
+      // Type cast session.profiles since it's an object from the join
+      const sessionProfiles = session.profiles as unknown as { organization_id: string };
+
+      if (userRole === 'organization' && sessionProfiles?.organization_id !== userId) {
+        res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions to revoke this session' })
         return
       }
 
@@ -170,6 +196,9 @@ export class SessionManagementController {
         return
       }
 
+      // Emit socket event for immediate logout if user is online
+      NotificationSocketService.emitSessionRevoked(session.user_id, sessionId);
+
       res.json({
         success: true,
         message: 'Session revoked successfully'
@@ -194,7 +223,7 @@ export class SessionManagementController {
         return
       }
 
-      if (userRole !== 'administrator') {
+      if (userRole !== 'organization') {
         res.status(403).json({ success: false, error: 'Forbidden: Insufficient permissions' })
         return
       }
@@ -202,6 +231,19 @@ export class SessionManagementController {
       if (!targetUserId) {
         res.status(400).json({ success: false, error: 'Target user ID is required' })
         return
+      }
+
+      if (userRole === 'organization') {
+        const { data: targetProfile, error: profileError } = await supabase
+          .from('profiles')
+          .select('organization_id')
+          .eq('id', targetUserId)
+          .single()
+        
+        if (profileError || targetProfile?.organization_id !== userId) {
+          res.status(403).json({ success: false, error: 'Forbidden: Target user does not belong to your organization' })
+          return
+        }
       }
 
       const logoutTime = new Date().toISOString()
@@ -221,6 +263,9 @@ export class SessionManagementController {
         res.status(500).json({ success: false, error: 'Failed to revoke sessions' })
         return
       }
+
+      // Emit socket event for all sessions of this user
+      NotificationSocketService.emitSessionRevoked(targetUserId, 'all');
 
       res.json({
         success: true,
@@ -245,18 +290,21 @@ export class SessionManagementController {
         return
       }
 
-      let targetUserId = userId
+      let query = supabase
+        .from('user_sessions')
+        .select('id, profiles:user_id!inner(organization_id)', { count: 'exact' })
+        .eq('is_active', true)
 
-      // Only administrator can check any user's active sessions
-      if (userRole === 'administrator') {
-        targetUserId = (req.query.user_id as string) || userId
+      if (userRole === 'organization') {
+        query = query.eq('profiles.organization_id', userId)
+        if (req.query.user_id) {
+          query = query.eq('user_id', req.query.user_id)
+        }
+      } else {
+        query = query.eq('user_id', userId)
       }
 
-      const { data: sessions, error } = await supabase
-        .from('user_sessions')
-        .select('id', { count: 'exact' })
-        .eq('user_id', targetUserId)
-        .eq('is_active', true)
+      const { data: sessions, error } = await query
 
       if (error) {
         console.error('Error counting active sessions:', error)

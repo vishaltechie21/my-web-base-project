@@ -16,6 +16,7 @@ import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
+import { ActivityTracker } from './ActivityTracker'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -387,6 +388,7 @@ export default function AppLayout() {
 
   return (
     <div className="h-screen overflow-hidden bg-neutral-50 text-neutral-900">
+      <ActivityTracker />
       <div className="flex h-full">
         
         {activeModule === 'crm' && (

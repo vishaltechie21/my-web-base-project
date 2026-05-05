@@ -9,6 +9,7 @@ import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { useFormContext } from '../../hooks/useFormContext';
+import { useActivityLog } from '../../hooks/useActivityLog';
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validateTitleInput, validateCompanyInput, sanitizeTitleInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers';
 
 type LeadFormState = {
@@ -285,6 +286,7 @@ const LeadForm: React.FC = () => {
   const navigate = useNavigate();
   const { data: me, loading: profileLoading } = useProfile();
   const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext();
+  const { logActivity } = useActivityLog();
   const [form, setForm] = useState<LeadFormState>(defaultState);
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1033,6 +1035,16 @@ const LeadForm: React.FC = () => {
         timer: 2000,
         showConfirmButton: false
       });
+
+      // Log activity for Audit Trail
+      if (typeof logActivity === 'function') {
+        const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
+        logActivity('lead_created', 'action', {
+          lead_id: insertedLead.id,
+          lead_name: leadName,
+          company: insertedLead.company
+        });
+      }
 
       const pendingNavigation = pendingNavigationRef.current;
       if (pendingNavigation) {

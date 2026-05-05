@@ -8,10 +8,12 @@ export interface CustomRequest extends Request {
   userId?: string | undefined;
   userRole?: string | undefined;
   organizationId?: string | undefined;
+  sessionId?: string | undefined;
   user?: {
     id: string;
     role: string;
-    organizationId?: string | undefined
+    organizationId?: string | undefined;
+    sessionId?: string | undefined;
   } | undefined;
 }
 
@@ -66,6 +68,8 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
 
     console.log('✅ JWT verified successfully:', { userId: decoded.userId, role: decoded.role });
 
+    let currentSessionId: string | undefined;
+
     // Check if the session has been revoked (is_active = false in user_sessions)
     // This is optional tracking - if the table doesn't exist or query fails, we allow the request
     try {
@@ -76,10 +80,13 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
         .eq('user_id', decoded.userId)
         .single()
 
-      if (sessionData && sessionData.is_active === false) {
-        console.log('❌ Session has been revoked:', { userId: decoded.userId });
-        res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' })
-        return
+      if (sessionData) {
+        currentSessionId = sessionData.id;
+        if (sessionData.is_active === false) {
+          console.log('❌ Session has been revoked:', { userId: decoded.userId });
+          res.status(403).json({ success: false, error: 'Session has been revoked. Please log in again.' })
+          return
+        }
       }
     } catch (dbError) {
       // Session tracking is optional - if database query fails, allow the request
@@ -89,10 +96,12 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
     req.userId = decoded.userId
     req.userRole = decoded.role || decoded.userRole
     req.organizationId = decoded.organizationId
+    req.sessionId = currentSessionId
     req.user = {
-        id: decoded.userId,
-        role: decoded.role || decoded.userRole,
-        organizationId: decoded.organizationId
+      id: decoded.userId,
+      role: decoded.role || decoded.userRole,
+      organizationId: decoded.organizationId,
+      sessionId: currentSessionId
     }
 
     next()

@@ -13,6 +13,7 @@ type UnifiedSession = {
   status: string
   permissions?: string[]
   token?: string
+  session_id?: string | null
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -31,7 +32,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (savedSession) {
           try {
             const parsed = JSON.parse(savedSession) as UnifiedSession
-            
+
             if (!parsed.token) {
               localStorage.removeItem('user_session')
               if (isMounted) setSession(null)
@@ -57,7 +58,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               if (data.success) {
                 const validSession: UnifiedSession = {
                   ...data.user,
-                  token: parsed.token
+                  token: parsed.token,
+                  session_id: parsed.session_id
                 }
                 if (isMounted) {
                   setSession(validSession)
@@ -108,6 +110,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initializeNotifications()
   }, [session?.user_id, loading])
 
+  // Background "Cron Job" for session validation
+  useEffect(() => {
+    if (!session?.token) return
+
+    // Check every 30 seconds
+    const intervalId = setInterval(async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
+          headers: {
+            'Authorization': `Bearer ${session.token}`
+          }
+        })
+
+        if (response.status === 403 || response.status === 401) {
+          console.log('🔴 Background check: Session invalid or revoked. Logging out...')
+          setSession(null)
+          localStorage.removeItem('user_session')
+          window.dispatchEvent(new CustomEvent('sessionUpdated'))
+        }
+      } catch (e) {
+        // Silent fail on network errors during background check
+      }
+    }, 5000)
+
+    return () => clearInterval(intervalId)
+  }, [session?.token])
+
   // Listen for session revocation events from the backend
   useEffect(() => {
     const handleAuthError = (event: CustomEvent) => {
@@ -127,7 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Global fetch interceptor to catch 403 errors
   useEffect(() => {
     const originalFetch = window.fetch
-    window.fetch = async function(...args) {
+    window.fetch = async function (...args) {
       try {
         const response = await originalFetch.apply(this, args)
         // If it's a 403 with "revoked" message, trigger logout
@@ -163,6 +192,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const userValue = session ? {
       id: session.user_id,
       email: session.email,
+      sessionId: session.session_id,
       user_metadata: {
         name: session.name,
         role: session.role
@@ -191,7 +221,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           const newSession: UnifiedSession = {
             ...data.user,
-            token: data.token
+            token: data.token,
+            session_id: data.sessionId
           }
 
           setSession(newSession)
@@ -209,6 +240,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
       async signOut() {
+        if (session?.session_id && session?.token) {
+          try {
+            await fetch(`${API_BASE_URL}/api/auth/logout`, {
+              method: 'POST',
+              headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session.token}` 
+              },
+              body: JSON.stringify({ sessionId: session.session_id })
+            })
+          } catch (e) {
+            console.error('Failed to notify backend of logout:', e)
+          }
+        }
         setSession(null)
         localStorage.removeItem('user_session')
         setTimeout(() => {
@@ -219,4 +264,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [session, loading])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-  }
+}

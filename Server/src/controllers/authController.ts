@@ -111,8 +111,9 @@ export class AuthController {
       const ipAddress = req.ip || req.socket?.remoteAddress || 'Unknown'
       const { city, country } = getLocationFromIp(ipAddress)
 
+      let sessionId: string | null = null;
       try {
-        await supabase
+        const { data: sessionData } = await supabase
           .from('user_sessions')
           .insert({
             user_id: user.id,
@@ -127,6 +128,12 @@ export class AuthController {
             is_active: true,
             login_at: new Date().toISOString()
           })
+          .select('id')
+          .single()
+        
+        if (sessionData) {
+          sessionId = sessionData.id;
+        }
       } catch (sessionError) {
         // Session tracking is optional - log but don't fail login
         console.log('⚠️ Could not create session record (table may not exist):', sessionError instanceof Error ? sessionError.message : 'Unknown error');
@@ -136,6 +143,7 @@ export class AuthController {
       res.json({
         success: true,
         token,
+        sessionId,
         user: {
           user_id: user.id,
           email: user.email,
@@ -194,6 +202,51 @@ export class AuthController {
       })
     } catch (error) {
       console.error('Session fetch error:', error)
+      res.status(500).json({ success: false, error: 'Internal server error' })
+    }
+  }
+
+  /**
+   * Logout user session
+   */
+  static async logout(req: Request & { userId?: string }, res: Response): Promise<void> {
+    try {
+      const { sessionId } = req.body
+      const userId = req.userId
+
+      if (!userId) {
+        res.status(401).json({ success: false, error: 'Not authenticated' })
+        return
+      }
+
+      if (sessionId) {
+        // Find session
+        const { data: session } = await supabase
+          .from('user_sessions')
+          .select('id, login_at, is_active')
+          .eq('id', sessionId)
+          .eq('user_id', userId)
+          .single()
+
+        if (session && session.is_active) {
+          const loginTime = new Date(session.login_at)
+          const logoutTime = new Date()
+          const durationHours = (logoutTime.getTime() - loginTime.getTime()) / (1000 * 60 * 60)
+
+          await supabase
+            .from('user_sessions')
+            .update({
+              is_active: false,
+              logout_at: logoutTime.toISOString(),
+              active_duration: parseFloat(durationHours.toFixed(2))
+            })
+            .eq('id', sessionId)
+        }
+      }
+
+      res.json({ success: true, message: 'Logged out successfully' })
+    } catch (error) {
+      console.error('Logout error:', error)
       res.status(500).json({ success: false, error: 'Internal server error' })
     }
   }

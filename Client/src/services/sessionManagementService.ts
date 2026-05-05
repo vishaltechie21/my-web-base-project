@@ -15,6 +15,7 @@ export interface UserSession {
   logout_at: string | null;
   active_duration: number | null;
   user_agent: string | null;
+  last_activity: string | null;
   created_at: string;
   profiles?: {
     id: string;
@@ -29,9 +30,22 @@ export interface SessionRevokeResponse {
   message: string;
 }
 
-export interface ActiveSessionCountResponse {
-  success: boolean;
-  activeSessionCount: number;
+export interface UserActivityLog {
+  id: string;
+  user_id: string;
+  session_id: string | null;
+  activity_type: string;
+  activity_name: string;
+  details: any;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+  profiles?: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+  } | null;
 }
 
 const API_ENDPOINT = `${API_BASE_URL}/api/session-management`;

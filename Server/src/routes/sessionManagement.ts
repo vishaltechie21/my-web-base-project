@@ -7,6 +7,7 @@ const router = Router()
 // All routes require authentication
 router.use(authenticateJWT)
 
+// --- Session Management ---
 // Get all sessions - Admin only
 router.get('/sessions', SessionManagementController.getAllSessions)
 
@@ -21,5 +22,8 @@ router.post('/sessions/:sessionId/revoke', SessionManagementController.revokeSes
 
 // Revoke all sessions for a user - Admin only
 router.post('/sessions/user/:userId/revoke-all', SessionManagementController.revokeAllUserSessions)
+
+// --- Activity Logging ---
+// All activity log read/write operations are now handled via WebSocket (see server.ts)
 
 export default router

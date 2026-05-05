@@ -76,6 +76,7 @@ export default function Dashboard() {
   const [projects, setProjects] = useState<{ id: string, name: string }[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
 
+
   // Load manager-specific data
   const loadManagerData = useCallback(async () => {
     if (!user || user.role !== 'manager') return
@@ -2398,6 +2399,7 @@ function QuickActionsPanel() {
       color: 'bg-success-light hover:bg-success border-success'
     }
   ]
+
 
   return (
     <div className="space-y-3">

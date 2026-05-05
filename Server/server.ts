@@ -821,7 +821,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log(`🚀 Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
   console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
- 
+
 
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);
@@ -1021,6 +1021,109 @@ io.on('connection', async (socket: Socket) => {
     }
   });
 
+  // ─── Activity Logging via WebSocket ───
+  // WRITE: Log a single activity or a batch
+  socket.on('log-activity', async (data: any) => {
+    try {
+      const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+      if (!userId) return;
+
+      const userAgent = socket.handshake.headers['user-agent'] || '';
+      const ipAddress = socket.handshake.address || 'Unknown';
+
+      // Handle Batch
+      if (data.batch && Array.isArray(data.activities)) {
+        const logsToInsert = data.activities.map((activity: any) => ({
+          user_id: userId,
+          session_id: data.session_id || null,
+          activity_type: activity.activity_type || 'action',
+          activity_name: activity.activity_name,
+          details: activity.details || {},
+          ip_address: ipAddress,
+          user_agent: userAgent,
+          created_at: activity.timestamp || new Date().toISOString()
+        }));
+        await supabase.from('user_activity_logs').insert(logsToInsert);
+        return;
+      }
+
+      // Handle Single
+      const { activity_type, activity_name, details, timestamp } = data;
+      if (!activity_type || !activity_name) return;
+
+      await supabase.from('user_activity_logs').insert({
+        user_id: userId,
+        session_id: data.session_id || null,
+        activity_type,
+        activity_name,
+        details: details || {},
+        ip_address: ipAddress,
+        user_agent: userAgent,
+        created_at: timestamp || new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('❌ [Socket] Error logging activity:', error);
+    }
+  });
+
+  // READ: Fetch activity logs (admin only - enforced by client-side route guards)
+  socket.on('get-activity-logs', async (params: any, callback: Function) => {
+    try {
+      const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+      if (!userId) { callback?.({ success: false, error: 'Not authenticated' }); return; }
+
+      const { user_id, session_id, limit = 50, offset = 0 } = params || {};
+
+      let query = supabase
+        .from('user_activity_logs')
+        .select(`*, profiles:user_id ( id, name, email, role )`, { count: 'exact' })
+        .order('created_at', { ascending: false })
+        .range(Number(offset), Number(offset) + Number(limit) - 1);
+
+      if (user_id) query = query.eq('user_id', user_id);
+      if (session_id) query = query.eq('session_id', session_id);
+
+      const { data, error, count } = await query;
+
+      if (error) {
+        callback?.({ success: false, error: 'Failed to fetch activity logs' });
+        return;
+      }
+
+      callback?.({ success: true, data: data || [], total: count });
+    } catch (error) {
+      console.error('❌ [Socket] Error fetching activity logs:', error);
+      callback?.({ success: false, error: 'Internal server error' });
+    }
+  });
+
+  // READ: Fetch activity logs for a specific session
+  socket.on('get-session-activity-logs', async (params: any, callback: Function) => {
+    try {
+      const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+      if (!userId) { callback?.({ success: false, error: 'Not authenticated' }); return; }
+
+      const { sessionId } = params || {};
+      if (!sessionId) { callback?.({ success: false, error: 'Session ID required' }); return; }
+
+      const { data, error } = await supabase
+        .from('user_activity_logs')
+        .select(`*, profiles:user_id ( id, name, email, role )`)
+        .eq('session_id', sessionId)
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        callback?.({ success: false, error: 'Failed to fetch session activity logs' });
+        return;
+      }
+
+      callback?.({ success: true, data: data || [] });
+    } catch (error) {
+      console.error('❌ [Socket] Error fetching session activity logs:', error);
+      callback?.({ success: false, error: 'Internal server error' });
+    }
+  });
+
   socket.on('disconnect', (reason: string) => {
   });
 });
@@ -1064,5 +1167,4 @@ process.on('uncaughtException', (err) => {
 
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
-
 });
