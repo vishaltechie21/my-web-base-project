@@ -1,7 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { NavLink } from 'react-router-dom'
-import { sessionManagementService, type UserSession } from '../../services/sessionManagementService'
+import { sessionManagementService, type UserSession, type UserActivityLog } from '../../services/sessionManagementService'
+import { useSocketContext } from '../../hooks/useSocketContext'
 import { toast } from 'sonner'
+import jsPDF from 'jspdf'
+import autoTable from 'jspdf-autotable'
 import StatCard from '../../components/StatCards'
 import ConfirmationDialog from '../../components/ConfirmationDialog'
 import { formatDate } from '../../utils/dateFormat'
@@ -15,6 +18,8 @@ export default function ActiveSessionsPage() {
   const itemsPerPage = 10
   const [showRevokeDialog, setShowRevokeDialog] = useState(false)
   const [sessionToRevoke, setSessionToRevoke] = useState<string | null>(null)
+
+  const { socket, isConnected } = useSocketContext()
 
   const getAvatarColor = (name: string) => {
     const colors = [
@@ -128,49 +133,98 @@ export default function ActiveSessionsPage() {
   }
 
   const handleDownloadLogs = async (session: UserSession) => {
+    if (!socket || !isConnected) {
+      toast.error('WebSocket not connected. Please try again in a moment.', { id: 'download-logs' });
+      return;
+    }
+
     try {
       toast.loading('Preparing log file...', { id: 'download-logs' });
-      const logs = await sessionManagementService.getSessionActivityLogs(session.id);
 
-      if (!logs || logs.length === 0) {
-        toast.error('No activity logs found for this session.', { id: 'download-logs' });
-        return;
-      }
-
-      // Format logs for text file
-      let content = `ACTIVITY LOG REPORT\n`;
-      content += `====================\n\n`;
-      content += `User: ${session.profiles?.name || 'Unknown'} (${session.profiles?.email || 'N/A'})\n`;
-      content += `Session ID: ${session.id}\n`;
-      content += `Login Time: ${new Date(session.login_at).toLocaleString()}\n`;
-      content += `Logout Time: ${session.logout_at ? new Date(session.logout_at).toLocaleString() : 'Active'}\n`;
-      content += `IP Address: ${session.ip_address || 'N/A'}\n`;
-      content += `Device: ${session.os || 'N/A'} / ${session.browser || 'N/A'}\n`;
-      content += `\n--------------------------------------------------\n\n`;
-      content += `TIMESTAMP             | TYPE       | ACTIVITY NAME\n`;
-      content += `--------------------------------------------------\n`;
-
-      logs.forEach(log => {
-        const time = new Date(log.created_at).toLocaleString();
-        const type = (log.activity_type || 'action').toUpperCase().padEnd(10);
-        content += `${time.padEnd(21)} | ${type} | ${log.activity_name}\n`;
-        if (log.details && Object.keys(log.details).length > 0) {
-          content += `   Details: ${JSON.stringify(log.details)}\n`;
+      // Use Socket.IO acknowledgement callback to get the response
+      socket.emit('get-session-activity-logs', { sessionId: session.id }, (response: any) => {
+        if (!response?.success) {
+          toast.error(response?.error || 'Failed to fetch logs from server.', { id: 'download-logs' });
+          return;
         }
+
+        const logs: UserActivityLog[] = response.data || [];
+
+        if (logs.length === 0) {
+          toast.error('No activity logs found for this session.', { id: 'download-logs' });
+          return;
+        }
+
+        // Generate PDF using jsPDF
+        const doc = new jsPDF();
+        const pageWidth = doc.internal.pageSize.getWidth();
+        
+        // Header - Title
+        doc.setFontSize(20);
+        doc.setTextColor(67, 56, 202); // Primary Indigo color
+        doc.text('ACTIVITY LOG REPORT', pageWidth / 2, 20, { align: 'center' });
+        
+        // Header - Metadata
+        doc.setFontSize(10);
+        doc.setTextColor(100, 116, 139); // Slate color
+        doc.text(`Generated on: ${new Date().toLocaleString()}`, pageWidth - 15, 30, { align: 'right' });
+        
+        doc.setDrawColor(226, 232, 240); // Border color
+        doc.line(15, 35, pageWidth - 15, 35);
+        
+        // Session Info Block
+        doc.setFontSize(12);
+        doc.setTextColor(30, 41, 59); // Dark slate
+        doc.text('Session Information', 15, 45);
+        
+        doc.setFontSize(10);
+        doc.text(`User: ${session.profiles?.name || 'Unknown'} (${session.profiles?.email || 'N/A'})`, 15, 52);
+        doc.text(`Session ID: ${session.id}`, 15, 58);
+        doc.text(`Login Time: ${new Date(session.login_at).toLocaleString()}`, 15, 64);
+        doc.text(`IP Address: ${session.ip_address || 'N/A'}`, pageWidth / 2 + 10, 52);
+        doc.text(`Device: ${session.os || 'N/A'} / ${session.browser || 'N/A'}`, pageWidth / 2 + 10, 58);
+        doc.text(`Status: ${session.is_active ? 'Active' : 'Logged Out'}`, pageWidth / 2 + 10, 64);
+        
+        // Logs Table
+        const tableData = logs.map(log => [
+          new Date(log.created_at).toLocaleString(),
+          (log.activity_type || 'action').toUpperCase(),
+          log.activity_name,
+          log.details && Object.keys(log.details).length > 0 ? JSON.stringify(log.details).substring(0, 50) + '...' : '-'
+        ]);
+        
+        autoTable(doc, {
+          startY: 75,
+          head: [['Timestamp', 'Type', 'Activity Name', 'Details']],
+          body: tableData,
+          headStyles: { fillColor: [67, 56, 202], textColor: 255, fontStyle: 'bold' },
+          alternateRowStyles: { fillColor: [248, 250, 252] },
+          margin: { top: 75 },
+          styles: { fontSize: 9, cellPadding: 3 },
+          columnStyles: {
+            0: { cellWidth: 40 },
+            1: { cellWidth: 25 },
+            2: { cellWidth: 60 },
+            3: { cellWidth: 'auto' }
+          }
+        });
+        
+        // Footer
+        const totalPages = (doc as any).internal.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+          doc.setPage(i);
+          doc.setFontSize(8);
+          doc.setTextColor(150);
+          doc.text(`Page ${i} of ${totalPages}`, pageWidth / 2, doc.internal.pageSize.getHeight() - 10, { align: 'center' });
+          doc.text('Maxpine CRM - Secure Audit Log', 15, doc.internal.pageSize.getHeight() - 10);
+        }
+        
+        // Save PDF
+        const fileName = `log_${session.profiles?.name?.replace(/\s+/g, '_') || 'user'}_${session.id.substring(0, 8)}.pdf`;
+        doc.save(fileName);
+
+        toast.success('PDF report generated successfully.', { id: 'download-logs' });
       });
-
-      // Create download
-      const blob = new Blob([content], { type: 'text/plain' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `log_${session.profiles?.name?.replace(/\s+/g, '_') || 'user'}_${session.id.substring(0, 8)}.txt`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-
-      toast.success('Log file downloaded successfully.', { id: 'download-logs' });
     } catch (error) {
       console.error('Error downloading logs:', error);
       toast.error('Failed to generate log file.', { id: 'download-logs' });
