@@ -1,6 +1,6 @@
 import React from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import { formatDate } from '../../utils/dateFormat'
 import { useProfile } from '../../hooks/useProfile'
 

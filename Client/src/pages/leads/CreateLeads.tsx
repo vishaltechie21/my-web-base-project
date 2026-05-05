@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate, type NavigateOptions, type To } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { API_BASE_URL, getAuthHeaders } from '../../api';
-import type { Database } from '../../../supabase/types/database.types';
+import type { Database } from '../../types/db';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';

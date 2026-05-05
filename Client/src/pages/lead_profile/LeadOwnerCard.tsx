@@ -1,5 +1,5 @@
 import React from 'react'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import type { CrmUserProfile } from '../../types/user'
 
 /**
@@ -14,11 +14,12 @@ export default function LeadOwnerCard({
     profile,
     shouldBlockTopAction,
     onOpenReassignModal,
-    areTopActionsTemporarilyDisabled
+    areTopActionsTemporarilyDisabled,
+    canAssignLead
 }: LeadOwnerCardProps) {
     if (!assignedUser || !assignedUser.name) {
         // If the user has permission to reassign, show an unassigned card instead of null
-        const canAssign = profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator'
+        const canAssign = canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator')
         
         if (!canAssign) return null
 
@@ -117,7 +118,7 @@ export default function LeadOwnerCard({
                             </div>
                         )}
 
-                        {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') &&
+                        {canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') &&
                         !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
                             <button
                                 onClick={() => {
@@ -151,6 +152,7 @@ type LeadOwnerCardProps = {
     shouldBlockTopAction: () => boolean
     onOpenReassignModal: () => void
     areTopActionsTemporarilyDisabled: boolean
+    canAssignLead: boolean
 }
 
 type LeadRow = Database['public']['Tables']['leads']['Row']

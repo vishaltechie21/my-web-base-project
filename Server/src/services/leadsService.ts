@@ -40,7 +40,7 @@ export class LeadsService {
     let query = supabase.from('leads').select('*, users!leads_assigned_to_fkey(name, email)');
 
     // Role-based filtering
-    if (userRole === 'organization') {
+    if (userRole === 'organization' || userRole === 'other') {
       query = query.eq('organization_id', organizationId);
     } else if (userRole === 'manager') {
       const { data: agents } = await supabase.from('users').select('id').eq('parent_id', userId);

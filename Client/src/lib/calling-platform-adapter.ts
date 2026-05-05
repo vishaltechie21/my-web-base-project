@@ -3,7 +3,7 @@
 // (Tata Tele, CallerDesk, etc.) by detecting which platform is configured for an organization
 
 import { supabase } from '../lib/supabase';
-import type { Database } from '../../supabase/types/database.types';
+import type { Database } from '../types/db';
 import { tataTeleAPI, type InitiateCallRequest as TataTeleInitiateCallRequest, type InitiateCallResponse, type TataTeleAgent } from './tata-tele-api';
 import { callerdeskAPI, type InitiateCallRequest as CallerDeskInitiateCallRequest, type CallerDeskAgent } from './callerdesk-api';
 

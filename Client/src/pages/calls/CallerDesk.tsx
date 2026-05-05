@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
+import { usePermissions } from '../../components/layout/permissions-context';
 import { useDebounce } from '../../hooks/useDebounce';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
@@ -61,6 +62,7 @@ interface CallFilters {
 export default function CallerDeskPage() {
     const { data: user, loading: profileLoading } = useProfile();
     const { isAuthenticated, loading: authLoading } = useAuth();
+    const { hasPermission } = usePermissions();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const [callLogs, setCallLogs] = useState<CallLog[]>([]);
@@ -880,13 +882,15 @@ export default function CallerDeskPage() {
                                     )}
                                 </div>
                                 <div className="flex items-center space-x-2 sm:ml-4">
-                                    <button
-                                        onClick={() => handleExportFilteredResults('csv')}
-                                        className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                                    >
-                                        <i className="fas fa-download mr-1"></i>
-                                        Export Results
-                                    </button>
+                                    {(user?.role === 'administrator' || user?.role === 'organization' || hasPermission('export_calls')) && (
+                                        <button
+                                            onClick={() => handleExportFilteredResults('csv')}
+                                            className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                                        >
+                                            <i className="fas fa-download mr-1"></i>
+                                            Export Results
+                                        </button>
+                                    )}
                                     <button
                                         data-filter-toggle="true"
                                         onMouseDown={(e) => e.stopPropagation()}
@@ -1070,6 +1074,8 @@ export default function CallerDeskPage() {
                                                                     navigate(`/agent/calls/${call.id}`);
                                                                 } else if (user?.role === 'manager') {
                                                                     navigate(`/manager/calls/${call.id}`);
+                                                                } else if (user?.role === 'organization') {
+                                                                    navigate(`/organization/calls/${call.id}`);
                                                                 } else {
                                                                     navigate(`/calls/${call.id}`);
                                                                 }
@@ -1155,6 +1161,8 @@ export default function CallerDeskPage() {
                                                                             navigate(`/agent/calls/${call.id}`);
                                                                         } else if (user?.role === 'manager') {
                                                                             navigate(`/manager/calls/${call.id}`);
+                                                                        } else if (user?.role === 'organization') {
+                                                                            navigate(`/organization/calls/${call.id}`);
                                                                         } else {
                                                                             navigate(`/calls/${call.id}`);
                                                                         }

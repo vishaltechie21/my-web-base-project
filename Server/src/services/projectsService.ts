@@ -20,6 +20,82 @@ import {
 
 export class ProjectsService {
   /**
+   * Helper function to fetch all plots for a project with pagination support
+   * Handles projects with >1000 plots by using Supabase range queries
+   */
+  private static async fetchAllPlotsForProject(
+    projectId: string,
+    selectFields: string = '*',
+    additionalFilters?: (query: any) => any
+  ): Promise<any[]> {
+    let allPlots: any[] = [];
+
+    // Get count first to determine if pagination is needed
+    let countQuery = supabase
+      .from('plots')
+      .select('*', { count: 'exact', head: true })
+      .eq('project_id', projectId);
+
+    if (additionalFilters) {
+      countQuery = additionalFilters(countQuery);
+    }
+
+    const { count: totalPlotsCount } = await countQuery;
+
+    if (totalPlotsCount && totalPlotsCount > 1000) {
+      // Use pagination for large projects
+      let from = 0;
+      const batchSize = 1000;
+      let hasMore = true;
+
+      while (hasMore) {
+        let query = supabase
+          .from('plots')
+          .select(selectFields)
+          .eq('project_id', projectId)
+          .range(from, from + batchSize - 1)
+          .order('created_at', { ascending: true }); // Consistent ordering for pagination
+
+        if (additionalFilters) {
+          query = additionalFilters(query);
+        }
+
+        const { data: plotBatch, error } = await query;
+
+        if (error) throw error;
+
+        if (plotBatch && plotBatch.length > 0) {
+          allPlots = allPlots.concat(plotBatch);
+          from += batchSize;
+
+          if (plotBatch.length < batchSize) {
+            hasMore = false;
+          }
+        } else {
+          hasMore = false;
+        }
+      }
+    } else {
+      // Use single query for smaller projects
+      let query = supabase
+        .from('plots')
+        .select(selectFields)
+        .eq('project_id', projectId);
+
+      if (additionalFilters) {
+        query = additionalFilters(query);
+      }
+
+      const { data: plotsData, error } = await query;
+
+      if (error) throw error;
+      allPlots = plotsData || [];
+    }
+
+    return allPlots;
+  }
+
+  /**
    * Calculate grid dimensions for projects without blocks
    */
   private static calculateGridDimensions(numPlots: number): { rows: number; cols: number } {
@@ -157,20 +233,24 @@ export class ProjectsService {
 
     if (blocksError) console.error('Error fetching blocks:', blocksError);
 
-    // Fetch plots (paginated if needed, but for service we might want all or use range)
-    // For now get all
-    const { data: plots, error: plotsError } = await supabase
-      .from('plots')
-      .select('*')
-      .eq('project_id', projectId)
-      .order('plot_number', { ascending: true });
+    // Fetch plots using helper function with pagination support
+    const plots = await this.fetchAllPlotsForProject(projectId);
 
-    if (plotsError) throw plotsError;
+    // Sort plots numerically by plot_number (handle text-to-number conversion)
+    const sortedPlots = (plots || []).sort((a, b) => {
+      // Extract numeric part from plot_number for proper sorting
+      // Trim whitespace and handle edge cases
+      const cleanA = String(a.plot_number || '').trim();
+      const cleanB = String(b.plot_number || '').trim();
+      const numA = parseInt(cleanA) || 0;
+      const numB = parseInt(cleanB) || 0;
+      return numA - numB;
+    });
 
     const result = {
       ...(projectData as Project),
       blocks: (blocks as Block[]) || [],
-      plots: (plots as Plot[]) || [],
+      plots: sortedPlots as Plot[],
       assigned_agents: []
     } as ProjectWithPlots;
 
@@ -303,15 +383,60 @@ export class ProjectsService {
       cols = dimensions.cols;
     }
 
-    // 2. Fetch and sort plots
-    let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+    // 2. Fetch and sort plots with pagination support
+    let allPlots: any[] = [];
+
+    // Get count first to determine if pagination is needed
+    let countQuery = supabase.from('plots').select('*', { count: 'exact', head: true }).eq('project_id', projectId);
     if (blockId) {
-      query = query.eq('block_id', blockId);
+      countQuery = countQuery.eq('block_id', blockId);
     } else {
-      query = query.is('block_id', null);
+      countQuery = countQuery.is('block_id', null);
     }
 
-    const { data: plots } = await query;
+    const { count: totalPlotsCount } = await countQuery;
+
+    if (totalPlotsCount && totalPlotsCount > 1000) {
+      // Use pagination for large datasets
+      let from = 0;
+      const batchSize = 1000;
+      let hasMore = true;
+
+      while (hasMore) {
+        let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+        if (blockId) {
+          query = query.eq('block_id', blockId);
+        } else {
+          query = query.is('block_id', null);
+        }
+
+        const { data: plotBatch } = await query.range(from, from + batchSize - 1).order('created_at', { ascending: true });
+
+        if (plotBatch && plotBatch.length > 0) {
+          allPlots = allPlots.concat(plotBatch);
+          from += batchSize;
+
+          if (plotBatch.length < batchSize) {
+            hasMore = false;
+          }
+        } else {
+          hasMore = false;
+        }
+      }
+    } else {
+      // Use single query for smaller datasets
+      let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId);
+      if (blockId) {
+        query = query.eq('block_id', blockId);
+      } else {
+        query = query.is('block_id', null);
+      }
+
+      const { data: plotsData } = await query;
+      allPlots = plotsData || [];
+    }
+
+    const plots = allPlots;
     if (!plots || plots.length === 0) return;
 
     plots.sort((a, b) => {
@@ -375,8 +500,6 @@ export class ProjectsService {
         const originalLength = holdEntries.length;
         holdEntries = holdEntries.filter(h => h.lead_id !== leadId);
 
-        console.log(`📋 Unit ${plotId}: Removed hold for lead ${leadId}. Holds before: ${originalLength}, after: ${holdEntries.length}`);
-
         if (holdEntries.length > 0) {
           // ✅ Other leads still have hold on this unit - keep it on hold
           shouldRelease = false;
@@ -387,10 +510,8 @@ export class ProjectsService {
             if (!max) return h.till;
             return new Date(h.till) > new Date(max) ? h.till : max;
           }, null as string | null);
-          console.log(`✅ Unit ${plotId} remains on ${newStatus} for ${holdEntries.length} other lead(s)`);
         } else {
           // ✅ No more holds - release the unit
-          console.log(`✅ Unit ${plotId} released to available - no more holds`);
         }
       }
     }
@@ -518,7 +639,7 @@ export class ProjectsService {
         availableUnits: { label: 'Available', value: 0, trend: 0, trendDirection: 'neutral' },
         holdUnits: { label: 'Hold', value: 0, trend: 0, trendDirection: 'neutral' },
         strongHoldUnits: { label: 'Strong Hold', value: 0, trend: 0, trendDirection: 'neutral' },
-        soldUnits: { label: 'Sold', value: 0, trend: 0, trendDirection: 'neutral' },
+        soldUnits: { label: 'Registry', value: 0, trend: 0, trendDirection: 'neutral' },
         bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' }
       },
       actionTrends: [],
@@ -528,18 +649,37 @@ export class ProjectsService {
 
     const targetProjectIds = projectId ? [projectId] : allProjectIds;
 
-    // Status counts
-    const { data: plotStatuses } = await supabase
-      .from('plots')
-      .select('status')
-      .in('project_id', targetProjectIds);
+    // Get all plot statuses with pagination support for large projects
+    let allPlotStatuses: any[] = [];
+
+    if (targetProjectIds.length === 1 && targetProjectIds[0]) {
+      // Single project - use the pagination helper
+      allPlotStatuses = await this.fetchAllPlotsForProject(
+        targetProjectIds[0],
+        'status',
+        undefined
+      );
+    } else if (targetProjectIds.length > 1) {
+      // Multiple projects - fetch each project separately to handle pagination
+      for (const currentProjectId of targetProjectIds) {
+        if (currentProjectId) {
+          const projectPlots = await this.fetchAllPlotsForProject(
+            currentProjectId,
+            'status',
+            undefined
+          );
+          allPlotStatuses = allPlotStatuses.concat(projectPlots);
+        }
+      }
+    }
 
     const counts = {
-      total: (plotStatuses || []).length || 0,
-      available: (plotStatuses || []).filter(p => p.status === 'available').length || 0,
-      hold: (plotStatuses || []).filter(p => p.status === 'hold').length || 0,
-      strong_hold: (plotStatuses || []).filter(p => p.status === 'strong_hold').length || 0,
-      sold: (plotStatuses || []).filter(p => (p.status === 'sold' || p.status === 'registry')).length || 0
+      total: allPlotStatuses.length || 0,
+      available: allPlotStatuses.filter(p => p.status === 'available').length || 0,
+      hold: allPlotStatuses.filter(p => p.status === 'hold').length || 0,
+      strong_hold: allPlotStatuses.filter(p => p.status === 'strong_hold').length || 0,
+      booked: allPlotStatuses.filter(p => p.status === 'sold').length || 0,
+      sold: allPlotStatuses.filter(p => p.status === 'registry').length || 0
     };
 
     return {
@@ -548,15 +688,16 @@ export class ProjectsService {
         availableUnits: { label: 'Available', value: counts.available, trend: 0, trendDirection: 'neutral' },
         holdUnits: { label: 'Hold', value: counts.hold, trend: 0, trendDirection: 'neutral' },
         strongHoldUnits: { label: 'Strong Hold', value: counts.strong_hold, trend: 0, trendDirection: 'neutral' },
-        soldUnits: { label: 'Sold', value: counts.sold, trend: 0, trendDirection: 'neutral' },
-        bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' }
+        soldUnits: { label: 'Registry', value: counts.sold, trend: 0, trendDirection: 'neutral' },
+        bookedUnits: { label: 'Booked', value: counts.booked, trend: 0, trendDirection: 'neutral' }
       },
       actionTrends: [],
       statusDistribution: [
         { name: 'Available', value: counts.available, color: '#10B981' },
+        { name: 'Booked', value: counts.booked, color: '#EF4444' },
         { name: 'Hold', value: counts.hold, color: '#F59E0B' },
-        { name: 'Strong Hold', value: counts.strong_hold, color: '#EF4444' },
-        { name: 'Sold', value: counts.sold, color: '#3B82F6' }
+        { name: 'Strong Hold', value: counts.strong_hold, color: '#8B5CF6' },
+        { name: 'Registry', value: counts.sold, color: '#3B82F6' }
       ],
       recentActions: []
     } as InventoryDashboardData;
@@ -576,35 +717,53 @@ export class ProjectsService {
 
     const targetStatus = statusMap[statusLabel];
 
-    let query = supabase
-      .from('plots')
-      .select(`
-            id,
-            plot_number,
-            project_id,
-            status,
-            updated_at,
-            projects!inner (id, name, organization_id),
-            blocks (name)
-        `)
-      .order('plot_number', { ascending: true });
-
-    if (targetStatus) {
-      query = query.eq('status', targetStatus);
-    }
-
-    if (projectId) {
-      query = query.eq('project_id', projectId);
-    }
-
+    // Get all projects for the organization first
+    let projectsQuery = supabase.from('projects').select('id');
     if (userRole !== 'administrator' && organizationId) {
-      query = query.eq('projects.organization_id', organizationId);
+      projectsQuery = projectsQuery.eq('organization_id', organizationId);
+    }
+    const { data: allProjectData } = await projectsQuery;
+    const allProjectIds = (allProjectData as Project[])?.map(p => p.id) || [];
+
+    if (allProjectIds.length === 0) return [];
+
+    const targetProjectIds = projectId ? [projectId] : allProjectIds;
+    let allUnits: any[] = [];
+
+    // Fetch units from each project with pagination support
+    for (const currentProjectId of targetProjectIds) {
+      const projectUnits = await this.fetchAllPlotsForProject(
+        currentProjectId,
+        `
+          id,
+          plot_number,
+          project_id,
+          status,
+          updated_at,
+          projects!inner (id, name, organization_id),
+          blocks (name)
+        `,
+        (query) => {
+          if (targetStatus) {
+            query = query.eq('status', targetStatus);
+          }
+          if (userRole !== 'administrator' && organizationId) {
+            query = query.eq('projects.organization_id', organizationId);
+          }
+          return query;
+        }
+      );
+      allUnits = allUnits.concat(projectUnits);
     }
 
-    const { data, error } = await query;
-    if (error) throw error;
+    // Sort plots numerically by plot_number
+    const sortedData = allUnits.sort((a, b) => {
+      const numA = parseInt(a.plot_number) || 0;
+      const numB = parseInt(b.plot_number) || 0;
+      return numA - numB;
+    });
 
-    return (data || []).map(plot => ({
+    return sortedData.map(plot => ({
       id: plot.id,
       plot_number: plot.plot_number,
       status: plot.status,
@@ -1090,15 +1249,21 @@ export class ProjectsService {
     // Get unassigned plots
     const { data: unassignedPlots } = await supabase
       .from('plots')
-      .select('id')
+      .select('id, plot_number')
       .eq('project_id', projectId)
       .is('block_id', null)
-      .order('plot_number', { ascending: true })
       .limit(blockData.number_of_plots);
 
     if (!unassignedPlots || unassignedPlots.length === 0) return 0;
 
-    const reassignments = unassignedPlots.map((plot, index) => ({
+    // Sort plots numerically by plot_number
+    const sortedPlots = unassignedPlots.sort((a, b) => {
+      const numA = parseInt(a.plot_number) || 0;
+      const numB = parseInt(b.plot_number) || 0;
+      return numA - numB;
+    });
+
+    const reassignments = sortedPlots.map((plot, index) => ({
       plotId: plot.id,
       blockId,
       newGridRow: Math.floor(index / blockData.grid_cols),

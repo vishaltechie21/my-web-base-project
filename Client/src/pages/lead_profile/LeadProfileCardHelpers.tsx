@@ -1,6 +1,6 @@
 import React from 'react'
 import Tooltip from '../../components/Tooltip'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import { PretextContent } from '../../components/PretextContent'
 import {
     buildWhatsappValue,

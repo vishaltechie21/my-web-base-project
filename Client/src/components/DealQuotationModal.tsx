@@ -18,7 +18,7 @@ import { useFeatures } from '../hooks/useFeatures'
 import { formatDate } from '../utils/dateFormat'
 import { validateNotesInput, sanitizeNotesInput } from '../utils/inputSanitizers'
 import type { Project, ProjectWithPlots, Plot, HoldEntry } from '../types/project'
-import type { Json } from '../../supabase/types/database.types'
+import type { Json } from '../types/db'
 
 interface DealQuotationModalProps {
   isOpen: boolean

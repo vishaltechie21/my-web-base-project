@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { Database } from '../../supabase/types/database.types'
+import type { Database } from '../types/db'
 import Swal from 'sweetalert2'
 import { fetchAssignableUsersForLeads, updateLeadApi } from '../services/leadsServerApi'
 import { timelineService } from '../services/timelineService'

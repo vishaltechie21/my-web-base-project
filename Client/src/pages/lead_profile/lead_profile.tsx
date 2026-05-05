@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import {
     deleteLeadApi,
     fetchLeadByIdApi,
@@ -40,6 +40,8 @@ import { ProjectService } from '../../services/projectService'
 import type { PlotHoldCleanupInput } from '../../types/project'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
+import { canUserAssignLead, canUserEditLead } from '../../utils/crmAccess'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -216,6 +218,7 @@ export default function LeadProfile() {
     const navigate = useNavigate()
     const location = useLocation()
     const { data: profile } = useProfile()
+    const { hasPermission } = usePermissions()
     const { hasFeature } = useFeatures()
     const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
     const [lead, setLead] = useState<LeadRow | null>(null)
@@ -370,7 +373,11 @@ export default function LeadProfile() {
         }
     }, [])
 
-    const canEditLeadStatus = profile?.role === 'agent'
+    // Permission-based access controls
+    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission), [profile, hasPermission])
+    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission), [profile, hasPermission])
+
+    const canEditLeadStatus = profile?.role === 'agent' && canEditLead
     const hasSiteVisitData = Boolean(
         lead?.date ||
         lead?.time ||
@@ -408,6 +415,7 @@ export default function LeadProfile() {
         // Ensure reopen modal is closed when lead changes
         setShowReopenDealModal(false)
     }, [lead?.id])
+
 
     // Fetch pending reopen request when lead loads and deal is closed lost
     // Only fetch existing requests, never create new ones automatically
@@ -2008,6 +2016,14 @@ export default function LeadProfile() {
 
     // Helper function to render editable field
     const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
+        if (!isEditing || !canEditLead) return (
+            <div className="bg-neutral-50 rounded-lg p-3 border border-neutral-200">
+                <h3 className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1">{label}</h3>
+                <p className="text-base text-neutral-900 font-medium">
+                    {fieldName === 'date_of_birth' && value ? formatDate(value) : (value ?? '-')}
+                </p>
+            </div>
+        )
         // Individual field edit buttons are always enabled (not disabled for closed deals)
         // Phone field is always non-editable
         if (fieldName === 'phone') {
@@ -2555,7 +2571,7 @@ export default function LeadProfile() {
                         </p>
                     </Tooltip>
                 </div>
-                {!isEditing && (
+                {!isEditing && canEditLead && (
                     <button
                         onClick={() => handleStartIndividualEdit(fieldName)}
                         className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
@@ -2646,6 +2662,8 @@ export default function LeadProfile() {
                 onToggleReopenDealModal={setShowReopenDealModal}
                 onToggleConvertModal={setShowConvertModal}
                 onToggleReassignModal={setShowReassignModal}
+                canAssignLead={canAssignLead}
+                canEditLead={canEditLead}
                 onBack={() => {
                     const state = location.state as { backTo?: string } | null
                     if (state?.backTo && typeof state.backTo === 'string') {
@@ -2670,6 +2688,7 @@ export default function LeadProfile() {
                 shouldBlockTopAction={shouldBlockTopAction}
                 onOpenReassignModal={() => setShowReassignModal(true)}
                 areTopActionsTemporarilyDisabled={areTopActionsTemporarilyDisabled}
+                canAssignLead={canAssignLead}
             />
 
             <LeadProfileDealStages
@@ -2733,6 +2752,7 @@ export default function LeadProfile() {
                     onShowOpenTasks={handleOpenTasks}
                     onShowClosedTasks={handleClosedTasks}
                     onEditLead={handleEditLead}
+                    canEditLead={canEditLead}
                 />
             )}
 
@@ -2764,6 +2784,7 @@ export default function LeadProfile() {
                         onRequestUnitRelease={handleOpenReleaseModal}
                         setPendingStatusChange={setPendingStatusChange}
                         setShowStatusChangeModal={setShowStatusChangeModal}
+                        canEditLead={canEditLead}
                     />
                 ) : (
                     <div className="p-12 text-center bg-white rounded-lg shadow-sm border">

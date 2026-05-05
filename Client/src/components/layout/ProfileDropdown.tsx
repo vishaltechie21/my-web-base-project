@@ -5,7 +5,7 @@ import Avatar from '../Avatar'
 import Swal from 'sweetalert2'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { useModule } from './module-context'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 
 interface ProfileDropdownProps {
   userData: {

@@ -11,6 +11,9 @@ import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 import { StatCard } from './dashboard/components/StatCard'
+import '../../components/layout/GlobalBirthdayBanner.css'
+import { Confetti } from '../../components/layout/GlobalBirthdayBanner'
+
 
 
 // Import useDebounce hook
@@ -73,7 +76,7 @@ export default function Employees() {
   )
   const birthdayMonth = useMemo(() => new Date().getMonth(), [])
   const birthdayIds = useMemo(() => {
-    if (!highlightBirthdays) return new Set<string>()
+    // Always calculate birthday IDs for the current month to show highlights
     const ids = employees
       .filter((emp) => {
         const dobStr = (emp as { date_of_birth?: string | null }).date_of_birth
@@ -83,7 +86,7 @@ export default function Employees() {
       })
       .map((emp) => emp.id)
     return new Set(ids)
-  }, [employees, highlightBirthdays, birthdayMonth])
+  }, [employees, birthdayMonth])
 
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
@@ -293,8 +296,17 @@ export default function Employees() {
       })
     }
 
+    // Always sort birthdays to top if any exist in the current list
+    filtered.sort((a, b) => {
+      const aIsBirthday = birthdayIds.has(a.id)
+      const bIsBirthday = birthdayIds.has(b.id)
+      if (aIsBirthday && !bIsBirthday) return -1
+      if (!aIsBirthday && bIsBirthday) return 1
+      return 0
+    })
+
     return filtered
-  }, [baseEmployees, zohoFilters, debouncedSearchTerm, selectedRoleFilter, selectedDepartment, filterType])
+  }, [baseEmployees, zohoFilters, debouncedSearchTerm, selectedRoleFilter, selectedDepartment, filterType, birthdayIds])
 
   // When highlighting birthdays, jump to the page that contains the first birthday employee
   useEffect(() => {
@@ -451,6 +463,7 @@ export default function Employees() {
 
   return (
     <div className="flex min-h-screen">
+      {highlightBirthdays && <Confetti />}
 
       {showFilters && (
         <div
@@ -750,30 +763,51 @@ export default function Employees() {
                           <tr
                             key={employee.id}
                             id={`employee-row-${employee.id}`}
-                            className={`hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px] ${isBirthday ? 'bg-primary/5 border border-primary/40 ring-1 ring-primary/30' : ''}`}
+                            className={`hover:bg-neutral-50 transition-all duration-300 cursor-pointer min-h-[60px] ${
+                              isBirthday 
+                                ? 'festive-birthday-row-highlight' 
+                                : ''
+                            }`}
                             onClick={() => navigate(`/hrms/employees/${employee.id}`)}
                           >
-                            <td className="px-3 py-4 whitespace-nowrap">
-                              <div className="flex items-center">
-                                {employee.profile_image ? (
-                                  <img
-                                    src={employee.profile_image}
-                                    alt={employee.name}
-                                    className="w-10 h-10 rounded-full mr-3"
-                                  />
-                                ) : (
-                                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3">
-                                    <i className="fas fa-user text-primary"></i>
-                                  </div>
-                                )}
+                            <td className="px-3 py-4 whitespace-nowrap relative">
+                              {isBirthday && (
+                                <>
+                                  <div className="festive-shimmer-overlay" />
+                                  <div className="background-stars-twinkle" />
+                                  <div className="festive-corner-ribbon" style={{ top: '-10px', right: '-5px', transform: 'scale(0.6) rotate(45deg)' }} />
+                                </>
+                              )}
+                              <div className="flex items-center relative z-10">
+                                <div className="rotating-ring-container">
+                                  {isBirthday && <div className="rotating-ring" />}
+                                  {employee.profile_image ? (
+                                    <img
+                                      src={employee.profile_image}
+                                      alt={employee.name}
+                                      className="w-10 h-10 rounded-full relative z-10"
+                                    />
+                                  ) : (
+                                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center relative z-10">
+                                      <i className="fas fa-user text-primary"></i>
+                                    </div>
+                                  )}
+                                </div>
                                 <div className="min-w-0 flex-1">
-                                  <div className="text-sm font-semibold text-neutral-900">
+                                  <div className="text-sm font-semibold text-neutral-900 flex items-center gap-2 relative">
                                     {employee.name}
+                                    {isBirthday && (
+                                      <>
+                                        <span className="animate-bounce">🎈</span>
+                                        <div className="floating-ornament text-xs" style={{ top: '-15px', right: '-20px' }}>🎁</div>
+                                        <div className="birthday-sparkle text-[10px]" style={{ top: '-10px', left: '-15px' }}>✨</div>
+                                      </>
+                                    )}
                                   </div>
                                   {isBirthday && (
-                                    <span className="inline-flex items-center gap-1 mt-1 px-2 py-1 bg-warning/10 text-warning rounded-full text-xs font-semibold">
+                                    <span className="inline-flex items-center gap-1 mt-1 px-2 py-1 birthday-badge-festive rounded-full text-[10px] font-bold">
                                       <i className="fas fa-birthday-cake"></i>
-                                      Birthday
+                                      BIRTHDAY
                                     </span>
                                   )}
                                 </div>

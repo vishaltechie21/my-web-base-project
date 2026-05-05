@@ -29,8 +29,47 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   approve_payroll_org: 'Approve payroll at organization level',
   configure_biometric: 'Configure biometric attendance devices',
   manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses',
-  manage_departments:'create department management'
+  manage_departments: 'Create department management',
+  access_leads: 'Access Leads page and view leads list',
+  access_leads_readonly: 'Read-only access to Leads page (view only)',
+  access_lead_profile: 'Access to view detailed lead profile and timeline',
+  access_open_tasks: 'Access to view and manage open tasks',
+  access_closed_tasks: 'Access to view closed task history',
+  access_task_performance: 'Access to view task performance analytics',
+  access_call_history: 'Access to view call logs and history',
+  access_caller_desk: 'Access to Caller Desk for making and receiving calls',
+  export_leads: 'Allow exporting lead data to CSV/Excel',
+  export_calls: 'Allow exporting call history data',
+  export_tasks: 'Allow exporting task and performance data',
+  export_deals: 'Allow exporting deal data',
+  manage_assignment_rules: 'Create and manage lead assignment rules',
+  access_deals: 'Access to view and manage active deals',
+  access_won_deals: 'Access to view won deals history',
+  access_lost_deals: 'Access to view lost deals history',
+  access_reopen_requests: 'Access to view and manage deal reopen requests',
+  create_task: 'Allow creating new tasks on leads and deals'
 }
+
+export const CRM_PERMISSIONS: OrganizationPermission[] = [
+  'access_leads',
+  'access_leads_readonly',
+  'access_lead_profile',
+  'access_open_tasks',
+  'access_closed_tasks',
+  'access_task_performance',
+  'access_call_history',
+  'access_caller_desk',
+  'export_leads',
+  'export_calls',
+  'export_tasks',
+  'export_deals',
+  'manage_assignment_rules',
+  'access_deals',
+  'access_won_deals',
+  'access_lost_deals',
+  'access_reopen_requests',
+  'create_task'
+]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
   'add_managers',
@@ -160,28 +199,25 @@ export function hasPermissionSync(
 ): boolean {
   if (!user) return false
 
-  // ✅ Administrator has full access
+  // âœ… Administrator has full access
   if (user.role === 'administrator') return true
 
-  // ✅ Organization & HR check their own permissions
-  if (user.role === 'organization' || user.role === 'hr') {
-    return user.permissions?.includes(permission) ?? false
+  // âœ… Use the provided list if available (this is the most fresh data from context)
+  if (orgPermissions) {
+    return orgPermissions.includes(permission)
   }
 
-  // ✅ Manager / Agent
-  if (user.role === 'manager' || user.role === 'agent') {
-    if (orgPermissions) {
-      return orgPermissions.includes(permission)
-    }
+  // âœ… Fallback to user's own permissions (for Organization, HR, and custom overrides)
+  if (user.permissions?.includes(permission)) {
+    return true
+  }
 
-    if (user.organization_id) {
-      const cached = organizationPermissionsCache.get(user.organization_id)
-      if (cached) {
-        return cached.permissions.includes(permission)
-      }
+  // âœ… Fallback to cache for manager/agent if orgPermissions not provided
+  if (['manager', 'agent'].includes(user.role) && user.organization_id) {
+    const cached = organizationPermissionsCache.get(user.organization_id)
+    if (cached) {
+      return cached.permissions.includes(permission)
     }
-
-    return false
   }
 
   return false
@@ -201,12 +237,22 @@ export async function getUserPermissions(user: CrmUserProfile | null): Promise<O
     return user.permissions || []
   }
 
-  // Managers and Agents inherit permissions from their organization
-  if (user.role === 'manager' || user.role === 'agent') {
-    return await getOrganizationPermissions(user.organization_id)
+  // Managers, Agents, and Other roles check their own permissions first (user-specific overrides)
+  // then fallback to organization permissions
+  const userSpecificPermissions = user.permissions || []
+  
+  if (['manager', 'agent'].includes(user.role)) {
+    const orgPermissions = await getOrganizationPermissions(user.organization_id)
+    // Merge user permissions with org permissions
+    return Array.from(new Set([...userSpecificPermissions, ...orgPermissions]))
   }
 
-  return []
+  // Other role: ONLY use their own permissions (no organization inheritance)
+  if (user.role === 'other') {
+    return userSpecificPermissions
+  }
+
+  return userSpecificPermissions
 }
 
 // Check if user can perform action
@@ -216,7 +262,7 @@ export function canPerformAction(user: CrmUserProfile | null, action: Organizati
 
 // Get available permissions for Organization
 export function getAvailablePermissions(): OrganizationPermission[] {
-  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS]
+  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS, ...CRM_PERMISSIONS]
 }
 
 // Validate permissions array

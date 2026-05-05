@@ -1,0 +1,46 @@
+import type { ReactNode } from 'react'
+import { Navigate } from 'react-router-dom'
+import { useFeatures } from '../../hooks/useFeatures'
+import { usePermissions } from './permissions-context'
+import { canUserViewOpenTasks, canUserViewClosedTasks, canUserViewTaskPerformance } from '../../utils/crmAccess'
+import Loader from '../Loader'
+
+interface CRMTaskGuardProps {
+  children: ReactNode
+  type: 'open' | 'closed' | 'performance'
+  redirectTo?: string
+}
+
+/**
+ * A specialized route guard for Task-related routes.
+ * It uses the centralized crmAccess utility to determine if the user
+ * has permission to view specific task sections.
+ */
+export function CRMTaskGuard({ 
+  children, 
+  type, 
+  redirectTo = '/dashboard' 
+}: CRMTaskGuardProps) {
+  const { hasFeature, isLoading: featuresLoading } = useFeatures()
+  const { hasPermission, isLoading: permissionsLoading, user } = usePermissions()
+
+  if (featuresLoading || permissionsLoading) {
+    return <Loader label="Verifying Task access..." fullScreen />
+  }
+
+  // Use the centralized utility to check access
+  let hasAccess = false;
+  if (type === 'open') {
+    hasAccess = canUserViewOpenTasks(user, hasPermission, hasFeature);
+  } else if (type === 'closed') {
+    hasAccess = canUserViewClosedTasks(user, hasPermission, hasFeature);
+  } else if (type === 'performance') {
+    hasAccess = canUserViewTaskPerformance(user, hasPermission, hasFeature);
+  }
+
+  if (!hasAccess) {
+    return <Navigate to={redirectTo} replace />
+  }
+
+  return <>{children}</>
+}

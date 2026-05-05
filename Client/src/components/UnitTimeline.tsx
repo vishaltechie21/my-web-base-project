@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { unitTimelineService, type UnitTimelineEventWithCreator, type UnitTimelineEventUpdate } from '../services/unitTimelineService'
-import type { Json } from '../../supabase/types/database.types'
+import type { Json } from '../types/db'
 import { formatDate } from '../utils/dateFormat'
 import { UI_TERMINOLOGY } from '../constants/terminology'
 

@@ -5,7 +5,7 @@ import EmployeeTimelineEvent from './EmployeeTimelineEvent'
 import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
 
 import { EmployeeService } from '../../services/employeeService'
-import type { Database, Json } from '../../../supabase/types/database.types'
+import type { Database, Json } from '../../types/db'
 
 type EmployeeTimelineEventRow = Database['public']['Tables']['employee_timeline_events']['Row']
 
