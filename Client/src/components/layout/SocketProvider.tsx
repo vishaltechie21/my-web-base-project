@@ -69,27 +69,18 @@ export function SocketProvider({ children }: SocketProviderProps) {
         hangupCause?: string;
         timestamp: string;
       }) => {
-
-        // Only process if it's for the current user
-        if (profile && data.agentId === profile.id) {
-
-          // Dispatch custom event for lead profile page to listen
-          window.dispatchEvent(new CustomEvent('callCompleted', {
-            detail: {
-              leadId: data.leadId,
-              agentId: data.agentId,
-              callId: data.callId,
-              callStatus: data.callStatus,
-              callDuration: data.callDuration,
-              recordingUrl: data.recordingUrl,
-              hangupCause: data.hangupCause,
-              timestamp: data.timestamp
-            }
-          }));
-        } else {
-          // Silent ignore if socket data is invalid
+        // Only process if it's for the current user's organization
+        if (profile) {
+          const userOrgId = profile.role === 'organization' ? profile.id : profile.organization_id;
+          if (userOrgId === data.organizationId) {
+            // Dispatch custom event for pages/widgets to listen
+            window.dispatchEvent(new CustomEvent('callCompleted', {
+              detail: data
+            }));
+          }
         }
       });
+
       // Listen for call status update events (ringing, answered, etc.)
       socketInstance.on('call-status-update', (data: {
         leadId: string;
@@ -100,12 +91,14 @@ export function SocketProvider({ children }: SocketProviderProps) {
         callDuration: number;
         timestamp: string;
       }) => {
-
-        // Only process if it's for the current user
-        if (profile && data.agentId === profile.id) {
-          window.dispatchEvent(new CustomEvent('callStatusUpdate', {
-            detail: data
-          }));
+        // Only process if it's for the current user's organization
+        if (profile) {
+          const userOrgId = profile.role === 'organization' ? profile.id : profile.organization_id;
+          if (userOrgId === data.organizationId) {
+            window.dispatchEvent(new CustomEvent('callStatusUpdate', {
+              detail: data
+            }));
+          }
         }
       });
 

@@ -1,5 +1,5 @@
 import { initializeApp, type FirebaseOptions } from "firebase/app";
-import { getMessaging, type Messaging } from "firebase/messaging";
+import { getMessaging } from "firebase/messaging";
 import { getRuntimePublicConfig } from '../config/runtimeConfig';
 
 const config = getRuntimePublicConfig()?.firebase || {};
@@ -14,5 +14,5 @@ const firebaseConfig: FirebaseOptions = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const messaging: Messaging = getMessaging(app);
+export const messaging = getMessaging(app);
 

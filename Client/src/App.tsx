@@ -85,6 +85,7 @@ import MissedCalls from './pages/calls/MissedCalls'
 import CompletedCalls from './pages/calls/CompletedCalls'
 import TataTelePage from './pages/calls/TataTele'
 import CallerDeskPage from './pages/calls/CallerDesk'
+import CallerLivePage from './pages/calls/CallerLive'
 import Activities from './pages/activities/Activities'
 import PrivacyPolicy from './pages/auth/PrivacyPolicy'
 import TermsOfService from './pages/auth/TermsOfService'
@@ -247,13 +248,13 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-                           <Route path="/hrms/performance" element={
-                             <FeatureGuard feature="hrms">
-                               <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent', 'other']}>
-                                 <MyPerformance />
-                               </RoleGuard>
-                             </FeatureGuard>
-                           } />
+                          <Route path="/hrms/performance" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager', 'agent', 'other']}>
+                                <MyPerformance />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
                           <Route path="/hrms/performance/employee/:employeeId" element={
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager']}>
@@ -385,7 +386,7 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-                          
+
                           <Route path="/integrations/setup/ad-platforms" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="integrations">
@@ -604,6 +605,13 @@ export default function App() {
                             <CRMCallGuard type="caller-desk">
                               <CallerDeskPage />
                             </CRMCallGuard>
+                          } />
+                          <Route path="/organization/calls/live" element={
+                            <RoleGuard allowedRoles={['organization', 'administrator']}>
+                              <FeatureGuard feature="calling">
+                                <CallerLivePage />
+                              </FeatureGuard>
+                            </RoleGuard>
                           } />
                           <Route path="/activities" element={
                             <CRMTaskGuard type="open">
@@ -987,11 +995,11 @@ export default function App() {
                             </FeatureGuard>
                           } />
 
-                          
+
                           <Route path="/hrms/department" element={
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
-                                <Departments/>
+                                <Departments />
                               </RoleGuard>
                             </FeatureGuard>
                           } />
@@ -1001,7 +1009,7 @@ export default function App() {
                           <Route path="/feedback/create" element={<CreateFeedback />} />
                           <Route path="/feedback/:id" element={<FeedbackDetail />} />
 
-                          
+
                           <Route path="/agent/dashboard" element={
                             <RoleGuard allowedRoles={['agent']}>
                               <Dashboard />
@@ -1216,7 +1224,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          
+
                           <Route path="/manager/dashboard" element={
                             <RoleGuard allowedRoles={['manager']}>
                               <Dashboard />
@@ -1354,7 +1362,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          
+
                           <Route path="/organization/dashboard" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <Dashboard />
@@ -1564,7 +1572,7 @@ export default function App() {
                             </RoleGuard>
                           } />
 
-                          
+
                           <Route path="/superadmin/dashboard" element={
                             <RoleGuard allowedRoles={['administrator']}>
                               <Dashboard />
@@ -1652,7 +1660,7 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-                          
+
                           <Route path="/superadmin/analytics" element={
                             <RoleGuard allowedRoles={['administrator']}>
                               <FeatureGuard feature="analytics">
@@ -1682,9 +1690,10 @@ export default function App() {
                             </RoleGuard>
                           } />
                           
+                          <Route path="/dashboard" element={<RoleBasedRedirect />} />
+                          <Route path="/leads" element={<RoleBasedRedirect />} />
                           <Route path="/leads/create-leads" element={<RoleBasedRedirect />} />
                           <Route path="/calls" element={<RoleBasedRedirect />} />
-
                           <Route path="/activities" element={<RoleBasedRedirect />} />
                           <Route path="/activities/closed" element={<RoleBasedRedirect />} />
                           <Route path="/my-organization" element={<RoleBasedRedirect />} />
@@ -1734,7 +1743,7 @@ function RootRedirect() {
   }
 
   const hasLeadsAccess = profile.role === 'other' && (
-    hasPermission('access_leads') || 
+    hasPermission('access_leads') ||
     hasPermission('access_leads_readonly')
   )
 
@@ -1747,7 +1756,7 @@ function RootRedirect() {
     profile?.role === 'manager' ? '/manager' :
       profile?.role === 'channel_partner' ? '/channel-partner' :
         profile?.role === 'organization' ? '/organization' :
-          profile?.role === 'administrator' ? '/superadmin' : 
+          profile?.role === 'administrator' ? '/superadmin' :
             profile?.role === 'other' ? '/other' : '/dashboard'
   return <Navigate to={`${rolePrefix}/dashboard`} replace />
 }
@@ -1765,7 +1774,7 @@ function DashboardRoute() {
   }
 
   const hasLeadsAccess = profile?.role === 'other' && (
-    hasPermission('access_leads') || 
+    hasPermission('access_leads') ||
     hasPermission('access_leads_readonly')
   )
 
@@ -1778,7 +1787,7 @@ function DashboardRoute() {
     profile?.role === 'manager' ? '/manager' :
       profile?.role === 'channel_partner' ? '/channel-partner' :
         profile?.role === 'organization' ? '/organization' :
-          profile?.role === 'administrator' ? '/superadmin' : 
+          profile?.role === 'administrator' ? '/superadmin' :
             profile?.role === 'other' ? '/other' : '/dashboard'
   return <Navigate to={`${rolePrefix}/dashboard`} replace />
 }

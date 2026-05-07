@@ -161,7 +161,7 @@ export default function PermissionsPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedRole, selectedUser]);
+  }, []);
 
   useEffect(() => {
     fetchPermissions(selectedRole, selectedUser?.id);
