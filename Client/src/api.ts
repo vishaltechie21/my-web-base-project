@@ -39,11 +39,17 @@ export const CALLERDESK_API_BASE_URL = 'https://app.callerdesk.io/api';
 export function getAuthHeaders() {
   const savedSession = localStorage.getItem('user_session');
   let token = null;
+  let userId = null;
+  let userRole = null;
+  let organizationId = null;
   
   if (savedSession) {
     try {
       const parsed = JSON.parse(savedSession);
       token = parsed.token;
+      userId = parsed.user_id || parsed.id;
+      userRole = parsed.role;
+      organizationId = parsed.organization_id;
     } catch (e) {
       console.error('Error parsing session for headers', e);
     }
@@ -51,7 +57,10 @@ export function getAuthHeaders() {
 
   return {
     'Content-Type': 'application/json',
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+    ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+    ...(userId ? { 'X-User-Id': userId } : {}),
+    ...(userRole ? { 'X-User-Role': userRole } : {}),
+    ...(organizationId ? { 'X-Organization-Id': organizationId } : {})
   };
 }
 

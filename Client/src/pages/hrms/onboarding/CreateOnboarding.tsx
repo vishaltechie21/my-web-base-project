@@ -86,18 +86,18 @@ export default function CreateOnboarding() {
         const service = new OnboardingManagementService(profile)
 
         // Prepare all promises for concurrent execution
-        const hrPromise = profile.role === 'organization' 
-          ? HrManagementService.getHrUsers() 
+        const hrPromise = profile.role === 'organization'
+          ? HrManagementService.getHrUsers()
           : Promise.resolve(profile.role === 'hr' ? [{
-              id: profile.id,
-              name: profile.name ?? 'HR Executive',
-              email: profile.email ?? '',
-              role: 'hr' as const,
-              status: 'active' as const,
-              organization_id: organizationId,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString()
-            }] : [])
+            id: profile.id,
+            name: profile.name ?? 'HR Executive',
+            email: profile.email ?? '',
+            role: 'hr' as const,
+            status: 'active' as const,
+            organization_id: organizationId,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          }] : [])
 
         const managersPromise = supabase
           .from('users')
@@ -133,7 +133,7 @@ export default function CreateOnboarding() {
         }
 
         // Process departments
-        const normalizedDepartments: Department[] = (deptsRes || []).map((dept) => ({
+        const normalizedDepartments: Department[] = (deptsRes || []).map((dept: Department) => ({
           id: String(dept.id),
           name: String(dept.name ?? ''),
           is_active: dept.is_active ?? false
@@ -141,10 +141,10 @@ export default function CreateOnboarding() {
         setDepartments(normalizedDepartments)
 
         // Update form data (HR manager and next employee ID)
-        setFormData(prev => ({ 
-          ...prev, 
+        setFormData(prev => ({
+          ...prev,
           employee_id: nextId,
-          hr_manager_id: (profile.role === 'hr' && hrList.length > 0) ? hrList[0].id : prev.hr_manager_id 
+          hr_manager_id: (profile.role === 'hr' && hrList.length > 0) ? hrList[0].id : prev.hr_manager_id
         }))
 
       } catch (error) {
@@ -333,7 +333,7 @@ export default function CreateOnboarding() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      
+
       <div className="mb-8 flex items-center">
         <button
           onClick={() => void attemptNavigation('/hrms/onboarding')}
@@ -359,7 +359,7 @@ export default function CreateOnboarding() {
 
       <form onSubmit={handleSubmit} className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          
+
           <div className="lg:col-span-2">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-user w-5 h-5 mr-2 text-neutral-600"></i>
@@ -478,7 +478,7 @@ export default function CreateOnboarding() {
             </select>
           </div>
 
-          
+
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-briefcase w-5 h-5 mr-2 text-neutral-600"></i>
@@ -622,7 +622,7 @@ export default function CreateOnboarding() {
             />
           </div>
 
-          
+
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
@@ -662,7 +662,7 @@ export default function CreateOnboarding() {
             </select>
           </div>
 
-          
+
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-id-card w-5 h-5 mr-2 text-neutral-600"></i>
@@ -728,7 +728,7 @@ export default function CreateOnboarding() {
             />
           </div>
 
-          
+
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-university w-5 h-5 mr-2 text-neutral-600"></i>
@@ -783,7 +783,7 @@ export default function CreateOnboarding() {
             <p className="text-xs text-neutral-500 mt-1">Format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)</p>
           </div>
 
-          
+
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-phone w-5 h-5 mr-2 text-neutral-600"></i>
@@ -843,7 +843,7 @@ export default function CreateOnboarding() {
             />
           </div>
 
-          
+
           <div className="lg:col-span-2 mt-4">
             <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
               <i className="fas fa-file-pdf w-5 h-5 mr-2 text-neutral-600"></i>
@@ -877,7 +877,7 @@ export default function CreateOnboarding() {
           </div>
         </div>
 
-        
+
         <div className="mt-8 flex justify-end gap-4">
           <button
             type="button"
