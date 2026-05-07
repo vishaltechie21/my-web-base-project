@@ -394,7 +394,7 @@ export class CallerDeskService {
     try {
 
       // Get organization by token
-        const { data: organization, error: orgError } = await supabase
+      const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
         .or(`organization_token.eq.${request.organizationToken},callerdesk_token.eq.${request.organizationToken}`)
@@ -674,7 +674,7 @@ export class CallerDeskService {
           // Check if it's the virtual number being used as agent number
           const deskphoneRaw = deskphoneValue;
           const deskphoneNormalized = (deskphoneRaw.length > 10 && deskphoneRaw.startsWith('91')) ? deskphoneRaw.substring(2) : deskphoneRaw;
-          
+
           if (fromValue === deskphoneNormalized || fromValue === deskphoneRaw) {
             userFriendlyMessage = `Agent number mismatch: You are using the organization's virtual number (${fromValue}) as the agent's identifier. Please update the agent's phone number or extension in their CRM profile to their own mobile number or a registered CallerDesk extension.`;
           } else {
@@ -725,7 +725,7 @@ export class CallerDeskService {
       const makeCallUrls: (string | null)[] = [
         // 1. V4 with Member ID & Original Deskphone (Entered by user, e.g. 080...)
         memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphoneValue)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null,
-        
+
         // 2. V4 with Member ID & Normalized Deskphone (10 digits)
         memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null,
 
@@ -1200,24 +1200,24 @@ export class CallerDeskService {
                   .single();
 
                 if (newLead) {
-                    leadId = newLead.id;
-                    console.log(`✅ [CallerDeskService] Created new lead: ${newLead.id}`);
+                  leadId = newLead.id;
+                  console.log(`✅ [CallerDeskService] Created new lead: ${newLead.id}`);
 
-                    // Notify stakeholders about the new lead from CallerDesk
-                    try {
-                        await notifyNewLeadToOrganization({
-                            leadId: newLead.id,
-                            leadName: 'Caller Desk Lead',
-                            leadSource: 'CallerDesk',
-                            organizationId: organizationId,
-                            leadPhone: customerPhone,
-                            leadCompany: 'CallerDesk Inbound',
-                            createdByUserName: 'CallerDesk System'
-                        });
-                        console.log('   🔔 Notification sent for CallerDesk lead');
-                    } catch (notifyError) {
-                        console.error('   ❌ Failed to send notification for CallerDesk lead:', notifyError);
-                    }
+                  // Notify stakeholders about the new lead from CallerDesk
+                  try {
+                    await notifyNewLeadToOrganization({
+                      leadId: newLead.id,
+                      leadName: 'Caller Desk Lead',
+                      leadSource: 'CallerDesk',
+                      organizationId: organizationId,
+                      leadPhone: customerPhone,
+                      leadCompany: 'CallerDesk Inbound',
+                      createdByUserName: 'CallerDesk System'
+                    });
+                    console.log('   🔔 Notification sent for CallerDesk lead');
+                  } catch (notifyError) {
+                    console.error('   ❌ Failed to send notification for CallerDesk lead:', notifyError);
+                  }
 
                   // Direct insert timeline event for now
                   await supabase.from('timeline_events').insert({
@@ -1364,18 +1364,19 @@ export class CallerDeskService {
               const cleanAgent = clean(agentPhoneToMatch);
               const cleanCustomer = clean(customerPhone);
               const windowStart = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-              
+
               const { data: staleLogs } = await supabase
                 .from('call_logs')
                 .select('id, caller_number, called_number')
                 .eq('organization_id', organizationId)
+                .eq('webhook_metadata->>type', 'live_call')
                 .eq('call_status', 'initiated')
                 .eq('call_duration', 0)
                 .gte('call_start_time', windowStart);
 
               if (staleLogs && staleLogs.length > 0) {
-                const logsToDelete = staleLogs.filter(sl => 
-                  clean(sl.caller_number as string) === cleanAgent && 
+                const logsToDelete = staleLogs.filter(sl =>
+                  clean(sl.caller_number as string) === cleanAgent &&
                   clean(sl.called_number as string) === cleanCustomer
                 ).map(sl => sl.id);
 
@@ -1415,6 +1416,9 @@ export class CallerDeskService {
             .eq('id', agentId);
         }
       }
+
+      // NEW: Trigger real-time status update for the dashboard
+      await this.emitRealtimeCallStatus(payload as Record<string, unknown>, organizationId);
     } catch (error) {
       console.error('💥 [CallerDeskService] Error processing CallerDesk webhook:', error);
       // Re-throw to allow controller to handle it
@@ -1432,19 +1436,16 @@ export class CallerDeskService {
       if (!io || typeof io.emit !== 'function') return;
 
       interface IncomingPayload {
-        Direction?: string;
-        direction?: string;
-        CallSid?: string;
+        id?: string;
         call_id?: string;
-        Status?: string;
-        status?: string;
-        SourceNumber?: string;
-        from_number?: string;
-        DestinationNumber?: string;
-        to_number?: string;
-        DialWhomNumber?: string;
-        dial_whom_number?: string;
-        agent_number?: string;
+        smartflo_call_id?: string;
+        SourceNumber?: string | number;
+        from_number?: string | number;
+        DestinationNumber?: string | number;
+        to_number?: string | number;
+        DialWhomNumber?: string | number;
+        dial_whom_number?: string | number;
+        agent_number?: string | number;
         agent_id?: string;
         lead_id?: string;
         member_name?: string;
@@ -1461,46 +1462,70 @@ export class CallerDeskService {
         end_time?: string;
         DeskPhone?: string;
         deskphone?: string;
+        desk_phone?: string;
         CallGroup?: string;
         call_group?: string;
         Channel?: string;
         channel?: string;
+        Direction?: string;
+        direction?: string;
+        agent_name?: string;
+        type?: string;
+        Status?: string;
+        status?: string;
       }
 
       const p = payload as IncomingPayload;
-      const rawDirection = (p.Direction || p.direction || '').toUpperCase();
-      const callId = p.CallSid || p.call_id;
+      const callId = String(p.call_id || p.id || p.smartflo_call_id || Date.now());
       const statusRaw = ((p.Status || p.status || '') as string).toLowerCase();
 
-      // Ensure strings for numbers
-      const sourceNum = p.SourceNumber ? String(p.SourceNumber) : p.from_number;
-      const destNum = p.DestinationNumber ? String(p.DestinationNumber) : p.to_number;
-      const dialWhomNum = p.DialWhomNumber ? String(p.DialWhomNumber) : (p.dial_whom_number || p.agent_number);
+      const sourceNum = p.SourceNumber ? String(p.SourceNumber) : (p.from_number ? String(p.from_number) : '');
+      const destNum = p.DestinationNumber ? String(p.DestinationNumber) : (p.to_number ? String(p.to_number) : '');
+      const dialWhomNum = p.DialWhomNumber ? String(p.DialWhomNumber) : (p.dial_whom_number ? String(p.dial_whom_number) : (p.agent_number ? String(p.agent_number) : ''));
 
-      // Determine call type matching processWebhook logic
-      let callType: 'inbound' | 'outbound';
-      let customerPhone: string | null = null;
-      let agentPhone: string | null = null;
+      const rawDirection = (p.Direction || p.direction || '').toUpperCase();
 
-      if (rawDirection === 'IVR' || rawDirection === 'INBOUND') {
+      // Resolve Direction and Party Mapping
+      let callType: 'inbound' | 'outbound' = 'inbound';
+      let customerPhone = sourceNum;
+      let agentPhone = destNum;
+
+      if (rawDirection === 'IVR' || rawDirection === 'INBOUND' || rawDirection.includes('IN')) {
         callType = 'inbound';
-        customerPhone = sourceNum || null;
-        agentPhone = dialWhomNum || null;
-      } else if (rawDirection === 'WEBOBD') {
+        // Inbound: Source is Customer, Dest is Virtual Number (DID)
+        customerPhone = sourceNum;
+        agentPhone = dialWhomNum || destNum;
+      } else if (rawDirection === 'WEBOBD' || rawDirection === 'OUTBOUND') {
         callType = 'outbound';
-        customerPhone = sourceNum || null;
-        agentPhone = dialWhomNum || destNum || null;
-      } else {
-        callType = 'outbound';
-        customerPhone = destNum || null;
-        agentPhone = dialWhomNum || sourceNum || null;
+        // Outbound (Click to Call): Source is Agent, Dest is Customer
+        // (Wait, CallerDesk webhooks for WEBOBD usually put Customer in SourceNumber if it's OBD)
+        // Let's use the explicit from/to from our manual emit if possible
+        if (p.agent_id && p.direction === 'outbound') {
+          agentPhone = p.from_number as string;
+          customerPhone = p.to_number as string;
+        } else {
+          // Default heuristic for CallerDesk WEBOBD webhooks
+          agentPhone = sourceNum || p.agent_number as string;
+          customerPhone = destNum || dialWhomNum;
+        }
       }
 
       // Resolve Agent & Lead
       let agentId = p.agent_id;
-      let agentName = p.member_name || p.MemberName || p.receiver_name || null;
+      let agentName = p.member_name || p.MemberName || p.receiver_name || p.agent_name || null;
       let leadId = p.lead_id;
       let leadName = null;
+
+      // Desk Phone (DID) resolution
+      let deskPhone = (p.DeskPhone || p.deskphone || p.desk_phone) as string;
+      if (!deskPhone) {
+        // If not provided, try to find in matched config (passed through in rawDirection logic or manually)
+        if (callType === 'inbound') {
+          deskPhone = destNum; // DID is usually destination on inbound
+        } else {
+          deskPhone = p.DialWhomNumber as string || p.to_number as string; // Fallback
+        }
+      }
 
       if (!agentId && agentPhone) {
         const cleanPhone = (agentPhone as string).replace(/\D/g, '').slice(-10);
@@ -1514,6 +1539,14 @@ export class CallerDeskService {
           agentId = agent.id;
           if (!agentName) agentName = agent.name;
         }
+      } else if (agentId) {
+        // If we have agentId but no name, fetch it
+        const { data: agent } = await supabase
+          .from('users')
+          .select('name')
+          .eq('id', agentId)
+          .maybeSingle();
+        if (agent && !agentName) agentName = agent.name;
       }
 
       if (!leadId && customerPhone) {
@@ -1533,22 +1566,11 @@ export class CallerDeskService {
       // Final status mapping
       let callStatus = statusRaw;
       if (statusRaw.includes('cancel')) callStatus = 'missed';
-      else if (statusRaw === 'answered' || p.answer_time) callStatus = 'answered';
+      else if (['answered', 'picked', 'connected'].includes(statusRaw) || p.answer_time) callStatus = 'answered';
       else if (['completed', 'ended'].includes(statusRaw) || p.EndTime || p.end_time) callStatus = 'completed';
 
       const isTerminal = ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callStatus);
       const eventName = isTerminal ? 'call-completed' : 'call-status-update';
-
-      // Resolution for Desk Phone (DID) vs Agent Phone
-      let deskPhone = p.DeskPhone || p.deskphone;
-      if (!deskPhone) {
-        if (callType === 'inbound') {
-          deskPhone = destNum; // On inbound, DID is the destination
-        } else {
-          // On outbound, we might not get it in the payload, fallback to source if it's the DID
-          deskPhone = p.DialWhomNumber; 
-        }
-      }
 
       const broadcastPayload = {
         leadId,
@@ -1562,9 +1584,9 @@ export class CallerDeskService {
         recordingUrl: p.CallRecordingUrl || p.recording_url || null,
         timestamp: p.StartTime || p.start_time || new Date().toISOString(),
         // Extra fields for Live Call dashboard
-        callerNumber: customerPhone,
-        receiverNumber: agentPhone,
-        deskPhone: deskPhone,
+        callerNumber: (callType === 'outbound' ? agentPhone : customerPhone) || '—',
+        receiverNumber: (callType === 'outbound' ? customerPhone : agentPhone) || '—',
+        deskPhone: deskPhone || '—',
         callGroup: p.CallGroup || p.call_group || (rawDirection === 'IVR' ? 'IVR' : 'Outbound'),
         channel: p.Channel || p.channel || rawDirection,
         direction: callType,
@@ -1572,7 +1594,7 @@ export class CallerDeskService {
       };
 
       io.emit(eventName, broadcastPayload);
-      
+
     } catch (err) {
       console.error('❌ [CallerDeskService] Error emitting realtime status:', err);
     }
@@ -1623,7 +1645,7 @@ export class CallerDeskService {
 
     // Standardize format: Space -> T
     const base = trimmed.replace(/[ n]/, 'T');
-    
+
     // Check for explicit timezone
     const hasZ = /[zZ]$/.test(trimmed);
     const hasOffset = /[+-]\d{2}(:?\d{2})?$/.test(trimmed);
@@ -1644,14 +1666,14 @@ export class CallerDeskService {
     try {
       // Clean base (remove trailing Z/00 if any for fresh calculation)
       const cleanBase = base.replace(/[zZ]$/, '').replace(/([+-]00(:?00)?)$/, '');
-      
+
       const asUtc = new Date(cleanBase + 'Z');
       const now = new Date();
-      
+
       // If treated as UTC it's more than 1 minute in the future, 
       // it is ALMOST CERTAINLY local IST mislabeled as UTC.
       const diffMinutes = (asUtc.getTime() - now.getTime()) / 60000;
-      
+
       if (diffMinutes > 1) {
         // Force IST
         const d = new Date(`${cleanBase}${CALLERDESK_IST_OFFSET}`);
