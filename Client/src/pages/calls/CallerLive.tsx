@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import StatCard from '../../components/StatCards';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -325,122 +326,106 @@ export default function CallerLivePage() {
                             </div>
                         </div>
 
-                        <div className="flex items-center space-x-3">
-                            <div className="flex items-center gap-2 bg-white border border-neutral-200 rounded-lg px-4 py-2.5 shadow-sm">
-                                <span className="relative flex h-3 w-3">
-                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                                    <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500"></span>
+                        <div className="flex items-center gap-3">
+                            {/* Live Badge */}
+                            <div className="flex items-center gap-2 bg-white border border-neutral-200 rounded-xl px-3.5 py-2 shadow-sm transition-all duration-200">
+                                <span className="relative flex h-2.5 w-2.5">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+                                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-success"></span>
                                 </span>
-                                <span className="text-sm font-semibold text-green-700">LIVE</span>
+                                <span className="text-sm font-bold text-success tracking-tight">LIVE</span>
                             </div>
 
-                            <div className="relative">
+                            {/* Search */}
+                            <div className="relative group">
+                                <i className="fas fa-search absolute left-3.5 top-1/2 transform -translate-y-1/2 text-neutral-400 group-focus-within:text-primary transition-colors text-sm"></i>
                                 <input
                                     type="text"
                                     placeholder="Search calls..."
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent w-full md:w-64 transition-all duration-200"
+                                    className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-xl text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary w-full md:w-64 transition-all duration-200 shadow-sm"
                                 />
-                                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                             </div>
 
+                            {/* Search Button (triggers refresh) */}
                             <button
                                 onClick={loadLiveCalls}
-                                className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg bg-white text-primary border-2 border-primary hover:bg-primary/5 shadow-sm hover:shadow transition-all duration-200"
+                                className="inline-flex items-center px-4 py-2.5 text-sm font-bold rounded-xl bg-white text-primary border-2 border-primary hover:bg-primary/5 shadow-sm hover:shadow-md transition-all duration-200 active:scale-95"
                             >
-                                <i className="fas fa-sync-alt mr-2"></i>
-                                Refresh
+                                <i className="fas fa-search mr-2 text-sm"></i>
+                                Search
                             </button>
                         </div>
                     </div>
                 </div>
 
+
+
                 {/* Stats row */}
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                    <div className="bg-white rounded-xl border border-neutral-200 p-5 shadow-sm flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-green-50 flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-phone-volume text-green-600"></i>
-                        </div>
-                        <div>
-                            <p className="text-xs text-neutral-500 font-medium uppercase tracking-wide">Live Active</p>
-                            <p className="text-2xl font-bold text-neutral-800">{filtered.length}</p>
-                        </div>
-                    </div>
-                    <div className="bg-white rounded-xl border border-neutral-200 p-5 shadow-sm flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-user-check text-indigo-600"></i>
-                        </div>
-                        <div>
-                            <p className="text-xs text-neutral-500 font-medium uppercase tracking-wide">Active Agents</p>
-                            <p className="text-2xl font-bold text-neutral-800">
-                                {new Set(filtered.map(c => c.agent_id || c.caller_agent).filter(Boolean)).size}
-                            </p>
-                        </div>
-                    </div>
-                    <div className="bg-white rounded-xl border border-neutral-200 p-5 shadow-sm flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-warning/10 flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-ring text-warning-600"></i>
-                        </div>
-                        <div>
-                            <p className="text-xs text-neutral-500 font-medium uppercase tracking-wide">Ringing</p>
-                            <p className="text-2xl font-bold text-neutral-800">
-                                {filtered.filter((c) => ['ringing', 'dialing', 'initiated'].includes(c.call_status.toLowerCase())).length}
-                            </p>
-                        </div>
-                    </div>
-                    <div className="bg-white rounded-xl border border-neutral-200 p-5 shadow-sm flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center flex-shrink-0">
-                            <i className="fas fa-random text-purple-600"></i>
-                        </div>
-                        <div>
-                            <p className="text-xs text-neutral-500 font-medium uppercase tracking-wide">In/Out</p>
-                            <p className="text-2xl font-bold text-neutral-800">
-                                {filtered.filter(c => c.call_type === 'inbound').length}/{filtered.filter(c => c.call_type === 'outbound').length}
-                            </p>
-                        </div>
-                    </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+                    <StatCard
+                        title="Live Active"
+                        value={filtered.length}
+                        icon="fas fa-phone-volume"
+                        variant="success"
+                        hoverEffect={true}
+                    />
+                    <StatCard
+                        title="Active Agents"
+                        value={new Set(filtered.map(c => c.agent_id || c.caller_agent).filter(Boolean)).size}
+                        icon="fas fa-user-check"
+                        variant="info"
+                        hoverEffect={true}
+                    />
+                    <StatCard
+                        title="Inbound / Outbound"
+                        value={`${filtered.filter(c => c.call_type === 'inbound').length} / ${filtered.filter(c => c.call_type === 'outbound').length}`}
+                        icon="fas fa-exchange-alt"
+                        variant="primary"
+                        hoverEffect={true}
+                    />
                 </div>
 
                 {/* Table */}
-                <div className="bg-white rounded-xl border border-neutral-200 shadow-sm overflow-hidden">
+                <div className="overflow-hidden rounded-lg border border-neutral-200 bg-background-secondary shadow-sm">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-neutral-200 bg-neutral-50">
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                        <table className="w-full text-sm divide-y divide-neutral-200">
+                            <thead className="bg-neutral-50">
+                                <tr>
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Action
                                     </th>
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Desk Phone
                                     </th>
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Caller
                                     </th>
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Receiver
                                     </th>
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Member
                                     </th>
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Call Group
                                     </th>
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Date Time
                                     </th>
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Status
                                     </th>
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Duration
                                     </th>
-                                    <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest">
+                                    <th className="px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">
                                         Channel
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-neutral-100">
+                            <tbody className="bg-background-secondary divide-y divide-neutral-100">
                                 {filtered.length === 0 ? (
                                     <tr>
                                         <td colSpan={10} className="px-6 py-16 text-center">
@@ -449,14 +434,14 @@ export default function CallerLivePage() {
                                                     <i className="fas fa-phone-slash text-neutral-400 text-2xl"></i>
                                                 </div>
                                                 <p className="text-neutral-600 font-medium">No live calls at the moment</p>
-                                                <p className="text-neutral-400 text-xs">
+                                                <p className="text-neutral-400 text-xs text-center max-w-xs mx-auto">
                                                     Only active ringing or initiated calls are displayed
                                                 </p>
                                             </div>
                                         </td>
                                     </tr>
                                 ) : (
-                                    filtered.map((call) => {
+                                    filtered.map((call, index) => {
                                         const callTime = formatCallTime(call.call_start_time || '');
                                         const statusLower = call.call_status.toLowerCase();
                                         const isRinging = ['ringing', 'dialing', 'initiated'].includes(statusLower);
@@ -465,79 +450,84 @@ export default function CallerLivePage() {
                                         return (
                                             <tr
                                                 key={call.smartflo_call_id || call.id}
-                                                className="hover:bg-neutral-50 transition-colors duration-150"
+                                                className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} hover:bg-primary-50 transition-colors duration-200`}
                                             >
                                                 {/* Action */}
-                                                <td className="px-6 py-4">
+                                                <td className="px-4 py-4 whitespace-nowrap">
                                                     <div className="flex items-center gap-3">
                                                         <button
                                                             onClick={() => handleAction('monitor', call)}
-                                                            className="text-neutral-400 hover:text-primary transition-colors"
+                                                            className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary hover:text-white transition-all duration-200"
                                                             title="Monitor Call"
                                                         >
-                                                            <i className="fas fa-headphones-alt text-lg"></i>
+                                                            <i className="fas fa-headphones-alt text-sm"></i>
                                                         </button>
                                                         <button
                                                             onClick={() => handleAction('transfer', call)}
-                                                            className="text-neutral-400 hover:text-primary transition-colors"
+                                                            className="w-8 h-8 rounded-full bg-info/10 text-info flex items-center justify-center hover:bg-info hover:text-white transition-all duration-200"
                                                             title="Transfer Call"
                                                         >
-                                                            <i className="fas fa-exchange-alt text-lg"></i>
+                                                            <i className="fas fa-exchange-alt text-sm"></i>
                                                         </button>
                                                     </div>
                                                 </td>
 
                                                 {/* Desk Phone */}
-                                                <td className="px-6 py-4 text-sm font-medium text-neutral-700">
-                                                    {call.deskPhone || (call.webhook_metadata as Record<string, unknown>)?.DeskPhone as string || '—'}
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    <span className="text-sm font-medium text-neutral-700">{call.deskPhone || (call.webhook_metadata as Record<string, unknown>)?.DeskPhone as string || '—'}</span>
                                                 </td>
 
                                                 {/* Caller */}
-                                                <td className="px-6 py-4 text-sm font-bold text-neutral-900">
-                                                    {call.callerNumber || call.caller_number || '—'}
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    <span className="text-sm font-bold text-neutral-900">{call.callerNumber || call.caller_number || '—'}</span>
                                                 </td>
 
                                                 {/* Receiver */}
-                                                <td className="px-6 py-4 text-sm font-medium text-neutral-600">
-                                                    {call.receiverNumber || call.called_number || '—'}
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    <span className="text-sm font-medium text-neutral-600">{call.receiverNumber || call.called_number || '—'}</span>
                                                 </td>
 
                                                 {/* Member */}
-                                                <td className="px-6 py-4 text-sm font-bold text-primary">
-                                                    {String(call.agentName || call.caller_agent || call.agent_email || call.memberName || '—')}
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    <span className="text-sm font-bold text-primary">
+                                                        {String(call.agentName || call.caller_agent || call.agent_email || call.memberName || '—')}
+                                                    </span>
                                                 </td>
 
                                                 {/* Call Group */}
-                                                <td className="px-6 py-4 text-sm font-medium text-neutral-600">
-                                                    {call.callGroup || '—'}
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-medium bg-neutral-100 text-neutral-700 border border-neutral-200">
+                                                        {call.callGroup || '—'}
+                                                    </span>
                                                 </td>
 
                                                 {/* Date Time */}
-                                                <td className="px-6 py-4">
-                                                    <div className="text-xs font-bold text-neutral-800">{callTime.date}</div>
-                                                    <div className="text-[10px] text-neutral-400 font-medium uppercase mt-0.5">{callTime.time}</div>
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    <div className="text-[11px] font-bold text-neutral-800">{callTime.date}</div>
+                                                    <div className="text-[10px] text-neutral-400 font-medium uppercase">{callTime.time}</div>
                                                 </td>
 
                                                 {/* Status */}
-                                                <td className="px-6 py-4">
-                                                    <div className="flex items-center gap-2">
-                                                        <div className={`w-2 h-2 rounded-full ${isRinging ? 'bg-orange-400 animate-bounce' : isAnswered ? 'bg-green-500 animate-pulse' : 'bg-neutral-300'}`} />
-                                                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isRinging ? 'text-orange-700' : isAnswered ? 'text-green-700' : 'text-neutral-500'}`}>
-                                                            {call.call_status}
-                                                        </span>
-                                                    </div>
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${isRinging ? 'bg-orange-50 text-orange-700 border-orange-200 mb-0' :
+                                                        isAnswered ? 'bg-success-light text-success-dark border-success/20 mb-0' :
+                                                            'bg-neutral-50 text-neutral-500 border-neutral-200 mb-0'
+                                                        }`}>
+                                                        <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${isRinging ? 'bg-orange-500 animate-pulse' : isAnswered ? 'bg-success animate-pulse' : 'bg-neutral-400'}`} />
+                                                        {call.call_status}
+                                                    </span>
                                                 </td>
 
                                                 {/* Duration */}
-                                                <td className="px-6 py-4">
-                                                    <span className="text-xs font-bold text-[#15803d] font-mono">
+                                                <td className="px-4 py-4 whitespace-nowrap">
+                                                    <span className="text-xs font-bold text-success font-mono bg-success/10 px-2 py-0.5 rounded">
                                                         {formatElapsed(call.call_start_time)}
                                                     </span>
                                                 </td>
 
                                                 {/* Channel */}
-                                                <td className="px-6 py-4">
-                                                    <span className="text-[11px] font-bold text-neutral-500 uppercase bg-neutral-100 px-2 py-1 rounded">
+                                                <td className="px-4 py-4 whitespace-nowrap text-right">
+                                                    <span className="text-[10px] font-bold text-neutral-500 uppercase bg-neutral-50 px-2 py-1 rounded-md border border-neutral-200">
                                                         {call.channel || 'CallerDesk'}
                                                     </span>
                                                 </td>
