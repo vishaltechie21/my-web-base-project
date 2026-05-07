@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import type { CrmUserProfile } from '../../types/user'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import { formatDatePreserveInput } from '../../utils/dateFormat'
 import { QuotationService } from '../../services/quotationService'
 import { SaleService } from '../../services/saleService'

@@ -25,7 +25,7 @@ export default function OffboardingDetail() {
   const [showRejectModal, setShowRejectModal] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
 
-  const allowedRoles = useMemo(() => ['organization', 'hr', 'manager', 'agent'], [])
+  const allowedRoles = useMemo(() => ['administrator', 'organization', 'hr', 'manager', 'agent'], [])
 
   const refreshData = useCallback(async () => {
     if (!id || !profile || !allowedRoles.includes(profile.role)) {
@@ -50,14 +50,13 @@ export default function OffboardingDetail() {
   }, [refreshToken, refreshData])
 
   const isAssignedHr = profile && offboarding ? profile.role === 'hr' && offboarding.assigned_hr_id === profile.id : false
-  const canStart = offboarding && (profile?.role === 'organization' || isAssignedHr) && offboarding.status === 'pending'
-  const canFinalize =
-    offboarding && (profile?.role === 'organization' || isAssignedHr) && offboarding.status === 'in_progress'
-  const canReject =
-    offboarding &&
-    (profile?.role === 'organization' || isAssignedHr) &&
-    ['pending', 'in_progress'].includes(offboarding.status)
-  const canUpdateChecklist = offboarding && isAssignedHr && offboarding.status === 'in_progress'
+  const isAdminOrOrg = profile ? ['administrator', 'organization'].includes(profile.role) : false
+  const canManage = isAdminOrOrg || isAssignedHr
+
+  const canStart = offboarding && canManage && offboarding.status === 'pending'
+  const canFinalize = offboarding && canManage && offboarding.status === 'in_progress'
+  const canReject = offboarding && canManage && ['pending', 'in_progress'].includes(offboarding.status)
+  const canUpdateChecklist = offboarding && canManage && offboarding.status === 'in_progress'
 
   const checklistItems: ChecklistItem[] = useMemo(
     () => offboarding?.checklist_template?.items || [],

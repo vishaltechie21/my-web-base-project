@@ -50,7 +50,7 @@ export interface AttendanceRecord {
   updated_at: string
 }
 
-export type AttendanceStatus = 'present' | 'absent' | 'half_day' | 'on_leave'
+export type AttendanceStatus = 'present' | 'absent' | 'half_day' | 'on_leave' | 'short_leave'
 export type AttendanceSource = 'biometric' | 'manual' | 'mobile_app'
 
 export interface AttendanceSummary {

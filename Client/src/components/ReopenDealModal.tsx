@@ -5,7 +5,7 @@ import { timelineService } from '../services/timelineService'
 import { fetchLeadByIdApi, updateLeadApi } from '../services/leadsServerApi'
 import { NotificationService } from '../services/notificationService'
 import type { CreateNotificationRequest } from '../types/notification'
-import type { Database, Json } from '../../supabase/types/database.types'
+import type { Database, Json } from '../types/db'
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../utils/inputSanitizers'
 
 type Lead = Database['public']['Tables']['leads']['Row']
