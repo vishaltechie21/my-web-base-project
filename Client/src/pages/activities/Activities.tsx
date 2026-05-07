@@ -7,6 +7,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useProfile } from "../../hooks/useProfile";
+import { usePermissions } from "../../components/layout/permissions-context";
 import { TaskService } from "../../services/taskService";
 import TaskDetailsModal from "../../components/TaskDetailsModal";
 import CreateTaskModal from "../../components/CreateTaskModal";
@@ -33,6 +34,7 @@ import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
 
 export default function Activities() {
   const { data: user } = useProfile();
+  const { hasPermission } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
   const { taskId, taskType } = useParams<{
@@ -1151,13 +1153,15 @@ export default function Activities() {
                     )}
                   </div>
                   <div className="flex items-center space-x-2 sm:ml-4">
-                    <button
-                      onClick={() => handleExportFilteredResults("csv")}
-                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                    >
-                      <i className="fas fa-download mr-1"></i>
-                      Export Results
-                    </button>
+                    {(user?.role === "administrator" || user?.role === "organization" || hasPermission("export_tasks")) && (
+                      <button
+                        onClick={() => handleExportFilteredResults("csv")}
+                        className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                      >
+                        <i className="fas fa-download mr-1"></i>
+                        Export Results
+                      </button>
+                    )}
                     <button
                       data-filter-toggle="true"
                       onMouseDown={(e) => e.stopPropagation()}

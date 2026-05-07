@@ -54,6 +54,12 @@ export function assertCanViewLead(
     }
     return
   }
+  if (userRole === 'other') {
+    if (lead.organization_id !== (ctx.organizationId ?? null)) {
+      throw new Error('Unauthorized to access this lead')
+    }
+    return
+  }
   throw new Error('Unauthorized to access this lead')
 }
 

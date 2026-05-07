@@ -2,6 +2,8 @@ import React from 'react'
 import type { Database } from '../../types/db'
 import type { CrmUserProfile } from '../../types/user'
 import { useFeatures } from '../../hooks/useFeatures'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { canUserCreateTask } from '../../utils/crmAccess'
 
 /**
  * Lead profile toolbar that groups task actions and the edit toggle.
@@ -16,12 +18,16 @@ export default function LeadProfileToolbar({
     onCreateTask,
     onShowOpenTasks,
     onShowClosedTasks,
-    onEditLead
+    onEditLead,
+    canEditLead
 }: LeadProfileToolbarProps) {
     const { hasFeature } = useFeatures()
+    const { hasPermission } = usePermissions()
     const isDealClosed = lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')
+    
+    const showCreateTask = canUserCreateTask(profile, hasPermission, hasFeature)
     const hasTaskButtons = !isDealClosed && profile?.role !== 'administrator' && hasFeature('tasks')
-    const hasEditButton = activeTab === 'overview' && !isDealClosed
+    const hasEditButton = canEditLead && activeTab === 'overview' && !isDealClosed
 
     if (!hasTaskButtons && !hasEditButton) {
         return null
@@ -33,7 +39,7 @@ export default function LeadProfileToolbar({
                 <div className="flex items-center gap-2 overflow-x-auto justify-between">
                     {hasTaskButtons && (
                         <div className="flex items-center gap-2">
-                            {profile?.role !== 'organization' && (
+                            {showCreateTask && profile?.role !== 'organization' && (
                                 <button
                                     onClick={onCreateTask}
                                     disabled={areTopActionsTemporarilyDisabled}
@@ -108,6 +114,7 @@ type LeadProfileToolbarProps = {
     onShowOpenTasks: () => void
     onShowClosedTasks: () => void
     onEditLead: () => void
+    canEditLead: boolean
 }
 
 type LeadRow = Database['public']['Tables']['leads']['Row']

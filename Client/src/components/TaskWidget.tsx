@@ -4,6 +4,12 @@ import { TaskService } from '../services/taskService'
 import type { TaskWithDetails, TaskStatus } from '../types/timeline'
 import type { CrmUserProfile } from '../types/user'
 import { formatDate } from '../utils/dateFormat'
+import { 
+  canUserViewOpenTasks, 
+  canUserViewClosedTasks 
+} from '../utils/crmAccess'
+import { useFeatures } from '../hooks/useFeatures'
+import { usePermissions } from '../components/layout/permissions-context'
 
 interface TaskWidgetProps {
   user: CrmUserProfile | null
@@ -11,6 +17,12 @@ interface TaskWidgetProps {
 
 export default function TaskWidget({ user }: TaskWidgetProps) {
   const navigate = useNavigate()
+  const { hasFeature } = useFeatures()
+  const { hasPermission } = usePermissions()
+
+  const showOpenTasks = canUserViewOpenTasks(user, hasPermission, hasFeature)
+  const showClosedTasks = canUserViewClosedTasks(user, hasPermission, hasFeature)
+
   const [isOpen, setIsOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<TaskStatus>('open')
   const [tasks, setTasks] = useState<TaskWithDetails[]>([])
@@ -71,9 +83,12 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
 
   useEffect(() => {
     if (isOpen) {
+      if (!showOpenTasks && showClosedTasks && activeTab === 'open') {
+        setActiveTab('closed')
+      }
       loadTasks()
     }
-  }, [isOpen, loadTasks])
+  }, [isOpen, loadTasks, showOpenTasks, showClosedTasks, activeTab])
 
   // Handle click outside to close
   useEffect(() => {
@@ -145,7 +160,8 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
     window.addEventListener('mouseup', endDrag)
   }, [endDrag, handleMouseMove, position.bottom, position.right])
 
-  if (!user) return null
+  if (!user || (!showOpenTasks && !showClosedTasks)) return null
+
 
   const getTaskTypeIcon = (type: string) => {
     switch (type) {
@@ -196,31 +212,35 @@ export default function TaskWidget({ user }: TaskWidgetProps) {
 
           {/* Tabs */}
           <div className="flex border-b bg-neutral-50/50">
-            <button
-              onClick={() => setActiveTab('open')}
-              className={`flex-1 py-3 text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 ${
-                activeTab === 'open' 
-                  ? 'text-primary border-b-2 border-primary bg-primary/5' 
-                  : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50'
-              }`}
-            >
-              Open
-              {activeTab === 'open' && openTasksCount > 0 && (
-                <span className="bg-primary text-white text-[10px] px-1.5 py-0.5 rounded-full">
-                  {openTasksCount}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => setActiveTab('closed')}
-              className={`flex-1 py-3 text-sm font-bold transition-all duration-200 ${
-                activeTab === 'closed' 
-                  ? 'text-primary border-b-2 border-primary bg-primary/5' 
-                  : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50'
-              }`}
-            >
-              Closed
-            </button>
+            {showOpenTasks && (
+              <button
+                onClick={() => setActiveTab('open')}
+                className={`flex-1 py-3 text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2 ${
+                  activeTab === 'open' 
+                    ? 'text-primary border-b-2 border-primary bg-primary/5' 
+                    : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50'
+                }`}
+              >
+                Open
+                {activeTab === 'open' && openTasksCount > 0 && (
+                  <span className="bg-primary text-white text-[10px] px-1.5 py-0.5 rounded-full">
+                    {openTasksCount}
+                  </span>
+                )}
+              </button>
+            )}
+            {showClosedTasks && (
+              <button
+                onClick={() => setActiveTab('closed')}
+                className={`flex-1 py-3 text-sm font-bold transition-all duration-200 ${
+                  activeTab === 'closed' 
+                    ? 'text-primary border-b-2 border-primary bg-primary/5' 
+                    : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50'
+                }`}
+              >
+                Closed
+              </button>
+            )}
           </div>
 
           {/* Task List */}

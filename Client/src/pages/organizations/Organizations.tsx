@@ -1979,6 +1979,51 @@ function PermissionManagementModal({
     (organization.permissions as OrganizationPermission[]) || []
   )
 
+  const CORE_PERMISSIONS: OrganizationPermission[] = [
+    'add_managers',
+    'add_agents',
+    'delete_managers',
+    'delete_agents',
+    'transfer_agents'
+  ]
+
+  const CRM_PERMISSIONS: OrganizationPermission[] = [
+    'access_leads',
+    'access_leads_readonly',
+    'access_lead_profile',
+    'access_open_tasks',
+    'access_closed_tasks',
+    'access_task_performance',
+    'access_call_history',
+    'access_caller_desk',
+    'export_leads',
+    'export_calls',
+    'export_tasks',
+    'export_deals'
+  ]
+
+  const HRMS_PERMISSIONS: OrganizationPermission[] = [
+    'create_employees',
+    'view_employees',
+    'edit_employees',
+    'delete_employees',
+    'manage_attendance',
+    'approve_leaves',
+    'manage_performance',
+    'manage_documents',
+    'manage_onboarding',
+    'manage_offboarding',
+    'configure_payroll',
+    'manage_payroll_management',
+    'view_payroll',
+    'generate_payroll',
+    'approve_payroll_admin',
+    'approve_payroll_org',
+    'configure_biometric',
+    'manage_hr_tasks',
+    'manage_departments'
+  ]
+
   const handlePermissionToggle = (permission: OrganizationPermission) => {
     setSelectedPermissions(prev =>
       prev.includes(permission)
@@ -2024,29 +2069,34 @@ function PermissionManagementModal({
         </div>
 
         
+        {/* Permission Sections */}
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
-          <div className="space-y-4">
-            {Object.entries(PERMISSION_DESCRIPTIONS).map(([permission, description]) => (
-              <div key={permission} className="flex items-start space-x-3 p-4 border border-neutral-200 rounded-lg">
-                <input
-                  type="checkbox"
-                  id={permission}
-                  checked={selectedPermissions.includes(permission as OrganizationPermission)}
-                  onChange={() => handlePermissionToggle(permission as OrganizationPermission)}
-                  className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded"
-                />
-                <div className="flex-1">
-                  <label htmlFor={permission} className="text-sm font-medium text-neutral-900 cursor-pointer">
-                    {permission.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
-                  </label>
-                  <p className="text-sm text-neutral-500 mt-1">{description}</p>
-                </div>
-              </div>
-            ))}
+          <div className="space-y-6">
+            <PermissionSection
+              title="Core Permissions"
+              icon="fas fa-key"
+              permissions={CORE_PERMISSIONS}
+              selectedPermissions={selectedPermissions}
+              onToggle={handlePermissionToggle}
+            />
+            <PermissionSection
+              title="CRM Permissions"
+              icon="fas fa-chart-line"
+              permissions={CRM_PERMISSIONS}
+              selectedPermissions={selectedPermissions}
+              onToggle={handlePermissionToggle}
+            />
+            <PermissionSection
+              title="HRMS Permissions"
+              icon="fas fa-user-shield"
+              permissions={HRMS_PERMISSIONS}
+              selectedPermissions={selectedPermissions}
+              onToggle={handlePermissionToggle}
+            />
           </div>
         </div>
 
-        
+        {/* Footer */}
         <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}
@@ -2062,6 +2112,80 @@ function PermissionManagementModal({
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+// Permission Section Component
+function PermissionSection({
+  title,
+  icon,
+  permissions,
+  selectedPermissions,
+  onToggle
+}: {
+  title: string
+  icon: string
+  permissions: OrganizationPermission[]
+  selectedPermissions: OrganizationPermission[]
+  onToggle: (p: OrganizationPermission) => void
+}) {
+  const [isOpen, setIsOpen] = useState(true)
+
+  const selectedCount = permissions.filter(p => selectedPermissions.includes(p)).length
+
+  return (
+    <div className="border border-neutral-200 rounded-xl overflow-hidden shadow-sm">
+      <div
+        className="flex items-center justify-between p-4 bg-neutral-50 cursor-pointer hover:bg-neutral-100 transition-colors"
+        onClick={() => setIsOpen(!isOpen)}
+      >
+        <div className="flex items-center">
+          <div className={`w-8 h-8 rounded-lg flex items-center justify-center mr-3 ${isOpen ? 'bg-primary text-white' : 'bg-neutral-200 text-neutral-500'}`}>
+            <i className={icon}></i>
+          </div>
+          <div>
+            <h3 className="font-bold text-neutral-800">{title}</h3>
+            <p className="text-xs text-neutral-500">{selectedCount} of {permissions.length} selected</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-neutral-200 transition-all text-neutral-600"
+        >
+          <i className={`fas fa-chevron-${isOpen ? 'up' : 'down'} transition-transform duration-300`}></i>
+        </button>
+      </div>
+
+      {isOpen && (
+        <div className="p-4 bg-white border-t border-neutral-200 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {permissions.map((permission) => (
+            <div
+              key={permission}
+              className={`flex items-start space-x-3 p-3 rounded-lg border transition-all ${selectedPermissions.includes(permission)
+                ? 'border-primary/30 bg-primary/5'
+                : 'border-neutral-100 hover:border-neutral-200'
+                }`}
+            >
+              <input
+                type="checkbox"
+                id={`perm-${permission}`}
+                checked={selectedPermissions.includes(permission)}
+                onChange={() => onToggle(permission)}
+                className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
+              />
+              <div className="flex-1">
+                <label htmlFor={`perm-${permission}`} className="text-sm font-semibold text-neutral-900 cursor-pointer block">
+                  {permission.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
+                </label>
+                <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
+                  {PERMISSION_DESCRIPTIONS[permission] || 'No description available'}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
