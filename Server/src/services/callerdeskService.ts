@@ -1099,12 +1099,16 @@ export class CallerDeskService {
           // Normalize input
           const cleanInput = agentPhoneToMatch.replace(/\D/g, '');
           const last10 = cleanInput.slice(-10);
+          const agentEmail = payload.agent_email;
 
           let matchedAgent = agentsList.find((a: CrmUserProfile) => {
-            // 1. Match by CallerDesk Specific Extension (High Priority)
+            // 1. Match by Email (Highest Priority if provided)
+            if (agentEmail && a.email && a.email.toLowerCase() === agentEmail.toLowerCase()) return true;
+
+            // 2. Match by CallerDesk Specific Extension (High Priority)
             if (a.callerdesk_extension && a.callerdesk_extension === agentPhoneToMatch) return true;
 
-            // 2. Match by Phone Number (Low Priority)
+            // 3. Match by Phone Number (Low Priority)
             if (last10.length >= 10) {
               const p = (a.phone || '').replace(/\D/g, '').slice(-10);
               return p === last10;
@@ -1447,6 +1451,7 @@ export class CallerDeskService {
         dial_whom_number?: string | number;
         agent_number?: string | number;
         agent_id?: string;
+        agent_email?: string;
         lead_id?: string;
         member_name?: string;
         MemberName?: string;
@@ -1527,14 +1532,23 @@ export class CallerDeskService {
         }
       }
 
-      if (!agentId && agentPhone) {
-        const cleanPhone = (agentPhone as string).replace(/\D/g, '').slice(-10);
-        const { data: agent } = await supabase
+      if (!agentId && (agentPhone || p.agent_email)) {
+        const cleanPhone = agentPhone ? (agentPhone as string).replace(/\D/g, '').slice(-10) : null;
+        const agentEmail = p.agent_email || null;
+
+        let query = supabase
           .from('users')
           .select('id, name')
-          .eq('organization_id', organizationId)
-          .filter('phone', 'ilike', `%${cleanPhone}%`)
-          .maybeSingle();
+          .eq('organization_id', organizationId);
+
+        if (agentEmail) {
+          query = query.eq('email', agentEmail);
+        } else if (cleanPhone) {
+          query = query.filter('phone', 'ilike', `%${cleanPhone}%`);
+        }
+
+        const { data: agent } = await query.maybeSingle();
+
         if (agent) {
           agentId = agent.id;
           if (!agentName) agentName = agent.name;
@@ -1569,7 +1583,7 @@ export class CallerDeskService {
       else if (['answered', 'picked', 'connected'].includes(statusRaw) || p.answer_time) callStatus = 'answered';
       else if (['completed', 'ended'].includes(statusRaw) || p.EndTime || p.end_time) callStatus = 'completed';
 
-      const isTerminal = ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callStatus);
+      const isTerminal = ['completed', 'failed', 'busy', 'no_answer', 'missed', 'ended', 'hungup', 'hangup'].includes(callStatus);
       const eventName = isTerminal ? 'call-completed' : 'call-status-update';
 
       const broadcastPayload = {
@@ -1590,6 +1604,7 @@ export class CallerDeskService {
         callGroup: p.CallGroup || p.call_group || (rawDirection === 'IVR' ? 'IVR' : 'Outbound'),
         channel: p.Channel || p.channel || rawDirection,
         direction: callType,
+        type: p.type || 'live_call',
         rawPayload: p
       };
 

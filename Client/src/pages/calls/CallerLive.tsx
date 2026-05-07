@@ -80,8 +80,8 @@ export default function CallerLivePage() {
                 .select('*, agent:users!agent_id(name)')
                 .eq('organization_id', organizationId)
                 .eq('webhook_metadata->>type', 'live_call')
-                .in('call_status', ['ringing', 'dialing', 'initiated'])
-                .gte('created_at', new Date(Date.now() - 12 * 60 * 60 * 1000).toISOString())
+                .in('call_status', ['ringing', 'dialing', 'initiated', 'answered', 'picked', 'connected'])
+                .gte('created_at', new Date(Date.now() - 10 * 60 * 1000).toISOString())
                 .order('call_start_time', { ascending: false });
 
             // Role-based visibility
@@ -116,8 +116,8 @@ export default function CallerLivePage() {
                     channel: c.calling_platform || 'CallerDesk',
                     receiverNumber: c.called_number || '—',
                     callerNumber: c.caller_number || '—',
-                    agentName: c.agent?.name || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || '—',
-                    caller_agent: c.agent?.name || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || '—',
+                    agentName: c.agent?.name || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || (c.webhook_metadata as any)?.agent_email || '—',
+                    caller_agent: c.agent?.name || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || (c.webhook_metadata as any)?.agent_email || '—',
                     type: (c.webhook_metadata as any)?.type || 'active'
                 }))
             );
@@ -145,8 +145,8 @@ export default function CallerLivePage() {
             setLiveCalls(prev => {
                 const index = prev.findIndex(c => c.smartflo_call_id === data.callId || c.id === data.callId);
 
-                // If call is now 'answered' or 'completed' or no longer 'live_call', remove it from the list
-                if (['answered', 'connected', 'in-progress', 'completed', 'missed', 'failed'].includes(data.callStatus) || data.type !== 'live_call') {
+                // If call is now completed or no longer live, remove it immediately
+                if (['completed', 'missed', 'failed', 'ended', 'hangup', 'hungup'].includes(data.callStatus.toLowerCase()) || (data.type && data.type !== 'live_call')) {
                     if (index >= 0) return prev.filter((_, i) => i !== index);
                     return prev;
                 }
@@ -161,8 +161,8 @@ export default function CallerLivePage() {
                     };
                     return next;
                 } else {
-                    // Only add if it's a "live" status (ringing, dialing, initiated) or type is live_call
-                    if (['ringing', 'dialing', 'initiated'].includes(data.callStatus) || data.type === 'live_call') {
+                    // Show all live/active statuses (including ringing/initiated)
+                    if (['ringing', 'dialing', 'initiated', 'answered', 'picked', 'connected'].includes(data.callStatus.toLowerCase()) || data.type === 'live_call') {
                         return [{
                             id: data.callId,
                             smartflo_call_id: data.callId,
@@ -221,7 +221,6 @@ export default function CallerLivePage() {
             c.called_number?.toLowerCase().includes(term) ||
             c.tata_agent_name?.toLowerCase().includes(term) ||
             c.agentName?.toLowerCase().includes(term) ||
-            c.memberName?.toLowerCase().includes(term) ||
             c.caller_agent?.toLowerCase().includes(term)
         );
     });
@@ -329,7 +328,7 @@ export default function CallerLivePage() {
                         <div>
                             <p className="text-xs text-neutral-500 font-medium uppercase tracking-wide">Ringing</p>
                             <p className="text-2xl font-bold text-neutral-800">
-                                {filtered.filter((c) => c.call_status === 'ringing' || c.call_status === 'dialing' || c.call_status === 'initiated').length}
+                                {filtered.filter((c) => ['ringing', 'dialing', 'initiated'].includes(c.call_status.toLowerCase())).length}
                             </p>
                         </div>
                     </div>
@@ -402,7 +401,9 @@ export default function CallerLivePage() {
                                 ) : (
                                     filtered.map((call) => {
                                         const callTime = formatCallTime(call.call_start_time || '');
-                                        const isRinging = ['ringing', 'dialing', 'initiated'].includes(call.call_status.toLowerCase());
+                                        const statusLower = call.call_status.toLowerCase();
+                                        const isRinging = ['ringing', 'dialing', 'initiated'].includes(statusLower);
+                                        const isAnswered = ['answered', 'picked', 'connected'].includes(statusLower);
 
                                         return (
                                             <tr
@@ -446,7 +447,7 @@ export default function CallerLivePage() {
 
                                                 {/* Member */}
                                                 <td className="px-6 py-4 text-sm font-bold text-primary">
-                                                    {call.agentName || call.caller_agent || call.memberName || '—'}
+                                                    {call.agentName || call.caller_agent || (call.agent_email as string) || call.memberName || '—'}
                                                 </td>
 
                                                 {/* Call Group */}
@@ -463,8 +464,8 @@ export default function CallerLivePage() {
                                                 {/* Status */}
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center gap-2">
-                                                        <div className={`w-2 h-2 rounded-full ${isRinging ? 'bg-warning animate-bounce' : 'bg-neutral-300'}`} />
-                                                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isRinging ? 'text-warning-700' : 'text-neutral-500'}`}>
+                                                        <div className={`w-2 h-2 rounded-full ${isRinging ? 'bg-orange-400 animate-bounce' : isAnswered ? 'bg-green-500 animate-pulse' : 'bg-neutral-300'}`} />
+                                                        <span className={`text-[11px] font-bold uppercase tracking-wider ${isRinging ? 'text-orange-700' : isAnswered ? 'text-green-700' : 'text-neutral-500'}`}>
                                                             {call.call_status}
                                                         </span>
                                                     </div>
