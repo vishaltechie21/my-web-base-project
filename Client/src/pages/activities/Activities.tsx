@@ -30,11 +30,13 @@ import { removeSingleZohoFilterValue } from "../../utils/zohoFilters";
 import { FieldSelectionModal } from "../../components/modals/FieldSelectionModal";
 
 import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
+import { useActivityLog } from '../../hooks/useActivityLog';
 
 export default function Activities() {
   const { data: user } = useProfile();
   const navigate = useNavigate();
   const location = useLocation();
+  const { logActivity } = useActivityLog();
   const { taskId, taskType } = useParams<{
     taskId?: string;
     taskType?: string;
@@ -333,6 +335,7 @@ export default function Activities() {
   }, [user, filter, taskStatus, taskId, isCreateTaskPage, leadId, loadTask, loadTasks]);
 
   const handleTaskClick = (task: TaskWithDetails) => {
+    logActivity('task_viewed', 'action', { taskId: task.id, taskType: task.task_type, subject: task.subject });
     if (leadId) {
       navigate(`/activities/${task.id}?leadId=${leadId}`);
     } else {
@@ -341,6 +344,7 @@ export default function Activities() {
   };
 
   const handleTaskUpdated = () => {
+    logActivity('task_updated', 'action', { taskId });
     if (taskId) {
       // Reload the task
       loadTask(taskId);
@@ -356,6 +360,7 @@ export default function Activities() {
   };
 
   const handleTaskCreated = () => {
+    logActivity('task_created', 'action', { leadId });
     if (leadId) {
       navigate(`/leads/profile/${leadId}`);
     } else {

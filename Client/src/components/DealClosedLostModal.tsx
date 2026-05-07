@@ -8,6 +8,7 @@ import { unitReleaseRequestService } from '../services/unitReleaseRequestService
 import { NumberInput } from './NumberInput'
 import { useFeatures } from '../hooks/useFeatures'
 import { useProfile } from '../hooks/useProfile'
+import { useActivityLog } from '../hooks/useActivityLog'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
 
 const bringSwalToFront = () => {
@@ -68,6 +69,7 @@ export default function DealClosedLostModal({
 }: DealClosedLostModalProps) {
   const { hasFeature } = useFeatures()
   const { data: profile } = useProfile()
+  const { logActivity } = useActivityLog()
   const hasInventoryFeature = hasFeature('inventory_management')
   const [budget, setBudget] = useState('')
   const [lossReason, setLossReason] = useState('')
@@ -347,6 +349,7 @@ export default function DealClosedLostModal({
       // Close modal first, then show success message
       onClose()
       onSuccess()
+      logActivity('deal_lost', 'action', { leadId, budget: Number(budget), lossReason: lossReason === 'Other' ? customReason.trim() : lossReason })
 
       // Use setTimeout to ensure modal is fully closed and removed from DOM before showing SweetAlert
       setTimeout(async () => {

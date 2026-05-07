@@ -145,6 +145,7 @@ import CommunicationsTest from './pages/tools/CommunicationsTest'
 import CreateNotice from './pages/hr/CreateNotice'
 import ActiveSessions from './pages/sessions/ActiveSessions'
 import ActivityLogs from './pages/sessions/ActivityLogs'
+import ReportsPage from './pages/sessions/Reports'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -176,6 +177,7 @@ export default function App() {
                           }
                         >
                           <Route path="/dashboard" element={<DashboardRoute />} />
+                          <Route path="/performance-reports" element={<ReportsPage />} />
                           <Route path="/leads" element={
                             <FeatureGuard feature="leads">
                               <Leads />
@@ -1683,6 +1685,12 @@ export default function App() {
                           <Route path="/activity-logs" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <ActivityLogs />
+                            </RoleGuard>
+                          } />
+                          
+                          <Route path="/performance-reports" element={
+                            <RoleGuard allowedRoles={['organization', 'manager']}>
+                              <ReportsPage />
                             </RoleGuard>
                           } />
 

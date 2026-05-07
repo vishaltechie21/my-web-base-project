@@ -920,6 +920,7 @@ export default function Leads() {
         timer: 1500,
         showConfirmButton: false
       })
+      logActivity('leads_exported', 'action', { format: exportFormat, count: dataset.length })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({
@@ -1394,6 +1395,11 @@ export default function Leads() {
         icon: 'success',
         timer: 1800,
         showConfirmButton: false
+      })
+      logActivity('bulk_leads_assigned', 'action', {
+        count: leadIds.length,
+        assignedTo: userName,
+        assignedToId: userId
       })
     } catch (error) {
       console.error('Bulk assign failed:', error)

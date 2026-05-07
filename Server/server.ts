@@ -34,6 +34,8 @@ import aiCallingRoutes from './src/routes/aiCalling.js';
 import callerdeskRoutes from './src/routes/callerdesk.js';
 import { sipService } from './src/services/sipService.js';
 import { aiCallingService } from './src/services/aiCallingService.js';
+import { ActivityLogController } from './src/controllers/activityLogController.js';
+import { AnalyticsService } from './src/services/AnalyticsService.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
@@ -1120,6 +1122,33 @@ io.on('connection', async (socket: Socket) => {
       callback?.({ success: true, data: data || [] });
     } catch (error) {
       console.error('❌ [Socket] Error fetching session activity logs:', error);
+      callback?.({ success: false, error: 'Internal server error' });
+    }
+  });
+
+  // ANALYTICS: Generate performance and activity reports
+  socket.on('get-performance-report', async (params: any, callback: Function) => {
+    try {
+      const userId = socket.handshake.query.userId || socket.handshake.auth.userId;
+      if (!userId) { callback?.({ success: false, error: 'Not authenticated' }); return; }
+
+      const { targetUserId, startDate, endDate } = params || {};
+      if (!startDate || !endDate) { callback?.({ success: false, error: 'Start and End dates required' }); return; }
+
+      const report = await AnalyticsService.generatePerformanceReport({
+        userId: targetUserId,
+        startDate,
+        endDate
+      });
+
+      if (!report) {
+        callback?.({ success: false, error: 'No activity data found for the selected period' });
+        return;
+      }
+
+      callback?.({ success: true, data: report });
+    } catch (error) {
+      console.error('❌ [Socket] Error generating performance report:', error);
       callback?.({ success: false, error: 'Internal server error' });
     }
   });

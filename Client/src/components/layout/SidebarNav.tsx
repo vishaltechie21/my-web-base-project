@@ -985,6 +985,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             collapsed={collapsed}
             {...guardProps}
           />
+          <NavItem
+            to="/performance-reports"
+            icon={<i className="fas fa-chart-line" aria-hidden></i>}
+            label="Performance Reports"
+            onClick={onNavigate}
+            collapsed={collapsed}
+            {...guardProps}
+          />
         </div>
       )}
     </div>
