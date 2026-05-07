@@ -21,7 +21,7 @@ const firebaseConfig: FirebaseOptions = {
 
 const app = initializeApp(firebaseConfig);
 
-let messaging: any = null;
+let messaging: ReturnType<typeof getMessaging> | null = null;
 let messagingInitialized = false;
 
 async function ensureMessagingInitialized(): Promise<void> {
@@ -46,7 +46,7 @@ async function ensureMessagingInitialized(): Promise<void> {
   try {
     messaging = getMessaging(app);
 
-    onMessage(messaging, (_payload: any) => {
+    onMessage(messaging!, (_payload: unknown) => {
       // You can show in-app notifications here
     });
   } catch (error) {

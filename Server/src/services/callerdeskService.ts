@@ -1488,7 +1488,7 @@ export class CallerDeskService {
       const destNum = p.DestinationNumber ? String(p.DestinationNumber) : (p.to_number ? String(p.to_number) : '');
       const dialWhomNum = p.DialWhomNumber ? String(p.DialWhomNumber) : (p.dial_whom_number ? String(p.dial_whom_number) : (p.agent_number ? String(p.agent_number) : ''));
 
-      const rawDirection = (p.Direction || p.direction || '').toUpperCase();
+      const rawDirection: string = (p.Direction || p.direction || '').toUpperCase();
 
       // Determine call type and party mapping
       let callType: 'inbound' | 'outbound' = 'inbound';

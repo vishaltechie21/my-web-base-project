@@ -14,5 +14,5 @@ const firebaseConfig: FirebaseOptions = {
 };
 
 const app = initializeApp(firebaseConfig);
-export const messaging: any = getMessaging(app);
+export const messaging = getMessaging(app);
 

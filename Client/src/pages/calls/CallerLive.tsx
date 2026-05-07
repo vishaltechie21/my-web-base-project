@@ -28,6 +28,28 @@ interface LiveCall {
     callerNumber?: string;
     caller_agent?: string;
     type?: string;
+    agent_email?: string;
+    memberName?: string;
+    resolvedAgentName?: string;
+    [key: string]: unknown;
+}
+
+interface RawCallLog {
+    id: string;
+    organization_id: string;
+    lead_id: string | null;
+    agent_id: string | null;
+    smartflo_call_id: string;
+    caller_number: string;
+    called_number: string | null;
+    call_type: string;
+    call_status: string;
+    call_start_time: string | null;
+    tata_agent_name: string | null;
+    calling_platform: string | null;
+    webhook_metadata: Record<string, unknown> | null;
+    agent?: { name: string };
+    resolvedAgentName?: string;
     [key: string]: unknown;
 }
 
@@ -106,7 +128,7 @@ export default function CallerLivePage() {
             if (qErr) throw qErr;
 
             // Post-process to resolve names from emails if they were missed in the join
-            const callsWithEmails = (data || []).filter((c: any) => !c.agent?.name && (c.webhook_metadata as any)?.agent_email);
+            const callsWithEmails = (data as unknown as RawCallLog[] || []).filter((c) => !c.agent?.name && (c.webhook_metadata as Record<string, unknown>)?.agent_email);
 
             if (callsWithEmails.length > 0) {
                 const { data: userData } = await supabase
@@ -115,8 +137,8 @@ export default function CallerLivePage() {
                     .eq('organization_id', organizationId);
 
                 if (userData) {
-                    (data || []).forEach((c: any) => {
-                        const email = (c.webhook_metadata as any)?.agent_email;
+                    (data as unknown as RawCallLog[] || []).forEach((c) => {
+                        const email = (c.webhook_metadata as Record<string, string>)?.agent_email;
                         if (email) {
                             const user = userData.find(u => u.email?.toLowerCase() === email.toLowerCase());
                             if (user) {
@@ -128,20 +150,23 @@ export default function CallerLivePage() {
             }
 
             setLiveCalls(
-                (data || []).map((c: any) => ({
-                    ...c,
-                    smartflo_call_id: c.smartflo_call_id || c.id,
-                    caller_number: c.caller_number || '',
-                    call_type: c.call_type === 'outbound' ? 'outbound' : 'inbound',
-                    deskPhone: (c.webhook_metadata as any)?.DeskPhone || (c.webhook_metadata as any)?.to_number || (c.webhook_metadata as any)?.deskphone || '—',
-                    callGroup: (c.webhook_metadata as any)?.CallGroup || (c.webhook_metadata as any)?.call_group || (c.call_type === 'inbound' ? 'IVR' : 'Outbound'),
-                    channel: c.calling_platform || 'CallerDesk',
-                    receiverNumber: c.called_number || '—',
-                    callerNumber: c.caller_number || '—',
-                    agentName: c.agent?.name || c.resolvedAgentName || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || (c.webhook_metadata as any)?.agent_email || '—',
-                    caller_agent: c.agent?.name || c.resolvedAgentName || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || (c.webhook_metadata as any)?.agent_email || '—',
-                    type: (c.webhook_metadata as any)?.type || 'active'
-                }))
+                (data as unknown as RawCallLog[] || []).map((c) => {
+                    const metadata = (c.webhook_metadata as Record<string, unknown>) || {};
+                    return {
+                        ...c,
+                        id: c.smartflo_call_id || c.id,
+                        caller_number: c.caller_number || '',
+                        call_type: c.call_type === 'outbound' ? 'outbound' : 'inbound',
+                        deskPhone: String(metadata.DeskPhone || metadata.to_number || metadata.deskphone || '—'),
+                        callGroup: String(metadata.CallGroup || metadata.call_group || (c.call_type === 'inbound' ? 'IVR' : 'Outbound')),
+                        channel: c.calling_platform || 'CallerDesk',
+                        receiverNumber: c.called_number || '—',
+                        callerNumber: c.caller_number || '—',
+                        agentName: c.agent?.name || c.resolvedAgentName || c.tata_agent_name || String(metadata.agent_name || metadata.agent_email || '—'),
+                        caller_agent: c.agent?.name || c.resolvedAgentName || c.tata_agent_name || String(metadata.agent_name || metadata.agent_email || '—'),
+                        type: String(metadata.type || 'active')
+                    };
+                })
             );
         } catch (err) {
             console.error('Error loading live calls:', err);
@@ -158,18 +183,19 @@ export default function CallerLivePage() {
         const socket = metaSocket.connect(user.id);
         if (!socket) return;
 
-        const handleStatusUpdate = (data: any) => {
+        const handleStatusUpdate = (data: Record<string, unknown>) => {
+            const payload = data as Record<string, string>;
             const organizationId = user.organization_id || user.id;
-            if (data.organizationId !== organizationId) return;
+            if (payload.organizationId !== organizationId) return;
 
-            if (user.role === 'agent' && data.agentId !== user.id) return;
+            if (user.role === 'agent' && payload.agentId !== user.id) return;
 
             setLiveCalls(prev => {
-                const index = prev.findIndex(c => c.smartflo_call_id === data.callId || c.id === data.callId);
+                const index = prev.findIndex(c => c.smartflo_call_id === payload.callId || c.id === payload.callId);
 
                 // If call is now completed or no longer live, remove it immediately
                 const terminalStatuses = ['completed', 'missed', 'failed', 'ended', 'hangup', 'hungup', 'canceled', 'cancelled', 'rejected', 'busy'];
-                if (terminalStatuses.includes(data.callStatus.toLowerCase()) || (data.type && data.type !== 'live_call')) {
+                if (terminalStatuses.includes(String(payload.callStatus || '').toLowerCase()) || (payload.type && payload.type !== 'live_call')) {
                     if (index >= 0) return prev.filter((_, i) => i !== index);
                     return prev;
                 }
@@ -178,33 +204,34 @@ export default function CallerLivePage() {
                     const next = [...prev];
                     next[index] = {
                         ...next[index],
-                        ...data,
-                        call_status: data.callStatus,
+                        ...payload,
+                        call_status: String(payload.callStatus || ''),
                         id: prev[index].id
                     };
                     return next;
                 } else {
                     // Show all live/active statuses (including ringing/initiated)
-                    if (['ringing', 'dialing', 'initiated', 'answered', 'picked', 'connected'].includes(data.callStatus.toLowerCase()) || data.type === 'live_call') {
+                    if (['ringing', 'dialing', 'initiated', 'answered', 'picked', 'connected'].includes(String(payload.callStatus || '').toLowerCase()) || payload.type === 'live_call') {
                         return [{
-                            id: data.callId,
-                            smartflo_call_id: data.callId,
-                            call_status: data.callStatus,
-                            call_start_time: data.timestamp,
-                            caller_agent: data.agentName || '—',
-                            ...data
-                        } as any, ...prev];
+                            id: String(payload.callId),
+                            smartflo_call_id: String(payload.callId),
+                            call_status: String(payload.callStatus),
+                            call_start_time: String(payload.timestamp),
+                            caller_agent: String(payload.agentName || '—'),
+                            ...payload
+                        } as unknown as LiveCall, ...prev];
                     }
                 }
                 return prev;
             });
         };
 
-        const handleCallCompleted = (data: any) => {
+        const handleCallCompleted = (data: Record<string, unknown>) => {
+            const payload = data as Record<string, string>;
             const organizationId = user.organization_id || user.id;
-            if (data.organizationId !== organizationId) return;
+            if (payload.organizationId !== organizationId) return;
 
-            setLiveCalls(prev => prev.filter(c => c.smartflo_call_id !== data.callId && c.id !== data.callId));
+            setLiveCalls(prev => prev.filter(c => c.smartflo_call_id !== payload.callId && c.id !== payload.callId));
         };
 
         socket.on('call-status-update', handleStatusUpdate);
@@ -227,7 +254,7 @@ export default function CallerLivePage() {
         return () => clearInterval(interval);
     }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadLiveCalls]);
 
-    const handleAction = (type: 'monitor' | 'transfer', call: LiveCall) => {
+    const handleAction = (type: 'monitor' | 'transfer', _call: LiveCall) => {
         Swal.fire({
             title: `${type.charAt(0).toUpperCase() + type.slice(1)} Feature`,
             text: `Real-time call ${type} is coming soon for CallerDesk integration.`,
@@ -462,7 +489,7 @@ export default function CallerLivePage() {
 
                                                 {/* Desk Phone */}
                                                 <td className="px-6 py-4 text-sm font-medium text-neutral-700">
-                                                    {call.deskPhone || (call.webhook_metadata as any)?.DeskPhone || '—'}
+                                                    {call.deskPhone || (call.webhook_metadata as Record<string, unknown>)?.DeskPhone as string || '—'}
                                                 </td>
 
                                                 {/* Caller */}
