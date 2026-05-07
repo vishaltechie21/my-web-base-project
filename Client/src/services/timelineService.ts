@@ -1,4 +1,4 @@
-import type { Database, Json } from '../../supabase/types/database.types';
+import type { Database, Json } from '../types/db';
 import { API_BASE_URL, getAuthHeaders } from '../api';
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline';
 

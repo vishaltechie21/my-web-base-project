@@ -79,7 +79,7 @@ export default function MissedCallNotifications() {
 
         if (error) throw error;
 
-        setMissedCalls(data as MissedCall[] || []);
+        setMissedCalls(((data ?? []) as unknown) as MissedCall[]);
         if (count !== null) setTotalCount(count);
       } catch (err) {
         console.error('Error fetching missed calls:', err);

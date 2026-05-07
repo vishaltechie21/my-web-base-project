@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { whatsappService, type WhatsAppTemplate, type WhatsAppWorkflow, type WhatsAppWorkflowStepInsert, type WhatsAppButton } from '../../services/whatsappService';
-import type { Json } from '../../../supabase/types/database.types';
+import type { Json } from '../../types/db';
 
 export default function WhatsAppWorkflowBuilder() {
   const { id } = useParams<{ id: string }>();

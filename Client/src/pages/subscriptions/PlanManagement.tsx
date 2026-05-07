@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase'
 import Swal from 'sweetalert2'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 
 type SubscriptionPlanInsert = Database['public']['Tables']['subscription_plans']['Insert']
 type SubscriptionPlanUpdate = Database['public']['Tables']['subscription_plans']['Update']

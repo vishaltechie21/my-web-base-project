@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { API_BASE_URL, getAuthHeaders } from '../api';
-import type { Database } from '../../supabase/types/database.types';
+import type { Database } from '../types/db';
 
 export interface WhatsAppTemplate {
     id: string;

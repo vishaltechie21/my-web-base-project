@@ -133,7 +133,7 @@ export default function CreateOnboarding() {
         }
 
         // Process departments
-        const normalizedDepartments: Department[] = (deptsRes || []).map((dept: any) => ({
+        const normalizedDepartments: Department[] = (deptsRes || []).map((dept) => ({
           id: String(dept.id),
           name: String(dept.name ?? ''),
           is_active: dept.is_active ?? false

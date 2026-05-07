@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import Swal from 'sweetalert2'
 import { createLeadUpdateTimelineEvent } from '../utils/timelineUtils'
-import type { Database } from '../../supabase/types/database.types'
+import type { Database } from '../types/db'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 

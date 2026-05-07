@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../types/db'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
