@@ -68,8 +68,25 @@ export type OrganizationPermission =
   | 'approve_payroll_org'
   | 'configure_biometric'
   | 'manage_hr_tasks'
-  | 'manage_departments' 
-
+  | 'manage_departments'
+  | 'access_leads'
+  | 'access_leads_readonly'
+  | 'access_lead_profile'
+  | 'access_open_tasks'
+  | 'access_closed_tasks'
+  | 'access_task_performance'
+  | 'access_call_history'
+  | 'access_caller_desk'
+  | 'export_leads'
+  | 'export_calls'
+  | 'export_tasks'
+  | 'export_deals'
+  | 'manage_assignment_rules'
+  | 'access_deals'
+  | 'access_won_deals'
+  | 'access_lost_deals'
+  | 'access_reopen_requests'
+  | 'create_task';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

@@ -33,6 +33,9 @@ import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 import { StatCard } from '../../components/StatCards'
+import { usePermissions } from '../../components/layout/permissions-context'
+import { useFeatures } from '../../hooks/useFeatures'
+import { canUserViewLeads, canUserViewLeadProfile, canUserAssignLead, canUserExportLeads } from '../../utils/crmAccess'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -48,6 +51,10 @@ export default function Leads() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { agentId } = useParams<{ agentId?: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
+  const { hasPermission } = usePermissions()
+  const { hasFeature } = useFeatures()
+  
+  const isReadOnly = hasPermission('access_leads_readonly') && !hasPermission('access_leads')
   const [rows, setRows] = useState<LeadRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -128,8 +135,10 @@ export default function Leads() {
     return text.substring(0, maxLength) + '...';
   };
 
-  // Check if user has permission to view leads
-  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'independent_agent' || profile?.role === 'channel_partner'
+  // Check if user has permission to view leads using the centralized utility
+  const canViewLeads = canUserViewLeads(profile, hasPermission, hasFeature)
+  const canAssignLeads = canUserAssignLead(profile, hasPermission)
+  const canExportLeads = canUserExportLeads(profile, hasPermission)
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
@@ -1023,7 +1032,26 @@ export default function Leads() {
   }, [paginatedRows.length]) // Re-run when table content changes
 
   const handleRowClick = (leadId: string) => {
-    navigate(`/leads/profile/${leadId}`, { state: { backTo: `${location.pathname}${location.search}` } })
+    // If in selection mode, clicking the row toggles selection
+    if (isSelectionMode) {
+      handleSelectLead(leadId)
+      return
+    }
+
+    if (!canUserViewLeadProfile(profile, hasPermission, hasFeature)) {
+      void Swal.fire({
+        title: 'Access Denied',
+        text: 'You do not have permission to view lead profiles.',
+        icon: 'warning',
+        timer: 2000,
+        showConfirmButton: false
+      })
+      return
+    }
+    // Small timeout to ensure click feedback and prevent event issues
+    setTimeout(() => {
+      navigate(`/leads/profile/${leadId}`, { state: { backTo: `${location.pathname}${location.search}` } })
+    }, 10)
   }
 
   const handleCardClick = (source: string) => {
@@ -1858,7 +1886,7 @@ export default function Leads() {
                   {(profile?.role === 'organization' || profile?.role === 'administrator') && (
                     <button
                       onClick={handleRefreshHousingLeads}
-                      disabled={isRefreshingHousing}
+                      disabled={isRefreshingHousing || isReadOnly}
                       className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Refresh Housing.com Leads"
                     >
@@ -2054,13 +2082,15 @@ export default function Leads() {
                       )}
                     </div>
                     <div className="flex items-center space-x-2 sm:ml-4">
-                      <button
-                        onClick={() => handleExportFilteredResults('csv')}
-                        className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                      >
-                        <i className="fas fa-download mr-1"></i>
-                        Export Results
-                      </button>
+                      {canExportLeads && (
+                        <button
+                          onClick={() => handleExportFilteredResults('csv')}
+                          className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                        >
+                          <i className="fas fa-download mr-1"></i>
+                          Export Results
+                        </button>
+                      )}
                       <button
                         data-filter-toggle="true"
                         onMouseDown={(e) => e.stopPropagation()}
@@ -2090,7 +2120,7 @@ export default function Leads() {
 
 
 
-            {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+            {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
               <div className="mb-6">
                 <div
                   className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl px-6 py-4 bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1] shadow-lg border border-[#3a67b1]"
@@ -2120,19 +2150,19 @@ export default function Leads() {
                     </button>
 
 
-                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
                       <button
                         onClick={handleOpenBulkAssignModal}
-                        disabled={!canBulkAssign}
-                        title={bulkAssignDisabledReason || 'Bulk assign selected leads'}
-                        className={`inline-flex items-center gap-2 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md ${canBulkAssign ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-emerald-300 cursor-not-allowed'}`}>
+                        disabled={!canBulkAssign || !canAssignLeads}
+                        title={!canAssignLeads ? 'You do not have permission to assign leads' : (bulkAssignDisabledReason || 'Bulk assign selected leads')}
+                        className={`inline-flex items-center gap-2 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md ${canBulkAssign && canAssignLeads ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-emerald-300 cursor-not-allowed'}`}>
                         <i className="fas fa-user-plus text-sm"></i>
                         Bulk Assign
                       </button>
                     )}
 
 
-                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                    {!isReadOnly && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleBulkDelete}
                         className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-all duration-200 shadow-sm hover:shadow-md">
@@ -2197,7 +2227,7 @@ export default function Leads() {
                         </div>
 
                         <div className='flex flex-row items-center '>
-                          {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                          {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
                             <div className="relative flex items-center mr-3">
                               <div className="relative">
                                 <button
@@ -2367,7 +2397,7 @@ export default function Leads() {
                               </th>
                             )}
                             <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
-                              {(profile?.role === 'organization' || profile?.role === 'administrator') ? (
+                              {!isReadOnly && (profile?.role === 'organization' || profile?.role === 'administrator') ? (
                                 <>
                                   <i className="fas fa-cog mr-2"></i>
                                   Actions
@@ -2487,10 +2517,8 @@ export default function Leads() {
                               )}
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
-
-                                  {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
+                                  {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator' || profile?.role === 'other') && (
                                     <div className="flex flex-col items-center space-y-3">
-
                                       {row.assigned_user ? (
                                         <>
                                           <span className="bg-success-light text-success-dark px-3 py-2 rounded-lg text-xs font-semibold flex items-center">
@@ -2503,8 +2531,8 @@ export default function Leads() {
                                               handleAssignLead(row)
                                             }}
                                             className="bg-warning text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                            title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot reassign junk or unqualified leads' : 'Reassign Lead'}
-                                            disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
+                                            title={!canAssignLeads ? 'You do not have permission to reassign leads' : (row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot reassign junk or unqualified leads' : 'Reassign Lead')}
+                                            disabled={!canAssignLeads || viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                           >
                                             <i className="fas fa-user-edit mr-2"></i>
                                             Reassign
@@ -2517,8 +2545,8 @@ export default function Leads() {
                                             handleAssignLead(row)
                                           }}
                                           className="bg-primary text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                          title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead'}
-                                          disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
+                                          title={!canAssignLeads ? 'You do not have permission to assign leads' : (row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead')}
+                                          disabled={!canAssignLeads || viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                         >
                                           <i className="fas fa-user-plus mr-2"></i>
                                           Assign
@@ -2526,6 +2554,7 @@ export default function Leads() {
                                       )}
                                     </div>
                                   )}
+
 
                                   {profile?.role !== 'organization' && profile?.role !== 'manager' && profile?.role !== 'administrator' && row.assigned_user && (
                                     <div className="text-sm text-neutral-600">

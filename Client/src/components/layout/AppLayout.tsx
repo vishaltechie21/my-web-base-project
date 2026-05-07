@@ -15,6 +15,7 @@ import { SessionContextApi } from '../../services/sessionContextService'
 import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
+import { usePermissions } from './permissions-context'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
 
 export default function AppLayout() {
@@ -37,7 +38,10 @@ export default function AppLayout() {
   const { activeModule } = useModule()
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
+  const { hasPermission } = usePermissions()
   const hasHRMSFeature = hasFeature('hrms')
+  const canAccessLeads = hasPermission('access_leads') || hasPermission('access_leads_readonly')
+
   const location = useLocation()
 
   const pageHint = useMemo(() => {
@@ -628,8 +632,8 @@ export default function AppLayout() {
               
               
               {hasHRMSFeature && profile?.role !== 'hr' && (
-                (profile?.role !== 'other' || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
-                  <div className="mr-1 flex items-center gap-1 rounded-full border border-neutral-200/70 bg-neutral-100/80 p-1 shadow-inner sm:mr-2">
+                (profile?.role !== 'other' || canAccessLeads || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
+                  <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                     <button
                       onClick={() => { void attemptNavigation('/dashboard') }}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer sm:text-sm ${activeModule === 'crm'

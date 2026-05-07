@@ -6,6 +6,7 @@ export type PermissionsContextValue = {
   permissions: OrganizationPermission[]
   hasPermission: (permission: OrganizationPermission) => boolean
   isLoading: boolean
+  refreshPermissions: () => Promise<void>
 }
 
 export const PermissionsContext = createContext<PermissionsContextValue | undefined>(undefined)

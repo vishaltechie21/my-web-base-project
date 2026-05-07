@@ -2,8 +2,20 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { useEffect, useState, useRef, type MouseEvent, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
+import { usePermissions } from './permissions-context'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import {
+  canUserViewOpenTasks,
+  canUserViewClosedTasks,
+  canUserViewTaskPerformance,
+  canUserViewCallHistory,
+  canUserViewCallerDesk,
+  canUserViewDeals,
+  canUserViewWonDeals,
+  canUserViewLostDeals,
+  canUserViewReopenRequests
+} from '../../utils/crmAccess'
 
 type DisabledAttemptHandler = (to?: string) => void
 
@@ -196,6 +208,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
+  const { hasPermission } = usePermissions()
 
   // Role-based sections (not feature-dependent)
   const showTeamSection = profile?.role === 'organization'
@@ -203,15 +216,35 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
   // Feature-based access
   const hasLeadsFeature = hasFeature('leads')
-  const hasDealsFeature = hasFeature('deals')
-  const hasCallingFeature = hasFeature('calling')
-  const hasTasksFeature = hasFeature('tasks')
   const hasIntegrationsFeature = hasFeature('integrations')
   const hasAssignmentRulesFeature = hasFeature('assignment_rules')
   const hasTeamManagementFeature = hasFeature('team_management')
   const hasInventoryManagementFeature = hasFeature('inventory_management')
   const hasOrganizationsManagementFeature = hasFeature('organizations_management')
   const hasLiveMessagesFeature = hasFeature('live_messages')
+
+  // Derived Access Controls (Cleaner Logic)
+  const canAccessLeads = hasLeadsFeature || hasPermission('access_leads') || hasPermission('access_leads_readonly')
+
+  const showOpenTasks = canUserViewOpenTasks(profile || null, hasPermission, hasFeature)
+  const showClosedTasks = canUserViewClosedTasks(profile || null, hasPermission, hasFeature)
+  const showTaskPerformance = canUserViewTaskPerformance(profile || null, hasPermission, hasFeature)
+  const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance
+
+  const showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
+  const showCallerDesk = canUserViewCallerDesk(profile || null, hasPermission, hasFeature)
+  const canAccessCalling = (showCallHistory || showCallerDesk) && profile?.role !== 'administrator'
+
+  const showDeals = canUserViewDeals(profile || null, hasPermission, hasFeature)
+  const showWonDeals = canUserViewWonDeals(profile || null, hasPermission, hasFeature)
+  const showLostDeals = canUserViewLostDeals(profile || null, hasPermission, hasFeature)
+  const showReopenRequests = canUserViewReopenRequests(profile || null, hasPermission, hasFeature)
+  const canAccessDealsMenu = showDeals || showWonDeals || showLostDeals || showReopenRequests || profile?.role === 'agent'
+
+
+  // Specific Action Permissions
+  const canCreateLeads = profile?.role !== 'administrator' && !hasPermission('access_leads_readonly')
+  const canImportLeads = profile?.role === 'organization' && !hasPermission('access_leads_readonly')
 
   // Organizations section - only for administrators with the feature
   const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature
@@ -344,10 +377,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       </div>
 
 
-      {hasLeadsFeature && (
+      {canAccessLeads && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('leads')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
-            title="Lead Management"
+            title="Leads"
             icon={<i className="fas fa-users"></i>}
             isOpen={leadsOpen}
             onClick={() => handleDropdownToggle('leads')}
@@ -361,10 +394,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && leadsOpen && (
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to={`${getRoleBasedRoute('/leads', profile?.role)}?status=all`} end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={handleLeadsClick} collapsed={collapsed} {...guardProps} />
-              {profile?.role !== 'administrator' && (
+              {canCreateLeads && (
                 <NavItem to={getRoleBasedRoute('/leads/create-leads', profile?.role)} icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
-              {profile?.role === 'organization' && (
+              {canImportLeads && (
                 <NavItem to={getRoleBasedRoute('/leads/import', profile?.role)} icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
             </div>
@@ -385,7 +418,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 collapsed={false}
                 {...guardProps}
               />
-              {profile?.role !== 'administrator' && (
+              {canCreateLeads && (
                 <NavItem
                   to={getRoleBasedRoute('/leads/create-leads', profile?.role)}
                   icon={<i className="fas fa-plus-circle" aria-hidden></i>}
@@ -398,7 +431,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   {...guardProps}
                 />
               )}
-              {profile?.role === 'organization' && (
+              {canImportLeads && (
                 <NavItem
                   to={getRoleBasedRoute('/leads/import', profile?.role)}
                   icon={<i className="fas fa-file-arrow-up" aria-hidden></i>}
@@ -417,7 +450,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {hasDealsFeature && (
+      {canAccessDealsMenu && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('deals')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Deals Management"
@@ -431,10 +464,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && dealsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} />
-              <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={onNavigate} collapsed={collapsed} />
+              {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />}
+              {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} />}
+              {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} />}
+              {showReopenRequests && <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={onNavigate} collapsed={collapsed} />}
               {profile?.role === 'agent' && (
                 <NavItem
                   to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
@@ -452,10 +485,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {collapsed && dealsOpen && (
             <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
               <div className="p-3 space-y-2">
-                <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />
-                <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />
-                <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />
-                <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />
+                {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />}
+                {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />}
+                {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />}
+                {showReopenRequests && <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />}
                 {profile?.role === 'agent' && (
                   <NavItem
                     to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
@@ -473,7 +506,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {hasCallingFeature && (
+      {canAccessCalling && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('calls')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Call Management"
@@ -487,9 +520,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && callsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-
-              <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="Caller Desk" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              {showCallHistory && (
+                <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              )}
+              {showCallerDesk && (
+                <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="Caller Desk" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              )}
               {(profile?.role === 'organization' || profile?.role === 'administrator') && (
                 <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume" aria-hidden></i>} label="Live Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
@@ -499,9 +535,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {collapsed && callsOpen && (
             <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
               <div className="p-3 space-y-2">
-                <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
-
-                <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="Caller Desk" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                {showCallHistory && (
+                  <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                )}
+                {showCallerDesk && (
+                  <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="Caller Desk" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                )}
                 {(profile?.role === 'organization' || profile?.role === 'administrator') && (
                   <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume" aria-hidden></i>} label="Live Calls" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 )}
@@ -512,7 +551,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {hasTasksFeature && (
+      {canAccessTasks && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('tasks')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Task Management"
@@ -526,18 +565,18 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && tasksOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />
-              <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} {...guardProps} />}
+              {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />}
+              {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={onNavigate} collapsed={collapsed} {...guardProps} />}
             </div>
           )}
 
           {collapsed && tasksOpen && (
             <div className="absolute left-full top-0 ml-3 w-44 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
               <div className="p-3 space-y-2">
-                <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={() => { setTasksOpen(false); handleOpenActivities(); }} collapsed={false} {...guardProps} />
-                <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={() => { setTasksOpen(false); handleOpenClosedActivities(); }} collapsed={false} {...guardProps} />
-                <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={() => { setTasksOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={() => { setTasksOpen(false); handleOpenActivities(); }} collapsed={false} {...guardProps} />}
+                {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={() => { setTasksOpen(false); handleOpenClosedActivities(); }} collapsed={false} {...guardProps} />}
+                {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={() => { setTasksOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />}
               </div>
             </div>
           )}
@@ -645,7 +684,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
       {
-        hasAssignmentRulesFeature && profile?.role === 'organization' && (
+        hasAssignmentRulesFeature && (profile?.role === 'organization' || hasPermission('manage_assignment_rules')) && profile?.role !== 'administrator' && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('rules')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Rules Management"
