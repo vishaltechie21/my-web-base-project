@@ -14,6 +14,7 @@ import TaskWidget from '../../components/TaskWidget'
 import CreateTaskModal from '../../components/CreateTaskModal'
 import Swal from 'sweetalert2'
 import StatCard from '../../components/StatCards'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 // Define colors matching the theme
 const COLORS = {
@@ -34,6 +35,13 @@ const COLORS = {
 
 export default function PerformanceDashboard() {
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+
+  const canViewPerformance = profile?.role === 'administrator' || 
+                            profile?.role === 'organization' || 
+                            profile?.role === 'manager' || 
+                            hasPermission('access_task_performance')
+  
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<TaskWithDetails[]>([])
   const [teamMembers, setTeamMembers] = useState<CrmUserProfile[]>([])
@@ -53,13 +61,15 @@ export default function PerformanceDashboard() {
       )
       setTasks(allTasks)
 
-      // 2. Fetch team members if Org or Manager
-      if (profile.role === 'organization' || profile.role === 'manager') {
+      // 2. Fetch team members if Org, Manager, or Other (Trainer)
+      if (profile.role === 'organization' || profile.role === 'manager' || profile.role === 'other') {
         let query = supabase.from('users').select('*')
 
-        if (profile.role === 'organization') {
-          query = query.eq('organization_id', profile.id)
+        if (profile.role === 'organization' || profile.role === 'other') {
+          // Organizations and Other roles (like Trainers) see everyone in the organization
+          query = query.eq('organization_id', profile.organization_id || profile.id)
         } else {
+          // Managers only see their direct reports
           query = query.eq('parent_id', profile.id)
         }
 
@@ -134,7 +144,7 @@ export default function PerformanceDashboard() {
   // Aggregate stats per user for leaderboard
   const memberPerformance = useMemo(() => {
     return teamMembers
-      .filter(m => m.role !== 'administrator' && m.role !== 'organization')
+      .filter(m => m.role !== 'administrator' && m.role !== 'organization' && m.role !== 'other')
       .map(member => {
         const userTasks = tasks.filter(t => t.agent_id === member.id || t.task_metadata.assigned_to === member.id)
         const total = userTasks.length
@@ -150,7 +160,6 @@ export default function PerformanceDashboard() {
           completionRate
         }
       })
-      .filter(member => member.total > 0)
       .sort((a, b) => b.completionRate - a.completionRate)
   }, [teamMembers, tasks])
 
@@ -170,6 +179,29 @@ export default function PerformanceDashboard() {
   }
 
   const selectedUserName = selectedUserId ? teamMembers.find(m => m.id === selectedUserId)?.name : 'All Team'
+
+  if (!canViewPerformance) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center max-w-md">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
+            <i className="fas fa-lock text-error text-2xl"></i>
+          </div>
+          <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
+          <p className="text-neutral-600 mb-4">
+            You don't have permission to view performance metrics. Please contact your administrator for access.
+          </p>
+          <button
+            onClick={() => navigate(-1)}
+            className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
+          >
+            <i className="fas fa-arrow-left mr-2"></i>
+            Go Back
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -325,13 +357,13 @@ export default function PerformanceDashboard() {
           </div>
         </div>
 
-        {/* Leaderboard / Team List (Only for Org/Manager) */}
-        {(profile?.role === 'organization' || profile?.role === 'manager') && (
+        {/* Leaderboard / Team List (Only for Org/Manager/Other) */}
+        {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
           <div className="lg:col-span-2 bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
                 <i className="fas fa-trophy mr-2 text-neutral-600"></i>
-                {profile.role === 'organization' ? 'Manager & Agent Rankings' : 'Team Performance'}
+                {(profile.role === 'organization' || profile.role === 'other') ? 'Manager & Agent Rankings' : 'Team Performance'}
               </h2>
             </div>
             <div className="overflow-x-auto overflow-y-auto max-h-[500px] pr-2 custom-scrollbar">

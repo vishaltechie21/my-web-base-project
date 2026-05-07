@@ -1252,6 +1252,7 @@ function getMetricsCards({
       )
 
     case 'organization':
+    case 'other':
       return (
         <>
           <StatCard
@@ -1465,6 +1466,7 @@ function getRoleSpecificSections(
       return null
 
     case 'organization':
+    case 'other':
       return (
         <>
           {teamMembers && teamMembers.length > 0 && (
@@ -1486,7 +1488,7 @@ function getRoleSpecificSections(
           )}
           {/* Recent Leads and Empty Container Row */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 mb-8">
-            {/* Recent Leads for Organization */}
+            {/* Recent Leads for Organization/Trainer */}
             {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full">
                 <div className="mb-6">

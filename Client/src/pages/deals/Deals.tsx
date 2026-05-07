@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { fetchDealsBoardRows, fetchDealsStageCounts, bulkDeleteDeals } from '../../services/dealsBoardApi'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import { QuotationService } from '../../services/quotationService'
@@ -66,7 +67,7 @@ export default function Deals() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
-  const { logActivity } = useActivityLog()
+  const { hasPermission } = usePermissions()
 
   //Bulk Selection State
   const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set())
@@ -1245,13 +1246,15 @@ export default function Deals() {
                   )}
                 </div>
                 <div className="flex items-center space-x-2 sm:ml-4">
-                  <button
-                    onClick={() => handleExportFilteredResults('csv')}
-                    className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                  >
-                    <i className="fas fa-download mr-1"></i>
-                    Export Results
-                  </button>
+                  {(profile?.role === 'administrator' || profile?.role === 'organization' || hasPermission('export_deals')) && (
+                    <button
+                      onClick={() => handleExportFilteredResults('csv')}
+                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                    >
+                      <i className="fas fa-download mr-1"></i>
+                      Export Results
+                    </button>
+                  )}
                   <button
                     data-filter-toggle="true"
                     onMouseDown={(e) => e.stopPropagation()}

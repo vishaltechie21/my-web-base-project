@@ -5,6 +5,7 @@ export class AdminAnalyticsController {
   static async getOverview(req: Request, res: Response): Promise<void> {
     try {
       const data = await AdminAnalyticsService.getOverview();
+      // 
       res.json({ success: true, data });
     } catch (error) {
       console.error('❌ Error in AdminAnalyticsController.getOverview:', error);

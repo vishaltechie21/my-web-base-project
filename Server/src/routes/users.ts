@@ -16,6 +16,10 @@ router.post('/managers', authorizeRole(['administrator', 'organization']), UserC
 router.post('/agents', authorizeRole(['administrator', 'organization', 'manager']), UserController.createAgent);
 router.get('/agents', UserController.listAgents);
 
+// Permission management routes
+router.get('/permissions/:role', UserController.getRolePermissions);
+router.put('/permissions/:role', authorizeRole(['organization', 'administrator']), UserController.updateRolePermissions);
+
 // Employee/HRMS routes
 router.get('/profile/:id', UserController.getEmployeeProfile);
 router.put('/profile/:id', UserController.updateEmployeeProfile);
