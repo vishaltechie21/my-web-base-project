@@ -337,7 +337,7 @@ export default function Activities() {
   }, [user, filter, taskStatus, taskId, isCreateTaskPage, leadId, loadTask, loadTasks]);
 
   const handleTaskClick = (task: TaskWithDetails) => {
-    logActivity('task_viewed', 'action', { taskId: task.id, taskType: task.task_type, subject: task.subject });
+    logActivity('task_viewed', 'action', { taskId: task.id, taskType: task.task_metadata?.task_type, subject: task.task_metadata?.task_subject });
     if (leadId) {
       navigate(`/activities/${task.id}?leadId=${leadId}`);
     } else {

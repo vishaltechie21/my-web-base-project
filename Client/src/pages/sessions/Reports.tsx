@@ -25,6 +25,12 @@ interface ActivityLog {
   activity_name: string;
   created_at: string;
   details?: Record<string, unknown>;
+  profiles?: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+  };
 }
 
 interface UserSummary {
@@ -55,6 +61,8 @@ export default function ReportsPage() {
   const [reportData, setReportData] = useState<PerformanceData | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isUsersLoading, setIsUsersLoading] = useState(false)
+  const [includePageViews, setIncludePageViews] = useState(false)
+  const [selectedLog, setSelectedLog] = useState<ActivityLog | null>(null)
 
   const { socket, isConnected } = useSocketContext()
 
@@ -104,7 +112,7 @@ export default function ReportsPage() {
 
       socket.emit('get-performance-report', params, (response: { success: boolean; data?: PerformanceData; error?: string }) => {
         if (response?.success) {
-          setReportData(response.data)
+          setReportData(response.data ?? null)
           toast.success('Report generated successfully')
         } else {
           toast.error(response?.error || 'Failed to generate report')
@@ -144,7 +152,7 @@ export default function ReportsPage() {
   const handleDownloadPDF = () => {
     if (!reportData) return;
     const doc = new jsPDF();
-    const primaryColor = [45, 101, 188]; // Maxpine Primary Blue
+    const primaryColor: [number, number, number] = [45, 101, 188]; // Maxpine Primary Blue
 
     // --- BRAND HEADER ---
     doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
@@ -228,7 +236,7 @@ export default function ReportsPage() {
 
     // --- ACTIVITY LOGS (TIMELINE) SECTION ---
     const filteredLogs = reportData.dailyLogs.filter((log: ActivityLog) => 
-      (log.activity_type || '').toLowerCase() !== 'page_view'
+      includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view'
     );
 
     if (filteredLogs.length > 0) {
@@ -261,6 +269,10 @@ export default function ReportsPage() {
         return null;
       };
 
+      const logTableHead = targetUserId 
+        ? [['Time', 'Action Taken', 'Specific Details']]
+        : [['Time', 'User', 'Action Taken', 'Specific Details']];
+
       const logTableData = filteredLogs.map((log: ActivityLog) => {
         const details = log.details || {};
         const detailParts = Object.entries(details)
@@ -269,17 +281,16 @@ export default function ReportsPage() {
         
         const detailString = detailParts.length > 0 ? detailParts.join(' • ') : (details.module || '—');
         const displayName = (log.activity_name || 'Unknown Action').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+        const time = new Date(log.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
-        return [
-          new Date(log.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
-          displayName,
-          detailString
-        ];
+        return targetUserId
+          ? [time, displayName, detailString]
+          : [time, log.profiles?.name || 'Unknown', displayName, detailString];
       });
 
       autoTable(doc, {
         startY: 35,
-        head: [['Time', 'Action Taken', 'Specific Details']],
+        head: logTableHead,
         body: logTableData,
         headStyles: {
           fillColor: [70, 70, 70],
@@ -291,10 +302,15 @@ export default function ReportsPage() {
           fontSize: 8,
           textColor: [40, 40, 40]
         },
-        columnStyles: {
+        columnStyles: targetUserId ? {
           0: { cellWidth: 30 },
           1: { cellWidth: 60, fontStyle: 'bold' },
           2: { cellWidth: 'auto' }
+        } : {
+          0: { cellWidth: 25 },
+          1: { cellWidth: 35, fontStyle: 'bold' },
+          2: { cellWidth: 45, fontStyle: 'bold' },
+          3: { cellWidth: 'auto' }
         },
         alternateRowStyles: { fillColor: [250, 250, 250] },
         margin: { left: 15, right: 15 }
@@ -325,16 +341,33 @@ export default function ReportsPage() {
     if (!reportData) return;
 
     let csvContent = "data:text/csv;charset=utf-8,";
-    csvContent += "Timestamp,Activity Type,Activity Name,Details\n";
+    const headers = targetUserId 
+      ? ["Timestamp", "Activity Type", "Activity Name", "Details"]
+      : ["Timestamp", "User", "Activity Type", "Activity Name", "Details"];
+    
+    csvContent += headers.join(",") + "\n";
 
-    reportData.dailyLogs.forEach(log => {
-      const row = [
-        new Date(log.created_at).toLocaleString(),
-        log.activity_type,
-        `"${log.activity_name.replace(/"/g, '""')}"`,
-        `"${JSON.stringify(log.details).replace(/"/g, '""')}"`
-      ].join(",");
-      csvContent += row + "\n";
+    const logsToExport = reportData.dailyLogs.filter(log => 
+      includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view'
+    );
+
+    logsToExport.forEach(log => {
+      const details = JSON.stringify(log.details || {}).replace(/"/g, '""');
+      const row = targetUserId
+        ? [
+            new Date(log.created_at).toLocaleString(),
+            log.activity_type,
+            `"${log.activity_name.replace(/"/g, '""')}"`,
+            `"${details}"`
+          ]
+        : [
+            new Date(log.created_at).toLocaleString(),
+            `"${(log.profiles?.name || 'Unknown').replace(/"/g, '""')}"`,
+            log.activity_type,
+            `"${log.activity_name.replace(/"/g, '""')}"`,
+            `"${details}"`
+          ];
+      csvContent += row.join(",") + "\n";
     });
 
     const encodedUri = encodeURI(csvContent);
@@ -585,9 +618,9 @@ export default function ReportsPage() {
                       ))}
                     </Pie>
                     <Tooltip 
-                      formatter={(value: number, _name: string, props: { payload: ActivitySummary }) => [
-                        `${value}% (${props.payload.durationMinutes}m)`,
-                        props.payload.category
+                      formatter={(value: string | number | (string | number)[] | undefined, _name: string | number | undefined, item: { payload: ActivitySummary }) => [
+                        `${value}% (${item.payload.durationMinutes}m)`,
+                        item.payload.category
                       ]}
                     />
                     <Legend />
@@ -670,12 +703,34 @@ export default function ReportsPage() {
           {/* DETAILED ACTIVITY TIMELINE */}
           <div className="bg-white rounded-xl shadow-2xl shadow-neutral-200/50 border border-neutral-100 overflow-hidden">
             <div className="px-10 py-8 border-b border-neutral-50 bg-neutral-50/30 flex items-center justify-between">
-              <div>
-                <h3 className="font-black text-2xl text-neutral-800 tracking-tight">Complete Activity Timeline</h3>
-                <p className="text-xs text-neutral-400 mt-1">Every action performed during the selected period</p>
+              <div className="flex items-center gap-8">
+                <div>
+                  <h3 className="font-black text-2xl text-neutral-800 tracking-tight">Complete Activity Timeline</h3>
+                  <p className="text-xs text-neutral-400 mt-1">Every action performed during the selected period</p>
+                </div>
+                <div className="h-10 w-[1px] bg-neutral-200 hidden md:block"></div>
+                <div 
+                  onClick={() => setIncludePageViews(!includePageViews)}
+                  className="flex items-center gap-3 cursor-pointer select-none group"
+                >
+                  <div className={`relative flex items-center w-12 h-6 p-1 rounded-full transition-all duration-500 ease-in-out ${
+                    includePageViews ? 'bg-primary shadow-inner shadow-black/10' : 'bg-neutral-200'
+                  }`}>
+                    <div className={`w-4 h-4 bg-white rounded-full shadow-md transform transition-all duration-500 ease-in-out flex items-center justify-center ${
+                      includePageViews ? 'translate-x-6' : 'translate-x-0'
+                    }`}>
+                      <i className={`fas ${includePageViews ? 'fa-eye text-primary' : 'fa-eye-slash text-neutral-400'} text-[8px]`}></i>
+                    </div>
+                  </div>
+                  <span className={`text-[10px] font-black uppercase tracking-widest transition-colors duration-300 ${
+                    includePageViews ? 'text-primary' : 'text-neutral-500 group-hover:text-neutral-700'
+                  }`}>
+                    Include Page Views
+                  </span>
+                </div>
               </div>
               <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest">
-                {reportData.dailyLogs.filter((l: ActivityLog) => (l.activity_type || '').toLowerCase() !== 'page_view').length} Actions
+                {reportData.dailyLogs.filter((l: ActivityLog) => includePageViews || (l.activity_type || '').toLowerCase() !== 'page_view').length} Actions
               </span>
             </div>
             <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
@@ -684,14 +739,16 @@ export default function ReportsPage() {
                   <tr className="text-[10px] uppercase font-black text-neutral-400 border-b border-neutral-100 tracking-[0.2em]">
                     <th className="px-8 py-5 w-12"></th>
                     <th className="px-4 py-5">Timestamp</th>
+                    {!targetUserId && <th className="px-4 py-5">User</th>}
                     <th className="px-4 py-5">Action</th>
                     <th className="px-4 py-5">Type</th>
                     <th className="px-4 py-5">Details</th>
+                    <th className="px-8 py-5 text-right">More</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-50/50">
                   {reportData.dailyLogs
-                    .filter((log: ActivityLog) => (log.activity_type || '').toLowerCase() !== 'page_view')
+                    .filter((log: ActivityLog) => includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view')
                     .map((log: ActivityLog, i: number) => {
                     const name = (log.activity_name || '').toLowerCase();
                     const type = (log.activity_type || '').toLowerCase();
@@ -773,6 +830,10 @@ export default function ReportsPage() {
                       icon = 'fas fa-chart-line'; iconColor = 'text-indigo-500'; bgColor = 'bg-indigo-50';
                     } else if (name.includes('feedback')) {
                       icon = 'fas fa-comment-dots'; iconColor = 'text-pink-500'; bgColor = 'bg-pink-50';
+                    } else if (name.includes('document_uploaded') || name.includes('file upload')) {
+                      icon = 'fas fa-cloud-upload-alt'; iconColor = 'text-emerald-600'; bgColor = 'bg-emerald-50';
+                    } else if (name.includes('document_deleted')) {
+                      icon = 'fas fa-file-excel'; iconColor = 'text-red-500'; bgColor = 'bg-red-50';
                     } else if (name.includes('document')) {
                       icon = 'fas fa-file-alt'; iconColor = 'text-amber-600'; bgColor = 'bg-amber-50';
                     } else if (name.includes('boarding') || name.includes('onboarding') || name.includes('offboarding')) {
@@ -870,8 +931,8 @@ export default function ReportsPage() {
                       .filter(Boolean) as string[];
                     
                     // For auto-intercepted API events, show module as a clean badge
-                    const moduleName = details.module || '';
-                    const detailString = detailParts.length > 0 
+                    const moduleName = String(details.module || '');
+                    const detailString: string = detailParts.length > 0 
                       ? detailParts.join(' • ')
                       : (moduleName ? moduleName : '—');
 
@@ -890,6 +951,16 @@ export default function ReportsPage() {
                             {new Date(log.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}
                           </div>
                         </td>
+                        {!targetUserId && (
+                          <td className="px-4 py-4 whitespace-nowrap">
+                            <div className="flex items-center gap-3">
+                              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-black uppercase">
+                                {log.profiles?.name?.substring(0, 2) || '??'}
+                              </div>
+                              <span className="font-bold text-neutral-700">{log.profiles?.name || 'Unknown'}</span>
+                            </div>
+                          </td>
+                        )}
                         <td className="px-4 py-4">
                           <span className="font-bold text-neutral-800">{displayName}</span>
                         </td>
@@ -906,6 +977,14 @@ export default function ReportsPage() {
                         </td>
                         <td className="px-4 py-4 max-w-[300px]">
                           <span className="text-neutral-500 text-xs truncate block" title={detailString}>{detailString}</span>
+                        </td>
+                        <td className="px-8 py-4 text-right">
+                          <button 
+                            onClick={() => setSelectedLog(log)}
+                            className="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-300 hover:text-primary transition-all flex items-center justify-center cursor-pointer"
+                          >
+                            <i className="fas fa-info-circle"></i>
+                          </button>
                         </td>
                       </tr>
                     );
@@ -934,6 +1013,82 @@ export default function ReportsPage() {
           <p className="text-neutral-200 font-bold max-w-md mx-auto">Select a team member and date range to unlock deep performance insights.</p>
         </div>
       )}
+      {/* ACTIVITY DETAIL MODAL */}
+      <AnimatePresence>
+        {selectedLog && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-neutral-900/60 backdrop-blur-sm">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden"
+            >
+              <div className="px-8 py-6 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/50">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                    <i className="fas fa-info-circle text-xl"></i>
+                  </div>
+                  <div>
+                    <h3 className="font-black text-lg text-neutral-800 uppercase tracking-tight">Event Details</h3>
+                    <p className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest">Full Action Metadata</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedLog(null)}
+                  className="w-10 h-10 rounded-full hover:bg-neutral-100 text-neutral-400 transition-all flex items-center justify-center"
+                >
+                  <i className="fas fa-times"></i>
+                </button>
+              </div>
+              
+              <div className="p-8 max-h-[60vh] overflow-y-auto">
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-100">
+                      <p className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-1">Time</p>
+                      <p className="text-sm font-bold text-neutral-700">{new Date(selectedLog.created_at).toLocaleString()}</p>
+                    </div>
+                    <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-100">
+                      <p className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-1">User</p>
+                      <p className="text-sm font-bold text-neutral-700">{selectedLog.profiles?.name || 'Unknown'}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="p-6 bg-neutral-50 rounded-xl border border-neutral-100">
+                    <p className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-3">Action Information</p>
+                    <div className="space-y-2">
+                      <div className="flex justify-between">
+                        <span className="text-xs text-neutral-500 font-bold uppercase tracking-wider">Name:</span>
+                        <span className="text-sm font-black text-primary">{selectedLog.activity_name}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-xs text-neutral-500 font-bold uppercase tracking-wider">Type:</span>
+                        <span className="text-[10px] font-black px-2 py-0.5 bg-neutral-200 rounded uppercase">{selectedLog.activity_type}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-6 bg-neutral-900 rounded-xl border border-neutral-800 shadow-inner">
+                    <p className="text-[10px] font-black text-neutral-500 uppercase tracking-widest mb-4">Metadata Payload</p>
+                    <pre className="text-[11px] text-emerald-400 font-mono overflow-x-auto custom-scrollbar">
+                      {JSON.stringify(selectedLog.details, null, 2)}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-8 bg-neutral-50/80 border-t border-neutral-100 text-center">
+                <button 
+                  onClick={() => setSelectedLog(null)}
+                  className="w-full py-4 bg-primary text-white rounded-xl font-black text-xs uppercase tracking-[0.2em] shadow-xl shadow-primary/30 hover:scale-[1.02] active:scale-95 transition-all"
+                >
+                  Close Insights
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </motion.div>
   )
 }

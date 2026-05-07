@@ -68,7 +68,7 @@ export default function Deals() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
-
+  const { logActivity } = useActivityLog()
   //Bulk Selection State
   const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set())
   const [isSelectionMode, setIsSelectionMode] = useState(false)

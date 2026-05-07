@@ -1677,6 +1677,22 @@ export default function App() {
                             </RoleGuard>
                           } />
 
+                          <Route path="/active-sessions" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <ActiveSessions />
+                            </RoleGuard>
+                          } />
+                          <Route path="/performance-reports" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <ReportsPage />
+                            </RoleGuard>
+                          } />
+                          <Route path="/activity-logs" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <ActivityLogs />
+                            </RoleGuard>
+                          } />
+
                           
                           <Route path="/dashboard" element={<RoleBasedRedirect />} />
                           <Route path="/leads" element={<RoleBasedRedirect />} />

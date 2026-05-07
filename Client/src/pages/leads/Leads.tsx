@@ -54,6 +54,7 @@ export default function Leads() {
   const { data: profile, loading: profileLoading } = useProfile()
   const { hasPermission } = usePermissions()
   const { hasFeature } = useFeatures()
+  const { logActivity } = useActivityLog()
   
   const isReadOnly = hasPermission('access_leads_readonly') && !hasPermission('access_leads')
   const [rows, setRows] = useState<LeadRow[]>([])
