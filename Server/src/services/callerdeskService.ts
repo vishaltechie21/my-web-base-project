@@ -1490,79 +1490,56 @@ export class CallerDeskService {
 
       const rawDirection = (p.Direction || p.direction || '').toUpperCase();
 
-      // Resolve Direction and Party Mapping
+      // Determine call type and party mapping
       let callType: 'inbound' | 'outbound' = 'inbound';
       let customerPhone = sourceNum;
       let agentPhone = destNum;
 
-      if (rawDirection === 'IVR' || rawDirection === 'INBOUND' || rawDirection.includes('IN')) {
+      const callGroup = String(p.CallGroup || p.call_group || '');
+      if (rawDirection === 'IVR' || rawDirection === 'INBOUND' || rawDirection.includes('IN') || callGroup.toLowerCase().includes('incoming')) {
         callType = 'inbound';
-        // Inbound: Source is Customer, Dest is Virtual Number (DID)
         customerPhone = sourceNum;
         agentPhone = dialWhomNum || destNum;
-      } else if (rawDirection === 'WEBOBD' || rawDirection === 'OUTBOUND') {
+      } else {
         callType = 'outbound';
-        // Outbound (Click to Call): Source is Agent, Dest is Customer
-        // (Wait, CallerDesk webhooks for WEBOBD usually put Customer in SourceNumber if it's OBD)
-        // Let's use the explicit from/to from our manual emit if possible
-        if (p.agent_id && p.direction === 'outbound') {
-          agentPhone = p.from_number as string;
-          customerPhone = p.to_number as string;
-        } else {
-          // Default heuristic for CallerDesk WEBOBD webhooks
-          agentPhone = sourceNum || p.agent_number as string;
-          customerPhone = destNum || dialWhomNum;
-        }
+        agentPhone = dialWhomNum || (p.agent_number as string) || sourceNum;
+        customerPhone = destNum || (agentPhone !== sourceNum ? sourceNum : '');
       }
 
-      // Resolve Agent & Lead
+      // Resolve Agent, Lead, and Desk Phone
       let agentId = p.agent_id;
       let agentName = p.member_name || p.MemberName || p.receiver_name || p.agent_name || null;
       let leadId = p.lead_id;
       let leadName = null;
 
-      // Desk Phone (DID) resolution
       let deskPhone = (p.DeskPhone || p.deskphone || p.desk_phone) as string;
       if (!deskPhone) {
-        // If not provided, try to find in matched config (passed through in rawDirection logic or manually)
-        if (callType === 'inbound') {
-          deskPhone = destNum; // DID is usually destination on inbound
-        } else {
-          deskPhone = p.DialWhomNumber as string || p.to_number as string; // Fallback
-        }
+        deskPhone = callType === 'inbound' ? destNum : (p.DialWhomNumber as string || p.to_number as string);
       }
 
+      // 1. Agent Resolution (Priority: Email)
       if (!agentId && (agentPhone || p.agent_email)) {
         const cleanPhone = agentPhone ? (agentPhone as string).replace(/\D/g, '').slice(-10) : null;
         const agentEmail = p.agent_email || null;
 
-        let query = supabase
-          .from('users')
-          .select('id, name')
-          .eq('organization_id', organizationId);
-
+        let query = supabase.from('users').select('id, name').eq('organization_id', organizationId);
         if (agentEmail) {
-          query = query.eq('email', agentEmail);
+          query = query.ilike('email', agentEmail.toLowerCase());
         } else if (cleanPhone) {
           query = query.filter('phone', 'ilike', `%${cleanPhone}%`);
         }
 
         const { data: agent } = await query.maybeSingle();
-
         if (agent) {
           agentId = agent.id;
           if (!agentName) agentName = agent.name;
         }
-      } else if (agentId) {
-        // If we have agentId but no name, fetch it
-        const { data: agent } = await supabase
-          .from('users')
-          .select('name')
-          .eq('id', agentId)
-          .maybeSingle();
-        if (agent && !agentName) agentName = agent.name;
+      } else if (agentId && !agentName) {
+        const { data: agent } = await supabase.from('users').select('name').eq('id', agentId).maybeSingle();
+        if (agent) agentName = agent.name;
       }
 
+      // 2. Lead Resolution
       if (!leadId && customerPhone) {
         const cleanCustomer = (customerPhone as string).replace(/\D/g, '').slice(-10);
         const { data: lead } = await supabase
@@ -1581,9 +1558,10 @@ export class CallerDeskService {
       let callStatus = statusRaw;
       if (statusRaw.includes('cancel')) callStatus = 'missed';
       else if (['answered', 'picked', 'connected'].includes(statusRaw) || p.answer_time) callStatus = 'answered';
+      else if (statusRaw.includes('transfer') || statusRaw.includes('ringing') || statusRaw.includes('dialing')) callStatus = 'ringing';
       else if (['completed', 'ended'].includes(statusRaw) || p.EndTime || p.end_time) callStatus = 'completed';
 
-      const isTerminal = ['completed', 'failed', 'busy', 'no_answer', 'missed', 'ended', 'hungup', 'hangup'].includes(callStatus);
+      const isTerminal = ['completed', 'failed', 'busy', 'no_answer', 'missed', 'ended', 'hungup', 'hangup', 'canceled', 'cancelled', 'rejected'].includes(callStatus);
       const eventName = isTerminal ? 'call-completed' : 'call-status-update';
 
       const broadcastPayload = {

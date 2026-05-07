@@ -105,6 +105,28 @@ export default function CallerLivePage() {
             const { data, error: qErr } = await query;
             if (qErr) throw qErr;
 
+            // Post-process to resolve names from emails if they were missed in the join
+            const callsWithEmails = (data || []).filter((c: any) => !c.agent?.name && (c.webhook_metadata as any)?.agent_email);
+
+            if (callsWithEmails.length > 0) {
+                const { data: userData } = await supabase
+                    .from('users')
+                    .select('name, email')
+                    .eq('organization_id', organizationId);
+
+                if (userData) {
+                    (data || []).forEach((c: any) => {
+                        const email = (c.webhook_metadata as any)?.agent_email;
+                        if (email) {
+                            const user = userData.find(u => u.email?.toLowerCase() === email.toLowerCase());
+                            if (user) {
+                                c.resolvedAgentName = user.name;
+                            }
+                        }
+                    });
+                }
+            }
+
             setLiveCalls(
                 (data || []).map((c: any) => ({
                     ...c,
@@ -116,8 +138,8 @@ export default function CallerLivePage() {
                     channel: c.calling_platform || 'CallerDesk',
                     receiverNumber: c.called_number || '—',
                     callerNumber: c.caller_number || '—',
-                    agentName: c.agent?.name || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || (c.webhook_metadata as any)?.agent_email || '—',
-                    caller_agent: c.agent?.name || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || (c.webhook_metadata as any)?.agent_email || '—',
+                    agentName: c.agent?.name || c.resolvedAgentName || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || (c.webhook_metadata as any)?.agent_email || '—',
+                    caller_agent: c.agent?.name || c.resolvedAgentName || c.tata_agent_name || (c.webhook_metadata as any)?.agent_name || (c.webhook_metadata as any)?.agent_email || '—',
                     type: (c.webhook_metadata as any)?.type || 'active'
                 }))
             );
@@ -146,7 +168,8 @@ export default function CallerLivePage() {
                 const index = prev.findIndex(c => c.smartflo_call_id === data.callId || c.id === data.callId);
 
                 // If call is now completed or no longer live, remove it immediately
-                if (['completed', 'missed', 'failed', 'ended', 'hangup', 'hungup'].includes(data.callStatus.toLowerCase()) || (data.type && data.type !== 'live_call')) {
+                const terminalStatuses = ['completed', 'missed', 'failed', 'ended', 'hangup', 'hungup', 'canceled', 'cancelled', 'rejected', 'busy'];
+                if (terminalStatuses.includes(data.callStatus.toLowerCase()) || (data.type && data.type !== 'live_call')) {
                     if (index >= 0) return prev.filter((_, i) => i !== index);
                     return prev;
                 }
@@ -214,6 +237,13 @@ export default function CallerLivePage() {
     };
 
     const filtered = liveCalls.filter((c) => {
+        // Strict filtering for truly live calls
+        const status = (c.call_status || '').toLowerCase();
+        const activeStatuses = ['ringing', 'dialing', 'initiated', 'answered', 'picked', 'connected', 'transferring', 'on hold', 'in ivr'];
+        const isActuallyLive = activeStatuses.some(s => status.includes(s));
+
+        if (!isActuallyLive || (c.type !== 'live_call')) return false;
+
         if (!searchTerm.trim()) return true;
         const term = searchTerm.toLowerCase();
         return (
@@ -447,7 +477,7 @@ export default function CallerLivePage() {
 
                                                 {/* Member */}
                                                 <td className="px-6 py-4 text-sm font-bold text-primary">
-                                                    {call.agentName || call.caller_agent || (call.agent_email as string) || call.memberName || '—'}
+                                                    {String(call.agentName || call.caller_agent || call.agent_email || call.memberName || '—')}
                                                 </td>
 
                                                 {/* Call Group */}
