@@ -59,6 +59,7 @@ export interface CallerDeskWebhookPayload {
   receiver_name?: string;
   LegA_Picked_time?: string;
   hangup_cause?: string;
+  agent_email?: string;
 }
 
 export interface CallInitiationRequest {
