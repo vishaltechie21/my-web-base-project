@@ -16,6 +16,7 @@ interface MissedCall {
   call_type: string;
 }
 
+
 export default function MissedCallNotifications() {
   const { data: user } = useProfile();
   const navigate = useNavigate();
@@ -39,9 +40,9 @@ export default function MissedCallNotifications() {
           .select('id, caller_number, called_number, call_start_time, call_type, tata_agent_name, leads!left(full_name, phone), users!call_logs_agent_id_fkey(name)', { count: 'exact' })
           .eq('organization_id', organizationId)
           .eq('call_status', 'missed');
-          
+
         if (activeTab === 'CallerDesk') {
-           query = query.eq('calling_platform', 'callerdesk');
+          query = query.eq('calling_platform', 'callerdesk');
         }
 
         if (user.role === 'agent') {
@@ -90,9 +91,10 @@ export default function MissedCallNotifications() {
     fetchMissedCalls();
   }, [user, activeTab]);
 
+
   return (
     <div className="bg-white rounded-lg border border-black p-4 shadow-sm h-full flex flex-col min-w-0">
-      
+
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-[20px] font-bold text-[#1e3a5f] flex items-center">
@@ -104,29 +106,32 @@ export default function MissedCallNotifications() {
 
       {/* Tabs */}
       <div className="flex items-center gap-6 border-b border-neutral-200 mb-5">
-        <button 
+        <button
           onClick={() => setActiveTab('All')}
           className={`pb-1 text-[15px] font-semibold transition-colors relative ${activeTab === 'All' ? 'text-[#cf3833]' : 'text-neutral-500 hover:text-neutral-700'}`}
         >
           All
           {activeTab === 'All' && <div className="absolute bottom-[-1px] left-0 right-0 h-[3px] bg-[#cf3833]"></div>}
         </button>
-        <button 
+        <button
           onClick={() => setActiveTab('CallerDesk')}
           className={`pb-1 text-[15px] font-semibold transition-colors relative ${activeTab === 'CallerDesk' ? 'text-[#cf3833]' : 'text-neutral-500 hover:text-neutral-700'}`}
         >
           CallerDesk
           {activeTab === 'CallerDesk' && <div className="absolute bottom-[-1px] left-0 right-0 h-[3px] bg-[#cf3833]"></div>}
         </button>
+
       </div>
 
       {/* Sub Header */}
       <div className="mb-3">
         <h3 className="text-[14px] font-medium text-[#466a87]">
-          Latest 5 missed calls
+          {activeTab === 'CallerDesk'
+            ? 'Latest 5 missed calls from CallerDesk'
+            : 'Latest 5 missed calls'}
         </h3>
       </div>
-      
+
       <div className="flex-1 flex flex-col">
         {loading ? (
           <div className="flex-1 flex flex-col justify-center items-center py-6">
@@ -140,7 +145,7 @@ export default function MissedCallNotifications() {
               const displayName = call.leads?.full_name || call.users?.name || call.tata_agent_name || call.caller_number || 'Unknown Caller';
 
               return (
-                <div 
+                <div
                   key={call.id}
                   onClick={() => navigate(`/calls/${call.id}`)}
                   className="bg-[#faecec] p-3 rounded-xl border border-neutral-800 cursor-pointer hover:shadow-md transition-all duration-200 flex items-center justify-between group"
@@ -174,14 +179,14 @@ export default function MissedCallNotifications() {
           </div>
         )}
       </div>
-      
+
       {missedCalls.length > 0 && (
         <div className="mt-5 flex justify-end">
-          <button 
+          <button
             onClick={() => navigate('/calls/missed')}
             className="flex items-center bg-[#346bb4] text-white px-5 py-2 rounded-lg text-[15px] font-semibold hover:bg-[#2b5894] transition-colors shadow-sm"
           >
-             <i className="fas fa-arrow-right mr-2 text-[13px]"></i> Show More
+            <i className="fas fa-arrow-right mr-2 text-[13px]"></i> Show More
           </button>
         </div>
       )}

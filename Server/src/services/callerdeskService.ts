@@ -394,7 +394,7 @@ export class CallerDeskService {
     try {
 
       // Get organization by token
-        const { data: organization, error: orgError } = await supabase
+      const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
         .or(`organization_token.eq.${request.organizationToken},callerdesk_token.eq.${request.organizationToken}`)
@@ -674,7 +674,7 @@ export class CallerDeskService {
           // Check if it's the virtual number being used as agent number
           const deskphoneRaw = deskphoneValue;
           const deskphoneNormalized = (deskphoneRaw.length > 10 && deskphoneRaw.startsWith('91')) ? deskphoneRaw.substring(2) : deskphoneRaw;
-          
+
           if (fromValue === deskphoneNormalized || fromValue === deskphoneRaw) {
             userFriendlyMessage = `Agent number mismatch: You are using the organization's virtual number (${fromValue}) as the agent's identifier. Please update the agent's phone number or extension in their CRM profile to their own mobile number or a registered CallerDesk extension.`;
           } else {
@@ -725,7 +725,7 @@ export class CallerDeskService {
       const makeCallUrls: (string | null)[] = [
         // 1. V4 with Member ID & Original Deskphone (Entered by user, e.g. 080...)
         memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphoneValue)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null,
-        
+
         // 2. V4 with Member ID & Normalized Deskphone (10 digits)
         memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null,
 
@@ -1099,12 +1099,16 @@ export class CallerDeskService {
           // Normalize input
           const cleanInput = agentPhoneToMatch.replace(/\D/g, '');
           const last10 = cleanInput.slice(-10);
+          const agentEmail = payload.agent_email;
 
           let matchedAgent = agentsList.find((a: CrmUserProfile) => {
-            // 1. Match by CallerDesk Specific Extension (High Priority)
+            // 1. Match by Email (Highest Priority if provided)
+            if (agentEmail && a.email && a.email.toLowerCase() === agentEmail.toLowerCase()) return true;
+
+            // 2. Match by CallerDesk Specific Extension (High Priority)
             if (a.callerdesk_extension && a.callerdesk_extension === agentPhoneToMatch) return true;
 
-            // 2. Match by Phone Number (Low Priority)
+            // 3. Match by Phone Number (Low Priority)
             if (last10.length >= 10) {
               const p = (a.phone || '').replace(/\D/g, '').slice(-10);
               return p === last10;
@@ -1200,24 +1204,24 @@ export class CallerDeskService {
                   .single();
 
                 if (newLead) {
-                    leadId = newLead.id;
-                    console.log(`✅ [CallerDeskService] Created new lead: ${newLead.id}`);
+                  leadId = newLead.id;
+                  console.log(`✅ [CallerDeskService] Created new lead: ${newLead.id}`);
 
-                    // Notify stakeholders about the new lead from CallerDesk
-                    try {
-                        await notifyNewLeadToOrganization({
-                            leadId: newLead.id,
-                            leadName: 'Caller Desk Lead',
-                            leadSource: 'CallerDesk',
-                            organizationId: organizationId,
-                            leadPhone: customerPhone,
-                            leadCompany: 'CallerDesk Inbound',
-                            createdByUserName: 'CallerDesk System'
-                        });
-                        console.log('   🔔 Notification sent for CallerDesk lead');
-                    } catch (notifyError) {
-                        console.error('   ❌ Failed to send notification for CallerDesk lead:', notifyError);
-                    }
+                  // Notify stakeholders about the new lead from CallerDesk
+                  try {
+                    await notifyNewLeadToOrganization({
+                      leadId: newLead.id,
+                      leadName: 'Caller Desk Lead',
+                      leadSource: 'CallerDesk',
+                      organizationId: organizationId,
+                      leadPhone: customerPhone,
+                      leadCompany: 'CallerDesk Inbound',
+                      createdByUserName: 'CallerDesk System'
+                    });
+                    console.log('   🔔 Notification sent for CallerDesk lead');
+                  } catch (notifyError) {
+                    console.error('   ❌ Failed to send notification for CallerDesk lead:', notifyError);
+                  }
 
                   // Direct insert timeline event for now
                   await supabase.from('timeline_events').insert({
@@ -1364,18 +1368,19 @@ export class CallerDeskService {
               const cleanAgent = clean(agentPhoneToMatch);
               const cleanCustomer = clean(customerPhone);
               const windowStart = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-              
+
               const { data: staleLogs } = await supabase
                 .from('call_logs')
                 .select('id, caller_number, called_number')
                 .eq('organization_id', organizationId)
+                .eq('webhook_metadata->>type', 'live_call')
                 .eq('call_status', 'initiated')
                 .eq('call_duration', 0)
                 .gte('call_start_time', windowStart);
 
               if (staleLogs && staleLogs.length > 0) {
-                const logsToDelete = staleLogs.filter(sl => 
-                  clean(sl.caller_number as string) === cleanAgent && 
+                const logsToDelete = staleLogs.filter(sl =>
+                  clean(sl.caller_number as string) === cleanAgent &&
                   clean(sl.called_number as string) === cleanCustomer
                 ).map(sl => sl.id);
 
@@ -1415,6 +1420,9 @@ export class CallerDeskService {
             .eq('id', agentId);
         }
       }
+
+      // NEW: Trigger real-time status update for the dashboard
+      await this.emitRealtimeCallStatus(payload as Record<string, unknown>, organizationId);
     } catch (error) {
       console.error('💥 [CallerDeskService] Error processing CallerDesk webhook:', error);
       // Re-throw to allow controller to handle it
@@ -1431,81 +1439,157 @@ export class CallerDeskService {
       const io = (ioOverride || (this as unknown as { io?: unknown }).io) as { emit: (event: string, ...args: unknown[]) => void } | undefined;
       if (!io || typeof io.emit !== 'function') return;
 
-      const p = payload as {
+      interface IncomingPayload {
+        id?: string;
         call_id?: string;
-        CallSid?: string;
-        status?: string;
-        Status?: string;
-        direction?: string;
-        Direction?: string;
+        smartflo_call_id?: string;
+        SourceNumber?: string | number;
+        from_number?: string | number;
+        DestinationNumber?: string | number;
+        to_number?: string | number;
+        DialWhomNumber?: string | number;
+        dial_whom_number?: string | number;
+        agent_number?: string | number;
         agent_id?: string;
-        from_number?: string;
-        SourceNumber?: string;
-        to_number?: string;
-        DestinationNumber?: string;
-        duration?: string | number;
-        CallDuration?: string | number;
-        recording_url?: string;
+        agent_email?: string;
+        lead_id?: string;
+        member_name?: string;
+        MemberName?: string;
+        receiver_name?: string;
+        CallDuration?: number | string;
+        duration?: number | string;
         CallRecordingUrl?: string;
-      };
-      const callId = (p.call_id || p.CallSid) as string;
-      const callStatus = ((p.status || p.Status || '') as string).toLowerCase();
-      const direction = ((p.direction || p.Direction || 'outbound') as string).toLowerCase();
-
-      // Resolve Agent & Lead (Simplified for speed)
-      let agentId = p.agent_id;
-      let leadId = null;
-
-      // Find identifying phone number based on direction
-      const agentPhone = direction.includes('outbound')
-        ? (p.from_number || p.SourceNumber)
-        : (p.to_number || p.DestinationNumber);
-
-      const customerPhone = direction.includes('outbound')
-        ? (p.to_number || p.DestinationNumber)
-        : (p.from_number || p.SourceNumber);
-
-      if (!agentId && agentPhone) {
-        const cleanPhone = (agentPhone as string).replace(/\D/g, '').slice(-10);
-        const { data: agent } = await supabase
-          .from('users')
-          .select('id')
-          .eq('organization_id', organizationId)
-          .filter('phone', 'ilike', `%${cleanPhone}%`)
-          .maybeSingle();
-        if (agent) agentId = agent.id;
+        recording_url?: string;
+        answer_time?: string;
+        StartTime?: string;
+        start_time?: string;
+        EndTime?: string;
+        end_time?: string;
+        DeskPhone?: string;
+        deskphone?: string;
+        desk_phone?: string;
+        CallGroup?: string;
+        call_group?: string;
+        Channel?: string;
+        channel?: string;
+        Direction?: string;
+        direction?: string;
+        agent_name?: string;
+        type?: string;
+        Status?: string;
+        status?: string;
       }
 
-      if (customerPhone) {
+      const p = payload as IncomingPayload;
+      const callId = String(p.call_id || p.id || p.smartflo_call_id || Date.now());
+      const statusRaw = ((p.Status || p.status || '') as string).toLowerCase();
+
+      const sourceNum = p.SourceNumber ? String(p.SourceNumber) : (p.from_number ? String(p.from_number) : '');
+      const destNum = p.DestinationNumber ? String(p.DestinationNumber) : (p.to_number ? String(p.to_number) : '');
+      const dialWhomNum = p.DialWhomNumber ? String(p.DialWhomNumber) : (p.dial_whom_number ? String(p.dial_whom_number) : (p.agent_number ? String(p.agent_number) : ''));
+
+      const rawDirection: string = (p.Direction || p.direction || '').toUpperCase();
+
+      // Determine call type and party mapping
+      let callType: 'inbound' | 'outbound' = 'inbound';
+      let customerPhone = sourceNum;
+      let agentPhone = destNum;
+
+      const callGroup = String(p.CallGroup || p.call_group || '');
+      if (rawDirection === 'IVR' || rawDirection === 'INBOUND' || rawDirection.includes('IN') || callGroup.toLowerCase().includes('incoming')) {
+        callType = 'inbound';
+        customerPhone = sourceNum;
+        agentPhone = dialWhomNum || destNum;
+      } else {
+        callType = 'outbound';
+        agentPhone = dialWhomNum || (p.agent_number as string) || sourceNum;
+        customerPhone = destNum || (agentPhone !== sourceNum ? sourceNum : '');
+      }
+
+      // Resolve Agent, Lead, and Desk Phone
+      let agentId = p.agent_id;
+      let agentName = p.member_name || p.MemberName || p.receiver_name || p.agent_name || null;
+      let leadId = p.lead_id;
+      let leadName = null;
+
+      let deskPhone = (p.DeskPhone || p.deskphone || p.desk_phone) as string;
+      if (!deskPhone) {
+        deskPhone = callType === 'inbound' ? destNum : (p.DialWhomNumber as string || p.to_number as string);
+      }
+
+      // 1. Agent Resolution (Priority: Email)
+      if (!agentId && (agentPhone || p.agent_email)) {
+        const cleanPhone = agentPhone ? (agentPhone as string).replace(/\D/g, '').slice(-10) : null;
+        const agentEmail = p.agent_email || null;
+
+        let query = supabase.from('users').select('id, name').eq('organization_id', organizationId);
+        if (agentEmail) {
+          query = query.ilike('email', agentEmail.toLowerCase());
+        } else if (cleanPhone) {
+          query = query.filter('phone', 'ilike', `%${cleanPhone}%`);
+        }
+
+        const { data: agent } = await query.maybeSingle();
+        if (agent) {
+          agentId = agent.id;
+          if (!agentName) agentName = agent.name;
+        }
+      } else if (agentId && !agentName) {
+        const { data: agent } = await supabase.from('users').select('name').eq('id', agentId).maybeSingle();
+        if (agent) agentName = agent.name;
+      }
+
+      // 2. Lead Resolution
+      if (!leadId && customerPhone) {
         const cleanCustomer = (customerPhone as string).replace(/\D/g, '').slice(-10);
         const { data: lead } = await supabase
           .from('leads')
-          .select('id')
+          .select('id, full_name')
           .eq('organization_id', organizationId)
           .filter('phone', 'ilike', `%${cleanCustomer}%`)
           .maybeSingle();
-        if (lead) leadId = lead.id;
+        if (lead) {
+          leadId = lead.id;
+          leadName = lead.full_name;
+        }
       }
 
-      if (!agentId || !leadId) return;
+      // Final status mapping
+      let callStatus = statusRaw;
+      if (statusRaw.includes('cancel')) callStatus = 'missed';
+      else if (['answered', 'picked', 'connected'].includes(statusRaw) || p.answer_time) callStatus = 'answered';
+      else if (statusRaw.includes('transfer') || statusRaw.includes('ringing') || statusRaw.includes('dialing')) callStatus = 'ringing';
+      else if (['completed', 'ended'].includes(statusRaw) || p.EndTime || p.end_time) callStatus = 'completed';
 
-      const isTerminal = ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callStatus);
+      const isTerminal = ['completed', 'failed', 'busy', 'no_answer', 'missed', 'ended', 'hungup', 'hangup', 'canceled', 'cancelled', 'rejected'].includes(callStatus);
       const eventName = isTerminal ? 'call-completed' : 'call-status-update';
 
       const broadcastPayload = {
         leadId,
+        leadName,
         agentId,
+        agentName,
         organizationId,
         callId,
         callStatus,
-        callDuration: parseInt((p.duration || p.CallDuration || '0') as string, 10),
-        recordingUrl: p.recording_url || p.CallRecordingUrl || null,
-        timestamp: new Date().toISOString()
+        callDuration: parseInt((p.CallDuration || p.duration || '0') as string, 10),
+        recordingUrl: p.CallRecordingUrl || p.recording_url || null,
+        timestamp: p.StartTime || p.start_time || new Date().toISOString(),
+        // Extra fields for Live Call dashboard
+        callerNumber: (callType === 'outbound' ? agentPhone : customerPhone) || '—',
+        receiverNumber: (callType === 'outbound' ? customerPhone : agentPhone) || '—',
+        deskPhone: deskPhone || '—',
+        callGroup: p.CallGroup || p.call_group || (rawDirection === 'IVR' ? 'IVR' : 'Outbound'),
+        channel: p.Channel || p.channel || rawDirection,
+        direction: callType,
+        type: p.type || 'live_call',
+        rawPayload: p
       };
 
       io.emit(eventName, broadcastPayload);
+
     } catch (err) {
-      console.error('❌ Error emitting realtime status:', err);
+      console.error('❌ [CallerDeskService] Error emitting realtime status:', err);
     }
   }
 
@@ -1554,7 +1638,7 @@ export class CallerDeskService {
 
     // Standardize format: Space -> T
     const base = trimmed.replace(/[ n]/, 'T');
-    
+
     // Check for explicit timezone
     const hasZ = /[zZ]$/.test(trimmed);
     const hasOffset = /[+-]\d{2}(:?\d{2})?$/.test(trimmed);
@@ -1575,14 +1659,14 @@ export class CallerDeskService {
     try {
       // Clean base (remove trailing Z/00 if any for fresh calculation)
       const cleanBase = base.replace(/[zZ]$/, '').replace(/([+-]00(:?00)?)$/, '');
-      
+
       const asUtc = new Date(cleanBase + 'Z');
       const now = new Date();
-      
+
       // If treated as UTC it's more than 1 minute in the future, 
       // it is ALMOST CERTAINLY local IST mislabeled as UTC.
       const diffMinutes = (asUtc.getTime() - now.getTime()) / 60000;
-      
+
       if (diffMinutes > 1) {
         // Force IST
         const d = new Date(`${cleanBase}${CALLERDESK_IST_OFFSET}`);
