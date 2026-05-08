@@ -292,13 +292,24 @@ export function installApiActivityInterceptor() {
           }
         }
 
+        // Extract UUID from URL to ensure the target entity can be identified
+        let targetId = '';
+        try {
+          const urlObj = new URL(url, window.location.origin);
+          const parts = urlObj.pathname.split('/');
+          const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+          const foundId = parts.find(p => uuidRegex.test(p));
+          if (foundId) targetId = foundId;
+        } catch (e) {}
+
         // Merge body data into details (filtered by UI formatter later)
         const activityDetails = {
           ...bodyData,
           module,
           method,
           endpoint: endpointName,
-          status: response.status
+          status: response.status,
+          ...(targetId ? { targetId } : {})
         }
 
         // Dispatch custom event that the ActivityTracker will pick up

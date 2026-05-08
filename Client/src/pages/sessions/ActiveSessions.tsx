@@ -9,6 +9,43 @@ import StatCard from '../../components/StatCards'
 import ConfirmationDialog from '../../components/ConfirmationDialog'
 import { formatDate } from '../../utils/dateFormat'
 
+const formatDateTime = (dateStr: string | Date) => {
+  const date = dateStr instanceof Date ? dateStr : new Date(dateStr);
+  if (isNaN(date.getTime())) return String(dateStr);
+  const d = String(date.getDate()).padStart(2, '0');
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const y = date.getFullYear();
+  let hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  const seconds = String(date.getSeconds()).padStart(2, '0');
+  const ampm = hours >= 12 ? 'PM' : 'AM';
+  hours = hours % 12;
+  hours = hours ? hours : 12; // the hour '0' should be '12'
+  const h = String(hours).padStart(2, '0');
+  return `${d}/${m}/${y} ${h}:${minutes}:${seconds} ${ampm}`;
+};
+
+const formatDetails = (details: any) => {
+  if (!details || typeof details !== 'object' || Object.keys(details).length === 0) return '-';
+  
+  return Object.entries(details)
+    .filter(([key, value]) => {
+      if (value === null || value === undefined || value === '') return false;
+      if (key === 'session_id' || key === 'organization_id' || key === 'user_id' || key === 'id') return false;
+      return true;
+    })
+    .map(([key, value]) => {
+      let displayKey = key;
+      if (key === 'pathname') displayKey = 'Path';
+      else if (key === 'search') displayKey = 'Search';
+      else displayKey = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      
+      const displayValue = typeof value === 'object' ? JSON.stringify(value) : String(value);
+      return `${displayKey}: ${displayValue}`;
+    })
+    .join(', ');
+};
+
 export default function ActiveSessionsPage() {
   const [sessions, setSessions] = useState<UserSession[]>([])
   const [isLoading, setIsLoading] = useState(true)
@@ -167,7 +204,7 @@ export default function ActiveSessionsPage() {
         // Header - Metadata
         doc.setFontSize(10);
         doc.setTextColor(100, 116, 139); // Slate color
-        doc.text(`Generated on: ${new Date().toLocaleString()}`, pageWidth - 15, 30, { align: 'right' });
+        doc.text(`Generated on: ${formatDateTime(new Date())}`, pageWidth - 15, 30, { align: 'right' });
         
         doc.setDrawColor(226, 232, 240); // Border color
         doc.line(15, 35, pageWidth - 15, 35);
@@ -180,17 +217,17 @@ export default function ActiveSessionsPage() {
         doc.setFontSize(10);
         doc.text(`User: ${session.profiles?.name || 'Unknown'} (${session.profiles?.email || 'N/A'})`, 15, 52);
         doc.text(`Session ID: ${session.id}`, 15, 58);
-        doc.text(`Login Time: ${new Date(session.login_at).toLocaleString()}`, 15, 64);
+        doc.text(`Login Time: ${formatDateTime(session.login_at)}`, 15, 64);
         doc.text(`IP Address: ${session.ip_address || 'N/A'}`, pageWidth / 2 + 10, 52);
         doc.text(`Device: ${session.os || 'N/A'} / ${session.browser || 'N/A'}`, pageWidth / 2 + 10, 58);
         doc.text(`Status: ${session.is_active ? 'Active' : 'Logged Out'}`, pageWidth / 2 + 10, 64);
         
         // Logs Table
         const tableData = logs.map(log => [
-          new Date(log.created_at).toLocaleString(),
+          formatDateTime(log.created_at),
           (log.activity_type || 'action').toUpperCase(),
           log.activity_name,
-          log.details && Object.keys(log.details).length > 0 ? JSON.stringify(log.details).substring(0, 50) + '...' : '-'
+          formatDetails(log.details)
         ]);
         
         autoTable(doc, {

@@ -1,4 +1,4 @@
- import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useSocketContext } from '../../hooks/useSocketContext'
 import { useProfile } from '../../hooks/useProfile'
 import { UserService } from '../../services/userService'
@@ -148,6 +148,30 @@ export default function ReportsPage() {
       setEndDate(today)
     }
   }
+  
+  const formatDateStr = (dateStr: string) => {
+    if (!dateStr) return '';
+    const parts = dateStr.split('-');
+    if (parts.length !== 3) return dateStr;
+    const [y, m, d] = parts;
+    return `${d}/${m}/${y}`;
+  };
+
+  const formatDateTime = (dateStr: string) => {
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return dateStr;
+    const d = String(date.getDate()).padStart(2, '0');
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const y = date.getFullYear();
+    let hours = date.getHours();
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const seconds = String(date.getSeconds()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    const h = String(hours).padStart(2, '0');
+    return `${d}/${m}/${y} ${h}:${minutes}:${seconds} ${ampm}`;
+  };
 
   const handleDownloadPDF = () => {
     if (!reportData) return;
@@ -165,7 +189,7 @@ export default function ReportsPage() {
 
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
-    doc.text(`REPORT PERIOD: ${startDate} to ${endDate}`, 105, 32, { align: 'center' });
+    doc.text(`REPORT PERIOD: ${formatDateStr(startDate)} to ${formatDateStr(endDate)}`, 105, 32, { align: 'center' });
 
     // --- EXECUTIVE SUMMARY SECTION ---
     doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
@@ -186,7 +210,9 @@ export default function ReportsPage() {
       ['Efficiency Score:', `${reportData.performanceScore}/100`],
       ['Total Working Hours:', `${Math.floor((reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) / 60)}h ${(reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) % 60}m`],
       ['Active CRM Engagement:', `${Math.floor(reportData.totalActiveTimeMinutes / 60)}h ${reportData.totalActiveTimeMinutes % 60}m`],
-      ['Estimated Idle Time:', `${Math.floor(reportData.totalIdleTimeMinutes / 60)}h ${reportData.totalIdleTimeMinutes % 60}m`]
+      ['Estimated Idle Time:', `${Math.floor(reportData.totalIdleTimeMinutes / 60)}h ${reportData.totalIdleTimeMinutes % 60}m`],
+      ['Unique Leads Viewed:', leadDealMetrics ? `${leadDealMetrics.viewedLeadsList.length}` : '0'],
+      ['Unique Leads Attended:', leadDealMetrics ? `${leadDealMetrics.attendedLeadsCount}` : '0']
     ];
 
     let yPos = 75;
@@ -202,7 +228,7 @@ export default function ReportsPage() {
     doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
     doc.setFontSize(16);
     doc.setFont('helvetica', 'bold');
-    doc.text('GRANULAR ACTIVITY BREAKDOWN', 15, 125);
+    doc.text('GRANULAR ACTIVITY BREAKDOWN', 15, yPos + 10);
 
     const tableData = reportData.summaries.map(s => [
       s.category,
@@ -212,7 +238,7 @@ export default function ReportsPage() {
     ]);
 
     autoTable(doc, {
-      startY: 132,
+      startY: yPos + 17,
       head: [['Work Category', 'Duration', 'Actions', 'Share']],
       body: tableData,
       headStyles: {
@@ -234,6 +260,50 @@ export default function ReportsPage() {
       margin: { left: 15, right: 15 }
     });
 
+    // --- LEADS VIEWED SECTION ---
+    const finalYAfterBreakdown = (doc as any).lastAutoTable.finalY || (yPos + 50);
+    
+    if (leadDealMetrics && leadDealMetrics.attendedLeadsList.length > 0) {
+      let currentY = finalYAfterBreakdown + 15;
+      if (currentY > 260) {
+        doc.addPage();
+        currentY = 20;
+      }
+      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.setFontSize(16);
+      doc.setFont('helvetica', 'bold');
+      doc.text('LEADS ATTENDED', 15, currentY);
+
+      const attendedLeadsData = leadDealMetrics.attendedLeadsList.map((l, index) => [
+        (index + 1).toString(),
+        l.name
+      ]);
+
+      autoTable(doc, {
+        startY: currentY + 7,
+        head: [['#', 'Lead Name']],
+        body: attendedLeadsData,
+        headStyles: {
+          fillColor: primaryColor,
+          textColor: [255, 255, 255],
+          fontSize: 10,
+          fontStyle: 'bold',
+          halign: 'center'
+        },
+        bodyStyles: {
+          fontSize: 9,
+          textColor: [50, 50, 50],
+          halign: 'center'
+        },
+        columnStyles: {
+          0: { cellWidth: 20 },
+          1: { cellWidth: 'auto', halign: 'left' }
+        },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        margin: { left: 15, right: 15 }
+      });
+    }
+
     // --- ACTIVITY LOGS (TIMELINE) SECTION ---
     const filteredLogs = reportData.dailyLogs.filter((log: ActivityLog) => 
       includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view'
@@ -251,14 +321,18 @@ export default function ReportsPage() {
 
       // Smart detail formatter for PDF (matching UI logic)
       const formatDetailValue = (key: string, val: unknown): string | null => {
-        const skipKeys = ['pathname', 'search', 'method', 'status', 'endpoint', 'module', 'session_id'];
+        const skipKeys = ['method', 'status', 'endpoint', 'module', 'session_id'];
         if (skipKeys.includes(key)) return null;
         const strVal = String(val || '');
         if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(strVal)) return null;
         if (/^cd_[0-9a-f]{8}-/i.test(strVal)) return null;
         if (/Id$|_id$/i.test(key) && /^[0-9a-f-]+$/i.test(strVal)) return null;
         
-        const keyLabel = key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^\w/, (c: string) => c.toUpperCase()).trim();
+        let keyLabel = key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^\w/, (c: string) => c.toUpperCase()).trim();
+        
+        if (key === 'pathname') keyLabel = 'Path';
+        if (key === 'search') keyLabel = 'Search';
+
         if ((key.includes('amount') || key.includes('budget') || key.includes('value') || key.includes('price')) && !isNaN(Number(val))) {
           return `${keyLabel}: ₹${Number(val).toLocaleString('en-IN')}`;
         }
@@ -281,7 +355,7 @@ export default function ReportsPage() {
         
         const detailString = detailParts.length > 0 ? detailParts.join(' • ') : (details.module || '—');
         const displayName = (log.activity_name || 'Unknown Action').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
-        const time = new Date(log.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+        const time = formatDateTime(log.created_at);
 
         return targetUserId
           ? [time, displayName, detailString]
@@ -330,7 +404,7 @@ export default function ReportsPage() {
 
       doc.text('CONFIDENTIAL - FOR INTERNAL MANAGEMENT USE ONLY', 105, 287, { align: 'center' });
       doc.setFontSize(7);
-      doc.text(`Generated by Maxpine CRM System • ${new Date().toLocaleString()}`, 15, 292);
+      doc.text(`Generated by Maxpine CRM System • ${formatDateTime(new Date().toISOString())}`, 15, 292);
       doc.text(`Page ${i} of ${pageCount}`, 195, 292, { align: 'right' });
     }
 
@@ -355,13 +429,13 @@ export default function ReportsPage() {
       const details = JSON.stringify(log.details || {}).replace(/"/g, '""');
       const row = targetUserId
         ? [
-            new Date(log.created_at).toLocaleString(),
+            formatDateTime(log.created_at),
             log.activity_type,
             `"${log.activity_name.replace(/"/g, '""')}"`,
             `"${details}"`
           ]
         : [
-            new Date(log.created_at).toLocaleString(),
+            formatDateTime(log.created_at),
             `"${(log.profiles?.name || 'Unknown').replace(/"/g, '""')}"`,
             log.activity_type,
             `"${log.activity_name.replace(/"/g, '""')}"`,
@@ -378,6 +452,85 @@ export default function ReportsPage() {
     link.click();
     document.body.removeChild(link);
   }
+
+  const leadDealMetrics = useMemo(() => {
+    if (!reportData) return null;
+    
+    const attendedLeads = new Map<string, string>(); // leadId -> leadName
+    const viewedLeads = new Map<string, string>(); // leadId -> leadName
+    
+    reportData.dailyLogs.forEach((log: ActivityLog) => {
+      const type = (log.activity_type || '').toLowerCase();
+      const name = (log.activity_name || '').toLowerCase();
+      let detailsObj = log.details || {};
+      if (typeof log.details === 'string') {
+        try { detailsObj = JSON.parse(log.details); } catch (e) {}
+      }
+
+      let leadId = detailsObj.lead_id || detailsObj.leadId || detailsObj.id;
+      let dealId = detailsObj.deal_id || detailsObj.dealId;
+
+      if (detailsObj.targetId) {
+        if (name.includes('deal') || detailsObj.endpoint?.includes('deal') || detailsObj.module?.toLowerCase().includes('deal')) {
+          dealId = detailsObj.targetId;
+        } else {
+          leadId = detailsObj.targetId;
+        }
+      }
+
+      // Retroactive fallback: older API-intercepted logs stripped the UUID but kept the name in the activity_name (e.g. "Updated leads: John")
+      if (!leadId && !dealId && type === 'action' && name.includes(':')) {
+         const fallbackId = name.split(':')[1].trim();
+         if (fallbackId) {
+           if (name.includes('deal')) dealId = fallbackId;
+           else leadId = fallbackId;
+         }
+      }
+
+      const leadName = detailsObj.lead_name || detailsObj.leadName || detailsObj.name || detailsObj.fullName || detailsObj.full_name || 'Unknown Lead';
+
+      // Extract IDs from page_view paths if not explicitly set
+      if (type === 'page_view' && detailsObj.pathname) {
+        const path = detailsObj.pathname as string;
+        // More forgiving regex: /leads/profile/:id, /lead_profile/:id, /lead/:id
+        const leadMatch = path.match(/\/(?:leads?|lead_profile)(?:\/profile)?\/([a-zA-Z0-9-_]+)/);
+        if (leadMatch && leadMatch[1]) leadId = leadMatch[1];
+        
+        // Match /deals/profile/:id
+        const dealMatch = path.match(/\/(?:deals?|deal_profile)(?:\/profile)?\/([a-zA-Z0-9-_]+)/);
+        if (dealMatch && dealMatch[1]) dealId = dealMatch[1];
+      }
+
+      const isView = name.includes('view') || type === 'page_view';
+
+      if (!isView) {
+        if (leadId) {
+          const idStr = String(leadId);
+          if (!attendedLeads.has(idStr) || attendedLeads.get(idStr) === 'Unknown Lead' || attendedLeads.get(idStr)?.startsWith('Lead ')) {
+             attendedLeads.set(idStr, leadName !== 'Unknown Lead' ? String(leadName) : `Lead ${idStr.substring(0, 6)}`);
+          }
+        } else if (dealId) {
+          const idStr = String(dealId);
+          if (!attendedLeads.has(idStr) || attendedLeads.get(idStr) === 'Unknown Lead' || attendedLeads.get(idStr)?.startsWith('Deal ')) {
+             attendedLeads.set(idStr, leadName !== 'Unknown Lead' ? String(leadName) : `Deal ${idStr.substring(0, 6)}`);
+          }
+        }
+      } else {
+        if (leadId) {
+          const idStr = String(leadId);
+          if (!viewedLeads.has(idStr) || viewedLeads.get(idStr) === 'Unknown Lead' || viewedLeads.get(idStr)?.startsWith('Lead ')) {
+             viewedLeads.set(idStr, leadName !== 'Unknown Lead' ? String(leadName) : `Lead ${idStr.substring(0, 6)}`);
+          }
+        }
+      }
+    });
+
+    return {
+      attendedLeadsCount: attendedLeads.size,
+      attendedLeadsList: Array.from(attendedLeads.entries()).map(([id, name]) => ({ id, name })),
+      viewedLeadsList: Array.from(viewedLeads.entries()).map(([id, name]) => ({ id, name }))
+    };
+  }, [reportData]);
 
   const COLORS = [
     'var(--color-chart-blue-light)',
@@ -591,6 +744,42 @@ export default function ReportsPage() {
               variant="warning"
             />
           </div>
+
+          {/* LEAD & DEAL METRICS */}
+          {leadDealMetrics && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <StatCard
+                title="Unique Leads Viewed"
+                value={leadDealMetrics.viewedLeadsList.length}
+                subtext="Distinct profiles opened"
+                icon="fas fa-eye"
+                variant="info"
+              />
+              <StatCard
+                title="Unique Leads Attended"
+                value={leadDealMetrics.attendedLeadsCount}
+                subtext="Distinct leads modified/called/updated"
+                icon="fas fa-user-check"
+                variant="primary"
+              />
+            </div>
+          )}
+
+          {/* ATTENDED LEADS LIST */}
+          {leadDealMetrics && leadDealMetrics.attendedLeadsList.length > 0 && (
+            <div className="bg-white p-8 rounded-xl shadow-xl shadow-neutral-200/30 border border-neutral-100">
+               <h3 className="text-xl font-black text-neutral-800 tracking-tight mb-4">
+                 <i className="fas fa-list-ul mr-2 text-primary"></i> Leads Attended
+               </h3>
+               <div className="flex flex-wrap gap-2">
+                 {leadDealMetrics.attendedLeadsList.map(lead => (
+                   <span key={lead.id} className="px-3 py-1.5 bg-neutral-50 text-neutral-700 rounded-full text-xs font-bold border border-neutral-200 shadow-sm">
+                     {lead.name}
+                   </span>
+                 ))}
+               </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
             {/* PIE CHART */}
