@@ -411,47 +411,7 @@ export default function ReportsPage() {
     doc.save(`Performance_Report_${reportData.userName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`);
   };
 
-  const handleDownloadCSV = () => {
-    if (!reportData) return;
 
-    let csvContent = "data:text/csv;charset=utf-8,";
-    const headers = targetUserId 
-      ? ["Timestamp", "Activity Type", "Activity Name", "Details"]
-      : ["Timestamp", "User", "Activity Type", "Activity Name", "Details"];
-    
-    csvContent += headers.join(",") + "\n";
-
-    const logsToExport = reportData.dailyLogs.filter(log => 
-      includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view'
-    );
-
-    logsToExport.forEach(log => {
-      const details = JSON.stringify(log.details || {}).replace(/"/g, '""');
-      const row = targetUserId
-        ? [
-            formatDateTime(log.created_at),
-            log.activity_type,
-            `"${log.activity_name.replace(/"/g, '""')}"`,
-            `"${details}"`
-          ]
-        : [
-            formatDateTime(log.created_at),
-            `"${(log.profiles?.name || 'Unknown').replace(/"/g, '""')}"`,
-            log.activity_type,
-            `"${log.activity_name.replace(/"/g, '""')}"`,
-            `"${details}"`
-          ];
-      csvContent += row.join(",") + "\n";
-    });
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `Activity_Logs_${reportData.userName}_${startDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  }
 
   const leadDealMetrics = useMemo(() => {
     if (!reportData) return null;
@@ -668,12 +628,7 @@ export default function ReportsPage() {
                 >
                   <i className="fas fa-file-pdf text-sm"></i> Download PDF
                 </button>
-                <button
-                  onClick={handleDownloadCSV}
-                  className="px-8 py-4 bg-blue-50 text-blue-600 rounded-md font-black text-[10px] uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all flex items-center gap-3 border-2 border-blue-100/50 shadow-lg shadow-blue-500/5"
-                >
-                  <i className="fas fa-file-csv text-sm"></i> Export CSV
-                </button>
+
               </motion.div>
             )}
           </AnimatePresence>
