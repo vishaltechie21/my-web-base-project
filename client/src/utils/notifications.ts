@@ -120,8 +120,8 @@ export interface UnitNotificationData {
 async function getOrganizationStakeholders(organizationId: string): Promise<string[]> {
   try {
     const [managersRes, adminsRes] = await Promise.all([
-      supabase.from('users').select('id').eq('organization_id', organizationId).eq('role', 'manager').eq('is_active', true),
-      supabase.from('users').select('id').eq('role', 'administrator').eq('is_active', true)
+      supabase.from('users').select('id').eq('organization_id', organizationId).eq('role', 'manager').eq('status', 'active'),
+      supabase.from('users').select('id').eq('role', 'administrator').eq('status', 'active')
     ])
 
     const recipients = new Set<string>([organizationId])
@@ -148,7 +148,7 @@ async function getOrganizationStakeholders(organizationId: string): Promise<stri
 async function getAgentStakeholders(agentId: string, organizationId: string): Promise<string[]> {
   try {
     const { data: agent } = await supabase.from('users').select('parent_id').eq('id', agentId).single()
-    const { data: admins } = await supabase.from('users').select('id').eq('role', 'administrator').eq('is_active', true)
+    const { data: admins } = await supabase.from('users').select('id').eq('role', 'administrator').eq('status', 'active')
     
     const recipients = new Set<string>([agentId, organizationId])
     

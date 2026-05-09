@@ -1,0 +1,79 @@
+{
+  "name": "maxpine-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "Client",
+    "Server"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+
+  "scripts": {
+    "env:sync": "node scripts/sync-env-from-root.mjs",
+
+    "dev": "vite --config client/vite.config.ts --mode dev",
+    "dev:prod": "vite --config client/vite.config.ts --mode production",
+
+    "dev:client": "npm run dev --workspace=Client",
+    "dev:server": "npm run dev --workspace=Server",
+    "start": "concurrently \"npm run dev:client\" \"npm run dev:server\"",
+
+    "build:client": "npm run build --workspace=Client",
+    "build:server": "npm run build --workspace=Server",
+    "build": "npm run build:client && npm run build:server",
+
+    "lint": "npm run lint --workspace=Client && npm run lint --workspace=Server",
+
+    "create:admin": "node scripts/create-administrator.mjs",
+    "create:admin:prod": "NODE_ENV=production node scripts/create-administrator.mjs",
+
+    "gen:types:dev": "npx supabase gen types typescript --linked --schema public > supabase/types/database.types.ts",
+    "gen:types:prod": "npx supabase gen types typescript --linked --schema public > supabase/types/database.types.ts",
+
+    "db:link:dev": "npx supabase link --project-ref pwrmxcpdxmijtcbjlpqb",
+    "db:link:prod": "npx supabase link --project-ref rbsdqlnlcxjdiogxdqeb",
+
+    "db:push:dev": "npx supabase db push --include-all",
+    "db:push:prod": "npx supabase db push --include-all",
+
+    "preview": "vite preview --config client/vite.config.ts",
+    "preview:prod": "vite preview --config client/vite.config.ts --mode production"
+  },
+
+  "dependencies": {
+    "@cubejs-client/core": "^1.6.23",
+    "@cubejs-client/react": "^1.6.23",
+    "@fortawesome/fontawesome-free": "7.0.1",
+    "@supabase/supabase-js": "^2.91.1",
+    "@tailwindcss/vite": "^4.1.13",
+    "@types/react": "19.2.0",
+    "@types/react-dom": "19.2.0",
+    "axios": "^1.13.6",
+    "cors": "^2.8.5",
+    "date-fns": "^4.1.0",
+    "express": "^5.1.0",
+    "firebase": "^12.3.0",
+    "framer-motion": "^12.34.2",
+    "immutability-helper": "^3.1.1",
+    "lucide-react": "^1.7.0",
+    "node-fetch": "^3.3.2",
+    "nodemon": "^3.1.10",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-icons": "^5.5.0",
+    "react-router-dom": "^7.9.1",
+    "react-toastify": "^11.0.5",
+    "recharts": "^3.2.1",
+    "socket.io-client": "^4.8.1",
+    "sonner": "^2.0.7",
+    "sweetalert2": "^11.23.0",
+    "xlsx": "^0.18.5",
+    "@chenglou/pretext": "^0.0.4"
+  },
+
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

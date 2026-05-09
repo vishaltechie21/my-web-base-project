@@ -24,13 +24,17 @@ import { SERVER_CONFIG } from './src/config/constants.js';
 import { KeepAliveService } from './src/services/keepAliveService.js';
 
 // Domain-based route routers
+/*
 import crmRoutes from './src/routes/crm/index.js';
 import integrationsRoutes from './src/routes/integrations/index.js';
+*/
 import webhookRoutes from './src/routes/webhooks/index.js';
 import notificationRoutes from './src/routes/notifications/index.js';
+/*
 import hrmsRoutes from './src/routes/hrms/index.js';
 import adminRoutes from './src/routes/admin/index.js';
 import authRoutes from './src/routes/auth.js';
+*/
 
 // Specialized webhook handlers (for direct routes that need specific paths)
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';

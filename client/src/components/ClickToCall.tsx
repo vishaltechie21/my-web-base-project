@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
 
-import { useAIMode } from '../hooks/useAIMode';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useCall } from '../hooks/useCall';
 import Swal from 'sweetalert2';
@@ -407,9 +406,4 @@ export default function ClickToCall({
     </div>
   );
 }
-<<<<<<< HEAD:client/src/components/ClickToCall.tsx
 
-
-
-=======
->>>>>>> 0646d98f681b358403fe542240d61ecfef662edc:src/components/ClickToCall.tsx

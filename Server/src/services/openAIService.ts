@@ -14,7 +14,7 @@ import { crmDataService } from './crmDataService.js';
 
 dotenv.config({ quiet: true });
 
-const VERBOSE_SERVER_LOGS = process.env.VERBOSE_SERVER_LOGS === 'true';
+// const VERBOSE_SERVER_LOGS = process.env.VERBOSE_SERVER_LOGS === 'true';
 
 const OPENAI_API_KEY = process.env.OPEN_AI_API_KEY || '';
 const OPENAI_REALTIME_URL = 'wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview';

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { Project, Plot } from '../../types/project'
 import Loader from '../../components/Loader'
@@ -30,7 +30,7 @@ export default function ManageInventory() {
 
                 if (agentsError) throw agentsError
 
-                const agentIds = (agents || []).map(a => a.id)
+                const agentIds = (agents || []).map((a: { id: string }) => a.id)
                 if (agentIds.length === 0) {
                     setProjects([])
                     return
@@ -45,7 +45,7 @@ export default function ManageInventory() {
 
                 if (assignmentsError) throw assignmentsError
 
-                const projectIds = Array.from(new Set((assignments || []).map(a => a.project_id)))
+                const projectIds = Array.from(new Set((assignments || []).map((a: { project_id: string }) => a.project_id)))
                 if (projectIds.length === 0) {
                     setProjects([])
                     return

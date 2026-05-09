@@ -15,7 +15,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
 
   useEffect(() => {
     // Connect to Socket.IO with user ID for targeted notifications
-    const socketInstance = metaSocket.connect(profile?.id);
+    const socketInstance = metaSocket.connect();
 
 
     if (socketInstance) {

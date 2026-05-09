@@ -6,9 +6,25 @@ import type { Database } from '../../../../supabase/types/database.types'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, BarChart as RechartsBarChart, Bar } from 'recharts'
 import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
+import { 
+  AlertCircle, 
+  Target, 
+  Handshake, 
+  ClipboardList, 
+  BarChart, 
+  PlusCircle, 
+  ArrowRight, 
+  UserRound,
+  Users,
+  Briefcase,
+  ChevronRight,
+  ChevronDown,
+  Building2
+} from 'lucide-react'
+import SectionCard from '../../components/ui/SectionCard'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
 import { inventoryDashboardService, type InventoryDashboardData } from '../../services/inventoryDashboardService'
@@ -365,8 +381,9 @@ export default function Dashboard() {
   }
 
   const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
-  const userRole = user?.role ?? profile?.role ?? null
-  const userName = profile?.name || user?.name || 'Sales Team'
+  // const userRole = user?.role ?? profile?.role ?? null
+  // const userName = profile?.name || user?.name || 'Sales Team'
+  /* 
   const dashboardDescriptionByRole: Record<string, string> = {
     administrator: 'A clear view of platform growth, deal activity, and organization performance.',
     organization: 'Track lead flow, deals, team capacity, and follow-up pressure from one place.',
@@ -405,11 +422,12 @@ export default function Dashboard() {
       icon: <ClipboardList className="w-5 h-5" />
     }
   ]
+  */
 
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
-      <div className="mb-8">
+      <section className="mb-8">
         <div className="flex items-center mb-4">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
             <i className="fas fa-chart-line text-white text-xl"></i>
