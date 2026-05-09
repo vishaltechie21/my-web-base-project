@@ -1,0 +1,49 @@
+{
+  "name": "maxpine-monorepo",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "workspaces": [
+    "Client",
+    "Server"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev:client": "npm run dev --workspace=Client",
+    "dev:server": "npm run dev --workspace=Server",
+    "start": "concurrently \"npm run dev:client\" \"npm run dev:server\"",
+    "build:client": "npm run build --workspace=Client",
+    "build:server": "npm run build --workspace=Server",
+    "build": "npm run build:client && npm run build:server",
+    "lint": "npm run lint --workspace=Client && npm run lint --workspace=Server",
+    "create:admin": "node scripts/create-administrator.mjs",
+    "create:admin:prod": "NODE_ENV=production node scripts/create-administrator.mjs",
+    "gen:types:dev": "npx supabase gen types typescript --linked --schema public > supabase/types/database.types.ts",
+    "gen:types:prod": "npx supabase gen types typescript --linked --schema public > supabase/types/database.types.ts",
+    "db:link:dev": "npx supabase link --project-ref pwrmxcpdxmijtcbjlpqb",
+    "db:link:prod": "npx supabase link --project-ref rbsdqlnlcxjdiogxdqeb",
+    "db:push:dev": "npx supabase db push --include-all",
+    "db:push:prod": "npx supabase db push --include-all",
+    "backend:dev": "cd custom-backend && npm run dev",
+    "backend:prod": "cd custom-backend && npm run build && npm start",
+    "preview": "vite preview",
+    "preview:prod": "vite preview --mode production"
+  },
+  "dependencies": {
+    "@chenglou/pretext": "^0.0.4",
+    "core-js": "^3.49.0",
+    "date-fns": "3.1.0",
+    "esbuild": "^0.28.0",
+    "jsonwebtoken": "^9.0.3",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.7",
+    "puppeteer": "^24.15.0"
+  },
+  "devDependencies": {
+    "@types/jsonwebtoken": "^9.0.10",
+    "concurrently": "^9.2.1",
+    "esbuild-wasm": "^0.27.5"
+  }
+}

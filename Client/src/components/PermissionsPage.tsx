@@ -1,0 +1,767 @@
+import { useState, useEffect, useRef, useCallback } from "react";
+import { useProfile } from "../hooks/useProfile";
+import {
+  HRMS_PERMISSIONS,
+  PERMISSION_DESCRIPTIONS,
+} from "../utils/permissions";
+import type { OrganizationPermission } from "../types/user";
+import type { CrmRole, CrmUserProfile } from "../types/user";
+import Loader from "./Loader";
+import Swal from "sweetalert2";
+import { usePermissions } from "./layout/permissions-context";
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
+
+const ROLE_OPTIONS: { value: CrmRole; label: string }[] = [
+  { value: "organization", label: "Organization" },
+  { value: "manager", label: "Manager" },
+  { value: "agent", label: "Agent" },
+  { value: "hr", label: "HR" },
+  { value: "other", label: "Other" },
+];
+
+const getAuthToken = () => {
+  const session = localStorage.getItem("user_session");
+  if (!session) return null;
+  try {
+    const parsed = JSON.parse(session);
+    return parsed.token || null;
+  } catch (_e) {
+    return null;
+  }
+};
+
+export default function PermissionsPage() {
+  const { data: profile, loading: profileLoading } = useProfile();
+  const { refreshPermissions } = usePermissions();
+  const [rolePermissions, setRolePermissions] = useState<
+    OrganizationPermission[]
+  >([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [selectedRole, setSelectedRole] = useState<CrmRole>("other");
+  const [otherUsers, setOtherUsers] = useState<CrmUserProfile[]>([]);
+  const [selectedUser, setSelectedUser] = useState<CrmUserProfile | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [searchTimeout, setSearchTimeout] = useState<ReturnType<
+    typeof setTimeout
+  > | null>(null);
+  const [expandedSections, setExpandedSections] = useState<
+    Record<string, boolean>
+  >({
+    leads: true,
+    tasks: true,
+    calls: true,
+    deals: true
+  });
+
+  const toggleSection = (section: string) => {
+    setExpandedSections((prev) => ({
+      ...prev,
+      [section]: !prev[section],
+    }));
+  };
+
+  const userDropdownRef = useRef<HTMLDivElement>(null);
+
+  // Handle click outside to close user dropdown
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        userDropdownRef.current &&
+        !userDropdownRef.current.contains(event.target as Node)
+      ) {
+        setShowUserDropdown(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  const userRole = profile?.role;
+
+  useEffect(() => {
+    if (
+      userRole === "other" ||
+      userRole === "manager" ||
+      userRole === "agent"
+    ) {
+      setSelectedRole(userRole);
+    }
+  }, [userRole]);
+
+
+
+  const fetchOtherUsers = useCallback(async (search?: string) => {
+    setLoadingUsers(true);
+    try {
+      // NOTE: We MUST use the backend API here. Using `supabase.from('users')` natively
+      // gets blocked by Supabase Row Level Security (RLS) because the frontend uses the 'anon' key.
+      const token = getAuthToken();
+      let url = `${API_BASE}/api/users?role=${selectedRole}`;
+      if (search && search.length > 0) {
+        url += `&search=${encodeURIComponent(search)}`;
+      }
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setOtherUsers(data.data || []);
+      }
+    } catch (_err) {
+      console.error("Failed to fetch other users:", _err);
+    } finally {
+      setLoadingUsers(false);
+    }
+  }, [selectedRole]);
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    setSelectedUser(null);
+    if (searchTimeout) {
+      clearTimeout(searchTimeout);
+    }
+    if (value.length > 0) {
+      const timeout = setTimeout(() => {
+        fetchOtherUsers(value);
+      }, 300);
+      setSearchTimeout(timeout);
+    } else {
+      fetchOtherUsers();
+    }
+  };
+
+  const fetchPermissions = useCallback(async (role: CrmRole, userId?: string) => {
+    setLoading(true);
+    try {
+      const token = getAuthToken();
+      let url = `${API_BASE}/api/users/permissions/${role}`;
+      if (userId) {
+        url += `?userId=${userId}`;
+      }
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setRolePermissions(data.data.permissions || []);
+      }
+    } catch (_err) {
+      console.error("Failed to fetch permissions:", _err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPermissions(selectedRole, selectedUser?.id);
+  }, [selectedRole, selectedUser, fetchPermissions]);
+
+  useEffect(() => {
+    fetchOtherUsers();
+  }, [selectedRole, fetchOtherUsers]);
+
+  const togglePermission = (permission: OrganizationPermission) => {
+    setRolePermissions((prev) => {
+      // Logic for mutually exclusive Full vs Read-Only for CRM
+      if (permission === "access_leads") {
+        if (prev.includes("access_leads")) {
+          return prev.filter((p) => p !== "access_leads");
+        } else {
+          // If turning on Full, turn off Read-Only
+          return [
+            ...prev.filter((p) => p !== "access_leads_readonly"),
+            "access_leads",
+          ];
+        }
+      }
+      if (permission === "access_leads_readonly") {
+        if (prev.includes("access_leads_readonly")) {
+          return prev.filter((p) => p !== "access_leads_readonly");
+        } else {
+          // If turning on Read-Only, turn off Full
+          return [
+            ...prev.filter((p) => p !== "access_leads"),
+            "access_leads_readonly",
+          ];
+        }
+      }
+
+      if (permission === "access_lead_profile") {
+        const hasLeadsAccess =
+          prev.includes("access_leads") ||
+          prev.includes("access_leads_readonly");
+        if (!hasLeadsAccess) return prev; // Cannot enable if leads access is off
+      }
+
+      const next = prev.includes(permission)
+        ? prev.filter((p) => p !== permission)
+        : [...prev, permission];
+
+      // Auto-disable profile access if both leads access are gone
+      if (
+        !next.includes("access_leads") &&
+        !next.includes("access_leads_readonly")
+      ) {
+        return next.filter((p) => p !== "access_lead_profile");
+      }
+
+      return next;
+    });
+  };
+
+  const savePermissions = async () => {
+    setSaving(true);
+    setMessage(null);
+    try {
+      const token = getAuthToken();
+      let url = `${API_BASE}/api/users/permissions/${selectedRole}`;
+      if (selectedUser) {
+        url += `?userId=${selectedUser.id}`;
+      }
+      const res = await fetch(url, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ permissions: rolePermissions }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        // Refresh local permissions context to update sidebar immediately
+        await refreshPermissions();
+
+        Swal.fire({
+          title: "Success!",
+          text: "Permissions updated successfully",
+          icon: "success",
+          timer: 2000,
+          showConfirmButton: false,
+        });
+      } else {
+        Swal.fire({
+          title: "Error!",
+          text: data.error || "Failed to update permissions",
+          icon: "error",
+        });
+      }
+    } catch (_err) {
+      Swal.fire({
+        title: "Error!",
+        text: "Failed to save permissions",
+        icon: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const canManageRole = (role: CrmRole) => {
+    if (profile?.role === "administrator" || profile?.role === "organization")
+      return true;
+    if (profile?.role === "other" && role === "other") return true;
+    return false;
+  };
+
+  const filteredUsers = otherUsers.filter(
+    (user) =>
+      user.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      user.email?.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
+
+  if (loading || profileLoading) {
+    return <Loader />;
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="mb-8">
+        <div className="flex items-center mb-2">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-shield-alt text-white text-xl"></i>
+          </div>
+          <div className="flex-1">
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+              Role Permissions
+            </h1>
+            <p className="text-neutral-600 text-lg">
+              Manage CRM and HRMS permissions for each role
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {message && (
+        <div
+          className={`mb-4 p-3 rounded-lg text-sm ${message.type === "success" ? "bg-green-50 text-green-700" : "bg-red-50 text-red-700"}`}
+        >
+          {message.text}
+        </div>
+      )}
+
+      {/* Role and User Selector */}
+      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
+        <div className="mb-6">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+            <i className="fas fa-users-cog w-5 h-5 mr-2 text-neutral-600"></i>
+            Role Configuration
+          </h2>
+        </div>
+        <div className="flex flex-col md:flex-row gap-4">
+          {/* Role Selector */}
+          <div className="flex-1">
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Select Role
+            </label>
+            <select
+              value={selectedRole}
+              onChange={(e) => {
+                setSelectedRole(e.target.value as CrmRole);
+                setSelectedUser(null);
+                setSearchQuery("");
+              }}
+              disabled={!canManageRole(selectedRole)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 disabled:bg-neutral-100 disabled:cursor-not-allowed"
+            >
+              {ROLE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* User Selector */}
+          <div className="flex-1 relative" ref={userDropdownRef}>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Select User (Optional)
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                value={
+                  selectedUser
+                    ? selectedUser.name || selectedUser.email
+                    : searchQuery
+                }
+                onChange={(e) => {
+                  handleSearchChange(e.target.value);
+                }}
+                onFocus={() => {
+                  setShowUserDropdown(true);
+                  if (otherUsers.length === 0) fetchOtherUsers();
+                }}
+                placeholder={`Search users with role '${ROLE_OPTIONS.find((r) => r.value === selectedRole)?.label}'...`}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+              />
+              {loadingUsers && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <i className="fas fa-spinner fa-spin text-neutral-400"></i>
+                </div>
+              )}
+            </div>
+
+            {/* User Dropdown */}
+            {showUserDropdown && (
+              <div className="absolute z-10 w-full mt-1 bg-white border border-neutral-200 rounded-lg shadow-lg max-h-60 overflow-auto">
+                {filteredUsers.length === 0 ? (
+                  <div className="px-3 py-2 text-sm text-neutral-500">
+                    No users found
+                  </div>
+                ) : (
+                  filteredUsers.map((user) => (
+                    <button
+                      key={user.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedUser(user);
+                        setSearchQuery(user.name || user.email || "");
+                        setShowUserDropdown(false);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-neutral-50 flex flex-col"
+                    >
+                      <span className="text-sm font-medium text-neutral-700">
+                        {user.name || "Unnamed"}
+                      </span>
+                      <span className="text-xs text-neutral-500">
+                        {user.email}
+                      </span>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* Clear selection button */}
+            {selectedUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedUser(null);
+                  setSearchQuery("");
+                }}
+                className="mt-2 text-xs text-primary hover:underline"
+              >
+                Clear selection (save role-level permissions)
+              </button>
+            )}
+          </div>
+        </div>
+
+        {!canManageRole(selectedRole) && (
+          <p className="mt-3 text-xs text-amber-600">
+            You can only manage permissions for your own role.
+          </p>
+        )}
+
+        {selectedUser && (
+          <p className="mt-3 text-xs text-green-600">
+            Managing permissions for:{" "}
+            <span className="font-medium">
+              {selectedUser.name || selectedUser.email}
+            </span>
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-6">
+        {/* CRM Permissions */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+            <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600"></i>
+            CRM Permissions
+          </h2>
+          <p className="text-sm text-neutral-500 mb-6">
+            Control access to Leads and Performance pages
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Leads Module Permission */}
+            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
+                  <i className="fas fa-users mr-2 text-primary"></i>
+                  Leads Module Access
+                </h3>
+                <button
+                  onClick={() => toggleSection("leads")}
+                  className="p-1 hover:bg-neutral-200 rounded transition-colors text-neutral-500"
+                >
+                  <i
+                    className={`fas fa-chevron-${expandedSections.leads ? "up" : "down"} text-xs`}
+                  ></i>
+                </button>
+              </div>
+
+              {expandedSections.leads && (
+                <div className="space-y-3">
+                  <PermissionToggle
+                    permission="access_leads"
+                    description="Full access to view, create, edit and delete leads"
+                    enabled={rolePermissions.includes("access_leads")}
+                    onToggle={() => togglePermission("access_leads")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_leads_readonly"
+                    description="Read-only access: View leads only, no actions allowed"
+                    enabled={rolePermissions.includes("access_leads_readonly")}
+                    onToggle={() => togglePermission("access_leads_readonly")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="access_lead_profile"
+                      description="Allow viewing detailed lead profile, timeline, and history"
+                      enabled={rolePermissions.includes("access_lead_profile")}
+                      onToggle={() => togglePermission("access_lead_profile")}
+                      disabled={
+                        !canManageRole(selectedRole) ||
+                        (!rolePermissions.includes("access_leads") &&
+                          !rolePermissions.includes("access_leads_readonly"))
+                      }
+                    />
+                    {!rolePermissions.includes("access_leads") &&
+                      !rolePermissions.includes("access_leads_readonly") && (
+                        <p className="text-[10px] text-amber-600 mt-1 italic">
+                          Requires Leads Module Access
+                        </p>
+                      )}
+                  </div>
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="export_leads"
+                      description="Allow exporting filtered lead results to CSV/Excel"
+                      enabled={rolePermissions.includes("export_leads")}
+                      onToggle={() => togglePermission("export_leads")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Task Management Permission */}
+            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
+                  <i className="fas fa-list-check mr-2 text-primary"></i>
+                  Task Management Access
+                </h3>
+                <button
+                  onClick={() => toggleSection("tasks")}
+                  className="p-1 hover:bg-neutral-200 rounded transition-colors text-neutral-500"
+                >
+                  <i
+                    className={`fas fa-chevron-${expandedSections.tasks ? "up" : "down"} text-xs`}
+                  ></i>
+                </button>
+              </div>
+
+              {expandedSections.tasks && (
+                <div className="space-y-3">
+                  <PermissionToggle
+                    permission="access_open_tasks"
+                    description="Access to view and manage open tasks"
+                    enabled={rolePermissions.includes("access_open_tasks")}
+                    onToggle={() => togglePermission("access_open_tasks")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_closed_tasks"
+                    description="Access to view closed task history"
+                    enabled={rolePermissions.includes("access_closed_tasks")}
+                    onToggle={() => togglePermission("access_closed_tasks")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_task_performance"
+                    description="Access to view task performance analytics"
+                    enabled={rolePermissions.includes(
+                      "access_task_performance",
+                    )}
+                    onToggle={() => togglePermission("access_task_performance")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="create_task"
+                    description="Allow creating new tasks on leads and deals"
+                    enabled={rolePermissions.includes("create_task")}
+                    onToggle={() => togglePermission("create_task")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="export_tasks"
+                      description="Allow exporting task and performance data"
+                      enabled={rolePermissions.includes("export_tasks")}
+                      onToggle={() => togglePermission("export_tasks")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Call Management Permission */}
+            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
+                  <i className="fas fa-phone mr-2 text-primary"></i>
+                  Call Management Access
+                </h3>
+                <button
+                  onClick={() => toggleSection("calls")}
+                  className="p-1 hover:bg-neutral-200 rounded transition-colors text-neutral-500"
+                >
+                  <i
+                    className={`fas fa-chevron-${expandedSections.calls ? "up" : "down"} text-xs`}
+                  ></i>
+                </button>
+              </div>
+
+              {expandedSections.calls && (
+                <div className="space-y-3">
+                  <PermissionToggle
+                    permission="access_call_history"
+                    description="Access to view call logs and history"
+                    enabled={rolePermissions.includes("access_call_history")}
+                    onToggle={() => togglePermission("access_call_history")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_caller_desk"
+                    description="Access to Caller Desk for making and receiving calls"
+                    enabled={rolePermissions.includes("access_caller_desk")}
+                    onToggle={() => togglePermission("access_caller_desk")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="export_calls"
+                      description="Allow exporting call history data"
+                      enabled={rolePermissions.includes("export_calls")}
+                      onToggle={() => togglePermission("export_calls")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Deals Module Permission */}
+            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
+                  <i className="fas fa-handshake mr-2 text-primary"></i>
+                  Deals Module Access
+                </h3>
+                <button
+                  onClick={() => toggleSection("deals")}
+                  className="p-1 hover:bg-neutral-200 rounded transition-colors text-neutral-500"
+                >
+                  <i
+                    className={`fas fa-chevron-${expandedSections.deals ? "up" : "down"} text-xs`}
+                  ></i>
+                </button>
+              </div>
+
+              {expandedSections.deals && (
+                <div className="space-y-3">
+                  <PermissionToggle
+                    permission="access_deals"
+                    description="Access to view and manage active deals"
+                    enabled={rolePermissions.includes("access_deals")}
+                    onToggle={() => togglePermission("access_deals")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_won_deals"
+                    description="Access to view won deals history"
+                    enabled={rolePermissions.includes("access_won_deals")}
+                    onToggle={() => togglePermission("access_won_deals")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_lost_deals"
+                    description="Access to view lost deals history"
+                    enabled={rolePermissions.includes("access_lost_deals")}
+                    onToggle={() => togglePermission("access_lost_deals")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="access_reopen_requests"
+                    description="Access to view and manage deal reopen requests"
+                    enabled={rolePermissions.includes("access_reopen_requests")}
+                    onToggle={() => togglePermission("access_reopen_requests")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <PermissionToggle
+                    permission="create_task"
+                    description="Allow creating new tasks on deals"
+                    enabled={rolePermissions.includes("create_task")}
+                    onToggle={() => togglePermission("create_task")}
+                    disabled={!canManageRole(selectedRole)}
+                  />
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="export_deals"
+                      description="Allow exporting deal data"
+                      enabled={rolePermissions.includes("export_deals")}
+                      onToggle={() => togglePermission("export_deals")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* HRMS Permissions */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+            <i className="fas fa-user-shield w-5 h-5 mr-2 text-neutral-600"></i>
+            HRMS Permissions
+          </h2>
+          <p className="text-sm text-neutral-500 mb-6">
+            Control access to HRMS features
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {HRMS_PERMISSIONS.filter((permission) => {
+              if (selectedRole === "other") {
+                return permission === "manage_performance";
+              }
+              return true;
+            }).map((permission) => (
+              <PermissionToggle
+                key={permission}
+                permission={permission}
+                description={PERMISSION_DESCRIPTIONS[permission]}
+                enabled={rolePermissions.includes(permission)}
+                onToggle={() => togglePermission(permission)}
+                disabled={!canManageRole(selectedRole)}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {canManageRole(selectedRole) && (
+        <div className="mt-6 flex justify-end">
+          <button
+            onClick={savePermissions}
+            disabled={saving}
+            className="px-5 py-2.5 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium transition-colors"
+          >
+            {saving ? "Saving..." : "Save Permissions"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PermissionToggle({
+  permission,
+  description,
+  enabled,
+  onToggle,
+  disabled,
+}: {
+  permission: OrganizationPermission;
+  description: string;
+  enabled: boolean;
+  onToggle: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <label
+      className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${enabled ? "border-primary/30 bg-primary/5" : "border-neutral-200 hover:border-neutral-300"} ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
+    >
+      <input
+        type="checkbox"
+        checked={enabled}
+        onChange={onToggle}
+        disabled={disabled}
+        className="mt-0.5 w-4 h-4 rounded border-neutral-300 text-primary focus:ring-primary cursor-pointer"
+      />
+      <div className="flex-1">
+        <span className="text-sm font-medium text-neutral-700 block">
+          {permission.replace(/_/g, " ")}
+        </span>
+        <span className="text-xs text-neutral-500">{description}</span>
+      </div>
+    </label>
+  );
+}

@@ -1,0 +1,1479 @@
+import { Request, Response } from 'express';
+import { supabase } from '../config/database.js';
+import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
+import crypto from 'crypto';
+
+interface CreateOrganizationRequest {
+  name: string;
+  email: string;
+  password?: string;
+  permissions?: string[];
+  features?: string[];
+  profileImage?: string;
+}
+
+interface CreateManagerRequest {
+  name: string;
+  email: string;
+  password?: string;
+  phone: string;
+  organizationId: string;
+  initialAgents?: InitialAgentRequest[];
+  profileImage?: string;
+}
+
+interface InitialAgentRequest {
+  name: string;
+  email: string;
+  password: string;
+  phone: string;
+  profileImage?: string | null;
+}
+
+interface CreateAgentRequest {
+  name: string;
+  email: string;
+  password?: string;
+  phone?: string;
+  managerId: string;
+  organizationId: string;
+  profileImage?: string;
+  callerdesk_member_id?: string;
+  callerdesk_extension?: string;
+  can_call?: boolean;
+  agent_type?: 'human' | 'ai';
+}
+
+const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
+
+const getApproxImageSizeFromDataUrl = (dataUrl: string | null | undefined): number | null => {
+  if (!dataUrl) {
+    return null;
+  }
+
+  // If it's a URL (starts with http), it's already uploaded, so size is negligible for DB
+  if (dataUrl.startsWith('http')) {
+    return 0;
+  }
+
+  const commaIndex = dataUrl.indexOf(',');
+  if (commaIndex === -1) {
+    // If no comma and not a URL, it might be a raw base64 string or something else
+    // But usually base64 for images has a prefix.
+    // We'll return the length for safety or 0 if we assume it's a URL.
+    return dataUrl.length > 500 ? dataUrl.length : 0;
+  }
+
+  const base64Part = dataUrl.slice(commaIndex + 1);
+  const normalized = base64Part.replace(/[\r\n]/g, '').replace(/=+$/, '');
+
+  if (!normalized) {
+    return 0;
+  }
+
+  const length = normalized.length;
+  return Math.floor((length * 3) / 4);
+};
+
+export class UserController {
+  /**
+   * Create a new organization
+   * Requires: Authenticated Administrator
+   */
+  static async createOrganization(req: Request, res: Response): Promise<void> {
+    try {
+      const {
+        name,
+        email,
+        password,
+        permissions,
+        features,
+        profileImage
+      }: CreateOrganizationRequest = req.body;
+
+      // Validate required fields
+      if (!name || !email) {
+        res.status(400).json({
+          success: false,
+          error: 'Name and email are required'
+        });
+        return;
+      }
+
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        res.status(400).json({
+          success: false,
+          error: 'Invalid email format'
+        });
+        return;
+      }
+
+      if (profileImage) {
+        const approxBytes = getApproxImageSizeFromDataUrl(profileImage);
+        if (approxBytes !== null && approxBytes > MAX_PROFILE_IMAGE_BYTES) {
+          res.status(400).json({
+            success: false,
+            error: 'Profile image must be 250KB or smaller.'
+          });
+          return;
+        }
+      }
+
+      // Get creator info from request (should be set by auth middleware)
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
+
+      // Verify creator is administrator
+      if (creatorRole !== 'administrator') {
+        res.status(403).json({
+          success: false,
+          error: 'Only administrators can create organizations'
+        });
+        return;
+      }
+
+      // Check if email already exists in users or clients
+      const { data: existingUser } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingUser) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in users'
+        });
+        return;
+      }
+
+      const { data: existingClient } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingClient) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in clients'
+        });
+        return;
+      }
+
+      // Generate organization ID
+      const organizationId = crypto.randomUUID();
+
+      // Generate password if not provided
+      const plainPassword = password || generateTempPassword();
+
+      // Hash password on backend
+      const passwordHash = hashPassword(plainPassword);
+
+      // Create organization
+      const { data: insertedOrg, error: insertError } = await supabase
+        .from('users')
+        .insert({
+          id: organizationId,
+          name,
+          email,
+          password_hash: passwordHash,
+          role: 'organization',
+          parent_id: creatorId,
+          organization_id: organizationId,
+          status: 'active',
+          permissions: permissions || [],
+          features: features || [],
+          profile_image: profileImage || null,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        console.error('Error creating organization:', insertError);
+        res.status(500).json({
+          success: false,
+          error: insertError.message || 'Failed to create organization'
+        });
+        return;
+      }
+
+      res.status(201).json({
+        success: true,
+        organization: {
+          id: insertedOrg.id,
+          name: insertedOrg.name,
+          email: insertedOrg.email,
+          role: insertedOrg.role,
+          status: insertedOrg.status,
+          // Don't send password hash back
+        },
+        // Include temp password if generated
+        tempPassword: !password ? plainPassword : undefined,
+        message: 'Organization created successfully'
+      });
+
+    } catch (error) {
+      console.error('Error in createOrganization:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error'
+      });
+    }
+  }
+
+  /**
+   * Create a new manager
+   * Requires: Authenticated Organization or Administrator
+   */
+  static async createManager(req: Request, res: Response): Promise<void> {
+    try {
+      const {
+        name,
+        email,
+        password,
+        phone,
+        organizationId,
+        initialAgents,
+        profileImage
+      }: CreateManagerRequest = req.body;
+
+      // Validate required fields
+      if (!name || !email || !phone || !organizationId) {
+        res.status(400).json({
+          success: false,
+          error: 'Name, email, phone, and organizationId are required'
+        });
+        return;
+      }
+
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        res.status(400).json({
+          success: false,
+          error: 'Invalid email format'
+        });
+        return;
+      }
+
+      if (profileImage) {
+        const approxBytes = getApproxImageSizeFromDataUrl(profileImage);
+        if (approxBytes !== null && approxBytes > MAX_PROFILE_IMAGE_BYTES) {
+          res.status(400).json({
+            success: false,
+            error: 'Profile image must be 250KB or smaller.'
+          });
+          return;
+        }
+      }
+
+      const agentsPayload = Array.isArray(initialAgents) ? initialAgents : [];
+
+      if (agentsPayload.length === 0) {
+        res.status(400).json({
+          success: false,
+          error: 'At least one agent is required when creating a manager'
+        });
+        return;
+      }
+
+      const trimmedAgents = agentsPayload.map(agent => ({
+        name: agent?.name?.trim() ?? '',
+        email: agent?.email?.trim() ?? '',
+        password: agent?.password?.trim() ?? '',
+        phone: agent?.phone?.trim() ?? '',
+        profileImage: agent?.profileImage ?? null
+      }));
+
+      for (const agentCandidate of agentsPayload) {
+        if (agentCandidate?.profileImage) {
+          const approxBytes = getApproxImageSizeFromDataUrl(agentCandidate.profileImage);
+          if (approxBytes !== null && approxBytes > MAX_PROFILE_IMAGE_BYTES) {
+            res.status(400).json({
+              success: false,
+              error: 'Agent profile images must be 250KB or smaller.'
+            });
+            return;
+          }
+        }
+      }
+
+      const invalidAgent = trimmedAgents.find(agentCandidate => {
+        return !agentCandidate.name || !agentCandidate.email || !agentCandidate.phone;
+      });
+
+      if (invalidAgent) {
+        res.status(400).json({
+          success: false,
+          error: 'Each agent must include a name, email address, and phone number'
+        });
+        return;
+      }
+
+      const weakPasswordAgent = trimmedAgents.find(agentCandidate => agentCandidate.password.length < 8);
+      if (weakPasswordAgent) {
+        res.status(400).json({
+          success: false,
+          error: 'Agent passwords must be at least 8 characters long'
+        });
+        return;
+      }
+
+      const duplicateAgentEmail = (() => {
+        const seen = new Set<string>();
+        for (const agentCandidate of trimmedAgents) {
+          const lowerEmail = agentCandidate.email.toLowerCase();
+          if (seen.has(lowerEmail)) {
+            return true;
+          }
+          seen.add(lowerEmail);
+        }
+        return false;
+      })();
+
+      if (duplicateAgentEmail) {
+        res.status(400).json({
+          success: false,
+          error: 'Duplicate agent email addresses are not allowed'
+        });
+        return;
+      }
+
+      if (trimmedAgents.some(agentCandidate => !emailRegex.test(agentCandidate.email))) {
+        res.status(400).json({
+          success: false,
+          error: 'One or more agent email addresses are invalid'
+        });
+        return;
+      }
+
+      if (trimmedAgents.some(agentCandidate => agentCandidate.email.toLowerCase() === email.toLowerCase())) {
+        res.status(400).json({
+          success: false,
+          error: 'Manager and agent email addresses must be unique'
+        });
+        return;
+      }
+
+      // Get creator info
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
+
+      // Verify organization exists and creator has permission
+      const { data: organization, error: orgError } = await supabase
+        .from('users')
+        .select('id, name, role')
+        .eq('id', organizationId)
+        .eq('role', 'organization')
+        .single();
+
+      if (orgError || !organization) {
+        res.status(404).json({
+          success: false,
+          error: 'Organization not found'
+        });
+        return;
+      }
+
+      // Verify creator is administrator or the organization itself
+      if (creatorRole !== 'administrator' && creatorId !== organizationId) {
+        res.status(403).json({
+          success: false,
+          error: 'Unauthorized to create managers for this organization'
+        });
+        return;
+      }
+
+      // Check if email already exists in users or clients
+      const { data: existingUser } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingUser) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in users'
+        });
+        return;
+      }
+
+      const { data: existingClient } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingClient) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in clients'
+        });
+        return;
+      }
+
+      // Check if manager phone number already exists
+      if (phone) {
+        const { data: existingPhoneUser } = await supabase
+          .from('users')
+          .select('id, phone, name')
+          .eq('phone', phone)
+          .single();
+
+        if (existingPhoneUser) {
+          res.status(409).json({
+            success: false,
+            error: `Phone number already exists (used by ${existingPhoneUser.name || 'another user'})`
+          });
+          return;
+        }
+      }
+
+      const agentEmails = trimmedAgents.map(agentCandidate => agentCandidate.email.toLowerCase());
+
+      const { data: existingAgents } = await supabase
+        .from('users')
+        .select('email')
+        .in('email', agentEmails);
+
+      if (existingAgents && existingAgents.length > 0) {
+        res.status(409).json({
+          success: false,
+          error: 'One or more agent email addresses already exist in users'
+        });
+        return;
+      }
+
+      const { data: existingClientAgents } = await supabase
+        .from('clients')
+        .select('email')
+        .in('email', agentEmails);
+
+      if (existingClientAgents && existingClientAgents.length > 0) {
+        res.status(409).json({
+          success: false,
+          error: 'One or more agent email addresses already exist in clients'
+        });
+        return;
+      }
+
+      // Check for duplicate agent phone numbers
+      const agentPhones = trimmedAgents
+        .map(agentCandidate => agentCandidate.phone?.trim())
+        .filter((phone): phone is string => Boolean(phone));
+
+      if (agentPhones.length > 0) {
+        const { data: existingAgentPhones } = await supabase
+          .from('users')
+          .select('phone, name')
+          .in('phone', agentPhones);
+
+        if (existingAgentPhones && existingAgentPhones.length > 0) {
+          const duplicatePhone = existingAgentPhones[0];
+          if (duplicatePhone) {
+            res.status(409).json({
+              success: false,
+              error: `Agent phone number ${duplicatePhone.phone} already exists (used by ${duplicatePhone.name || 'another user'})`
+            });
+            return;
+          }
+        }
+
+        // Check for duplicate phone numbers within the agents being created
+        const phoneSet = new Set<string>();
+        for (const agentPhone of agentPhones) {
+          if (phoneSet.has(agentPhone)) {
+            res.status(409).json({
+              success: false,
+              error: 'Duplicate phone numbers found in the agents list. Each agent must have a unique phone number.'
+            });
+            return;
+          }
+          phoneSet.add(agentPhone);
+        }
+
+        // Check if any agent phone matches the manager phone
+        if (phone && agentPhones.includes(phone)) {
+          res.status(409).json({
+            success: false,
+            error: 'Manager phone number cannot be the same as an agent phone number'
+          });
+          return;
+        }
+      }
+
+      // Generate password if not provided
+      const plainPassword = password || generateTempPassword();
+
+      // Hash password on backend
+      const passwordHash = hashPassword(plainPassword);
+
+      // Create manager
+      const { data: insertedManager, error: insertError } = await supabase
+        .from('users')
+        .insert({
+          name,
+          email,
+          phone,
+          password_hash: passwordHash,
+          role: 'manager',
+          parent_id: organizationId,
+          organization_id: organizationId,
+          status: 'active',
+          profile_image: profileImage || null,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        console.error('Error creating manager:', insertError);
+        res.status(500).json({
+          success: false,
+          error: insertError.message || 'Failed to create manager'
+        });
+        return;
+      }
+
+      const createdAgents: Array<{
+        id: string;
+        name: string;
+        email: string;
+        role: string;
+        status: string;
+        tempPassword?: string;
+      }> = [];
+      const createdAgentIds: string[] = [];
+
+      for (const agentCandidate of trimmedAgents) {
+        const agentPlainPassword = agentCandidate.password;
+        const agentPasswordHash = hashPassword(agentPlainPassword);
+
+        const { data: insertedAgent, error: insertAgentError } = await supabase
+          .from('users')
+          .insert({
+            name: agentCandidate.name,
+            email: agentCandidate.email,
+            phone: agentCandidate.phone,
+            password_hash: agentPasswordHash,
+            role: 'agent',
+            parent_id: insertedManager.id,
+            reporting_manager_id: insertedManager.id,
+            organization_id: organizationId,
+            status: 'active',
+            profile_image: agentCandidate.profileImage || null,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+          .select()
+          .single();
+
+        if (insertAgentError || !insertedAgent) {
+          console.error('Error creating agent while creating manager:', insertAgentError);
+
+          if (createdAgentIds.length > 0) {
+            await supabase
+              .from('users')
+              .delete()
+              .in('id', createdAgentIds);
+          }
+
+          await supabase
+            .from('users')
+            .delete()
+            .eq('id', insertedManager.id);
+
+          res.status(500).json({
+            success: false,
+            error: insertAgentError?.message || 'Failed to create required agent for manager'
+          });
+          return;
+        }
+
+        createdAgentIds.push(insertedAgent.id);
+        createdAgents.push({
+          id: insertedAgent.id,
+          name: insertedAgent.name,
+          email: insertedAgent.email,
+          role: insertedAgent.role,
+          status: insertedAgent.status
+        });
+      }
+
+      res.status(201).json({
+        success: true,
+        manager: {
+          id: insertedManager.id,
+          name: insertedManager.name,
+          email: insertedManager.email,
+          role: insertedManager.role,
+          status: insertedManager.status,
+        },
+        tempPassword: !password ? plainPassword : undefined,
+        agents: createdAgents,
+        message: 'Manager created successfully'
+      });
+
+    } catch (error) {
+      console.error('Error in createManager:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error'
+      });
+    }
+  }
+
+  /**
+   * Create a new agent
+   * Requires: Authenticated Manager or Organization
+   */
+  static async createAgent(req: Request, res: Response): Promise<void> {
+    try {
+      const {
+        name,
+        email,
+        password,
+        phone,
+        managerId,
+        organizationId,
+        profileImage,
+        callerdesk_member_id,
+        callerdesk_extension,
+        can_call,
+        agent_type
+      }: CreateAgentRequest = req.body;
+
+      const normalizedName = String(name || '').trim();
+      const normalizedEmail = String(email || '').trim().toLowerCase();
+      const normalizedManagerId = String(managerId || '').trim();
+      const normalizedOrganizationId = String(organizationId || '').trim();
+      const normalizedPhone = phone ? String(phone).trim() : undefined;
+      const normalizedAgentType = agent_type === 'ai' ? 'ai' : 'human';
+
+      // Validate required fields
+      if (!normalizedName || !normalizedEmail || !normalizedManagerId || !normalizedOrganizationId) {
+        res.status(400).json({
+          success: false,
+          error: 'Name, email, managerId, and organizationId are required'
+        });
+        return;
+      }
+
+      if (normalizedAgentType === 'human' && !normalizedPhone) {
+        res.status(400).json({
+          success: false,
+          error: 'Phone is required for human agents'
+        });
+        return;
+      }
+
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(normalizedEmail)) {
+        res.status(400).json({
+          success: false,
+          error: 'Invalid email format'
+        });
+        return;
+      }
+
+      if (profileImage) {
+        const approxBytes = getApproxImageSizeFromDataUrl(profileImage);
+        if (approxBytes !== null && approxBytes > MAX_PROFILE_IMAGE_BYTES) {
+          res.status(400).json({
+            success: false,
+            error: 'Profile image must be 250KB or smaller.'
+          });
+          return;
+        }
+      }
+
+      // Get creator info
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
+
+      // Verify manager exists
+      const { data: manager, error: managerError } = await supabase
+        .from('users')
+        .select('id, name, role, organization_id')
+        .eq('id', normalizedManagerId)
+        .eq('organization_id', normalizedOrganizationId)
+        .maybeSingle();
+
+      if (managerError || !manager) {
+        res.status(404).json({
+          success: false,
+          error: 'Manager not found'
+        });
+        return;
+      }
+
+      const normalizedManagerRole = String(manager.role || '').trim().toLowerCase();
+      if (!['manager', 'channel_partner'].includes(normalizedManagerRole)) {
+        res.status(400).json({
+          success: false,
+          error: 'Selected parent user is not a manager'
+        });
+        return;
+      }
+
+      // Verify organization matches
+      if (manager.organization_id !== normalizedOrganizationId) {
+        res.status(400).json({
+          success: false,
+          error: 'Manager does not belong to the specified organization'
+        });
+        return;
+      }
+
+      // Verify creator has permission (manager, organization, administrator, or channel partner)
+      if (creatorRole !== 'administrator' &&
+        creatorRole !== 'organization' &&
+        creatorRole !== 'manager' &&
+        creatorRole !== 'channel_partner') {
+        res.status(403).json({
+          success: false,
+          error: 'Unauthorized to create agents'
+        });
+        return;
+      }
+
+      if ((creatorRole === 'manager' || creatorRole === 'channel_partner') && creatorId !== normalizedManagerId) {
+        res.status(403).json({
+          success: false,
+          error: 'Managers can only create agents under themselves'
+        });
+        return;
+      }
+
+      if (creatorRole === 'organization' && creatorId !== normalizedOrganizationId) {
+        res.status(403).json({
+          success: false,
+          error: 'Unauthorized to create agents for this organization'
+        });
+        return;
+      }
+
+      // Check if email already exists in users or clients
+      const { data: existingUser } = await supabase
+        .from('users')
+        .select('id, email')
+        .eq('email', normalizedEmail)
+        .maybeSingle();
+
+      if (existingUser) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in users'
+        });
+        return;
+      }
+
+      const { data: existingClient } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email)
+        .maybeSingle();
+
+      if (existingClient) {
+        res.status(409).json({
+          success: false,
+          error: 'Email already exists in clients'
+        });
+        return;
+      }
+
+      // Check if phone number already exists
+      if (normalizedPhone) {
+        const { data: existingPhoneUser } = await supabase
+          .from('users')
+          .select('id, phone, name')
+          .eq('phone', normalizedPhone)
+          .maybeSingle();
+
+        if (existingPhoneUser) {
+          res.status(409).json({
+            success: false,
+            error: `Phone number already exists (used by ${existingPhoneUser.name || 'another user'})`
+          });
+          return;
+        }
+      }
+
+      // Generate password if not provided
+      const plainPassword = password || generateTempPassword();
+
+      // Hash password on backend
+      const passwordHash = hashPassword(plainPassword);
+
+      // Create agent
+      const { data: insertedAgent, error: insertError } = await supabase
+        .from('users')
+        .insert({
+          name: normalizedName,
+          email: normalizedEmail,
+          phone: normalizedPhone,
+          password_hash: passwordHash,
+          role: 'agent',
+          agent_type: normalizedAgentType,
+          parent_id: normalizedManagerId,
+          reporting_manager_id: normalizedManagerId,
+          organization_id: normalizedOrganizationId,
+          status: 'active',
+          profile_image: profileImage || null,
+          callerdesk_member_id: callerdesk_member_id || null,
+          callerdesk_extension: callerdesk_extension || null,
+          is_available_for_calls: can_call === true,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (insertError) {
+        console.error('Error creating agent:', insertError);
+        res.status(500).json({
+          success: false,
+          error: insertError.message || 'Failed to create agent'
+        });
+        return;
+      }
+
+      res.status(201).json({
+        success: true,
+        agent: {
+          id: insertedAgent.id,
+          name: insertedAgent.name,
+          email: insertedAgent.email,
+          role: insertedAgent.role,
+          status: insertedAgent.status,
+        },
+        tempPassword: !password ? plainPassword : undefined,
+        message: 'Agent created successfully'
+      });
+
+    } catch (error) {
+      console.error('Error in createAgent:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error'
+      });
+    }
+  }
+
+  static async updateCallerdeskMemberId(req: Request, res: Response): Promise<void> {
+    const { memberId } = req.body;
+    const userId = (req as any).user.id;
+
+    if (!userId || !memberId) {
+      res.status(400).json({ error: 'User ID and Member ID are required' });
+      return;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('users')
+        .update({ callerdesk_member_id: Number(memberId) })
+        .eq('id', userId);
+
+      if (error) {
+        throw error;
+      }
+
+      res.status(200).json({ message: 'CallerDesk Member ID updated successfully' });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async listAgents(req: Request, res: Response): Promise<void> {
+    try {
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
+
+      if (!creatorId || creatorRole !== 'channel_partner') {
+        res.status(403).json({
+          success: false,
+          error: 'Unauthorized to view agents'
+        });
+        return;
+      }
+
+      const { data: agents, error } = await supabase
+        .from('users')
+        .select('id, name, email, phone, status, profile_image, created_at')
+        .eq('parent_id', creatorId)
+        .eq('role', 'agent')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        res.status(500).json({
+          success: false,
+          error: error.message || 'Failed to fetch agents'
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        agents: agents || []
+      });
+    } catch (error) {
+      console.error('Error in listAgents:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error'
+      });
+    }
+  }
+
+  /**
+   * General purpose user creation
+   * POST /api/users
+   */
+  static async createUser(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const callerId = typed.userId;
+      const callerRole = typed.userRole;
+      const { name, email, password, role, organization_id, reporting_manager_id, ...extra } = req.body;
+
+      if (!callerId || !callerRole) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      // Permissions check
+      if (callerRole !== 'administrator' && callerRole !== 'organization' && callerRole !== 'hr') {
+        res.status(403).json({ success: false, error: 'Permission denied' });
+        return;
+      }
+
+      // Organization ID determination
+      const orgId = organization_id || (callerRole === 'organization' ? callerId : typed.organizationId);
+
+      // Validate email
+      const { data: existing } = await supabase.from('users').select('id').eq('email', email.toLowerCase().trim()).single();
+      if (existing) {
+        res.status(409).json({ success: false, error: 'Email already exists' });
+        return;
+      }
+
+      const plainPassword = password || generateTempPassword();
+      const passwordHash = hashPassword(plainPassword);
+
+      const { data: user, error: insertError } = await supabase
+        .from('users')
+        .insert({
+          name: name.trim(),
+          email: email.toLowerCase().trim(),
+          password_hash: passwordHash,
+          role: role || 'agent',
+          organization_id: orgId,
+          reporting_manager_id: reporting_manager_id || null,
+          status: 'active',
+          ...extra,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+      if (insertError) throw insertError;
+
+      res.status(201).json({
+        success: true,
+        data: user,
+        tempPassword: !password ? plainPassword : undefined
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * List users with filters
+   * GET /api/users
+   */
+  static async listUsers(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const callerId = typed.userId;
+      const callerRole = typed.userRole;
+
+      const allowedRoles = new Set([
+        'administrator',
+        'super_admin',
+        'sub_admin',
+        'user',
+        'organization',
+        'manager',
+        'agent',
+        'hr',
+        'other',
+        'channel_partner',
+        'independent_agent'
+      ]);
+
+      const normalizeRequestedRole = (value: unknown): string | null => {
+        const roleValue = String(value || '').trim().toLowerCase();
+        if (!roleValue) return null;
+
+        if (roleValue === 'subadmin') return 'sub_admin';
+        if (roleValue === 'employee' || roleValue === 'hr_manager') return 'user';
+
+        return allowedRoles.has(roleValue) ? roleValue : null;
+      };
+
+      if (!callerId) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+
+      const { role, organization_id, organizationId, reporting_manager_id, hr_manager_id, status, search } = req.query;
+
+      let query = supabase.from('users').select('*');
+
+      if (callerRole === 'administrator') {
+        // Admins see all users or filtered by org
+        const targetOrgId = organization_id || organizationId;
+        if (targetOrgId) {
+          query = query.eq('organization_id', targetOrgId);
+        }
+      } else if (callerRole === 'organization') {
+        query = query.eq('organization_id', callerId);
+      } else if (callerRole === 'manager') {
+        query = query.or(`id.eq.${callerId},reporting_manager_id.eq.${callerId},parent_id.eq.${callerId}`);
+      } else if (callerRole === 'hr') {
+        const orgId = typed.organizationId;
+        if (orgId) {
+          query = query.eq('organization_id', orgId);
+        }
+      } else {
+        // Agents only see themselves
+        query = query.eq('id', callerId);
+      }
+
+      if (search && typeof search === 'string') {
+        query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%`);
+      }
+
+      if (role) {
+        if (Array.isArray(role)) {
+          const roleList = Array.from(new Set(
+            role
+              .map((r) => normalizeRequestedRole(r))
+              .filter((r): r is string => Boolean(r))
+          ));
+          if (roleList.length > 0) {
+            query = query.in('role', roleList);
+          }
+        } else {
+          const normalizedRole = normalizeRequestedRole(role);
+          if (normalizedRole) {
+            query = query.eq('role', normalizedRole);
+          }
+        }
+      }
+      if (status) query = query.eq('status', status);
+      if (reporting_manager_id) query = query.eq('reporting_manager_id', reporting_manager_id);
+      if (hr_manager_id) query = query.eq('hr_manager_id', hr_manager_id);
+
+      const { data, error } = await query.order('name');
+      if (error) throw error;
+
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get employee profile
+   * GET /api/users/profile/:id
+   */
+  static async getEmployeeProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase
+        .from('users')
+        .select(`
+          employee_id,
+          date_of_joining,
+          date_of_birth,
+          department,
+          designation,
+          employment_type,
+          employment_status,
+          salary,
+          bank_account_number,
+          bank_ifsc,
+          pan_number,
+          aadhaar_number,
+          emergency_contact_name,
+          emergency_contact_phone,
+          emergency_contact_relation,
+          address,
+          city,
+          state,
+          pincode,
+          reporting_manager_id,
+          hr_manager_id,
+          biometric_id,
+          last_attendance_sync
+        `)
+        .eq('id', id)
+        .single();
+
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Update employee profile
+   * PUT /api/users/profile/:id
+   */
+  static async updateEmployeeProfile(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+
+      // Safely strip non-database fields from frontend payloads (e.g. document collections)
+      const { documents, password, ...updateFields } = req.body;
+
+      const updateData: any = {
+        ...updateFields,
+        updated_at: new Date().toISOString()
+      };
+
+      // Sanitize UUID fields - convert empty strings to null to avoid Postgres errors
+      const uuidFields = ['parent_id', 'reporting_manager_id', 'hr_manager_id', 'organization_id', 'shift_id', 'working_day_plan_id'];
+      uuidFields.forEach(field => {
+        if (updateData[field] === '') {
+          updateData[field] = null;
+        }
+      });
+
+      if (password) {
+        updateData.password_hash = await hashPassword(password);
+        updateData.temp_password = password; // Preserve existing behavior of storing temp password
+      }
+
+      console.log(`[UserController] Updating profile ${id}:`, JSON.stringify(updateData, null, 2));
+
+      const { data, error } = await supabase
+        .from('users')
+        .update(updateData)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) {
+        console.error(`[UserController] Error updating profile ${id}:`, error);
+        throw error;
+      }
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get employee hierarchy
+   * GET /api/users/hierarchy/:id
+   */
+  static async getEmployeeHierarchy(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+
+      const { data: employee, error: employeeError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (employeeError) throw employeeError;
+
+      let reportingManager = null;
+      let hrManager = null;
+
+      if (employee.reporting_manager_id) {
+        const { data: rm } = await supabase.from('users').select('*').eq('id', employee.reporting_manager_id).single();
+        reportingManager = rm;
+      }
+
+      if (employee.hr_manager_id) {
+        const { data: hm } = await supabase.from('users').select('*').eq('id', employee.hr_manager_id).single();
+        hrManager = hm;
+      }
+
+      res.json({
+        success: true,
+        data: {
+          employee,
+          reportingManager,
+          hrManager
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get departments
+   * GET /api/users/departments
+   */
+  static async getDepartments(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const orgId = typed.organizationId || req.query.organizationId;
+
+      const { data, error } = await supabase
+        .from('users')
+        .select('department')
+        .eq('organization_id', orgId)
+        .not('department', 'is', null);
+
+      if (error) throw error;
+
+      const departments = Array.from(new Set(data.map((d: any) => d.department))).sort();
+      res.json({ success: true, data: departments });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get designations
+   * GET /api/users/designations
+   */
+  static async getDesignations(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const orgId = typed.organizationId || req.query.organizationId;
+
+      const { data, error } = await supabase
+        .from('users')
+        .select('designation')
+        .eq('organization_id', orgId)
+        .not('designation', 'is', null);
+
+      if (error) throw error;
+
+      const designations = Array.from(new Set(data.map((d: any) => d.designation))).sort();
+      res.json({ success: true, data: designations });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get user by ID
+   * GET /api/users/:id
+   */
+  static async getUserById(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { data, error } = await supabase.from('users').select('*').eq('id', id).single();
+      if (error) throw error;
+      res.json({ success: true, data });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
+   * Get permissions for a role within an organization
+   * GET /api/users/permissions/:role
+   */
+  static async getRolePermissions(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const userId = typed.userId;
+      const userRole = typed.userRole;
+      const organizationId = typed.organizationId;
+
+      const { role } = req.params;
+      const { userId: queryUserId } = req.query;
+
+      // Only organization, administrator, manager, and other role can view permissions
+      if (!['organization', 'administrator', 'manager', 'other'].includes(userRole)) {
+        res.status(403).json({ success: false, error: 'Unauthorized to view role permissions' });
+        return;
+      }
+
+      // If queryUserId is provided, get permissions for that specific user
+      if (queryUserId && typeof queryUserId === 'string') {
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('permissions')
+          .eq('id', queryUserId)
+          .single();
+
+        if (userError && userError.code !== 'PGRST116') {
+          throw userError;
+        }
+
+        const permissions = userData?.permissions || [];
+        res.json({ success: true, data: { role: 'other', permissions } });
+        return;
+      }
+
+      // Determine which organization to query
+      let targetOrgId = organizationId;
+      if (userRole === 'administrator') {
+        // Admin can view any org's permissions - use query param or default
+        targetOrgId = req.query.organizationId as string || null;
+      }
+
+      if (!targetOrgId && userRole !== 'administrator') {
+        res.status(400).json({ success: false, error: 'Organization ID is required' });
+        return;
+      }
+
+      // Query users of the specified role within the organization
+      const { data, error } = await supabase
+        .from('users')
+        .select('permissions')
+        .eq('role', role)
+        .eq('organization_id', targetOrgId)
+        .limit(1)
+        .single();
+
+      if (error && error.code !== 'PGRST116') { // PGRST116 = no rows found
+        throw error;
+      }
+
+      const permissions = data?.permissions || [];
+      res.json({ success: true, data: { role, permissions } });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Failed to get role permissions' });
+    }
+  }
+
+  /**
+   * Update permissions for a role within an organization
+   * PUT /api/users/permissions/:role
+   */
+  static async updateRolePermissions(req: Request, res: Response): Promise<void> {
+    try {
+      const typed = req as any;
+      const userId = typed.userId;
+      const userRole = typed.userRole;
+      const organizationId = typed.organizationId;
+
+      const { role } = req.params;
+      const { permissions }: { permissions?: string[] } = req.body;
+
+      // Only organization, administrator, or the role itself can update permissions
+      const allowedRoles = ['organization', 'administrator', 'other'];
+      if (!allowedRoles.includes(userRole)) {
+        res.status(403).json({ success: false, error: 'Unauthorized to update role permissions' });
+        return;
+      }
+
+      // Determine which organization to update
+      let targetOrgId = organizationId;
+      if (userRole === 'administrator') {
+        targetOrgId = req.query.organizationId as string || null;
+      }
+
+      if (!targetOrgId && userRole !== 'administrator') {
+        res.status(400).json({ success: false, error: 'Organization ID is required' });
+        return;
+      }
+
+      if (!Array.isArray(permissions)) {
+        res.status(400).json({ success: false, error: 'Permissions must be an array' });
+        return;
+      }
+
+      const { userId: queryUserId } = req.query;
+
+      // Update all users of the specified role within the organization, 
+      // or a specific user if userId is provided
+      let query = supabase
+        .from('users')
+        .update({ permissions, updated_at: new Date().toISOString() });
+
+      if (queryUserId && typeof queryUserId === 'string') {
+        query = query.eq('id', queryUserId);
+      } else {
+        query = query.eq('role', role).eq('organization_id', targetOrgId);
+      }
+
+      const { data, error } = await query.select('id, name, email, role, permissions');
+
+      if (error) throw error;
+
+      res.json({
+        success: true,
+        data: { role, permissions, updatedCount: data?.length || 0 },
+        message: `Permissions updated for ${data?.length || 0} user(s)`
+      });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Failed to update role permissions' });
+    }
+  }
+
+  /**
+   * Check if email is available (not in users or clients)
+   */
+  static async checkEmailAvailability(req: Request, res: Response): Promise<void> {
+    try {
+      const { email } = req.query;
+
+      if (!email || typeof email !== 'string') {
+        res.status(400).json({ success: false, error: 'Email is required' });
+        return;
+      }
+
+      // Check users
+      const { data: userData } = await supabase
+        .from('users')
+        .select('id')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+
+      if (userData) {
+        res.status(200).json({
+          success: true,
+          available: false,
+          reason: 'Email already exists in users'
+        });
+        return;
+      }
+
+      // Check clients
+      const { data: clientData } = await supabase
+        .from('clients')
+        .select('id')
+        .eq('email', email.toLowerCase())
+        .maybeSingle();
+
+      if (clientData) {
+        res.status(200).json({
+          success: true,
+          available: false,
+          reason: 'Email already exists in clients'
+        });
+        return;
+      }
+
+      res.status(200).json({ success: true, available: true });
+    } catch (error) {
+      console.error('Error checking email availability:', error);
+      res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  }
+}

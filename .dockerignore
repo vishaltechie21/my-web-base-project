@@ -1,0 +1,9 @@
+node_modules
+.git
+.github
+.cursor
+.DS_Store
+Thumbs.db
+*.log
+Scripts
+README.md

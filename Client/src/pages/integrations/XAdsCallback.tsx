@@ -1,0 +1,159 @@
+import { useEffect, useState, useCallback } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { supabase } from '../../lib/supabase';
+import { useProfile } from '../../hooks/useProfile';
+import { xAdsAPI } from '../../lib/x-ads-api';
+
+export default function XAdsCallback() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { data: user, loading: profileLoading } = useProfile();
+  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
+  const [error, setError] = useState<string | null>(null);
+
+  const handleOAuthCallback = useCallback(async () => {
+    try {
+      const code = searchParams.get('code');
+      const error = searchParams.get('error');
+      // const state = searchParams.get('state'); // TODO: Implement state validation for security
+
+      if (error) {
+        throw new Error(`OAuth error: ${error}`);
+      }
+
+      if (!code) {
+        throw new Error('No authorization code received');
+      }
+
+      // Check if user is available
+      if (!user?.id) {
+        throw new Error('User not authenticated');
+      }
+
+      // Exchange code for tokens
+      const tokens = await xAdsAPI.exchangeCodeForTokens(code);
+
+      // Get X Ads accounts
+      const accounts = await xAdsAPI.getAccounts(tokens.access_token);
+
+      if (accounts.length === 0) {
+        throw new Error('No X Ads accounts found');
+      }
+
+      // For now, we'll link the first account
+      // In production, you might want to show a selection UI
+      const account = accounts[0];
+
+      // Get selected rule ID from localStorage
+      const selectedRuleId = localStorage.getItem('pending_rule_id');
+
+      // Store account in database
+      const { error: dbError } = await supabase
+        .from('ad_accounts')
+        .insert({
+          user_id: user.id,
+          platform: 'x_ads',
+          account_id: account.accountId,
+          account_name: account.accountName,
+          refresh_token: tokens.refresh_token || tokens.access_token,
+          access_token: tokens.access_token,
+          token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+          rule_id: selectedRuleId, // Add rule assignment
+          platform_data: {
+            currency: account.currency,
+            timezone: account.timezone,
+            account_type: account.type,
+            status: account.status
+          }
+        });
+
+      if (dbError) {
+        console.error('Database error:', dbError);
+        throw new Error(`Database error: ${dbError.message}`);
+      }
+
+      setStatus('success');
+
+      // Clean up localStorage
+      localStorage.removeItem('pending_rule_id');
+      localStorage.removeItem('pending_platform');
+
+      // Redirect to integrations page after 2 seconds
+      setTimeout(() => {
+        navigate('/integrations');
+      }, 2000);
+
+    } catch (err: unknown) {
+      console.error('Error in OAuth callback:', err);
+      const message = err instanceof Error ? err.message : 'Failed to link X Ads account';
+      setError(message);
+      setStatus('error');
+    }
+  }, [searchParams, user, navigate]);
+
+  useEffect(() => {
+    // Only process OAuth callback when user profile is loaded
+    if (!profileLoading && user?.id) {
+      handleOAuthCallback();
+    } else if (!profileLoading && !user?.id) {
+      setError('User not authenticated');
+      setStatus('error');
+    }
+  }, [user, profileLoading, handleOAuthCallback]);
+
+  if (status === 'loading' || profileLoading) {
+    return (
+      <div className="min-h-screen bg-theme flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <h2 className="text-xl font-semibold text-theme-primary mb-2">
+            {profileLoading ? 'Loading user profile...' : 'Connecting to X Ads'}
+          </h2>
+          <p className="text-theme-secondary">
+            {profileLoading ? 'Please wait while we load your profile...' : 'Please wait while we set up your account...'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <div className="min-h-screen bg-theme flex items-center justify-center">
+        <div className="max-w-md mx-auto text-center">
+          <div className="bg-error-light border border-error-light rounded-lg p-6">
+            <div className="text-error text-4xl mb-4">
+              <i className="fa-solid fa-exclamation-triangle"></i>
+            </div>
+            <h2 className="text-xl font-semibold text-error-dark mb-2">Connection Failed</h2>
+            <p className="text-error mb-4">{error}</p>
+            <button
+              onClick={() => navigate('/integrations')}
+              className="bg-error text-white px-4 py-2 rounded-md hover:bg-error-dark"
+            >
+              Back to Integrations
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-theme flex items-center justify-center">
+      <div className="max-w-md mx-auto text-center">
+        <div className="bg-success-light border border-success-light rounded-lg p-6">
+          <div className="text-success text-4xl mb-4">
+            <i className="fa-solid fa-check-circle"></i>
+          </div>
+          <h2 className="text-xl font-semibold text-success-dark mb-2">Successfully Connected!</h2>
+          <p className="text-success mb-4">
+            Your X Ads account has been linked successfully. You'll be redirected to the integrations page shortly.
+          </p>
+          <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-success mx-auto"></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

@@ -1,0 +1,260 @@
+import { Response } from 'express';
+import { supabase } from '../config/database.js';
+import { CustomRequest } from '../middleware/auth.js';
+
+export class ProjectAgentController {
+  static async getProjectAgents(req: CustomRequest, res: Response) {
+    try {
+      const { projectId } = req.params;
+      const { data, error } = await supabase
+        .from('project_agents')
+        .select('*')
+        .eq('project_id', projectId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      return res.status(200).json({ success: true, data: data || [] });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, error: message });
+    }
+  }
+
+  static async getAgentProjects(req: CustomRequest, res: Response) {
+    try {
+      const { agentId } = req.params;
+      const { data, error } = await supabase
+        .from('project_agents')
+        .select('project_id')
+        .eq('agent_id', agentId)
+        .eq('is_active', true);
+
+      if (error) throw error;
+      return res.status(200).json({ success: true, data: (data || []).map(item => item.project_id) });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, error: message });
+    }
+  }
+
+  static async assignAgentToProject(req: CustomRequest, res: Response) {
+    try {
+      const { projectId, agentId } = req.body;
+      
+      const { data: existing } = await supabase
+        .from('project_agents')
+        .select('id')
+        .eq('project_id', projectId)
+        .eq('agent_id', agentId)
+        .single();
+
+      if (existing) {
+        const { data, error } = await supabase
+          .from('project_agents')
+          .update({ is_active: true, updated_at: new Date().toISOString() })
+          .eq('id', existing.id)
+          .select()
+          .single();
+        if (error) throw error;
+        return res.status(200).json({ success: true, data });
+      }
+
+      const { data, error } = await supabase
+        .from('project_agents')
+        .insert({ project_id: projectId, agent_id: agentId, is_active: true })
+        .select()
+        .single();
+
+      if (error) throw error;
+      return res.status(201).json({ success: true, data });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, error: message });
+    }
+  }
+
+  static async removeAgentFromProject(req: CustomRequest, res: Response) {
+    try {
+      const { projectId, agentId } = req.body;
+      const { error } = await supabase
+        .from('project_agents')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('project_id', projectId)
+        .eq('agent_id', agentId);
+
+      if (error) throw error;
+      return res.status(200).json({ success: true });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, error: message });
+    }
+  }
+
+  static async assignAgentsToProject(req: CustomRequest, res: Response) {
+    try {
+      const { projectId, agentIds } = req.body;
+      const { organizationId, userRole } = req;
+
+      if (userRole !== 'organization' && userRole !== 'administrator') {
+        return res.status(403).json({ success: false, error: 'Unauthorized' });
+      }
+
+      // Get existing assignments
+      const { data: existingAssignments } = await supabase
+        .from('project_agents')
+        .select('agent_id')
+        .eq('project_id', projectId);
+
+      const existingAgentIds = new Set((existingAssignments || []).map(a => a.agent_id));
+      const agentsToDeactivate = Array.from(existingAgentIds).filter(id => !agentIds.includes(id));
+
+      if (agentsToDeactivate.length > 0) {
+        await supabase
+          .from('project_agents')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('project_id', projectId)
+          .in('agent_id', agentsToDeactivate);
+      }
+
+      if (agentIds.length > 0) {
+        const assignments = agentIds.map((agentId: string) => ({
+          project_id: projectId,
+          agent_id: agentId,
+          is_active: true
+        }));
+
+        await supabase.from('project_agents').upsert(assignments, { onConflict: 'project_id,agent_id' });
+        
+        // Ensure they are all set to active if they already existed but were inactive
+        await supabase
+          .from('project_agents')
+          .update({ is_active: true, updated_at: new Date().toISOString() })
+          .eq('project_id', projectId)
+          .in('agent_id', agentIds);
+      }
+
+      return res.status(200).json({ success: true });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, error: message });
+    }
+  }
+
+  static async getProjectAgentsWithDetails(req: CustomRequest, res: Response) {
+    try {
+      const { projectId } = req.params;
+      const { data, error } = await supabase
+        .from('project_agents')
+        .select(`
+          id,
+          agent_id,
+          is_active,
+          users!project_agents_agent_id_fkey(id, name, email)
+        `)
+        .eq('project_id', projectId)
+        .eq('is_active', true)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      
+      const formatted = (data || []).map((item: any) => ({
+        id: item.id,
+        agent_id: item.agent_id,
+        is_active: !!item.is_active,
+        users: Array.isArray(item.users) ? item.users[0] : item.users
+      })).filter((item: any) => item.users != null);
+
+      return res.status(200).json({ success: true, data: formatted });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, error: message });
+    }
+  }
+
+  static async isAgentProtected(req: CustomRequest, res: Response) {
+    try {
+      const { agentId } = req.params;
+      
+      const { data: ruleAssignments } = await supabase
+        .from('assignment_rule_agents')
+        .select('rule_id')
+        .eq('agent_id', agentId)
+        .eq('is_active', true);
+
+      const { data: projectAssignments } = await supabase
+        .from('project_agents')
+        .select('project_id')
+        .eq('agent_id', agentId)
+        .eq('is_active', true);
+
+      const hasRuleAssignments = !!(ruleAssignments && ruleAssignments.length > 0);
+      const hasProjectAssignments = !!(projectAssignments && projectAssignments.length > 0);
+      
+      return res.status(200).json({
+        success: true,
+        data: {
+          isProtected: hasRuleAssignments || hasProjectAssignments,
+          reason: hasRuleAssignments ? 'rule' : hasProjectAssignments ? 'project' : null,
+          details: {
+            ruleIds: ruleAssignments?.map(r => r.rule_id) || [],
+            projectIds: projectAssignments?.map(p => p.project_id) || []
+          }
+        }
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, error: message });
+    }
+  }
+
+  static async syncAgentsFromRule(req: CustomRequest, res: Response) {
+    try {
+      const { ruleId } = req.body;
+      
+      const { data: rule } = await supabase
+        .from('assignment_rules')
+        .select('project_id')
+        .eq('id', ruleId)
+        .single();
+
+      if (!rule || !rule.project_id) {
+        return res.status(200).json({ success: true, message: 'No project associated with rule' });
+      }
+
+      const { data: ruleAgents } = await supabase
+        .from('assignment_rule_agents')
+        .select('agent_id')
+        .eq('rule_id', ruleId)
+        .eq('is_active', true);
+
+      const agentIds = (ruleAgents || []).map(ra => ra.agent_id);
+
+      if (agentIds.length > 0) {
+        for (const agentId of agentIds) {
+          const { data: existing } = await supabase
+            .from('project_agents')
+            .select('id')
+            .eq('project_id', rule.project_id)
+            .eq('agent_id', agentId)
+            .single();
+
+          if (existing) {
+            await supabase
+              .from('project_agents')
+              .update({ is_active: true, updated_at: new Date().toISOString() })
+              .eq('id', existing.id);
+          } else {
+            await supabase
+              .from('project_agents')
+              .insert({ project_id: rule.project_id, agent_id: agentId, is_active: true });
+          }
+        }
+      }
+
+      return res.status(200).json({ success: true });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, error: message });
+    }
+  }
+}

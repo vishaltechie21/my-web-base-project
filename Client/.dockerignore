@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-ssr
+.git
+.gitignore
+.vscode
+.idea
+.env*
+Dockerfile*
+.dockerignore
+**/npm-debug.log
+**/yarn-error.log
+**/.DS_Store
+**/Thumbs.db
+*.tsbuildinfo
+README.md
