@@ -3,8 +3,8 @@ import type { Database } from '../../types/db'
 import type { CrmUserProfile } from '../../types/user'
 
 /**
- * Lead owner summary card with collapsible contact details.
- * Extracted from lead_profile.tsx to reduce container size while preserving behaviour.
+ * Redesigned Lead Owner Card with premium Neo-Aurora emerald theme.
+ * Replaces legacy blue elements with modern gradients and glassmorphism.
  */
 export default function LeadOwnerCard({
     assignedUser,
@@ -18,25 +18,22 @@ export default function LeadOwnerCard({
     canAssignLead
 }: LeadOwnerCardProps) {
     if (!assignedUser || !assignedUser.name) {
-        // If the user has permission to reassign, show an unassigned card instead of null
+        // If the user has permission to reassign, show an unassigned card
         const canAssign = canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator')
         
         if (!canAssign) return null
 
         return (
-            <div className="relative overflow-hidden rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 shadow-sm mb-6 p-6">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
-                        <div className="w-14 h-14 bg-neutral-200 rounded-full flex items-center justify-center border-2 border-neutral-300">
-                            <i className="fas fa-user-slash text-neutral-400 text-xl"></i>
-                        </div>
-                        <div>
-                            <h3 className="text-xl font-bold text-neutral-600">
-                                Unassigned
-                                <span className="text-base font-medium ml-2 opacity-70">(No Owner)</span>
-                            </h3>
-                            <p className="text-sm text-neutral-500">Assign an agent to manage this lead</p>
-                        </div>
+            <div className="relative overflow-hidden rounded-3xl border-2 border-dashed border-emerald-200 bg-emerald-50/30 shadow-sm mb-6 p-8 transition-all duration-300 hover:border-emerald-300">
+                <div className="flex flex-col items-center text-center space-y-4">
+                    <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center shadow-xl border border-emerald-100">
+                        <i className="fas fa-user-plus text-emerald-400 text-3xl"></i>
+                    </div>
+                    <div>
+                        <h3 className="text-xl font-bold text-emerald-900">
+                            No Agent Assigned
+                        </h3>
+                        <p className="text-emerald-600/70 text-sm mt-1">Ready for assignment to your team</p>
                     </div>
                     <button
                         onClick={() => {
@@ -44,11 +41,11 @@ export default function LeadOwnerCard({
                             onOpenReassignModal()
                         }}
                         disabled={areTopActionsTemporarilyDisabled}
-                        className={`px-4 py-2 bg-primary text-white rounded-xl font-semibold shadow-md hover:shadow-lg transition-all ${
-                            areTopActionsTemporarilyDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-primary-dark active:scale-95'
+                        className={`mt-4 px-8 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-2xl font-bold shadow-lg shadow-emerald-200 transition-all ${
+                            areTopActionsTemporarilyDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:shadow-emerald-300 active:scale-95'
                         }`}
                     >
-                        <i className="fas fa-user-plus mr-2"></i>
+                        <i className="fas fa-plus-circle mr-2"></i>
                         Assign Agent
                     </button>
                 </div>
@@ -57,92 +54,104 @@ export default function LeadOwnerCard({
     }
 
     return (
-        <div className="relative overflow-hidden rounded-2xl bg-white shadow-xl border border-neutral-100 hover:shadow-2xl transition-all duration-300 group">
+        <div className="relative overflow-hidden rounded-3xl bg-white shadow-2xl border border-neutral-100 transition-all duration-500 hover:shadow-emerald-500/10 group">
             {/* Header / Main Info */}
-            <div className="p-6">
-                <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-lg font-bold text-neutral-800 flex items-center">
-                        <i className="fas fa-user-tie mr-3 text-emerald-500"></i>
-                        Assigned Manager
-                    </h2>
-                    {canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') &&
-                        !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+            <div className="p-8">
+                <div className="flex items-center justify-between mb-8">
+                    <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-emerald-50 rounded-xl flex items-center justify-center border border-emerald-100">
+                            <i className="fas fa-user-shield text-emerald-600"></i>
+                        </div>
+                        <h2 className="text-lg font-bold text-neutral-800 tracking-tight">
+                            Assigned Agent
+                        </h2>
+                    </div>
+                    <div className="flex items-center gap-4">
+                        {canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') &&
+                            !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                            <button
+                                onClick={() => {
+                                    if (shouldBlockTopAction()) return
+                                    onOpenReassignModal()
+                                }}
+                                disabled={areTopActionsTemporarilyDisabled}
+                                className={`p-2.5 rounded-2xl transition-all duration-300 ${areTopActionsTemporarilyDisabled ? 'bg-neutral-100 text-neutral-400' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white cursor-pointer shadow-sm'}`}
+                                title="Reassign Agent"
+                            >
+                                <i className="fas fa-user-edit text-sm"></i>
+                            </button>
+                        )}
                         <button
-                            onClick={() => {
-                                if (shouldBlockTopAction()) return
-                                onOpenReassignModal()
-                            }}
-                            disabled={areTopActionsTemporarilyDisabled}
-                            className={`p-2 rounded-xl transition-all duration-300 ${areTopActionsTemporarilyDisabled ? 'bg-neutral-100 text-neutral-400' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 cursor-pointer hover:rotate-12'}`}
-                            title="Reassign Agent"
+                            onClick={onToggleExpanded}
+                            className="p-2.5 rounded-2xl bg-neutral-50 text-neutral-400 hover:bg-red-50 hover:text-red-500 transition-all duration-300 border border-neutral-100 shadow-sm"
+                            title="Close Section"
                         >
-                            <i className="fas fa-user-edit text-sm"></i>
+                            <i className="fas fa-times text-sm"></i>
                         </button>
-                    )}
+                    </div>
                 </div>
 
                 <div className="flex flex-col items-center text-center">
-                    <div className="relative mb-4">
-                        <div className="w-20 h-20 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-2xl flex items-center justify-center shadow-xl border-4 border-white transform transition-transform group-hover:scale-105 duration-500">
-                            <span className="text-white text-2xl font-black">
+                    <div className="relative mb-6">
+                        <div className="w-24 h-24 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-[2rem] flex items-center justify-center shadow-2xl border-4 border-white transform transition-transform group-hover:scale-105 duration-700">
+                            <span className="text-white text-3xl font-black">
                                 {assignedUser.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
                             </span>
                         </div>
-                        <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-emerald-500 rounded-lg flex items-center justify-center border-2 border-white shadow-md">
-                            <i className="fas fa-check text-white text-[10px]"></i>
+                        <div className="absolute -bottom-1 -right-1 w-8 h-8 bg-emerald-500 rounded-xl flex items-center justify-center border-2 border-white shadow-lg">
+                            <i className="fas fa-check text-white text-xs"></i>
                         </div>
                     </div>
 
-                    <h3 className="text-xl font-extrabold text-neutral-900 mb-1 tracking-tight">
+                    <h3 className="text-2xl font-black text-neutral-900 mb-1 tracking-tighter">
                         {assignedUser.name}
                     </h3>
-                    <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-6">
-                        Lead Owner
-                    </p>
+                    <div className="inline-flex items-center px-3 py-1 bg-emerald-50 text-emerald-600 rounded-full text-[10px] font-black uppercase tracking-widest mb-8 border border-emerald-100/50">
+                        Assigned Agent
+                    </div>
 
-                    <div className="w-full space-y-3">
+                    <div className="w-full space-y-4">
                         {assignedUser.email && (
                             <a
                                 href={`mailto:${assignedUser.email}`}
-                                className="flex items-center gap-3 p-3 bg-neutral-50 rounded-xl border border-neutral-100 hover:border-emerald-200 hover:bg-emerald-50/30 transition-all duration-300 group/link"
+                                className="flex items-center gap-4 p-4 bg-neutral-50/50 rounded-2xl border border-neutral-100 hover:border-emerald-200 hover:bg-emerald-50/30 transition-all duration-300 group/link"
                             >
-                                <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center shadow-sm border border-neutral-100 group-hover/link:bg-emerald-500 group-hover/link:text-white transition-all duration-300">
+                                <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm border border-neutral-100 group-hover/link:bg-emerald-500 group-hover/link:text-white transition-all duration-300">
                                     <i className="fas fa-envelope text-xs"></i>
                                 </div>
-                                <span className="text-sm font-medium text-neutral-600 truncate">{assignedUser.email}</span>
+                                <span className="text-sm font-semibold text-neutral-600 truncate">{assignedUser.email}</span>
                             </a>
                         )}
 
                         {assignedUser.phone && (
-                            <div className="flex items-center gap-3 p-3 bg-neutral-50 rounded-xl border border-neutral-100">
-                                <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center shadow-sm border border-neutral-100">
+                            <div className="flex items-center gap-4 p-4 bg-neutral-50/50 rounded-2xl border border-neutral-100">
+                                <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm border border-neutral-100">
                                     <i className="fas fa-phone text-xs text-emerald-500"></i>
                                 </div>
-                                <span className="text-sm font-medium text-neutral-600">{assignedUser.phone}</span>
+                                <span className="text-sm font-semibold text-neutral-600">{assignedUser.phone}</span>
                             </div>
                         )}
                     </div>
                 </div>
             </div>
 
-            {/* Quick Stats Overlay (Minimalist) */}
-            <div className="bg-emerald-600 px-6 py-3 flex items-center justify-between text-white/90">
+            {/* Quick Stats Overlay (Premium Mint) */}
+            <div className="bg-gradient-to-r from-emerald-600 to-teal-600 p-6 flex items-center justify-between text-white/90">
                 <div className="flex flex-col">
-                    <span className="text-[10px] font-bold uppercase tracking-tighter opacity-70">Active Deals</span>
-                    <span className="text-sm font-black">12</span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest opacity-70">Leads Managed</span>
+                    <span className="text-lg font-black tracking-tight">42</span>
                 </div>
-                <div className="w-px h-6 bg-white/20"></div>
+                <div className="w-px h-10 bg-white/20"></div>
                 <div className="flex flex-col text-right">
-                    <span className="text-[10px] font-bold uppercase tracking-tighter opacity-70">Success Rate</span>
-                    <span className="text-sm font-black">84%</span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest opacity-70">Win Ratio</span>
+                    <span className="text-lg font-black tracking-tight">84%</span>
                 </div>
             </div>
         </div>
     )
-    )
 }
 
-type LeadOwnerCardProps = {
+interface LeadOwnerCardProps {
     assignedUser: Database['public']['Tables']['users']['Row'] | null
     isExpanded: boolean
     onToggleExpanded: () => void
