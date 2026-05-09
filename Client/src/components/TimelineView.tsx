@@ -181,65 +181,51 @@ export default function TimelineView({ leadId, className = '' }: TimelineViewPro
   }
 
   return (
-    <div className={`bg-white rounded-lg shadow-sm border border-gray-200 ${className}`}>
-      
-      <div className="p-6 border-b border-gray-200">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-xl font-semibold text-gray-900 flex items-center">
-              <i className="fas fa-history mr-3 text-primary"></i>
-              Timeline
-            </h2>
+    <div className={`${className}`}>
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h2 className="text-2xl font-black text-neutral-800 flex items-center tracking-tight">
+            <i className="fas fa-stream mr-3 text-emerald-500"></i>
+            Activity Timeline
+          </h2>
+          <p className="text-sm font-medium text-neutral-400 mt-1">
+            Track interactions and updates for this lead
+          </p>
+        </div>
 
-          </div>
-
-          <div className="flex items-center space-x-3">
-            <span className="text-sm text-gray-500">
-              {filteredEvents.length} events
+        <div className="flex items-center gap-4">
+          <div className="px-4 py-2 bg-neutral-50 rounded-xl border border-neutral-100 flex items-center gap-3">
+            <span className="text-xs font-black text-neutral-500 uppercase tracking-tighter">
+              {filteredEvents.length} Events
             </span>
-
             {loading && (
-              <div className="flex items-center text-sm text-primary">
-                <i className="fas fa-sync-alt fa-spin mr-2"></i>
-                Updating...
-              </div>
+              <i className="fas fa-circle-notch fa-spin text-emerald-500 text-xs"></i>
             )}
           </div>
         </div>
+      </div>
 
-        
-        <div className="flex space-x-1 border-b border-gray-200">
-          <button
-            onClick={() => void handleTabSwitch('history')}
-            disabled={isNoteEditing}
-            aria-disabled={isNoteEditing}
-            className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === 'history'
-                ? 'text-primary border-b-2 border-primary'
-                : isNoteEditing
-                  ? 'text-gray-400 cursor-not-allowed'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            title={isNoteEditing ? noteGuardMessage : undefined}
-          >
-            History
-          </button>
-          <button
-            onClick={() => void handleTabSwitch('description-history')}
-            disabled={isNoteEditing}
-            aria-disabled={isNoteEditing}
-            className={`px-4 py-2 text-sm font-medium transition-colors ${activeTab === 'description-history'
-                ? 'text-primary border-b-2 border-primary'
-                : isNoteEditing
-                  ? 'text-gray-400 cursor-not-allowed'
-                  : 'text-gray-600 hover:text-gray-900'
-              }`}
-            title={isNoteEditing ? noteGuardMessage : undefined}
-          >
-            Interaction
-          </button>
-        </div>
-
-        
+      <div className="flex space-x-2 mb-8 bg-neutral-50 p-1.5 rounded-2xl border border-neutral-100 w-fit">
+        <button
+          onClick={() => void handleTabSwitch('history')}
+          disabled={isNoteEditing}
+          className={`px-6 py-2.5 text-xs font-black uppercase tracking-widest rounded-xl transition-all duration-300 ${activeTab === 'history'
+            ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-200'
+            : 'text-neutral-400 hover:text-neutral-600 hover:bg-white'
+            }`}
+        >
+          History
+        </button>
+        <button
+          onClick={() => void handleTabSwitch('description-history')}
+          disabled={isNoteEditing}
+          className={`px-6 py-2.5 text-xs font-black uppercase tracking-widest rounded-xl transition-all duration-300 ${activeTab === 'description-history'
+            ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-200'
+            : 'text-neutral-400 hover:text-neutral-600 hover:bg-white'
+            }`}
+        >
+          Interactions
+        </button>
       </div>
 
       

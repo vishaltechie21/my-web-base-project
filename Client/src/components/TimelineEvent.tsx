@@ -66,42 +66,42 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   const getEventColor = (eventType: string) => {
     switch (eventType) {
       case 'call':
-        return 'text-primary'
+        return 'text-emerald-600'
       case 'email':
-        return 'text-success'
+        return 'text-teal-600'
       case 'meeting':
-        return 'text-warning'
+        return 'text-amber-600'
       case 'status_change':
-        return 'text-error'
+        return 'text-rose-600'
       case 'task':
         return 'text-white'
       case 'document':
-        return 'text-gray-500'
+        return 'text-neutral-500'
       case 'assignment':
-        return 'text-warning'
+        return 'text-emerald-600'
       default:
-        return 'text-gray-500'
+        return 'text-neutral-500'
     }
   }
 
   const getEventBgColor = (eventType: string) => {
     switch (eventType) {
       case 'call':
-        return 'bg-primary-light'
+        return 'bg-emerald-100'
       case 'email':
-        return 'bg-success-light'
+        return 'bg-teal-100'
       case 'meeting':
-        return 'bg-warning-light'
+        return 'bg-amber-100'
       case 'status_change':
-        return 'bg-error-light'
+        return 'bg-rose-100'
       case 'task':
-        return 'bg-primary'
+        return 'bg-emerald-600'
       case 'document':
-        return 'bg-gray-100'
+        return 'bg-neutral-100'
       case 'assignment':
-        return 'bg-warning-light'
+        return 'bg-emerald-100'
       default:
-        return 'bg-gray-100'
+        return 'bg-neutral-100'
     }
   }
 
@@ -460,30 +460,21 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
         </div>
 
         
-        <div className={`flex-1 min-w-0 bg-white rounded-lg border p-4 shadow-sm transition-all duration-300 ${isHighlighted ? 'border-primary shadow-lg ring-2 ring-primary ring-opacity-50' : 'border-gray-200'
+          <div className={`flex-1 min-w-0 bg-white rounded-2xl border p-6 shadow-sm transition-all duration-300 ${isHighlighted ? 'border-emerald-500 shadow-xl ring-4 ring-emerald-500/10' : 'border-neutral-100 hover:shadow-md'
           }`}>
-          
-          <div className="flex items-center justify-between mb-2">
-            <h4 className="text-sm font-semibold text-gray-900">{event.title}</h4>
-            <div className="flex items-center space-x-3">
-              
-              <div className="flex items-center space-x-1 bg-gray-50 px-2 py-1 rounded-md">
-                <i className="fas fa-clock text-gray-400 text-xs"></i>
-                <span className="text-xs text-gray-500">Created:</span>
-                <span className="text-xs text-gray-700 font-medium">
-                  {showAbsoluteTime ? formatDetailedTime(event.event_date) : `${formatRelativeDate(event.event_date)} (${formatTimeWithAMPM(event.event_date)})`}
-                </span>
-                {!showAbsoluteTime && (
-                  <span
-                    className="text-xs text-gray-400 cursor-help ml-1"
-                    title={`Full timestamp: ${formatDetailedTime(event.event_date)}`}
-                  >
-                    <i className="fas fa-info-circle"></i>
+            
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-base font-bold text-neutral-800">{event.title}</h4>
+              <div className="flex items-center space-x-3">
+                
+                <div className="flex items-center space-x-1.5 bg-neutral-50 px-3 py-1.5 rounded-xl border border-neutral-100">
+                  <i className="far fa-clock text-neutral-400 text-[10px]"></i>
+                  <span className="text-[10px] text-neutral-500 font-bold uppercase tracking-widest">
+                    {showAbsoluteTime ? formatDetailedTime(event.event_date) : `${formatRelativeDate(event.event_date)}`}
                   </span>
-                )}
+                </div>
               </div>
             </div>
-          </div>
 
           
           {event.agent && (

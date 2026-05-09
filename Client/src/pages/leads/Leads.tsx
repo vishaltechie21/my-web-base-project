@@ -32,7 +32,6 @@ import Loader from '../../components/Loader'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
-import { StatCard } from '../../components/StatCards'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useFeatures } from '../../hooks/useFeatures'
 import { canUserViewLeads, canUserViewLeadProfile, canUserAssignLead, canUserExportLeads } from '../../utils/crmAccess'
@@ -1849,152 +1848,111 @@ export default function Leads() {
           <div className="mx-auto w-full max-w-7xl">
 
             <div className="mb-8">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex flex-col">
-                  <div className="flex items-center">
+              {/* Premium Page Header */}
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-500 p-8 mb-8 shadow-xl">
+                <div className="absolute inset-0 opacity-10" style={{backgroundImage:'radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 20%, white 1px, transparent 1px)', backgroundSize:'40px 40px'}}></div>
+                <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -translate-y-32 translate-x-32"></div>
+                <div className="absolute bottom-0 left-1/3 w-48 h-48 bg-white/5 rounded-full translate-y-24"></div>
+                <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+                  <div className="flex items-center gap-5">
                     {viewMode === 'agent' && (
-                      <button
-                        onClick={() => navigate(-1)}
-                        className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-                      >
-                        <i className="fas fa-arrow-left text-xl"></i>
+                      <button onClick={() => navigate(-1)} className="p-2 bg-white/20 hover:bg-white/30 text-white rounded-xl transition-all duration-200 cursor-pointer">
+                        <i className="fas fa-arrow-left"></i>
                       </button>
                     )}
-                    <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                      <i className="fas fa-users text-white text-xl"></i>
+                    <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-2xl flex items-center justify-center shadow-lg border border-white/30">
+                      <i className="fas fa-users text-white text-2xl"></i>
                     </div>
-                    <h1 className="text-4xl font-bold text-neutral-800">
-                      {viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
-                        profile?.role === 'organization' ? 'Leads Management' :
+                    <div>
+                      <h1 className="text-3xl font-bold text-white tracking-tight">
+                        {viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
+                          profile?.role === 'organization' ? 'Leads Management' :
                           profile?.role === 'manager' ? 'Agent Leads Overview' :
-                            profile?.role === 'agent' ? 'My Assigned Leads' :
-                              'Leads Management'}
-                    </h1>
+                          profile?.role === 'agent' ? 'My Assigned Leads' : 'Leads Management'}
+                      </h1>
+                      <p className="text-emerald-100 mt-1 text-sm">
+                        {viewMode === 'agent' ? `Viewing leads assigned to ${selectedAgent?.name}` :
+                          profile?.role === 'organization' ? "Manage your organization's leads pipeline" :
+                          profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
+                          profile?.role === 'agent' ? 'View and work on your assigned leads' : 'View and manage all leads'}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-neutral-600 text-lg mt-2">
-                    {viewMode === 'agent' ? `Viewing all leads assigned to  ${selectedAgent?.name}` :
-                      profile?.role === 'organization' ? "View and manage all your organization's leads" :
-                        profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
-                          profile?.role === 'agent' ? 'View and work on your assigned leads' :
-                            'View and manage all leads'}
-                  </p>
-                </div>
-
-
-                <div className="flex items-center gap-3">
-
-                  {(profile?.role === 'organization' || profile?.role === 'administrator') && (
-                    <button
-                      onClick={handleRefreshHousingLeads}
-                      disabled={isRefreshingHousing || isReadOnly}
-                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed"
-                      title="Refresh Housing.com Leads"
-                    >
-                      {isRefreshingHousing ? (
-                        <>
-                          <i className="fas fa-spinner fa-spin mr-2"></i>
-                          Syncing...
-                        </>
-                      ) : (
-                        <>
-                          <i className="fas fa-sync-alt mr-2"></i>
-                          Refresh
-                        </>
-                      )}
-                    </button>
-                  )}
-
-
-                  <div className="relative">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                    <input
-                      type="text"
-                      placeholder="Search leads by name, email, phone, or description..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                    />
-                  </div>
-
-                  <div className="relative group">
-                    <button
-                      type="button"
-                      data-filter-toggle="true"
-                      onMouseDown={(e) => {
-                        e.stopPropagation();
-                      }}
-                      onMouseUp={(e) => {
-                        e.stopPropagation();
-                      }}
-                      onClick={(e) => {
-                        e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                        setShowZohoFilters(!showZohoFilters);
-                      }}
-                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
-                        ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700 hover:shadow-lg'
-                        } relative`}
-                    >
-                      <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
-                      <span data-filter-toggle="true">
-                        {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
-                      </span>
-                      {activeZohoFiltersCount > 0 && (
-                        <span
-                          data-filter-toggle="true"
-                          className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
-                          {activeZohoFiltersCount}
-                        </span>
-                      )}
-                    </button>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+                      <button
+                        onClick={handleRefreshHousingLeads}
+                        disabled={isRefreshingHousing || isReadOnly}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/20 hover:bg-white/30 text-white text-sm font-semibold rounded-xl border border-white/30 backdrop-blur-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {isRefreshingHousing ? <><i className="fas fa-spinner fa-spin"></i> Syncing...</> : <><i className="fas fa-sync-alt"></i> Refresh</>}
+                      </button>
+                    )}
+                    <div className="relative">
+                      <i className="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-white/60 text-sm"></i>
+                      <input
+                        type="text"
+                        placeholder="Search leads..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="pl-10 pr-4 py-2.5 bg-white/20 hover:bg-white/25 focus:bg-white/30 border border-white/30 rounded-xl text-white placeholder-white/60 text-sm focus:outline-none focus:ring-2 focus:ring-white/40 w-60 transition-all duration-200"
+                      />
+                    </div>
+                    <div className="relative group">
+                      <button
+                        type="button"
+                        data-filter-toggle="true"
+                        onMouseDown={(e) => { e.stopPropagation(); }}
+                        onMouseUp={(e) => { e.stopPropagation(); }}
+                        onClick={(e) => { e.stopPropagation(); setShowZohoFilters(!showZohoFilters); }}
+                        className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl border transition-all duration-200 ${
+                          showZohoFilters
+                            ? 'bg-white text-emerald-600 border-white shadow-lg'
+                            : 'bg-white/20 hover:bg-white/30 text-white border-white/30'
+                        }`}
+                      >
+                        <i className={`fas fa-sliders-h`} data-filter-toggle="true"></i>
+                        <span data-filter-toggle="true">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
+                        {activeZohoFiltersCount > 0 && (
+                          <span data-filter-toggle="true" className="bg-emerald-500 text-white text-xs px-1.5 py-0.5 rounded-full font-bold">{activeZohoFiltersCount}</span>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Stats Cards - Show for all roles including administrators */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-10">
-                <StatCard
-                  title={profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
-                    profile?.role === 'manager' ? 'Agent Leads' :
-                      'Total Leads'}
-                  value={totalLeadsCount}
-                  icon="fas fa-chart-bar"
-                  variant="primary"
-                />
-
-                <StatCard
-                  title="Contacted Leads"
-                  value={contactedCount}
-                  icon="fas fa-phone"
-                  onClick={() => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted')}
-                  isActive={statusFilter === 'Contacted'}
-                  variant="success"
-                />
-
-                <StatCard
-                  title="Non Contacted Leads"
-                  value={notContactedCount}
-                  icon="fas fa-user-clock"
-                  onClick={() => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted')}
-                  isActive={statusFilter === 'Not Contacted'}
-                  variant="error"
-                />
-
-                <StatCard
-                  title="Other Lead"
-                  value={otherLeadCount}
-                  icon="fas fa-ellipsis-h"
-                  onClick={() => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other')}
-                  isActive={statusFilter === 'Other'}
-                  variant="info"
-                />
+              {/* Premium Stat Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+                {[
+                  { title: profile?.role === 'manager' ? 'Agent Leads' : 'Total Leads', value: totalLeadsCount, icon: 'fa-chart-bar', color: 'from-emerald-500 to-teal-500', lightColor: 'bg-emerald-50', textColor: 'text-emerald-600', onClick: undefined, isActive: false },
+                  { title: 'Contacted Leads', value: contactedCount, icon: 'fa-phone-volume', color: 'from-blue-500 to-indigo-500', lightColor: 'bg-blue-50', textColor: 'text-blue-600', onClick: () => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted'), isActive: statusFilter === 'Contacted' },
+                  { title: 'Non Contacted', value: notContactedCount, icon: 'fa-user-clock', color: 'from-amber-500 to-orange-500', lightColor: 'bg-amber-50', textColor: 'text-amber-600', onClick: () => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted'), isActive: statusFilter === 'Not Contacted' },
+                  { title: 'Other Leads', value: otherLeadCount, icon: 'fa-layer-group', color: 'from-purple-500 to-pink-500', lightColor: 'bg-purple-50', textColor: 'text-purple-600', onClick: () => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other'), isActive: statusFilter === 'Other' },
+                ].map((card) => (
+                  <div
+                    key={card.title}
+                    onClick={card.onClick}
+                    className={`group relative overflow-hidden bg-white rounded-2xl p-6 shadow-sm border transition-all duration-300 ${
+                      card.onClick ? 'cursor-pointer hover:shadow-lg hover:-translate-y-0.5' : ''
+                    } ${
+                      card.isActive ? 'ring-2 ring-emerald-500 shadow-lg border-emerald-200' : 'border-neutral-100 hover:border-emerald-200'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-neutral-500 mb-1">{card.title}</p>
+                        <p className="text-3xl font-bold text-neutral-900">{card.value.toLocaleString()}</p>
+                        {card.isActive && <span className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full"><i className="fas fa-filter text-[10px]"></i> Active Filter</span>}
+                      </div>
+                      <div className={`w-12 h-12 bg-gradient-to-br ${card.color} rounded-xl flex items-center justify-center shadow-md group-hover:scale-110 transition-transform duration-300`}>
+                        <i className={`fas ${card.icon} text-white text-lg`}></i>
+                      </div>
+                    </div>
+                    <div className={`absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r ${card.color} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
+                  </div>
+                ))}
               </div>
-
-
-
-
-
-
 
               <div className="mb-8">
                 <LeadSourceStats
@@ -2007,28 +1965,29 @@ export default function Leads() {
               </div>
 
 
+
               {shouldShowFilterBar && (
-                <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="bg-emerald-50 border-l-8 border-emerald-500 shadow-lg rounded-2xl p-5 mb-8 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-emerald-500/10 hover:ring-emerald-500/20 transition-all duration-300">
+                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                     <div className="flex-1">
-                      <div className="flex items-center mb-2">
-                        <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
-                          <i className="fas fa-filter text-white text-base"></i>
+                      <div className="flex items-center mb-3">
+                        <div className="w-12 h-12 bg-emerald-500 rounded-xl flex items-center justify-center mr-4 shadow-md">
+                          <i className="fas fa-filter text-white text-lg"></i>
                         </div>
                         <div className="flex-1">
-                          <span className="text-primary font-bold text-base block mb-1">
-                            Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                          <span className="text-emerald-700 font-bold text-lg block">
+                            Active Filters{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                           </span>
-                          <span className="text-primary font-semibold text-sm">
+                          <span className="text-emerald-600 font-medium text-sm">
                             {leadSourceSummary ? (
                               <>
-                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source (30 Days)
+                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source
                                 {displayCountCapped !== totalLeadsCount && (
                                   <> (filtered from {totalLeadsCount} total leads)</>
                                 )}
                               </>
                             ) : (
-                              <>Showing {displayCountCapped} of {totalLeadsCount} leads</>
+                              <>Showing {displayCountCapped} of {totalLeadsCount} leads matches</>
                             )}
                           </span>
                         </div>
@@ -2121,9 +2080,9 @@ export default function Leads() {
 
 
             {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'other') && (
-              <div className="mb-6">
+              <div className="mb-8">
                 <div
-                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-xl px-6 py-4 bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1] shadow-lg border border-[#3a67b1]"
+                  className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 shadow-xl border border-emerald-500/30"
                 >
 
                   <div className="flex items-center gap-3 text-white">
@@ -2183,7 +2142,7 @@ export default function Leads() {
               )}
 
 
-              <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
+              <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 overflow-hidden">
                 {loading ? (
                   <Loader label="Loading leads..." />
                 ) : error ? (
@@ -2213,16 +2172,15 @@ export default function Leads() {
                 ) : (
                   <>
 
-                    <div className="px-6 py-4 border-b border-neutral-200">
+                    <div className="px-6 py-4 border-b border-neutral-100 bg-white">
                       <div className="flex justify-between items-center">
                         <div>
-                          <h2 className="text-lg font-semibold text-neutral-900">Recent Leads</h2>
-                          <p className="text-sm text-neutral-500 mt-1">
-                            {totalItems === 0 ? (
-                              'View 0 of total 0 items'
-                            ) : (
-                              `View ${startIndex + 1}-${Math.min(endIndex, totalItems)} of total ${totalItems} items`
-                            )}
+                          <h2 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
+                            <span className="w-2 h-2 bg-emerald-500 rounded-full"></span>
+                            Recent Leads
+                          </h2>
+                          <p className="text-sm text-neutral-400 mt-0.5">
+                            {totalItems === 0 ? 'No leads found' : `Showing ${startIndex + 1}–${Math.min(endIndex, totalItems)} of ${totalItems} leads`}
                           </p>
                         </div>
 
@@ -2240,8 +2198,8 @@ export default function Leads() {
                                     }
                                   }}
                                   className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
-                                    ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
-                                    : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
+                                    ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/30 ring-2 ring-emerald-500/20'
+                                    : 'bg-white text-neutral-700 border border-neutral-200 hover:border-emerald-500/50 hover:bg-emerald-50'
                                     }`}
                                   title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
                                 >
@@ -2249,7 +2207,7 @@ export default function Leads() {
                                   <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
 
                                   {selectedLeads.size > 0 && (
-                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-emerald-600' : 'bg-emerald-600 text-white'}`}>
                                       {selectedLeads.size}
                                     </span>
                                   )}
@@ -2269,9 +2227,9 @@ export default function Leads() {
                                           handleSelectAllLeads(); // This will select all on current page
                                           setShowSelectionDropdown(false);
                                         }}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors text-left"
                                       >
-                                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                        <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600">
                                           <i className="fas fa-check-double text-xs"></i>
                                         </div>
                                         <div>
@@ -2284,7 +2242,7 @@ export default function Leads() {
                                           setIsSelectionMode(true);
                                           setShowSelectionDropdown(false);
                                         }}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors text-left"
                                       >
                                         <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
                                           <i className="fas fa-mouse-pointer text-xs"></i>
@@ -2300,9 +2258,9 @@ export default function Leads() {
                               </div>
                             </div>
                           )}
-                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl">
+                          <div className="flex items-center space-x-3 bg-emerald-500/5 px-4 py-1.5 rounded-xl border border-emerald-500/10">
                             <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
-                              <i className="fas fa-layer-group text-primary/70"></i>
+                              <i className="fas fa-layer-group text-emerald-500/70"></i>
                               Show:
                             </label>
                             <CustomSelect
@@ -2339,9 +2297,9 @@ export default function Leads() {
 
 
                     <div className="overflow-x-auto relative">
-                      <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
-                        <thead className="bg-neutral-50">
-                          <tr>
+                      <table className="min-w-[1400px] w-full">
+                        <thead>
+                          <tr className="bg-gradient-to-r from-neutral-50 to-neutral-100 border-b border-neutral-200">
                             {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                               <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-16">
 
@@ -2349,7 +2307,7 @@ export default function Leads() {
                                 {isSelectionMode && (
                                   <input
                                     type="checkbox"
-                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4 mt-2"
+                                    className="rounded border-neutral-300 text-emerald-500 focus:ring-emerald-500 h-4 w-4 mt-2"
                                     checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
                                     onChange={handleSelectAllLeads}
                                     title="Select/Deselect all on this page"
@@ -2411,95 +2369,66 @@ export default function Leads() {
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="bg-white divide-y divide-neutral-200">
+                          <tbody>
                           {paginatedRows.map((row) => (
                             <tr
                               key={row.id}
-                              className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
+                              className="group border-b border-neutral-50 hover:bg-emerald-50/40 transition-all duration-150 cursor-pointer"
                               onClick={() => handleRowClick(row.id)}
                             >
                               {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && isSelectionMode && (
-                                <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                                  <input
-                                    type="checkbox"
-                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
-                                    checked={selectedLeads.has(row.id)}
-                                    onChange={() => handleSelectLead(row.id)}
-                                  />
+                                <td className="px-4 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                  <input type="checkbox" className="rounded border-neutral-300 text-emerald-500 focus:ring-emerald-500 h-4 w-4" checked={selectedLeads.has(row.id)} onChange={() => handleSelectLead(row.id)} />
                                 </td>
                               )}
                               {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && !isSelectionMode && (
-                                <td className="px-3 py-4 whitespace-nowrap"></td>
+                                <td className="px-4 py-4 whitespace-nowrap"></td>
                               )}
-                              <td className="px-3 py-4 whitespace-nowrap">
-                                <div className="flex items-center">
-                                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
-                                    <i className="fas fa-user text-primary"></i>
+                              <td className="px-4 py-4 whitespace-nowrap">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-9 h-9 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
+                                    <span className="text-white text-sm font-bold">{(row.full_name || row.first_name || '?')[0].toUpperCase()}</span>
                                   </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div
-                                      className="text-sm font-semibold text-neutral-900 "
-                                      title={row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
-                                    >
-                                      {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
-                                    </div>
-                                  </div>
+                                  <span className="text-sm font-semibold text-neutral-800 group-hover:text-emerald-700 transition-colors" title={row.full_name || `${row.first_name} ${row.last_name}`}>
+                                    {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
+                                  </span>
                                 </div>
                               </td>
-                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
-                                <span className="" title={row.email ?? '-'}>
-                                  {row.email ? truncateText(row.email) : '-'}
+                              <td className="px-4 py-4 whitespace-nowrap text-sm text-neutral-600" title={row.email ?? '-'}>{row.email ? truncateText(row.email) : <span className="text-neutral-300">—</span>}</td>
+                              <td className="px-4 py-4 whitespace-nowrap text-sm text-neutral-600">{row.phone ?? <span className="text-neutral-300">—</span>}</td>
+                              <td className="px-4 py-4 whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-100 px-2.5 py-1 rounded-lg text-xs font-semibold" title={row.lead_source ?? '-'} style={{maxWidth:'130px'}}>
+                                  <i className="fas fa-bullhorn text-[10px]"></i>
+                                  <span className="truncate">{row.lead_source ?? '—'}</span>
                                 </span>
                               </td>
-                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
-                              <td className="px-3 py-4 whitespace-nowrap">
-                                <span
-                                  className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate  inline-block"
-                                  title={row.lead_source ?? '-'}
-                                  style={{ maxWidth: '120px' }}
-                                >
-                                  {row.lead_source ?? '-'}
-                                </span>
-                              </td>
-                              <td className="px-3 py-4 whitespace-nowrap">
-                                <span
-                                  className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate "
-                                  title={row.subsource ?? '-'}
-                                  style={{ maxWidth: '180px' }}
-                                >
+                              <td className="px-4 py-4 whitespace-nowrap">
+                                <span className="inline-flex items-center gap-1 bg-blue-50 text-blue-600 border border-blue-100 px-2.5 py-1 rounded-lg text-xs font-semibold" title={row.subsource ?? '-'} style={{maxWidth:'180px'}}>
                                   <i className="fas fa-tag text-[10px]"></i>
-                                  <span className="truncate">{row.subsource ?? '-'}</span>
+                                  <span className="truncate">{row.subsource ?? '—'}</span>
                                 </span>
                               </td>
-                              <td className="px-3 py-4 whitespace-nowrap">
-                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(row.status)}`}>
-                                  <i className={`fas ${getStatusIcon(row.status)} mr-1.5`}></i>
+                              <td className="px-4 py-4 whitespace-nowrap">
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${getStatusColor(row.status)}`}>
+                                  <i className={`fas ${getStatusIcon(row.status)} text-[10px]`}></i>
                                   {row.status ?? 'Not Contacted'}
                                 </span>
                               </td>
-                              <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px] max-w-[300px]">
-                                <div className="w-full truncate" title={row.description ?? '-'}>
-                                  {row.description ? truncateText(row.description, 140) : '-'}
-                                </div>
+                              <td className="px-4 py-4 text-sm text-neutral-500 min-w-[200px] max-w-[280px]">
+                                <div className="truncate" title={row.description ?? '-'}>{row.description ? truncateText(row.description, 140) : <span className="text-neutral-300">—</span>}</div>
                               </td>
-                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
-                                <div className="flex items-center">
-                                  <i className="fas fa-clock mr-2 text-primary"></i>
-                                  {(() => {
-                                    const date = new Date(row.created_at);
-                                    const day = String(date.getDate()).padStart(2, '0');
-                                    const month = String(date.getMonth() + 1).padStart(2, '0');
-                                    const year = date.getFullYear();
-                                    return `${day}/${month}/${year}`;
-                                  })()}
+                              <td className="px-4 py-4 whitespace-nowrap text-sm text-neutral-400">
+                                <div className="flex items-center gap-1.5">
+                                  <i className="fas fa-calendar-alt text-neutral-300 text-xs"></i>
+                                  {(() => { const d = new Date(row.created_at); return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`; })()}
                                 </div>
                               </td>
                               {profile?.role === 'administrator' && (
                                 <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-600 min-w-[180px]">
                                   {row.organization ? (
                                     <div className="flex items-center">
-                                      <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                                        <i className="fas fa-building text-primary text-xs"></i>
+                                      <div className="w-8 h-8 bg-emerald-500/10 rounded-full flex items-center justify-center mr-2">
+                                        <i className="fas fa-building text-emerald-600 text-xs"></i>
                                       </div>
                                       <div>
                                         <div className="font-medium text-neutral-900">{row.organization.name}</div>
@@ -2544,7 +2473,7 @@ export default function Leads() {
                                             e.stopPropagation()
                                             handleAssignLead(row)
                                           }}
-                                          className="bg-primary text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                          className="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-emerald-700 transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                           title={!canAssignLeads ? 'You do not have permission to assign leads' : (row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead')}
                                           disabled={!canAssignLeads || viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                         >
@@ -2572,50 +2501,14 @@ export default function Leads() {
 
 
                     {totalItems > 0 && (
-                      <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
+                      <div className="px-6 py-4 border-t border-neutral-100 bg-white">
                         <div className="flex items-center justify-between">
-                          <div className="flex items-center space-x-2">
-                            <button
-                              onClick={() => handlePageChange(1)}
-                              disabled={currentPage === 1 || isPaginating}
-                              className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              <i className="fas fa-angle-double-left mr-1"></i>
-                              First
-                            </button>
-                            <button
-                              onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-                              disabled={currentPage === 1 || isPaginating}
-                              className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              <i className="fas fa-angle-left mr-1"></i>
-                              Previous
-                            </button>
-                          </div>
-
-                          <div className="flex items-center space-x-2">
-                            <span className="text-sm text-neutral-600">
-                              Page {currentPage} of {totalPages}
-                            </span>
-                          </div>
-
-                          <div className="flex items-center space-x-2">
-                            <button
-                              onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
-                              disabled={currentPage === totalPages || isPaginating}
-                              className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              Next
-                              <i className="fas fa-angle-right ml-1"></i>
-                            </button>
-                            <button
-                              onClick={() => handlePageChange(totalPages)}
-                              disabled={currentPage === totalPages || isPaginating}
-                              className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              Last
-                              <i className="fas fa-angle-double-right ml-1"></i>
-                            </button>
+                          <span className="text-sm text-neutral-400">Page <span className="font-semibold text-neutral-700">{currentPage}</span> of <span className="font-semibold text-neutral-700">{totalPages}</span></span>
+                          <div className="flex items-center gap-2">
+                            <button onClick={() => handlePageChange(1)} disabled={currentPage === 1 || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-double-left"></i></button>
+                            <button onClick={() => handlePageChange(Math.max(currentPage - 1, 1))} disabled={currentPage === 1 || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-left"></i></button>
+                            <button onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))} disabled={currentPage === totalPages || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-right"></i></button>
+                            <button onClick={() => handlePageChange(totalPages)} disabled={currentPage === totalPages || isPaginating} className="w-8 h-8 flex items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-150 text-sm"><i className="fas fa-angle-double-right"></i></button>
                           </div>
                         </div>
                       </div>

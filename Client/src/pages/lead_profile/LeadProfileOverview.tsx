@@ -74,12 +74,12 @@ export default function LeadProfileOverview({
     ].filter(Boolean).length
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 space-y-4">
+        <div className="space-y-8">
+            <div className="space-y-6">
                 {(isEditing || lead.full_name || lead.salutation || lead.first_name || lead.last_name || lead.title || lead.email || lead.secondary_email || lead.phone || lead.mobile || lead.date_of_birth || lead.fax) && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-user mr-3 text-primary"></i>
+                        <h2 className="text-xl font-bold text-neutral-800 mb-6 flex items-center">
+                            <i className="fas fa-user mr-3 text-emerald-500"></i>
                             Personal Information
                         </h2>
 
@@ -165,10 +165,10 @@ export default function LeadProfileOverview({
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 {(lead.full_name || lead.salutation || lead.first_name || lead.last_name) && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                    <div className="bg-emerald-50/50 rounded-2xl p-4 border border-emerald-100 hover:border-emerald-200 transition-all duration-300">
                                         <div className="flex items-center mb-2">
-                                            <i className="fas fa-user text-primary mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Full Name</h3>
+                                            <i className="fas fa-user text-emerald-600 mr-2 text-xs"></i>
+                                            <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider">Full Name</h3>
                                         </div>
                                         <Tooltip
                                             content={lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
@@ -315,8 +315,8 @@ export default function LeadProfileOverview({
 
                 {lead.message && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-comment-dots mr-3 text-primary"></i>
+                        <h2 className="text-xl font-bold text-neutral-800 mb-6 flex items-center">
+                            <i className="fas fa-comment-dots mr-3 text-emerald-500"></i>
                             Message
                         </h2>
                         {isEditing ? (
@@ -603,484 +603,68 @@ export default function LeadProfileOverview({
                 )}
             </div>
 
-            <div className="space-y-6">
-                {hasInventoryFeature && (
-                    <LeadUnitHoldCard
-                        lead={lead}
-                        profile={profile}
-                        hasInventoryFeature={hasInventoryFeature}
-                        units={leadUnits}
-                        requests={unitReleaseRequests}
-                        loading={unitHoldLoading}
-                        onRequestRelease={onRequestUnitRelease}
-                    />
-                )}
-
-                <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                    <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                        <i className="fas fa-clipboard-check mr-3 text-primary"></i>
-                        Requirements
-                    </h2>
-                    {isEditing ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
-                                <select
-                                    value={formData.purpose_of_buying || ''}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, purpose_of_buying: e.target.value }))}
-                                    disabled={!canEditRequirements}
-                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
-                                >
-                                    <option value="">Select Purpose</option>
-                                    <option value="Investment">Investment</option>
-                                    <option value="Self Use">Self Use</option>
-                                    <option value="Resale">Resale</option>
-                                    <option value="Rental Income">Rental Income</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
-                                <input
-                                    type="text"
-                                    value={formData.interested_in_location || ''}
-                                    onChange={(e) => setFormData(prev => ({ ...prev, interested_in_location: e.target.value }))}
-                                    disabled={!canEditRequirements}
-                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
-                                />
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
-                                <div className="flex items-start gap-2">
-                                    <select
-                                        value={
-                                            editingFields.has('purpose_of_buying')
-                                                ? (individualFieldValues.purpose_of_buying ?? '')
-                                                : (lead.purpose_of_buying ?? '')
-                                        }
-                                        onFocus={() => {
-                                            if (canEditRequirements && !editingFields.has('purpose_of_buying')) {
-                                                handleStartIndividualEdit('purpose_of_buying')
-                                            }
-                                        }}
-                                        onChange={(e) => {
-                                            if (canEditRequirements) handleFieldValueChange('purpose_of_buying', e.target.value)
-                                        }}
-                                        disabled={!canEditRequirements}
-                                        className={`flex-1 min-w-0 px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 text-neutral-600 cursor-not-allowed appearance-none' : ''}`}
-                                        aria-readonly={!canEditRequirements}
-                                    >
-                                        <option value="">Select Purpose</option>
-                                        <option value="Investment">Investment</option>
-                                        <option value="Self Use">Self Use</option>
-                                        <option value="Resale">Resale</option>
-                                        <option value="Rental Income">Rental Income</option>
-                                    </select>
-                                    {canEditRequirements && editingFields.has('purpose_of_buying') && (
-                                        <div className="flex items-center gap-1.5 mt-0.5 flex-shrink-0" data-field-edit-controls="purpose_of_buying">
-                                            <button
-                                                onClick={() => handleIndividualFieldSave('purpose_of_buying')}
-                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Save"
-                                                data-field-save="purpose_of_buying"
-                                            >
-                                                <i className="fas fa-check text-sm"></i>
-                                            </button>
-                                            <button
-                                                onClick={() => handleCancelIndividualEdit('purpose_of_buying')}
-                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Cancel"
-                                                data-field-cancel="purpose_of_buying"
-                                            >
-                                                <i className="fas fa-times text-sm"></i>
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
-                                <div className="flex items-start gap-2">
-                                    <input
-                                        type="text"
-                                        value={
-                                            editingFields.has('interested_in_location')
-                                                ? (individualFieldValues.interested_in_location ?? '')
-                                                : (lead.interested_in_location ?? '')
-                                        }
-                                        onFocus={() => {
-                                            if (canEditRequirements && !editingFields.has('interested_in_location')) {
-                                                handleStartIndividualEdit('interested_in_location')
-                                            }
-                                        }}
-                                        onChange={(e) => {
-                                            if (canEditRequirements) handleFieldValueChange('interested_in_location', e.target.value)
-                                        }}
-                                        disabled={!canEditRequirements}
-                                        readOnly={!canEditRequirements}
-                                        className={`flex-1 min-w-0 px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 text-neutral-600 cursor-not-allowed' : ''}`}
-                                        aria-readonly={!canEditRequirements}
-                                    />
-                                    {canEditRequirements && editingFields.has('interested_in_location') && (
-                                        <div className="flex items-center gap-1.5 mt-0.5 flex-shrink-0" data-field-edit-controls="interested_in_location">
-                                            <button
-                                                onClick={() => handleIndividualFieldSave('interested_in_location')}
-                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Save"
-                                                data-field-save="interested_in_location"
-                                            >
-                                                <i className="fas fa-check text-sm"></i>
-                                            </button>
-                                            <button
-                                                onClick={() => handleCancelIndividualEdit('interested_in_location')}
-                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Cancel"
-                                                data-field-cancel="interested_in_location"
-                                            >
-                                                <i className="fas fa-times text-sm"></i>
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                    )}
+            {/* Requirements Section */}
+            <div className="bg-white rounded-3xl shadow-xl border border-neutral-100 p-6">
+                <h2 className="text-xl font-bold text-neutral-800 mb-6 flex items-center">
+                    <i className="fas fa-clipboard-check mr-3 text-emerald-500"></i>
+                    Lead Requirements
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100">
+                        <label className="block text-xs font-bold text-neutral-400 uppercase tracking-widest mb-2">Purpose of Buying</label>
+                        <p className="text-lg font-bold text-neutral-800">{lead.purpose_of_buying || 'Not Specified'}</p>
+                    </div>
+                    <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100">
+                        <label className="block text-xs font-bold text-neutral-400 uppercase tracking-widest mb-2">Interested Location</label>
+                        <p className="text-lg font-bold text-neutral-800">{lead.interested_in_location || 'Anywhere'}</p>
+                    </div>
                 </div>
+            </div>
 
-                {lead.is_deal && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-handshake mr-3 text-primary"></i>
-                            Deal Information
-                        </h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {lead.deal_stage && (
-                                <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                    <div className="flex items-center mb-2">
-                                        <i className="fas fa-chart-line text-primary mr-2"></i>
-                                        <h3 className="text-sm font-medium text-neutral-600">Stage</h3>
-                                    </div>
-                                    <p className="text-lg font-semibold text-neutral-900">
-                                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${lead.deal_stage === 'Qualified' ? 'bg-success-light text-success-dark border-success' :
-                                            lead.deal_stage === 'Site Visit' ? 'bg-primary-100 text-primary-dark border-primary' :
-                                                lead.deal_stage === 'Quotation' ? 'bg-info-light text-info-dark border-info' :
-                                                    lead.deal_stage === 'Negotiation' ? 'bg-warning-light text-warning-dark border-warning' :
-                                                        lead.deal_stage === 'Closed Won' ? 'bg-success text-white border-success' :
-                                                            lead.deal_stage === 'Closed Lost' ? 'bg-error text-white border-error' :
-                                                                'bg-neutral-100 text-neutral-700 border-neutral-200'
-                                            }`}>{lead.deal_stage}</span>
-                                    </p>
-                                </div>
-                            )}
-                            {lead.deal_value && (
-                                <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                    <div className="flex items-center mb-2">
-                                        <i className="fas fa-indian-rupee-sign text-success mr-2"></i>
-                                        <h3 className="text-sm font-medium text-neutral-600">Deal Value</h3>
-                                    </div>
-                                    <p className="text-lg font-semibold text-success flex items-center">
-                                        <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
-                                        {Number(lead.deal_value).toLocaleString('en-IN', {
-                                            minimumFractionDigits: 0,
-                                            maximumFractionDigits: 2,
-                                            useGrouping: true
-                                        })}
-                                    </p>
-                                </div>
-                            )}
-                            {lead.deal_start_date && (
-                                <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                    <div className="flex items-center mb-2">
-                                        <i className="fas fa-calendar-plus text-info mr-2"></i>
-                                        <h3 className="text-sm font-medium text-neutral-600">Start Date</h3>
-                                    </div>
-                                    <p className="text-lg font-semibold text-neutral-900">
-                                        {formatDate(lead.deal_start_date)}
-                                    </p>
-                                </div>
-                            )}
-                            {(lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost') && lead.deal_end_date && (
-                                <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                    <div className="flex items-center mb-2">
-                                        <i className="fas fa-calendar-check text-warning mr-2"></i>
-                                        <h3 className="text-sm font-medium text-neutral-600">End Date</h3>
-                                    </div>
-                                    <p className="text-lg font-semibold text-neutral-900">
-                                        {formatDate(lead.deal_end_date)}
-                                    </p>
-                                </div>
-                            )}
+            {/* Deal Information (if applicable) */}
+            {lead.is_deal && (
+                <div className="bg-white rounded-3xl shadow-xl border border-neutral-100 p-6">
+                    <h2 className="text-xl font-bold text-neutral-800 mb-6 flex items-center">
+                        <i className="fas fa-handshake mr-3 text-emerald-500"></i>
+                        Deal Details
+                    </h2>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div className="bg-emerald-50 rounded-2xl p-4 border border-emerald-100">
+                            <label className="block text-xs font-bold text-emerald-600 uppercase tracking-widest mb-2">Value</label>
+                            <p className="text-2xl font-black text-emerald-800">
+                                ₹{Number(lead.deal_value || 0).toLocaleString('en-IN')}
+                            </p>
+                        </div>
+                        <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100">
+                            <label className="block text-xs font-bold text-neutral-400 uppercase tracking-widest mb-2">Stage</label>
+                            <span className="inline-flex items-center px-3 py-1 bg-emerald-500 text-white text-xs font-black rounded-lg">
+                                {lead.deal_stage}
+                            </span>
+                        </div>
+                        <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100">
+                            <label className="block text-xs font-bold text-neutral-400 uppercase tracking-widest mb-2">Start Date</label>
+                            <p className="text-sm font-bold text-neutral-800">{formatDate(lead.deal_start_date)}</p>
+                        </div>
+                        <div className="bg-neutral-50 rounded-2xl p-4 border border-neutral-100">
+                            <label className="block text-xs font-bold text-neutral-400 uppercase tracking-widest mb-2">End Date</label>
+                            <p className="text-sm font-bold text-neutral-800">{formatDate(lead.deal_end_date) || '-'}</p>
                         </div>
                     </div>
-                )}
+                </div>
+            )}
 
-                {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.website || lead.web_page || lead.created_at) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-info-circle mr-3 text-primary"></i>
-                            Lead Details
-                        </h2>
-
-                        {isEditing ? (
-                            <div className="space-y-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Lead Source</label>
-                                    <div className="flex items-center">
-                                        <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
-                                            {lead.lead_source ?? '-'}
-                                        </span>
-                                        <span className="ml-2 text-xs text-neutral-500 flex items-center">
-                                            <i className="fas fa-lock mr-1"></i>
-                                            Read-only
-                                        </span>
-                                    </div>
-                                </div>
-                                {lead.subsource && (
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Subsource</label>
-                                        <div className="flex items-center">
-                                            <span className="bg-info-light text-info-dark px-3 py-1 rounded-full text-sm font-semibold">
-                                                {lead.subsource}
-                                            </span>
-                                            <span className="ml-2 text-xs text-neutral-500 flex items-center">
-                                                <i className="fas fa-lock mr-1"></i>
-                                                Read-only
-                                            </span>
-                                        </div>
-                                    </div>
-                                )}
-                                {lead.form_name && (
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Form Name</label>
-                                        <div className="flex items-center">
-                                            <span className="bg-primary/10 text-primary px-3 py-1 rounded-full text-sm font-semibold">
-                                                {lead.form_name}
-                                            </span>
-                                            <span className="ml-2 text-xs text-neutral-500 flex items-center">
-                                                <i className="fas fa-lock mr-1"></i>
-                                                Read-only
-                                            </span>
-                                        </div>
-                                    </div>
-                                )}
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Priority</label>
-                                    <div className="relative">
-                                        <select
-                                            value={formData.priority ?? lead.priority ?? 'Normal'}
-                                            disabled
-                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed appearance-none"
-                                            aria-readonly="true"
-                                        >
-                                            <option value="Normal">Normal</option>
-                                            <option value="High">High</option>
-                                            <option value="Urgent">Urgent</option>
-                                        </select>
-                                        <div className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-neutral-400">
-                                            <i className="fas fa-lock"></i>
-                                        </div>
-                                    </div>
-                                    <p className="mt-1 text-xs text-neutral-500 flex items-center">
-                                        <i className="fas fa-lock mr-1"></i>
-                                        Read-only
-                                    </p>
-                                </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Website</label>
-                                        <input
-                                            type="text"
-                                            value={formData.website ?? lead.website ?? ''}
-                                            readOnly
-                                            disabled
-                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed"
-                                        />
-                                        <p className="mt-1 text-xs text-neutral-500 flex items-center">
-                                            <i className="fas fa-lock mr-1"></i>
-                                            Read-only
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Web Page</label>
-                                        <input
-                                            type="text"
-                                            value={formData.web_page ?? lead.web_page ?? ''}
-                                            readOnly
-                                            disabled
-                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed"
-                                        />
-                                        <p className="mt-1 text-xs text-neutral-500 flex items-center">
-                                            <i className="fas fa-lock mr-1"></i>
-                                            Read-only
-                                        </p>
-                                    </div>
-                                </div>
-                                {lead.message && (
-                                    <div>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Message</label>
-                                        <textarea
-                                            value={lead.message}
-                                            disabled
-                                            readOnly
-                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed min-h-[120px] whitespace-pre-line"
-                                        />
-                                        <p className="mt-1 text-xs text-neutral-500 flex items-center">
-                                            <i className="fas fa-lock mr-1"></i>
-                                            Read-only
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className={`grid grid-cols-1 ${leadDetailsVisibleCount > 1 ? 'md:grid-cols-2' : ''} gap-4`}>
-                                {lead.lead_source && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-external-link-alt text-primary mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Lead Source</h3>
-                                        </div>
-                                        <Tooltip
-                                            content={lead.lead_source}
-                                            className="w-full"
-                                            maxLength={20}
-                                        >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap">
-                                                {lead.lead_source}
-                                            </p>
-                                        </Tooltip>
-                                    </div>
-                                )}
-                                {lead.subsource && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-tag text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Subsource</h3>
-                                        </div>
-                                        <Tooltip
-                                            content={lead.subsource}
-                                            className="w-full"
-                                            maxLength={20}
-                                        >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap">
-                                                {lead.subsource}
-                                            </p>
-                                        </Tooltip>
-                                    </div>
-                                )}
-                                {lead.form_name && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-list-alt text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Form Name</h3>
-                                        </div>
-                                        <Tooltip
-                                            content={lead.form_name}
-                                            className="w-full"
-                                            maxLength={30}
-                                        >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap">
-                                                {lead.form_name}
-                                            </p>
-                                        </Tooltip>
-                                    </div>
-                                )}
-                                {lead.priority && (
-                                    <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-flag text-warning mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Priority</h3>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">
-                                            <span className={`px-3 py-1 rounded-full text-sm font-semibold ${lead.priority === 'High' ? 'bg-error-light text-error-dark' :
-                                                lead.priority === 'Normal' ? 'bg-warning-light text-warning-dark' :
-                                                    'bg-success-light text-success-dark'
-                                                }`}>
-                                                {lead.priority}
-                                            </span>
-                                        </p>
-                                    </div>
-                                )}
-                                {lead.created_at && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-calendar text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Lead Date and Time</h3>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <p className="text-lg font-semibold text-neutral-900">
-                                                {formatDate(lead.created_at)}
-                                            </p>
-                                            <p className="text-sm text-neutral-600">
-                                                {new Date(lead.created_at).toLocaleTimeString('en-US', {
-                                                    hour: '2-digit',
-                                                    minute: '2-digit',
-                                                    hour12: true
-                                                })}
-                                            </p>
-                                        </div>
-                                    </div>
-                                )}
-                                {lead.website && (
-                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-globe text-success mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Website</h3>
-                                        </div>
-                                        <div className="w-full min-w-0 overflow-hidden">
-                                            <Tooltip content={lead.website} className="w-full min-w-0 block" maxLength={35}>
-                                                <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
-                                                    {lead.website}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    </div>
-                                )}
-                                {lead.web_page && (
-                                    <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-link text-warning mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
-                                        </div>
-                                        <div className="w-full min-w-0 overflow-hidden">
-                                            <Tooltip content={lead.web_page} className="w-full min-w-0 block" maxLength={35}>
-                                                <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
-                                                    {lead.web_page}
-                                                </p>
-                                            </Tooltip>
-                                        </div>
-                                    </div>
-                                )}
-                                {lead.message && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 md:col-span-2">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-comment-dots text-primary mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Message</h3>
-                                        </div>
-                                        <textarea
-                                            value={lead.message}
-                                            readOnly
-                                            rows={Math.min(10, Math.max(3, Math.ceil((lead.message?.length ?? 0) / 60)))}
-                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white/60 text-neutral-900 text-sm font-semibold resize-none focus:outline-none whitespace-pre-wrap leading-snug"
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {(lead.phone || lead.mobile) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-history mr-3 text-primary"></i>
-                            Call History
-                        </h2>
+            {/* Call History */}
+            {(lead.phone || lead.mobile) && (
+                <div className="bg-white rounded-3xl shadow-xl border border-neutral-100 p-6">
+                    <h2 className="text-xl font-bold text-neutral-800 mb-6 flex items-center">
+                        <i className="fas fa-phone-alt mr-3 text-emerald-500"></i>
+                        Communication History
+                    </h2>
+                    <div className="bg-neutral-50 rounded-2xl p-2 border border-neutral-100">
                         <CallHistory leadId={lead.id} leadPhone={lead.phone} leadMobile={lead.mobile} />
                     </div>
-                )}
-            </div>
+                </div>
+            )}
         </div>
     )
 }

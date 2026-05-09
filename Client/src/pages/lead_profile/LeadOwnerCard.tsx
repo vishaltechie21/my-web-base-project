@@ -57,89 +57,88 @@ export default function LeadOwnerCard({
     }
 
     return (
-        <div className="relative overflow-hidden rounded-2xl border border-neutral-200 shadow-lg mb-6 hover:shadow-xl transition-all duration-300">
-            <button
-                onClick={onToggleExpanded}
-                className="w-full px-6 py-5 text-left cursor-pointer hover:opacity-95 transition-opacity duration-200"
-                style={{
-                    background: 'linear-gradient(135deg, var(--color-primary-700) 0%, var(--color-primary-600) 50%, var(--color-primary) 100%)'
-                }}
-            >
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4 flex-1 min-w-0">
-                        <div className="relative">
-                            <div className="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center border-2 border-primary-300 shadow-lg">
-                                <span className="text-primary font-bold text-lg">
-                                    {assignedUser.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
-                                </span>
-                            </div>
-                            <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-success rounded-full border-2 border-primary-300 flex items-center justify-center shadow-md">
-                                <i className="fas fa-check text-white text-xs"></i>
-                            </div>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <div className="flex items-center space-x-2">
-                                <h3 className="text-xl font-bold text-white truncate drop-shadow-sm">
-                                    {assignedUser.name}
-                                    <span className="text-base font-medium ml-2 opacity-90">(Lead Owner)</span>
-                                </h3>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="flex-shrink-0 ml-4">
-                        <i className={`fas fa-chevron-${isExpanded ? 'up' : 'down'} text-white text-lg transition-transform duration-200`}></i>
-                    </div>
+        <div className="relative overflow-hidden rounded-2xl bg-white shadow-xl border border-neutral-100 hover:shadow-2xl transition-all duration-300 group">
+            {/* Header / Main Info */}
+            <div className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-lg font-bold text-neutral-800 flex items-center">
+                        <i className="fas fa-user-tie mr-3 text-emerald-500"></i>
+                        Assigned Manager
+                    </h2>
+                    {canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') &&
+                        !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
+                        <button
+                            onClick={() => {
+                                if (shouldBlockTopAction()) return
+                                onOpenReassignModal()
+                            }}
+                            disabled={areTopActionsTemporarilyDisabled}
+                            className={`p-2 rounded-xl transition-all duration-300 ${areTopActionsTemporarilyDisabled ? 'bg-neutral-100 text-neutral-400' : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 cursor-pointer hover:rotate-12'}`}
+                            title="Reassign Agent"
+                        >
+                            <i className="fas fa-user-edit text-sm"></i>
+                        </button>
+                    )}
                 </div>
-            </button>
 
-            {isExpanded && (
-                <div className="px-6 py-4 bg-white border-t border-neutral-200 transition-all duration-300 ease-in-out">
-                    <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-col items-center text-center">
+                    <div className="relative mb-4">
+                        <div className="w-20 h-20 bg-gradient-to-br from-emerald-500 to-teal-500 rounded-2xl flex items-center justify-center shadow-xl border-4 border-white transform transition-transform group-hover:scale-105 duration-500">
+                            <span className="text-white text-2xl font-black">
+                                {assignedUser.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
+                            </span>
+                        </div>
+                        <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-emerald-500 rounded-lg flex items-center justify-center border-2 border-white shadow-md">
+                            <i className="fas fa-check text-white text-[10px]"></i>
+                        </div>
+                    </div>
+
+                    <h3 className="text-xl font-extrabold text-neutral-900 mb-1 tracking-tight">
+                        {assignedUser.name}
+                    </h3>
+                    <p className="text-xs font-bold text-emerald-600 uppercase tracking-widest mb-6">
+                        Lead Owner
+                    </p>
+
+                    <div className="w-full space-y-3">
                         {assignedUser.email && (
                             <a
                                 href={`mailto:${assignedUser.email}`}
-                                className="group inline-flex items-center space-x-2 px-4 py-2.5 bg-info-light/50 hover:bg-info-light border border-info/20 rounded-xl text-sm font-semibold text-info-dark transition-all duration-200 hover:shadow-md hover:scale-105"
-                                title={assignedUser.email}
+                                className="flex items-center gap-3 p-3 bg-neutral-50 rounded-xl border border-neutral-100 hover:border-emerald-200 hover:bg-emerald-50/30 transition-all duration-300 group/link"
                             >
-                                <div className="w-8 h-8 bg-info/10 rounded-lg flex items-center justify-center group-hover:bg-info/20 transition-colors">
-                                    <i className="fas fa-envelope text-info text-xs"></i>
+                                <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center shadow-sm border border-neutral-100 group-hover/link:bg-emerald-500 group-hover/link:text-white transition-all duration-300">
+                                    <i className="fas fa-envelope text-xs"></i>
                                 </div>
-                                <span className="truncate max-w-[200px]">{assignedUser.email}</span>
-                                <i className="fas fa-external-link-alt text-info/60 text-xs opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                                <span className="text-sm font-medium text-neutral-600 truncate">{assignedUser.email}</span>
                             </a>
                         )}
 
                         {assignedUser.phone && (
-                            <div className="inline-flex items-center space-x-2 px-4 py-2.5 bg-success-light/50 border border-success/20 rounded-xl text-sm font-semibold text-success-dark">
-                                <div className="w-8 h-8 bg-success/10 rounded-lg flex items-center justify-center">
-                                    <i className="fas fa-phone text-success text-xs"></i>
+                            <div className="flex items-center gap-3 p-3 bg-neutral-50 rounded-xl border border-neutral-100">
+                                <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center shadow-sm border border-neutral-100">
+                                    <i className="fas fa-phone text-xs text-emerald-500"></i>
                                 </div>
-                                <span className="truncate max-w-[150px]">{assignedUser.phone}</span>
+                                <span className="text-sm font-medium text-neutral-600">{assignedUser.phone}</span>
                             </div>
-                        )}
-
-                        {canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') &&
-                        !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
-                            <button
-                                onClick={() => {
-                                    if (shouldBlockTopAction()) {
-                                        return
-                                    }
-                                    onOpenReassignModal()
-                                }}
-                                disabled={areTopActionsTemporarilyDisabled}
-                                aria-disabled={areTopActionsTemporarilyDisabled}
-                                className={`ml-auto px-4 py-2.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-xl transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary/20 cursor-pointer'}`}
-                                title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
-                            >
-                                <i className="fas fa-user-edit"></i>
-                                Reassign
-                            </button>
                         )}
                     </div>
                 </div>
-            )}
+            </div>
+
+            {/* Quick Stats Overlay (Minimalist) */}
+            <div className="bg-emerald-600 px-6 py-3 flex items-center justify-between text-white/90">
+                <div className="flex flex-col">
+                    <span className="text-[10px] font-bold uppercase tracking-tighter opacity-70">Active Deals</span>
+                    <span className="text-sm font-black">12</span>
+                </div>
+                <div className="w-px h-6 bg-white/20"></div>
+                <div className="flex flex-col text-right">
+                    <span className="text-[10px] font-bold uppercase tracking-tighter opacity-70">Success Rate</span>
+                    <span className="text-sm font-black">84%</span>
+                </div>
+            </div>
         </div>
+    )
     )
 }
 

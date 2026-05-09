@@ -29,6 +29,8 @@ import LeadOwnerCard from './LeadOwnerCard'
 import LeadProfileDealStages from './LeadProfileDealStages'
 import LeadProfileToolbar from './LeadProfileToolbar'
 import LeadProfileOverview from './LeadProfileOverview'
+import LeadProfileAnalytics from './LeadProfileAnalytics'
+import LeadProfileAI from './LeadProfileAI'
 import LeadProfileModals, { type AssignableUser } from './LeadProfileModals'
 import { createTaskHandlers } from './leadProfileTaskHandlers'
 import { extractWhatsappDigits, sanitizeWhatsappInputDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
@@ -2678,19 +2680,6 @@ export default function LeadProfile() {
                 onDelete={handleDeleteLead}
             />
 
-            
-            <LeadOwnerCard
-                assignedUser={assignedUser}
-                isExpanded={isLeadOwnerExpanded}
-                onToggleExpanded={() => setIsLeadOwnerExpanded(!isLeadOwnerExpanded)}
-                lead={lead}
-                profile={profile || null}
-                shouldBlockTopAction={shouldBlockTopAction}
-                onOpenReassignModal={() => setShowReassignModal(true)}
-                areTopActionsTemporarilyDisabled={areTopActionsTemporarilyDisabled}
-                canAssignLead={canAssignLead}
-            />
-
             <LeadProfileDealStages
                 lead={lead}
                 shouldBlockTopAction={shouldBlockTopAction}
@@ -2704,97 +2693,120 @@ export default function LeadProfile() {
                 onStageChange={handleStageChange}
             />
 
-            
-            <div className="mb-4">
-                <div className="border-b border-neutral-200">
-                    <nav className="-mb-px flex space-x-8">
-                        <button
-                            onClick={() => setActiveTab('overview')}
-                            className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'overview'
-                                ? 'border-primary text-primary cursor-pointer'
-                                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
-                                }`}
-                        >
-                            <i className="fas fa-user mr-2"></i>
-                            Overview
-                        </button>
-                        <button
-                            onClick={() => {
-                                if (shouldBlockTopAction()) {
-                                    return
-                                }
-                                setActiveTab('timeline')
-                            }}
-                            className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'timeline'
-                                ? 'border-primary text-primary cursor-pointer'
-                                : areTopActionsTemporarilyDisabled
-                                    ? 'border-transparent text-neutral-400 hover:text-neutral-500 cursor-pointer'
-                                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
-                                }`}
-                            title={areTopActionsTemporarilyDisabled ? 'Finish editing to view the timeline' : 'View timeline'}
-                        >
-                            <i className="fas fa-history mr-2"></i>
-                            Timeline
-                        </button>
-                    </nav>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                {/* Main Content Area (Left) */}
+                <div className="lg:col-span-2 space-y-8">
+                    {/* Tabs / Toolbar Container */}
+                    <div className="bg-white rounded-3xl shadow-xl border border-neutral-100 overflow-hidden">
+                        <div className="px-6 border-b border-neutral-100 bg-neutral-50/50">
+                            <nav className="-mb-px flex space-x-8">
+                                <button
+                                    onClick={() => setActiveTab('overview')}
+                                    className={`py-5 px-1 border-b-4 font-bold text-sm transition-all duration-300 flex items-center gap-2 ${activeTab === 'overview'
+                                        ? 'border-emerald-500 text-emerald-600'
+                                        : 'border-transparent text-neutral-400 hover:text-neutral-600'
+                                        }`}
+                                >
+                                    <i className="fas fa-id-card"></i>
+                                    Lead Overview
+                                </button>
+                                <button
+                                    onClick={() => {
+                                        if (shouldBlockTopAction()) return
+                                        setActiveTab('timeline')
+                                    }}
+                                    className={`py-5 px-1 border-b-4 font-bold text-sm transition-all duration-300 flex items-center gap-2 ${activeTab === 'timeline'
+                                        ? 'border-emerald-500 text-emerald-600'
+                                        : 'border-transparent text-neutral-400 hover:text-neutral-600'
+                                        }`}
+                                >
+                                    <i className="fas fa-stream"></i>
+                                    Activity Timeline
+                                </button>
+                            </nav>
+                        </div>
+
+                        <div className="p-6">
+                            {!isEditing && (
+                                <div className="mb-6">
+                                    <LeadProfileToolbar
+                                        lead={lead}
+                                        profile={profile || null}
+                                        activeTab={activeTab}
+                                        areTopActionsTemporarilyDisabled={areTopActionsTemporarilyDisabled}
+                                        taskCounts={taskCounts}
+                                        onCreateTask={handleCreateTask}
+                                        onShowOpenTasks={handleOpenTasks}
+                                        onShowClosedTasks={handleClosedTasks}
+                                        onEditLead={handleEditLead}
+                                        canEditLead={canEditLead}
+                                    />
+                                </div>
+                            )}
+
+                            {activeTab === 'overview' ? (
+                                formData && individualFieldValues ? (
+                                    <LeadProfileOverview
+                                        key={lead.id}
+                                        lead={lead}
+                                        profile={profile || null}
+                                        isEditing={isEditing}
+                                        hasSiteVisitData={hasSiteVisitData}
+                                        formData={formData}
+                                        setFormData={setFormData as React.Dispatch<React.SetStateAction<Partial<LeadRow>>>}
+                                        editingFields={editingFields}
+                                        individualFieldValues={individualFieldValues}
+                                        setIndividualFieldValues={setIndividualFieldValues as React.Dispatch<React.SetStateAction<Partial<Record<keyof LeadRow, string | null>>>>}
+                                        renderEditableField={renderEditableField}
+                                        renderEditableCard={renderEditableCard}
+                                        handleStartIndividualEdit={handleStartIndividualEdit}
+                                        handleIndividualFieldSave={handleIndividualFieldSave}
+                                        handleCancelIndividualEdit={handleCancelIndividualEdit}
+                                        handleEditLead={handleEditLead}
+                                        handleCancelEdit={handleCancelEdit}
+                                        hasInventoryFeature={hasInventoryFeature}
+                                        leadUnits={leadUnits}
+                                        unitReleaseRequests={releaseRequests}
+                                        unitHoldLoading={unitHoldLoading}
+                                        onRequestUnitRelease={handleOpenReleaseModal}
+                                        setPendingStatusChange={setPendingStatusChange}
+                                        setShowStatusChangeModal={setShowStatusChangeModal}
+                                        canEditLead={canEditLead}
+                                    />
+                                ) : (
+                                    <div className="p-12 text-center bg-white rounded-lg">
+                                        <i className="fas fa-circle-notch fa-spin text-emerald-500 text-2xl mb-4"></i>
+                                        <p className="text-neutral-500 font-medium">Initializing lead overview...</p>
+                                    </div>
+                                )
+                            ) : (
+                                <div className="bg-neutral-50 rounded-2xl border border-neutral-100 p-2">
+                                    <TimelineView leadId={lead.id} />
+                                </div>
+                            )}
+                        </div>
+                    </div>
                 </div>
-            </div>
 
-            
-            {!isEditing && (
-                <LeadProfileToolbar
-                    lead={lead}
-                    profile={profile || null}
-                    activeTab={activeTab}
-                    areTopActionsTemporarilyDisabled={areTopActionsTemporarilyDisabled}
-                    taskCounts={taskCounts}
-                    onCreateTask={handleCreateTask}
-                    onShowOpenTasks={handleOpenTasks}
-                    onShowClosedTasks={handleClosedTasks}
-                    onEditLead={handleEditLead}
-                    canEditLead={canEditLead}
-                />
-            )}
-
-            
-            {activeTab === 'overview' ? (
-                formData && individualFieldValues ? (
-                    <LeadProfileOverview
-                        key={lead.id}
+                {/* Sidebar (Right) */}
+                <div className="space-y-8">
+                    <LeadOwnerCard
+                        assignedUser={assignedUser}
+                        isExpanded={isLeadOwnerExpanded}
+                        onToggleExpanded={() => setIsLeadOwnerExpanded(!isLeadOwnerExpanded)}
                         lead={lead}
                         profile={profile || null}
-                        isEditing={isEditing}
-                        hasSiteVisitData={hasSiteVisitData}
-                        formData={formData}
-                        setFormData={setFormData as React.Dispatch<React.SetStateAction<Partial<LeadRow>>>}
-                        editingFields={editingFields}
-                        individualFieldValues={individualFieldValues}
-                        setIndividualFieldValues={setIndividualFieldValues as React.Dispatch<React.SetStateAction<Partial<Record<keyof LeadRow, string | null>>>>}
-                        renderEditableField={renderEditableField}
-                        renderEditableCard={renderEditableCard}
-                        handleStartIndividualEdit={handleStartIndividualEdit}
-                        handleIndividualFieldSave={handleIndividualFieldSave}
-                        handleCancelIndividualEdit={handleCancelIndividualEdit}
-                        handleEditLead={handleEditLead}
-                        handleCancelEdit={handleCancelEdit}
-                        hasInventoryFeature={hasInventoryFeature}
-                        leadUnits={leadUnits}
-                        unitReleaseRequests={releaseRequests}
-                        unitHoldLoading={unitHoldLoading}
-                        onRequestUnitRelease={handleOpenReleaseModal}
-                        setPendingStatusChange={setPendingStatusChange}
-                        setShowStatusChangeModal={setShowStatusChangeModal}
-                        canEditLead={canEditLead}
+                        shouldBlockTopAction={shouldBlockTopAction}
+                        onOpenReassignModal={() => setShowReassignModal(true)}
+                        areTopActionsTemporarilyDisabled={areTopActionsTemporarilyDisabled}
+                        canAssignLead={canAssignLead}
                     />
-                ) : (
-                    <div className="p-12 text-center bg-white rounded-lg shadow-sm border">
-                        <i className="fas fa-spinner fa-spin text-primary text-xl mr-2"></i>
-                        Initializing lead overview...
-                    </div>
-                )
-            ) : (
-                <TimelineView leadId={lead.id} />
-            )}
+
+                    <LeadProfileAnalytics lead={lead} />
+                    
+                    <LeadProfileAI />
+                </div>
+            </div>
 
             <LeadProfileModals
                 lead={lead}
