@@ -544,13 +544,44 @@ export default function ManualAttendance() {
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Remarks
                 </label>
-                <textarea
-                  value={form.remarks}
-                  onChange={(e) => setForm({ ...form, remarks: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  rows={3}
-                  placeholder="Optional remarks..."
-                />
+                {form.form_mode === 'attendance' || form.status === 'present' ? (
+                  <div className="flex flex-col space-y-2">
+                    <select
+                      value={['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(form.remarks) ? form.remarks : (form.remarks ? 'Custom Remark' : '')}
+                      onChange={(e) => {
+                        if (e.target.value !== 'Custom Remark' && e.target.value !== '') {
+                          setForm({ ...form, remarks: e.target.value })
+                        } else {
+                          setForm({ ...form, remarks: '' })
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                      <option value="" disabled>Select remark</option>
+                      <option value="Arrived Early">Arrived Early</option>
+                      <option value="Arrived On Time">Arrived On Time</option>
+                      <option value="Arrived Late">Arrived Late</option>
+                      <option value="Custom Remark">Custom Remark</option>
+                    </select>
+                    {!['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(form.remarks) && (
+                      <textarea
+                        value={form.remarks}
+                        onChange={(e) => setForm({ ...form, remarks: e.target.value })}
+                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                        rows={2}
+                        placeholder="Custom remarks..."
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <textarea
+                    value={form.remarks}
+                    onChange={(e) => setForm({ ...form, remarks: e.target.value })}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    rows={3}
+                    placeholder="Optional remarks..."
+                  />
+                )}
               </div>
 
               {attendanceMarked && (

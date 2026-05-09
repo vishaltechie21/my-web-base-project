@@ -767,12 +767,12 @@ export class SoapBiometricService {
 
             let finalCheckIn: Date | null = earliestPunch;
             let finalCheckOut: Date | null = null;
-            let remarks = 'Arrived On Time';
+            let remarks = '';
 
             if (isAfterMidpoint && !hasExistingCheckIn) {
                 finalCheckIn = null;
                 finalCheckOut = punches[punches.length - 1] || earliestPunch;
-                remarks = 'Biometric check-out only';
+                remarks = ''; // Keep remark empty
             } else {
                 const FOUR_HOURS = 4 * 60 * 60 * 1000;
                 const checkOuts = punches.filter(p => p.getTime() >= (earliestPunch.getTime() + FOUR_HOURS));
@@ -782,9 +782,9 @@ export class SoapBiometricService {
                     const sP = shiftInfo.start_time.split(':');
                     const sT = new Date(earliestPunch); sT.setHours(parseInt(sP[0] || '0'), parseInt(sP[1] || '0'), 0, 0);
                     const gE = new Date(sT.getTime() + shiftInfo.grace_minutes * 60000);
-                    remarks = finalCheckIn < sT ? 'Arrived Early' : (finalCheckIn <= gE ? 'Arrived On Time' : 'Arrived Late');
+                    remarks = ''; // Keep remark empty
                 } else {
-                    remarks = (earliestPunch.getHours() < 9 || (earliestPunch.getHours() === 9 && earliestPunch.getMinutes() < 40)) ? 'Arrived Early' : 'Arrived Late';
+                    remarks = ''; // Keep remark empty
                 }
             }
 
