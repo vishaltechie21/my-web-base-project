@@ -28,7 +28,8 @@ function NavItem({
   end,
   disabled = false,
   guardActive = false,
-  onDisabledAttempt
+  onDisabledAttempt,
+  isSubItem = false
 }: {
   to: string
   icon: React.ReactNode
@@ -39,6 +40,7 @@ function NavItem({
   disabled?: boolean
   guardActive?: boolean
   onDisabledAttempt?: DisabledAttemptHandler
+  isSubItem?: boolean
 }) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (disabled || guardActive) {
@@ -57,16 +59,27 @@ function NavItem({
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? 'h-14 w-14 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} ${collapsed ? 'rounded-2xl' : 'rounded-xl'} ${collapsed ? '' : 'border'} ${collapsed ? 'py-0' : 'py-3'} text-sm transition-all duration-200 cursor-pointer ${isActive
-          ? (collapsed ? 'bg-primary/10 text-primary' : 'border-primary/30 bg-primary/10 text-primary')
-          : (collapsed ? 'bg-transparent text-neutral-700' : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary')
+        `flex items-center transition-all duration-300 cursor-pointer ${
+          collapsed ? 'h-12 w-12 justify-center px-0' : 'px-4 py-2.5'
+        } ${collapsed ? 'rounded-xl' : 'rounded-xl'} text-sm ${
+          isActive
+            ? (isSubItem ? 'text-emerald-600 font-bold bg-emerald-50/50' : 'bg-emerald-500 text-white shadow-lg shadow-emerald-100 font-bold')
+            : 'text-neutral-500 hover:bg-neutral-50 hover:text-emerald-600'
+        } ${isSubItem && !collapsed ? 'ml-4 border-l-2 border-emerald-100 pl-4' : ''} ${
+          isSubItem && !collapsed && isActive ? 'border-emerald-500' : ''
         }`
       }
       title={label}
       aria-disabled={disabled}
     >
-      <span className={`transition-colors duration-200 ${collapsed ? 'text-current text-lg w-9 h-9 p-6 flex items-center shadow-md justify-center border border-neutral-200 rounded-lg bg-white' : 'text-current p-0 text-lg'}`} aria-hidden>{icon}</span>
-      {!collapsed && <span className="font-medium">{label}</span>}
+      <span className={`transition-all duration-300 ${
+        collapsed 
+          ? 'text-current text-lg w-9 h-9 flex items-center justify-center rounded-lg' 
+          : `text-current text-lg ${isSubItem ? 'w-5' : 'w-6'} flex items-center justify-center`
+      }`} aria-hidden>
+        {icon}
+      </span>
+      {!collapsed && <span className="font-bold ml-3 tracking-tight">{label}</span>}
     </NavLink>
   )
 }
@@ -108,19 +121,29 @@ function SectionHeader({
   return (
     <button
       type="button"
-      className={`flex w-full items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-2xl px-0' : 'rounded-xl px-4'} ${collapsed ? '' : 'border border-neutral-200'} bg-white py-3 text-left text-sm text-neutral-700 transition-all duration-200 cursor-pointer hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      className={`flex w-full items-center transition-all duration-200 cursor-pointer ${
+        collapsed ? 'justify-center h-14' : 'justify-between px-4 py-3'
+      } ${collapsed ? 'rounded-2xl' : 'rounded-xl'} ${
+        isOpen && !collapsed ? 'bg-neutral-50 text-primary' : 'bg-transparent text-neutral-600 hover:bg-neutral-50'
+      } focus:outline-none`}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-expanded={isOpen}
       title={title}
     >
-      <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-        <span className={`${collapsed ? 'text-current text-lg p-6 w-9 h-9 flex items-center justify-center border shadow-md border-neutral-200 rounded-lg bg-white' : 'text-current p-0 text-lg'}`} aria-hidden>{icon}</span>
-        {!collapsed && <span className="font-medium">{title}</span>}
+      <span className={`flex items-center ${collapsed ? 'justify-center' : ''}`}>
+        <span className={`${
+          collapsed 
+            ? 'text-current text-lg w-9 h-9 flex items-center justify-center border border-neutral-200 rounded-lg bg-white shadow-sm' 
+            : 'text-current text-lg w-6'
+        }`} aria-hidden>
+          {icon}
+        </span>
+        {!collapsed && <span className="font-medium ml-3">{title}</span>}
       </span>
       {!collapsed && (
-        <span className="text-neutral-500" aria-hidden>
-          <i className={`fas ${isOpen ? 'fa-chevron-down' : 'fa-chevron-right'} transition-transform duration-200`}></i>
+        <span className={`text-neutral-400 transition-transform duration-200 ${isOpen ? 'rotate-90' : ''}`} aria-hidden>
+          <i className="fas fa-chevron-right text-xs"></i>
         </span>
       )}
     </button>
@@ -392,13 +415,13 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
           {!collapsed && leadsOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={`${getRoleBasedRoute('/leads', profile?.role)}?status=all`} end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={handleLeadsClick} collapsed={collapsed} {...guardProps} />
+            <div className="mt-2 space-y-1 sidebar-sub-item-line">
+              <NavItem to={`${getRoleBasedRoute('/leads', profile?.role)}?status=all`} end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={handleLeadsClick} collapsed={collapsed} isSubItem={true} {...guardProps} />
               {canCreateLeads && (
-                <NavItem to={getRoleBasedRoute('/leads/create-leads', profile?.role)} icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/leads/create-leads', profile?.role)} icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
               )}
               {canImportLeads && (
-                <NavItem to={getRoleBasedRoute('/leads/import', profile?.role)} icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/leads/import', profile?.role)} icon={<i className="fas fa-file-arrow-up" aria-hidden></i>} label="Import Leads" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
               )}
             </div>
           )}
@@ -463,11 +486,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && dealsOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} />}
-              {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} />}
-              {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} />}
-              {showReopenRequests && <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={onNavigate} collapsed={collapsed} />}
+            <div className="mt-2 space-y-1 sidebar-sub-item-line">
+              {showDeals && <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={onNavigate} collapsed={collapsed} isSubItem={true} />}
+              {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} isSubItem={true} />}
+              {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} isSubItem={true} />}
+              {showReopenRequests && <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={onNavigate} collapsed={collapsed} isSubItem={true} />}
               {profile?.role === 'agent' && (
                 <NavItem
                   to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
@@ -475,6 +498,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   label="Unit Release Requests"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  isSubItem={true}
                   {...guardProps}
                 />
               )}
@@ -519,15 +543,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && callsOpen && (
-            <div className="mt-2 space-y-2 pl-6">
+            <div className="mt-2 space-y-1 sidebar-sub-item-line">
               {showCallHistory && (
-                <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
               )}
               {showCallerDesk && (
-                <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="Caller Desk" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="Caller Desk" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
               )}
               {(profile?.role === 'organization' || profile?.role === 'administrator') && (
-                <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume" aria-hidden></i>} label="Live Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume" aria-hidden></i>} label="Live Calls" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
               )}
             </div>
           )}
@@ -564,10 +588,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && tasksOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} {...guardProps} />}
-              {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />}
-              {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={onNavigate} collapsed={collapsed} {...guardProps} />}
+            <div className="mt-2 space-y-1 sidebar-sub-item-line">
+              {showOpenTasks && <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} isSubItem={true} {...guardProps} />}
+              {showClosedTasks && <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} isSubItem={true} {...guardProps} />}
+              {showTaskPerformance && <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />}
             </div>
           )}
 
@@ -627,14 +651,13 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   guardActive={navigationGuard.disabled}
                   onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
                 />
-                {!collapsed && whatsappOpen && (
-                  <div className="mt-2 space-y-2 pl-6">
-                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram" aria-hidden></i>} label="Workflow" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                  </div>
-
-                )}
+                  {!collapsed && whatsappOpen && (
+                    <div className="mt-2 space-y-1 sidebar-sub-item-line ml-4">
+                      <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
+                      <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
+                      <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram" aria-hidden></i>} label="Workflow" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
+                    </div>
+                  )}
               </div>
               <div>
                 <SectionHeader
@@ -647,13 +670,13 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
                 />
                 {!collapsed && googleAdsOpen && (
-                  <div className="mt-2 space-y-2 pl-6">
-                    <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn" aria-hidden></i>} label="Campaigns" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group" aria-hidden></i>} label="Ad Groups" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key" aria-hidden></i>} label="Keywords" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy" aria-hidden></i>} label="Conversions" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                  <div className="mt-2 space-y-1 sidebar-sub-item-line ml-4">
+                    <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
+                    <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn" aria-hidden></i>} label="Campaigns" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
+                    <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group" aria-hidden></i>} label="Ad Groups" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
+                    <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key" aria-hidden></i>} label="Keywords" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
+                    <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ads" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
+                    <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy" aria-hidden></i>} label="Conversions" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
                   </div>
                 )}
               </div>
@@ -696,8 +719,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && rulesOpen && (
-              <div className="mt-2 space-y-2 pl-6">
-                <NavItem to={getRoleBasedRoute('/lead-management', profile?.role)} icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} {...guardProps} />
+              <div className="mt-2 space-y-1 sidebar-sub-item-line">
+                <NavItem to={getRoleBasedRoute('/lead-management', profile?.role)} icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} isSubItem={true} {...guardProps} />
               </div>
             )}
 
@@ -726,9 +749,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && teamOpen && (
-              <div className="mt-2 space-y-2 pl-6">
+              <div className="mt-2 space-y-1 sidebar-sub-item-line">
                 {showTeamSection && (
-                  <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                  <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
                 )}
                 {showManagerOrgSection && (
                   <NavItem
@@ -737,6 +760,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     label="My Team"
                     onClick={onNavigate}
                     collapsed={collapsed}
+                    isSubItem={true}
                     {...guardProps}
                   />
                 )}
@@ -780,7 +804,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && inventoryOpen && (
-              <div className="mt-2 space-y-2 pl-6">
+              <div className="mt-2 space-y-1 sidebar-sub-item-line">
                 {profile?.role === 'administrator' && (
                   <NavItem
                     to={getRoleBasedRoute('/inventory/dashboard', profile?.role)}
@@ -788,6 +812,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     label="Dashboard"
                     onClick={onNavigate}
                     collapsed={collapsed}
+                    isSubItem={true}
                     {...guardProps}
                   />
                 )}
@@ -798,6 +823,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     label={profile?.role === 'manager' ? "Manage Inventory" : "Projects"}
                     onClick={onNavigate}
                     collapsed={collapsed}
+                    isSubItem={true}
                     {...guardProps}
                   />
                 )}
@@ -807,6 +833,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   label="Overdue Units"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  isSubItem={true}
                   {...guardProps}
                 />
                 {profile?.role === 'manager' && (
@@ -816,6 +843,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     label="Unit Release Requests"
                     onClick={onNavigate}
                     collapsed={collapsed}
+                    isSubItem={true}
                     {...guardProps}
                   />
                 )}
@@ -884,10 +912,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && orgOpen && (
-              <div className="mt-2 space-y-2 pl-6">
-                <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-
-
+              <div className="mt-2 space-y-1 sidebar-sub-item-line">
+                <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} isSubItem={true} {...guardProps} />
               </div>
             )}
 
@@ -916,13 +942,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
             />
             {!collapsed && independentOpen && (
-              <div className="mt-2 space-y-2 pl-6">
+              <div className="mt-2 space-y-1 sidebar-sub-item-line">
                 <NavItem
                   to={getRoleBasedRoute('/channel-partners', profile?.role)}
                   icon={<i className="fas fa-handshake" aria-hidden></i>}
                   label="Manage Channel Partner"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  isSubItem={true}
                   {...guardProps}
                 />
                 <NavItem
@@ -931,6 +958,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   label="Manage Independent Team"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  isSubItem={true}
                   {...guardProps}
                 />
               </div>

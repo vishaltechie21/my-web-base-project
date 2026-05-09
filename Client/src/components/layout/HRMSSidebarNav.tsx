@@ -18,6 +18,7 @@ function NavItem({
   disabled = false,
   guardActive = false,
   onDisabledAttempt,
+  isSubItem = false,
 }: {
   to: string;
   icon: React.ReactNode;
@@ -28,6 +29,7 @@ function NavItem({
   disabled?: boolean;
   guardActive?: boolean;
   onDisabledAttempt?: DisabledAttemptHandler;
+  isSubItem?: boolean;
 }) {
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (disabled || guardActive) {
@@ -46,21 +48,26 @@ function NavItem({
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? "h-12 justify-center px-0" : "px-4"} ${collapsed ? "gap-0" : "gap-3"} rounded-xl border py-3 text-sm transition-all duration-200 cursor-pointer ${
+        `group flex items-center ${collapsed ? "h-12 justify-center px-0" : isSubItem ? "px-3 py-2.5 my-0.5 ml-1" : "px-4 py-3 my-1"} rounded-xl text-sm transition-all duration-300 cursor-pointer relative overflow-hidden ${
           isActive
-            ? "border-primary/30 bg-primary/10 text-primary shadow-sm"
-            : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary"
+            ? "sidebar-active-item bg-[#1a2b4b] text-white shadow-lg shadow-primary/10"
+            : "text-neutral-600 hover:bg-neutral-100 hover:text-primary"
         }`
       }
       title={label}
     >
       <span
-        className={`text-lg transition-colors duration-200 ${collapsed ? "text-primary" : "text-neutral-500 group-hover:text-primary"}`}
+        className={`flex items-center justify-center transition-colors duration-200 ${
+          collapsed ? "w-10 h-10" : isSubItem ? "w-5 h-5 mr-3" : "w-6 h-6 mr-3"
+        } ${collapsed ? "text-primary group-hover:scale-110" : ""}`}
         aria-hidden
       >
         {icon}
       </span>
-      {!collapsed && <span className="font-medium">{label}</span>}
+      {!collapsed && <span className={`font-semibold tracking-wide ${isSubItem ? "text-[13px]" : "text-sm"}`}>{label}</span>}
+      {!collapsed && !isSubItem && (
+        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-primary rounded-r-full opacity-0 group-[.sidebar-active-item]:opacity-100 transition-opacity duration-300" />
+      )}
     </NavLink>
   );
 }
@@ -95,24 +102,20 @@ function SectionHeader({
   return (
     <button
       type="button"
-      className={`flex w-full items-center ${collapsed ? "justify-center h-12" : "justify-between"} rounded-xl border border-neutral-200 bg-white ${collapsed ? "px-0" : "px-4"} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 cursor-pointer hover:bg-neutral-50 hover:border-primary/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      className={`group flex w-full items-center ${collapsed ? "justify-center h-12" : "justify-between px-4 py-3"} rounded-xl text-sm transition-all duration-300 cursor-pointer hover:bg-neutral-100 relative ${isOpen ? "bg-neutral-50/50" : ""}`}
       onClick={handleClick}
       aria-expanded={isOpen}
       title={title}
     >
-      <span
-        className={`flex items-center ${collapsed ? "justify-center" : ""} ${collapsed ? "gap-0" : "gap-3"}`}
-      >
-        <span className="text-neutral-500 text-lg" aria-hidden>
+      <div className={`flex items-center ${collapsed ? "justify-center" : ""}`}>
+        <span className={`flex items-center justify-center transition-colors duration-200 ${collapsed ? "w-10 h-10" : "w-6 h-6 mr-3"} ${isOpen ? "text-primary" : "text-neutral-500"}`} aria-hidden>
           {icon}
         </span>
-        {!collapsed && <span className="font-medium">{title}</span>}
-      </span>
+        {!collapsed && <span className={`font-semibold tracking-wide ${isOpen ? "text-primary" : "text-neutral-700"}`}>{title}</span>}
+      </div>
       {!collapsed && (
-        <span className="text-neutral-500" aria-hidden>
-          <i
-            className={`fas ${isOpen ? "fa-chevron-down" : "fa-chevron-right"} transition-transform duration-200`}
-          ></i>
+        <span className={`text-[10px] transition-transform duration-300 ${isOpen ? "rotate-180 text-primary" : "text-neutral-400"}`} aria-hidden>
+          <i className="fas fa-chevron-down"></i>
         </span>
       )}
     </button>
@@ -284,13 +287,14 @@ export default function HRMSSidebarNav({
                 {...guardProps}
               />
               {!collapsed && attendanceOpen && (
-                <div className="pl-6 space-y-2 mt-2">
+                <div className="mt-2 space-y-1 sidebar-sub-item-line">
                   <NavItem
                     to={isHr ? "/hr/attendance" : "/hrms/attendance"}
                     icon={<i className="fas fa-list" aria-hidden></i>}
                     label="Attendance Records"
                     onClick={onNavigate}
                     collapsed={collapsed}
+                    isSubItem={true}
                     {...guardProps}
                   />
                   {isHr && canManageAttendance && (
@@ -300,6 +304,7 @@ export default function HRMSSidebarNav({
                       label="Manual Attendance"
                       onClick={onNavigate}
                       collapsed={collapsed}
+                      isSubItem={true}
                       {...guardProps}
                     />
                   )}
@@ -309,6 +314,7 @@ export default function HRMSSidebarNav({
                     label="Working Schedules"
                     onClick={onNavigate}
                     collapsed={collapsed}
+                    isSubItem={true}
                     {...guardProps}
                   />
                 </div>
@@ -389,7 +395,7 @@ export default function HRMSSidebarNav({
                 {...guardProps}
               />
               {!collapsed && documentsOpen && (
-                <div className="pl-6 space-y-2 mt-2">
+                <div className="mt-2 space-y-1 sidebar-sub-item-line">
                   {/* Manage Documents - For Administrator, Organization, and HR */}
                   {(isAdministrator || isOrganization || isHr) &&
                     canManageDocuments && (
@@ -401,6 +407,7 @@ export default function HRMSSidebarNav({
                         label="Manage Documents"
                         onClick={onNavigate}
                         collapsed={collapsed}
+                        isSubItem={true}
                         {...guardProps}
                       />
                     )}
@@ -425,7 +432,7 @@ export default function HRMSSidebarNav({
             onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
           {!collapsed && tasksOpen && (
-            <div className="mt-2 space-y-2 pl-6">
+            <div className="mt-2 space-y-1 sidebar-sub-item-line">
               {hasAccessOpenTasks && (
                 <NavItem 
                   to={getRoleBasedRoute('/activities', profile?.role)} 
@@ -433,6 +440,7 @@ export default function HRMSSidebarNav({
                   label="Open Tasks" 
                   onClick={onNavigate} 
                   collapsed={collapsed} 
+                  isSubItem={true}
                   {...guardProps} 
                 />
               )}
@@ -443,6 +451,7 @@ export default function HRMSSidebarNav({
                   label="Closed Tasks" 
                   onClick={onNavigate} 
                   collapsed={collapsed} 
+                  isSubItem={true}
                   {...guardProps} 
                 />
               )}
@@ -453,6 +462,7 @@ export default function HRMSSidebarNav({
                   label="Task Performance" 
                   onClick={onNavigate} 
                   collapsed={collapsed} 
+                  isSubItem={true}
                   {...guardProps} 
                 />
               )}
@@ -485,7 +495,7 @@ export default function HRMSSidebarNav({
             {...guardProps}
           />
           {!collapsed && boardingOpen && (
-            <div className="pl-6 space-y-2 mt-2">
+            <div className="mt-2 space-y-1 sidebar-sub-item-line">
               {canAccessOnboarding && (
                 <NavItem
                   to="/hrms/onboarding"
@@ -493,6 +503,7 @@ export default function HRMSSidebarNav({
                   label="Onboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  isSubItem={true}
                   {...guardProps}
                 />
               )}
@@ -503,6 +514,7 @@ export default function HRMSSidebarNav({
                   label="Offboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  isSubItem={true}
                   {...guardProps}
                 />
               )}
@@ -513,6 +525,7 @@ export default function HRMSSidebarNav({
                   label="Onboarding Checklists"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  isSubItem={true}
                   {...guardProps}
                 />
               )}
@@ -523,6 +536,7 @@ export default function HRMSSidebarNav({
                   label="Offboarding Checklists"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  isSubItem={true}
                   {...guardProps}
                 />
               )}
@@ -533,6 +547,7 @@ export default function HRMSSidebarNav({
                   label="My Offboarding"
                   onClick={onNavigate}
                   collapsed={collapsed}
+                  isSubItem={true}
                   {...guardProps}
                 />
               )}
@@ -590,13 +605,14 @@ export default function HRMSSidebarNav({
             {...guardProps}
           />
           {!collapsed && hrAdminOpen && (
-            <div className="pl-6 space-y-2">
+            <div className="mt-2 space-y-1 sidebar-sub-item-line">
               <NavItem
                 to="/org/hr/list"
                 icon={<i className="fas fa-address-book" aria-hidden></i>}
                 label="HR Directory"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                isSubItem={true}
                 {...guardProps}
               />
               <NavItem
@@ -605,6 +621,7 @@ export default function HRMSSidebarNav({
                 label="Create HR"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                isSubItem={true}
                 {...guardProps}
               />
               <NavItem
@@ -613,6 +630,7 @@ export default function HRMSSidebarNav({
                 label="Assign HR"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                isSubItem={true}
                 {...guardProps}
               />
               <NavItem
@@ -621,6 +639,7 @@ export default function HRMSSidebarNav({
                 label="Manage Notices"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                isSubItem={true}
                 {...guardProps}
               />
             </div>
@@ -640,13 +659,14 @@ export default function HRMSSidebarNav({
             {...guardProps}
           />
           {!collapsed && hrWorkforceOpen && (
-            <div className="pl-6 space-y-2">
+            <div className="mt-2 space-y-1 sidebar-sub-item-line">
               <NavItem
                 to="/hr/employees"
                 icon={<i className="fas fa-users" aria-hidden></i>}
                 label="Assigned Team"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                isSubItem={true}
                 {...guardProps}
               />
               <NavItem
@@ -655,6 +675,7 @@ export default function HRMSSidebarNav({
                 label="Leave Control"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                isSubItem={true}
                 {...guardProps}
               />
               <NavItem
@@ -663,6 +684,7 @@ export default function HRMSSidebarNav({
                 label="Attendance Monitor"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                isSubItem={true}
                 {...guardProps}
               />
             </div>
@@ -683,7 +705,7 @@ export default function HRMSSidebarNav({
           />
 
           {!collapsed && departmentOpen && (
-            <div className="pl-6 space-y-2 mt-2">
+            <div className="mt-2 space-y-1 sidebar-sub-item-line">
               {/* Main Department Page */}
               <NavItem
                 to="/hrms/department"
@@ -691,6 +713,7 @@ export default function HRMSSidebarNav({
                 label="Department Management"
                 onClick={onNavigate}
                 collapsed={collapsed}
+                isSubItem={true}
                 {...guardProps}
               />
 

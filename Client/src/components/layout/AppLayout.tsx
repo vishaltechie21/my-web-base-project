@@ -313,7 +313,7 @@ export default function AppLayout() {
       : userData
 
   const isHRMSModule = activeModule === 'hrms'
-  const sidebarBrand = isHRMSModule ? 'Maxpine HRMS' : 'Maxpine CRM'
+  const sidebarBrand = isHRMSModule ? 'HRMSHUB' : 'CRMHUB'
   const birthdayOrganizationId =
     profile?.role === 'organization'
       ? profile.id
@@ -415,18 +415,25 @@ export default function AppLayout() {
         
         {activeModule === 'crm' && (
           <aside
-            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block z-40 transition-all duration-300 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 my-4 ml-4 bg-white/95 backdrop-blur-lg shadow-xl lg:block z-40 transition-all duration-300 relative overflow-visible rounded-3xl border border-neutral-200/50 ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
             onMouseEnter={handleSidebarMouseEnter}
             onMouseLeave={handleSidebarMouseLeave}
           >
-            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-between relative bg-gradient-to-r from-primary/5 to-primary/10 group">
+            <div className="h-16 border-b border-neutral-100/80 px-3 lg:px-6 font-semibold text-primary flex items-center justify-between relative bg-gradient-to-br from-emerald-50/50 to-white rounded-t-3xl group">
               <div
-                className={`flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200 ${isSidebarExpanded ? '' : 'justify-center w-full'}`}
+                className={`flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity duration-200 ${isSidebarExpanded ? '' : 'justify-center w-full'}`}
                 onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to Dashboard"
               >
-                <img src="/logo.png" alt="Maxpine CRM" className="w-14 h-14 object-contain ml-1" />
-                {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
+                <div className="w-10 h-10 bg-emerald-500 rounded-xl flex items-center justify-center shadow-lg shadow-emerald-100 transform group-hover:scale-110 transition-transform duration-300">
+                   <i className="fas fa-rocket text-white text-lg"></i>
+                </div>
+                {isSidebarExpanded && (
+                  <div className="flex flex-col">
+                    <span className="text-neutral-900 font-bold text-xl leading-none tracking-tight">CRMHUB</span>
+                    <span className="text-emerald-600 text-[10px] uppercase font-bold tracking-widest mt-0.5">Real Estate AI</span>
+                  </div>
+                )}
               </div>
               
               <div className={`absolute top-1/2 -translate-y-1/2 ${isSidebarExpanded ? 'right-3' : '-right-4'} z-[60] transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : (!autoSidebarMode ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto')}`}>

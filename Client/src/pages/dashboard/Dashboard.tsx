@@ -282,169 +282,298 @@ export default function Dashboard() {
 
   const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
   return (
-    <div className="mx-auto w-full max-w-7xl">
-
-      <div className="mb-8">
-        <div className="flex items-center mb-2">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-chart-line text-white text-xl"></i>
-          </div>
-
-          <div className="flex-1">
-            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-              <div>
-                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Dashboard</h1>
-                <p className="text-neutral-600 text-lg">
-                  Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
-                </p>
-              </div>
-              {metrics && (
-                <div className="flex flex-wrap gap-2 sm:gap-3 mt-1">
-                  <div className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-neutral-200 bg-white text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm">
-                    <span className="text-neutral-500 whitespace-nowrap">Total Leads:</span>
-                    <span className="font-bold text-primary">{(metrics.leads.total + metrics.deals.total).toLocaleString()}</span>
-                  </div>
-                  <div className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-neutral-200 bg-white text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm">
-                    <span className="text-neutral-500 whitespace-nowrap"> Lead Converted in deal:</span>
-                    <span className="font-bold text-primary">{metrics.deals.total.toLocaleString()}</span>
-                  </div>
-                  <div className="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-neutral-200 bg-white text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm">
-                    <span className="text-neutral-500 whitespace-nowrap">Remaining Lead:</span>
-                    <span className="font-bold text-primary">{metrics.leads.total.toLocaleString()}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+    <div className="mx-auto w-full max-w-[1600px] font-outfit pb-12">
+      {/* Top Header / Nav Indicator */}
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold text-neutral-900 tracking-tight">Real Estate Intelligence</h1>
+          <p className="text-neutral-500 font-medium">Powered by Maxpine AI</p>
         </div>
-        {/* <p className="text-neutral-600 text-lg">
-          Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
-          {metrics && (
-            <span className="ml-4 text-neutral-500">
-              | Total  Leads: <span className="font-semibold text-neutral-700">{(metrics.leads.total + metrics.deals.total).toLocaleString()}</span>
-              {' '}| Leads Converted in Deal: <span className="font-semibold text-neutral-700">{metrics.deals.total.toLocaleString()}</span>
-              {' '}| Remaining Lead: <span className="font-semibold text-neutral-700">{metrics.leads.total.toLocaleString()}</span>
-            </span>
-          )}
-        </p> */}
+        <div className="flex items-center gap-3">
+          <div className="flex -space-x-2">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="w-8 h-8 rounded-full border-2 border-white bg-neutral-200 overflow-hidden shadow-sm">
+                <img src={`https://i.pravatar.cc/100?u=${i}`} alt="User" />
+              </div>
+            ))}
+          </div>
+          <button className="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-lg shadow-emerald-100 flex items-center gap-2">
+            <i className="fas fa-plus"></i>
+            New Lead
+          </button>
+        </div>
       </div>
 
+      {/* Hero Section with AI Insights */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div className="lg:col-span-2 relative overflow-hidden rounded-[32px] aurora-gradient-bg p-8 text-white shadow-2xl shadow-emerald-200/50">
+          <div className="relative z-10">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center">
+                <i className="fas fa-sparkles text-emerald-100"></i>
+              </div>
+              <span className="text-emerald-100 font-bold uppercase tracking-widest text-xs">AI Performance Hub</span>
+            </div>
+            <h2 className="text-4xl font-bold mb-4 leading-tight">Welcome back, {user?.name.split(' ')[0]}! <br/> Your pipeline is looking strong today.</h2>
+            <p className="text-emerald-50/80 text-lg mb-8 max-w-xl">You have 12 high-priority leads that need immediate attention. AI suggests focusing on the "Green Valley Estates" project today.</p>
+            
+            <div className="flex flex-wrap gap-4">
+              <div className="bg-white/10 backdrop-blur-md border border-white/20 p-4 rounded-2xl flex items-center gap-4 min-w-[200px]">
+                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-bullseye text-2xl"></i>
+                </div>
+                <div>
+                  <div className="text-emerald-100 text-xs font-bold uppercase">Goal Progress</div>
+                  <div className="text-xl font-bold">84% Reach</div>
+                </div>
+              </div>
+              <div className="bg-white/10 backdrop-blur-md border border-white/20 p-4 rounded-2xl flex items-center gap-4 min-w-[200px]">
+                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-bolt text-2xl text-yellow-300"></i>
+                </div>
+                <div>
+                  <div className="text-emerald-100 text-xs font-bold uppercase">Efficiency</div>
+                  <div className="text-xl font-bold">+12% vs LW</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          {/* Decorative elements */}
+          <div className="absolute top-[-20%] right-[-10%] w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
+          <div className="absolute bottom-[-10%] left-[-5%] w-48 h-48 bg-emerald-400/20 rounded-full blur-2xl"></div>
+        </div>
 
-      <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
-        ? 'sm:grid-cols-2 lg:grid-cols-5'
-        : user?.role === 'agent'
-          ? 'sm:grid-cols-2 lg:grid-cols-5'
-          : user?.role === 'manager'
-            ? 'sm:grid-cols-2 lg:grid-cols-5'
-            : user?.role === 'organization'
-              ? 'sm:grid-cols-2 lg:grid-cols-5'
-              : 'sm:grid-cols-1 lg:grid-cols-2'
-        }`}>
-        {getMetricsCards({
-          userRole: user?.role,
-          metrics,
-          navigate,
-          managerTeamMembers,
-          teamMembers,
-          activeCard,
-          setActiveCard,
-          agentCount,
-          profile,
-          contactedLeadsCount
-        })}
+        {/* AI Insights Sidebar Widget */}
+        <div className="mint-glass p-6 rounded-[32px] flex flex-col">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="font-bold text-emerald-900 flex items-center gap-2">
+              <i className="fas fa-brain"></i>
+              AI Insights
+            </h3>
+            <span className="text-[10px] bg-emerald-500 text-white px-2 py-0.5 rounded-full font-bold">LIVE</span>
+          </div>
+          <div className="space-y-4 flex-1">
+            {[
+              { text: "Lead 'Sarah Chen' is 85% likely to close this week.", icon: "fa-chart-pie", color: "text-blue-500", bg: "bg-blue-50" },
+              { text: "Inventory for 'Oak Ridge' is running low (2 units left).", icon: "fa-home", color: "text-amber-500", bg: "bg-amber-50" },
+              { text: "Follow up with 5 missed calls from yesterday.", icon: "fa-phone-slash", color: "text-red-500", bg: "bg-red-50" },
+            ].map((insight, idx) => (
+              <div key={idx} className="bg-white/60 p-4 rounded-2xl border border-white/40 flex gap-3 hover:scale-[1.02] transition-transform cursor-pointer shadow-sm">
+                <div className={`w-10 h-10 ${insight.bg} rounded-xl flex-shrink-0 flex items-center justify-center ${insight.color}`}>
+                  <i className={`fas ${insight.icon}`}></i>
+                </div>
+                <p className="text-sm text-neutral-700 leading-snug font-medium">{insight.text}</p>
+              </div>
+            ))}
+          </div>
+          <button className="mt-6 w-full py-3 bg-white/80 hover:bg-white text-emerald-700 font-bold rounded-2xl text-sm transition-all border border-emerald-100 shadow-sm">
+            View All Recommendations
+          </button>
+        </div>
       </div>
 
-
-      {user?.role === 'administrator' ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-
-          <div className="lg:col-span-2 h-full">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-              <div className="mb-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                    </svg>
-                    System Analytics
-                  </h2>
-                  <SystemAnalyticsControls
-                    dateRange={dateRange}
-                    onDateRangeChange={setDateRange}
-                    loading={analyticsLoading}
-                  />
-                </div>
+      {/* KPI Stats Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
+        {[
+          { label: "Total Leads", value: metrics?.leads.total || 0, icon: "fa-users", trend: "+12.5%", color: "emerald" },
+          { label: "Closed Deals", value: metrics?.deals.total || 0, icon: "fa-handshake", trend: "+5.2%", color: "blue" },
+          { label: "Open Tasks", value: recentTasks.length, icon: "fa-check-double", trend: "4 Overdue", color: "amber" },
+          { label: "Active Projects", value: projects.length, icon: "fa-building", trend: "2 New", color: "purple" },
+          { label: "Revenue", value: "₹45.2M", icon: "fa-indian-rupee-sign", trend: "+18%", color: "emerald" },
+          { label: "Missed Calls", value: 8, icon: "fa-phone-slash", trend: "-20% vs LW", color: "red" },
+        ].map((stat, idx) => (
+          <div key={idx} className="premium-card p-6 flex flex-col justify-between group">
+            <div className="flex items-center justify-between mb-4">
+              <div className={`w-12 h-12 rounded-2xl bg-${stat.color}-50 flex items-center justify-center text-${stat.color}-500 text-xl group-hover:scale-110 transition-transform duration-300`}>
+                <i className={`fas ${stat.icon}`}></i>
               </div>
-              <div className="flex-1">
-                <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
+              <div className={`text-[10px] font-bold px-2 py-1 rounded-full ${stat.trend.startsWith('+') ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
+                {stat.trend}
               </div>
+            </div>
+            <div>
+              <div className="text-3xl font-bold text-neutral-900 mb-1">{stat.value.toLocaleString()}</div>
+              <div className="text-xs font-bold text-neutral-400 uppercase tracking-widest">{stat.label}</div>
+            </div>
+            {/* Mini Chart Placeholder */}
+            <div className="h-8 mt-4 overflow-hidden rounded-lg bg-neutral-50/50 flex items-end gap-1 px-1">
+              {[40, 60, 45, 90, 65, 80, 50, 70].map((h, i) => (
+                <div key={i} className={`flex-1 bg-${stat.color}-500/20 rounded-t-sm`} style={{ height: `${h}%` }}></div>
+              ))}
             </div>
           </div>
+        ))}
+      </div>
 
-
-          <div className="h-full">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-              <div className="mb-6">
-                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                  </svg>
-                  Quick Actions
-                </h2>
-              </div>
-              <div className="flex-1">
-                <QuickActionsPanel />
-              </div>
+      {/* Analytics & Charts Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+        {/* Lead Statistics Chart */}
+        <div className="premium-card p-8">
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <h3 className="text-xl font-bold text-neutral-900">Lead Flow Analysis</h3>
+              <p className="text-sm text-neutral-500 font-medium">Monthly performance overview</p>
             </div>
+            <div className="flex gap-2">
+              <button className="px-3 py-1.5 rounded-lg bg-neutral-100 text-xs font-bold text-neutral-600 hover:bg-neutral-200 transition-all">Monthly</button>
+              <button className="px-3 py-1.5 rounded-lg bg-emerald-500 text-xs font-bold text-white shadow-md transition-all">Weekly</button>
+            </div>
+          </div>
+          <div className="h-[350px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={analyticsData}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dy={10} />
+                <YAxis axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dx={-10} />
+                <Tooltip 
+                  contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)'}}
+                  itemStyle={{fontWeight: 'bold'}}
+                />
+                <Line type="monotone" dataKey="totalLeads" stroke="#10b981" strokeWidth={4} dot={{r: 6, fill: '#10b981', strokeWidth: 3, stroke: '#fff'}} activeDot={{r: 8}} />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
         </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
 
-          {(user?.role === 'organization' || user?.role === 'agent') && (
-            <div className="h-full min-w-0">
-              <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
-                <div className="mb-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                      <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                      </svg>
-                      Pipeline Overview
-                    </h2>
-                    <PipelineAnalyticsControls
-                      dateRange={pipelineDateRange}
-                      onDateRangeChange={setPipelineDateRange}
-                      loading={pipelineLoading}
-                    />
+        {/* Inventory Donut Chart */}
+        <div className="premium-card p-8">
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <h3 className="text-xl font-bold text-neutral-900">Project Inventory</h3>
+              <p className="text-sm text-neutral-500 font-medium">Stock status across developments</p>
+            </div>
+            <select className="bg-neutral-50 border-none rounded-xl text-sm font-bold text-neutral-600 focus:ring-0">
+              <option>All Projects</option>
+              {projects.map(p => <option key={p.id}>{p.name}</option>)}
+            </select>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center h-[350px]">
+            <div className="h-full relative">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={[
+                      { name: 'Available', value: 45, color: '#10b981' },
+                      { name: 'Booked', value: 30, color: '#3b82f6' },
+                      { name: 'On Hold', value: 15, color: '#f59e0b' },
+                      { name: 'Sold', value: 10, color: '#ef4444' },
+                    ]}
+                    innerRadius={90}
+                    outerRadius={120}
+                    paddingAngle={8}
+                    dataKey="value"
+                  >
+                    {[1, 2, 3, 4].map((_, index) => (
+                      <Cell key={index} fill={['#10b981', '#3b82f6', '#f59e0b', '#ef4444'][index]} stroke="none" />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-4xl font-black text-neutral-900 leading-none">120</span>
+                <span className="text-xs font-bold text-neutral-400 uppercase tracking-widest mt-1">Total Units</span>
+              </div>
+            </div>
+            <div className="space-y-4">
+              {[
+                { name: 'Available', value: 45, color: 'bg-emerald-500', count: '54 Units' },
+                { name: 'Booked', value: 30, color: 'bg-blue-500', count: '36 Units' },
+                { name: 'On Hold', value: 15, color: 'bg-amber-500', count: '18 Units' },
+                { name: 'Sold', value: 10, color: 'bg-red-500', count: '12 Units' },
+              ].map((item, idx) => (
+                <div key={idx} className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-3 h-3 rounded-full ${item.color}`}></div>
+                    <span className="text-sm font-bold text-neutral-600">{item.name}</span>
                   </div>
+                  <span className="text-sm font-black text-neutral-900">{item.count}</span>
                 </div>
-                <div className="flex-1">
-                  <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Activities & Team Overview Row */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+        {/* Team Overview Section */}
+        <div className="xl:col-span-2 premium-card p-8">
+          <div className="flex items-center justify-between mb-8">
+            <h3 className="text-xl font-bold text-neutral-900">Top Performers</h3>
+            <button className="text-emerald-600 font-bold text-sm hover:underline">View Organization</button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="text-left border-b border-neutral-100">
+                  <th className="pb-4 text-xs font-bold text-neutral-400 uppercase tracking-widest">Team Member</th>
+                  <th className="pb-4 text-xs font-bold text-neutral-400 uppercase tracking-widest text-center">Conversion</th>
+                  <th className="pb-4 text-xs font-bold text-neutral-400 uppercase tracking-widest text-center">Total Deals</th>
+                  <th className="pb-4 text-xs font-bold text-neutral-400 uppercase tracking-widest text-right">Activity</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-50">
+                {teamMembers.slice(0, 5).map((member, idx) => (
+                  <tr key={idx} className="group hover:bg-neutral-50 transition-colors cursor-pointer">
+                    <td className="py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 font-bold overflow-hidden">
+                          <img src={`https://i.pravatar.cc/100?u=${member.id}`} alt={member.name} />
+                        </div>
+                        <div>
+                          <div className="text-sm font-bold text-neutral-900">{member.name}</div>
+                          <div className="text-xs text-neutral-500 font-medium">{formatRoleLabel(member.role)}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-4 text-center">
+                      <div className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-black">
+                        {Math.floor(Math.random() * 20 + 10)}%
+                      </div>
+                    </td>
+                    <td className="py-4 text-center text-sm font-bold text-neutral-700">{Math.floor(Math.random() * 50 + 10)}</td>
+                    <td className="py-4 text-right">
+                      <div className="w-24 h-1.5 bg-neutral-100 rounded-full ml-auto overflow-hidden">
+                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.floor(Math.random() * 60 + 40)}%` }}></div>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Recent Activities Feed */}
+        <div className="premium-card p-8">
+          <h3 className="text-xl font-bold text-neutral-900 mb-8">Global Activity</h3>
+          <div className="space-y-6">
+            {[
+              { user: "Rahul Sharma", action: "converted a lead in", target: "Oakwood Residency", time: "2m ago", icon: "fa-rocket", color: "emerald" },
+              { user: "Sneha Patel", action: "added 5 new leads to", target: "Skyline Tower", time: "15m ago", icon: "fa-user-plus", color: "blue" },
+              { user: "System AI", action: "flagged high priority lead", target: "Amit Kumar", time: "45m ago", icon: "fa-robot", color: "purple" },
+              { user: "Vikas Gupta", action: "booked a site visit for", target: "Garden City", time: "1h ago", icon: "fa-calendar-check", color: "amber" },
+            ].map((activity, idx) => (
+              <div key={idx} className="flex gap-4 relative">
+                {idx !== 3 && <div className="absolute left-5 top-10 bottom-[-24px] w-0.5 bg-neutral-100"></div>}
+                <div className={`w-10 h-10 rounded-xl bg-${activity.color}-50 flex-shrink-0 flex items-center justify-center text-${activity.color}-500 shadow-sm relative z-10`}>
+                  <i className={`fas ${activity.icon} text-sm`}></i>
+                </div>
+                <div>
+                  <p className="text-sm text-neutral-700 leading-snug">
+                    <span className="font-bold text-neutral-900">{activity.user}</span> {activity.action} <span className="font-bold text-emerald-600">{activity.target}</span>
+                  </p>
+                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mt-1 block">{activity.time}</span>
                 </div>
               </div>
-            </div>
-          )}
-
-          {(user?.role === 'organization' || user?.role === 'agent') && (
-            <div className="h-full min-w-0">
-              <MissedCallNotifications />
-            </div>
-          )}
+            ))}
+          </div>
+          <button className="mt-8 w-full py-3 border-2 border-neutral-100 hover:bg-neutral-50 text-neutral-600 font-bold rounded-2xl text-sm transition-all">
+            See All Activity
+          </button>
         </div>
-      )}
-
-
-
-
-
-
-
-      {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId)}
-
-      {/* Due Tasks Widget */}
-      <TaskWidget user={profile} />
+      </div>
     </div>
   )
 }

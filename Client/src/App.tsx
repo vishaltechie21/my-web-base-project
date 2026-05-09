@@ -156,18 +156,21 @@ import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
 import Departments from './pages/hrms/department/Departments'
 
+import { ThemeProvider } from './context/ThemeContext'
+
 export default function App() {
   return (
-    <ErrorBoundary>
-      <BrowserRouter>
-        <AuthProvider>
-          <SocketProvider>
-            <CallProvider>
-              <PermissionProvider>
-                <FeatureProvider>
-                  <FormProvider>
-                    <ModuleProvider>
-                      <Routes>
+    <ThemeProvider>
+      <ErrorBoundary>
+        <BrowserRouter>
+          <AuthProvider>
+            <SocketProvider>
+              <CallProvider>
+                <PermissionProvider>
+                  <FeatureProvider>
+                    <FormProvider>
+                      <ModuleProvider>
+                        <Routes>
                         <Route path="/" element={<RootRedirect />} />
                         <Route path="/login" element={<Login />} />
                         <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -1706,7 +1709,8 @@ export default function App() {
           </SocketProvider>
         </AuthProvider>
       </BrowserRouter>
-    </ErrorBoundary>
+      </ErrorBoundary>
+    </ThemeProvider>
   )
 }
 
