@@ -1,0 +1,68 @@
+import axios from 'axios';
+
+export class KeepAliveService {
+  private static readonly RENDER_URL = process.env.RENDER_URL || 'https://maxpine-crm-es6v.onrender.com';
+  private static readonly KEEP_ALIVE_INTERVAL = 14 * 60 * 1000; // 14 minutes (less than 15min timeout)
+  private static intervalId: NodeJS.Timeout | null = null;
+
+  /**
+   * Start the keep-alive service to prevent Render cold starts
+   */
+  static start(): void {
+    if (this.intervalId) {
+      return;
+    }
+
+    this.intervalId = setInterval(async () => {
+      try {
+        await this.pingServer();
+      } catch (error) {
+        console.error('❌ Keep-alive ping failed:', error);
+      }
+    }, this.KEEP_ALIVE_INTERVAL);
+
+    // Initial ping with delay to ensure service is ready
+    setTimeout(() => {
+      this.pingServer();
+    }, 5000);
+  }
+
+  /**
+   * Stop the keep-alive service
+   */
+  static stop(): void {
+    if (this.intervalId) {
+      clearInterval(this.intervalId);
+      this.intervalId = null;
+    }
+  }
+
+  /**
+   * Ping the server to keep it warm
+   */
+  private static async pingServer(): Promise<void> {
+    try {
+      const response = await axios.get(`${this.RENDER_URL}/health`, {
+        timeout: 10000 // 10 second timeout
+      });
+
+    } catch (error: unknown) {
+      if ((error as { code?: string }).code === 'ECONNREFUSED' || (error as { code?: string }).code === 'ETIMEDOUT') {
+      } else if ((error as { response?: { status?: number } }).response?.status === 502) {
+      }
+    }
+  }
+
+  /**
+   * Manual ping for testing
+   */
+  static async manualPing(): Promise<boolean> {
+    try {
+      await this.pingServer();
+      return true;
+    } catch (error) {
+      console.error('❌ Manual ping failed:', error);
+      return false;
+    }
+  }
+}

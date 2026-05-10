@@ -1,0 +1,165 @@
+export interface MetaPage {
+  pageId: string;
+  pageName: string;
+  pageAccessToken: string;
+  category?: string;
+}
+
+export interface MetaAdsLead {
+  leadId: string;
+  campaignId: string;
+  adSetId: string;
+  adId: string;
+  formId: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  company: string;
+  jobTitle: string;
+  country: string;
+  city: string;
+  postalCode: string;
+  conversionType: string;
+  conversionValue: number;
+  conversionCurrency: string;
+  adNetwork: string;
+  device: string;
+  createdTime: string;
+}
+
+interface MetaLeadFieldData {
+  name: string;
+  values: string[];
+}
+
+const API_VERSION = 'v20.0';
+
+class MetaAdsAPI {
+  private clientId: string;
+  private clientSecret: string;
+  private redirectUri: string;
+  private configId: string;
+
+  constructor() {
+    this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
+    this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
+    // Use the frontend callback URL as requested
+    this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
+    this.configId = '2151780328983072';
+
+    if (!this.clientId || !this.clientSecret || !this.configId) {
+      console.error('❌ Missing Meta credentials in .env');
+    }
+  }
+
+  
+  generateAuthUrl(organizationId: string): string {
+    const params = new URLSearchParams({
+      client_id: this.clientId,
+      redirect_uri: this.redirectUri,
+      response_type: 'code',
+      auth_type: 'rerequest',
+      scope: [
+        'pages_show_list',
+        'pages_read_engagement',
+        'leads_retrieval',
+        'business_management',
+      ].join(','),
+      state: organizationId,
+    });
+
+    return `https://www.facebook.com/v20.0/dialog/oauth?${params.toString()}`;
+  }
+
+  
+  async getLeadForms(
+    pageAccessToken: string,
+    pageId: string
+  ): Promise<Array<{ id: string; name: string }>> {
+    const response = await fetch(
+      `https://graph.facebook.com/${API_VERSION}/${pageId}/leadgen_forms?fields=id,name&access_token=${pageAccessToken}`
+    );
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const data = await response.json();
+    return data.data || [];
+  }
+
+  
+  async getLeads(
+    pageAccessToken: string,
+    pageId: string
+  ): Promise<MetaAdsLead[]> {
+    const forms = await this.getLeadForms(pageAccessToken, pageId);
+    if (!forms.length) return [];
+
+    const allLeads: MetaAdsLead[] = [];
+
+    for (const form of forms) {
+      const response = await fetch(
+        `https://graph.facebook.com/${API_VERSION}/${form.id}/leads?fields=id,created_time,ad_id,adset_id,campaign_id,field_data&access_token=${pageAccessToken}`
+      );
+
+      if (!response.ok) {
+        continue;
+      }
+
+      const data = await response.json();
+      const leads = data.data || [];
+
+      for (const lead of leads) {
+        const fields: Record<string, string> = {}
+
+        const fieldData = lead.field_data || []
+        fieldData.forEach((f: MetaLeadFieldData) => {
+          if (f.values?.length) {
+            const key = f.name.toLowerCase().replace(/\s+/g, '_');
+            fields[key] = f.values[0];
+          }
+        });
+
+        const fullName = fields.full_name || '';
+        const [firstName = '', ...rest] = fullName.split(' ');
+        const lastName = rest.join(' ');
+
+        allLeads.push({
+          leadId: lead.id,
+          campaignId: lead.campaign_id || '',
+          adSetId: lead.adset_id || '',
+          adId: lead.ad_id || '',
+          formId: form.id,
+          firstName: firstName || fields.first_name || '',
+          lastName: lastName || fields.last_name || '',
+          email: fields.email || '',
+          phone: fields.phone_number || fields.phone || '',
+          company: fields.company_name || fields.company || '',
+          jobTitle: fields.job_title || '',
+          country: fields.country || '',
+          city: fields.city || '',
+          postalCode: fields.postal_code || fields.zip_code || '',
+          conversionType: 'LEAD',
+          conversionValue: 0,
+          conversionCurrency: 'USD',
+          adNetwork: 'FACEBOOK',
+          device: 'UNKNOWN',
+          createdTime: lead.created_time,
+        });
+      }
+    }
+
+    return allLeads;
+  }
+
+  
+  private generateState(): string {
+    const array = new Uint32Array(4);
+    window.crypto.getRandomValues(array);
+    return Array.from(array, n => n.toString(36)).join('');
+  }
+}
+
+export const metaAdsAPI = new MetaAdsAPI();

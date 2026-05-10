@@ -1,0 +1,165 @@
+import type { Database } from './db'
+
+type UserRow = Database['public']['Tables']['users']['Row']
+
+export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent' | 'channel_partner' | 'independent_agent' | 'other' | 'user' | 'super_admin' | 'sub_admin' | 'subadmin' | 'employee' | 'hr_manager'
+
+/**
+ * Normalizes a role string from the database to the supported CrmRole union.
+ * Implements critical rules:
+ * - 'user' -> 'agent'
+ * - 'super_admin' -> 'organization'
+ * - 'sub_admin' -> 'manager'
+ */
+export function normalizeRole(role: string | null | undefined): CrmRole {
+  if (!role) return 'other'
+  
+  const lowerRole = role.toLowerCase().trim()
+  
+  switch (lowerRole) {
+    case 'administrator':
+    case 'admin':
+      return 'administrator'
+    case 'organization':
+    case 'super_admin':
+    case 'superadmin':
+      return 'organization'
+    case 'manager':
+    case 'sub_admin':
+    case 'subadmin':
+    case 'hr_manager':
+      return 'manager'
+    case 'agent':
+    case 'user':
+    case 'employee':
+      return 'agent'
+    case 'hr':
+      return 'hr'
+    case 'channel_partner':
+      return 'channel_partner'
+    case 'independent_agent':
+      return 'independent_agent'
+    default:
+      return 'other'
+  }
+}
+
+export type OrganizationPermission =
+  | 'delete_managers'
+  | 'delete_agents'
+  | 'add_managers'
+  | 'add_agents'
+  | 'create_employees'
+  | 'transfer_agents'
+  | 'view_employees'
+  | 'edit_employees'
+  | 'delete_employees'
+  | 'manage_attendance'
+  | 'approve_leaves'
+  | 'manage_performance'
+  | 'manage_documents'
+  | 'manage_onboarding'
+  | 'manage_offboarding'
+  | 'configure_payroll'
+  | 'manage_payroll_management'
+  | 'view_payroll'
+  | 'generate_payroll'
+  | 'approve_payroll_admin'
+  | 'approve_payroll_org'
+  | 'configure_biometric'
+  | 'manage_hr_tasks'
+  | 'manage_departments'
+  | 'access_leads'
+  | 'access_leads_readonly'
+  | 'access_lead_profile'
+  | 'access_open_tasks'
+  | 'access_closed_tasks'
+  | 'access_task_performance'
+  | 'access_call_history'
+  | 'access_caller_desk'
+  | 'export_leads'
+  | 'export_calls'
+  | 'export_tasks'
+  | 'export_deals'
+  | 'manage_assignment_rules'
+  | 'access_deals'
+  | 'access_won_deals'
+  | 'access_lost_deals'
+  | 'access_reopen_requests'
+  | 'create_task';
+export type CRMFeature =
+  | 'leads'              // Lead Management Module
+  | 'deals'              // Deal Management Module  
+  | 'calling'            // Call Management Module
+  | 'tasks'              // Task Management Module
+  | 'integrations'       // Platform Integrations Module
+  | 'analytics'          // Analytics & Reports Module
+  | 'team_management'    // Team Management Module
+  | 'assignment_rules'   // Assignment Rules Module
+  | 'inventory_management' // Inventory Management Module
+  | 'hrms'               // Human Resource Management System Module
+  | 'organizations_management' // Organizations Management Module (Administrator-only)
+  | 'live_messages'      // Live Messages Module
+
+export interface CrmUserProfile {
+  full_name: string
+  id: string
+  name: string
+  email: string
+  role: CrmRole
+  agent_type?: 'human' | 'ai' | null
+  profile_image?: string | null
+  permissions: OrganizationPermission[] | null
+  features: CRMFeature[] | null
+  lead_statuses?: string[] | null
+  parent_id: string | null
+  organization_id: string | null
+  organization_token: string | null
+  organization_token_inherited?: string | null
+  status: 'active' | 'inactive' | 'suspended'
+  phone?: string | null
+  is_available_for_calls?: boolean | null
+  is_approved?: boolean | null
+  reporting_manager_id?: string | null
+  hr_manager_id?: string | null
+  profile_type?: string | null
+  department?: string | null
+  designation?: string | null
+  preferences?: Record<string, unknown> | null
+  callerdesk_member_id?: number | string | null
+  callerdesk_extension?: string | null
+  callerdesk_token?: string | null
+  current_call_id?: string | null
+  created_at: string
+  updated_at: string
+  employee_id?: string | null
+  salary?: number | null
+  per_day_salary?: number | null
+  shift_id?: string | null
+  working_day_plan_id?: string | null
+  password?: string | null
+  temp_password?: string | null
+}
+
+export const AI_AGENT_TYPE = 'ai'
+export const HUMAN_AGENT_TYPE = 'human'
+
+export function getAgentType(user?: Pick<CrmUserProfile, 'agent_type' | 'profile_type'> | null): 'human' | 'ai' | null {
+  if (!user) return null
+  if (user.agent_type === AI_AGENT_TYPE || user.profile_type === 'ai_agent') return AI_AGENT_TYPE
+  if (user.agent_type === HUMAN_AGENT_TYPE || user.profile_type === 'human_agent') return HUMAN_AGENT_TYPE
+  return null
+}
+
+export function mapToCrmUserProfile(data: unknown): CrmUserProfile | null {
+  if (!data || typeof data !== 'object') return null
+  const d = data as UserRow
+  return {
+    ...d,
+    role: normalizeRole(d.role),
+    agent_type: d.agent_type as 'human' | 'ai' | null,
+    permissions: d.permissions as OrganizationPermission[] | null,
+    features: d.features as CRMFeature[] | null,
+    status: d.status as 'active' | 'inactive' | 'suspended'
+  } as unknown as CrmUserProfile
+}
