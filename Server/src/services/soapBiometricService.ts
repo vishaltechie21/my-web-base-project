@@ -2,6 +2,7 @@ import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
 import cron from 'node-cron';
+import { AttendanceService } from './attendanceService.js';
 
 export interface BiometricDevice {
     id: string;
@@ -772,19 +773,16 @@ export class SoapBiometricService {
             if (isAfterMidpoint && !hasExistingCheckIn) {
                 finalCheckIn = null;
                 finalCheckOut = punches[punches.length - 1] || earliestPunch;
-                remarks = ''; // Keep remark empty
+                remarks = ''; // Midpoint logic often indicates a check-out only scenario
             } else {
                 const FOUR_HOURS = 4 * 60 * 60 * 1000;
                 const checkOuts = punches.filter(p => p.getTime() >= (earliestPunch.getTime() + FOUR_HOURS));
                 finalCheckOut = checkOuts.length > 0 ? (checkOuts[checkOuts.length - 1] ?? null) : null;
 
-                if (shiftInfo) {
-                    const sP = shiftInfo.start_time.split(':');
-                    const sT = new Date(earliestPunch); sT.setHours(parseInt(sP[0] || '0'), parseInt(sP[1] || '0'), 0, 0);
-                    const gE = new Date(sT.getTime() + shiftInfo.grace_minutes * 60000);
-                    remarks = ''; // Keep remark empty
+                if (shiftInfo && earliestPunch) {
+                    remarks = AttendanceService.calculateAttendanceRemark(earliestPunch, shiftInfo);
                 } else {
-                    remarks = ''; // Keep remark empty
+                    remarks = '';
                 }
             }
 

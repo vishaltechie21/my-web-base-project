@@ -549,7 +549,7 @@ export default function ManualAttendance() {
                     <select
                       value={['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(form.remarks) ? form.remarks : (form.remarks ? 'Custom Remark' : '')}
                       onChange={(e) => {
-                        if (e.target.value !== 'Custom Remark' && e.target.value !== '') {
+                        if (e.target.value !== 'Custom Remark') {
                           setForm({ ...form, remarks: e.target.value })
                         } else {
                           setForm({ ...form, remarks: '' })
@@ -557,7 +557,7 @@ export default function ManualAttendance() {
                       }}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     >
-                      <option value="" disabled>Select remark</option>
+                      <option value="">Automatic (Based on Shift)</option>
                       <option value="Arrived Early">Arrived Early</option>
                       <option value="Arrived On Time">Arrived On Time</option>
                       <option value="Arrived Late">Arrived Late</option>

@@ -338,7 +338,7 @@ export default function EmployeeAttendanceDetail() {
           formValues.checkInDate,
           'manual',
           {
-            remarks: formValues.remark || 'Manual entry',
+            remarks: formValues.remark || undefined,
           }
         )
 
@@ -347,7 +347,7 @@ export default function EmployeeAttendanceDetail() {
             employeeId,
             createdRecord.id,
             formValues.checkOutDate,
-            { remarks: formValues.remark || 'Manual entry' }
+            { remarks: formValues.remark || undefined }
           )
         }
 
@@ -357,7 +357,7 @@ export default function EmployeeAttendanceDetail() {
         await attendanceService.updateAttendanceStatus(
           createdRecord.id,
           'present',
-          formValues.remark || 'Manual entry'
+          formValues.remark || undefined
         )
 
         // 3. Refresh payroll if it exists
@@ -1204,7 +1204,7 @@ export default function EmployeeAttendanceDetail() {
                                             }}
                                             className="w-32 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
                                           >
-                                            <option value="" disabled>Select remark</option>
+                                            <option value="">Automatic</option>
                                             <option value="Arrived Early">Arrived Early</option>
                                             <option value="Arrived On Time">Arrived On Time</option>
                                             <option value="Arrived Late">Arrived Late</option>
