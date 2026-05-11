@@ -66,7 +66,7 @@ export default function Deals() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
-  const { hasPermission } = usePermissions()
+  const { hasPermission, permissions: userPermissions } = usePermissions()
 
   //Bulk Selection State
   const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set())
@@ -1021,6 +1021,7 @@ export default function Deals() {
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
         />
       </div>
 

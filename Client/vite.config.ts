@@ -11,6 +11,9 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
     ],
+    optimizeDeps: {
+      exclude: ['canvg', 'html2canvas', 'jspdf']
+    },
     build: {
       rollupOptions: {
         output: {

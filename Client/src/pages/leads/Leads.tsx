@@ -51,7 +51,7 @@ export default function Leads() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { agentId } = useParams<{ agentId?: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
-  const { hasPermission } = usePermissions()
+  const { hasPermission, permissions: userPermissions } = usePermissions()
   const { hasFeature } = useFeatures()
   
   const isReadOnly = hasPermission('access_leads_readonly') && !hasPermission('access_leads')
@@ -1799,6 +1799,7 @@ export default function Leads() {
           onClearFilters={handleClearZohoFilters}
           activeFilterCount={activeZohoFiltersCount}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
         />
       </div>
 

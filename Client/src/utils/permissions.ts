@@ -47,7 +47,12 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_won_deals: 'Access to view won deals history',
   access_lost_deals: 'Access to view lost deals history',
   access_reopen_requests: 'Access to view and manage deal reopen requests',
-  create_task: 'Allow creating new tasks on leads and deals'
+  create_task: 'Allow creating new tasks on leads and deals',
+  access_agent_filter: 'Allow to view agent filter with CallerDesk availability active',
+  access_agent_filter_leads: 'Allow to view agent filter in Leads with CallerDesk availability active',
+  access_agent_filter_tasks: 'Allow to view agent filter in Tasks with CallerDesk availability active',
+  access_agent_filter_calls: 'Allow to view agent filter in Calls with CallerDesk availability active',
+  access_agent_filter_deals: 'Allow to view agent filter in Deals with CallerDesk availability active'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -68,7 +73,12 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_won_deals',
   'access_lost_deals',
   'access_reopen_requests',
-  'create_task'
+  'create_task',
+  'access_agent_filter',
+  'access_agent_filter_leads',
+  'access_agent_filter_tasks',
+  'access_agent_filter_calls',
+  'access_agent_filter_deals'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
