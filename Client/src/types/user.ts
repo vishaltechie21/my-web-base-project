@@ -86,7 +86,9 @@ export type OrganizationPermission =
   | 'access_won_deals'
   | 'access_lost_deals'
   | 'access_reopen_requests'
-  | 'create_task';
+  | 'create_task'
+  | 'manage_unit_timeline'
+  | 'edit_unit_btn';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
@@ -96,7 +98,7 @@ export type CRMFeature =
   | 'analytics'          // Analytics & Reports Module
   | 'team_management'    // Team Management Module
   | 'assignment_rules'   // Assignment Rules Module
-  | 'inventory_management' // Inventory Management Module
+  | 'units'                // Inventory Management (Units) Module
   | 'hrms'               // Human Resource Management System Module
   | 'organizations_management' // Organizations Management Module (Administrator-only)
   | 'live_messages'      // Live Messages Module

@@ -219,7 +219,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const hasIntegrationsFeature = hasFeature('integrations')
   const hasAssignmentRulesFeature = hasFeature('assignment_rules')
   const hasTeamManagementFeature = hasFeature('team_management')
-  const hasInventoryManagementFeature = hasFeature('inventory_management')
+  const hasInventoryManagementFeature = hasFeature('units')
   const hasOrganizationsManagementFeature = hasFeature('organizations_management')
   const hasLiveMessagesFeature = hasFeature('live_messages')
 
@@ -233,7 +233,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
   const showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
   const showCallerDesk = canUserViewCallerDesk(profile || null, hasPermission, hasFeature)
-  const canAccessCalling = (showCallHistory || showCallerDesk) && profile?.role !== 'administrator'
+  const canAccessCalling = (showCallHistory || showCallerDesk) && profile?.role !== 'administrator' && hasFeature('calling')
 
   const showDeals = canUserViewDeals(profile || null, hasPermission, hasFeature)
   const showWonDeals = canUserViewWonDeals(profile || null, hasPermission, hasFeature)
@@ -526,7 +526,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               {showCallerDesk && (
                 <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="Caller Desk" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
-              {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+              {(profile?.role === 'organization' || (profile?.role === 'administrator' && hasFeature('calling'))) && (
                 <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume" aria-hidden></i>} label="Live Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
             </div>
@@ -541,7 +541,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 {showCallerDesk && (
                   <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="Caller Desk" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 )}
-                {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+                {(profile?.role === 'organization' || (profile?.role === 'administrator' && hasFeature('calling'))) && (
                   <NavItem to="/organization/calls/live" icon={<i className="fas fa-phone-volume" aria-hidden></i>} label="Live Calls" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 )}
               </div>
@@ -904,7 +904,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
       {
-        (profile?.role === 'administrator' || profile?.role === 'organization') && (
+        (profile?.role === 'organization' || (profile?.role === 'administrator' && hasTeamManagementFeature)) && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('independent')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Independent Team"

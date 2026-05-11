@@ -10,8 +10,8 @@ export function canUserViewLeads(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('leads');
 
   // Check for explicit lead permissions (bypass feature flag if needed for Trainer/Other role)
   const hasLeadPermission = hasPermission('access_leads') || hasPermission('access_leads_readonly');
@@ -33,8 +33,8 @@ export function canUserViewLeadProfile(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('leads');
 
   // Check for explicit lead profile permission
   const hasProfilePermission = hasPermission('access_lead_profile');
@@ -57,12 +57,13 @@ export function canUserViewLeadProfile(
  */
 export function canUserAssignLead(
   profile: CrmUserProfile | null,
-  hasPermission: (permission: OrganizationPermission) => boolean
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('leads');
 
   // Standard roles that can always assign/reassign leads
   const administrativeRoles = ['organization', 'manager'];
@@ -78,12 +79,13 @@ export function canUserAssignLead(
  */
 export function canUserEditLead(
   profile: CrmUserProfile | null,
-  hasPermission: (permission: OrganizationPermission) => boolean
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('leads');
 
   // Standard roles that can usually edit
   const administrativeRoles = ['organization', 'manager'];
@@ -98,12 +100,13 @@ export function canUserEditLead(
  */
 export function canUserExportLeads(
   profile: CrmUserProfile | null,
-  hasPermission: (permission: OrganizationPermission) => boolean
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('leads');
 
   // Standard administrative roles can always export
   const administrativeRoles = ['organization', 'manager'];
@@ -123,8 +126,8 @@ export function canUserViewOpenTasks(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('tasks');
 
   // Organization and Manager roles always have access if the feature is enabled
   if (['organization', 'manager'].includes(profile.role) && hasFeature('tasks')) return true;
@@ -143,8 +146,8 @@ export function canUserViewClosedTasks(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('tasks');
 
   // Organization and Manager roles always have access if the feature is enabled
   if (['organization', 'manager'].includes(profile.role) && hasFeature('tasks')) return true;
@@ -163,8 +166,8 @@ export function canUserViewTaskPerformance(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('tasks');
 
   // Organization and Manager roles always have access if the feature is enabled
   if (['organization', 'manager'].includes(profile.role) && hasFeature('tasks')) return true;
@@ -183,8 +186,8 @@ export function canUserCreateTask(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('tasks');
 
   // Organization, Manager, and Agent roles always have access if the feature is enabled
   if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('tasks')) return true;
@@ -203,8 +206,8 @@ export function canUserViewCallHistory(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('calling');
 
   // Organization, Manager, and Agent roles always have access if feature is enabled
   if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('calling')) return true;
@@ -223,8 +226,8 @@ export function canUserViewCallerDesk(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('calling');
 
   // Organization, Manager, and Agent roles always have access if feature is enabled
   if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('calling')) return true;
@@ -243,8 +246,8 @@ export function canUserViewDeals(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('deals');
 
   // Organization, Manager, and Agent roles always have access if the feature is enabled
   if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('deals')) return true;
@@ -263,8 +266,8 @@ export function canUserViewWonDeals(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('deals');
 
   // Organization, Manager, and Agent roles always have access if the feature is enabled
   if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('deals')) return true;
@@ -283,8 +286,8 @@ export function canUserViewLostDeals(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('deals');
 
   // Organization, Manager, and Agent roles always have access if the feature is enabled
   if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('deals')) return true;
@@ -303,8 +306,8 @@ export function canUserViewReopenRequests(
 ): boolean {
   if (!profile) return false;
 
-  // Administrators always have full access
-  if (profile.role === 'administrator') return true;
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('deals');
 
   // Organization, Manager, and Agent roles always have access if the feature is enabled
   if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('deals')) return true;

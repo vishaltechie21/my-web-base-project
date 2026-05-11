@@ -3,6 +3,8 @@ import { unitTimelineService, type UnitTimelineEventWithCreator, type UnitTimeli
 import type { Json } from '../types/db'
 import { formatDate } from '../utils/dateFormat'
 import { UI_TERMINOLOGY } from '../constants/terminology'
+import { useProfile } from '../hooks/useProfile'
+import { usePermissions } from './layout/permissions-context'
 
 interface UnitTimelineProps {
   plotId: string
@@ -15,6 +17,25 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
   const [events, setEvents] = useState<UnitTimelineEventWithCreator[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  
+  const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+
+  // Logic: Visible if empty (permissions is null or empty array)
+  // OR if manage_unit_timeline is explicitly granted
+  // AND NOT if manage_unit_timeline:false is explicitly present
+  const canManageTimeline = (() => {
+    // Check for explicit denial string
+    if (profile?.permissions?.includes('manage_unit_timeline:false' as any)) return false;
+
+    // Administrators with restricted features must have the 'units' feature
+    if (profile?.role === 'administrator' && profile.features && profile.features.length > 0) {
+      return hasPermission('manage_unit_timeline');
+    }
+
+    // Visible if empty OR has the permission
+    return !profile?.permissions || profile.permissions.length === 0 || hasPermission('manage_unit_timeline');
+  })();
 
   // Format hold information (could be JSON array string, array of strings, or single string)
   const formatHoldBy = (holdBy: unknown): string => {
@@ -380,7 +401,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
       <div className="mt-3 pt-3 border-t border-neutral-200">
         <div className="flex items-center justify-between mb-2">
           <h5 className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Details</h5>
-          {UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
+          {canManageTimeline && (
             <button
               onClick={() => {
                 const newMetadata = { ...(event.metadata as Record<string, unknown>) }
@@ -564,7 +585,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                       <div className="text-right text-sm text-neutral-500 shrink-0">
                         <div>{formatRelativeDate(event.event_date || event.created_at || '')}</div>
                         <div className="text-xs mt-1">{formatDate(event.event_date || event.created_at || '')}</div>
-                        {UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
+                        {canManageTimeline && (
                           <div className="mt-2 flex items-center justify-end gap-2">
                             <button
                               type="button"
