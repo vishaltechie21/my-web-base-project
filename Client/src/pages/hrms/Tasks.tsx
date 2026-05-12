@@ -21,6 +21,7 @@ type TaskAssignableUser = {
   name: string
   email?: string | null
   role: string
+  department?: string | null
   hr_manager_id?: string | null
   organization_id?: string | null
 }
@@ -137,6 +138,7 @@ export default function Tasks() {
                 name: profile.name || 'Myself',
                 email: profile.email,
                 role: profile.role,
+                department: profile.department,
                 hr_manager_id: null,
                 organization_id: profile.organization_id
               },
@@ -146,6 +148,7 @@ export default function Tasks() {
                 name: emp.name,
                 email: emp.email,
                 role: emp.role,
+                department: emp.department,
                 hr_manager_id: null,
                 organization_id: emp.organization_id
               }))
@@ -164,6 +167,7 @@ export default function Tasks() {
                 name: emp.name,
                 email: emp.email,
                 role: emp.role,
+                department: emp.department,
                 hr_manager_id: emp.hr_manager_id,
                 organization_id: emp.organization_id
               }))
@@ -177,6 +181,7 @@ export default function Tasks() {
                 name: emp.name,
                 email: emp.email,
                 role: emp.role,
+                department: emp.department,
                 hr_manager_id: emp.hr_manager_id,
                 organization_id: emp.organization_id
               }))
@@ -550,11 +555,20 @@ export default function Tasks() {
       }
 
       const taskService = new HrmsTaskService(profile!)
+      
+      // If administrator, we need to pass the organization_id of the assigned employee
+      let organizationId = undefined;
+      if (profile.role === 'administrator') {
+        const assignedEmployee = employees.find(emp => emp.id === createForm.assigned_to);
+        organizationId = assignedEmployee?.organization_id || undefined;
+      }
+
       await taskService.createTask({
         ...createForm,
         title: trimmedTitle,
         description: trimmedDescription,
         due_date: formattedDueDate,
+        organization_id: organizationId,
         attachments
       })
 
@@ -1244,7 +1258,7 @@ export default function Tasks() {
                                   {task.assigned_to_user.name}
                                 </span>
                                 <span className="text-xs text-neutral-500 capitalize">
-                                  {task.assigned_to_user.role}
+                                  {task.assigned_to_user.department || task.assigned_to_user.role}
                                 </span>
                               </div>
                             ) : (
@@ -1658,7 +1672,7 @@ export default function Tasks() {
                     Assigned To
                   </label>
                   <p className="text-neutral-600">
-                    {selectedTask.assigned_to_user?.name || 'Unknown'} ({selectedTask.assigned_to_user?.role || 'Unknown'})
+                    {selectedTask.assigned_to_user?.name || 'Unknown'} ({selectedTask.assigned_to_user?.department || selectedTask.assigned_to_user?.role || 'Unknown'})
                   </p>
                 </div>
                 <div>
@@ -1667,7 +1681,7 @@ export default function Tasks() {
                     Assigned By
                   </label>
                   <p className="text-neutral-600">
-                    {selectedTask.assigned_by_user?.name || 'Unknown'} ({selectedTask.assigned_by_user?.role || 'Unknown'})
+                    {selectedTask.assigned_by_user?.name || 'Unknown'} ({selectedTask.assigned_by_user?.department || selectedTask.assigned_by_user?.role || 'Unknown'})
                   </p>
                 </div>
               </div>

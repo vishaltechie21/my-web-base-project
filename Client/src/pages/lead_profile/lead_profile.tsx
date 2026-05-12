@@ -374,8 +374,8 @@ export default function LeadProfile() {
     }, [])
 
     // Permission-based access controls
-    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission), [profile, hasPermission])
-    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission), [profile, hasPermission])
+    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
+    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
 
     const canEditLeadStatus = profile?.role === 'agent' && canEditLead
     const hasSiteVisitData = Boolean(
