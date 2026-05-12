@@ -251,7 +251,7 @@ export default function LeadProfile() {
     const isGlobalEditing = isEditing
     const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing || isTimelineNoteEditing
 
-    const hasInventoryFeature = hasFeature('inventory_management')
+    const hasInventoryFeature = hasFeature('units')
 
     // Track editing fields count - use size directly which changes when Set is modified
     const editingFieldsCount = editingFields.size
