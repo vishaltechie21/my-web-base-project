@@ -392,6 +392,14 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
         }
 
         if (!handledKeys.includes(key) && value !== null && value !== undefined && value !== '') {
+          // If this key is a previous_* and the new value exists, skip it here because we handle it when we process the new value
+          if (key.startsWith('previous_')) {
+            const baseKey = key.replace('previous_', '')
+            if (data[baseKey] !== undefined && !handledKeys.includes(baseKey)) {
+              return // Skip, handled when baseKey is processed
+            }
+          }
+
           // Format the key to be more readable (e.g., plot_number -> Plot Number)
           const label = key.split('_')
             .map(word => word.charAt(0).toUpperCase() + word.slice(1))
@@ -404,6 +412,22 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
             displayValue = JSON.stringify(value)
           } else {
             displayValue = String(value)
+          }
+
+          // Check if there is a previous value
+          const previousKey = `previous_${key}`
+          if (data[previousKey] !== undefined && !handledKeys.includes(previousKey)) {
+             let prevDisplayValue = ''
+             const prevValue = data[previousKey]
+             if (typeof prevValue === 'string' && (prevValue.includes('T') && !isNaN(Date.parse(prevValue)))) {
+               prevDisplayValue = new Date(prevValue).toLocaleDateString()
+             } else if (typeof prevValue === 'object') {
+               prevDisplayValue = JSON.stringify(prevValue)
+             } else {
+               prevDisplayValue = String(prevValue)
+             }
+             
+             displayValue = `${prevDisplayValue} → ${displayValue}`
           }
 
           items.push({

@@ -1179,7 +1179,8 @@ export class ProjectsService {
           }
         }
 
-        actualChanges[key] = value;
+        actualChanges[`previous_${key}`] = oldValue === '' || oldValue === null || oldValue === undefined ? 'None' : oldValue;
+        actualChanges[key] = value === '' || value === null || value === undefined ? 'None' : value;
       });
 
       if (Object.keys(actualChanges).length > 0) {
