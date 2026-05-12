@@ -374,6 +374,48 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
       })
     }
 
+    // Add any other fields from metadata that aren't specifically handled above
+    const handledKeys = [
+      'previous_status', 'new_status', 'hold_by', 'previous_hold_by', 
+      'hold_valid_till', 'price_change', 'previous_price', 'new_price',
+      'previous_sold_to', 'previous_sold_by', 'sold_to', 'sold_by',
+      'reason', 'expected_registry_date', 'registry_date', 'sold_date',
+      'registry_name', 'decision_notes', 'lead_name', 'audit_log'
+    ]
+
+    const addMetadataItems = (data: Record<string, unknown>) => {
+      Object.entries(data).forEach(([key, value]) => {
+        // If it's a nested 'changes' object (from old event logic), process its contents
+        if (key === 'changes' && typeof value === 'object' && value !== null) {
+          addMetadataItems(value as Record<string, unknown>)
+          return
+        }
+
+        if (!handledKeys.includes(key) && value !== null && value !== undefined && value !== '') {
+          // Format the key to be more readable (e.g., plot_number -> Plot Number)
+          const label = key.split('_')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(' ')
+
+          let displayValue = ''
+          if (typeof value === 'string' && (value.includes('T') && !isNaN(Date.parse(value)))) {
+            displayValue = new Date(value).toLocaleDateString()
+          } else if (typeof value === 'object') {
+            displayValue = JSON.stringify(value)
+          } else {
+            displayValue = String(value)
+          }
+
+          items.push({
+            label,
+            value: displayValue
+          })
+        }
+      })
+    }
+
+    addMetadataItems(metadata)
+
     if (items.length === 0) return null
 
     return (
