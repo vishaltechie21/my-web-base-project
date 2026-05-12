@@ -243,8 +243,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
   // Specific Action Permissions
-  const canCreateLeads = profile?.role !== 'administrator' && !hasPermission('access_leads_readonly')
-  const canImportLeads = profile?.role === 'organization' && !hasPermission('access_leads_readonly')
+  const isReadOnly = hasPermission('access_leads_readonly')
+  const canCreateLeads = profile?.role !== 'administrator' && (profile?.role === 'organization' || !isReadOnly)
+  const canImportLeads = profile?.role === 'organization'
 
   // Organizations section - only for administrators with the feature
   const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature

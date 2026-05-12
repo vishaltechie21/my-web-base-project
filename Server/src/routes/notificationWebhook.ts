@@ -203,6 +203,8 @@ function getTemplateNameFromType(type: string): string {
       return 'integration_sync';
     case 'task_reminder':
       return 'task_reminder';
+    case 'task_assigned':
+      return 'task_assigned';
     case 'system_alert':
       return 'system_alert';
     case 'organization_welcome':
@@ -237,6 +239,8 @@ function getEmailSubject(notification: { title?: string; type?: string }): strin
       return `Integration Sync: ${baseSubject}`;
     case 'task_reminder':
       return `Task Reminder: ${baseSubject}`;
+    case 'task_assigned':
+      return `New Task Assigned: ${baseSubject}`;
     case 'system_alert':
       return `System Alert: ${baseSubject}`;
     case 'organization_welcome':

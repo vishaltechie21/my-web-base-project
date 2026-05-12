@@ -203,9 +203,9 @@ export function hasPermissionSync(
 ): boolean {
   if (!user) return false
 
-  // ✅ Administrator has full access unless restricted by features
-  if (user.role === 'administrator') {
-    // If admin has restricted features, we must check if the permission requires a feature
+  // ✅ Administrator and Organization have full access unless restricted by features
+  if (user.role === 'administrator' || user.role === 'organization') {
+    // If user has restricted features, we must check if the permission requires a feature
     if (user.features && user.features.length > 0) {
       const permissionToFeatureMap: Partial<Record<OrganizationPermission, string>> = {
         'access_leads': 'leads',
@@ -278,13 +278,13 @@ export function hasPermissionSync(
 export async function getUserPermissions(user: CrmUserProfile | null): Promise<OrganizationPermission[]> {
   if (!user) return []
 
-  // Administrator is read-only
-  if (user.role === 'administrator') {
-    return []
+  // Administrator and Organization get full permissions (usually filtered by features in UI)
+  if (user.role === 'administrator' || user.role === 'organization') {
+    return getAvailablePermissions()
   }
 
-  // Organization and HR get permissions from their own record
-  if (user.role === 'organization' || user.role === 'hr') {
+  // HR get permissions from their own record
+  if (user.role === 'hr') {
     return user.permissions || []
   }
 
