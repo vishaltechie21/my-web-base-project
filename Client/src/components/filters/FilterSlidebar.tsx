@@ -145,7 +145,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const isTeamsEntity = normalizedEntityType === 'teams'
 
   // Determine module-specific agent filter permission based on entity type
+  // This permission is ONLY relevant for the 'other' role — it restricts agent lists
+  // to those with is_available_for_callerdesk=true. All other roles (admin, organization,
+  // manager, hr, agent) see the full agent list regardless of permissions.
   const hasAgentFilterPermission = (() => {
+    if (userRole !== 'other') return false
     if (!userPermissions) return false
     // Map normalizedEntityType to the corresponding module-specific permission
     if (normalizedEntityType === 'leads') return userPermissions.includes('access_agent_filter_leads')
