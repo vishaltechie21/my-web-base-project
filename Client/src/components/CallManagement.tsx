@@ -1164,15 +1164,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
-            // Map agent IDs to names for agent filters
-            if (f.id === 'agent_id' || f.id === 'assigned_to') {
-              subFilters = rawSubFilters.map(id => {
-                const agent = allAgents.find(a => a.id === id);
-                return agent ? agent.name : id;
-              });
-            } else {
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues;
               subFilters = rawSubFilters;
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+              // Map agent IDs to names for agent filters
+              if (f.id === 'agent_id' || f.id === 'assigned_to') {
+                subFilters = rawSubFilters.map(id => {
+                  const agent = allAgents.find(a => a.id === id);
+                  return agent ? agent.name : id;
+                });
+              } else {
+                subFilters = rawSubFilters;
+              }
             }
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
