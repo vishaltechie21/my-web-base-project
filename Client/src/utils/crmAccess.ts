@@ -169,8 +169,8 @@ export function canUserViewTaskPerformance(
   // Administrators check features
   if (profile.role === 'administrator') return hasFeature('tasks');
 
-  // Organization and Manager roles always have access if the feature is enabled
-  if (['organization', 'manager'].includes(profile.role) && hasFeature('tasks')) return true;
+  // Organization, Manager, and Agent roles always have access if the feature is enabled
+  if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('tasks')) return true;
 
   // Check for explicit task performance permissions
   return hasPermission('access_task_performance');
