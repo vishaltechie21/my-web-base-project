@@ -92,7 +92,7 @@ interface CallLogQueryResult {
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, permissions: userPermissions } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams()
@@ -1345,6 +1345,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={handleCloseZohoFilters}
+          userPermissions={userPermissions}
         />
       </div>
 

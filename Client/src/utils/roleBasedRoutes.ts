@@ -150,6 +150,7 @@ export function getRoleBasedRoute(
       channel_partner: '/channel-partner/deals/won',
       organization: '/organization/deals/won',
       administrator: '/superadmin/deals/won',
+      other: '/deals/won',
     },
     '/deals/lost': {
       agent: '/agent/deals/lost',

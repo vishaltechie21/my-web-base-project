@@ -87,6 +87,11 @@ export type OrganizationPermission =
   | 'access_lost_deals'
   | 'access_reopen_requests'
   | 'create_task'
+  | 'access_agent_filter'
+  | 'access_agent_filter_leads'
+  | 'access_agent_filter_tasks'
+  | 'access_agent_filter_calls'
+  | 'access_agent_filter_deals'
   | 'manage_unit_timeline'
   | 'edit_unit_btn';
 export type CRMFeature =

@@ -34,7 +34,7 @@ import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
 
 export default function Activities() {
   const { data: user } = useProfile();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, permissions: userPermissions } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
   const { taskId, taskType } = useParams<{
@@ -996,6 +996,7 @@ export default function Activities() {
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
         />
       </div>
 
