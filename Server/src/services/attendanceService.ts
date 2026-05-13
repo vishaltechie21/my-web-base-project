@@ -287,10 +287,10 @@ export class AttendanceService {
         timeZone: 'Asia/Kolkata'
       });
 
-      const [checkInHours, checkInMinutes] = timeInIST.split(':').map(Number);
+      const [checkInHours = 0, checkInMinutes = 0] = timeInIST.split(':').map(Number);
       const checkInTotalMinutes = checkInHours * 60 + checkInMinutes;
 
-      const [shiftStartHours, shiftStartMinutes] = shift.start_time.split(':').map(Number);
+      const [shiftStartHours = 0, shiftStartMinutes = 0] = shift.start_time.split(':').map(Number);
       const shiftStartTotalMinutes = shiftStartHours * 60 + shiftStartMinutes;
       const graceTotalMinutes = shiftStartTotalMinutes + (shift.grace_minutes || 0);
 
