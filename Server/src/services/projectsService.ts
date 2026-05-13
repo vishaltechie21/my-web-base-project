@@ -1057,14 +1057,30 @@ export class ProjectsService {
       }
     }
 
+    const formatStatusName = (status: string | undefined): string => {
+      if (!status) return '';
+      const map: Record<string, string> = {
+        available: 'available',
+        sold: 'booked',
+        hold: 'hold',
+        strong_hold: 'strong hold',
+        registry: 'sold',
+        resell: 'resell'
+      };
+      return map[status] || status;
+    };
+
     // Create timeline events for status changes
-    if (data.status && data.status !== previousStatus) {
+    const isStatusChanged = data.status && data.status !== previousStatus;
+    const isPriceChanged = data.price !== undefined && data.price !== previousPrice;
+
+    if (isStatusChanged) {
       // Status change timeline event
       await supabase.from('unit_timeline_events').insert({
         plot_id: plotId,
         event_type: 'status_change',
         title: 'Status Changed',
-        description: `Unit status changed from ${previousStatus} to ${data.status}`,
+        description: `Unit status changed from ${formatStatusName(previousStatus)} to ${formatStatusName(data.status)}`,
         metadata: {
           previous_status: previousStatus,
           new_status: data.status,
@@ -1089,8 +1105,8 @@ export class ProjectsService {
         await supabase.from('unit_timeline_events').insert({
           plot_id: plotId,
           event_type: 'sold',
-          title: 'Unit Sold',
-          description: `Unit ${plotData.plot_number} has been sold${data.sold_to ? ` to ${data.sold_to}` : ''}`,
+          title: 'Unit Booked',
+          description: `Unit ${plotData.plot_number} has been booked${data.sold_to ? ` to ${data.sold_to}` : ''}`,
           metadata: {
             sold_to: data.sold_to,
             sold_by: data.sold_by,
@@ -1139,18 +1155,46 @@ export class ProjectsService {
       });
     }
 
-    // Unit timeline event for general details update (only if not a status or price change)
-    if (!data.status && data.price === undefined) {
-      await supabase.from('unit_timeline_events').insert({
-        plot_id: plotId,
-        event_type: 'details_updated',
-        title: 'Unit Updated',
-        description: `Plot ${plotData.plot_number} details updated`,
-        metadata: { changes: data },
-        created_by: userId,
-        organization_id: project.organization_id,
-        event_date: new Date().toISOString()
+    // Unit timeline event for general details update (if no status/price change occurred)
+    if (!isStatusChanged && !isPriceChanged) {
+      // Check if there are other changes (excluding status, price, and technical fields)
+      const { status: _s, price: _p, updated_at: _u, ...otherFields } = data as any;
+      
+      // Filter to only include fields that actually changed
+      const actualChanges: Record<string, any> = {};
+      Object.entries(otherFields).forEach(([key, value]) => {
+        const oldValue = (plot as any)[key];
+        
+        // Skip technical fields and null/empty string mismatches
+        if (oldValue === value || (oldValue === null && value === '') || (oldValue === '' && value === null)) {
+          return;
+        }
+
+        // Special handling for date strings (ignore time part if it's a date-only field)
+        if (typeof value === 'string' && typeof oldValue === 'string') {
+          const vDate = value.split('T')[0];
+          const oDate = oldValue.split('T')[0];
+          if (vDate && oDate && vDate === oDate && /^\d{4}-\d{2}-\d{2}$/.test(vDate)) {
+            return;
+          }
+        }
+
+        actualChanges[`previous_${key}`] = oldValue === '' || oldValue === null || oldValue === undefined ? 'None' : oldValue;
+        actualChanges[key] = value === '' || value === null || value === undefined ? 'None' : value;
       });
+
+      if (Object.keys(actualChanges).length > 0) {
+        await supabase.from('unit_timeline_events').insert({
+          plot_id: plotId,
+          event_type: 'details_updated',
+          title: 'Unit Updated',
+          description: `Plot ${plotData.plot_number} details updated`,
+          metadata: { ...actualChanges },
+          created_by: userId,
+          organization_id: project.organization_id,
+          event_date: new Date().toISOString()
+        });
+      }
     }
 
     return plotData as Plot;

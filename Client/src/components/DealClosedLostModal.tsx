@@ -68,7 +68,7 @@ export default function DealClosedLostModal({
 }: DealClosedLostModalProps) {
   const { hasFeature } = useFeatures()
   const { data: profile } = useProfile()
-  const hasInventoryFeature = hasFeature('inventory_management')
+  const hasInventoryFeature = hasFeature('units')
   const [budget, setBudget] = useState('')
   const [lossReason, setLossReason] = useState('')
   const [customReason, setCustomReason] = useState('')

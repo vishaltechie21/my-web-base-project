@@ -251,7 +251,7 @@ export default function LeadProfile() {
     const isGlobalEditing = isEditing
     const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing || isTimelineNoteEditing
 
-    const hasInventoryFeature = hasFeature('inventory_management')
+    const hasInventoryFeature = hasFeature('units')
 
     // Track editing fields count - use size directly which changes when Set is modified
     const editingFieldsCount = editingFields.size
@@ -374,8 +374,8 @@ export default function LeadProfile() {
     }, [])
 
     // Permission-based access controls
-    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission), [profile, hasPermission])
-    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission), [profile, hasPermission])
+    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
+    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
 
     const canEditLeadStatus = profile?.role === 'agent' && canEditLead
     const hasSiteVisitData = Boolean(

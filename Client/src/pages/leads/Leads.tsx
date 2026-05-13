@@ -137,8 +137,8 @@ export default function Leads() {
 
   // Check if user has permission to view leads using the centralized utility
   const canViewLeads = canUserViewLeads(profile, hasPermission, hasFeature)
-  const canAssignLeads = canUserAssignLead(profile, hasPermission)
-  const canExportLeads = canUserExportLeads(profile, hasPermission)
+  const canAssignLeads = canUserAssignLead(profile, hasPermission, hasFeature)
+  const canExportLeads = canUserExportLeads(profile, hasPermission, hasFeature)
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)

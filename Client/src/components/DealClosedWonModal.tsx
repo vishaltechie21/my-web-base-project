@@ -93,7 +93,7 @@ export default function DealClosedWonModal({
   currentDealValue
 }: DealClosedWonModalProps) {
   const { hasFeature } = useFeatures()
-  const hasInventoryFeature = hasFeature('inventory_management')
+  const hasInventoryFeature = hasFeature('units')
   const { data: profile } = useProfile()
   const [amount, setAmount] = useState('')
   const [unitSoldPrices, setUnitSoldPrices] = useState<Map<string, string>>(new Map()) // Map<unitId, price>

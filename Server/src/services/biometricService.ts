@@ -3,6 +3,7 @@
 
 import { supabase } from '../config/database.js';
 import axios from 'axios';
+import { AttendanceService } from './attendanceService.js';
 
 export interface BiometricDevice {
   id: string;
@@ -186,13 +187,27 @@ export class BiometricService {
         // Find user by biometric_id
         const { data: user } = await supabase
           .from('users')
-          .select('id')
+          .select('id, shift_id')
           .eq('biometric_id', record.biometric_id)
           .single();
 
         if (!user) {
           console.warn(`User not found for biometric_id: ${record.biometric_id}`);
           continue;
+        }
+
+        // Calculate auto-remark if possible
+        let remarks = null;
+        if (user.shift_id) {
+          const { data: shift } = await supabase
+            .from('working_shifts')
+            .select('start_time, grace_minutes')
+            .eq('id', user.shift_id)
+            .single();
+          
+          if (shift) {
+            remarks = AttendanceService.calculateAttendanceRemark(record.check_in_time, shift);
+          }
         }
 
         // Check if attendance already exists
@@ -211,7 +226,8 @@ export class BiometricService {
               check_in_time: record.check_in_time,
               check_out_time: record.check_out_time || null,
               attendance_source: 'biometric',
-              biometric_device_id: device.device_id
+              biometric_device_id: device.device_id,
+              remarks: remarks
             })
             .eq('id', existing.id);
         } else {
@@ -225,7 +241,8 @@ export class BiometricService {
               check_out_time: record.check_out_time || null,
               attendance_source: 'biometric',
               biometric_device_id: device.device_id,
-              status: 'present'
+              status: 'present',
+              remarks: remarks
             });
         }
 
