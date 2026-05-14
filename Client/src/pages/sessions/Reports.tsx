@@ -173,7 +173,6 @@ export default function ReportsPage() {
     try {
       const doc = new jsPDF();
       const primaryColor: [number, number, number] = [45, 101, 188]; // Maxpine Primary Blue
-      const secondaryColor: [number, number, number] = [240, 245, 255]; // Soft Blue background
 
       // --- BRAND TOP STRIP ---
       doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
@@ -281,7 +280,7 @@ export default function ReportsPage() {
       { label: 'ATTENDED LEADS', value: leadDealMetrics ? `${leadDealMetrics.attendedLeadsCount}` : '0' }
     ];
 
-    let cardX = 15;
+    const cardX = 15;
     const cardY = dividerY + 10;
     const cardW = 42;
     const cardH = 22;
@@ -347,7 +346,7 @@ export default function ReportsPage() {
     doc.setDrawColor(220, 220, 220);
     doc.line(15, sectionSepY, 195, sectionSepY);
 
-    let yPos = sectionSepY + 14;
+    const yPos = sectionSepY + 14;
 
     // --- ACTIVITY BREAKDOWN SECTION ---
     doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
@@ -389,6 +388,7 @@ export default function ReportsPage() {
     });
 
     // --- LEADS VIEWED SECTION ---
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const finalYAfterBreakdown = (doc as any).lastAutoTable?.finalY || (yPos + 50);
     
     if (leadDealMetrics && leadDealMetrics.attendedLeadsList.length > 0) {
@@ -531,7 +531,7 @@ export default function ReportsPage() {
     }
 
     // --- FOOTER ---
-    const pageCount = (doc as jsPDF & { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages();
+    const pageCount = (doc as unknown as { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages();
     for (let i = 1; i <= pageCount; i++) {
       doc.setPage(i);
       doc.setFontSize(8);
@@ -567,14 +567,14 @@ export default function ReportsPage() {
       const name = (log.activity_name || '').toLowerCase();
       let detailsObj = log.details || {};
       if (typeof log.details === 'string') {
-        try { detailsObj = JSON.parse(log.details); } catch (e) {}
+        try { detailsObj = JSON.parse(log.details); } catch { /* ignore */ }
       }
 
       let leadId = detailsObj.lead_id || detailsObj.leadId || detailsObj.id;
       let dealId = detailsObj.deal_id || detailsObj.dealId;
 
       if (detailsObj.targetId) {
-        if (name.includes('deal') || detailsObj.endpoint?.includes('deal') || detailsObj.module?.toLowerCase().includes('deal')) {
+        if (name.includes('deal') || (typeof detailsObj.endpoint === 'string' && detailsObj.endpoint.includes('deal')) || (typeof detailsObj.module === 'string' && detailsObj.module.toLowerCase().includes('deal'))) {
           dealId = detailsObj.targetId;
         } else {
           leadId = detailsObj.targetId;
@@ -900,7 +900,8 @@ export default function ReportsPage() {
                       ))}
                     </Pie>
                     <Tooltip 
-                      formatter={(value: string | number | (string | number)[] | undefined, _name: string | number | undefined, item: { payload: ActivitySummary }) => [
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      formatter={(value: any, _name: any, item: any) => [
                         `${value}% (${item.payload.durationMinutes}m)`,
                         item.payload.category
                       ]}

@@ -254,6 +254,7 @@ export function installApiActivityInterceptor() {
         const module = match?.module || 'Other'
 
         // Try to extract meaningful details from the request body
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let bodyData: any = {}
         let entityName = ''
         
@@ -273,7 +274,7 @@ export function installApiActivityInterceptor() {
                 break;
               }
             }
-          } catch (e) {
+          } catch {
             // Ignore body parsing errors
           }
         }
@@ -300,7 +301,7 @@ export function installApiActivityInterceptor() {
           const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
           const foundId = parts.find(p => uuidRegex.test(p));
           if (foundId) targetId = foundId;
-        } catch (e) {}
+        } catch { /* ignore */ }
 
         // Merge body data into details (filtered by UI formatter later)
         const activityDetails = {

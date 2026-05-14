@@ -5,7 +5,9 @@ import { useSocketContext } from './useSocketContext'
 export type ActivityType = 'page_view' | 'action' | 'api_call' | 'login' | 'logout' | 'error'
 
 // Module-level queue for batching logs across component instances
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const LOG_QUEUE: any[] = []
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 let flushTimer: any = null
 const BATCH_SIZE = 10
 const FLUSH_INTERVAL = 10000 // 10 seconds
@@ -42,14 +44,16 @@ export const useActivityLog = () => {
   }, [socket, isConnected])
 
   const logActivity = useCallback(async (
-    nameOrData: string | { name: string, type?: ActivityType, details?: any },
+    nameOrData: string | { name: string, type?: ActivityType, details?: unknown },
     type: ActivityType = 'action',
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     details: any = {}
   ) => {
     if (!isAuthenticated || !user) return
 
     let activityName: string
     let activityType: ActivityType
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let activityDetails: any
 
     // Handle both positional and object arguments

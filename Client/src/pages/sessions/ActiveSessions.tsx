@@ -25,7 +25,7 @@ const formatDateTime = (dateStr: string | Date) => {
   return `${d}/${m}/${y} ${h}:${minutes}:${seconds} ${ampm}`;
 };
 
-const formatDetails = (details: any) => {
+const formatDetails = (details: Record<string, unknown> | unknown) => {
   if (!details || typeof details !== 'object' || Object.keys(details).length === 0) return '-';
   
   return Object.entries(details)
@@ -179,7 +179,7 @@ export default function ActiveSessionsPage() {
       toast.loading('Preparing log file...', { id: 'download-logs' });
 
       // Use Socket.IO acknowledgement callback to get the response
-      socket.emit('get-session-activity-logs', { sessionId: session.id }, (response: any) => {
+      socket.emit('get-session-activity-logs', { sessionId: session.id }, (response: { success: boolean; data?: UserActivityLog[]; error?: string }) => {
         if (!response?.success) {
           toast.error(response?.error || 'Failed to fetch logs from server.', { id: 'download-logs' });
           return;
@@ -247,7 +247,7 @@ export default function ActiveSessionsPage() {
         });
         
         // Footer
-        const totalPages = (doc as any).internal.getNumberOfPages();
+        const totalPages = (doc as unknown as { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages();
         for (let i = 1; i <= totalPages; i++) {
           doc.setPage(i);
           doc.setFontSize(8);
@@ -551,7 +551,7 @@ export default function ActiveSessionsPage() {
                                     'fa-mouse-pointer'
                             } text-xs group-hover:scale-110 group-hover:!text-white transition-transform`}></i>
                           <span className="text-sm font-bold truncate max-w-[120px] group-hover:!text-white">
-                            {session.last_activity?.replace(/_/g, ' ') || 'Active'}
+                            {session.last_activity?.replace(/_/g, ' ') || 'Activity'}
                           </span>
                         </NavLink>
                       </div>

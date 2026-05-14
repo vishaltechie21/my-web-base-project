@@ -36,6 +36,7 @@ export interface UserActivityLog {
   session_id: string | null;
   activity_type: string;
   activity_name: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   details: any;
   ip_address: string | null;
   user_agent: string | null;

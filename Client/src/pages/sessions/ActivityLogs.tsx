@@ -52,6 +52,7 @@ export default function ActivityLogsPage() {
       }
 
       // Use Socket.IO acknowledgement callback to get the response
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       socket.emit('get-activity-logs', params, (response: any) => {
         if (response?.success) {
           setLogs(response.data || [])
