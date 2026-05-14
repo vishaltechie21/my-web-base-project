@@ -269,22 +269,25 @@ export default function ActiveSessionsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4">
-      <div className="flex justify-between items-start sm:items-center">
-        <div className="mb-6 sm:mb-8">
-          <div className="flex items-center gap-4 mb-2">
-            <div className="flex h-12 w-12 sm:h-12 sm:w-12 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-primary shadow-lg">
-              <i className="fas fa-user-clock text-lg sm:text-2xl text-white" aria-hidden></i>
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-user-clock text-white text-xl"></i>
             </div>
-            <h1 className="text-3xl font-bold text-[var(--color-text)]">Active Sessions</h1>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Active Sessions</h1>
+              <p className="text-neutral-600 text-lg">
+                View and manage all active user sessions across the organization.
+              </p>
+            </div>
           </div>
-          <p className="text-[var(--color-text-secondary)] text-sm lg:text-base">
-            View and manage all active user sessions across all departments.
-          </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 min-[1200px]:grid-cols-4 gap-4 mb-8 keep-grid-cols">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <StatCard
           title="Total Sessions"
           value={stats.total}
@@ -314,8 +317,8 @@ export default function ActiveSessionsPage() {
         />
         <StatCard
           title="Today"
-          value={stats.today}
-          subtext={`${stats.todayCount} sessions today`}
+          value={stats.todayCount}
+          subtext={`${stats.today} (Date)`}
           variant="info"
           icon="fas fa-calendar-day"
           onClick={() => setActiveTab('today')}
@@ -323,17 +326,17 @@ export default function ActiveSessionsPage() {
         />
       </div>
 
-      <div className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] shadow-sm overflow-hidden">
-        <div className="px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-border)]">
-          <h2 className="text-xl font-semibold text-[var(--color-text)] flex items-center">
+      <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-lg overflow-hidden">
+        <div className="px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-100 bg-neutral-50/30">
+          <h2 className="text-xl font-bold text-neutral-800 flex items-center">
             {activeTab === 'active' ? (
-              <i className="fas fa-desktop text-[var(--color-text-secondary)] mr-2" aria-hidden></i>
+              <i className="fas fa-desktop text-neutral-500 mr-3" aria-hidden></i>
             ) : activeTab === 'history' ? (
-              <i className="fas fa-history text-[var(--color-text-secondary)] mr-2" aria-hidden></i>
+              <i className="fas fa-history text-neutral-500 mr-3" aria-hidden></i>
             ) : activeTab === 'today' ? (
-              <i className="fas fa-calendar-day text-[var(--color-text-secondary)] mr-2" aria-hidden></i>
+              <i className="fas fa-calendar-day text-neutral-500 mr-3" aria-hidden></i>
             ) : (
-              <i className="fas fa-list text-[var(--color-text-secondary)] mr-2" aria-hidden></i>
+              <i className="fas fa-list text-neutral-500 mr-3" aria-hidden></i>
             )}
             {activeTab === 'active' ? 'Active Sessions' :
               activeTab === 'history' ? 'Session History' :
@@ -342,11 +345,11 @@ export default function ActiveSessionsPage() {
           </h2>
           <div className="flex items-center gap-4">
             <div className="relative">
-              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-secondary)]" aria-hidden></i>
+              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" aria-hidden></i>
               <input
                 type="text"
                 placeholder="Search sessions..."
-                className="pl-10 pr-4 py-2 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg text-sm w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                className="pl-10 pr-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -354,51 +357,51 @@ export default function ActiveSessionsPage() {
             <button
               type="button"
               onClick={fetchSessions}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-[var(--color-border)] rounded-lg text-sm font-bold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:border-[var(--color-primary)] transition-all duration-300 shadow-sm hover:shadow-md active:scale-95 cursor-pointer group"
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-bold text-primary hover:bg-neutral-50 transition-all shadow-sm active:scale-95 cursor-pointer group"
             >
-              <i className={`fas fa-sync-alt ${isLoading ? 'animate-spin' : 'group-hover:rotate-180'} group-hover:!text-white transition-all duration-500`} aria-hidden></i>
-              <span className="group-hover:!text-white transition-colors duration-300">Refresh</span>
+              <i className={`fas fa-sync-alt ${isLoading ? 'animate-spin' : 'group-hover:rotate-180'} transition-all duration-500`} aria-hidden></i>
+              <span>Refresh</span>
             </button>
           </div>
         </div>
 
-        <div className="w-full overflow-x-auto shadow-sm rounded-xl border border-[var(--color-border)]">
+        <div className="w-full overflow-x-auto custom-scrollbar">
           <table className="min-w-[1400px] w-full border-collapse">
             <thead>
-              <tr className="bg-[var(--color-background)] border-b border-[var(--color-border)]">
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+              <tr className="bg-neutral-50/50 border-b border-neutral-100">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   User
                 </th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Device
                 </th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   IP Address
                 </th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Location
                 </th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Login Time
                 </th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Duration
                 </th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Status
                 </th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Activity
                 </th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Download
                 </th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Action
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--color-border)] bg-white">
+            <tbody className="divide-y divide-neutral-100 bg-white">
               {isLoading ? (
                 <tr>
                   <td colSpan={10} className="px-8 py-16 text-center">

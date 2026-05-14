@@ -98,72 +98,74 @@ export default function ActivityLogsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4">
-      {/* HEADER MATCHING ACTIVE SESSIONS */}
-      <div className="flex justify-between items-start sm:items-center">
-        <div className="mb-6 sm:mb-8">
-          <div className="flex items-center gap-4 mb-2">
-            <div className="flex h-12 w-12 sm:h-12 sm:w-12 items-center justify-center rounded-xl sm:rounded-2xl bg-gradient-primary shadow-lg">
-              <i className="fas fa-list-ul text-lg sm:text-2xl text-white" aria-hidden></i>
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-list-ul text-white text-xl"></i>
             </div>
-            <h1 className="text-3xl font-bold text-[var(--color-text)]">Activity Logs</h1>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Activity Logs</h1>
+              <p className="text-neutral-600 text-lg">
+                Audit trail for user actions and system events across the organization.
+                {filterSessionId && <span className="ml-3 px-3 py-1 bg-primary/10 text-primary rounded-lg text-xs font-bold uppercase tracking-wider border border-primary/20 shadow-sm">Session: {filterSessionId.slice(0, 8)}</span>}
+              </p>
+            </div>
           </div>
-          <p className="text-[var(--color-text-secondary)] text-sm lg:text-base">
-            Audit trail for user actions and system events.
-            {filterSessionId && <span className="ml-2 px-2 py-0.5 bg-[var(--color-primary)]/10 text-[var(--color-primary)] rounded text-xs font-bold uppercase">Session: {filterSessionId.slice(0, 8)}</span>}
-          </p>
+          <NavLink
+            to="/active-sessions"
+            className="flex items-center gap-3 px-6 py-2.5 rounded-xl border border-primary/20 bg-primary/5 text-sm font-bold text-primary hover:bg-primary hover:text-white hover:shadow-lg hover:shadow-primary/20 transition-all duration-300 group shadow-sm active:scale-95"
+          >
+            <i className="fas fa-user-clock text-xs transition-all duration-300"></i>
+            <span>Active Sessions</span>
+          </NavLink>
         </div>
-        <NavLink
-          to="/active-sessions"
-          className="flex items-center gap-3 px-5 py-2.5 rounded-xl border border-[var(--color-primary)]/20 bg-[var(--color-primary)]/5 text-sm font-bold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:border-[var(--color-primary)] hover:shadow-lg hover:shadow-[var(--color-primary)]/20 transition-all duration-300 group shadow-sm active:scale-95"
-        >
-          <i className="fas fa-arrow-left text-xs group-hover:-translate-x-1 group-hover:!text-white transition-all duration-300"></i>
-          <span className="group-hover:!text-white transition-colors duration-300">Back to Sessions</span>
-        </NavLink>
       </div>
 
-      <div className="bg-[var(--color-surface)] rounded-xl border border-[var(--color-border)] shadow-sm overflow-hidden">
-        <div className="px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-border)]">
-          <h2 className="text-xl font-semibold text-[var(--color-text)] flex items-center">
-            <i className="fas fa-history text-[var(--color-text-secondary)] mr-2"></i>
+      <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-lg overflow-hidden">
+        <div className="px-6 py-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-neutral-100 bg-neutral-50/30">
+          <h2 className="text-xl font-bold text-neutral-800 flex items-center">
+            <i className="fas fa-history text-neutral-500 mr-3"></i>
             User Activity
-            <span className="ml-3 text-xs px-2.5 py-1 bg-neutral-100 rounded-full text-neutral-500 font-bold uppercase tracking-wider">{totalLogs} Records</span>
+            <span className="ml-4 text-[10px] px-3 py-1 bg-neutral-200 rounded-full text-neutral-600 font-black uppercase tracking-[0.2em] shadow-sm">{totalLogs} Records</span>
           </h2>
           <div className="flex items-center gap-4">
             <div className="relative">
-              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--color-text-secondary)]" aria-hidden></i>
+              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400"></i>
               <input
                 type="text"
                 placeholder="Search logs..."
-                className="pl-10 pr-4 py-2 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg text-sm w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
+                className="pl-10 pr-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm w-full md:w-64 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
             <button
               onClick={() => { setCurrentPage(1); fetchLogs(); }}
-              className="flex items-center gap-2 px-4 py-2 bg-white border border-[var(--color-border)] rounded-lg text-sm font-bold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white transition-all duration-300 shadow-sm hover:shadow-md active:scale-95 cursor-pointer group"
+              className="flex items-center gap-2 px-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-bold text-primary hover:bg-neutral-50 transition-all shadow-sm active:scale-95 cursor-pointer group"
             >
-              <i className={`fas fa-sync-alt ${isLoading ? 'animate-spin' : 'group-hover:rotate-180'} transition-transform duration-500`}></i>
+              <i className={`fas fa-sync-alt ${isLoading ? 'animate-spin' : 'group-hover:rotate-180'} transition-all duration-500`}></i>
               <span>Refresh</span>
             </button>
           </div>
         </div>
 
         {/* TABLE MATCHING ACTIVE SESSIONS THEME */}
-        <div className="w-full overflow-x-auto shadow-sm rounded-xl border border-[var(--color-border)]">
+        <div className="w-full overflow-x-auto custom-scrollbar">
           <table className="min-w-[1200px] w-full border-collapse">
             <thead>
-              <tr className="bg-[var(--color-background)] border-b border-[var(--color-border)]">
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">User</th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">Activity</th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">Type</th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">IP / Network</th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">Time</th>
-                <th className="px-8 py-5 text-xs sm:text-sm font-bold text-[var(--color-text)] uppercase tracking-wider text-center">Action</th>
+              <tr className="bg-neutral-50/50 border-b border-neutral-100">
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">User</th>
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Activity</th>
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Type</th>
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">IP / Network</th>
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Time</th>
+                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--color-border)] bg-white">
+            <tbody className="divide-y divide-neutral-100 bg-white">
               {isLoading && logs.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-8 py-20 text-center">

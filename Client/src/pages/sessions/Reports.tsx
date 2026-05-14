@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useSocketContext } from '../../hooks/useSocketContext'
 import { useProfile } from '../../hooks/useProfile'
 import { UserService } from '../../services/userService'
+import type { CrmUserProfile } from '../../types/user'
 import { toast } from 'sonner'
 import StatCard from '../../components/StatCards'
 import {
@@ -33,12 +34,7 @@ interface ActivityLog {
   };
 }
 
-interface UserSummary {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-}
+// Using CrmUserProfile from types/user instead of UserSummary
 
 interface PerformanceData {
   userId: string;
@@ -46,9 +42,8 @@ interface PerformanceData {
   totalActiveTimeMinutes: number;
   totalIdleTimeMinutes: number;
   performanceScore: number;
-  teamAverageScore: number;
   summaries: ActivitySummary[];
-  dailyTrends: { date: string; score: number; teamAvg: number }[];
+  dailyTrends: { date: string; score: number }[];
   dailyLogs: ActivityLog[];
 }
 
@@ -57,7 +52,7 @@ export default function ReportsPage() {
   const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0])
   const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0])
   const [targetUserId, setTargetUserId] = useState<string>('')
-  const [users, setUsers] = useState<UserSummary[]>([])
+  const [users, setUsers] = useState<CrmUserProfile[]>([])
   const [reportData, setReportData] = useState<PerformanceData | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isUsersLoading, setIsUsersLoading] = useState(false)
@@ -173,62 +168,195 @@ export default function ReportsPage() {
     return `${d}/${m}/${y} ${h}:${minutes}:${seconds} ${ampm}`;
   };
 
-  const handleDownloadPDF = () => {
+  const handleDownloadPDF = async () => {
     if (!reportData) return;
-    const doc = new jsPDF();
-    const primaryColor: [number, number, number] = [45, 101, 188]; // Maxpine Primary Blue
+    try {
+      const doc = new jsPDF();
+      const primaryColor: [number, number, number] = [45, 101, 188]; // Maxpine Primary Blue
+      const secondaryColor: [number, number, number] = [240, 245, 255]; // Soft Blue background
 
-    // --- BRAND HEADER ---
-    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.rect(0, 0, 210, 45, 'F'); // Top Bar
+      // --- BRAND TOP STRIP ---
+      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.rect(0, 0, 210, 3, 'F'); 
 
-    doc.setTextColor(255, 255, 255);
+      // --- BRAND HEADER ---
+      doc.setFillColor(255, 255, 255);
+      doc.rect(0, 3, 210, 42, 'F'); 
+    
+    // Bottom border for header
+    doc.setDrawColor(230, 230, 230);
+    doc.setLineWidth(0.5);
+    doc.line(15, 45, 195, 45);
+
+    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
     doc.setFontSize(26);
     doc.setFont('helvetica', 'bold');
     doc.text('PERFORMANCE ANALYTICS', 105, 22, { align: 'center' });
 
+    doc.setTextColor(100, 100, 100);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
     doc.text(`REPORT PERIOD: ${formatDateStr(startDate)} to ${formatDateStr(endDate)}`, 105, 32, { align: 'center' });
 
-    // --- EXECUTIVE SUMMARY SECTION ---
-    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('EXECUTIVE SUMMARY', 15, 60);
+    // Add corporate logo to right side of header
+    try {
+      const response = await fetch('/logo.png');
+      if (response.ok) {
+        const blob = await response.blob();
+        const base64data = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.readAsDataURL(blob);
+        });
+        doc.addImage(base64data, 'PNG', 170, 7, 30, 30);
+      }
+    } catch (e) {
+      console.warn('Logo could not be added to PDF:', e);
+    }
 
-    // Horizontal Line
-    doc.setDrawColor(230, 230, 230);
-    doc.line(15, 64, 195, 64);
+    // The Executive Summary & User Report header are now generated inline below
 
     doc.setTextColor(60, 60, 60);
     doc.setFontSize(11);
     doc.setFont('helvetica', 'normal');
 
-    const summaryData = [
-      ['Team Member:', reportData.userName],
-      ['Efficiency Score:', `${reportData.performanceScore}/100`],
-      ['Total Working Hours:', `${Math.floor((reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) / 60)}h ${(reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) % 60}m`],
-      ['Active CRM Engagement:', `${Math.floor(reportData.totalActiveTimeMinutes / 60)}h ${reportData.totalActiveTimeMinutes % 60}m`],
-      ['Estimated Idle Time:', `${Math.floor(reportData.totalIdleTimeMinutes / 60)}h ${reportData.totalIdleTimeMinutes % 60}m`],
-      ['Unique Leads Viewed:', leadDealMetrics ? `${leadDealMetrics.viewedLeadsList.length}` : '0'],
-      ['Unique Leads Attended:', leadDealMetrics ? `${leadDealMetrics.attendedLeadsCount}` : '0']
+    // Find the selected user's details from the users list or fall back to current profile
+    const currentTargetId = targetUserId || profile?.id;
+    const selectedUser = users.find(u => u.id === currentTargetId) || (currentTargetId === profile?.id ? profile : null);
+
+
+    // --- USER REPORT SECTION ---
+    // Section Header with stylized background
+    const userReportBannerY = 60;
+    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.roundedRect(15, userReportBannerY - 5, 180, 10, 1, 1, 'F');
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text('USER PROFILE & PERFORMANCE SUMMARY', 20, userReportBannerY + 1.5);
+
+    // Avatar circle with initials
+    const avatarX = 25;
+    const avatarY = userReportBannerY + 20;
+    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.circle(avatarX, avatarY, 10, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    const initials = reportData.userName
+      .split(' ')
+      .slice(0, 2)
+      .map((w: string) => w.charAt(0).toUpperCase())
+      .join('');
+    doc.text(initials, avatarX, avatarY + 3.5, { align: 'center' });
+
+    // User name and role next to avatar
+    doc.setTextColor(20, 20, 20);
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.text(reportData.userName, 40, avatarY - 2);
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(100, 100, 100);
+    const roleLabel = selectedUser?.role
+      ? selectedUser.role.charAt(0).toUpperCase() + selectedUser.role.slice(1)
+      : 'Team Member';
+    doc.text(`Role: ${roleLabel}`, 40, avatarY + 5);
+    if (selectedUser?.email) {
+      doc.text(`Email: ${selectedUser.email}`, 40, avatarY + 12);
+    }
+
+    // Horizontal divider
+    const dividerY = avatarY + 20;
+    doc.setDrawColor(220, 220, 220);
+    doc.line(15, dividerY, 195, dividerY);
+
+    // --- PERFORMANCE METRIC CARDS ---
+    const totalWorkingMins = reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes;
+    const metrics = [
+      { label: 'PERFORMANCE', value: `${reportData.performanceScore}/100` },
+      { label: 'WORKING HOURS', value: `${Math.floor(totalWorkingMins / 60)}h ${totalWorkingMins % 60}m` },
+      { label: 'ACTIVE TIME', value: `${Math.floor(reportData.totalActiveTimeMinutes / 60)}h ${reportData.totalActiveTimeMinutes % 60}m` },
+      { label: 'ATTENDED LEADS', value: leadDealMetrics ? `${leadDealMetrics.attendedLeadsCount}` : '0' }
     ];
 
-    let yPos = 75;
-    summaryData.forEach(([label, value]) => {
+    let cardX = 15;
+    const cardY = dividerY + 10;
+    const cardW = 42;
+    const cardH = 22;
+    const cardGap = 4;
+
+    metrics.forEach((m, idx) => {
+      // Card Background
+      doc.setFillColor(250, 250, 250);
+      doc.setDrawColor(235, 235, 235);
+      doc.roundedRect(cardX + (idx * (cardW + cardGap)), cardY, cardW, cardH, 2, 2, 'FD');
+      
+      // Top accent bar
+      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.rect(cardX + (idx * (cardW + cardGap)), cardY, cardW, 1.5, 'F');
+
+      // Label
+      doc.setTextColor(120, 120, 120);
+      doc.setFontSize(7);
       doc.setFont('helvetica', 'bold');
-      doc.text(label, 15, yPos);
-      doc.setFont('helvetica', 'normal');
-      doc.text(value, 65, yPos);
-      yPos += 8;
+      doc.text(m.label, cardX + (idx * (cardW + cardGap)) + (cardW / 2), cardY + 7, { align: 'center' });
+
+      // Value
+      doc.setTextColor(40, 40, 40);
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      doc.text(m.value, cardX + (idx * (cardW + cardGap)) + (cardW / 2), cardY + 15, { align: 'center' });
     });
 
+    // --- OTHER DETAILS GRID ---
+    let gridY = cardY + cardH + 10;
+    const rowH = 8;
+    const col1X = 15;
+    const col2X = 110;
+
+    const profileRows: [string, string, string, string][] = [
+      ['Employee ID:', selectedUser?.employee_id || 'N/A', 'Department:', selectedUser?.department || 'N/A'],
+      ['Designation:', selectedUser?.designation || 'N/A', 'Phone:', selectedUser?.phone || 'N/A'],
+      ['Report Period:', `${formatDateStr(startDate)} - ${formatDateStr(endDate)}`, 'Leads Viewed:', leadDealMetrics ? `${leadDealMetrics.viewedLeadsList.length}` : '0'],
+    ];
+
+    profileRows.forEach(([lbl1, val1, lbl2, val2]) => {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(100, 100, 100);
+      doc.text(lbl1, col1X, gridY);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(40, 40, 40);
+      doc.text(val1, col1X + 35, gridY);
+      
+      if (lbl2) {
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(100, 100, 100);
+        doc.text(lbl2, col2X, gridY);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(40, 40, 40);
+        doc.text(val2, col2X + 35, gridY);
+      }
+      gridY += rowH;
+    });
+
+    // Section separator
+    const sectionSepY = gridY + 6;
+    doc.setDrawColor(220, 220, 220);
+    doc.line(15, sectionSepY, 195, sectionSepY);
+
+    let yPos = sectionSepY + 14;
+
     // --- ACTIVITY BREAKDOWN SECTION ---
-    doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.setFontSize(16);
+    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.roundedRect(15, yPos + 3, 180, 8, 1, 1, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
-    doc.text('GRANULAR ACTIVITY BREAKDOWN', 15, yPos + 10);
+    doc.text('GRANULAR ACTIVITY BREAKDOWN', 20, yPos + 8.5);
+
 
     const tableData = reportData.summaries.map(s => [
       s.category,
@@ -261,7 +389,7 @@ export default function ReportsPage() {
     });
 
     // --- LEADS VIEWED SECTION ---
-    const finalYAfterBreakdown = (doc as any).lastAutoTable.finalY || (yPos + 50);
+    const finalYAfterBreakdown = (doc as any).lastAutoTable?.finalY || (yPos + 50);
     
     if (leadDealMetrics && leadDealMetrics.attendedLeadsList.length > 0) {
       let currentY = finalYAfterBreakdown + 15;
@@ -269,10 +397,12 @@ export default function ReportsPage() {
         doc.addPage();
         currentY = 20;
       }
-      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-      doc.setFontSize(16);
+      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.roundedRect(15, currentY - 5, 180, 8, 1, 1, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(10);
       doc.setFont('helvetica', 'bold');
-      doc.text('LEADS ATTENDED', 15, currentY);
+      doc.text('LEADS ATTENDED', 20, currentY + 0.5);
 
       const attendedLeadsData = leadDealMetrics.attendedLeadsList.map((l, index) => [
         (index + 1).toString(),
@@ -314,9 +444,18 @@ export default function ReportsPage() {
       
       // --- PAGE HEADER (for new page) ---
       doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-      doc.rect(0, 0, 210, 25, 'F');
-      doc.setTextColor(255, 255, 255);
+      doc.rect(0, 0, 210, 3, 'F'); // Top strip
+      
+      doc.setFillColor(255, 255, 255);
+      doc.rect(0, 3, 210, 22, 'F');
+      
+      doc.setDrawColor(230, 230, 230);
+      doc.setLineWidth(0.5);
+      doc.line(15, 25, 195, 25);
+      
+      doc.setTextColor(primaryColor[0], primaryColor[1], primaryColor[2]);
       doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
       doc.text('DETAILED ACTIVITY TIMELINE', 105, 16, { align: 'center' });
 
       // Smart detail formatter for PDF (matching UI logic)
@@ -353,7 +492,7 @@ export default function ReportsPage() {
           .map(([k, v]) => formatDetailValue(k, v))
           .filter(Boolean) as string[];
         
-        const detailString = detailParts.length > 0 ? detailParts.join(' • ') : (details.module || '—');
+        const detailString = detailParts.length > 0 ? detailParts.join(' • ') : String(details.module || '—');
         const displayName = (log.activity_name || 'Unknown Action').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
         const time = formatDateTime(log.created_at);
 
@@ -409,6 +548,10 @@ export default function ReportsPage() {
     }
 
     doc.save(`Performance_Report_${reportData.userName.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`);
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      alert('There was an error generating the PDF. Please check the console for details.');
+    }
   };
 
 
@@ -502,36 +645,31 @@ export default function ReportsPage() {
   ];
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="mx-auto w-full max-w-7xl px-4 py-8"
-    >
-      {/* HEADER */}
-      <div className="mb-10">
-        <div className="flex items-center gap-5 mb-2">
-          <div className="w-14 h-14 bg-primary rounded-lg flex items-center justify-center text-white shadow-xl shadow-primary/30 shrink-0 transform -rotate-3 hover:rotate-0 transition-transform duration-300">
-            <i className="fas fa-chart-line text-2xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-black text-neutral-900 tracking-tight leading-none mb-1">
-              Activity & Performance Reports
-            </h1>
-            <p className="text-lg text-neutral-500 font-medium tracking-tight">
-              Deep-dive into time distribution and work efficiency metrics.
-            </p>
+    <div className="mx-auto w-full max-w-7xl">
+      {/* Header Section */}
+      <div className="mb-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-chart-line text-white text-xl"></i>
+            </div>
+            <div>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Performance Reports</h1>
+              <p className="text-neutral-600 text-lg">
+                Deep-dive into time distribution and work efficiency metrics across the organization.
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* FILTERS PANEL */}
-      <div className="bg-white/90 backdrop-blur-xl p-12 rounded-xl shadow-2xl shadow-neutral-200/50 border border-white/50 mb-16 overflow-visible relative z-10">
-        <div className="max-w-5xl mx-auto flex flex-col items-center gap-10">
+      <div className="bg-background-secondary p-8 rounded-xl shadow-lg border border-neutral-200 mb-12 relative z-10">
+        <div className="max-w-5xl mx-auto flex flex-col items-center gap-8">
 
           {/* QUICK PRESETS */}
-          <div className="flex flex-col items-center gap-4">
-            <span className="text-[11px] font-black text-neutral-400 uppercase tracking-[0.3em] mb-1">Quick Filters</span>
-            <div className="flex p-2 bg-neutral-100/80 rounded-lg gap-2 border border-neutral-200/30">
+          <div className="flex flex-col items-center gap-3">
+            <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-[0.2em] mb-1">Quick Presets</span>
+            <div className="flex p-1.5 bg-neutral-100 rounded-xl gap-1 border border-neutral-200/50">
               {['today', 'yesterday', '7days'].map(preset => {
                 const todayStr = new Date().toISOString().split('T')[0];
                 const yesterdayStr = new Date(Date.now() - 86400000).toISOString().split('T')[0];
@@ -546,8 +684,8 @@ export default function ReportsPage() {
                   <button
                     key={preset}
                     onClick={() => setQuickDate(preset as 'today' | 'yesterday' | '7days')}
-                    className={`px-8 py-3 rounded-md text-[11px] font-black transition-all uppercase tracking-widest ${isActive
-                      ? 'bg-primary text-white shadow-xl shadow-primary/30 scale-105'
+                    className={`px-6 py-2.5 rounded-lg text-xs font-bold transition-all uppercase tracking-widest ${isActive
+                      ? 'bg-primary text-white shadow-md'
                       : 'text-neutral-500 hover:bg-white hover:text-primary'
                       }`}
                   >
@@ -561,45 +699,45 @@ export default function ReportsPage() {
           {/* MAIN CONTROLS */}
           <div className="w-full flex flex-wrap lg:flex-nowrap items-end justify-center gap-5">
             {['organization', 'manager', 'administrator'].includes(profile?.role || '') && (
-              <div className="flex-1 min-w-[240px] space-y-3">
-                <label className="text-[10px] font-black text-neutral-400 uppercase tracking-widest ml-4">Analyze Member</label>
+              <div className="flex-1 min-w-[240px] space-y-2">
+                <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest ml-1">Team Member</label>
                 <div className="relative group">
                   <select
                     value={targetUserId}
                     onChange={(e) => setTargetUserId(e.target.value)}
                     disabled={isUsersLoading}
-                    className="block w-full h-[64px] px-8 bg-primary/5 border-2 border-primary/20 rounded-lg focus:border-primary focus:bg-white outline-none text-neutral-700 font-black shadow-sm transition-all appearance-none cursor-pointer group-hover:border-primary/40"
+                    className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none text-neutral-700 font-bold shadow-sm transition-all appearance-none cursor-pointer"
                   >
                     <option value="">Select a user...</option>
                     {users.map((u) => (
                       <option key={u.id} value={u.id}>{u.name}</option>
                     ))}
                   </select>
-                  <div className="absolute right-6 top-1/2 -translate-y-1/2 pointer-events-none text-primary/50">
+                  <div className="absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none text-neutral-400">
                     <i className="fas fa-chevron-down"></i>
                   </div>
                 </div>
               </div>
             )}
 
-            <div className="flex-[2] min-w-[400px] space-y-3">
-              <label className="text-[10px] font-black text-neutral-400 uppercase tracking-widest text-center block">Selected Period</label>
-              <div className="flex items-center gap-4">
+            <div className="flex-[2] min-w-[400px] space-y-2">
+              <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest block ml-1">Analysis Period</label>
+              <div className="flex items-center gap-3">
                 <div className="relative flex-1 group">
                   <input
                     type="date"
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
-                    className="block w-full h-[64px] px-6 bg-primary/5 border-2 border-primary/20 rounded-lg focus:border-primary focus:bg-white outline-none font-black text-primary shadow-[0_0_20px_rgba(45,101,188,0.05)] transition-all group-hover:border-primary/40"
+                    className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
                   />
                 </div>
-                <div className="text-neutral-300 font-black text-xs">TO</div>
+                <div className="text-neutral-300 font-bold text-xs">—</div>
                 <div className="relative flex-1 group">
                   <input
                     type="date"
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
-                    className="block w-full h-[64px] px-6 bg-primary/5 border-2 border-primary/20 rounded-lg focus:border-primary focus:bg-white outline-none font-black text-primary shadow-[0_0_20px_rgba(45,101,188,0.05)] transition-all group-hover:border-primary/40"
+                    className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
                   />
                 </div>
               </div>
@@ -608,10 +746,10 @@ export default function ReportsPage() {
             <button
               onClick={fetchReport}
               disabled={isLoading}
-              className="h-[64px] px-12 bg-primary text-white rounded-lg font-black text-xs uppercase tracking-[0.2em] hover:bg-primary-dark transition-all active:scale-95 disabled:opacity-50 shadow-xl shadow-primary/30 flex items-center justify-center gap-3 whitespace-nowrap"
+              className="h-[56px] px-10 bg-primary text-white rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-primary-dark transition-all active:scale-95 disabled:opacity-50 shadow-md shadow-primary/20 flex items-center justify-center gap-3 whitespace-nowrap"
             >
               {isLoading ? <i className="fas fa-spinner fa-spin"></i> : <i className="fas fa-search"></i>}
-              Analyze
+              Generate Report
             </button>
           </div>
 
@@ -624,9 +762,9 @@ export default function ReportsPage() {
               >
                 <button
                   onClick={handleDownloadPDF}
-                  className="px-8 py-4 bg-emerald-50 text-emerald-600 rounded-md font-black text-[10px] uppercase tracking-widest hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-3 border-2 border-emerald-100/50 shadow-lg shadow-emerald-500/5"
+                  className="px-8 py-3.5 bg-emerald-50 text-emerald-600 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-3 border border-emerald-100 shadow-sm"
                 >
-                  <i className="fas fa-file-pdf text-sm"></i> Download PDF
+                  <i className="fas fa-file-pdf text-base"></i> Export PDF Report
                 </button>
 
               </motion.div>
@@ -723,7 +861,7 @@ export default function ReportsPage() {
           {/* ATTENDED LEADS LIST */}
           {leadDealMetrics && leadDealMetrics.attendedLeadsList.length > 0 && (
             <div className="bg-white p-8 rounded-xl shadow-xl shadow-neutral-200/30 border border-neutral-100">
-               <h3 className="text-xl font-black text-neutral-800 tracking-tight mb-4">
+               <h3 className="text-xl font-bold text-neutral-800 tracking-tight mb-4">
                  <i className="fas fa-list-ul mr-2 text-primary"></i> Leads Attended
                </h3>
                <div className="flex flex-wrap gap-2">
@@ -743,7 +881,7 @@ export default function ReportsPage() {
               className="bg-white p-10 rounded-xl shadow-xl shadow-neutral-200/30 border border-neutral-100"
             >
               <div className="flex items-center justify-between mb-8">
-                <h3 className="text-2xl font-black text-neutral-800 tracking-tight">Time Distribution</h3>
+                <h3 className="text-2xl font-bold text-neutral-800 tracking-tight">Time Distribution</h3>
                 <i className="fas fa-chart-pie text-neutral-300 text-xl"></i>
               </div>
               <div className="h-[300px]">
@@ -779,7 +917,7 @@ export default function ReportsPage() {
               className="bg-white p-10 rounded-xl shadow-xl shadow-neutral-200/30 border border-neutral-100"
             >
               <div className="flex items-center justify-between mb-8">
-                <h3 className="text-2xl font-black text-neutral-800 tracking-tight">Action Volume</h3>
+                <h3 className="text-2xl font-bold text-neutral-800 tracking-tight">Action Volume</h3>
                 <i className="fas fa-chart-bar text-neutral-300 text-xl"></i>
               </div>
               <div className="h-[300px]">
@@ -801,7 +939,7 @@ export default function ReportsPage() {
           {/* TABLE */}
           <div className="bg-white rounded-xl shadow-2xl shadow-neutral-200/50 border border-neutral-100 overflow-hidden">
             <div className="px-10 py-8 border-b border-neutral-50 bg-neutral-50/30 flex items-center justify-between">
-              <h3 className="font-black text-2xl text-neutral-800 tracking-tight">Detailed Activity Log</h3>
+              <h3 className="font-bold text-2xl text-neutral-800 tracking-tight">Detailed Activity Log</h3>
               <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest">
                 Granular Breakdown
               </span>
@@ -809,7 +947,7 @@ export default function ReportsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead>
-                  <tr className="text-[10px] uppercase font-black text-neutral-400 border-b border-neutral-50 tracking-[0.2em]">
+                  <tr className="text-[10px] uppercase font-bold text-neutral-400 border-b border-neutral-50 tracking-[0.2em]">
                     <th className="px-10 py-6">Work Category</th>
                     <th className="px-10 py-6 text-center">Duration</th>
                     <th className="px-10 py-6 text-center">Total Actions</th>
@@ -819,7 +957,7 @@ export default function ReportsPage() {
                 <tbody className="divide-y divide-neutral-50/50">
                   {reportData.summaries.map((s, i) => (
                     <tr key={i} className="hover:bg-neutral-50/80 transition-colors group">
-                      <td className="px-10 py-7 font-black text-neutral-700 text-lg">{s.category}</td>
+                      <td className="px-10 py-7 font-bold text-neutral-700 text-lg">{s.category}</td>
                       <td className="px-10 py-7 text-center">
                         <span className="font-bold text-neutral-600 bg-neutral-100 px-3 py-1 rounded-lg text-sm">{s.durationMinutes}m</span>
                       </td>
@@ -834,7 +972,7 @@ export default function ReportsPage() {
                               className="h-full bg-primary"
                             />
                           </div>
-                          <span className="text-sm font-black text-neutral-800 w-10 text-right">{s.percentage}%</span>
+                          <span className="text-sm font-bold text-neutral-800 w-10 text-right">{s.percentage}%</span>
                         </div>
                       </td>
                     </tr>
@@ -849,7 +987,7 @@ export default function ReportsPage() {
             <div className="px-10 py-8 border-b border-neutral-50 bg-neutral-50/30 flex items-center justify-between">
               <div className="flex items-center gap-8">
                 <div>
-                  <h3 className="font-black text-2xl text-neutral-800 tracking-tight">Complete Activity Timeline</h3>
+                  <h3 className="font-bold text-2xl text-neutral-800 tracking-tight">Complete Activity Timeline</h3>
                   <p className="text-xs text-neutral-400 mt-1">Every action performed during the selected period</p>
                 </div>
                 <div className="h-10 w-[1px] bg-neutral-200 hidden md:block"></div>
@@ -866,7 +1004,7 @@ export default function ReportsPage() {
                       <i className={`fas ${includePageViews ? 'fa-eye text-primary' : 'fa-eye-slash text-neutral-400'} text-[8px]`}></i>
                     </div>
                   </div>
-                  <span className={`text-[10px] font-black uppercase tracking-widest transition-colors duration-300 ${
+                  <span className={`text-[10px] font-bold uppercase tracking-widest transition-colors duration-300 ${
                     includePageViews ? 'text-primary' : 'text-neutral-500 group-hover:text-neutral-700'
                   }`}>
                     Include Page Views
@@ -880,7 +1018,7 @@ export default function ReportsPage() {
             <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
               <table className="w-full text-left">
                 <thead className="sticky top-0 bg-white z-10">
-                  <tr className="text-[10px] uppercase font-black text-neutral-400 border-b border-neutral-100 tracking-[0.2em]">
+                  <tr className="text-[10px] uppercase font-bold text-neutral-400 border-b border-neutral-100 tracking-[0.2em]">
                     <th className="px-8 py-5 w-12"></th>
                     <th className="px-4 py-5">Timestamp</th>
                     {!targetUserId && <th className="px-4 py-5">User</th>}
@@ -1098,7 +1236,7 @@ export default function ReportsPage() {
                         {!targetUserId && (
                           <td className="px-4 py-4 whitespace-nowrap">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-black uppercase">
+                              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center text-[10px] font-bold uppercase">
                                 {log.profiles?.name?.substring(0, 2) || '??'}
                               </div>
                               <span className="font-bold text-neutral-700">{log.profiles?.name || 'Unknown'}</span>
@@ -1109,7 +1247,7 @@ export default function ReportsPage() {
                           <span className="font-bold text-neutral-800">{displayName}</span>
                         </td>
                         <td className="px-4 py-4">
-                          <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider ${
+                          <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${
                             type === 'login' || type === 'logout' ? 'bg-violet-100 text-violet-700' :
                             type === 'page_view' ? 'bg-slate-100 text-slate-600' :
                             type === 'error' ? 'bg-red-100 text-red-700' :
@@ -1153,7 +1291,7 @@ export default function ReportsPage() {
           >
             <i className="fas fa-chart-pie text-5xl text-neutral-200"></i>
           </motion.div>
-          <h3 className="text-3xl font-black text-neutral-300 tracking-tight mb-3">Awaiting Analysis</h3>
+          <h3 className="text-3xl font-bold text-neutral-300 tracking-tight mb-3">Awaiting Analysis</h3>
           <p className="text-neutral-200 font-bold max-w-md mx-auto">Select a team member and date range to unlock deep performance insights.</p>
         </div>
       )}
@@ -1173,7 +1311,7 @@ export default function ReportsPage() {
                     <i className="fas fa-info-circle text-xl"></i>
                   </div>
                   <div>
-                    <h3 className="font-black text-lg text-neutral-800 uppercase tracking-tight">Event Details</h3>
+                    <h3 className="font-bold text-lg text-neutral-800 uppercase tracking-tight">Event Details</h3>
                     <p className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest">Full Action Metadata</p>
                   </div>
                 </div>
@@ -1189,31 +1327,31 @@ export default function ReportsPage() {
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
                     <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-100">
-                      <p className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-1">Time</p>
+                      <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-1">Time</p>
                       <p className="text-sm font-bold text-neutral-700">{new Date(selectedLog.created_at).toLocaleString()}</p>
                     </div>
                     <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-100">
-                      <p className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-1">User</p>
+                      <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-1">User</p>
                       <p className="text-sm font-bold text-neutral-700">{selectedLog.profiles?.name || 'Unknown'}</p>
                     </div>
                   </div>
                   
                   <div className="p-6 bg-neutral-50 rounded-xl border border-neutral-100">
-                    <p className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mb-3">Action Information</p>
+                    <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-3">Action Information</p>
                     <div className="space-y-2">
                       <div className="flex justify-between">
                         <span className="text-xs text-neutral-500 font-bold uppercase tracking-wider">Name:</span>
-                        <span className="text-sm font-black text-primary">{selectedLog.activity_name}</span>
+                        <span className="text-sm font-bold text-primary">{selectedLog.activity_name}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-xs text-neutral-500 font-bold uppercase tracking-wider">Type:</span>
-                        <span className="text-[10px] font-black px-2 py-0.5 bg-neutral-200 rounded uppercase">{selectedLog.activity_type}</span>
+                        <span className="text-[10px] font-bold px-2 py-0.5 bg-neutral-200 rounded uppercase">{selectedLog.activity_type}</span>
                       </div>
                     </div>
                   </div>
 
                   <div className="p-6 bg-neutral-900 rounded-xl border border-neutral-800 shadow-inner">
-                    <p className="text-[10px] font-black text-neutral-500 uppercase tracking-widest mb-4">Metadata Payload</p>
+                    <p className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-4">Metadata Payload</p>
                     <pre className="text-[11px] text-emerald-400 font-mono overflow-x-auto custom-scrollbar">
                       {JSON.stringify(selectedLog.details, null, 2)}
                     </pre>
@@ -1224,7 +1362,7 @@ export default function ReportsPage() {
               <div className="p-8 bg-neutral-50/80 border-t border-neutral-100 text-center">
                 <button 
                   onClick={() => setSelectedLog(null)}
-                  className="w-full py-4 bg-primary text-white rounded-xl font-black text-xs uppercase tracking-[0.2em] shadow-xl shadow-primary/30 hover:scale-[1.02] active:scale-95 transition-all"
+                  className="w-full py-4 bg-primary text-white rounded-xl font-bold text-xs uppercase tracking-[0.2em] shadow-xl shadow-primary/30 hover:scale-[1.02] active:scale-95 transition-all"
                 >
                   Close Insights
                 </button>
@@ -1233,6 +1371,6 @@ export default function ReportsPage() {
           </div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   )
 }

@@ -19,9 +19,8 @@ export interface PerformanceReport {
   totalActiveTimeMinutes: number;
   totalIdleTimeMinutes: number;
   performanceScore: number;
-  teamAverageScore: number;
   summaries: ActivitySummary[];
-  dailyTrends: { date: string; score: number; teamAvg: number }[];
+  dailyTrends: { date: string; score: number }[];
   dailyLogs: any[];
 }
 
@@ -123,8 +122,7 @@ export class AnalyticsService {
         const dayScore = Math.min(dayLogs.length * 2, 100); // Simple proxy for demonstration
         dailyTrends.push({ 
           date, 
-          score: dayScore,
-          teamAvg: 65 + Math.random() * 10 // Mock team avg for now
+          score: dayScore
         });
       });
       dailyTrends.sort((a, b) => a.date.localeCompare(b.date));
@@ -135,7 +133,6 @@ export class AnalyticsService {
         totalActiveTimeMinutes: Math.round(totalActiveMinutes),
         totalIdleTimeMinutes: Math.round(totalIdleMinutes),
         performanceScore,
-        teamAverageScore: 72, // Mock global team avg
         summaries,
         dailyTrends,
         dailyLogs: logs
