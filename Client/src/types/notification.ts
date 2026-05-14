@@ -8,6 +8,7 @@ export type NotificationType =
   | 'system_alert'
   | 'integration_sync'
   | 'task_reminder'
+  | 'task_assigned'
   | 'message'
   | 'system'
   | 'birthday_reminder'

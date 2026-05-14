@@ -70,8 +70,6 @@ export default function Attendance() {
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null)
   const [employeeTodayAttendance, setEmployeeTodayAttendance] = useState<Map<string, AttendanceRecord>>(new Map())
-   const [editingAbsenceRemark, setEditingAbsenceRemark] = useState<string | null>(null)
-  const [editedAbsenceRemark, setEditedAbsenceRemark] = useState<string>('')
   const [showManualForm, setShowManualForm] = useState(false)
   const [isCheckingIn, setIsCheckingIn] = useState(false)
   const [isCheckingOut, setIsCheckingOut] = useState(false)
@@ -108,80 +106,6 @@ export default function Attendance() {
     if (!text) return { display: '-', isTruncated: false }
     if (text.length <= maxChars) return { display: text, isTruncated: false }
     return { display: text.slice(0, maxChars) + '...', isTruncated: true }
-  }
-
-  const handleAbsenceRemarkEdit = (recordId: string, currentRemark: string | null) => {
-    setEditingAbsenceRemark(recordId)
-    setEditedAbsenceRemark(currentRemark || '')
-  }
-
-  const handleAbsenceRemarkSave = async (userId: string) => {
-    if (!profile) return
-    const record = employeeTodayAttendance.get(userId)
-    if (!record) {
-      console.error('No record found for userId:', userId)
-      return
-    }
-
-    console.log('Saving remark:', editedAbsenceRemark, 'for record:', record.id)
-    try {
-      // Direct supabase update for debugging
-      const { data, error } = await supabase
-        .from('attendance')
-        .update({ remarks: editedAbsenceRemark || null })
-        .eq('id', record.id)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Direct update error:', error)
-        throw error
-      }
-      console.log('Update result:', data)
-      const updatedRecord = { ...record, remarks: editedAbsenceRemark || null }
-      const newMap = new Map(employeeTodayAttendance)
-      newMap.set(userId, updatedRecord)
-      setEmployeeTodayAttendance(newMap)
-      setAttendanceRecords(prev => prev.map(r => r.id === record.id ? updatedRecord : r))
-    } catch (error) {
-      console.error('Error updating absence remark:', error)
-    }
-    setEditingAbsenceRemark(null)
-  }
-
-  const handleAbsenceRemarkCancel = () => {
-    setEditingAbsenceRemark(null)
-    setEditedAbsenceRemark('')
-  }
-
-  const handleAbsenceRemarkSaveById = async (recordId: string, userId: string) => {
-    if (!profile) return
-    const record = employeeTodayAttendance.get(userId)
-    if (!record) return
-
-    try {
-      // Direct supabase update
-      const { error } = await supabase
-        .from('attendance')
-        .update({ remarks: editedAbsenceRemark || null })
-        .eq('id', recordId)
-        .select()
-        .single()
-
-      if (error) {
-        console.error('Direct update error:', error)
-        throw error
-      }
-      const updatedRecord = { ...record, remarks: editedAbsenceRemark || null }
-      const newMap = new Map(employeeTodayAttendance)
-      newMap.set(userId, updatedRecord)
-      setEmployeeTodayAttendance(newMap)
-      // Also update in attendanceRecords
-      setAttendanceRecords(prev => prev.map(r => r.id === recordId ? updatedRecord : r))
-    } catch (error) {
-      console.error('Error updating absence remark:', error)
-    }
-    setEditingAbsenceRemark(null)
   }
 
   // Filter state
@@ -1086,15 +1010,9 @@ export default function Attendance() {
       const now = new Date()
 
       // Compute remark based on assigned shift
-      let autoRemarks: string
+      let autoRemarks: string = ''
       if (employeeShift) {
         autoRemarks = ShiftService.computeShiftRemark(now, employeeShift)
-      } else {
-        // Fallback to hardcoded 9:40 AM if no shift assigned
-        const hours = now.getHours()
-        const minutes = now.getMinutes()
-        const isEarly = hours < 9 || (hours === 9 && minutes < 40)
-        autoRemarks = isEarly ? 'Arrived Early' : 'Arrived Late'
       }
 
       const newRecord = await attendanceService.markAttendance(profile.id, now, 'manual', {
@@ -1271,28 +1189,7 @@ export default function Attendance() {
           const attendanceService = new AttendanceService(profile!)
           await attendanceService.updateAttendance(record.id, updates)
         }
-        // Determine early/late remarks if none provided
         let remarks = manualForm.remarks
-        if (!remarks) {
-          // Attempt to fetch the employee's shift to compute accurate remarks
-          const empData = await UserService.getUserById(manualForm.employee_id)
-          
-          if (empData && empData.shift_id) {
-            const shiftService = new ShiftService(profile)
-            const shift = await shiftService.getShiftById(empData.shift_id)
-            if (shift) {
-              remarks = ShiftService.computeShiftRemark(checkInDateTime, shift)
-            }
-          }
-          
-          // Fallback if no shift is assigned
-          if (!remarks) {
-            const hours = checkInDateTime.getHours()
-            const minutes = checkInDateTime.getMinutes()
-            const isEarly = hours < 9 || (hours === 9 && minutes < 40)
-            remarks = isEarly ? 'Arrived Early' : 'Arrived Late'
-          }
-        }
 
         const createdRecord = await attendanceService.markAttendance(
           manualForm.employee_id,
@@ -2054,72 +1951,16 @@ export default function Attendance() {
                                 </span>
                               </td>
                               <td className="py-4 px-5 whitespace-nowrap">
-                                 {isEmployee && record.status === 'absent' && !todayOnLeaveIds.has(record.user_id) ? (
-                                  editingAbsenceRemark === record.id ? (
-                                    <div className="flex items-center space-x-1">
-                                      <input
-                                        type="text"
-                                        value={editedAbsenceRemark}
-                                        onChange={(e) => setEditedAbsenceRemark(e.target.value)}
-                                        placeholder="Enter reason for absence"
-                                        className="w-24 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
-                                        onKeyDown={(e) => {
-                                          if (e.key === 'Enter') handleAbsenceRemarkSaveById(record.id, record.user_id)
-                                          if (e.key === 'Escape') handleAbsenceRemarkCancel()
-                                        }}
-                                      />
-                                      <button
-                                        onClick={() => handleAbsenceRemarkSaveById(record.id, record.user_id)}
-                                        className="text-success hover:text-success/80"
-                                        title="Save"
-                                      >
-                                        <i className="fas fa-check text-xs"></i>
-                                      </button>
-                                      <button
-                                        onClick={handleAbsenceRemarkCancel}
-                                        className="text-neutral-400 hover:text-neutral-600"
-                                        title="Cancel"
-                                      >
-                                        <i className="fas fa-times text-xs"></i>
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <div className="flex items-center">
-                                      <span
-                                        className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                          record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                            record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                              'text-neutral-600'
-                                          }`}
-                                        title={record.remarks || ''}
-                                      >
-                                        {truncateRemarks(record.remarks).display}
-                                      </span>
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation()
-                                          handleAbsenceRemarkEdit(record.id, record.remarks || null)
-                                        }}
-                                        className="ml-1 text-neutral-400 hover:text-primary"
-                                        title="Edit remark"
-                                      >
-                                        <i className="fas fa-edit text-xs"></i>
-                                      </button>
-                                    </div>
-                                  )
-                                ) : (
-                                  <span
-                                        className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                          record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                            record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                              'text-neutral-600'
-                                          }`}
-                                        title={record.remarks || ''}
-                                      >
-                                        {truncateRemarks(record.remarks).display}
-                                      </span>
-                                )}
-
+                                <span
+                                  className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
+                                      record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
+                                        record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
+                                          'text-neutral-600'
+                                    }`}
+                                  title={record.remarks || ''}
+                                >
+                                  {truncateRemarks(record.remarks).display}
+                                </span>
                               </td>
                               <td className="py-4 px-5 whitespace-nowrap">
                                 <div className="flex items-center">
@@ -2298,74 +2139,8 @@ export default function Attendance() {
                               )}
                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
-                               {todayRecord && todayRecord.status === 'absent' && !todayOnLeaveIds.has(employee.id) ? (
-                                editingAbsenceRemark === todayRecord.id ? (
-                                  <div className="flex items-center space-x-1">
-                                    <input
-                                      type="text"
-                                      value={editedAbsenceRemark}
-                                      onChange={(e) => setEditedAbsenceRemark(e.target.value)}
-                                      placeholder="Enter reason for absence"
-                                      className="w-24 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') handleAbsenceRemarkSave(employee.id)
-                                        if (e.key === 'Escape') handleAbsenceRemarkCancel()
-                                      }}
-                                    />
-                                    <button
-                                      onClick={() => handleAbsenceRemarkSave(employee.id)}
-                                      className="text-success hover:text-success/80"
-                                      title="Save"
-                                    >
-                                      <i className="fas fa-check text-xs"></i>
-                                    </button>
-                                    <button
-                                      onClick={handleAbsenceRemarkCancel}
-                                      className="text-neutral-400 hover:text-neutral-600"
-                                      title="Cancel"
-                                    >
-                                      <i className="fas fa-times text-xs"></i>
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <div className="flex items-center">
-                                    <span
-                                        className={`text-xs font-medium px-2 py-1 rounded-lg ${todayRecord?.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                          todayRecord?.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                            todayRecord?.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                              'text-neutral-600'
-                                          }`}
-                                        title={todayRecord?.remarks || ''}
-                                      >
-                                        {truncateRemarks(todayRecord?.remarks || null).display}
-                                      </span>
-                                    </div>
-                                  )
-                                ) : todayRecord?.status === 'absent' && !todayOnLeaveIds.has(employee.id) ? (
-                                  <div className="flex items-center">
-                                    <span className={`text-xs font-medium px-2 py-1 rounded-lg ${todayRecord?.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                      todayRecord?.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                      todayRecord?.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                        'text-neutral-600'
-                                    }`}
-                                    title={todayRecord?.remarks || ''}
-                                    >
-                                      {truncateRemarks(todayRecord?.remarks || null).display}
-                                    </span>
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation()
-                                        handleAbsenceRemarkEdit(todayRecord.id, todayRecord.remarks || null)
-                                      }}
-                                      className="ml-1 text-neutral-400 hover:text-primary"
-                                      title="Edit remark"
-                                    >
-                                      <i className="fas fa-edit text-xs"></i>
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <span className={`text-xs font-medium px-2 py-1 rounded-lg ${todayRecord?.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                    todayRecord?.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
+                                <span className={`text-xs font-medium px-2 py-1 rounded-lg ${todayRecord?.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
+                                  todayRecord?.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
                                     todayRecord?.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
                                       'text-neutral-600'
                                   }`}
@@ -2373,9 +2148,7 @@ export default function Attendance() {
                                 >
                                   {truncateRemarks(todayRecord?.remarks || null).display}
                                 </span>
-                                )}
-                              
-                            </td>
+                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
                               {todayRecord ? (
                                 <div className="flex items-center">

@@ -52,7 +52,7 @@ export default function Leads() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { agentId } = useParams<{ agentId?: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
-  const { hasPermission } = usePermissions()
+  const { hasPermission, permissions: userPermissions } = usePermissions()
   const { hasFeature } = useFeatures()
   const { logActivity } = useActivityLog()
   
@@ -139,8 +139,8 @@ export default function Leads() {
 
   // Check if user has permission to view leads using the centralized utility
   const canViewLeads = canUserViewLeads(profile, hasPermission, hasFeature)
-  const canAssignLeads = canUserAssignLead(profile, hasPermission)
-  const canExportLeads = canUserExportLeads(profile, hasPermission)
+  const canAssignLeads = canUserAssignLead(profile, hasPermission, hasFeature)
+  const canExportLeads = canUserExportLeads(profile, hasPermission, hasFeature)
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
@@ -1681,7 +1681,12 @@ export default function Leads() {
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+            }
             subFilters = rawSubFilters.map(v => (f.id === 'lead_source' ? normalizeLeadSourceLabel(v) : v))
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -1824,6 +1829,7 @@ export default function Leads() {
           onClearFilters={handleClearZohoFilters}
           activeFilterCount={activeZohoFiltersCount}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
         />
       </div>
 

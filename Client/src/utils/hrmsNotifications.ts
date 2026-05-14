@@ -171,3 +171,27 @@ export async function notifyOffboardingTaskDue(
   }
 }
 
+/**
+ * Notify employee about new task assignment
+ */
+export async function notifyTaskAssigned(
+  userId: string,
+  taskTitle: string,
+  assignedByName: string,
+  taskId: string
+): Promise<void> {
+  try {
+    await NotificationService.createNotification({
+      user_id: userId,
+      title: 'New Task Assigned',
+      body: `You have been assigned a new task: "${taskTitle}" by ${assignedByName}.`,
+      type: 'task_assigned',
+      priority: 'normal',
+      channels: ['in_app', 'push'],
+      metadata: { task_id: taskId }
+    })
+  } catch (error) {
+    console.error('Error sending task assignment notification:', error)
+  }
+}
+

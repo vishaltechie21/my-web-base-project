@@ -2351,10 +2351,6 @@ function EditAgentModal({
     }
   }
 
-  const handleCheckboxChange = (checked: boolean) => {
-    setFormData(prev => ({ ...prev, is_available_for_calls: checked }))
-  }
-
   const hasChanges =
     formData.name.trim() !== (agent.name || '').trim() ||
     formData.email.trim() !== (agent.email || '').trim() ||
@@ -2638,7 +2634,7 @@ function EditAgentModal({
             </div>
           </div>
 
-          <div className="flex items-center space-x-2">
+          {/* <div className="flex items-center space-x-2">
             <input
               type="checkbox"
               id="edit_is_available_for_calls"
@@ -2655,7 +2651,7 @@ function EditAgentModal({
             <p className="text-xs text-neutral-500 mt-1">
               Enable this agent to receive calls via Tata Tele Services
             </p>
-          </div>
+          </div> */}
 
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">

@@ -2,6 +2,7 @@ import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type { HrmsTask, CreateHrmsTaskData, UpdateHrmsTaskData, HrmsTaskStatus } from '../types/hrms'
 import EmployeeTimelineService from './employeeTimelineService'
+import { notifyTaskAssigned } from '../utils/hrmsNotifications'
 
 export class HrmsTaskService {
   constructor(private user: CrmUserProfile) { }
@@ -44,7 +45,9 @@ export class HrmsTaskService {
       throw new Error('Title, Assignee, and Due Date are required')
     }
     try {
-      const organizationId = this.user.role === 'administrator' ? null : this.user.organization_id || this.user.id
+      // Prioritize organization_id from data (useful for Administrators)
+      // Otherwise fallback to user's organization_id or their own ID
+      const organizationId = data.organization_id || (this.user.role === 'administrator' ? null : this.user.organization_id || this.user.id)
 
       const response = await fetch(`${API_BASE_URL}/api/hrms-tasks`, {
         method: 'POST',
@@ -73,6 +76,14 @@ export class HrmsTaskService {
         `Task "${task.title}" assigned by ${task.assigned_by_user?.name || 'Manager'}. Due: ${new Date(task.due_date).toLocaleDateString()}`,
         { task_id: task.id },
         task.priority
+      )
+      
+      // Send notification to the assigned user
+      await notifyTaskAssigned(
+        task.assigned_to,
+        task.title,
+        this.user.name,
+        task.id
       )
 
       return task

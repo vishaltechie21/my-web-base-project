@@ -271,16 +271,17 @@ export interface HrmsTask {
   created_at: string
   updated_at: string
   // Joined data
-  assigned_to_user?: { id: string; name: string; email: string; role: string }
-  assigned_by_user?: { id: string; name: string; email: string; role: string }
-  completed_by_user?: { id: string; name: string; email: string; role: string } | null
-  last_updated_by_user?: { id: string; name: string; email: string; role: string } | null
+  assigned_to_user?: { id: string; name: string; email: string; role: string; department?: string | null }
+  assigned_by_user?: { id: string; name: string; email: string; role: string; department?: string | null }
+  completed_by_user?: { id: string; name: string; email: string; role: string; department?: string | null } | null
+  last_updated_by_user?: { id: string; name: string; email: string; role: string; department?: string | null } | null
 }
 
 export interface CreateHrmsTaskData {
   title: string
   description?: string
   assigned_to: string
+  organization_id?: string
   priority?: HrmsTaskPriority
   due_date: string
   update_reminder_hours?: number

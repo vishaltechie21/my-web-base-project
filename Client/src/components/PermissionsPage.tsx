@@ -507,6 +507,15 @@ export default function PermissionsPage() {
                       disabled={!canManageRole(selectedRole)}
                     />
                   </div>
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="access_agent_filter_leads"
+                      description="Allow to view agents with CallerDesk availability active"
+                      enabled={rolePermissions.includes("access_agent_filter_leads")}
+                      onToggle={() => togglePermission("access_agent_filter_leads")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -569,6 +578,15 @@ export default function PermissionsPage() {
                       disabled={!canManageRole(selectedRole)}
                     />
                   </div>
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="access_agent_filter_tasks"
+                      description="Allow to view agents with CallerDesk availability active"
+                      enabled={rolePermissions.includes("access_agent_filter_tasks")}
+                      onToggle={() => togglePermission("access_agent_filter_tasks")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -612,6 +630,15 @@ export default function PermissionsPage() {
                       description="Allow exporting call history data"
                       enabled={rolePermissions.includes("export_calls")}
                       onToggle={() => togglePermission("export_calls")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="access_agent_filter_calls"
+                      description="Allow to view agents with CallerDesk availability active"
+                      enabled={rolePermissions.includes("access_agent_filter_calls")}
+                      onToggle={() => togglePermission("access_agent_filter_calls")}
                       disabled={!canManageRole(selectedRole)}
                     />
                   </div>
@@ -679,6 +706,15 @@ export default function PermissionsPage() {
                       description="Allow exporting deal data"
                       enabled={rolePermissions.includes("export_deals")}
                       onToggle={() => togglePermission("export_deals")}
+                      disabled={!canManageRole(selectedRole)}
+                    />
+                  </div>
+                  <div className="pt-2 border-t border-neutral-200 mt-2">
+                    <PermissionToggle
+                      permission="access_agent_filter_deals"
+                      description="Allow to view agents with CallerDesk availability active"
+                      enabled={rolePermissions.includes("access_agent_filter_deals")}
+                      onToggle={() => togglePermission("access_agent_filter_deals")}
                       disabled={!canManageRole(selectedRole)}
                     />
                   </div>

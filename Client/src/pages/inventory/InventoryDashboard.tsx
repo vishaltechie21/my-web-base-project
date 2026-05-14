@@ -68,6 +68,9 @@ export default function InventoryDashboard() {
     if (!data) return null
 
     const { metrics, actionTrends, statusDistribution, recentActions } = data
+    const hasTrendActivity = actionTrends.some(point =>
+        point.booked > 0 || point.held > 0 || point.released > 0
+    )
 
     return (
         <div className="mx-auto w-full max-w-7xl pb-12">
@@ -150,44 +153,53 @@ export default function InventoryDashboard() {
                         </div>
                     </div>
                     <div className="h-[250px]">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={actionTrends}>
-                                <defs>
-                                    <linearGradient id="colorBooked" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.1} />
-                                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                                    </linearGradient>
-                                    <linearGradient id="colorHeld" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.1} />
-                                        <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
-                                    </linearGradient>
-                                    <linearGradient id="colorReleased" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.1} />
-                                        <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                                <XAxis
-                                    dataKey="date"
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tick={{ fill: '#a3a3a3', fontSize: 12 }}
-                                    tickFormatter={(val) => new Date(val).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                />
-                                <YAxis
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tick={{ fill: '#a3a3a3', fontSize: 12 }}
-                                />
-                                <Tooltip
-                                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                                    labelStyle={{ fontWeight: 'bold', marginBottom: '4px' }}
-                                />
-                                <Area type="monotone" dataKey="booked" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorBooked)" name="Booked" />
-                                <Area type="monotone" dataKey="held" stroke="#f59e0b" strokeWidth={3} fillOpacity={1} fill="url(#colorHeld)" name="On Hold" />
-                                <Area type="monotone" dataKey="released" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#colorReleased)" name="Released" />
-                            </AreaChart>
-                        </ResponsiveContainer>
+                        {hasTrendActivity ? (
+                            <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={actionTrends}>
+                                    <defs>
+                                        <linearGradient id="colorBooked" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.1} />
+                                            <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
+                                        </linearGradient>
+                                        <linearGradient id="colorHeld" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.1} />
+                                            <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                                        </linearGradient>
+                                        <linearGradient id="colorReleased" x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.1} />
+                                            <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
+                                    <XAxis
+                                        dataKey="date"
+                                        axisLine={false}
+                                        tickLine={false}
+                                        tick={{ fill: '#a3a3a3', fontSize: 12 }}
+                                        tickFormatter={(val) => new Date(val).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                                    />
+                                    <YAxis
+                                        axisLine={false}
+                                        tickLine={false}
+                                        tick={{ fill: '#a3a3a3', fontSize: 12 }}
+                                    />
+                                    <Tooltip
+                                        contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+                                        labelStyle={{ fontWeight: 'bold', marginBottom: '4px' }}
+                                    />
+                                    <Area type="monotone" dataKey="booked" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorBooked)" name="Booked" />
+                                    <Area type="monotone" dataKey="held" stroke="#f59e0b" strokeWidth={3} fillOpacity={1} fill="url(#colorHeld)" name="On Hold" />
+                                    <Area type="monotone" dataKey="released" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#colorReleased)" name="Released" />
+                                </AreaChart>
+                            </ResponsiveContainer>
+                        ) : (
+                            <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-neutral-200 bg-neutral-50/60 text-center">
+                                <div>
+                                    <p className="text-sm font-semibold text-neutral-700">No inventory actions in this time range</p>
+                                    <p className="mt-1 text-xs text-neutral-500">Try switching from Today to the last 7 or 30 days.</p>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 </div>
 
