@@ -119,7 +119,7 @@ export class ExportUtils {
                     const user = item.assigned_user as Record<string, unknown> | undefined;
                     value = user?.email || '';
                 } else if (field.key.includes('_at') || field.key.includes('date') || field.key.includes('time')) {
-                    value = value ? new Date(value as string).toLocaleString() : '';
+                    value = value ? this.formatToDMY(value as string) : '';
                 } else if (field.key === 'call_duration') {
                     value = this.formatDuration(value as number | null);
                 } else if (field.key === 'task_subject') {
@@ -136,7 +136,7 @@ export class ExportUtils {
                     value = taskMeta?.task_status || '';
                 } else if (field.key === 'due_date') {
                     const taskMeta = item.task_metadata as Record<string, unknown> | undefined;
-                    value = taskMeta?.due_date ? new Date(taskMeta.due_date as string).toLocaleString() : '';
+                    value = taskMeta?.due_date ? this.formatToDMY(taskMeta.due_date as string) : '';
                 } else if (field.key === 'caller_number') {
                     const callType = item.call_type as string;
                     const users = item.users as Record<string, string> | undefined;
@@ -169,6 +169,17 @@ export class ExportUtils {
         } else if (format === 'excel') {
             this.exportToExcel(processedData, filename);
         }
+    }
+
+    private static formatToDMY(dateStr: string | null | undefined): string {
+        if (!dateStr) return '';
+        const date = new Date(dateStr);
+        if (isNaN(date.getTime())) return String(dateStr);
+        const d = String(date.getDate()).padStart(2, '0');
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const y = date.getFullYear();
+        const time = date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+        return `${d}/${m}/${y} ${time}`;
     }
 
     private static formatDuration(seconds: number | null): string {

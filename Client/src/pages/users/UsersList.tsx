@@ -176,6 +176,9 @@ export default function UsersList() {
                     <i className="fas fa-building mr-2"></i>
                     Organisation
                   </th>
+                  <th className="px-6 py-3 text-right text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-neutral-200">
@@ -216,6 +219,16 @@ export default function UsersList() {
                       <div className="text-sm text-neutral-600">
                         {user.organization_name || 'N/A'}
                       </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <button
+                        onClick={() => navigate(`/activity-logs?user_id=${user.id}`)}
+                        className="text-primary hover:text-primary-dark transition-colors flex items-center justify-end ml-auto"
+                        title="View user activity logs"
+                      >
+                        <i className="fas fa-history mr-1.5"></i>
+                        Activity
+                      </button>
                     </td>
                   </tr>
                 ))}

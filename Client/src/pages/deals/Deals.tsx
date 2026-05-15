@@ -19,6 +19,7 @@ import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { StatCard } from '../../components/StatCards.tsx'
 import Loader from '../../components/Loader'
+import { useActivityLog } from '../../hooks/useActivityLog'
 
 export interface DealRow {
   id: string
@@ -67,7 +68,7 @@ export default function Deals() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
   const { hasPermission, permissions: userPermissions } = usePermissions()
-
+  const { logActivity } = useActivityLog()
   //Bulk Selection State
   const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set())
   const [isSelectionMode, setIsSelectionMode] = useState(false)
@@ -210,6 +211,7 @@ export default function Deals() {
           `${dealsToDelete.length} deal${dealsToDelete.length !== 1 ? 's have' : ' has'} been permanently deleted.`,
           'success'
         )
+        logActivity('bulk_deals_deleted', 'action', { count: dealsToDelete.length, dealIds: dealsToDelete.slice(0, 5) })
       } catch (error: unknown) {
         console.error('Error deleting deals:', error)
         await Swal.fire(
@@ -914,6 +916,7 @@ export default function Deals() {
         timer: 1500,
         showConfirmButton: false
       })
+      logActivity('deals_exported', 'action', { format: exportFormat, count: filteredRows.length })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({

@@ -1,8 +1,20 @@
 import { createContext, useContext } from 'react'
 
 export type AuthContextValue = {
-  session: { user: { id: string; email: string; user_metadata: { name: string; role: string } } } | null
-  user: { id: string; email: string; user_metadata: { name: string; role: string } } | null
+  session: { 
+    user: { 
+      id: string; 
+      email: string; 
+      user_metadata: { name: string; role: string };
+      sessionId?: string | null;
+    } 
+  } | null
+  user: { 
+    id: string; 
+    email: string; 
+    user_metadata: { name: string; role: string };
+    sessionId?: string | null;
+  } | null
   loading: boolean
   isAuthenticated: boolean
   currentRole: string | null
