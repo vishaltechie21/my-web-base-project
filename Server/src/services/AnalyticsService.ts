@@ -107,13 +107,18 @@ export class AnalyticsService {
       const performanceScore = Math.round(Math.min(densityScore + timeScore, 100));
 
       // 5. Calculate Daily Trends and Team Averages
-      const dailyTrends: { date: string; score: number; teamAvg: number }[] = [];
+      const dailyTrends: { date: string; score: number }[] = [];
       const logsByDate = new Map<string, any[]>();
       
       logs.forEach(log => {
-        const date = new Date(log.created_at).toISOString().split('T')[0];
-        if (!logsByDate.has(date)) logsByDate.set(date, []);
-        logsByDate.get(date)!.push(log);
+        if (!log.created_at) return;
+        try {
+          const date = new Date(log.created_at as string).toISOString().split('T')[0]!;
+          if (!logsByDate.has(date)) logsByDate.set(date, []);
+          logsByDate.get(date)!.push(log);
+        } catch {
+          // Skip invalid dates
+        }
       });
 
       // Simple Trend calculation: score per day
