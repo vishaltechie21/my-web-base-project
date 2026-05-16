@@ -132,7 +132,6 @@ export default function HRMSSidebarNav({
   const [boardingOpen, setBoardingOpen] = useState(false);
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [departmentOpen, setDepartmentOpen] = useState(false);
-  const [tasksOpen, setTasksOpen] = useState(false);
   const [recruitmentOpen, setRecruitmentOpen] = useState(false);
 
   const isAdministrator = profile?.role === "administrator";
