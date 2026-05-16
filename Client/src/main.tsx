@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import '@fortawesome/fontawesome-free/css/all.min.css'
 import { loadRuntimePublicConfig } from './config/runtimeConfig'
+import { installApiActivityInterceptor } from './utils/apiActivityInterceptor'
+
+// Install global API interceptor to track all mutations across all pages
+installApiActivityInterceptor()
 
 // Register service worker for Firebase messaging
 if ('serviceWorker' in navigator) {

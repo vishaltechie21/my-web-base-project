@@ -93,12 +93,6 @@ export default function MyTeam() {
           </div>
           <div class="mb-4">
              <label class="flex items-center space-x-2">
-              <input type="checkbox" id="agentTata" class="rounded border-neutral-300 text-primary focus:ring-primary" ${agent.is_available_for_calls ? 'checked' : ''} />
-              <span class="text-sm font-medium text-neutral-700">Available for Tata Tele Services</span>
-            </label>
-          </div>
-          <div class="mb-4">
-             <label class="flex items-center space-x-2">
               <input type="checkbox" id="agentCallerDesk" class="rounded border-neutral-300 text-primary focus:ring-primary" ${agent.preferences?.is_available_for_callerdesk ? 'checked' : ''} />
               <span class="text-sm font-medium text-neutral-700">Available for CallerDesk</span>
             </label>

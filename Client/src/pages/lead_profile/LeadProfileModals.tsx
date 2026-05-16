@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react'
 import Swal from 'sweetalert2'
+import { useActivityLog } from '../../hooks/useActivityLog'
 import TaskListModal from '../../components/TaskListModal'
 import DealConversionModal from '../../components/DealConversionModal'
 import DealClosedWonModal from '../../components/DealClosedWonModal'
@@ -68,6 +69,8 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
         setCallDescriptionDetails
     } = props
 
+    const { logActivity } = useActivityLog()
+
     const handleCallInit = useCallback(async () => {
         if (!profile?.organization_token || (!lead.phone && !lead.mobile)) {
             alert('No phone number available for this lead')
@@ -106,6 +109,12 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                     'initiated',
                     0
                 )
+                logActivity('call_initiated', 'action', {
+                    leadId: lead.id,
+                    leadName: lead.full_name || lead.first_name || 'Unknown',
+                    phoneNumber: lead.phone || lead.mobile || '',
+                    callId: result.callId
+                })
 
                 // Only show status change modal if lead is "Not Contacted"
                 // If already "Attempted to Contact" or "Contacted", just show success message
@@ -139,7 +148,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
             console.error('Error initiating call:', error)
             alert('Failed to initiate call')
         }
-    }, [lead.id, lead.mobile, lead.phone, lead.status, profile?.organization_token, setShowCallModal, setPendingStatusChange, setShowStatusChangeModal])
+    }, [lead.id, lead.mobile, lead.phone, lead.status, lead.first_name, lead.full_name, profile?.organization_token, setShowCallModal, setPendingStatusChange, setShowStatusChangeModal, logActivity])
 
     const handleReopenFetch = useCallback(async () => {
         if (!lead.id) {

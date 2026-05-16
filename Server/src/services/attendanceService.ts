@@ -43,7 +43,7 @@ export class AttendanceService {
     // 1. Working day validation
     const { data: userData, error: userError } = await supabase
       .from('users')
-      .select('working_day_plan_id')
+      .select('working_day_plan_id, shift_id')
       .eq('id', userId)
       .single();
 
@@ -79,6 +79,20 @@ export class AttendanceService {
       throw new Error('Attendance already marked for this date');
     }
 
+    // Calculate automatic remark if not provided
+    let finalRemarks = remarks;
+    if (!finalRemarks && userData?.shift_id) {
+      const { data: shift } = await supabase
+        .from('working_shifts')
+        .select('start_time, grace_minutes')
+        .eq('id', userData.shift_id)
+        .single();
+
+      if (shift && shift.start_time) {
+        finalRemarks = AttendanceService.calculateAttendanceRemark(checkInTime, shift);
+      }
+    }
+
     const { data: inserted, error } = await supabase
       .from('attendance')
       .insert({
@@ -89,7 +103,7 @@ export class AttendanceService {
         status: 'present',
         biometric_device_id: biometric_device_id || null,
         location: location || null,
-        remarks: remarks || null,
+        remarks: finalRemarks || null,
         break_duration_minutes: 0
       })
       .select()
@@ -194,25 +208,56 @@ export class AttendanceService {
    */
   static async updateAttendance(attendanceId: string, data: Partial<{ status: string; remarks: string | null; check_in_time: string; check_out_time: string; break_duration_minutes: number; total_work_hours: number }>): Promise<unknown> {
     // If times are being updated, we should recalculate work hours if possible
-    if (data.check_in_time || data.check_out_time) {
+    if (data.check_in_time || data.check_out_time || data.remarks === null || data.remarks === undefined || data.remarks === '') {
       // Fetch current record to get missing time if only one is provided
       const { data: current } = await supabase
         .from('attendance')
-        .select('check_in_time, check_out_time, break_duration_minutes')
+        .select('user_id, check_in_time, check_out_time, break_duration_minutes, remarks')
         .eq('id', attendanceId)
         .single();
 
       if (current) {
-        const checkIn = new Date(data.check_in_time || current.check_in_time);
-        const checkOutStr = data.check_out_time || current.check_out_time;
-        
-        if (checkOutStr) {
-          const checkOut = new Date(checkOutStr);
-          const breakMinutes = data.break_duration_minutes !== undefined ? data.break_duration_minutes : (current.break_duration_minutes || 0);
+        // Handle work hours recalculation
+        if (data.check_in_time || data.check_out_time) {
+          const checkIn = new Date(data.check_in_time || current.check_in_time);
+          const checkOutStr = data.check_out_time || current.check_out_time;
           
-          const workMinutes = (checkOut.getTime() - checkIn.getTime()) / (1000 * 60) - breakMinutes;
-          const workHours = workMinutes / 60;
-          data.total_work_hours = Math.max(0, Math.round(workHours * 100) / 100);
+          if (checkOutStr) {
+            const checkOut = new Date(checkOutStr);
+            const breakMinutes = data.break_duration_minutes !== undefined ? data.break_duration_minutes : (current.break_duration_minutes || 0);
+            
+            const workMinutes = (checkOut.getTime() - checkIn.getTime()) / (1000 * 60) - breakMinutes;
+            const workHours = workMinutes / 60;
+            data.total_work_hours = Math.max(0, Math.round(workHours * 100) / 100);
+          }
+        }
+
+        // Handle auto-remarks calculation on update if remarks are missing/cleared
+        if (!data.remarks && (!current.remarks || data.remarks === null || data.remarks === '')) {
+          try {
+            const { data: userData } = await supabase
+              .from('users')
+              .select('shift_id')
+              .eq('id', current.user_id)
+              .single();
+
+            if (userData?.shift_id) {
+              const { data: shift } = await supabase
+                .from('working_shifts')
+                .select('start_time, grace_minutes')
+                .eq('id', userData.shift_id)
+                .single();
+
+              if (shift) {
+                const checkInTime = data.check_in_time || current.check_in_time;
+                if (checkInTime) {
+                  data.remarks = this.calculateAttendanceRemark(checkInTime, shift);
+                }
+              }
+            }
+          } catch (err) {
+            console.error('Error auto-calculating remark on update:', err);
+          }
         }
       }
     }
@@ -226,5 +271,39 @@ export class AttendanceService {
 
     if (error) throw error;
     return updated;
+  }
+  /**
+   * Calculate attendance remark based on shift start time and grace minutes
+   */
+  static calculateAttendanceRemark(checkInTime: string | Date, shift: { start_time: string; grace_minutes: number }): string {
+    try {
+      const checkInDate = typeof checkInTime === 'string' ? new Date(checkInTime) : checkInTime;
+      
+      // Format to HH:mm in IST (Asia/Kolkata) - standard for Indian operations
+      const timeInIST = checkInDate.toLocaleTimeString('en-US', {
+        hour12: false,
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Kolkata'
+      });
+
+      const [checkInHours = 0, checkInMinutes = 0] = timeInIST.split(':').map(Number);
+      const checkInTotalMinutes = checkInHours * 60 + checkInMinutes;
+
+      const [shiftStartHours = 0, shiftStartMinutes = 0] = shift.start_time.split(':').map(Number);
+      const shiftStartTotalMinutes = shiftStartHours * 60 + shiftStartMinutes;
+      const graceTotalMinutes = shiftStartTotalMinutes + (shift.grace_minutes || 0);
+
+      if (checkInTotalMinutes < shiftStartTotalMinutes) {
+        return 'Arrived Early';
+      } else if (checkInTotalMinutes <= graceTotalMinutes) {
+        return 'Arrived On Time';
+      } else {
+        return 'Arrived Late';
+      }
+    } catch (err) {
+      console.error('Error calculating attendance remark:', err);
+      return '';
+    }
   }
 }

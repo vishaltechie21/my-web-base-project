@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
+import { useActivityLog } from '../../hooks/useActivityLog'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
@@ -13,6 +14,7 @@ import { StatCard } from './dashboard/components/StatCard'
 
 export default function EmployeeDocuments() {
   const { data: profile } = useProfile()
+  const { logActivity, flushLogs } = useActivityLog()
   const [loading, setLoading] = useState(true)
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
   const [showUploadForm, setShowUploadForm] = useState(false)
@@ -271,6 +273,13 @@ export default function EmployeeDocuments() {
         icon: 'success',
         confirmButtonText: 'OK'
       })
+
+      // Log activity before reload so it appears in reports
+      logActivity('document_uploaded', 'action', {
+        document_type: uploadForm.document_type,
+        title: uploadForm.title || uploadForm.file?.name
+      })
+      await flushLogs()
 
       setShowUploadForm(false)
       setUploadForm({

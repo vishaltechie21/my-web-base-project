@@ -62,7 +62,7 @@ interface CallFilters {
 export default function CallerDeskPage() {
     const { data: user, loading: profileLoading } = useProfile();
     const { isAuthenticated, loading: authLoading } = useAuth();
-    const { hasPermission } = usePermissions();
+    const { hasPermission, permissions: userPermissions } = usePermissions();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const [callLogs, setCallLogs] = useState<CallLog[]>([]);
@@ -596,7 +596,12 @@ export default function CallerDeskPage() {
                 if (f.type === 'multiselect') {
                     isActive = Array.isArray(f.value) && f.value.length > 0;
                     if (isActive) {
-                        rawSubFilters = (f.value as string[]).map(v => String(v));
+                        // Use displayValues if available (for mapped IDs like managers/agents)
+                        if (f.displayValues && f.displayValues.length > 0) {
+                            rawSubFilters = f.displayValues;
+                        } else {
+                            rawSubFilters = (f.value as string[]).map(v => String(v));
+                        }
                         subFilters = rawSubFilters;
                     }
                 } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -745,6 +750,7 @@ export default function CallerDeskPage() {
                     isCollapsed={isFilterCollapsed && !isFilterHovered}
                     onClose={() => setShowZohoFilters(false)}
                     hiddenFilterIds={['calling_platform']}
+                    userPermissions={userPermissions}
                 />
             </div>
             <div className="flex-1 overflow-y-auto bg-neutral-50 px-8 py-8 transition-all duration-300">

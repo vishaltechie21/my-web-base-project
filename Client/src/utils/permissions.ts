@@ -1,4 +1,4 @@
-import type { OrganizationPermission, CrmUserProfile } from '../types/user'
+import type { OrganizationPermission, CrmUserProfile, CRMFeature } from '../types/user'
 import { SessionContextApi } from '../services/sessionContextService'
 
 // Re-export OrganizationPermission for use in other modules
@@ -48,7 +48,14 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_lost_deals: 'Access to view lost deals history',
   access_reopen_requests: 'Access to view and manage deal reopen requests',
   create_task: 'Allow creating new tasks on leads and deals',
-  recruitment: 'Manage job applications and recruitment'
+  recruitment: 'Manage job applications and recruitment',
+  access_agent_filter: 'Allow to view agent filter with CallerDesk availability active',
+  access_agent_filter_leads: 'Allow to view agent filter in Leads with CallerDesk availability active',
+  access_agent_filter_tasks: 'Allow to view agent filter in Tasks with CallerDesk availability active',
+  access_agent_filter_calls: 'Allow to view agent filter in Calls with CallerDesk availability active',
+  access_agent_filter_deals: 'Allow to view agent filter in Deals with CallerDesk availability active',
+  manage_unit_timeline: 'Allow editing and deleting events in the Unit Timeline',
+  edit_unit_btn: 'Allow updating unit details'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -69,7 +76,14 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_won_deals',
   'access_lost_deals',
   'access_reopen_requests',
-  'create_task'
+  'create_task',
+  'access_agent_filter',
+  'access_agent_filter_leads',
+  'access_agent_filter_tasks',
+  'access_agent_filter_calls',
+  'access_agent_filter_deals',
+  'manage_unit_timeline',
+  'edit_unit_btn'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -201,8 +215,55 @@ export function hasPermissionSync(
 ): boolean {
   if (!user) return false
 
-  // âœ… Administrator has full access
-  if (user.role === 'administrator') return true
+  // ✅ Administrator and Organization have full access unless restricted by features
+  if (user.role === 'administrator' || user.role === 'organization') {
+    // If user has restricted features, we must check if the permission requires a feature
+    if (user.features && user.features.length > 0) {
+      const permissionToFeatureMap: Partial<Record<OrganizationPermission, string>> = {
+        'access_leads': 'leads',
+        'access_leads_readonly': 'leads',
+        'access_lead_profile': 'leads',
+        'export_leads': 'leads',
+        'access_deals': 'deals',
+        'access_won_deals': 'deals',
+        'access_lost_deals': 'deals',
+        'access_reopen_requests': 'deals',
+        'export_deals': 'deals',
+        'access_open_tasks': 'tasks',
+        'access_closed_tasks': 'tasks',
+        'access_task_performance': 'tasks',
+        'create_task': 'tasks',
+        'export_tasks': 'tasks',
+        'access_call_history': 'calling',
+        'access_caller_desk': 'calling',
+        'export_calls': 'calling',
+        'manage_assignment_rules': 'assignment_rules',
+        'manage_attendance': 'hrms',
+        'approve_leaves': 'hrms',
+        'manage_performance': 'hrms',
+        'manage_documents': 'hrms',
+        'manage_onboarding': 'hrms',
+        'manage_offboarding': 'hrms',
+        'configure_payroll': 'hrms',
+        'manage_payroll_management': 'hrms',
+        'view_payroll': 'hrms',
+        'generate_payroll': 'hrms',
+        'approve_payroll_admin': 'hrms',
+        'approve_payroll_org': 'hrms',
+        'configure_biometric': 'hrms',
+        'manage_hr_tasks': 'hrms',
+        'manage_departments': 'hrms',
+        'manage_unit_timeline': 'units',
+        'edit_unit_btn': 'units'
+      };
+
+      const requiredFeature = permissionToFeatureMap[permission];
+      if (requiredFeature) {
+        return user.features.includes(requiredFeature as CRMFeature);
+      }
+    }
+    return true;
+  }
 
   // âœ… Use the provided list if available (this is the most fresh data from context)
   if (orgPermissions) {
@@ -229,13 +290,13 @@ export function hasPermissionSync(
 export async function getUserPermissions(user: CrmUserProfile | null): Promise<OrganizationPermission[]> {
   if (!user) return []
 
-  // Administrator is read-only
-  if (user.role === 'administrator') {
-    return []
+  // Administrator and Organization get full permissions (usually filtered by features in UI)
+  if (user.role === 'administrator' || user.role === 'organization') {
+    return getAvailablePermissions()
   }
 
-  // Organization and HR get permissions from their own record
-  if (user.role === 'organization' || user.role === 'hr') {
+  // HR get permissions from their own record
+  if (user.role === 'hr') {
     return user.permissions || []
   }
 

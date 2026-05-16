@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, useCallback } from 'react'
+import type { OrganizationPermission } from '../../types/user'
 import { supabase } from '../../lib/supabase'
 import { NumberInput } from '../NumberInput'
 import { formatDate } from '../../utils/dateFormat'
@@ -70,6 +71,7 @@ interface ZohoStyleFilterPanelProps {
   onInventoryScopeChange?: (scope: 'grid' | 'list') => void
   hiddenFilterIds?: string[]
   disablePersistence?: boolean
+  userPermissions?: OrganizationPermission[]
 }
 
 const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFilterPanelProps>(({
@@ -87,6 +89,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   onInventoryScopeChange,
   hiddenFilterIds,
   disablePersistence = false,
+  userPermissions,
 }, ref) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -144,7 +147,25 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           ? 'calls'
           : entityType
   const isTeamsEntity = normalizedEntityType === 'teams'
+
+  // Determine module-specific agent filter permission based on entity type
+  // This permission is ONLY relevant for the 'other' role — it restricts agent lists
+  // to those with is_available_for_callerdesk=true. All other roles (admin, organization,
+  // manager, hr, agent) see the full agent list regardless of permissions.
+  const hasAgentFilterPermission = (() => {
+    if (userRole !== 'other') return false
+    if (!userPermissions) return false
+    // Map normalizedEntityType to the corresponding module-specific permission
+    if (normalizedEntityType === 'leads') return userPermissions.includes('access_agent_filter_leads')
+    if (normalizedEntityType === 'deals') return userPermissions.includes('access_agent_filter_deals')
+    if (normalizedEntityType === 'calls') return userPermissions.includes('access_agent_filter_calls')
+    if (normalizedEntityType === 'employees' || normalizedEntityType === 'activities') return userPermissions.includes('access_agent_filter_tasks')
+    // Fallback to the generic permission for any other entity types
+    return userPermissions.includes('access_agent_filter')
+  })()
   const hiddenFilterIdSet = hiddenFilterIds && hiddenFilterIds.length > 0 ? new Set(hiddenFilterIds) : null
+
+
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = useCallback((newFilters: FieldFilter[]): FieldFilter[] => {
     if (disablePersistence) return newFilters
@@ -316,7 +337,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   // Fetch agents and managers for organization users in leads, deals, and activities pages
   useEffect(() => {
-    if (userRole === 'organization' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && organizationId) {
+    if ((userRole === 'organization' || (userRole === 'other' && hasAgentFilterPermission)) && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && organizationId) {
       const fetchAgentsAndManagers = async () => {
         try {
           // Fetch managers for this organization
@@ -329,33 +350,34 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
           if (!managersError && managersData) {
             setManagers(managersData)
+          }
 
-            // Fetch agents under these managers
-            if (managersData.length > 0) {
-              const managerIds = managersData.map(m => m.id)
+          // Fetch ALL agents for the organization
+          let agentQuery = supabase
+            .from('users')
+            .select('id, name, parent_id')
+            .eq('role', 'agent')
+            .eq('organization_id', organizationId)
+            .order('name')
 
-              // Fetch agents with their manager information
-              const { data: agentsData, error: agentsError } = await supabase
-                .from('users')
-                .select('id, name, parent_id')
-                .eq('role', 'agent')
-                .in('parent_id', managerIds)
-                .order('name')
+          if (hasAgentFilterPermission) {
+            agentQuery = agentQuery.contains('preferences', { is_available_for_callerdesk: true })
+          }
 
-              if (!agentsError && agentsData) {
-                // Map agents with manager info
-                const agentsWithManager = agentsData.map(agent => {
-                  const manager = managersData.find(m => m.id === agent.parent_id)
-                  return {
-                    id: agent.id,
-                    name: agent.name,
-                    manager_id: agent.parent_id || '',
-                    manager_name: manager?.name || ''
-                  }
-                })
-                setAgents(agentsWithManager)
+          const { data: agentsData, error: agentsError } = await agentQuery
+
+          if (!agentsError && agentsData) {
+            // Map agents with manager info
+            const agentsWithManager = agentsData.map(agent => {
+              const manager = managersData?.find(m => m.id === agent.parent_id)
+              return {
+                id: agent.id,
+                name: agent.name,
+                manager_id: agent.parent_id || '',
+                manager_name: manager?.name || ''
               }
-            }
+            })
+            setAgents(agentsWithManager)
           }
         } catch (error) {
           console.error('Error fetching agents and managers:', error)
@@ -363,7 +385,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchAgentsAndManagers()
     }
-  }, [userRole, entityType, organizationId, normalizedEntityType])
+  }, [userRole, entityType, organizationId, normalizedEntityType, hasAgentFilterPermission])
 
   useEffect(() => {
     if (userRole === 'organization' && normalizedEntityType === 'teams' && organizationId) {
@@ -395,12 +417,18 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const fetchManagerAgents = async () => {
         try {
           // Fetch agents under this manager
-          const { data: agentsData, error: agentsError } = await supabase
+          let agentQuery = supabase
             .from('users')
             .select('id, name, parent_id')
             .eq('role', 'agent')
             .eq('parent_id', userId)
             .order('name')
+
+          if (hasAgentFilterPermission) {
+            agentQuery = agentQuery.contains('preferences', { is_available_for_callerdesk: true })
+          }
+
+          const { data: agentsData, error: agentsError } = await agentQuery
 
           if (!agentsError && agentsData) {
             // Map agents for manager
@@ -418,7 +446,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchManagerAgents()
     }
-  }, [userRole, entityType, userId, normalizedEntityType])
+  }, [userRole, entityType, userId, normalizedEntityType, hasAgentFilterPermission])
 
   // Fetch employees for attendance, documents, and employees pages
   useEffect(() => {
@@ -432,6 +460,10 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
               .eq('organization_id', organizationId)
               .eq('role', 'agent')
               .order('name')
+
+            if (hasAgentFilterPermission) {
+              query = query.contains('preferences', { is_available_for_callerdesk: true })
+            }
 
             if (userRole === 'manager') {
               query = query.eq('parent_id', userId)
@@ -459,6 +491,10 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             .eq('organization_id', organizationId)
             .in('role', ['manager', 'agent', 'hr', 'other'])
             .order('name')
+
+          if (hasAgentFilterPermission) {
+            query = query.contains('preferences', { is_available_for_callerdesk: true })
+          }
 
           // For manager role, only show their team
           if (userRole === 'manager') {
@@ -488,7 +524,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchEmployees()
     }
-  }, [entityType, organizationId, userRole, userId, normalizedEntityType])
+  }, [entityType, organizationId, userRole, userId, normalizedEntityType, hasAgentFilterPermission])
 
   // Fetch agents for calls page - optimized by fetching from users table
   useEffect(() => {
@@ -496,12 +532,18 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const fetchCallsAgents = async () => {
         try {
           // Fetch all agents for this organization instead of scanning huge call_logs table
-          const { data, error } = await supabase
+          let callsAgentQuery = supabase
             .from('users')
             .select('id, name')
             .eq('organization_id', organizationId)
             .eq('role', 'agent')
             .order('name');
+
+          if (hasAgentFilterPermission) {
+            callsAgentQuery = callsAgentQuery.contains('preferences', { is_available_for_callerdesk: true });
+          }
+
+          const { data, error } = await callsAgentQuery;
 
           if (!error && data) {
             const callsAgents = data.map(agent => ({
@@ -520,7 +562,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchCallsAgents()
     }
-  }, [entityType, organizationId, normalizedEntityType])
+  }, [entityType, organizationId, normalizedEntityType, hasAgentFilterPermission])
 
   // Fetch subsources for leads page
   useEffect(() => {
@@ -890,8 +932,8 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         return [...baseFilters, orgFilter]
       }
 
-      // Add Agent and Manager filters for organization users
-      if (userRole === 'organization') {
+      // Add Agent and Manager filters for organization users and other users with permission
+      if (userRole === 'organization' || (userRole === 'other' && hasAgentFilterPermission)) {
         const additionalFilters: FieldFilter[] = []
 
         // Add Manager filter if managers are loaded
@@ -999,7 +1041,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         })
       }
 
-      if (userRole === 'organization' && agents.length > 0) {
+      if ((userRole === 'organization' || (userRole === 'other' && hasAgentFilterPermission)) && agents.length > 0) {
         baseFilters.push({
           id: 'agent_id',
           field: 'id',
@@ -1430,7 +1472,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         }
       ]
 
-      if (agents.length > 0) {
+      if (agents.length > 0 && (userRole !== 'other' || hasAgentFilterPermission)) {
         const agentFilter: FieldFilter = {
           id: 'agent_id',
           field: 'agent_id',
@@ -1696,8 +1738,8 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         return [...baseFilters, orgFilter]
       }
 
-      // Add Agent and Manager filters for organization users
-      if (userRole === 'organization') {
+      // Add Agent and Manager filters for organization users and other users with permission
+      if (userRole === 'organization' || (userRole === 'other' && hasAgentFilterPermission)) {
         const additionalFilters: FieldFilter[] = []
 
         // Add Manager filter if managers are loaded
@@ -1844,8 +1886,8 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         return [...baseFilters, orgFilter]
       }
 
-      // Add Agent and Manager filters for organization users
-      if (userRole === 'organization') {
+      // Add Agent and Manager filters for organization users and other users with permission
+      if (userRole === 'organization' || (userRole === 'other' && hasAgentFilterPermission)) {
         const additionalFilters: FieldFilter[] = []
 
         // Add Manager filter if managers are loaded
@@ -2020,6 +2062,9 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         }
       ]
+      if (userRole === 'other' && !hasAgentFilterPermission) {
+        return filters.filter(f => f.id !== 'user_id')
+      }
       return filters
     } else if (normalizedEntityType === 'employees' || normalizedEntityType === 'teams') {
       const filters: FieldFilter[] = [
@@ -2073,12 +2118,17 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         }
       ]
+      if (userRole === 'other' && !hasAgentFilterPermission) {
+        return filters.filter(f => f.id !== 'id')
+      }
       return filters
     }
     return []
-  }, [normalizedEntityType, departments, statusOptions, formNames, subsources, websiteSources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions])
+  }, [normalizedEntityType, departments, statusOptions, formNames, subsources, websiteSources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions, hasAgentFilterPermission])
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
+
+
 
   // Load saved filters on mount and when entity changes
   useEffect(() => {
@@ -2125,23 +2175,23 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [organizations, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
-  // Update fieldFilters when agents or managers are loaded for organization users
+  // Update fieldFilters when agents or managers are loaded for organization or permitted users
   useEffect(() => {
-    if (userRole === 'organization' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities' || normalizedEntityType === 'teams') && (agents.length > 0 || managers.length > 0)) {
+    if ((userRole === 'organization' || (userRole === 'other' && hasAgentFilterPermission)) && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities' || normalizedEntityType === 'teams') && (agents.length > 0 || managers.length > 0)) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [agents, managers, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters])
+  }, [agents, managers, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters, hasAgentFilterPermission])
 
-  // Update fieldFilters when agents are loaded for HR users (employees page)
+  // Update fieldFilters when agents are loaded for HR users or permitted other users (employees page)
   useEffect(() => {
-    if (userRole === 'hr' && (normalizedEntityType === 'employees' || normalizedEntityType === 'attendance' || normalizedEntityType === 'documents') && agents.length > 0) {
+    if ((userRole === 'hr' || (userRole === 'other' && hasAgentFilterPermission)) && (normalizedEntityType === 'employees' || normalizedEntityType === 'attendance' || normalizedEntityType === 'documents') && agents.length > 0) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [agents, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters])
+  }, [agents, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters, hasAgentFilterPermission])
 
   // Update fieldFilters when departments are loaded
   useEffect(() => {
