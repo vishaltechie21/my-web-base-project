@@ -61,6 +61,48 @@ class TimelineService {
   }
 
   /**
+   * Get all timeline events for a job application with notes
+   */
+  async getJobApplicationTimelineEvents(applicationId: string): Promise<TimelineEventWithNotes[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/timeline/job-applications/${applicationId}`, {
+        headers: getAuthHeaders()
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch job application timeline events');
+      }
+
+      const result = await response.json();
+      return result.data || [];
+    } catch (error) {
+      console.error('Error fetching job application timeline events:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get all timeline events for a recruitment application with notes
+   */
+  async getRecruitmentTimelineEvents(applicationId: string): Promise<TimelineEventWithNotes[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/timeline/recruitment/${applicationId}`, {
+        headers: getAuthHeaders()
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch recruitment timeline events');
+      }
+
+      const result = await response.json();
+      return result.data || [];
+    } catch (error) {
+      console.error('Error fetching recruitment timeline events:', error);
+      throw error;
+    }
+  }
+
+  /**
    * Create a new timeline event
    */
   async createTimelineEvent(eventData: CreateTimelineEventData): Promise<string> {

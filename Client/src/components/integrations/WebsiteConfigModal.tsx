@@ -21,6 +21,7 @@ interface WebsiteConfigModalProps {
     website_name: string;
     website_url: string;
     rule_id: string | null;
+    source_type?: 'lead' | 'job_application';
   } | null;
 }
 
@@ -57,6 +58,7 @@ export default function WebsiteConfigModal({
   const [websiteName, setWebsiteName] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [selectedRuleId, setSelectedRuleId] = useState<string>('');
+  const [sourceType, setSourceType] = useState<'lead' | 'job_application'>('lead');
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,10 +115,12 @@ export default function WebsiteConfigModal({
         setWebsiteName(website.website_name);
         setWebsiteUrl(website.website_url);
         setSelectedRuleId(website.rule_id || '');
+        setSourceType(website.source_type || 'lead');
       } else {
         setWebsiteName('');
         setWebsiteUrl('');
         setSelectedRuleId('');
+        setSourceType('lead');
       }
       setError(null);
       setFormFieldsResult(null);
@@ -400,6 +404,7 @@ export default function WebsiteConfigModal({
             website_name: websiteName.trim(),
             website_url: websiteUrl.trim(),
             rule_id: selectedRuleId || null,
+            source_type: sourceType,
           }
         );
       } else {
@@ -408,6 +413,7 @@ export default function WebsiteConfigModal({
           website_name: websiteName.trim(),
           website_url: websiteUrl.trim(),
           rule_id: selectedRuleId || null,
+          source_type: sourceType,
         });
       }
 
@@ -587,6 +593,35 @@ export default function WebsiteConfigModal({
                 </div>
               );
             })()}
+          </div>
+
+          {/* Source Type Dropdown */}
+          <div className="mb-4">
+            <label htmlFor="source-type" className="block text-sm font-medium text-neutral-700 mb-2">
+              Source Type
+            </label>
+            <select
+              id="source-type"
+              value={sourceType}
+              onChange={(e) => setSourceType(e.target.value as 'lead' | 'job_application')}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              disabled={loading}
+            >
+              <option value="lead">Lead (CRM Lead Pipeline)</option>
+              <option value="job_application">Job Application (HRMS Recruitment)</option>
+            </select>
+            <p className="mt-1 text-sm text-neutral-500">
+              {sourceType === 'lead'
+                ? 'Form submissions from this website will create CRM leads'
+                : 'Form submissions from this website will create job applications in the HRMS recruitment'
+              }
+            </p>
+            {sourceType === 'job_application' && (
+              <div className="mt-2 p-3 bg-info/10 border border-info/20 rounded-lg text-xs text-neutral-700">
+                <i className="fas fa-info-circle mr-1.5 text-info"></i>
+                <strong>Job Application Mode:</strong> Incoming submissions will be treated as job applications, auto-assigned to HR users with the <strong>Recruitment</strong> permission, and appear in the HRMS Recruitment → Job Applications dashboard.
+              </div>
+            )}
           </div>
 
           

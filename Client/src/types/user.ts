@@ -87,6 +87,7 @@ export type OrganizationPermission =
   | 'access_lost_deals'
   | 'access_reopen_requests'
   | 'create_task'
+  | 'recruitment'
   | 'access_agent_filter'
   | 'access_agent_filter_leads'
   | 'access_agent_filter_tasks'

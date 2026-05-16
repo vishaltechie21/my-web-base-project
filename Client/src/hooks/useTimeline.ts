@@ -14,7 +14,7 @@ interface UseTimelineResult {
   refreshEvents: () => Promise<void>;
 }
 
-export function useTimeline(leadId: string): UseTimelineResult {
+export function useTimeline(leadId: string, entityType: 'lead' | 'job_application' | 'recruitment' = 'lead'): UseTimelineResult {
   const [events, setEvents] = useState<TimelineEventWithNotes[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,14 +26,21 @@ export function useTimeline(leadId: string): UseTimelineResult {
     setError(null);
 
     try {
-      const timelineEvents = await timelineService.getLeadTimelineEvents(leadId);
+      let timelineEvents;
+      if (entityType === 'job_application') {
+        timelineEvents = await timelineService.getJobApplicationTimelineEvents(leadId);
+      } else if (entityType === 'recruitment') {
+        timelineEvents = await timelineService.getRecruitmentTimelineEvents(leadId);
+      } else {
+        timelineEvents = await timelineService.getLeadTimelineEvents(leadId);
+      }
       setEvents(timelineEvents);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch timeline events');
     } finally {
       setLoading(false);
     }
-  }, [leadId]);
+  }, [leadId, entityType]);
 
   const createEvent = useCallback(async (eventData: CreateTimelineEventData): Promise<string> => {
     try {
@@ -118,3 +125,5 @@ export function useTimeline(leadId: string): UseTimelineResult {
     refreshEvents
   };
 }
+
+export type { TimelineEventWithNotes };

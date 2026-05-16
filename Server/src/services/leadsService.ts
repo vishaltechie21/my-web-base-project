@@ -352,6 +352,48 @@ export class LeadsService {
       console.error('Supabase updateLead error:', error);
       throw new Error(error.message || 'Failed to update lead');
     }
+
+    // Add timeline events for status or stage changes
+    const oldStatus = (existing as any).status;
+    const newStatus = cleanUpdateData.status;
+    
+    if (newStatus && newStatus !== oldStatus) {
+      await supabase.from('timeline_events').insert({
+        lead_id: id,
+        organization_id: (existing as any).organization_id,
+        agent_id: userId,
+        event_type: 'status_change',
+        event_subtype: 'status_updated',
+        title: `Status changed from ${oldStatus || 'Not Contacted'} to ${newStatus}`,
+        description: `Lead status was updated to ${newStatus}`,
+        metadata: {
+          old_status: oldStatus || 'Not Contacted',
+          new_status: newStatus
+        },
+        is_system: true
+      });
+    }
+
+    const oldStage = (existing as any).deal_stage;
+    const newStage = cleanUpdateData.deal_stage;
+    
+    if (newStage && newStage !== oldStage) {
+      await supabase.from('timeline_events').insert({
+        lead_id: id,
+        organization_id: (existing as any).organization_id,
+        agent_id: userId,
+        event_type: 'status_change',
+        event_subtype: 'stage_updated',
+        title: `Deal Stage changed from ${oldStage || 'Qualified'} to ${newStage}`,
+        description: `Deal stage was updated to ${newStage}`,
+        metadata: {
+          old_stage: oldStage || 'Qualified',
+          new_stage: newStage
+        },
+        is_system: true
+      });
+    }
+
     return data;
   }
 
