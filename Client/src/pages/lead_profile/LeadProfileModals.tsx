@@ -148,7 +148,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
             console.error('Error initiating call:', error)
             alert('Failed to initiate call')
         }
-    }, [lead.id, lead.mobile, lead.phone, lead.status, profile?.organization_token, setShowCallModal, setPendingStatusChange, setShowStatusChangeModal])
+    }, [lead.id, lead.mobile, lead.phone, lead.status, lead.first_name, lead.full_name, profile?.organization_token, setShowCallModal, setPendingStatusChange, setShowStatusChangeModal, logActivity])
 
     const handleReopenFetch = useCallback(async () => {
         if (!lead.id) {

@@ -2,7 +2,6 @@ import { NavLink } from "react-router-dom";
 import { useState, type MouseEvent, useMemo } from "react";
 import { useProfile } from "../../hooks/useProfile";
 import { hasPermissionSync } from "../../utils/permissions";
-import { getRoleBasedRoute } from "../../utils/roleBasedRoutes";
 import { usePermissions } from "./permissions-context";
 import { useNavigationGuard } from "../../hooks/useNavigationGuard";
 
@@ -140,7 +139,7 @@ export default function HRMSSidebarNav({
   const isManager = profile?.role === "manager";
   const isAgent = profile?.role === "agent";
   const isOther = profile?.role === "other";
-  const { hasPermission, permissions: contextPermissions } = usePermissions();
+  const { permissions: contextPermissions } = usePermissions();
 
   const { guardState: navigationGuard, attemptNavigation: attemptGuardNavigation } = useNavigationGuard();
   const guardProps = useMemo(() => ({
@@ -172,7 +171,7 @@ export default function HRMSSidebarNav({
     isAdministrator ||
     isOrganization ||
     hasPermissionSync(profile, "manage_documents", contextPermissions);
-  const canManageHrTasks =
+  const _canManageHrTasks =
     isAdministrator ||
     isOrganization ||
     hasPermissionSync(profile, "manage_hr_tasks", contextPermissions);

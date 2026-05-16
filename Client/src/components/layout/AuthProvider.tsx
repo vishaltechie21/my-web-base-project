@@ -129,7 +129,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           localStorage.removeItem('user_session')
           window.dispatchEvent(new CustomEvent('sessionUpdated'))
         }
-      } catch (e) {
+      } catch (_e) {
         // Silent fail on network errors during background check
       }
     }, 5000)
@@ -139,8 +139,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Listen for session revocation events from the backend
   useEffect(() => {
-    const handleAuthError = (event: CustomEvent) => {
-      const { status, message } = event.detail || {}
+    const handleAuthError = (event: Event) => {
+      const customEvent = event as CustomEvent
+      const { status, message } = customEvent.detail || {}
       if (status === 403 || message?.includes('revoked')) {
         console.log('🔴 Session revoked, logging out...')
         setSession(null)
@@ -149,8 +150,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    window.addEventListener('authError' as any, handleAuthError)
-    return () => window.removeEventListener('authError' as any, handleAuthError)
+    window.addEventListener('authError', handleAuthError)
+    return () => window.removeEventListener('authError', handleAuthError)
   }, [])
 
   // Global fetch interceptor to catch 403 errors
@@ -170,12 +171,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               localStorage.removeItem('user_session')
               window.dispatchEvent(new CustomEvent('sessionUpdated'))
             }
-          } catch (e) {
+          } catch (_e) {
             // Ignore JSON parse errors
           }
         }
         return response
-      } catch (error) {
+      } catch (_error) {
         return originalFetch.apply(this, args)
       }
     }

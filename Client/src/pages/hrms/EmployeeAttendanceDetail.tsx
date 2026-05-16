@@ -160,7 +160,7 @@ export default function EmployeeAttendanceDetail() {
     setEditedRemark('')
   }
 
-  const handleRemarkSave = async (recordId: string, status: string) => {
+  const handleRemarkSave = async (recordId: string, _status: string) => {
     if (!profile) return
     try {
       const attendanceService = new AttendanceService(profile)

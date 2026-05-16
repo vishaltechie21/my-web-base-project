@@ -26,7 +26,7 @@ export const ActivityTracker = () => {
       pathname: location.pathname,
       search: location.search
     })
-  }, [location.pathname, logActivity])
+  }, [location.pathname, location.search, logActivity])
 
   // Track API mutations via the global interceptor
   useEffect(() => {

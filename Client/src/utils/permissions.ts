@@ -1,4 +1,4 @@
-import type { OrganizationPermission, CrmUserProfile } from '../types/user'
+import type { OrganizationPermission, CrmUserProfile, CRMFeature } from '../types/user'
 import { SessionContextApi } from '../services/sessionContextService'
 
 // Re-export OrganizationPermission for use in other modules
@@ -257,7 +257,7 @@ export function hasPermissionSync(
 
       const requiredFeature = permissionToFeatureMap[permission];
       if (requiredFeature) {
-        return user.features.includes(requiredFeature as any);
+        return user.features.includes(requiredFeature as CRMFeature);
       }
     }
     return true;

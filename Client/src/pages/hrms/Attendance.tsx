@@ -7,7 +7,6 @@ import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import { BiometricService } from '../../services/biometricService'
 import { ShiftService } from '../../services/shiftService'
-import { UserService } from '../../services/userService'
 import { supabase } from '../../lib/supabase'
 
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
@@ -1189,7 +1188,7 @@ export default function Attendance() {
           const attendanceService = new AttendanceService(profile!)
           await attendanceService.updateAttendance(record.id, updates)
         }
-        let remarks = manualForm.remarks
+        const remarks = manualForm.remarks
 
         const createdRecord = await attendanceService.markAttendance(
           manualForm.employee_id,

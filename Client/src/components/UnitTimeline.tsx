@@ -26,7 +26,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
   // AND NOT if manage_unit_timeline:false is explicitly present
   const canManageTimeline = (() => {
     // Check for explicit denial string
-    if (profile?.permissions?.includes('manage_unit_timeline:false' as any)) return false;
+    if ((profile?.permissions as string[])?.includes('manage_unit_timeline:false')) return false;
 
     // Administrators with restricted features must have the 'units' feature
     if (profile?.role === 'administrator' && profile.features && profile.features.length > 0) {

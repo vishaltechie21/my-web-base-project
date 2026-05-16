@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Socket } from 'socket.io-client'
 import { metaSocket } from '../../lib/socket'
 import { useProfile } from '../../hooks/useProfile'
 import { toast } from 'sonner'
@@ -11,7 +12,7 @@ interface SocketProviderProps {
 
 export function SocketProvider({ children }: SocketProviderProps) {
   const [isConnected, setIsConnected] = useState(false);
-  const [socket, setSocket] = useState<any>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
   const { data: profile } = useProfile();
 
   useEffect(() => {

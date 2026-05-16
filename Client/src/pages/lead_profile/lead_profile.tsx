@@ -1666,7 +1666,7 @@ export default function LeadProfile() {
                 icon: 'error'
             })
         }
-    }, [lead, individualFieldValues, handleCancelIndividualEdit])
+    }, [lead, individualFieldValues, handleCancelIndividualEdit, logActivity])
 
     // Update function refs
     useEffect(() => {

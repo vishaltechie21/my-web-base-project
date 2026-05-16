@@ -100,7 +100,7 @@ export default function PlotDetailsModal({
   // AND NOT if edit_unit_btn:false is explicitly present
   const canEditUnit = useMemo(() => {
     // Check for explicit denial string
-    if (profile?.permissions?.includes('edit_unit_btn:false' as any)) return false;
+    if ((profile?.permissions as string[])?.includes('edit_unit_btn:false')) return false;
 
     // Administrators with restricted features must have the 'units' feature
     if (profile?.role === 'administrator' && profile.features && profile.features.length > 0) {

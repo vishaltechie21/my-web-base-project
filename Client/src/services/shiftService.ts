@@ -197,7 +197,19 @@ export class ShiftService {
     checkInTime: Date,
     shift: WorkingShift
   ): ShiftRemarkType | string {
-    return ''
+    const [startH, startM] = shift.start_time.split(':').map(Number)
+    const shiftStart = new Date(checkInTime)
+    shiftStart.setHours(startH ?? 0, startM ?? 0, 0, 0)
+
+    const diffInMinutes = (checkInTime.getTime() - shiftStart.getTime()) / (1000 * 60)
+
+    if (diffInMinutes > shift.grace_minutes) {
+      return 'Arrived Late'
+    } else if (diffInMinutes < 0) {
+      return 'Arrived Early'
+    } else {
+      return 'Arrived On Time'
+    }
   }
 
   /**
