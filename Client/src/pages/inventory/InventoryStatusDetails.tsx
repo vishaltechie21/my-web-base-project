@@ -47,6 +47,15 @@ export default function InventoryStatusDetails() {
         return s.replace('_', ' ').toUpperCase();
     }
 
+    const statusDisplayName =
+        status === 'totalUnits' ? 'Total' :
+            status === 'availableUnits' ? 'Available' :
+                status === 'bookedUnits' ? UI_TERMINOLOGY.SOLD :
+                    status === 'holdUnits' ? 'On Hold' :
+                        status === 'strongHoldUnits' ? 'Strong Hold' :
+                            status === 'soldUnits' ? 'Registered' :
+                                status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').trim()
+
     if (loading) return <Loader label="Loading unit details..." />
 
     return (
@@ -62,38 +71,42 @@ export default function InventoryStatusDetails() {
                     </button>
                     <h1 className="text-3xl font-bold text-neutral-800 capitalize">
                         {days === 0 ? "Today's " : days !== undefined ? `Recent ` : "Total "}
-                        {status === 'totalUnits' ? 'Total' : 
-                         status === 'availableUnits' ? 'Available' :
-                         status === 'bookedUnits' ? UI_TERMINOLOGY.SOLD : 
-                         status === 'holdUnits' ? 'On Hold' :
-                         status === 'strongHoldUnits' ? 'Strong Hold' :
-                         status === 'soldUnits' ? 'Registered' :
-                         status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').trim()} Units
+                        {statusDisplayName} Units
                     </h1>
                     <p className="text-neutral-500 mt-1">
                         {days === 0 ? "Units updated today" : days !== undefined ? `Units updated in the last ${days} days` : "Detailed list of units currently"} in {
                             status === 'totalUnits' ? 'all' :
-                            status === 'availableUnits' ? 'available' :
-                            status === 'bookedUnits' ? UI_TERMINOLOGY.SOLD.toLowerCase() : 
-                            status === 'holdUnits' ? 'on hold' :
-                            status === 'strongHoldUnits' ? 'strong hold' :
-                            status === 'soldUnits' ? 'registered' :
-                            status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').toLowerCase().trim()
+                                status === 'availableUnits' ? 'available' :
+                                    status === 'bookedUnits' ? UI_TERMINOLOGY.SOLD.toLowerCase() :
+                                        status === 'holdUnits' ? 'on hold' :
+                                            status === 'strongHoldUnits' ? 'strong hold' :
+                                                status === 'soldUnits' ? 'registered' :
+                                                    status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').toLowerCase().trim()
                         } status
                     </p>
                 </div>
-                <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-neutral-100 min-w-[140px] relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-1 h-full bg-primary/20"></div>
-                    <span className="text-sm font-semibold text-neutral-500 uppercase tracking-wider block">
-                        {days !== undefined ? "Period Count" : "Total Count"}
-                    </span>
-                    <div className="flex items-baseline gap-2">
-                        <span className="text-2xl font-bold text-neutral-800">{units.length}</span>
-                        {days !== undefined && (
-                            <span className="text-[10px] font-bold text-primary bg-primary/5 px-1.5 py-0.5 rounded tracking-tight">
-                                FILTERED BY TIME RANGE
-                            </span>
-                        )}
+                <div className="flex items-center gap-3">
+                    {days !== undefined && status && (
+                        <button
+                            onClick={() => navigate(`/inventory/details?status=${status}`)}
+                            className="bg-white px-4 py-3 rounded-2xl shadow-sm border border-neutral-100 text-sm font-semibold text-primary hover:bg-primary/5 transition-colors"
+                        >
+                            View All Current {statusDisplayName}
+                        </button>
+                    )}
+                    <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-neutral-100 min-w-[140px] relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-1 h-full bg-primary/20"></div>
+                        <span className="text-sm font-semibold text-neutral-500 uppercase tracking-wider block">
+                            {days !== undefined ? "Period Count" : "Total Count"}
+                        </span>
+                        <div className="flex items-baseline gap-2">
+                            <span className="text-2xl font-bold text-neutral-800">{units.length}</span>
+                            {days !== undefined && (
+                                <span className="text-[10px] font-bold text-primary bg-primary/5 px-1.5 py-0.5 rounded tracking-tight">
+                                    FILTERED BY TIME RANGE
+                                </span>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -160,7 +173,9 @@ export default function InventoryStatusDetails() {
                                 {units.length === 0 && (
                                     <tr>
                                         <td colSpan={status === 'availableUnits' ? 5 : 6} className="px-6 py-12 text-center text-neutral-500 italic">
-                                            No units found for this status.
+                                            {days !== undefined
+                                                ? `No ${statusDisplayName?.toLowerCase()} units were updated in this time range.`
+                                                : 'No units found for this status.'}
                                         </td>
                                     </tr>
                                 )}

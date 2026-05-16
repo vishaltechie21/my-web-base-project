@@ -196,20 +196,19 @@ export class ShiftService {
   static computeShiftRemark(
     checkInTime: Date,
     shift: WorkingShift
-  ): ShiftRemarkType {
-    const [shiftHours, shiftMinutes] = shift.start_time.split(':').map(Number)
-
+  ): ShiftRemarkType | string {
+    const [startH, startM] = shift.start_time.split(':').map(Number)
     const shiftStart = new Date(checkInTime)
-    shiftStart.setHours(shiftHours ?? 0, shiftMinutes ?? 0, 0, 0)
+    shiftStart.setHours(startH ?? 0, startM ?? 0, 0, 0)
 
-    const graceEnd = new Date(shiftStart.getTime() + shift.grace_minutes * 60 * 1000)
+    const diffInMinutes = (checkInTime.getTime() - shiftStart.getTime()) / (1000 * 60)
 
-    if (checkInTime < shiftStart) {
-      return 'Arrived Early'
-    } else if (checkInTime <= graceEnd) {
-      return 'Arrived On Time'
-    } else {
+    if (diffInMinutes > shift.grace_minutes) {
       return 'Arrived Late'
+    } else if (diffInMinutes < 0) {
+      return 'Arrived Early'
+    } else {
+      return 'Arrived On Time'
     }
   }
 

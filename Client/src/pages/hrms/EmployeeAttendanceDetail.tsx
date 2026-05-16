@@ -147,6 +147,36 @@ export default function EmployeeAttendanceDetail() {
     }
   }
 
+  const [editingRemarkId, setEditingRemarkId] = useState<string | null>(null)
+  const [editedRemark, setEditedRemark] = useState('')
+
+  const handleRemarkEdit = (id: string, currentRemark: string | null) => {
+    setEditingRemarkId(id)
+    setEditedRemark(currentRemark || '')
+  }
+
+  const handleRemarkCancel = () => {
+    setEditingRemarkId(null)
+    setEditedRemark('')
+  }
+
+  const handleRemarkSave = async (recordId: string, _status: string) => {
+    if (!profile) return
+    try {
+      const attendanceService = new AttendanceService(profile)
+      await attendanceService.updateAttendance(recordId, { remarks: editedRemark || null })
+      
+      setRecords(records.map(r => 
+        r.id === recordId ? { ...r, remarks: editedRemark || null } : r
+      ))
+      toast.success('Remark updated successfully')
+      handleRemarkCancel()
+    } catch (error) {
+      console.error('Error saving remark:', error)
+      toast.error('Failed to update remark')
+    }
+  }
+
   const loadData = async () => {
     if (!profile || !employeeId) return
     setLoading(true)
@@ -308,7 +338,7 @@ export default function EmployeeAttendanceDetail() {
           formValues.checkInDate,
           'manual',
           {
-            remarks: formValues.remark || 'Manual entry',
+            remarks: formValues.remark || undefined,
           }
         )
 
@@ -317,7 +347,7 @@ export default function EmployeeAttendanceDetail() {
             employeeId,
             createdRecord.id,
             formValues.checkOutDate,
-            { remarks: formValues.remark || 'Manual entry' }
+            { remarks: formValues.remark || undefined }
           )
         }
 
@@ -327,7 +357,7 @@ export default function EmployeeAttendanceDetail() {
         await attendanceService.updateAttendanceStatus(
           createdRecord.id,
           'present',
-          formValues.remark || 'Manual entry'
+          formValues.remark || undefined
         )
 
         // 3. Refresh payroll if it exists
@@ -1159,13 +1189,86 @@ export default function EmployeeAttendanceDetail() {
                             </span>
                           </td>
                           <td className="py-4 px-5 whitespace-nowrap">
-                            <span className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
-                                record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
-                                  record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
-                                    'text-neutral-600'
-                              }`}>
-                              {record.remarks || '-'}
-                            </span>
+                            {editingRemarkId === record.id ? (
+                                    <div className="flex flex-col space-y-1">
+                                      {record.status === 'present' ? (
+                                        <div className="flex items-center space-x-1">
+                                          <select
+                                            value={['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(editedRemark) ? editedRemark : 'Custom Remark'}
+                                            onChange={(e) => {
+                                              if (e.target.value !== 'Custom Remark') {
+                                                setEditedRemark(e.target.value)
+                                              } else {
+                                                setEditedRemark('')
+                                              }
+                                            }}
+                                            className="w-32 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                                          >
+                                            <option value="">Automatic</option>
+                                            <option value="Arrived Early">Arrived Early</option>
+                                            <option value="Arrived On Time">Arrived On Time</option>
+                                            <option value="Arrived Late">Arrived Late</option>
+                                            <option value="Custom Remark">Custom Remark</option>
+                                          </select>
+                                          <button onClick={() => handleRemarkSave(record.id, record.status)} className="text-success hover:text-success/80" title="Save"><i className="fas fa-check text-xs"></i></button>
+                                          <button onClick={handleRemarkCancel} className="text-neutral-400 hover:text-neutral-600" title="Cancel"><i className="fas fa-times text-xs"></i></button>
+                                        </div>
+                                      ) : (
+                                        <div className="flex items-center space-x-1">
+                                          <input
+                                            type="text"
+                                            value={editedRemark}
+                                            onChange={(e) => setEditedRemark(e.target.value)}
+                                            placeholder="Enter reason for absence"
+                                            className="w-24 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                                            onKeyDown={(e) => {
+                                              if (e.key === 'Enter') handleRemarkSave(record.id, record.status)
+                                              if (e.key === 'Escape') handleRemarkCancel()
+                                            }}
+                                          />
+                                          <button onClick={() => handleRemarkSave(record.id, record.status)} className="text-success hover:text-success/80" title="Save"><i className="fas fa-check text-xs"></i></button>
+                                          <button onClick={handleRemarkCancel} className="text-neutral-400 hover:text-neutral-600" title="Cancel"><i className="fas fa-times text-xs"></i></button>
+                                        </div>
+                                      )}
+                                      {record.status === 'present' && !['Arrived Early', 'Arrived On Time', 'Arrived Late'].includes(editedRemark) && (
+                                        <div className="flex items-center space-x-1">
+                                          <input
+                                            type="text"
+                                            value={editedRemark}
+                                            onChange={(e) => setEditedRemark(e.target.value)}
+                                            placeholder="Custom remark"
+                                            className="w-32 px-2 py-1 text-xs border border-neutral-300 rounded focus:outline-none focus:ring-1 focus:ring-primary"
+                                            onKeyDown={(e) => {
+                                              if (e.key === 'Enter') handleRemarkSave(record.id, record.status)
+                                              if (e.key === 'Escape') handleRemarkCancel()
+                                            }}
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
+                            ) : (
+                              <div className="flex items-center">
+                                <span className={`text-xs font-medium px-2 py-1 rounded-lg ${record.remarks?.includes('Early') ? 'bg-green-600/10 text-success' :
+                                    record.remarks?.includes('Late') ? 'bg-red-600/10 text-error' :
+                                      record.remarks?.includes('On Time') ? 'bg-blue-600/10 text-blue-600' :
+                                        'text-neutral-600'
+                                  }`}>
+                                  {record.remarks || '-'}
+                                </span>
+                                {(profile?.role === 'hr' || profile?.role === 'organization') && (
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleRemarkEdit(record.id, record.remarks || null)
+                                    }}
+                                    className="ml-1 text-neutral-400 hover:text-primary"
+                                    title="Edit remark"
+                                  >
+                                    <i className="fas fa-edit text-xs"></i>
+                                  </button>
+                                )}
+                              </div>
+                            )}
                           </td>
                           <td className="py-4 px-5 whitespace-nowrap">
                             <div className="flex items-center">

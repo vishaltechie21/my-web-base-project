@@ -2,6 +2,7 @@ import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
 import cron from 'node-cron';
+import { AttendanceService } from './attendanceService.js';
 
 export interface BiometricDevice {
     id: string;
@@ -767,24 +768,21 @@ export class SoapBiometricService {
 
             let finalCheckIn: Date | null = earliestPunch;
             let finalCheckOut: Date | null = null;
-            let remarks = 'Arrived On Time';
+            let remarks = '';
 
             if (isAfterMidpoint && !hasExistingCheckIn) {
                 finalCheckIn = null;
                 finalCheckOut = punches[punches.length - 1] || earliestPunch;
-                remarks = 'Biometric check-out only';
+                remarks = ''; // Midpoint logic often indicates a check-out only scenario
             } else {
                 const FOUR_HOURS = 4 * 60 * 60 * 1000;
                 const checkOuts = punches.filter(p => p.getTime() >= (earliestPunch.getTime() + FOUR_HOURS));
                 finalCheckOut = checkOuts.length > 0 ? (checkOuts[checkOuts.length - 1] ?? null) : null;
 
-                if (shiftInfo) {
-                    const sP = shiftInfo.start_time.split(':');
-                    const sT = new Date(earliestPunch); sT.setHours(parseInt(sP[0] || '0'), parseInt(sP[1] || '0'), 0, 0);
-                    const gE = new Date(sT.getTime() + shiftInfo.grace_minutes * 60000);
-                    remarks = finalCheckIn < sT ? 'Arrived Early' : (finalCheckIn <= gE ? 'Arrived On Time' : 'Arrived Late');
+                if (shiftInfo && earliestPunch) {
+                    remarks = AttendanceService.calculateAttendanceRemark(earliestPunch, shiftInfo);
                 } else {
-                    remarks = (earliestPunch.getHours() < 9 || (earliestPunch.getHours() === 9 && earliestPunch.getMinutes() < 40)) ? 'Arrived Early' : 'Arrived Late';
+                    remarks = '';
                 }
             }
 

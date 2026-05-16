@@ -56,7 +56,7 @@ export default function DealQuotationModal({
 }: DealQuotationModalProps) {
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
-  const hasInventoryFeature = hasFeature('inventory_management')
+  const hasInventoryFeature = hasFeature('units')
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [projectDetails, setProjectDetails] = useState<ProjectWithPlots | null>(null)

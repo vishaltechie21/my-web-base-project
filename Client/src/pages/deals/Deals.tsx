@@ -19,6 +19,7 @@ import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import TaskWidget from '../../components/TaskWidget'
 import { StatCard } from '../../components/StatCards.tsx'
 import Loader from '../../components/Loader'
+import { useActivityLog } from '../../hooks/useActivityLog'
 
 export interface DealRow {
   id: string
@@ -66,8 +67,8 @@ export default function Deals() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
-  const { hasPermission } = usePermissions()
-
+  const { hasPermission, permissions: userPermissions } = usePermissions()
+  const { logActivity } = useActivityLog()
   //Bulk Selection State
   const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set())
   const [isSelectionMode, setIsSelectionMode] = useState(false)
@@ -210,6 +211,7 @@ export default function Deals() {
           `${dealsToDelete.length} deal${dealsToDelete.length !== 1 ? 's have' : ' has'} been permanently deleted.`,
           'success'
         )
+        logActivity('bulk_deals_deleted', 'action', { count: dealsToDelete.length, dealIds: dealsToDelete.slice(0, 5) })
       } catch (error: unknown) {
         console.error('Error deleting deals:', error)
         await Swal.fire(
@@ -698,7 +700,12 @@ export default function Deals() {
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+            }
             subFilters = rawSubFilters
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -909,6 +916,7 @@ export default function Deals() {
         timer: 1500,
         showConfirmButton: false
       })
+      logActivity('deals_exported', 'action', { format: exportFormat, count: filteredRows.length })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({
@@ -1021,6 +1029,7 @@ export default function Deals() {
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
         />
       </div>
 

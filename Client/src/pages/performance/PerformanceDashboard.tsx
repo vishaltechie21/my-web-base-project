@@ -191,13 +191,6 @@ export default function PerformanceDashboard() {
           <p className="text-neutral-600 mb-4">
             You don't have permission to view performance metrics. Please contact your administrator for access.
           </p>
-          <button
-            onClick={() => navigate(-1)}
-            className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
-          >
-            <i className="fas fa-arrow-left mr-2"></i>
-            Go Back
-          </button>
         </div>
       </div>
     )
@@ -207,9 +200,9 @@ export default function PerformanceDashboard() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
       <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between">
           <div className="flex items-center">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fas fa-chart-bar text-white text-xl"></i>
             </div>
             <div>
@@ -226,7 +219,7 @@ export default function PerformanceDashboard() {
                   setSelectedUserId(null)
                   setSelectedStatus('all')
                 }}
-                className="px-6 py-2 bg-neutral-100 text-neutral-600 rounded-xl hover:bg-neutral-200 transition-all flex items-center gap-2"
+                className="px-6 py-2 bg-neutral-100 text-neutral-600 rounded-xl hover:bg-neutral-200 transition-all flex items-center gap-2 font-bold text-sm"
               >
                 <i className="fas fa-undo"></i>
                 Reset Filters

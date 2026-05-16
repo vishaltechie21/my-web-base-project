@@ -92,7 +92,7 @@ interface CallLogQueryResult {
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, permissions: userPermissions } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams()
@@ -307,7 +307,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     try {
       // Strict organizationId derivation
       let organizationId = user?.organization_id;
-      
+
       // Administrators and Organizations can use their own ID as organizationId
       if (!organizationId && (user?.role === 'administrator' || user?.role === 'organization')) {
         organizationId = user?.id;
@@ -905,18 +905,19 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         loadStatisticsData()
       ]);
 
-    } catch (err: any) {
-      console.error('❌ Error loading call data:', err);
-      
-      if (err.message?.includes('SecurityError')) {
+    } catch (err: unknown) {
+      const errorResponse = err as { message?: string };
+      console.error('❌ Error loading call data:', errorResponse);
+
+      if (errorResponse.message?.includes('SecurityError')) {
         setError('Security Error: Browser settings or permissions may be blocking database access. Try disabling Brave Shields or checking your role permissions.');
-        
+
         // Attempt a fallback: Fetch simplified data from the backend if the primary joined query failed
         try {
           const { data: fallbackData } = await CallLogService.listCallLogs({ limit: 20 });
-            
+
           if (fallbackData && fallbackData.length > 0) {
-            setCallLogs(fallbackData as any);
+            setCallLogs(fallbackData as TataTeleCallLog[]);
             setTotalCallsCount(fallbackData.length);
             // We don't clear the error but we show what we can
           }
@@ -1163,15 +1164,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
-            // Map agent IDs to names for agent filters
-            if (f.id === 'agent_id' || f.id === 'assigned_to') {
-              subFilters = rawSubFilters.map(id => {
-                const agent = allAgents.find(a => a.id === id);
-                return agent ? agent.name : id;
-              });
-            } else {
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues;
               subFilters = rawSubFilters;
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+              // Map agent IDs to names for agent filters
+              if (f.id === 'agent_id' || f.id === 'assigned_to') {
+                subFilters = rawSubFilters.map(id => {
+                  const agent = allAgents.find(a => a.id === id);
+                  return agent ? agent.name : id;
+                });
+              } else {
+                subFilters = rawSubFilters;
+              }
             }
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -1344,6 +1351,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={handleCloseZohoFilters}
+          userPermissions={userPermissions}
         />
       </div>
 

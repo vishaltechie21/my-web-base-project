@@ -80,6 +80,16 @@ export const TEMPLATE_CONFIGS: Record<string, TemplateConfig> = {
     linkPath: '/dashboard',
     buttonText: 'View Dashboard'
   },
+  task_assigned: {
+    title: 'New Task Assigned',
+    heading: 'New Task Assigned',
+    primaryColor: '#2563eb',
+    bgColor: '#f8fafc',
+    borderColor: '#2563eb',
+    buttonColor: '#2563eb',
+    linkPath: '/hrms/tasks',
+    buttonText: 'View Tasks Dashboard'
+  },
   system_alert: {
     title: 'System Alert',
     heading: 'System Alert',
@@ -177,6 +187,8 @@ export function generateEmailTemplate(templateName: string, data: Record<string,
     introText = 'Your ad platform integration has been synchronized:';
   } else if (templateName === 'task_reminder') {
     introText = 'This is a reminder for an important task:';
+  } else if (templateName === 'task_assigned') {
+    introText = 'You have been assigned a new task:';
   } else if (templateName === 'organization_welcome') {
     introText = "Welcome to Maxpine CRM! We're excited to have you on board.";
   }

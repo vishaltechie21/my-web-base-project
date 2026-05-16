@@ -23,6 +23,16 @@ const UI_TERMINOLOGY = {
 }
 
 export class ProjectService {
+  private static notifyInventoryUpdated(detail: {
+    projectId?: string
+    plotId?: string
+    action: string
+    senderId: string
+  }) {
+    metaSocket.getSocket()?.emit('inventory-updated', detail)
+    window.dispatchEvent(new CustomEvent('inventoryUpdated', { detail }))
+  }
+
   /**
    * Helper to get common headers for API calls
    */
@@ -299,7 +309,7 @@ export class ProjectService {
 
       const plot = await response.json()
 
-      metaSocket.getSocket()?.emit('inventory-updated', {
+      this.notifyInventoryUpdated({
         projectId,
         plotId: plot.id,
         action: 'create_plot',
@@ -328,7 +338,7 @@ export class ProjectService {
 
       const plot = await response.json()
 
-      metaSocket.getSocket()?.emit('inventory-updated', {
+      this.notifyInventoryUpdated({
         projectId: plot.project_id,
         plotId,
         action: 'update_plot',
@@ -388,8 +398,7 @@ export class ProjectService {
         throw new Error(error.error || 'Failed to release unit hold')
       }
 
-      // Emit socket event for real-time updates
-      metaSocket.getSocket()?.emit('inventory-updated', {
+      this.notifyInventoryUpdated({
         plotId,
         action: 'release_hold',
         senderId: user.id
@@ -415,7 +424,7 @@ export class ProjectService {
         throw new Error(error.error || 'Failed to delete plot')
       }
 
-      metaSocket.getSocket()?.emit('inventory-updated', {
+      this.notifyInventoryUpdated({
         projectId: 'unknown', // Backend should handle broad updates or client can fetch parent
         plotId,
         action: 'delete_plot',
@@ -439,7 +448,7 @@ export class ProjectService {
         throw new Error(error.error || 'Failed to delete all plots')
       }
 
-      metaSocket.getSocket()?.emit('inventory-updated', {
+      this.notifyInventoryUpdated({
         projectId,
         action: 'delete_all_plots',
         senderId: user.id
@@ -486,7 +495,7 @@ export class ProjectService {
 
       const plot = await response.json()
 
-      metaSocket.getSocket()?.emit('inventory-updated', {
+      this.notifyInventoryUpdated({
         projectId: plot.project_id,
         plotId,
         action: 'reassign_plot',

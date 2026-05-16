@@ -22,6 +22,7 @@ import { API_BASE_URL } from '../api'
 import { UI_TERMINOLOGY } from '../constants/terminology'
 import { notifyUnitEvent } from '../utils/notifications'
 import { supabase } from '../lib/supabase'
+import { usePermissions } from './layout/permissions-context'
 
 
 interface PlotDetailsModalProps {
@@ -92,6 +93,24 @@ export default function PlotDetailsModal({
   blockId
 }: PlotDetailsModalProps) {
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+
+  // Logic: Visible if empty (permissions is null or empty array)
+  // OR if edit_unit_btn is explicitly granted
+  // AND NOT if edit_unit_btn:false is explicitly present
+  const canEditUnit = useMemo(() => {
+    // Check for explicit denial string
+    if ((profile?.permissions as string[])?.includes('edit_unit_btn:false')) return false;
+
+    // Administrators with restricted features must have the 'units' feature
+    if (profile?.role === 'administrator' && profile.features && profile.features.length > 0) {
+      return hasPermission('edit_unit_btn');
+    }
+
+    // Visible if empty OR has the permission
+    return !profile?.permissions || profile.permissions.length === 0 || hasPermission('edit_unit_btn');
+  }, [profile, hasPermission]);
+
   const [formData, setFormData] = useState<{
     plot_number: string
     status: PlotStatus
@@ -1959,7 +1978,7 @@ export default function PlotDetailsModal({
               >
                 Cancel
               </button>
-              {(plot?.status !== 'sold' || isAdministrator) && (
+              {(plot?.status !== 'sold' || isAdministrator) && canEditUnit && (
                 <button
                   type="submit"
                   disabled={disableSubmitButton}

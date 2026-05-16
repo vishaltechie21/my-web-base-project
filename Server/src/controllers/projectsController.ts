@@ -2,8 +2,15 @@ import { Response } from 'express';
 import { CustomRequest } from '../middleware/auth.js';
 import { ProjectsService } from '../services/projectsService.js';
 import { QuotationHoldMapService } from '../services/quotationHoldMapService.js';
+import { InventoryDashboardBackendService } from '../services/inventoryDashboardBackendService.js';
 
 export class ProjectsController {
+  private static parseDashboardDays(value: unknown): number {
+    if (value === undefined || value === null || value === '') return 30;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 30;
+  }
+
   /**
    * Get all projects for an organization
    */
@@ -202,15 +209,25 @@ export class ProjectsController {
    */
   static async getInventoryDashboardData(req: CustomRequest, res: Response) {
     try {
-      const { organizationId, userRole } = req;
-      const days = parseInt(req.query.days as string) || 30;
+      const { organizationId, userRole, userId } = req;
+      const days = ProjectsController.parseDashboardDays(req.query.days);
       const projectId = req.query.projectId as string;
 
       if (!organizationId && userRole !== 'administrator') {
         return res.status(400).json({ error: 'Organization ID not found' });
       }
 
-      const data = await ProjectsService.getInventoryDashboardData(organizationId || null, userRole || '', days, projectId);
+      if (!userId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      const service = new InventoryDashboardBackendService({
+        id: userId,
+        role: userRole || '',
+        organization_id: organizationId || null
+      });
+
+      const data = await service.getInventoryDashboardData(days, projectId);
       return res.status(200).json(data);
     } catch (error: unknown) {
       console.error('Error in getInventoryDashboardData controller:', error);
@@ -223,9 +240,11 @@ export class ProjectsController {
    */
   static async getStatusUnits(req: CustomRequest, res: Response) {
     try {
-      const { organizationId, userRole } = req;
+      const { organizationId, userRole, userId } = req;
       const statusLabel = req.query.statusLabel as string;
-      const days = req.query.days ? parseInt(req.query.days as string) : undefined;
+      const days = req.query.days === undefined
+        ? undefined
+        : ProjectsController.parseDashboardDays(req.query.days);
       const projectId = req.query.projectId as string;
 
       if (!organizationId && userRole !== 'administrator') {
@@ -236,7 +255,17 @@ export class ProjectsController {
         return res.status(400).json({ error: 'Status label is required' });
       }
 
-      const units = await ProjectsService.getStatusUnits(organizationId || null, userRole || '', statusLabel, days, projectId);
+      if (!userId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      const service = new InventoryDashboardBackendService({
+        id: userId,
+        role: userRole || '',
+        organization_id: organizationId || null
+      });
+
+      const units = await service.getStatusUnits(statusLabel, days, projectId);
       return res.status(200).json(units);
     } catch (error: unknown) {
       console.error('Error in getStatusUnits controller:', error);

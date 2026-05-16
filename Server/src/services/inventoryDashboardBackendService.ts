@@ -1,5 +1,5 @@
 import { supabase } from '../config/database.js';
-import { endOfDay, format, startOfDay, subDays, parseISO } from 'date-fns';
+import { parseISO } from 'date-fns';
 
 /** Loaded from DB — organization users use id as org scope (matches client). */
 export interface InventoryDashboardActor {
@@ -71,6 +71,7 @@ interface RecentAction {
 }
 
 export class InventoryDashboardBackendService {
+    private static readonly INVENTORY_TIMEZONE_OFFSET_MINUTES = 330 // Asia/Kolkata
     private user: InventoryDashboardActor
     private _tempEventDates: Map<string, string> | null = null
 
@@ -82,6 +83,67 @@ export class InventoryDashboardBackendService {
         if (this.user.role === 'administrator') return null
         if (this.user.role === 'organization') return this.user.id
         return this.user.organization_id
+    }
+
+    private getDateRangeBounds(days: number): { startDate: Date, endDate: Date } {
+        const offsetMs = InventoryDashboardBackendService.INVENTORY_TIMEZONE_OFFSET_MINUTES * 60 * 1000
+        const now = new Date()
+        const zonedNow = new Date(now.getTime() + offsetMs)
+
+        const startDate = new Date(
+            Date.UTC(
+                zonedNow.getUTCFullYear(),
+                zonedNow.getUTCMonth(),
+                zonedNow.getUTCDate() - days,
+                0,
+                0,
+                0,
+                0
+            ) - offsetMs
+        )
+
+        const endDate = new Date(
+            Date.UTC(
+                zonedNow.getUTCFullYear(),
+                zonedNow.getUTCMonth(),
+                zonedNow.getUTCDate(),
+                23,
+                59,
+                59,
+                999
+            ) - offsetMs
+        )
+
+        return { startDate, endDate }
+    }
+
+    private getDateKeyInInventoryTimezone(input: Date | string): string {
+        const date = typeof input === 'string' ? new Date(input) : input
+        const offsetMs = InventoryDashboardBackendService.INVENTORY_TIMEZONE_OFFSET_MINUTES * 60 * 1000
+        const zonedDate = new Date(date.getTime() + offsetMs)
+        const year = zonedDate.getUTCFullYear()
+        const month = String(zonedDate.getUTCMonth() + 1).padStart(2, '0')
+        const day = String(zonedDate.getUTCDate()).padStart(2, '0')
+        return `${year}-${month}-${day}`
+    }
+
+    private getStatusTransitionFromEvent(event: {
+        event_type: string
+        metadata?: Record<string, unknown> | null
+    }): 'available' | 'hold' | 'strong_hold' | 'sold' | 'registry' | null {
+        if (event.event_type === 'status_change') {
+            const metadata = (event.metadata || {}) as Record<string, string | undefined>
+            const newStatus = metadata.new_status || metadata.newStatus || metadata.status
+            if (newStatus === 'available' || newStatus === 'hold' || newStatus === 'strong_hold' || newStatus === 'sold' || newStatus === 'registry') {
+                return newStatus
+            }
+        }
+
+        if (event.event_type === 'hold_released' || event.event_type === 'hold_expired') {
+            return 'available'
+        }
+
+        return null
     }
 
     async getProjects(): Promise<{ id: string, name: string }[]> {
@@ -139,9 +201,7 @@ export class InventoryDashboardBackendService {
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
 
-        const now = new Date()
-        const startDate = subDays(startOfDay(now), days)
-        const endDate = endOfDay(now)
+        const { startDate, endDate } = this.getDateRangeBounds(days)
 
         // 1. Fetch ALL relevant project IDs for the organization
         let projectsQuery = supabase
@@ -231,22 +291,10 @@ export class InventoryDashboardBackendService {
         const { data: events, error: eventsError } = await eventsQuery
         if (eventsError) throw eventsError
 
-        // Deduplicate plots touched in this period to avoid double counting
-        const touchedPlotIds = new Set<string>()
-        const plotStatusMap = new Map<string, string>()
-
-            ; (events || []).forEach(event => {
-                const plot = event.plot as unknown as { id: string, status: string }
-                if (plot) {
-                    touchedPlotIds.add(plot.id)
-                    plotStatusMap.set(plot.id, plot.status)
-                }
-            })
-
-        touchedPlotIds.forEach(id => {
-            const status = plotStatusMap.get(id)
-            if (status && status in periodCounts) {
-                periodCounts[status] = (periodCounts[status] || 0) + 1;
+        ; (events || []).forEach(event => {
+            const transitionedStatus = this.getStatusTransitionFromEvent(event)
+            if (transitionedStatus) {
+                periodCounts[transitionedStatus] = (periodCounts[transitionedStatus] || 0) + 1
             }
         })
 
@@ -258,7 +306,7 @@ export class InventoryDashboardBackendService {
 
         // Initialize map with all dates in range
         for (let i = 0; i <= days; i++) {
-            const dateStr = format(subDays(new Date(), i), 'yyyy-MM-dd')
+            const dateStr = this.getDateKeyInInventoryTimezone(new Date(endDate.getTime() - (i * 24 * 60 * 60 * 1000)))
             trendsMap.set(dateStr, {
                 date: dateStr,
                 booked: 0,
@@ -270,21 +318,17 @@ export class InventoryDashboardBackendService {
         }
 
         ; (events || []).forEach((event: { event_date: string, event_type: string, metadata: Record<string, unknown> }) => {
-            const dateStr = format(parseISO(event.event_date), 'yyyy-MM-dd')
+            const dateStr = this.getDateKeyInInventoryTimezone(parseISO(event.event_date))
             const dayData = trendsMap.get(dateStr)
             if (dayData) {
-                if (event.event_type === 'status_change') {
-                    const metadata = event.metadata as Record<string, string | undefined>
-                    const newStatus = metadata.new_status || metadata.newStatus || metadata.status
-                    if (newStatus === 'booked') dayData.booked++
-                    if (newStatus === 'sold' || newStatus === 'registry') dayData.sold++
-                    if (newStatus === 'hold' || newStatus === 'strong_hold') dayData.held++
-                    if (newStatus === 'available') dayData.released++
-                } else if (event.event_type === 'hold_assigned' || event.event_type === 'strong_hold_assigned') {
+                const transitionedStatus = this.getStatusTransitionFromEvent(event)
+                if (transitionedStatus === 'sold') {
+                    dayData.booked++
+                } else if (transitionedStatus === 'hold' || transitionedStatus === 'strong_hold') {
                     dayData.held++
-                } else if (event.event_type === 'sold' || event.event_type === 'registry') {
+                } else if (transitionedStatus === 'registry') {
                     dayData.sold++
-                } else if (event.event_type === 'hold_released' || event.event_type === 'hold_expired') {
+                } else if (transitionedStatus === 'available') {
                     dayData.released++
                 }
                 dayData.total++
@@ -393,13 +437,12 @@ export class InventoryDashboardBackendService {
 
         const touchedPlotIds: string[] = []
         if (days !== undefined) {
-            const now = new Date()
-            const startDate = subDays(startOfDay(now), days)
+            const { startDate } = this.getDateRangeBounds(days)
 
             // Get plot IDs touched in this period via timeline events
             let timelineQuery = supabase
                 .from('unit_timeline_events')
-                .select('plot_id, event_date, plots!inner(project_id)')
+                .select('plot_id, event_date, event_type, metadata, plots!inner(project_id)')
                 .gte('event_date', startDate.toISOString())
 
             if (projectId) {
@@ -413,8 +456,15 @@ export class InventoryDashboardBackendService {
             const { data: timelineData } = await timelineQuery
             const plotIdToDate = new Map<string, string>()
             timelineData?.forEach(t => {
-                if (!plotIdToDate.has(t.plot_id) || new Date(t.event_date) > new Date(plotIdToDate.get(t.plot_id)!)) {
-                    plotIdToDate.set(t.plot_id, t.event_date)
+                const transitionedStatus = this.getStatusTransitionFromEvent({
+                    event_type: t.event_type,
+                    metadata: (t.metadata || {}) as Record<string, unknown>
+                })
+
+                if (transitionedStatus === targetStatus) {
+                    if (!plotIdToDate.has(t.plot_id) || new Date(t.event_date) > new Date(plotIdToDate.get(t.plot_id)!)) {
+                        plotIdToDate.set(t.plot_id, t.event_date)
+                    }
                 }
             })
 
@@ -458,7 +508,7 @@ export class InventoryDashboardBackendService {
                 `)
                 .range(from, from + step - 1)
 
-            if (targetStatus) {
+            if (targetStatus && days === undefined) {
                 query = query.eq('status', targetStatus)
             }
 
@@ -526,4 +576,3 @@ export class InventoryDashboardBackendService {
         }
     }
 }
-

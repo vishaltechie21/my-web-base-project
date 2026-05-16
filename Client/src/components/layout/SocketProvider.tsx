@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Socket } from 'socket.io-client'
 import { metaSocket } from '../../lib/socket'
 import { useProfile } from '../../hooks/useProfile'
 import { toast } from 'sonner'
@@ -11,11 +12,13 @@ interface SocketProviderProps {
 
 export function SocketProvider({ children }: SocketProviderProps) {
   const [isConnected, setIsConnected] = useState(false);
+  const [socket, setSocket] = useState<Socket | null>(null);
   const { data: profile } = useProfile();
 
   useEffect(() => {
     // Connect to Socket.IO with user ID for targeted notifications
     const socketInstance = metaSocket.connect(profile?.id);
+    setSocket(socketInstance);
 
 
     if (socketInstance) {
@@ -67,27 +70,18 @@ export function SocketProvider({ children }: SocketProviderProps) {
         hangupCause?: string;
         timestamp: string;
       }) => {
-
-        // Only process if it's for the current user
-        if (profile && data.agentId === profile.id) {
-
-          // Dispatch custom event for lead profile page to listen
-          window.dispatchEvent(new CustomEvent('callCompleted', {
-            detail: {
-              leadId: data.leadId,
-              agentId: data.agentId,
-              callId: data.callId,
-              callStatus: data.callStatus,
-              callDuration: data.callDuration,
-              recordingUrl: data.recordingUrl,
-              hangupCause: data.hangupCause,
-              timestamp: data.timestamp
-            }
-          }));
-        } else {
-          // Silent ignore if socket data is invalid
+        // Only process if it's for the current user's organization
+        if (profile) {
+          const userOrgId = profile.role === 'organization' ? profile.id : profile.organization_id;
+          if (userOrgId === data.organizationId) {
+            // Dispatch custom event for pages/widgets to listen
+            window.dispatchEvent(new CustomEvent('callCompleted', {
+              detail: data
+            }));
+          }
         }
       });
+
       // Listen for call status update events (ringing, answered, etc.)
       socketInstance.on('call-status-update', (data: {
         leadId: string;
@@ -98,12 +92,14 @@ export function SocketProvider({ children }: SocketProviderProps) {
         callDuration: number;
         timestamp: string;
       }) => {
-
-        // Only process if it's for the current user
-        if (profile && data.agentId === profile.id) {
-          window.dispatchEvent(new CustomEvent('callStatusUpdate', {
-            detail: data
-          }));
+        // Only process if it's for the current user's organization
+        if (profile) {
+          const userOrgId = profile.role === 'organization' ? profile.id : profile.organization_id;
+          if (userOrgId === data.organizationId) {
+            window.dispatchEvent(new CustomEvent('callStatusUpdate', {
+              detail: data
+            }));
+          }
         }
       });
 
@@ -130,7 +126,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
         type: string;
       }) => {
         console.log('🔔 [Socket] Received notification event:', data);
-        
+
         // Helper for icons based on notification type
         const getNotificationIcon = (type: string) => {
           switch (type) {
@@ -149,12 +145,11 @@ export function SocketProvider({ children }: SocketProviderProps) {
         toast.custom(() => (
           <div className="animate-in fade-in slide-in-from-top-4 pointer-events-auto flex w-full max-w-sm overflow-hidden rounded-2xl bg-white/95 shadow-2xl ring-1 ring-black/5 backdrop-blur-md border border-white/20">
             {/* Left accent bar */}
-            <div className={`w-1 ${
-              data.type === 'deal_won' ? 'bg-success' : 
-              data.type === 'lead_created' ? 'bg-success' : 
-              'bg-primary'
-            }`} />
-            
+            <div className={`w-1 ${data.type === 'deal_won' ? 'bg-success' :
+                data.type === 'lead_created' ? 'bg-success' :
+                  'bg-primary'
+              }`} />
+
             <div className="flex flex-1 items-center p-4">
               <div className="flex-shrink-0">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-50 border border-neutral-100 shadow-sm text-xl">
@@ -204,6 +199,24 @@ export function SocketProvider({ children }: SocketProviderProps) {
         }));
       });
 
+      // Listen for session revocation
+      socketInstance.on('session-revoked', (data: { sessionId: string }) => {
+        const savedSession = localStorage.getItem('user_session');
+        if (savedSession) {
+          try {
+            const parsed = JSON.parse(savedSession);
+            if (data.sessionId === 'all' || data.sessionId === parsed.session_id) {
+              console.log('🔴 Session revoked via socket, triggering logout...');
+              window.dispatchEvent(new CustomEvent('authError', {
+                detail: { status: 403, message: 'Your session has been revoked by an administrator.' }
+              }));
+            }
+          } catch (e) {
+            console.error('Error parsing session for revocation check:', e);
+          }
+        }
+      });
+
     }
 
     // Cleanup on unmount
@@ -224,6 +237,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
 
   const value: SocketContextType = {
     isConnected,
+    socket,
   };
 
   return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>;
