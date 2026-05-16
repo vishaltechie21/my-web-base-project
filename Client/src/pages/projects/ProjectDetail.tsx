@@ -29,6 +29,7 @@ import PlotBox from '../../components/projects/ProjectDetail/PlotBox'
 import BlockTabs from '../../components/projects/ProjectDetail/BlockTabs'
 import InventoryStatistics from '../../components/projects/ProjectDetail/InventoryStatistics'
 import InventoryListView from '../../components/projects/ProjectDetail/InventoryListView'
+import InventoryExportModal from '../../components/InventoryExportModal'
 
 const INVENTORY_STATUS_KEYS = ['empty', 'available', 'hold', 'strong_hold', 'sold', 'registry', 'resell'] as const
 type InventoryStatusKey = typeof INVENTORY_STATUS_KEYS[number]
@@ -59,6 +60,7 @@ export default function ProjectDetail() {
 
   // Unit distribution modal state (for manual distribution)
   const [showDistributionModal, setShowDistributionModal] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
 
   // Get blocks and determine if project has blocks
   const blockCount = project?.blocks?.length ?? 0
@@ -734,12 +736,44 @@ export default function ProjectDetail() {
   })
 
   /**
-   * Export filtered inventory data to Excel format
-   * Only available for organization role users
+   * Open the export field selection modal
    */
-  const handleExportFilteredResults = useCallback(async () => {
+  const handleOpenExportModal = useCallback(() => {
+    if (!project || filteredPlots.length === 0) {
+      void Swal.fire({
+        title: 'No Results',
+        text: 'There are no units to export.',
+        icon: 'info',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+    setShowExportModal(true)
+  }, [project, filteredPlots.length])
+
+  /**
+   * Export filtered inventory data to Excel format with selected fields and blocks
+   */
+  const handleExportFilteredResults = useCallback(async (selectedFields: string[], selectedBlockIds: string[]) => {
     if (!project) return
-    await exportFilteredResults(filteredPlots, project, blockNameMap, quotationHoldInfoMap)
+    
+    // Filter the plots based on selected blocks
+    const plotsToExport = filteredPlots.filter(plot => {
+      const blockId = plot.block_id || 'other'
+      return selectedBlockIds.includes(blockId)
+    })
+
+    if (plotsToExport.length === 0) {
+      void Swal.fire({
+        title: 'No Data',
+        text: 'No units found in the selected blocks.',
+        icon: 'warning',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    await exportFilteredResults(plotsToExport, project, blockNameMap, quotationHoldInfoMap, selectedFields)
   }, [filteredPlots, project, blockNameMap, quotationHoldInfoMap])
 
   /**
@@ -1348,12 +1382,12 @@ export default function ProjectDetail() {
                     </button>
                   </div>
                 )}
-                {profile?.role === 'organization' && activeInventoryFiltersCount > 0 && (
+                {profile?.role === 'organization' && project?.plots && project.plots.length > 0 && (
                   <button
                     type="button"
-                    onClick={handleExportFilteredResults}
+                    onClick={handleOpenExportModal}
                     className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark shadow-sm cursor-pointer"
-                    title="Export filtered data to Excel"
+                    title={activeInventoryFiltersCount > 0 ? "Export filtered data to Excel" : "Export all data to Excel"}
                   >
                     <i className="fas fa-file-excel mr-2"></i>
                     Export ({filteredPlots.length})
@@ -1459,7 +1493,7 @@ export default function ProjectDetail() {
                   {profile?.role === 'organization' && (
                     <button
                       type="button"
-                      onClick={handleExportFilteredResults}
+                      onClick={handleOpenExportModal}
                       className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer bg-info-light px-3 py-1.5 rounded-md hover:bg-info/10"
                     >
                       <i className="fas fa-file-excel mr-1"></i>
@@ -1643,6 +1677,13 @@ export default function ProjectDetail() {
           initialNewBlocks={[]}
         />
       )}
+      {/* Field selection modal for export */}
+      <InventoryExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        onExport={handleExportFilteredResults}
+        blocks={project?.blocks || []}
+      />
     </div>
   )
 }

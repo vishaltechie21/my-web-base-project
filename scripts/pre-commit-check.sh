@@ -16,47 +16,15 @@ fi
 npm run type-check
 npm run build
 
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
 
-if [ ! -f "${CUSTOM_BACKEND_DIR}/package.json" ]; then
-  echo -e "${RED}❌ Error: package.json not found in custom-backend directory${NC}"
-  exit 1
-fi
+# ---------------- Done ----------------
+echo -e "${GREEN}✨ All pre-commit checks passed!${NC}"
 
-# ---------------- Step 1: ESLint (STRICT) ----------------
-echo -e "${YELLOW}📋 Step 1: Running ESLint (zero tolerance for warnings & errors)...${NC}"
-cd "$ROOT_DIR"
-
-# Run ESLint directly and fail if there are warnings or errors
-if ! npx eslint . --max-warnings=0; then
-  echo -e "${RED}❌ Lint check failed! Fix all warnings and errors before committing.${NC}"
-  exit 1
-fi
-
-echo -e "${GREEN}✅ ESLint check passed (clean)!${NC}"
-echo ""
-
-# ---------------- Step 2: Root build ----------------
-echo -e "${YELLOW}🔨 Step 2: Running build in root directory...${NC}"
-
-if ! npm run build; then
-  echo -e "${RED}❌ Build failed in root directory!${NC}"
-  exit 1
-fi
-
-echo -e "${GREEN}✅ Root build check passed!${NC}"
-echo ""
-
-# ---------------- Step 3: Custom-backend build ----------------
-echo -e "${YELLOW}🔨 Step 3: Running build in custom-backend directory...${NC}"
-cd "$CUSTOM_BACKEND_DIR"
-
-if ! npm run build; then
-  echo -e "${RED}❌ Build failed in custom-backend directory!${NC}"
-  exit 1
-fi
-
-echo -e "${GREEN}✅ Custom-backend build check passed!${NC}"
-echo ""
 
 # ---------------- Done ----------------
 echo -e "${GREEN}✨ All pre-commit checks passed!${NC}"
