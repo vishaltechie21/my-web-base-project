@@ -974,7 +974,7 @@ export const downloadSampleTemplate = (): void => {
  */
 export const EXPORTABLE_FIELDS = [
   { key: 'plot_number', label: 'Unit Number' },
-  { key: 'block_id', label: 'Block' },
+  { key: 'block_id', label: 'Block Name' },
   { key: 'status', label: 'Status' },
   { key: 'unit_location', label: 'Unit Location' },
   { key: 'unit_description', label: 'Unit Description' },
@@ -1059,7 +1059,7 @@ export const exportFilteredResults = async (
       
       const fieldMappings: Record<string, { label: string, value: string | number }> = {
         'plot_number': { label: 'Unit Number', value: plot.plot_number || '—' },
-        'block_id': { label: 'Block', value: blockName },
+        'block_id': { label: 'Block Name', value: blockName },
         'status': { label: 'Status', value: statusLabel },
         'unit_location': { label: 'Unit Location', value: plot.unit_location || '—' },
         'unit_description': { label: 'Unit Description', value: plot.unit_description || '—' },
@@ -1095,14 +1095,22 @@ export const exportFilteredResults = async (
 
     // Create workbook and worksheet
     const workbook = XLSX.utils.book_new()
-    const worksheet = XLSX.utils.json_to_sheet(excelData)
+    
+    // Create data with headers for the worksheet
+    const finalData = [
+      [`Project: ${project.name}`],
+      [], // Empty row for spacing
+      Object.keys(excelData[0] || {}), // Table Headers
+      ...excelData.map(row => Object.values(row)) // Data rows
+    ]
+    const finalWorksheet = XLSX.utils.aoa_to_sheet(finalData)
 
     // Set column widths based on selected fields
     const columnWidths: { wch: number }[] = []
     
     const allColumnWidths: Record<string, number> = {
       'Unit Number': 15,
-      'Block': 20,
+      'Block Name': 20,
       'Status': 15,
       'Unit Location': 25,
       'Unit Description': 30,
@@ -1110,17 +1118,12 @@ export const exportFilteredResults = async (
       'Width': 12,
       'Length': 12,
       'Dimension Unit': 15,
-      'Price (Formatted)': 18,
-      'Price (Numeric)': 15,
+      'Price': 18,
       'Sold To': 25,
       'Sold By': 20,
       'Hold By': 20,
       'Hold Till': 20,
-      'Hold Date': 20,
-      'Grid Row': 12,
-      'Grid Column': 12,
-      'Created At': 20,
-      'Updated At': 20
+      'Hold Date': 20
     }
 
     if (excelData.length > 0) {
@@ -1130,11 +1133,11 @@ export const exportFilteredResults = async (
       })
     }
 
-    worksheet['!cols'] = columnWidths
+    finalWorksheet['!cols'] = columnWidths
 
     // Add worksheet to workbook with project name (Excel sheet names max 31 chars)
     const sheetName = `${project.name} - Inventory`.substring(0, 31)
-    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
+    XLSX.utils.book_append_sheet(workbook, finalWorksheet, sheetName)
 
     // Generate Excel file and trigger download
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
