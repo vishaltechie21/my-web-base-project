@@ -19,10 +19,9 @@ const InventoryExportModal: React.FC<InventoryExportModalProps> = ({
     EXPORTABLE_FIELDS.map(f => f.key)
   )
   
-  // Initialize with all block IDs + 'other' (for unassigned units)
+  // Initialize with all block IDs
   const allBlockIds = useMemo(() => [
-    ...blocks.map(b => b.id),
-    'other'
+    ...blocks.map(b => b.id)
   ], [blocks])
 
   const [selectedBlockIds, setSelectedBlockIds] = useState<string[]>(allBlockIds)
@@ -150,36 +149,6 @@ const InventoryExportModal: React.FC<InventoryExportModalProps> = ({
                   </span>
                 </label>
               ))}
-              <label
-                className={`flex items-center gap-3 p-3 rounded-xl border-2 transition-all duration-200 cursor-pointer group ${
-                  selectedBlockIds.includes('other')
-                    ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
-                    : 'border-neutral-100 hover:border-neutral-200 hover:bg-neutral-50'
-                }`}
-              >
-                <div className="relative flex items-center justify-center">
-                  <input
-                    type="checkbox"
-                    className="sr-only"
-                    checked={selectedBlockIds.includes('other')}
-                    onChange={() => handleToggleBlock('other')}
-                  />
-                  <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all duration-200 ${
-                    selectedBlockIds.includes('other')
-                      ? 'bg-primary border-primary scale-110 shadow-sm'
-                      : 'border-neutral-300 bg-white group-hover:border-neutral-400'
-                  }`}>
-                    {selectedBlockIds.includes('other') && (
-                      <i className="fas fa-check text-[10px] text-white"></i>
-                    )}
-                  </div>
-                </div>
-                <span className={`text-sm font-medium transition-colors duration-200 ${
-                  selectedBlockIds.includes('other') ? 'text-primary font-bold' : 'text-neutral-600'
-                }`}>
-                  Other (No Block)
-                </span>
-              </label>
             </div>
           </div>
 

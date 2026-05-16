@@ -982,17 +982,12 @@ export const EXPORTABLE_FIELDS = [
   { key: 'width', label: 'Width' },
   { key: 'length', label: 'Length' },
   { key: 'dimension_unit', label: 'Dimension Unit' },
-  { key: 'price', label: 'Price (Formatted)' },
-  { key: 'price_numeric', label: 'Price (Numeric)' },
+  { key: 'price', label: 'Price' },
   { key: 'sold_to', label: 'Sold To' },
   { key: 'sold_by', label: 'Sold By' },
   { key: 'hold_by', label: 'Hold By' },
   { key: 'hold_till', label: 'Hold Till' },
-  { key: 'hold_date', label: 'Hold Date' },
-  { key: 'grid_row', label: 'Grid Row' },
-  { key: 'grid_col', label: 'Grid Column' },
-  { key: 'created_at', label: 'Created At' },
-  { key: 'updated_at', label: 'Updated At' }
+  { key: 'hold_date', label: 'Hold Date' }
 ] as const
 
 /**
@@ -1072,17 +1067,12 @@ export const exportFilteredResults = async (
         'width': { label: 'Width', value: plot.width ?? '—' },
         'length': { label: 'Length', value: plot.length ?? '—' },
         'dimension_unit': { label: 'Dimension Unit', value: plot.dimension_unit ? plot.dimension_unit.toUpperCase() : '—' },
-        'price': { label: 'Price (Formatted)', value: priceFormatted },
-        'price_numeric': { label: 'Price (Numeric)', value: plot.price ?? '—' },
+        'price': { label: 'Price', value: priceFormatted },
         'sold_to': { label: 'Sold To', value: plot.sold_to || '—' },
         'sold_by': { label: 'Sold By', value: plot.sold_by || '—' },
         'hold_by': { label: 'Hold By', value: formatHoldBy(plot.hold_by) },
         'hold_till': { label: 'Hold Till', value: holdTill ? formatDatePreserveInput(holdTill) : '—' },
-        'hold_date': { label: 'Hold Date', value: holdDate ? formatDatePreserveInput(holdDate) : '—' },
-        'grid_row': { label: 'Grid Row', value: plot.grid_row ?? '—' },
-        'grid_col': { label: 'Grid Column', value: plot.grid_col ?? '—' },
-        'created_at': { label: 'Created At', value: plot.created_at ? formatDatePreserveInput(plot.created_at) : '—' },
-        'updated_at': { label: 'Updated At', value: plot.updated_at ? formatDatePreserveInput(plot.updated_at) : '—' }
+        'hold_date': { label: 'Hold Date', value: holdDate ? formatDatePreserveInput(holdDate) : '—' }
       }
 
       // If selectedFields is provided, only include those fields
