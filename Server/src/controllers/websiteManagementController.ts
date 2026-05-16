@@ -59,7 +59,7 @@ export class WebsiteManagementController {
     try {
       // Decode URL-encoded token
       const organizationToken = decodeURIComponent(req.params.organizationToken || '');
-      const { website_name, website_url, rule_id } = req.body;
+      const { website_name, website_url, rule_id, source_type } = req.body;
 
       // Validate required fields
       if (!website_name || !website_url) {
@@ -89,6 +89,7 @@ export class WebsiteManagementController {
           website_url,
           organization_token: organization.organization_token,
           rule_id: rule_id || null,
+          source_type: source_type || 'lead',
           is_active: true,
           updated_at: new Date().toISOString()
         })
@@ -123,7 +124,7 @@ export class WebsiteManagementController {
       // Decode URL-encoded token
       const organizationToken = decodeURIComponent(req.params.organizationToken || '');
       const { websiteId } = req.params;
-      const { website_name, website_url, rule_id, is_active } = req.body;
+      const { website_name, website_url, rule_id, is_active, source_type } = req.body;
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -147,6 +148,7 @@ export class WebsiteManagementController {
       if (website_url !== undefined) updateData.website_url = website_url;
       if (rule_id !== undefined) updateData.rule_id = rule_id;
       if (is_active !== undefined) updateData.is_active = is_active;
+      if (source_type !== undefined) updateData.source_type = source_type;
 
       const { data, error } = await supabase
         .from('websites')

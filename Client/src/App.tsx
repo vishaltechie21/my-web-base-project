@@ -113,6 +113,11 @@ import OnboardingChecklists from './pages/hrms/onboarding/OnboardingChecklists'
 import Offboarding from './pages/hrms/Offboarding'
 import CreateOffboarding from './pages/hrms/offboarding/CreateOffboarding'
 import OffboardingChecklists from './pages/hrms/offboarding/OffboardingChecklists'
+import JobApplicationsDashboard from './pages/hrms/recruitment/JobApplicationsDashboard'
+import JobApplicationDetail from './pages/hrms/recruitment/JobApplicationDetail'
+import RecruitmentDashboard from './pages/hrms/recruitment/RecruitmentDashboard'
+import RecruitmentDetail from './pages/hrms/recruitment/RecruitmentDetail'
+import CreateApplication from './pages/hrms/recruitment/CreateApplication'
 import OffboardingDetail from './pages/hrms/offboarding/OffboardingDetail'
 import MyOffboardingStatus from './pages/hrms/offboarding/MyOffboardingStatus'
 import NativePayrollDashboard from './pages/hrms/NativePayrollDashboard'
@@ -911,6 +916,41 @@ export default function App() {
                             <FeatureGuard feature="hrms">
                               <RoleGuard allowedRoles={['agent', 'other']}>
                                 <MyOffboardingStatus />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/job-applications" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <JobApplicationsDashboard />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/job-applications/:id" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <JobApplicationDetail />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/recruitment/create-application" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <CreateApplication />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/recruitment" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <RecruitmentDashboard />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/recruitment/:id" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <RecruitmentDetail />
                               </RoleGuard>
                             </FeatureGuard>
                           } />

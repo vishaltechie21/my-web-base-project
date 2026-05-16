@@ -5,12 +5,13 @@ export type TimelineEventRow = {
   created_at: string | null
   description: string | null
   duration: number | null
+  entity_type: string
   event_date: string | null
   event_subtype: string
   event_type: string
   id: string
   is_private: boolean | null
-  lead_id: string
+  lead_id: string | null
   metadata: Json | null
   organization_id: string
   outcome: string | null
@@ -24,12 +25,13 @@ export type TimelineEventInsert = {
   created_at?: string | null
   description?: string | null
   duration?: number | null
+  entity_type?: string
   event_date?: string | null
   event_subtype: string
   event_type: string
   id?: string
   is_private?: boolean | null
-  lead_id: string
+  lead_id?: string | null
   metadata?: Json | null
   organization_id: string
   outcome?: string | null
@@ -43,12 +45,13 @@ export type TimelineEventUpdate = {
   created_at?: string | null
   description?: string | null
   duration?: number | null
+  entity_type?: string
   event_date?: string | null
   event_subtype?: string
   event_type?: string
   id?: string
   is_private?: boolean | null
-  lead_id?: string
+  lead_id?: string | null
   metadata?: Json | null
   organization_id?: string
   outcome?: string | null

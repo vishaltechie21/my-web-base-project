@@ -48,6 +48,8 @@ interface ZohoStyleFilterPanelProps {
   | 'documents'
   | 'employees'
   | 'teams'
+  | 'job_applications'
+  | 'recruitment'
   | 'google_ads_campaigns'
   | 'google_ads_ad_groups'
   | 'google_ads_keywords'
@@ -67,6 +69,7 @@ interface ZohoStyleFilterPanelProps {
   inventoryScope?: 'grid' | 'list'
   onInventoryScopeChange?: (scope: 'grid' | 'list') => void
   hiddenFilterIds?: string[]
+  disablePersistence?: boolean
 }
 
 const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFilterPanelProps>(({
@@ -83,6 +86,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   inventoryScope = 'grid',
   onInventoryScopeChange,
   hiddenFilterIds,
+  disablePersistence = false,
 }, ref) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -143,6 +147,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const hiddenFilterIdSet = hiddenFilterIds && hiddenFilterIds.length > 0 ? new Set(hiddenFilterIds) : null
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = useCallback((newFilters: FieldFilter[]): FieldFilter[] => {
+    if (disablePersistence) return newFilters
     const savedFilters = localStorage.getItem(filterStorageKey)
     if (!savedFilters) return newFilters
 
@@ -179,7 +184,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       console.error('Failed to load saved filters:', error)
       return newFilters
     }
-  }, [filterStorageKey])
+  }, [filterStorageKey, disablePersistence])
 
   // Load saved filters on mount
 
@@ -1440,6 +1445,155 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
 
       return baseFilters
+    } else if (normalizedEntityType === 'job_applications') {
+      const baseFilters: FieldFilter[] = [
+        {
+          id: 'candidate_name',
+          field: 'candidate_name',
+          label: 'Candidate Name',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'candidate_email',
+          field: 'candidate_email',
+          label: 'Email',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'candidate_phone',
+          field: 'candidate_phone',
+          label: 'Phone',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'position_applied',
+          field: 'position_applied',
+          label: 'Position',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'source',
+          field: 'source',
+          label: 'Source',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Website', 'LinkedIn', 'Referral', 'Other'],
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['new', 'telephonic', 'screening', 'shortlisted', 'rejected', 'on_hold'],
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Applied Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+      
+      if (agents.length > 0) {
+        const agentFilter: FieldFilter = {
+          id: 'assigned_hr_id',
+          field: 'assigned_hr_id',
+          label: 'Assigned HR',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.map(a => a.name),
+          active: false
+        }
+        return [...baseFilters, agentFilter]
+      }
+      
+      return baseFilters
+    } else if (normalizedEntityType === 'recruitment') {
+      const baseFilters: FieldFilter[] = [
+        {
+          id: 'candidate_name',
+          field: 'candidate_name',
+          label: 'Candidate Name',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'position_applied',
+          field: 'position_applied',
+          label: 'Position Applied',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['in_progress', 'completed', 'offer_accepted', 'onboarded', 'rejected'],
+          active: false
+        },
+        {
+          id: 'doj_range',
+          field: 'date_of_joining',
+          label: 'Date of Joining',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Created Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
+        }
+      ]
+
+      if (agents.length > 0) {
+        const agentFilter: FieldFilter = {
+          id: 'assigned_hr_id',
+          field: 'assigned_hr_id',
+          label: 'Assigned HR',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.map(a => a.name),
+          active: false
+        }
+        return [...baseFilters, agentFilter]
+      }
+
+      return baseFilters
     } else if (normalizedEntityType === 'deals') {
       const baseFilters: FieldFilter[] = [
         {
@@ -1931,6 +2085,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     // Prevent infinite loop by checking if we've already initialized for this storage key
     if (hasInitializedFilters.current === filterStorageKey) return
 
+    if (disablePersistence) {
+      hasInitializedFilters.current = filterStorageKey
+      return
+    }
+
     const savedFilters = localStorage.getItem(filterStorageKey)
     if (savedFilters) {
       try {
@@ -1950,11 +2109,12 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       } catch (error) {
         console.error('Failed to load saved filters:', error)
       }
+      hasInitializedFilters.current = filterStorageKey
     } else {
       // Even if no saved filters, mark as initialized for this key
       hasInitializedFilters.current = filterStorageKey
     }
-  }, [filterStorageKey, getFieldFilters, mergeSavedFilters, onApplyFilters])
+  }, [filterStorageKey, getFieldFilters, mergeSavedFilters, onApplyFilters, disablePersistence])
 
   // Update fieldFilters when organizations are loaded for admin
   useEffect(() => {
@@ -2315,9 +2475,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
     // Save filters to localStorage
     try {
-      localStorage.setItem(filterStorageKey, JSON.stringify({
-        fieldFilters
-      }))
+      if (!disablePersistence) {
+        localStorage.setItem(filterStorageKey, JSON.stringify({
+          fieldFilters
+        }))
+      }
     } catch (error) {
       console.error('Failed to save filters:', error)
     }

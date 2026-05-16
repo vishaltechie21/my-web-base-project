@@ -4,6 +4,7 @@ import { notifyNewLeadToOrganization, notifyAgentOfAssignment } from "../service
 import { LeadValidator } from "../utils/leadUtils.js";
 import { AssignmentService } from "../services/assignmentService.js";
 import { normalizeUrl, urlsMatch } from "../utils/urlUtils.js";
+import { JobApplicationService } from "../services/jobApplicationService.js";
 
 export class WebsiteLeadController {
 
@@ -78,35 +79,10 @@ export class WebsiteLeadController {
         return;
       }
 
-      const id =
-        lead_source +
-        "_" +
-        Date.now() +
-        "_" +
-        Math.random().toString(36).substring(2, 11);
-
-      // Check for duplicate leads before inserting
-      const duplicateCheckData = {
-        // email: email,
-        phone: phone,
-        mobile: mobile,
-        organization_id: organization.id
-      };
-
-      const duplicateValidation = await LeadValidator.validateLeadCreation(duplicateCheckData, 'reject');
-      
-      if (!duplicateValidation.isValid) {
-        res.status(409).json({ 
-          error: 'Duplicate lead detected',
-          message: duplicateValidation.reason,
-          duplicateType: duplicateValidation.duplicateResult?.duplicateType,
-          existingLead: duplicateValidation.duplicateResult?.existingLead
-        });
-        return;
-      }
-
-      // Fetch website configuration to get rule_id if web_page is provided
+      // Fetch website configuration to get rule_id and source_type FIRST
+      // This must happen before duplicate check so job_application requests skip lead validation
       let websiteRuleId: string | null = null;
+      let websiteSourceType: string = 'lead';
       
       if (!web_page) {
       } else {
@@ -115,10 +91,10 @@ export class WebsiteLeadController {
           // Normalize the incoming web_page URL
           const normalizedReceivedUrl = normalizeUrl(web_page);
           
-          // Get all active websites for this organization
+          // Get all active websites for this organization (including source_type)
           const { data: allWebsites, error: websitesError } = await supabase
             .from('websites')
-            .select('id, website_name, website_url, rule_id')
+            .select('id, website_name, website_url, rule_id, source_type')
             .eq('organization_id', organization.id)
             .eq('is_active', true);
 
@@ -135,6 +111,7 @@ export class WebsiteLeadController {
             });
 
             if (matchingWebsite) {
+              websiteSourceType = (matchingWebsite as any).source_type || 'lead';
               
               if (matchingWebsite.rule_id) {
                 websiteRuleId = matchingWebsite.rule_id;
@@ -146,6 +123,97 @@ export class WebsiteLeadController {
           }
         } catch (err) {
           console.error("❌ Error looking up website configuration:", err);
+        }
+      }
+
+      const id =
+        lead_source +
+        "_" +
+        Date.now() +
+        "_" +
+        Math.random().toString(36).substring(2, 11);
+
+      // Skip lead duplicate check for job applications — they have their own duplicate logic
+      if (websiteSourceType !== 'job_application') {
+        const duplicateCheckData = {
+          // email: email,
+          phone: phone,
+          mobile: mobile,
+          organization_id: organization.id
+        };
+
+        const duplicateValidation = await LeadValidator.validateLeadCreation(duplicateCheckData, 'reject');
+        
+        if (!duplicateValidation.isValid) {
+          res.status(409).json({ 
+            error: 'Duplicate lead detected',
+            message: duplicateValidation.reason,
+            duplicateType: duplicateValidation.duplicateResult?.duplicateType,
+            existingLead: duplicateValidation.duplicateResult?.existingLead
+          });
+          return;
+        }
+      }
+
+      // ── BRANCH: If source_type is 'job_application', create a job application instead of a lead ──
+      if (websiteSourceType === 'job_application') {
+        try {
+          const candidateName = name || full_name || `${first_name || ''} ${last_name || ''}`.trim() || 'Unknown';
+          const candidateEmail = email || secondary_email || '';
+          const candidatePhone = phone || mobile || '';
+
+          if (!candidateEmail) {
+            res.status(400).json({ error: 'Email is required for job applications' });
+            return;
+          }
+
+          // Check for duplicate active applications
+          const duplicateCheck = await JobApplicationService.checkDuplicate(
+            organization.id, candidateEmail, candidatePhone
+          );
+
+          if (duplicateCheck.isDuplicate) {
+            res.status(409).json({
+              error: 'Duplicate application',
+              message: 'A candidate with this email or phone already has an active application',
+              existingApplication: duplicateCheck.existingApplication,
+            });
+            return;
+          }
+
+          // Auto-assign to HR with recruitment permission
+          const assignedHrId = await JobApplicationService.autoAssignToHr(organization.id);
+
+          // Create the job application
+          const jobApplication = await JobApplicationService.createFromWebhook(
+            {
+              organization_id: organization.id,
+              candidate_name: candidateName,
+              candidate_email: candidateEmail,
+              candidate_phone: candidatePhone || undefined,
+              position_applied: subject || title || undefined,
+              source: lead_source || subsource || 'Career Page',
+              web_page: web_page,
+            },
+            assignedHrId
+          );
+
+          // Seed default recruitment stages if not already done
+          await JobApplicationService.seedDefaultStages(organization.id);
+
+          res.status(201).json({
+            success: true,
+            type: 'job_application',
+            data: jobApplication,
+            assigned_to: assignedHrId,
+          });
+          return;
+        } catch (jobAppErr: unknown) {
+          console.error('❌ Error creating job application from webhook:', jobAppErr);
+          res.status(500).json({
+            error: jobAppErr instanceof Error ? jobAppErr.message : 'Failed to create job application',
+          });
+          return;
         }
       }
 

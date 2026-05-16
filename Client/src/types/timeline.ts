@@ -27,6 +27,8 @@ export type TimelineEventSubtype =
   | 'document_uploaded'
   | 'lead_assigned'
   | 'lead_reassigned'
+  | 'stage_completed'
+  | 'stage_skipped'
 
 export type TimelineEventOutcome =
   | 'interested'
@@ -41,7 +43,7 @@ export type TimelineEventOutcome =
 
 export interface TimelineEvent {
   id: string
-  lead_id: string
+  lead_id: string | null
   organization_id: string
   agent_id: string | null
   event_type: TimelineEventType
@@ -74,6 +76,7 @@ export interface TimelineEvent {
     name: string
     email: string
   }
+  entity_type?: string | null
 }
 
 // Extended interface for events with notes populated
