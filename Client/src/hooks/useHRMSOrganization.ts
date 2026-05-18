@@ -25,23 +25,38 @@ export function useHRMSOrganization() {
         if (profile.role === 'administrator') {
           // For administrators, check localStorage for selected organization
           const savedOrgId = localStorage.getItem('hrms_selected_organization_id')
+          let loadedOrg: CrmUserProfile | null = null
+
           if (savedOrgId) {
             const { data: orgData, error } = await supabase
               .from('users')
               .select('*')
               .eq('id', savedOrgId)
               .eq('role', 'organization')
-              .single()
+              .maybeSingle()
             
             if (!error && orgData) {
-              setSelectedOrg(orgData as unknown as CrmUserProfile)
+              loadedOrg = orgData as unknown as CrmUserProfile
             } else {
               localStorage.removeItem('hrms_selected_organization_id')
-              setSelectedOrg(null)
             }
-          } else {
-            setSelectedOrg(null)
           }
+
+          // If no organization is loaded from saved session, try to auto-select the first one
+          if (!loadedOrg) {
+            const { data: orgs, error } = await supabase
+              .from('users')
+              .select('*')
+              .eq('role', 'organization')
+              .order('created_at', { ascending: true })
+
+            if (!error && orgs && orgs.length > 0) {
+              loadedOrg = orgs[0] as unknown as CrmUserProfile
+              localStorage.setItem('hrms_selected_organization_id', loadedOrg.id)
+            }
+          }
+
+          setSelectedOrg(loadedOrg)
         } else if (profile.role === 'organization') {
           // Organization users use their own profile
           setSelectedOrg(profile)
@@ -71,10 +86,19 @@ export function useHRMSOrganization() {
     }
 
     loadOrganization()
+
+    const handleOrgChange = () => {
+      void loadOrganization()
+    }
+
+    window.addEventListener('hrmsOrgChanged', handleOrgChange)
+    return () => {
+      window.removeEventListener('hrmsOrgChanged', handleOrgChange)
+    }
   }, [profile])
 
   // Get effective organization ID
-  const organizationId = selectedOrg?.id || profile?.organization_id || profile?.id || null
+  const organizationId = selectedOrg?.id || (profile?.role !== 'administrator' ? profile?.organization_id || profile?.id : null) || null
 
   return {
     organization: selectedOrg,
