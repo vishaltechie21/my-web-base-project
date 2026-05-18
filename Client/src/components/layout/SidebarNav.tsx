@@ -585,7 +585,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {hasLiveMessagesFeature && (
+      {hasLiveMessagesFeature && profile?.role !== 'administrator' && (
         <div>
           <div className={`flex flex-col space-y-2 ${collapsed ? 'items-center' : ''}`}>
             <NavItem
