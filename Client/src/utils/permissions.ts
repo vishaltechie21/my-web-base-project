@@ -54,7 +54,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_agent_filter_calls: 'Allow to view agent filter in Calls with CallerDesk availability active',
   access_agent_filter_deals: 'Allow to view agent filter in Deals with CallerDesk availability active',
   manage_unit_timeline: 'Allow editing and deleting events in the Unit Timeline',
-  edit_unit_btn: 'Allow updating unit details'
+  edit_unit_btn: 'Allow updating unit details',
+  can_export_units: 'Allow exporting unit details to Excel',
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -82,7 +83,8 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_agent_filter_calls',
   'access_agent_filter_deals',
   'manage_unit_timeline',
-  'edit_unit_btn'
+  'edit_unit_btn',
+  'can_export_units'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [

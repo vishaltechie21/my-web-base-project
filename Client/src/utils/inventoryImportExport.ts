@@ -1035,8 +1035,11 @@ export const exportFilteredResults = async (
     })
 
     // Format plots data for Excel export with human-readable labels
+    const hasProjectBlocks = project.blocks && project.blocks.length > 0;
+    
     const excelData = filteredPlots.map((plot) => {
-      const blockName = plot.block_id ? (blockNameMap[plot.block_id] || 'Other') : 'Other'
+      const defaultBlockName = hasProjectBlocks ? 'Other' : '—';
+      const blockName = plot.block_id ? (blockNameMap[plot.block_id] || defaultBlockName) : defaultBlockName;
       const statusLabel = STATUS_LABELS[plot.status] || plot.status
 
       // Format price with currency symbol
@@ -1046,14 +1049,62 @@ export const exportFilteredResults = async (
 
       // Get hold information from quotation hold map
       const holdInfo = quotationHoldInfoMap[plot.id]
-      const holdTill = plot.hold_valid_till || holdInfo?.holdTill
       const holdDate = holdInfo?.holdDate
 
-      const formatHoldBy = (holdBy: string | string[] | null | undefined): string => {
-        if (!holdBy) return '—'
-        if (Array.isArray(holdBy)) return holdBy.join(', ')
-        return String(holdBy)
+      /**
+       * Parse hold_by which can be:
+       * - null/undefined → "—"
+       * - A plain string like "vishal" → return as-is
+       * - An array of strings ["vishal", "rahul"] → join with comma
+       * - A JSON string of HoldEntry objects like [{"name":"vishal","till":null,"lead_id":"..."}] → extract names
+       */
+      const parseHoldByData = (holdBy: string | string[] | null | undefined): { names: string; till: string | null } => {
+        if (!holdBy) return { names: '—', till: null }
+
+        // Already an array of strings
+        if (Array.isArray(holdBy)) {
+          return { names: holdBy.join(', '), till: null }
+        }
+
+        const holdByStr = String(holdBy).trim()
+
+        // Try parsing as JSON (could be HoldEntry[] serialized as string)
+        if (holdByStr.startsWith('[') || holdByStr.startsWith('{')) {
+          try {
+            const parsed: unknown = JSON.parse(holdByStr)
+            if (Array.isArray(parsed)) {
+              const names: string[] = []
+              let latestTill: string | null = null
+
+              for (const entry of parsed) {
+                if (typeof entry === 'string') {
+                  names.push(entry)
+                } else if (typeof entry === 'object' && entry !== null && 'name' in entry) {
+                  const holdEntry = entry as { name: string; till?: string | null }
+                  if (holdEntry.name) names.push(holdEntry.name)
+                  if (holdEntry.till) latestTill = holdEntry.till
+                }
+              }
+
+              return {
+                names: names.length > 0 ? names.join(', ') : '—',
+                till: latestTill
+              }
+            }
+          } catch {
+            // Not valid JSON, treat as plain string
+          }
+        }
+
+        return { names: holdByStr || '—', till: null }
       }
+
+      const holdByData = parseHoldByData(plot.hold_by)
+      // Use hold_valid_till first, then quotation hold info, then extracted till from HoldEntry
+      const holdTill = plot.hold_valid_till || holdInfo?.holdTill || holdByData.till
+      
+      // If no quotation hold date exists but plot is manually on hold, fallback to its last updated time
+      const finalHoldDate = holdDate || ((plot.status === 'hold' || plot.status === 'strong_hold') ? plot.updated_at : null)
 
       const row: Record<string, string | number> = {}
       
@@ -1070,9 +1121,9 @@ export const exportFilteredResults = async (
         'price': { label: 'Price', value: priceFormatted },
         'sold_to': { label: 'Sold To', value: plot.sold_to || '—' },
         'sold_by': { label: 'Sold By', value: plot.sold_by || '—' },
-        'hold_by': { label: 'Hold By', value: formatHoldBy(plot.hold_by) },
+        'hold_by': { label: 'Hold By', value: holdByData.names },
         'hold_till': { label: 'Hold Till', value: holdTill ? formatDatePreserveInput(holdTill) : '—' },
-        'hold_date': { label: 'Hold Date', value: holdDate ? formatDatePreserveInput(holdDate) : '—' }
+        'hold_date': { label: 'Hold Date', value: finalHoldDate ? formatDatePreserveInput(finalHoldDate) : '—' }
       }
 
       // If selectedFields is provided, only include those fields

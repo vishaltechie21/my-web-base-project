@@ -757,8 +757,19 @@ export default function ProjectDetail() {
   const handleExportFilteredResults = useCallback(async (selectedFields: string[], selectedBlockIds: string[]) => {
     if (!project) return
     
-    // Filter the plots based on selected blocks
-    const plotsToExport = filteredPlots.filter(plot => {
+    // Use ALL project plots (not blockScopedPlots/filteredPlots which are scoped to the active tab)
+    // Then apply inventory filters and filter by selected block IDs
+    const allPlots = project.plots || []
+    
+    // Apply inventory filters (status, plot size, sold by, etc.) across all plots
+    const filteredAllPlots = applyInventoryFilters(allPlots, true)
+    
+    // Filter by the user's selected block IDs from the export modal
+    // If the project has no blocks, ignore block selection and export all filtered plots
+    const hasProjectBlocks = project.blocks && project.blocks.length > 0;
+    const plotsToExport = filteredAllPlots.filter(plot => {
+      if (!hasProjectBlocks) return true;
+      
       const blockId = plot.block_id || 'other'
       return selectedBlockIds.includes(blockId)
     })
@@ -773,8 +784,30 @@ export default function ProjectDetail() {
       return
     }
 
-    await exportFilteredResults(plotsToExport, project, blockNameMap, quotationHoldInfoMap, selectedFields)
-  }, [filteredPlots, project, blockNameMap, quotationHoldInfoMap])
+    // Sort plots by block order (matching the order of blocks in the project),
+    // then by plot_number within each block
+    const blockOrderMap = new Map<string, number>()
+    if (project.blocks) {
+      project.blocks.forEach((block, index) => {
+        blockOrderMap.set(block.id, index)
+      })
+    }
+    // "Other" (no block) goes last
+    const otherOrder = (project.blocks?.length ?? 0)
+
+    const sortedPlotsToExport = [...plotsToExport].sort((a, b) => {
+      const orderA = a.block_id ? (blockOrderMap.get(a.block_id) ?? otherOrder) : otherOrder
+      const orderB = b.block_id ? (blockOrderMap.get(b.block_id) ?? otherOrder) : otherOrder
+      if (orderA !== orderB) return orderA - orderB
+      // Within same block, sort by plot_number numerically (fallback to string)
+      const numA = parseInt(a.plot_number) || 0
+      const numB = parseInt(b.plot_number) || 0
+      if (numA !== numB) return numA - numB
+      return a.plot_number.localeCompare(b.plot_number)
+    })
+
+    await exportFilteredResults(sortedPlotsToExport, project, blockNameMap, quotationHoldInfoMap, selectedFields)
+  }, [project, blockNameMap, quotationHoldInfoMap, applyInventoryFilters])
 
   /**
    * Download sample import template file
@@ -1382,7 +1415,7 @@ export default function ProjectDetail() {
                     </button>
                   </div>
                 )}
-                {profile?.role === 'organization' && project?.plots && project.plots.length > 0 && (
+                {['organization', 'administrator'].includes(profile?.role || '') && profile?.permissions?.includes('can_export_units') && project?.plots && project.plots.length > 0 && (
                   <button
                     type="button"
                     onClick={handleOpenExportModal}
@@ -1390,7 +1423,7 @@ export default function ProjectDetail() {
                     title={activeInventoryFiltersCount > 0 ? "Export filtered data to Excel" : "Export all data to Excel"}
                   >
                     <i className="fas fa-file-excel mr-2"></i>
-                    Export ({filteredPlots.length})
+                    Export Units
                   </button>
                 )}
                 <button

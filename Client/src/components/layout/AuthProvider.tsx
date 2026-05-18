@@ -114,7 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!session?.token) return
 
-    // Check every 30 seconds
+    // Check every 60 seconds
     const intervalId = setInterval(async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
@@ -132,7 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (_e) {
         // Silent fail on network errors during background check
       }
-    }, 5000)
+    }, 60000)
 
     return () => clearInterval(intervalId)
   }, [session?.token])
