@@ -14,14 +14,17 @@ import { validateInputLength } from '../../utils/inputSanitizers'
 import { format, eachDayOfInterval, parseISO } from 'date-fns'
 import { StatCard } from './dashboard/components/StatCard'
 import { LeaveRequestsTab, LeaveBalanceTab, TodayLeavesTab, LeaveCalendarTab, LeaveTypesTab, MonthLeavesTab } from './leaves/LeaveTabs'
+import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
+  const { organizationId } = useHRMSOrganization()
   const [searchParams, setSearchParams] = useSearchParams()
   const isHr = profile?.role === 'hr'
   const isHrControlMode = isHr && searchParams.get('mode') === 'control'
   const isHrSelfMode = isHr && !isHrControlMode
   const canApproveRequests =
+    profile?.role === 'administrator' ||
     profile?.role === 'organization' ||
     profile?.role === 'manager' ||
     (profile?.role === 'hr' && isHrControlMode)
@@ -205,10 +208,10 @@ export default function Leaves() {
     }
   }, [searchParams, isHrSelfMode])
 
-  // Fetch employees for filtering (for managers, organizations, and HR)
+  // Fetch employees for filtering (for managers, organizations, HR, and administrator)
   useEffect(() => {
     const loadEmployees = async () => {
-      if (!profile || (profile.role !== 'manager' && profile.role !== 'organization' && profile.role !== 'hr')) {
+      if (!profile || (profile.role !== 'manager' && profile.role !== 'organization' && profile.role !== 'hr' && profile.role !== 'administrator')) {
         return
       }
 
@@ -216,24 +219,26 @@ export default function Leaves() {
         return
       }
 
+      const targetOrgId = profile.role === 'administrator' ? organizationId : (profile.organization_id || profile.id)
+      if (!targetOrgId) return
+
       setLoadingEmployees(true)
       try {
         const employeeService = new EmployeeService(profile)
-        const organizationId = profile.organization_id || profile.id
 
-        if (profile.role === 'organization') {
+        if (profile.role === 'organization' || profile.role === 'administrator') {
           // Organization sees all employees
-          const orgEmployees = await employeeService.getEmployeesByOrganization(organizationId, {
+          const orgEmployees = await employeeService.getEmployeesByOrganization(targetOrgId, {
             roles: ['manager', 'agent', 'hr', 'other']
           })
           setEmployees(orgEmployees)
         } else if (profile.role === 'manager') {
-          const teamData = await employeeService.getEmployeesByOrganization(organizationId, {
+          const teamData = await employeeService.getEmployeesByOrganization(targetOrgId, {
             reporting_manager_id: profile.id
           })
           setEmployees([profile, ...teamData])
         } else if (profile.role === 'hr') {
-          const hrTeam = await employeeService.getEmployeesByOrganization(organizationId, {
+          const hrTeam = await employeeService.getEmployeesByOrganization(targetOrgId, {
             hr_manager_id: profile.id
           })
           setEmployees([profile, ...hrTeam])
@@ -246,7 +251,7 @@ export default function Leaves() {
     }
 
     void loadEmployees()
-  }, [profile, isHrControlMode])
+  }, [profile, isHrControlMode, organizationId])
 
   useEffect(() => {
     if (!profile) return
@@ -261,9 +266,9 @@ export default function Leaves() {
       setLoading(true)
       try {
         const leaveService = new LeaveService(profile)
-        const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
+        const targetOrgId = profile.role === 'administrator' ? organizationId : profile.organization_id || profile.id
 
-        if (organizationId) {
+        if (targetOrgId) {
           // Load all types (including inactive) for organization admins, only active for others
           const includeInactive =
             profile.role === 'organization' ||
@@ -272,10 +277,10 @@ export default function Leaves() {
           let types: LeaveType[]
           if (includeInactive) {
             const policyService = new LeavePolicyService(profile)
-            const response = await policyService.getLeaveTypesByOrg(organizationId, true)
+            const response = await policyService.getLeaveTypesByOrg(targetOrgId, true)
             types = response.success && response.data ? response.data : []
           } else {
-            types = await leaveService.getLeaveTypes(organizationId)
+            types = await leaveService.getLeaveTypes(targetOrgId)
           }
           setLeaveTypes(types)
 
@@ -287,7 +292,7 @@ export default function Leaves() {
           } = {}
 
           // If filtering by specific team member, use userId filter
-          if (filteredTeamMemberId && (profile.role === 'manager' || (profile.role === 'hr' && isHrControlMode) || profile.role === 'organization')) {
+          if (filteredTeamMemberId && (profile.role === 'manager' || (profile.role === 'hr' && isHrControlMode) || profile.role === 'organization' || profile.role === 'administrator')) {
             requestFilters.userId = filteredTeamMemberId
           } else if (profile.role === 'agent' || profile.role === 'other') {
             requestFilters.userId = profile.id
@@ -299,8 +304,8 @@ export default function Leaves() {
             } else {
               requestFilters.userId = profile.id
             }
-          } else if (organizationId) {
-            requestFilters.organizationId = organizationId
+          } else if (targetOrgId) {
+            requestFilters.organizationId = targetOrgId
           }
 
           const requests = await leaveService.getLeaveRequests(requestFilters)
@@ -308,28 +313,28 @@ export default function Leaves() {
 
           // Load leave balances
           // For organizations without a filtered team member, we skip to avoid creating balances for the org account
-          const isOrganizationOwnBalance = profile.role === 'organization' && !filteredTeamMemberId;
+          const isOrganizationOwnBalance = (profile.role === 'organization' || profile.role === 'administrator') && !filteredTeamMemberId;
 
           if (!isOrganizationOwnBalance) {
             const balanceService = new LeaveBalanceService(profile)
             const targetUserId = filteredTeamMemberId ?? profile.id
 
             // Initialize/Update balances (backend handles adding missing types)
-            if (organizationId) {
+            if (targetOrgId) {
               await balanceService.initializeLeaveBalanceForEmployee(
                 targetUserId,
-                organizationId,
+                targetOrgId,
                 currentYear
               )
             }
 
             let balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
             if (balanceResponse.success && balanceResponse.data) {
-              if (balanceResponse.data.length === 0 && organizationId) {
+              if (balanceResponse.data.length === 0 && targetOrgId) {
                 // No balances exist, initialize them now
                 const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
                   targetUserId,
-                  organizationId,
+                  targetOrgId,
                   currentYear
                 )
 
@@ -352,12 +357,12 @@ export default function Leaves() {
                 const missingTypes = activeLeaveTypes.filter((lt) => !balanceTypeIds.has(lt.id))
 
                 // If there are new leave types without balances, initialize them via backend API
-                if (missingTypes.length > 0 && organizationId) {
+                if (missingTypes.length > 0 && targetOrgId) {
                   // Use the backend API to create balances for missing leave types
                   // The backend service handles this securely (server-side supabase call)
                   const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
                     targetUserId,
-                    organizationId,
+                    targetOrgId,
                     currentYear
                   )
 
@@ -392,7 +397,7 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [currentYear, profile, filteredTeamMemberId, refreshKey, isHrControlMode])
+  }, [currentYear, profile, filteredTeamMemberId, refreshKey, isHrControlMode, organizationId])
 
   const resetRequestForm = () => {
     setRequestForm(initialRequestForm)
@@ -525,10 +530,10 @@ export default function Leaves() {
   }
 
   const handleApproveLeave = async (requestId: string) => {
-    if (!profile || (profile.role !== 'organization' && profile.role !== 'manager' && !(profile.role === 'hr' && isHrControlMode))) {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !(profile.role === 'hr' && isHrControlMode))) {
       await Swal.fire({
         title: 'Permission Denied',
-        text: 'Only organization, manager, and HR (Leave Control) accounts can approve leave requests.',
+        text: 'Only organization, administrator, manager, and HR (Leave Control) accounts can approve leave requests.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -553,10 +558,10 @@ export default function Leaves() {
   }
 
   const handleRejectLeave = async (requestId: string) => {
-    if (!profile || (profile.role !== 'organization' && profile.role !== 'manager' && !(profile.role === 'hr' && isHrControlMode))) {
+    if (!profile || (profile.role !== 'organization' && profile.role !== 'administrator' && profile.role !== 'manager' && !(profile.role === 'hr' && isHrControlMode))) {
       await Swal.fire({
         title: 'Permission Denied',
-        text: 'Only organization, manager, and HR (Leave Control) accounts can reject leave requests.',
+        text: 'Only organization, administrator, manager, and HR (Leave Control) accounts can reject leave requests.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -677,7 +682,7 @@ export default function Leaves() {
         </div>
 
         <div className="flex items-center space-x-4">
-          {(profile?.role === 'organization' || isHrControlMode) && (
+          {(profile?.role === 'organization' || profile?.role === 'administrator' || isHrControlMode) && (
             <div className="flex items-center space-x-2">
               <div className="relative" ref={searchContainerRef}>
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -972,8 +977,8 @@ export default function Leaves() {
         <div className="flex space-x-1">
           {[
             { id: 'requests', label: requestsTabLabel, icon: 'fas fa-list' },
-            // Show Leave Balance tab for everyone (including organizations)
-            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
+            // Show Leave Balance tab for everyone (including organizations and administrators)
+            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
             ...(canManageLeaveTypes ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : []),
           ].map((tab) => (
@@ -1071,7 +1076,7 @@ export default function Leaves() {
             loadingGlobalEmployees={loadingEmployees}
           />
         )}
-        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
+        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization' || profile?.role === 'administrator') && (
           <LeaveBalanceTab balances={displayBalances} year={currentYear} />
         )}
         {activeTab === 'calendar' && (
@@ -1102,21 +1107,21 @@ export default function Leaves() {
             profile={profile}
             onReload={async () => {
               if (!profile) return
-              const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
-              if (organizationId) {
+              const targetOrgId = profile.role === 'administrator' ? organizationId : profile.organization_id || profile.id
+              if (targetOrgId) {
                 const includeInactive =
                   profile.role === 'organization' ||
                   profile.role === 'administrator' ||
                   (profile.role === 'hr' && isHrControlMode)
                 if (includeInactive) {
                   const policyService = new LeavePolicyService(profile)
-                  const response = await policyService.getLeaveTypesByOrg(organizationId, true)
+                  const response = await policyService.getLeaveTypesByOrg(targetOrgId, true)
                   if (response.success && response.data) {
                     setLeaveTypes(response.data)
                   }
                 } else {
                   const leaveService = new LeaveService(profile)
-                  const types = await leaveService.getLeaveTypes(organizationId)
+                  const types = await leaveService.getLeaveTypes(targetOrgId)
                   setLeaveTypes(types)
                 }
               }

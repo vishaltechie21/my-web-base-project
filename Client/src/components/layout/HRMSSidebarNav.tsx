@@ -193,13 +193,17 @@ export default function HRMSSidebarNav({
     isOrganization ||
     hasPermissionSync(profile, "configure_biometric", contextPermissions);
   const canViewPayrollNative =
-    isAdministrator ||
-    isOrganization ||
-    hasPermissionSync(profile, "manage_payroll_management", contextPermissions);
+    !isAgent && (
+      isAdministrator ||
+      isOrganization ||
+      hasPermissionSync(profile, "manage_payroll_management", contextPermissions)
+    );
   const canManageDepartments =
-    isAdministrator ||
-    isOrganization ||
-    hasPermissionSync(profile, "manage_departments", contextPermissions);
+    !isAgent && (
+      isAdministrator ||
+      isOrganization ||
+      hasPermissionSync(profile, "manage_departments", contextPermissions)
+    );
   const canManageRecruitment =
     isAdministrator ||
     isOrganization ||
@@ -222,7 +226,7 @@ export default function HRMSSidebarNav({
   const canAccessOnboarding = (isOrganization || isHr) && canManageOnboarding;
   const canAccessOffboarding =
     (isOrganization || isHr || isManager) && canManageOffboarding;
-  const showDepartments = canManageDepartments || isHr || isOrganization;
+  const showDepartments = !isAgent && (canManageDepartments || isHr || isOrganization);
   const showManageNotices = isAdministrator || isOrganization || isHr;
   const showTopLevelManageNotices = showManageNotices && !isOrganization;
 
