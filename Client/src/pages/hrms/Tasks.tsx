@@ -48,6 +48,15 @@ export default function Tasks() {
   usePermissions()
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<HrmsTask[]>([])
+
+  const setAndFilterTasks = (loadedTasks: HrmsTask[]) => {
+    let userTasks = loadedTasks || []
+    if (profile?.role === 'agent' || profile?.role === 'other') {
+      userTasks = userTasks.filter(t => t.assigned_to === profile.id)
+    }
+    setTasks(userTasks)
+  }
+
   const [employees, setEmployees] = useState<TaskAssignableUser[]>([])
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [selectedTask, setSelectedTask] = useState<HrmsTask | null>(null)
@@ -191,7 +200,7 @@ export default function Tasks() {
 
         // Load tasks
         const loadedTasks = await taskService.getTasks()
-        setTasks(loadedTasks || [])
+        setAndFilterTasks(loadedTasks || [])
 
         // Mark overdue tasks periodically (only for administrators, organizations, and HR)
         if (['administrator', 'organization', 'hr'].includes(profile.role)) {
@@ -593,7 +602,7 @@ export default function Tasks() {
 
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
-      setTasks(loadedTasks)
+      setAndFilterTasks(loadedTasks)
     } catch (error) {
       console.error('Error creating task:', error)
       await Swal.fire({
@@ -644,7 +653,7 @@ export default function Tasks() {
 
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
-      setTasks(loadedTasks)
+      setAndFilterTasks(loadedTasks)
 
       await Swal.fire({
         title: 'Success!',
@@ -691,7 +700,7 @@ export default function Tasks() {
 
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
-      setTasks(loadedTasks)
+      setAndFilterTasks(loadedTasks)
     } catch (error) {
       console.error('Error deleting task:', error)
       await Swal.fire({
