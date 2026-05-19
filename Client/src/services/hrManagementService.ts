@@ -112,14 +112,18 @@ export class HrManagementService {
 
   private static getAuthHeaders(): HeadersInit {
     const savedSession = localStorage.getItem('user_session')
+    let token = ''
     let userId = ''
     let userRole = ''
+    let organizationId = ''
 
     if (savedSession) {
       try {
         const session = JSON.parse(savedSession)
-        userId = session.user_id || ''
+        token = session.token || ''
+        userId = session.user_id || session.id || ''
         userRole = session.role || ''
+        organizationId = session.organization_id || ''
       } catch (error) {
         console.error('Error parsing session:', error)
       }
@@ -127,8 +131,10 @@ export class HrManagementService {
 
     return {
       'Content-Type': 'application/json',
-      'X-User-Id': userId,
-      'X-User-Role': userRole
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+      ...(userId ? { 'X-User-Id': userId } : {}),
+      ...(userRole ? { 'X-User-Role': userRole } : {}),
+      ...(organizationId ? { 'X-Organization-Id': organizationId } : {})
     }
   }
 
