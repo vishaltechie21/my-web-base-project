@@ -70,6 +70,44 @@ export class TimelineWriteController {
     }
   }
 
+  static async autoCreateEvent(req: CustomRequest, res: Response) {
+    try {
+      const {
+        leadId,
+        eventType,
+        eventSubtype,
+        title,
+        description,
+        metadata,
+        outcome,
+        duration
+      } = req.body
+
+      const body = {
+        lead_id: leadId,
+        event_type: eventType,
+        event_subtype: eventSubtype,
+        title: title,
+        description: description,
+        metadata: metadata || {},
+        outcome: outcome,
+        duration: duration
+      }
+
+      const id = await TimelineWriteService.createEvent(
+        body,
+        req.userId || '',
+        req.userRole || '',
+        req.organizationId ?? null
+      )
+      return res.status(201).json({ success: true, id })
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error'
+      const status = message.includes('Unauthorized') || message.includes('not found') ? 403 : 400
+      return res.status(status).json({ success: false, error: message })
+    }
+  }
+
   static async addNote(req: CustomRequest, res: Response) {
     try {
       const { eventId } = req.params

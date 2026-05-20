@@ -11,6 +11,7 @@ router.get('/leads/:leadId', TimelineReadController.getLeadTimelineEvents);
 
 // Write routes (Event management)
 router.post('/events', TimelineWriteController.createEvent);
+router.post('/auto-create', TimelineWriteController.autoCreateEvent);
 router.patch('/events/:eventId', TimelineWriteController.updateEvent);
 router.delete('/events/:eventId', TimelineWriteController.deleteEvent);
 router.post('/leads/:leadId/expire-reopen-requests', TimelineWriteController.expireLeadReopenRequests);

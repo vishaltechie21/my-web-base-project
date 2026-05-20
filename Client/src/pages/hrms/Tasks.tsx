@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
@@ -49,13 +49,13 @@ export default function Tasks() {
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<HrmsTask[]>([])
 
-  const setAndFilterTasks = (loadedTasks: HrmsTask[]) => {
+  const setAndFilterTasks = useCallback((loadedTasks: HrmsTask[]) => {
     let userTasks = loadedTasks || []
     if (profile?.role === 'agent' || profile?.role === 'other') {
       userTasks = userTasks.filter(t => t.assigned_to === profile.id)
     }
     setTasks(userTasks)
-  }
+  }, [profile])
 
   const [employees, setEmployees] = useState<TaskAssignableUser[]>([])
   const [showCreateModal, setShowCreateModal] = useState(false)
@@ -224,7 +224,7 @@ export default function Tasks() {
     }
 
     loadData()
-  }, [profile])
+  }, [profile, setAndFilterTasks])
 
   // Apply filters and search to tasks
   const filteredTasks = useMemo(() => {
