@@ -54,7 +54,14 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_agent_filter_calls: 'Allow to view agent filter in Calls with CallerDesk availability active',
   access_agent_filter_deals: 'Allow to view agent filter in Deals with CallerDesk availability active',
   manage_unit_timeline: 'Allow editing and deleting events in the Unit Timeline',
-  edit_unit_btn: 'Allow updating unit details'
+  edit_unit_btn: 'Allow updating unit details',
+  only_view_available_units: 'Only allow to view available units',
+  module_access_leads: 'Allow access to Leads module',
+  module_access_deals: 'Allow access to Deal Management module',
+  module_access_calls: 'Allow access to Call Management module',
+  module_access_tasks: 'Allow access to Task Management module',
+  module_access_inventory: 'Allow access to Inventory module',
+  module_access_team: 'Allow access to Team Management module'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -82,7 +89,14 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_agent_filter_calls',
   'access_agent_filter_deals',
   'manage_unit_timeline',
-  'edit_unit_btn'
+  'edit_unit_btn',
+  'only_view_available_units',
+  'module_access_leads',
+  'module_access_deals',
+  'module_access_calls',
+  'module_access_tasks',
+  'module_access_inventory',
+  'module_access_team'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -167,7 +181,15 @@ export async function hasPermission(user: CrmUserProfile | null, permission: Org
   // Managers and Agents inherit permissions from their organization
   if (user.role === 'manager' || user.role === 'agent') {
     const orgPermissions = await getOrganizationPermissions(user.organization_id)
-    return orgPermissions.includes(permission)
+    const hasPerm = orgPermissions.includes(permission)
+
+    if (!hasPerm && user.role === 'manager' && permission.startsWith('module_access_')) {
+      const hasAnyModulePerm = orgPermissions.some(p => p.startsWith('module_access_')) || 
+                               (user.permissions || []).some(p => p.startsWith('module_access_'));
+      if (!hasAnyModulePerm) return true;
+    }
+
+    return hasPerm
   }
 
   return false
@@ -252,7 +274,14 @@ export function hasPermissionSync(
         'manage_hr_tasks': 'hrms',
         'manage_departments': 'hrms',
         'manage_unit_timeline': 'units',
-        'edit_unit_btn': 'units'
+        'edit_unit_btn': 'units',
+        'only_view_available_units': 'units',
+        'module_access_leads': 'leads',
+        'module_access_deals': 'deals',
+        'module_access_calls': 'calling',
+        'module_access_tasks': 'tasks',
+        'module_access_inventory': 'units',
+        'module_access_team': 'leads'
       };
 
       const requiredFeature = permissionToFeatureMap[permission];
@@ -263,25 +292,36 @@ export function hasPermissionSync(
     return true;
   }
 
-  // âœ… Use the provided list if available (this is the most fresh data from context)
+  let hasPerm = false;
+  let hasAnyModulePerm = false;
+
+  // ✅ Use the provided list if available (this is the most fresh data from context)
   if (orgPermissions) {
-    return orgPermissions.includes(permission)
+    hasPerm = orgPermissions.includes(permission)
+    hasAnyModulePerm = orgPermissions.some(p => p.startsWith('module_access_'))
   }
-
-  // âœ… Fallback to user's own permissions (for Organization, HR, and custom overrides)
-  if (user.permissions?.includes(permission)) {
-    return true
-  }
-
-  // âœ… Fallback to cache for manager/agent if orgPermissions not provided
-  if (['manager', 'agent'].includes(user.role) && user.organization_id) {
+  // ✅ Fallback to user's own permissions (for Organization, HR, and custom overrides)
+  else if (user.permissions?.includes(permission)) {
+    hasPerm = true
+  } 
+  // ✅ Fallback to cache for manager/agent if orgPermissions not provided
+  else if (['manager', 'agent'].includes(user.role) && user.organization_id) {
     const cached = organizationPermissionsCache.get(user.organization_id)
     if (cached) {
-      return cached.permissions.includes(permission)
+      hasPerm = cached.permissions.includes(permission)
+      hasAnyModulePerm = cached.permissions.some(p => p.startsWith('module_access_'))
     }
   }
 
-  return false
+  if (!hasAnyModulePerm && user.permissions) {
+    hasAnyModulePerm = user.permissions.some(p => p.startsWith('module_access_'))
+  }
+
+  if (!hasPerm && user.role === 'manager' && permission.startsWith('module_access_')) {
+    if (!hasAnyModulePerm) return true;
+  }
+
+  return hasPerm
 }
 
 // Get all permissions for a user
@@ -305,7 +345,20 @@ export async function getUserPermissions(user: CrmUserProfile | null): Promise<O
   if (['manager', 'agent'].includes(user.role)) {
     const orgPermissions = await getOrganizationPermissions(user.organization_id)
     // Merge user permissions with org permissions
-    return Array.from(new Set([...userSpecificPermissions, ...orgPermissions]))
+    const merged = Array.from(new Set([...userSpecificPermissions, ...orgPermissions]))
+
+    if (user.role === 'manager') {
+      const hasAnyModulePerm = merged.some(p => p.startsWith('module_access_'));
+      if (!hasAnyModulePerm) {
+        const modulePerms: OrganizationPermission[] = [
+          'module_access_leads', 'module_access_deals', 'module_access_calls', 
+          'module_access_tasks', 'module_access_inventory', 'module_access_team'
+        ];
+        return Array.from(new Set([...merged, ...modulePerms]));
+      }
+    }
+
+    return merged
   }
 
   // Other role: ONLY use their own permissions (no organization inheritance)
