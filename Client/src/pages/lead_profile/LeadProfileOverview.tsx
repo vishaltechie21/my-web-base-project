@@ -1,10 +1,10 @@
 import React from 'react'
 import type { Database } from '../../types/db'
 import type { CrmUserProfile } from '../../types/user'
-import Tooltip from '../../components/common/Tooltip'
+import Tooltip from '../../components/Tooltip'
 import ClickToCall from '../../components/ClickToCall'
 import CallHistory from '../../components/CallHistory'
-import PretextContent from '../../components/common/PretextContent'
+import { PretextContent } from '../../components/PretextContent'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/inventory'
 
 /**
