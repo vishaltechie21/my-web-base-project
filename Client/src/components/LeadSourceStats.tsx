@@ -141,6 +141,54 @@ export default function LeadSourceStats({
     }
   }
 
+  const getSourceGradient = (source: string) => {
+    switch (source.toLowerCase()) {
+      case 'meta':
+        return 'bg-gradient-to-br from-white via-white to-blue-500/[0.04]'
+      case 'google':
+        return 'bg-gradient-to-br from-white via-white to-amber-500/[0.04]'
+      case 'website':
+        return 'bg-gradient-to-br from-white via-white to-primary/[0.05]'
+      case 'housing':
+        return 'bg-gradient-to-br from-white via-white to-[#f05a28]/[0.05]'
+      case 'callerdesk':
+        return 'bg-gradient-to-br from-white via-white to-cyan-500/[0.05]'
+      case 'tata tele':
+        return 'bg-gradient-to-br from-white via-white to-red-600/[0.05]'
+      case 'manual entry':
+        return 'bg-gradient-to-br from-white via-white to-warning/[0.05]'
+      case 'excel import':
+        return 'bg-gradient-to-br from-white via-white to-success/[0.05]'
+      case 'other':
+        return 'bg-gradient-to-br from-white via-white to-neutral-500/[0.05]'
+      default:
+        return 'bg-gradient-to-br from-white via-white to-primary/[0.04]'
+    }
+  }
+
+  const getProgressBarGradient = (source: string) => {
+    switch (source.toLowerCase()) {
+      case 'meta':
+        return 'from-blue-500 to-indigo-600'
+      case 'google':
+        return 'from-amber-400 via-red-500 to-blue-500'
+      case 'website':
+        return 'from-primary to-indigo-500'
+      case 'housing':
+        return 'from-[#f05a28] to-red-500'
+      case 'callerdesk':
+        return 'from-cyan-500 to-teal-500'
+      case 'tata tele':
+        return 'from-red-600 to-orange-500'
+      case 'manual entry':
+        return 'from-warning to-orange-500'
+      case 'excel import':
+        return 'from-success to-emerald-500'
+      default:
+        return 'from-primary to-indigo-500'
+    }
+  }
+
   const handleCardClick = (source: string) => {
     if (onCardClick) {
       onCardClick(source)
@@ -222,85 +270,107 @@ export default function LeadSourceStats({
             className="flex gap-4 transition-transform duration-500 ease-in-out"
             style={{ transform: `translateX(-${startIndex * (100 / cardsToShow)}%)` }}
           >
-            {stats.map((stat) => (
-              <div
-                key={stat.source}
-                onClick={() => handleCardClick(stat.source)}
-                className={`flex-none w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-11px)] xl:w-[calc(20%-13px)] bg-theme-secondary rounded-lg p-6 border transition-all duration-200 cursor-pointer ${activeFilter === stat.source
-                  ? 'border-primary shadow-lg ring-2 ring-primary-200'
-                  : 'border-neutral-200 hover:shadow-lg hover:border-primary-200'
-                  }`}
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <div className={`${getSourceIcon(stat.source) === 'tata-ivr-logo' ? 'w-16 h-16' : 'w-12 h-12'} rounded-lg flex items-center justify-center ${getSourceColor(stat.source)}`}>
-                    {getSourceIcon(stat.source) === 'website-logo' ? (
-                      <img
-                        src="/website.png"
-                        alt="Website"
-                        className="w-full h-full object-contain rounded-lg"
-                      />
-                    ) : getSourceIcon(stat.source) === 'housing-logo' ? (
-                      <img
-                        src="/housing-logo.png"
-                        alt="Housing.com"
-                        className="w-full h-full object-contain rounded-lg"
-                      />
-                    ) : getSourceIcon(stat.source) === 'google-ads-logo' ? (
-                      <img
-                        src="/google-ads-logo.png"
-                        alt="Google Ads"
-                        className="w-full h-full object-contain rounded-lg p-1"
-                      />
-                    ) : getSourceIcon(stat.source) === 'meta-ads-logo' ? (
-                      <img
-                        src="/meta-ads-logo.png"
-                        alt="Meta Ads"
-                        className="w-full h-full object-contain rounded-lg p-1"
-                      />
-                    ) : getSourceIcon(stat.source) === 'callerdesk-logo' ? (
-                      <img
-                        src="/callerdesk.png"
-                        alt="CallerDesk"
-                        className="w-full h-full object-contain rounded-lg"
-                      />
-                    ) : getSourceIcon(stat.source) === 'tata-ivr-logo' ? (
-                      <img
-                        src="/tata-teleservices-vector-logo_logoshape.com_.png"
-                        alt="TATA Tele Business Services"
-                        className="w-full h-full object-contain rounded-lg"
-                      />
-                    ) : (
-                      <i className={`${getSourceIcon(stat.source)} text-lg`}></i>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <div className="text-2xl font-bold text-neutral-800">{stat.count}</div>
-                    <div className="text-sm text-neutral-500">Leads</div>
-                  </div>
-                </div>
+            {stats.map((stat) => {
+              const totalLeadsCount = stats.reduce((sum, item) => sum + item.count, 0)
+              const percentage = totalLeadsCount > 0 ? (stat.count / totalLeadsCount) * 100 : 0
+              const sourceGradient = getSourceGradient(stat.source)
+              const progressBarGradient = getProgressBarGradient(stat.source)
 
-                <div className="space-y-2">
-                  <h3 className="font-semibold text-neutral-800 text-lg">{stat.source}</h3>
-
-                  
-                  {stat.source === 'Website' && stat.subSources && stat.subSources.length > 0 && (
-                    <div className="space-y-1">
-                      {stat.subSources.slice(0, 3).map((subSource, index) => (
-                        <div key={index} className="flex items-center justify-between text-sm">
-                          <span className="text-neutral-600 truncate">{subSource.name}</span>
-                          <span className="text-neutral-800 font-medium ml-2">{subSource.count}</span>
-                        </div>
-                      ))}
-                      {stat.subSources.length > 3 && (
-                        <div className="text-xs text-neutral-500">
-                          +{stat.subSources.length - 3} more
-                        </div>
+              return (
+                <div
+                  key={stat.source}
+                  onClick={() => handleCardClick(stat.source)}
+                  className={`group flex-none w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-11px)] xl:w-[calc(20%-13px)] rounded-xl p-6 border transition-all duration-300 cursor-pointer ${sourceGradient} ${activeFilter === stat.source
+                    ? 'border-primary shadow-lg ring-2 ring-primary-200'
+                    : 'border-neutral-200 hover:shadow-xl hover:border-primary-200 hover:-translate-y-1'
+                    }`}
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <div className={`${getSourceIcon(stat.source) === 'tata-ivr-logo' ? 'w-16 h-16' : 'w-12 h-12'} rounded-lg flex items-center justify-center ${getSourceColor(stat.source)} transition-transform duration-300 group-hover:scale-115`}>
+                      {getSourceIcon(stat.source) === 'website-logo' ? (
+                        <img
+                          src="/website.png"
+                          alt="Website"
+                          className="w-full h-full object-contain rounded-lg"
+                        />
+                      ) : getSourceIcon(stat.source) === 'housing-logo' ? (
+                        <img
+                          src="/housing-logo.png"
+                          alt="Housing.com"
+                          className="w-full h-full object-contain rounded-lg"
+                        />
+                      ) : getSourceIcon(stat.source) === 'google-ads-logo' ? (
+                        <img
+                          src="/google-ads-logo.png"
+                          alt="Google Ads"
+                          className="w-full h-full object-contain rounded-lg p-1"
+                        />
+                      ) : getSourceIcon(stat.source) === 'meta-ads-logo' ? (
+                        <img
+                          src="/meta-ads-logo.png"
+                          alt="Meta Ads"
+                          className="w-full h-full object-contain rounded-lg p-1"
+                        />
+                      ) : getSourceIcon(stat.source) === 'callerdesk-logo' ? (
+                        <img
+                          src="/callerdesk.png"
+                          alt="CallerDesk"
+                          className="w-full h-full object-contain rounded-lg"
+                        />
+                      ) : getSourceIcon(stat.source) === 'tata-ivr-logo' ? (
+                        <img
+                          src="/tata-teleservices-vector-logo_logoshape.com_.png"
+                          alt="TATA Tele Business Services"
+                          className="w-full h-full object-contain rounded-lg"
+                        />
+                      ) : (
+                        <i className={`${getSourceIcon(stat.source)} text-lg text-neutral-600`}></i>
                       )}
                     </div>
-                  )}
+                    <div className="text-right">
+                      <div className="text-2xl font-bold text-neutral-800 tracking-tight">{stat.count}</div>
+                      <div className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Leads</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <h3 className="font-bold text-neutral-800 text-base">{stat.source}</h3>
+                    </div>
+
+                    {/* Progress Bar and Share Percentage */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-center text-xs font-medium">
+                        <span className="text-neutral-400">Distribution Share</span>
+                        <span className="text-neutral-700 font-bold">{percentage.toFixed(1)}%</span>
+                      </div>
+                      <div className="w-full h-1.5 bg-neutral-100 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full bg-gradient-to-r ${progressBarGradient}`}
+                          style={{ width: `${percentage}%` }}
+                        ></div>
+                      </div>
+                    </div>
+                    
+                    {stat.source === 'Website' && stat.subSources && stat.subSources.length > 0 && (
+                      <div className="space-y-1 bg-white/40 p-2 rounded-lg border border-neutral-100">
+                        {stat.subSources.slice(0, 3).map((subSource, index) => (
+                          <div key={index} className="flex items-center justify-between text-xs">
+                            <span className="text-neutral-500 truncate">{subSource.name}</span>
+                            <span className="text-neutral-700 font-semibold ml-2">{subSource.count}</span>
+                          </div>
+                        ))}
+                        {stat.subSources.length > 3 && (
+                          <div className="text-[10px] text-neutral-400 font-medium text-right pt-0.5">
+                            +{stat.subSources.length - 3} more
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
 

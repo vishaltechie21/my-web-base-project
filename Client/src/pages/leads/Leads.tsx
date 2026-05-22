@@ -103,6 +103,82 @@ export default function Leads() {
   })
   const [isPaginating, setIsPaginating] = useState(false)
 
+  // Card layout states
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'contacted', 'notContacted', 'other'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`leads_card_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'contacted', 'notContacted', 'other']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+            }
+          }
+        } catch (e) {
+          console.error('Error loading leads card order:', e)
+        }
+      }
+    }
+  }, [profile?.role])
+
+  // HTML5 Drag and Drop event handlers for metric cards
+  const handleCardDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleCardDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleCardDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`leads_card_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleCardDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleResetCardLayout = () => {
+    const defaultOrder = ['total', 'contacted', 'notContacted', 'other']
+    setCardOrder(defaultOrder)
+    if (profile?.role) {
+      localStorage.removeItem(`leads_card_order_${profile.role}`)
+    }
+  }
+
+  const isCardOrderCustom = JSON.stringify(cardOrder) !== JSON.stringify(['total', 'contacted', 'notContacted', 'other'])
+
+
   // Advanced filtering state
   const [advancedFilters, setAdvancedFilters] = useState<FilterGroup>({
     id: 'default',
@@ -1983,43 +2059,94 @@ export default function Leads() {
               </div>
 
               {/* Stats Cards - Show for all roles including administrators */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-10">
-                <StatCard
-                  title={profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
-                    profile?.role === 'manager' ? 'Agent Leads' :
-                      'Total Leads'}
-                  value={totalLeadsCount}
-                  icon="fas fa-chart-bar"
-                  variant="primary"
-                />
+              {(() => {
+                const cardConfigs: Record<string, {
+                  title: string;
+                  value: number;
+                  icon: string;
+                  onClick?: () => void;
+                  isActive?: boolean;
+                  variant: string;
+                }> = {
+                  total: {
+                    title: profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
+                           profile?.role === 'manager' ? 'Agent Leads' :
+                           'Total Leads',
+                    value: totalLeadsCount,
+                    icon: "fas fa-chart-bar",
+                    variant: "primary"
+                  },
+                  contacted: {
+                    title: "Contacted Leads",
+                    value: contactedCount,
+                    icon: "fas fa-phone",
+                    onClick: () => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted'),
+                    isActive: statusFilter === 'Contacted',
+                    variant: "success"
+                  },
+                  notContacted: {
+                    title: "Non Contacted Leads",
+                    value: notContactedCount,
+                    icon: "fas fa-user-clock",
+                    onClick: () => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted'),
+                    isActive: statusFilter === 'Not Contacted',
+                    variant: "error"
+                  },
+                  other: {
+                    title: "Other Lead",
+                    value: otherLeadCount,
+                    icon: "fas fa-ellipsis-h",
+                    onClick: () => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other'),
+                    isActive: statusFilter === 'Other',
+                    variant: "info"
+                  }
+                };
 
-                <StatCard
-                  title="Contacted Leads"
-                  value={contactedCount}
-                  icon="fas fa-phone"
-                  onClick={() => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted')}
-                  isActive={statusFilter === 'Contacted'}
-                  variant="success"
-                />
-
-                <StatCard
-                  title="Non Contacted Leads"
-                  value={notContactedCount}
-                  icon="fas fa-user-clock"
-                  onClick={() => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted')}
-                  isActive={statusFilter === 'Not Contacted'}
-                  variant="error"
-                />
-
-                <StatCard
-                  title="Other Lead"
-                  value={otherLeadCount}
-                  icon="fas fa-ellipsis-h"
-                  onClick={() => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other')}
-                  isActive={statusFilter === 'Other'}
-                  variant="info"
-                />
-              </div>
+                return (
+                  <>
+                    <div className="flex items-center justify-between mt-10 mb-4">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-neutral-500 uppercase tracking-wider">Metrics Overview</span>
+                        <span className="text-xs text-neutral-400 font-medium">(Drag to reorder cards)</span>
+                      </div>
+                      {isCardOrderCustom && (
+                        <button
+                          onClick={handleResetCardLayout}
+                          className="px-3 py-1.5 rounded-lg border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold shadow-sm flex items-center gap-1.5 transition-all duration-200 cursor-pointer"
+                          title="Restore original metric card order"
+                        >
+                          <i className="fas fa-undo text-[10px]"></i>
+                          Reset Layout
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+                      {cardOrder.map((cardId, index) => {
+                        const config = cardConfigs[cardId];
+                        if (!config) return null;
+                        return (
+                          <StatCard
+                            key={cardId}
+                            title={config.title}
+                            value={config.value}
+                            icon={config.icon}
+                            onClick={config.onClick}
+                            isActive={config.isActive}
+                            variant={config.variant}
+                            draggable={true}
+                            onDragStart={(e) => handleCardDragStart(e, index)}
+                            onDragOver={(e) => handleCardDragOver(e, index)}
+                            onDragEnd={handleCardDragEnd}
+                            onDrop={(e) => handleCardDrop(e, index)}
+                            isDragging={draggedIndex === index}
+                            isDragOver={dragOverIndex === index}
+                          />
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
 
 
 
@@ -2039,27 +2166,31 @@ export default function Leads() {
 
 
               {shouldShowFilterBar && (
-                <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="backdrop-blur-md bg-gradient-to-r from-primary/[0.04] via-primary/[0.08] to-primary/[0.04] border border-primary/20 shadow-lg rounded-xl p-5 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 hover:shadow-xl hover:border-primary/30 transition-all duration-300 relative overflow-hidden">
+                  {/* Subtle decorative glowing background circles */}
+                  <div className="absolute -right-10 -bottom-10 w-32 h-32 rounded-full bg-primary/5 blur-2xl pointer-events-none"></div>
+                  <div className="absolute -left-10 -top-10 w-32 h-32 rounded-full bg-info/5 blur-2xl pointer-events-none"></div>
+                  
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
                     <div className="flex-1">
                       <div className="flex items-center mb-2">
-                        <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
-                          <i className="fas fa-filter text-white text-base"></i>
+                        <div className="w-10 h-10 bg-primary/10 border border-primary/20 text-primary rounded-xl flex items-center justify-center mr-3 shadow-inner">
+                          <i className="fas fa-filter text-base animate-pulse"></i>
                         </div>
                         <div className="flex-1">
-                          <span className="text-primary font-bold text-base block mb-1">
-                            Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                          <span className="text-primary font-bold text-base block mb-0.5 tracking-tight">
+                            Active Filters{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                           </span>
-                          <span className="text-primary font-semibold text-sm">
+                          <span className="text-neutral-600 font-medium text-sm">
                             {leadSourceSummary ? (
                               <>
-                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source (30 Days)
+                                Showing <span className="text-primary font-bold">{displayCountCapped}</span> leads from <span className="font-semibold text-neutral-800 bg-primary/10 px-2 py-0.5 rounded-md">{leadSourceSummary}</span> source (30 Days)
                                 {displayCountCapped !== totalLeadsCount && (
-                                  <> (filtered from {totalLeadsCount} total leads)</>
+                                  <span className="text-neutral-500 font-normal"> (filtered from {totalLeadsCount} total leads)</span>
                                 )}
                               </>
                             ) : (
-                              <>Showing {displayCountCapped} of {totalLeadsCount} leads</>
+                              <>Showing <span className="text-primary font-bold">{displayCountCapped}</span> of <span className="font-semibold text-neutral-800">{totalLeadsCount}</span> leads</>
                             )}
                           </span>
                         </div>
@@ -2067,14 +2198,14 @@ export default function Leads() {
 
 
                       {activeFilterDetails.length > 0 && (
-                        <div className="ml-11 mt-2 space-y-2">
+                        <div className="ml-13 mt-2 space-y-2">
                           {activeFilterDetails.map((filter) => (
-                            <div key={filter.key} className="bg-white/60 rounded-md p-2 border border-primary/20">
-                              <div className="flex items-start gap-2">
-                                <span className="text-primary font-semibold text-xs flex-shrink-0">
+                            <div key={filter.key} className="bg-white/40 backdrop-blur-sm rounded-lg p-2.5 border border-primary/10 flex items-start sm:items-center gap-3">
+                              <div className="flex flex-wrap items-center gap-2 flex-1">
+                                <span className="text-neutral-700 font-semibold text-xs flex-shrink-0">
                                   {filter.name}
                                   {filter.operator && (
-                                    <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                    <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${filter.operator === 'include'
                                       ? 'bg-success/20 text-success-dark'
                                       : 'bg-error/20 text-error-dark'
                                       }`}>
@@ -2087,7 +2218,7 @@ export default function Leads() {
                                     {filter.subFilters.map((subFilter, subIndex) => (
                                       <span
                                         key={subIndex}
-                                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                        className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white border border-primary/20 text-primary text-xs font-semibold shadow-sm hover:border-primary/30 transition-all duration-200"
                                       >
                                         {subFilter}
                                         <button
@@ -2097,10 +2228,10 @@ export default function Leads() {
                                             e.stopPropagation()
                                             handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
                                           }}
-                                          className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                          className="ml-1.5 text-primary/60 hover:text-primary transition-colors duration-200 cursor-pointer"
                                           aria-label={`Remove ${filter.name} filter`}
                                         >
-                                          <i className="fas fa-times text-[10px]"></i>
+                                          <i className="fas fa-times-circle text-[10px]"></i>
                                         </button>
                                       </span>
                                     ))}
@@ -2112,16 +2243,18 @@ export default function Leads() {
                         </div>
                       )}
                     </div>
-                    <div className="flex items-center space-x-2 sm:ml-4">
+                    
+                    <div className="flex flex-wrap items-center gap-3 sm:ml-4 flex-shrink-0">
                       {canExportLeads && (
                         <button
                           onClick={() => handleExportFilteredResults('csv')}
-                          className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                          className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg text-info hover:text-info-dark hover:bg-info/5 border border-transparent hover:border-info/20 transition-all duration-200 cursor-pointer"
                         >
-                          <i className="fas fa-download mr-1"></i>
-                          Export Results
+                          <i className="fas fa-download mr-1.5"></i>
+                          Export
                         </button>
                       )}
+                      
                       <button
                         data-filter-toggle="true"
                         onMouseDown={(e) => e.stopPropagation()}
@@ -2130,16 +2263,17 @@ export default function Leads() {
                           e.stopPropagation();
                           setShowZohoFilters(true);
                         }}
-                        className="text-sm text-primary hover:text-primary-dark font-semibold transition-colors duration-200 cursor-pointer bg-primary/10 px-3 py-1.5 rounded-md hover:bg-primary/20"
+                        className="inline-flex items-center px-3.5 py-2 text-sm font-semibold rounded-lg bg-primary text-white hover:bg-primary-dark transition-all duration-200 shadow-md hover:shadow-lg hover:-translate-y-0.5 cursor-pointer"
                       >
-                        <i className="fas fa-edit mr-1" data-filter-toggle="true"></i>
+                        <i className="fas fa-edit mr-1.5" data-filter-toggle="true"></i>
                         <span data-filter-toggle="true">Edit Filters</span>
                       </button>
+                      
                       <button
                         onClick={handleClearAdvancedFilters}
-                        className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                        className="inline-flex items-center px-3.5 py-2 text-sm font-semibold rounded-lg bg-error/15 hover:bg-error/25 text-error-dark border border-error/20 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer shadow-sm"
                       >
-                        <i className="fas fa-times mr-1"></i>
+                        <i className="fas fa-times mr-1.5"></i>
                         Clear Filters
                       </button>
                     </div>
