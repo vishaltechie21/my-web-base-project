@@ -439,19 +439,19 @@ export default function Dashboard() {
   return (
     <div className="mx-auto w-full max-w-7xl">
 
-      <div className="relative overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-r from-primary/10 via-indigo-50/50 to-white/90 p-6 backdrop-blur-md shadow-sm mb-8">
+      <div className="relative overflow-hidden rounded-2xl border border-success/30 bg-gradient-to-r from-emerald-100 via-green-50 to-teal-100 p-6 shadow-sm mb-8">
         {/* Decorative background shape */}
-        <div className="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-primary/5 blur-3xl pointer-events-none"></div>
-        <div className="absolute -left-16 -bottom-16 w-48 h-48 rounded-full bg-success/5 blur-3xl pointer-events-none"></div>
+        <div className="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-success/20 blur-3xl pointer-events-none"></div>
+        <div className="absolute -left-16 -bottom-16 w-48 h-48 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none"></div>
         
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-gradient-to-tr from-primary to-primary/80 rounded-2xl flex items-center justify-center shadow-lg shadow-primary/20 text-white flex-shrink-0 animate-pulse">
+            <div className="w-14 h-14 bg-gradient-to-tr from-success to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg shadow-success/20 text-white flex-shrink-0 animate-pulse">
               <i className={`fas ${greeting.icon} text-2xl`}></i>
             </div>
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs font-bold text-primary tracking-wider uppercase">{greeting.text}</span>
+                <span className="text-xs font-bold text-success-600 tracking-wider uppercase">{greeting.text}</span>
                 <span className="inline-flex items-center rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold text-success ring-1 ring-inset ring-success/20">
                   <span className="h-1.5 w-1.5 rounded-full bg-success mr-1"></span> Live
                 </span>
@@ -467,34 +467,34 @@ export default function Dashboard() {
           
           {metrics && (
             <div className="flex flex-wrap gap-3 items-center">
-              <div className="px-4 py-2.5 rounded-xl border border-neutral-200 bg-white/80 backdrop-blur-sm text-sm flex items-center gap-3 shadow-sm hover:shadow transition-shadow">
-                <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary flex-shrink-0">
+              <div className="px-4 py-2.5 rounded-xl border border-primary/25 bg-gradient-to-br from-primary/15 to-primary/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(59,130,246,0.04)] hover:shadow-[0_8px_30px_rgba(59,130,246,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-primary/15 transition-all duration-300">
+                <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary/30">
                   <i className="fas fa-users text-sm"></i>
                 </div>
                 <div>
-                  <div className="text-[9px] uppercase font-bold text-neutral-400 tracking-wider">Total Leads</div>
+                  <div className="text-[9px] uppercase font-bold text-primary-700/80 tracking-wider">Total Leads</div>
                   <div className="font-extrabold text-neutral-800">
                     <CountUp value={metrics.leads.total + metrics.deals.total} />
                   </div>
                 </div>
               </div>
-              <div className="px-4 py-2.5 rounded-xl border border-neutral-200 bg-white/80 backdrop-blur-sm text-sm flex items-center gap-3 shadow-sm hover:shadow transition-shadow">
-                <div className="w-8 h-8 rounded-lg bg-success/10 flex items-center justify-center text-success flex-shrink-0">
+              <div className="px-4 py-2.5 rounded-xl border border-success/25 bg-gradient-to-br from-success/15 to-success/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(34,197,94,0.04)] hover:shadow-[0_8px_30px_rgba(34,197,94,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-success/15 transition-all duration-300">
+                <div className="w-8 h-8 rounded-lg bg-success text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-success/30">
                   <i className="fas fa-handshake text-sm"></i>
                 </div>
                 <div>
-                  <div className="text-[9px] uppercase font-bold text-neutral-400 tracking-wider">Leads Converted</div>
+                  <div className="text-[9px] uppercase font-bold text-success-700/80 tracking-wider">Leads Converted</div>
                   <div className="font-extrabold text-neutral-800">
                     <CountUp value={metrics.deals.total} />
                   </div>
                 </div>
               </div>
-              <div className="px-4 py-2.5 rounded-xl border border-neutral-200 bg-white/80 backdrop-blur-sm text-sm flex items-center gap-3 shadow-sm hover:shadow transition-shadow">
-                <div className="w-8 h-8 rounded-lg bg-warning/10 flex items-center justify-center text-warning flex-shrink-0">
+              <div className="px-4 py-2.5 rounded-xl border border-warning/25 bg-gradient-to-br from-warning/15 to-warning/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(245,158,11,0.04)] hover:shadow-[0_8px_30px_rgba(245,158,11,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-warning/15 transition-all duration-300">
+                <div className="w-8 h-8 rounded-lg bg-warning text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-warning/30">
                   <i className="fas fa-clock text-sm"></i>
                 </div>
                 <div>
-                  <div className="text-[9px] uppercase font-bold text-neutral-400 tracking-wider">Remaining Leads</div>
+                  <div className="text-[9px] uppercase font-bold text-warning-700/80 tracking-wider">Remaining Leads</div>
                   <div className="font-extrabold text-neutral-800">
                     <CountUp value={metrics.leads.total} />
                   </div>
