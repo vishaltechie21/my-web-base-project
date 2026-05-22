@@ -100,7 +100,8 @@ export type OrganizationPermission =
   | 'module_access_calls'
   | 'module_access_tasks'
   | 'module_access_inventory'
-  | 'module_access_team';
+  | 'module_access_team'
+  | 'module_access_hrms';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
