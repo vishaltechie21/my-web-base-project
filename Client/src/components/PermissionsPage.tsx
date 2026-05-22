@@ -507,6 +507,13 @@ export default function PermissionsPage() {
                 onToggle={() => togglePermission("module_access_team")}
                 disabled={!canManageRole(selectedRole)}
               />
+              <PermissionToggle
+                permission="module_access_hrms"
+                description="Allow access to HRMS module"
+                enabled={!rolePermissions.includes("module_access_hrms")}
+                onToggle={() => togglePermission("module_access_hrms")}
+                disabled={!canManageRole(selectedRole)}
+              />
             </div>
           </div>
         )}
