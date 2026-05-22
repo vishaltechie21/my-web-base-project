@@ -93,7 +93,8 @@ export type OrganizationPermission =
   | 'access_agent_filter_calls'
   | 'access_agent_filter_deals'
   | 'manage_unit_timeline'
-  | 'edit_unit_btn';
+  | 'edit_unit_btn'
+  | 'only_view_available_units';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

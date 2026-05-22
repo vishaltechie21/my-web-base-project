@@ -724,6 +724,28 @@ export default function PermissionsPage() {
           </div>
         </div>
 
+        {/* Inventory Permissions - Manager only */}
+        {selectedRole === "manager" && (
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+              <i className="fas fa-warehouse w-5 h-5 mr-2 text-neutral-600"></i>
+              Inventory Permissions
+            </h2>
+            <p className="text-sm text-neutral-500 mb-6">
+              Control access to Inventory features for managers
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <PermissionToggle
+                permission="only_view_available_units"
+                description="Only allow to view available units"
+                enabled={rolePermissions.includes("only_view_available_units")}
+                onToggle={() => togglePermission("only_view_available_units")}
+                disabled={!canManageRole(selectedRole)}
+              />
+            </div>
+          </div>
+        )}
+
         {/* HRMS Permissions */}
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">

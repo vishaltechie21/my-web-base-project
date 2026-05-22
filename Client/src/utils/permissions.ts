@@ -54,7 +54,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_agent_filter_calls: 'Allow to view agent filter in Calls with CallerDesk availability active',
   access_agent_filter_deals: 'Allow to view agent filter in Deals with CallerDesk availability active',
   manage_unit_timeline: 'Allow editing and deleting events in the Unit Timeline',
-  edit_unit_btn: 'Allow updating unit details'
+  edit_unit_btn: 'Allow updating unit details',
+  only_view_available_units: 'Only allow to view available units'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -82,7 +83,8 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_agent_filter_calls',
   'access_agent_filter_deals',
   'manage_unit_timeline',
-  'edit_unit_btn'
+  'edit_unit_btn',
+  'only_view_available_units'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -252,7 +254,8 @@ export function hasPermissionSync(
         'manage_hr_tasks': 'hrms',
         'manage_departments': 'hrms',
         'manage_unit_timeline': 'units',
-        'edit_unit_btn': 'units'
+        'edit_unit_btn': 'units',
+        'only_view_available_units': 'units'
       };
 
       const requiredFeature = permissionToFeatureMap[permission];
