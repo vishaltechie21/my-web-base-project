@@ -52,7 +52,7 @@ export default function ActiveSessionsPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'history' | 'today'>('active')
   const [currentPage, setCurrentPage] = useState(1)
-  const itemsPerPage = 10
+ const [itemsPerPage, setItemsPerPage] = useState<number>(10)
   const [showRevokeDialog, setShowRevokeDialog] = useState(false)
   const [sessionToRevoke, setSessionToRevoke] = useState<string | null>(null)
 
@@ -142,11 +142,11 @@ export default function ActiveSessionsPage() {
   const paginatedSessions = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage
     return filteredSessions.slice(start, start + itemsPerPage)
-  }, [filteredSessions, currentPage])
+   }, [filteredSessions, currentPage, itemsPerPage])
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [activeTab, searchTerm])
+   }, [activeTab, searchTerm, itemsPerPage])
 
   const handleRevoke = async (sessionId: string) => {
     setSessionToRevoke(sessionId)
@@ -343,7 +343,8 @@ export default function ActiveSessionsPage() {
                 activeTab === 'today' ? 'Today\'s Sessions' :
                   'All Sessions'}
           </h2>
-          <div className="flex items-center gap-4">
+           <div className="flex items-center gap-3 flex-wrap">
+            {/* Search */}
             <div className="relative">
               <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400" aria-hidden></i>
               <input
@@ -354,6 +355,21 @@ export default function ActiveSessionsPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
+               {/* Rows per page */}
+            <select
+              id="rows-per-page"
+              value={itemsPerPage}
+              onChange={(e) => setItemsPerPage(Number(e.target.value))}
+              className="pl-3 pr-8 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-bold text-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer shadow-sm appearance-none"
+              style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center' }}
+              title="Rows per page"
+            >
+              {[10, 20, 50, 100].map(n => (
+                <option key={n} value={n}>{n} Rows</option>
+              ))}
+            </select>
+
+            {/* Refresh */}
             <button
               type="button"
               onClick={fetchSessions}
