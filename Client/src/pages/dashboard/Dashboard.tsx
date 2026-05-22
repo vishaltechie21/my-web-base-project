@@ -297,7 +297,10 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
-          <button className="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-lg shadow-emerald-100 flex items-center gap-2">
+          <button 
+            onClick={() => navigate(getRoleBasedRoute('/leads/create-leads', profile?.role))}
+            className="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-lg shadow-emerald-100 flex items-center gap-2"
+          >
             <i className="fas fa-plus"></i>
             New Lead
           </button>
@@ -354,11 +357,15 @@ export default function Dashboard() {
           </div>
           <div className="space-y-4 flex-1">
             {[
-              { text: "Lead 'Sarah Chen' is 85% likely to close this week.", icon: "fa-chart-pie", color: "text-blue-500", bg: "bg-blue-50" },
-              { text: "Inventory for 'Oak Ridge' is running low (2 units left).", icon: "fa-home", color: "text-amber-500", bg: "bg-amber-50" },
-              { text: "Follow up with 5 missed calls from yesterday.", icon: "fa-phone-slash", color: "text-red-500", bg: "bg-red-50" },
+              { text: "Lead 'Sarah Chen' is 85% likely to close this week.", icon: "fa-chart-pie", color: "text-blue-500", bg: "bg-blue-50", path: '/leads' },
+              { text: "Inventory for 'Oak Ridge' is running low (2 units left).", icon: "fa-home", color: "text-amber-500", bg: "bg-amber-50", path: '/inventory-management' },
+              { text: "Follow up with 5 missed calls from yesterday.", icon: "fa-phone-slash", color: "text-red-500", bg: "bg-red-50", path: '/calls' },
             ].map((insight, idx) => (
-              <div key={idx} className="bg-white/60 p-4 rounded-2xl border border-white/40 flex gap-3 hover:scale-[1.02] transition-transform cursor-pointer shadow-sm">
+              <div 
+                key={idx} 
+                onClick={() => navigate(getRoleBasedRoute(insight.path, profile?.role))}
+                className="bg-white/60 p-4 rounded-2xl border border-white/40 flex gap-3 hover:scale-[1.02] transition-transform cursor-pointer shadow-sm"
+              >
                 <div className={`w-10 h-10 ${insight.bg} rounded-xl flex-shrink-0 flex items-center justify-center ${insight.color}`}>
                   <i className={`fas ${insight.icon}`}></i>
                 </div>
@@ -366,7 +373,10 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
-          <button className="mt-6 w-full py-3 bg-white/80 hover:bg-white text-emerald-700 font-bold rounded-2xl text-sm transition-all border border-emerald-100 shadow-sm">
+          <button 
+            onClick={() => navigate(getRoleBasedRoute('/activities', profile?.role))}
+            className="mt-6 w-full py-3 bg-white/80 hover:bg-white text-emerald-700 font-bold rounded-2xl text-sm transition-all border border-emerald-100 shadow-sm"
+          >
             View All Recommendations
           </button>
         </div>
@@ -374,35 +384,54 @@ export default function Dashboard() {
 
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
-        {[
-          { label: "Total Leads", value: metrics?.leads.total || 0, icon: "fa-users", trend: "+12.5%", color: "emerald" },
-          { label: "Closed Deals", value: metrics?.deals.total || 0, icon: "fa-handshake", trend: "+5.2%", color: "blue" },
-          { label: "Open Tasks", value: recentTasks.length, icon: "fa-check-double", trend: "4 Overdue", color: "amber" },
-          { label: "Active Projects", value: projects.length, icon: "fa-building", trend: "2 New", color: "purple" },
-          { label: "Revenue", value: "₹45.2M", icon: "fa-indian-rupee-sign", trend: "+18%", color: "emerald" },
-          { label: "Missed Calls", value: 8, icon: "fa-phone-slash", trend: "-20% vs LW", color: "red" },
-        ].map((stat, idx) => (
-          <div key={idx} className="premium-card p-6 flex flex-col justify-between group">
-            <div className="flex items-center justify-between mb-4">
-              <div className={`w-12 h-12 rounded-2xl bg-${stat.color}-50 flex items-center justify-center text-${stat.color}-500 text-xl group-hover:scale-110 transition-transform duration-300`}>
-                <i className={`fas ${stat.icon}`}></i>
-              </div>
-              <div className={`text-[10px] font-bold px-2 py-1 rounded-full ${stat.trend.startsWith('+') ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'}`}>
-                {stat.trend}
-              </div>
-            </div>
-            <div>
-              <div className="text-3xl font-bold text-neutral-900 mb-1">{stat.value.toLocaleString()}</div>
-              <div className="text-xs font-bold text-neutral-400 uppercase tracking-widest">{stat.label}</div>
-            </div>
-            {/* Mini Chart Placeholder */}
-            <div className="h-8 mt-4 overflow-hidden rounded-lg bg-neutral-50/50 flex items-end gap-1 px-1">
-              {[40, 60, 45, 90, 65, 80, 50, 70].map((h, i) => (
-                <div key={i} className={`flex-1 bg-${stat.color}-500/20 rounded-t-sm`} style={{ height: `${h}%` }}></div>
-              ))}
-            </div>
-          </div>
-        ))}
+        <StatCard
+          title="Total Leads"
+          value={metrics?.leads.total || 0}
+          icon="fas fa-users"
+          variant="success"
+          subtext="+12.5% vs last month"
+          onClick={() => navigate(getRoleBasedRoute('/leads', profile?.role))}
+        />
+        <StatCard
+          title="Closed Deals"
+          value={metrics?.deals.total || 0}
+          icon="fas fa-handshake"
+          variant="info"
+          subtext="+5.2% conversion"
+          onClick={() => navigate(getRoleBasedRoute('/deals/won', profile?.role))}
+        />
+        <StatCard
+          title="Open Tasks"
+          value={recentTasks.length}
+          icon="fas fa-check-double"
+          variant="warning"
+          subtext="4 Overdue items"
+          onClick={() => navigate(getRoleBasedRoute('/activities', profile?.role))}
+        />
+        <StatCard
+          title="Active Projects"
+          value={projects.length}
+          icon="fas fa-building"
+          variant="primary"
+          subtext="2 New this week"
+          onClick={() => navigate(getRoleBasedRoute('/inventory-management', profile?.role))}
+        />
+        <StatCard
+          title="Revenue"
+          value="₹45.2M"
+          icon="fas fa-indian-rupee-sign"
+          variant="success"
+          subtext="+18% growth"
+          onClick={() => navigate(getRoleBasedRoute('/deals/won', profile?.role))}
+        />
+        <StatCard
+          title="Missed Calls"
+          value={8}
+          icon="fas fa-phone-slash"
+          variant="error"
+          subtext="-20% vs LW"
+          onClick={() => navigate(getRoleBasedRoute('/calls', profile?.role))}
+        />
       </div>
 
       {/* Analytics & Charts Row */}
@@ -501,7 +530,12 @@ export default function Dashboard() {
         <div className="xl:col-span-2 premium-card p-8">
           <div className="flex items-center justify-between mb-8">
             <h3 className="text-xl font-bold text-neutral-900">Top Performers</h3>
-            <button className="text-emerald-600 font-bold text-sm hover:underline">View Organization</button>
+            <button 
+              onClick={() => navigate(getRoleBasedRoute('/my-organization', profile?.role))}
+              className="text-emerald-600 font-bold text-sm hover:underline"
+            >
+              View Organization
+            </button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
@@ -569,7 +603,10 @@ export default function Dashboard() {
               </div>
             ))}
           </div>
-          <button className="mt-8 w-full py-3 border-2 border-neutral-100 hover:bg-neutral-50 text-neutral-600 font-bold rounded-2xl text-sm transition-all">
+          <button 
+            onClick={() => navigate(getRoleBasedRoute('/activities', profile?.role))}
+            className="mt-8 w-full py-3 border-2 border-neutral-100 hover:bg-neutral-50 text-neutral-600 font-bold rounded-2xl text-sm transition-all"
+          >
             See All Activity
           </button>
         </div>

@@ -22,6 +22,7 @@ import Leads from './pages/leads/Leads'
 import LeadProfile from './pages/lead_profile/lead_profile'
 import LeadWhatsapp from './pages/lead_profile/lead_whatsapp'
 import Deals from './pages/deals/Deals'
+import DealProfile from './pages/deals/DealProfile'
 import AgentUnitReleaseRequests from './pages/deals/AgentUnitReleaseRequests'
 import AddOrganization from './pages/organizations/AddOrganization'
 import Organizations from './pages/organizations/Organizations'
@@ -223,7 +224,7 @@ export default function App() {
                           } />
                           <Route path="/deals/profile/:id" element={
                             <CRMDealGuard type="all">
-                              <LeadProfile />
+                              <DealProfile />
                             </CRMDealGuard>
                           } />
                           <Route path="/deals/won" element={

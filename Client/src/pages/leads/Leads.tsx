@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
+import { StatCard } from '../../components/StatCards'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
 import type { Database } from '../../types/db'
 import Swal from 'sweetalert2'
@@ -1924,34 +1925,40 @@ export default function Leads() {
 
               {/* Premium Stat Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
-                {[
-                  { title: profile?.role === 'manager' ? 'Agent Leads' : 'Total Leads', value: totalLeadsCount, icon: 'fa-chart-bar', color: 'from-emerald-500 to-teal-500', lightColor: 'bg-emerald-50', textColor: 'text-emerald-600', onClick: undefined, isActive: false },
-                  { title: 'Contacted Leads', value: contactedCount, icon: 'fa-phone-volume', color: 'from-blue-500 to-indigo-500', lightColor: 'bg-blue-50', textColor: 'text-blue-600', onClick: () => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted'), isActive: statusFilter === 'Contacted' },
-                  { title: 'Non Contacted', value: notContactedCount, icon: 'fa-user-clock', color: 'from-amber-500 to-orange-500', lightColor: 'bg-amber-50', textColor: 'text-amber-600', onClick: () => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted'), isActive: statusFilter === 'Not Contacted' },
-                  { title: 'Other Leads', value: otherLeadCount, icon: 'fa-layer-group', color: 'from-purple-500 to-pink-500', lightColor: 'bg-purple-50', textColor: 'text-purple-600', onClick: () => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other'), isActive: statusFilter === 'Other' },
-                ].map((card) => (
-                  <div
-                    key={card.title}
-                    onClick={card.onClick}
-                    className={`group relative overflow-hidden bg-white rounded-2xl p-6 shadow-sm border transition-all duration-300 ${
-                      card.onClick ? 'cursor-pointer hover:shadow-lg hover:-translate-y-0.5' : ''
-                    } ${
-                      card.isActive ? 'ring-2 ring-emerald-500 shadow-lg border-emerald-200' : 'border-neutral-100 hover:border-emerald-200'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <p className="text-sm font-medium text-neutral-500 mb-1">{card.title}</p>
-                        <p className="text-3xl font-bold text-neutral-900">{card.value.toLocaleString()}</p>
-                        {card.isActive && <span className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full"><i className="fas fa-filter text-[10px]"></i> Active Filter</span>}
-                      </div>
-                      <div className={`w-12 h-12 bg-gradient-to-br ${card.color} rounded-xl flex items-center justify-center shadow-md group-hover:scale-110 transition-transform duration-300`}>
-                        <i className={`fas ${card.icon} text-white text-lg`}></i>
-                      </div>
-                    </div>
-                    <div className={`absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r ${card.color} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
-                  </div>
-                ))}
+                <StatCard
+                  title={profile?.role === 'manager' ? 'Agent Leads' : 'Total Leads'}
+                  value={totalLeadsCount}
+                  icon="fas fa-chart-bar"
+                  variant="primary"
+                  subtext="Total leads in pipeline"
+                />
+                <StatCard
+                  title="Contacted Leads"
+                  value={contactedCount}
+                  icon="fas fa-phone-volume"
+                  variant="success"
+                  subtext="Leads already contacted"
+                  onClick={() => setStatusFilter(prev => prev === 'Contacted' ? 'all' : 'Contacted')}
+                  isActive={statusFilter === 'Contacted'}
+                />
+                <StatCard
+                  title="Non Contacted"
+                  value={notContactedCount}
+                  icon="fas fa-user-clock"
+                  variant="warning"
+                  subtext="Awaiting first contact"
+                  onClick={() => setStatusFilter(prev => prev === 'Not Contacted' ? 'all' : 'Not Contacted')}
+                  isActive={statusFilter === 'Not Contacted'}
+                />
+                <StatCard
+                  title="Other Leads"
+                  value={otherLeadCount}
+                  icon="fas fa-layer-group"
+                  variant="info"
+                  subtext="Alternative status leads"
+                  onClick={() => setStatusFilter(prev => prev === 'Other' ? 'all' : 'Other')}
+                  isActive={statusFilter === 'Other'}
+                />
               </div>
 
               <div className="mb-8">

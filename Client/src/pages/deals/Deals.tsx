@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
+import { StatCard } from '../../components/StatCards'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { fetchDealsBoardRows, fetchDealsStageCounts, bulkDeleteDeals } from '../../services/dealsBoardApi'
 import { useProfile } from '../../hooks/useProfile'
@@ -287,55 +288,70 @@ export default function Deals() {
           </div>
         </div>
 
-        {/* Pipeline Overview - Horizontal Funnel */}
+        {/* Pipeline Overview - using standard StatCard components */}
         {viewType === 'all' && (
-          <div className="bg-white rounded-[2.5rem] p-8 border border-neutral-100 shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-xl font-black text-neutral-900 flex items-center gap-3">
-                <div className="w-2 h-8 bg-emerald-500 rounded-full"></div>
+          <div className="bg-white rounded-lg p-6 border border-neutral-200 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-neutral-800 flex items-center gap-2">
+                <i className="fas fa-chart-pie text-neutral-600 w-5 h-5"></i>
                 Pipeline Overview
               </h2>
-              <div className="px-4 py-2 bg-emerald-50 rounded-xl text-emerald-700 text-xs font-black uppercase tracking-widest">
-                Real-time metrics
-              </div>
             </div>
-            
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
-              {[
-                { label: 'Qualified', count: counts.qualified, color: 'emerald', icon: 'fa-check-double' },
-                { label: 'Site Visit', count: counts.siteVisit, color: 'blue', icon: 'fa-map-location-dot' },
-                { label: 'Negotiation', count: counts.negotiation, color: 'purple', icon: 'fa-handshake-angle' },
-                { label: 'Quotation', count: counts.quotation, color: 'amber', icon: 'fa-file-invoice-dollar' },
-                { label: 'Closed Won', count: '-', color: 'emerald', icon: 'fa-trophy', bg: 'bg-emerald-600 text-white' },
-                { label: 'Closed Lost', count: '-', color: 'rose', icon: 'fa-circle-xmark' }
-              ].map((stage, i) => (
-                <button
-                  key={stage.label}
-                  onClick={() => handleStageCardClick(stage.label)}
-                  className={`group relative p-6 rounded-3xl border transition-all duration-500 text-left ${
-                    stageFilter === stage.label 
-                    ? 'bg-neutral-900 border-neutral-900 shadow-2xl scale-[1.02]' 
-                    : 'bg-neutral-50 border-neutral-100 hover:border-emerald-500/50 hover:bg-white hover:shadow-xl'
-                  }`}
-                >
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-4 transition-transform group-hover:scale-110 ${
-                    stageFilter === stage.label ? 'bg-emerald-500 text-white' : `bg-${stage.color}-50 text-${stage.color}-600`
-                  }`}>
-                    <i className={`fas ${stage.icon} text-lg`}></i>
-                  </div>
-                  <div className={`text-[10px] font-black uppercase tracking-widest mb-1 ${stageFilter === stage.label ? 'text-neutral-400' : 'text-neutral-400'}`}>
-                    {stage.label}
-                  </div>
-                  <div className={`text-2xl font-black ${stageFilter === stage.label ? 'text-white' : 'text-neutral-900'}`}>
-                    {stage.count}
-                  </div>
-                  {i < 5 && (
-                    <div className="hidden lg:block absolute -right-3 top-1/2 -translate-y-1/2 text-neutral-200">
-                      <i className="fas fa-chevron-right"></i>
-                    </div>
-                  )}
-                </button>
-              ))}
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              <StatCard
+                title="Qualified"
+                value={counts.qualified}
+                icon="fas fa-check-double"
+                variant="success"
+                onClick={() => handleStageCardClick('Qualified')}
+                isActive={stageFilter === 'Qualified'}
+                subtext="Active stage"
+              />
+              <StatCard
+                title="Site Visit"
+                value={counts.siteVisit}
+                icon="fas fa-map-marker-alt"
+                variant="info"
+                onClick={() => handleStageCardClick('Site Visit')}
+                isActive={stageFilter === 'Site Visit'}
+                subtext="Active stage"
+              />
+              <StatCard
+                title="Negotiation"
+                value={counts.negotiation}
+                icon="fas fa-handshake"
+                variant="warning"
+                onClick={() => handleStageCardClick('Negotiation')}
+                isActive={stageFilter === 'Negotiation'}
+                subtext="Active stage"
+              />
+              <StatCard
+                title="Quotation"
+                value={counts.quotation}
+                icon="fas fa-file-invoice-dollar"
+                variant="primary"
+                onClick={() => handleStageCardClick('Quotation')}
+                isActive={stageFilter === 'Quotation'}
+                subtext="Active stage"
+              />
+              <StatCard
+                title="Closed Won"
+                value={counts.total > 0 ? '—' : 0}
+                icon="fas fa-trophy"
+                variant="success"
+                onClick={() => handleStageCardClick('Closed Won')}
+                isActive={stageFilter === 'Closed Won'}
+                subtext="Converted"
+              />
+              <StatCard
+                title="Closed Lost"
+                value={counts.other > 0 ? counts.other : '—'}
+                icon="fas fa-times-circle"
+                variant="error"
+                onClick={() => handleStageCardClick('Closed Lost')}
+                isActive={stageFilter === 'Closed Lost'}
+                subtext="Lost deals"
+              />
             </div>
           </div>
         )}

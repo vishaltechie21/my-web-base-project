@@ -17,6 +17,9 @@ export default function LeadOwnerCard({
     areTopActionsTemporarilyDisabled,
     canAssignLead
 }: LeadOwnerCardProps) {
+    // Respect the collapsed state driven by the parent via onToggleExpanded
+    if (!isExpanded) return null
+
     if (!assignedUser || !assignedUser.name) {
         // If the user has permission to reassign, show an unassigned card
         const canAssign = canAssignLead && (profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator')
@@ -83,7 +86,7 @@ export default function LeadOwnerCard({
                         )}
                         <button
                             onClick={onToggleExpanded}
-                            className="p-2.5 rounded-2xl bg-neutral-50 text-neutral-400 hover:bg-red-50 hover:text-red-500 transition-all duration-300 border border-neutral-100 shadow-sm"
+                            className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-500 hover:bg-rose-100 transition-all duration-300 border border-rose-100 shadow-sm flex items-center justify-center cursor-pointer"
                             title="Close Section"
                         >
                             <i className="fas fa-times text-sm"></i>
