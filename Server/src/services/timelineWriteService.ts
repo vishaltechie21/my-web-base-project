@@ -50,13 +50,60 @@ export class TimelineWriteService {
       throw new Error('Unable to determine organization for timeline event')
     }
 
+    // Allowed values in database constraint
+    const ALLOWED_EVENT_TYPES = ['call', 'email', 'meeting', 'status_change', 'task', 'document', 'assignment']
+    const ALLOWED_EVENT_SUBTYPES = [
+      'inbound_call',
+      'outbound_call',
+      'email_sent',
+      'email_received',
+      'meeting_scheduled',
+      'meeting_completed',
+      'status_updated',
+      'task_created',
+      'task_completed',
+      'document_uploaded',
+      'lead_assigned',
+      'lead_reassigned'
+    ]
+
+    let resolvedType = body.event_type
+    let resolvedSubtype = body.event_subtype
+
+    // Map whatsapp type to call since it is not in the db check constraints
+    if (resolvedType === 'whatsapp') {
+      resolvedType = 'call'
+      if (resolvedSubtype === 'whatsapp_sent') resolvedSubtype = 'outbound_call'
+      else if (resolvedSubtype === 'whatsapp_received') resolvedSubtype = 'inbound_call'
+    }
+
+    // Map task_updated to status_updated
+    if (resolvedSubtype === 'task_updated') {
+      resolvedSubtype = 'status_updated'
+    }
+
+    // Fallback unrecognized event types to status_change
+    if (!resolvedType || !ALLOWED_EVENT_TYPES.includes(resolvedType)) {
+      resolvedType = 'status_change'
+    }
+
+    // Fallback unrecognized event subtypes to matching default subtypes for event type
+    if (!resolvedSubtype || !ALLOWED_EVENT_SUBTYPES.includes(resolvedSubtype)) {
+      if (resolvedType === 'call') resolvedSubtype = 'outbound_call'
+      else if (resolvedType === 'email') resolvedSubtype = 'email_sent'
+      else if (resolvedType === 'meeting') resolvedSubtype = 'meeting_scheduled'
+      else if (resolvedType === 'task') resolvedSubtype = 'task_created'
+      else if (resolvedType === 'assignment') resolvedSubtype = 'lead_assigned'
+      else resolvedSubtype = 'status_updated'
+    }
+
     const now = new Date().toISOString()
     const { data, error } = await supabase
       .from('timeline_events')
       .insert({
         lead_id: leadId,
-        event_type: body.event_type,
-        event_subtype: body.event_subtype,
+        event_type: resolvedType,
+        event_subtype: resolvedSubtype,
         title: body.title,
         description: body.description ?? null,
         metadata: (body.metadata ?? {}) as Record<string, unknown>,
