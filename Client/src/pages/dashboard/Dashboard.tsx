@@ -1,6 +1,7 @@
 import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
+import type { OrganizationPermission } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
 import type { Database } from '../../types/db'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
@@ -17,6 +18,7 @@ import TaskWidget from '../../components/TaskWidget'
 import { formatDate } from '../../utils/dateFormat'
 import StatCard from '../../components/StatCards'
 import Loader from '../../components/Loader'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -103,6 +105,7 @@ function CustomFrostedTooltip({ active, payload, label }: CustomTooltipProps) {
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
   const navigate = useNavigate()
 
   // State for System Analytics date range
@@ -467,7 +470,8 @@ export default function Dashboard() {
           
           {metrics && (
             <div className="flex flex-wrap gap-3 items-center">
-              <div className="px-4 py-2.5 rounded-xl border border-primary/25 bg-gradient-to-br from-primary/15 to-primary/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(59,130,246,0.04)] hover:shadow-[0_8px_30px_rgba(59,130,246,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-primary/15 transition-all duration-300">
+              {(user?.role !== 'manager' || hasPermission('module_access_leads')) && (
+                <div className="px-4 py-2.5 rounded-xl border border-primary/25 bg-gradient-to-br from-primary/15 to-primary/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(59,130,246,0.04)] hover:shadow-[0_8px_30px_rgba(59,130,246,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-primary/15 transition-all duration-300">
                 <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary/30">
                   <i className="fas fa-users text-sm"></i>
                 </div>
@@ -478,6 +482,8 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
+              )}
+              {(user?.role !== 'manager' || hasPermission('module_access_deals')) && (
               <div className="px-4 py-2.5 rounded-xl border border-success/25 bg-gradient-to-br from-success/15 to-success/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(34,197,94,0.04)] hover:shadow-[0_8px_30px_rgba(34,197,94,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-success/15 transition-all duration-300">
                 <div className="w-8 h-8 rounded-lg bg-success text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-success/30">
                   <i className="fas fa-handshake text-sm"></i>
@@ -489,6 +495,8 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
+              )}
+              {(user?.role !== 'manager' || hasPermission('module_access_leads')) && (
               <div className="px-4 py-2.5 rounded-xl border border-warning/25 bg-gradient-to-br from-warning/15 to-warning/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(245,158,11,0.04)] hover:shadow-[0_8px_30px_rgba(245,158,11,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-warning/15 transition-all duration-300">
                 <div className="w-8 h-8 rounded-lg bg-warning text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-warning/30">
                   <i className="fas fa-clock text-sm"></i>
@@ -500,6 +508,7 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
+              )}
               {isOrderCustom && (
                 <button
                   onClick={handleResetLayout}
@@ -543,7 +552,8 @@ export default function Dashboard() {
           handleDragStart,
           handleDragOver,
           handleDrop,
-          handleDragEnd
+          handleDragEnd,
+          managerHasPermission: hasPermission
         })}
       </div>
 
@@ -634,10 +644,12 @@ export default function Dashboard() {
 
 
       {/* Role-specific sections */}
-      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId)}
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId, hasPermission)}
 
       {/* Due Tasks Widget */}
-      <TaskWidget user={profile} />
+      {(user?.role !== 'manager' || hasPermission('module_access_tasks')) && (
+        <TaskWidget user={profile} />
+      )}
     </div>
   )
 }
@@ -1406,7 +1418,8 @@ function getMetricsCards({
   handleDragStart,
   handleDragOver,
   handleDrop,
-  handleDragEnd
+  handleDragEnd,
+  managerHasPermission
 }: {
   userRole: string | null | undefined;
   metrics: DashboardMetrics;
@@ -1425,6 +1438,7 @@ function getMetricsCards({
   handleDragOver: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
   handleDrop: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
   handleDragEnd: (e: React.DragEvent<HTMLDivElement>) => void;
+  managerHasPermission?: (permission: OrganizationPermission) => boolean;
 }) {
 
   // Helper to navigate with role-based routes
@@ -1674,6 +1688,23 @@ function getMetricsCards({
 
   const currentOrder = cardOrder.length > 0 ? cardOrder : getDefaultCardOrder(userRole)
 
+  // For managers, filter out stat cards whose module is not assigned
+  const managerCardModuleMap: Record<string, OrganizationPermission> = {
+    'mgr-leads': 'module_access_leads',
+    'mgr-deals': 'module_access_deals',
+    'mgr-tasks': 'module_access_tasks',
+    'mgr-projects': 'module_access_inventory',
+    'mgr-agents': 'module_access_team',
+  }
+
+  const filteredOrder = userRole === 'manager' && managerHasPermission
+    ? currentOrder.filter(cardId => {
+        const requiredPermission = managerCardModuleMap[cardId]
+        if (!requiredPermission) return true // No module gate (agents, projects)
+        return managerHasPermission(requiredPermission)
+      })
+    : currentOrder
+
   const parseNumericValue = (val: React.ReactNode): number => {
     if (typeof val === 'number') return val
     if (typeof val === 'string') {
@@ -1685,7 +1716,7 @@ function getMetricsCards({
 
   return (
     <>
-      {currentOrder.map((cardId, index) => {
+      {filteredOrder.map((cardId, index) => {
         const config = cardConfigs[cardId]
         if (!config) return null
 
@@ -1733,7 +1764,8 @@ function getRoleSpecificSections(
   inventoryLoading?: boolean,
   projects?: { id: string, name: string }[],
   selectedProjectId?: string,
-  setSelectedProjectId?: (id: string) => void
+  setSelectedProjectId?: (id: string) => void,
+  hasPermission?: (permission: OrganizationPermission) => boolean
 ) {
   switch (userRole) {
     case 'administrator':
@@ -1911,10 +1943,27 @@ function getRoleSpecificSections(
         </>
       )
 
-    case 'manager':
+    case 'manager': {
+      // Build inventory pie data based on only_view_available_units permission
+      const onlyViewAvailable = hasPermission?.('only_view_available_units') ?? false
+      const managerPieData = inventoryData ? (
+        onlyViewAvailable
+          ? [
+              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' }
+            ]
+          : [
+              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
+              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' }
+            ]
+      ) : []
+      const managerPieColors = managerPieData.map(d => d.color)
+      const managerPieTotal = managerPieData.reduce((sum, d) => sum + d.value, 0)
+      const managerHasCallAccess = hasPermission?.('module_access_calls') ?? true
+      const managerHasInventoryAccess = hasPermission?.('module_access_inventory') ?? true
       return (
         <>
           {/* Inventory Distribution */}
+          {managerHasInventoryAccess && (
           <div className="mb-8">
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
               <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -1953,13 +2002,7 @@ function getRoleSpecificSections(
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
-                            data={[
-                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
-                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
-                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
-                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
-                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
-                            ]}
+                            data={managerPieData}
                             cx="50%"
                             cy="50%"
                             innerRadius={110}
@@ -1970,13 +2013,7 @@ function getRoleSpecificSections(
                             animationDuration={1500}
                             animationEasing="ease-out"
                           >
-                            {[
-                              '#fbbf24', // Available
-                              '#f97316', // Booked
-                              '#ec4899', // Hold
-                              '#ef4444', // Strong Hold
-                              '#06b6d4'  // Registered
-                            ].map((color, index) => (
+                            {managerPieColors.map((color, index) => (
                               <Cell key={`cell-${index}`} fill={color} />
                             ))}
                           </Pie>
@@ -1988,31 +2025,21 @@ function getRoleSpecificSections(
                       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
                         <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
                         <span className="text-5xl font-black text-neutral-900">
-                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
+                          {managerPieTotal.toLocaleString()}
                         </span>
                       </div>
                     </div>
-                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
+                    <div className={`w-full grid gap-4 px-6 ${onlyViewAvailable ? 'grid-cols-1 max-w-[300px] mx-auto' : 'grid-cols-2 max-w-[500px] mx-auto'}`}>
                       <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
                         <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
                         <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
                       </div>
-                      <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
-                        <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
-                        <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
-                        <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
-                        <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
-                        <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
-                      </div>
+                      {!onlyViewAvailable && (
+                        <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
+                          <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
+                          <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
+                        </div>
+                      )}
                     </div>
                   </>
                 ) : (
@@ -2021,11 +2048,12 @@ function getRoleSpecificSections(
               </div>
             </div>
           </div>
+          )}
 
           {/* Manager-specific sections grid */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
 
-            {pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
+            {(hasPermission?.('module_access_team') ?? true) && pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
               <div className="h-full min-w-0">
                 <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
                   <div className="mb-3">
@@ -2051,13 +2079,15 @@ function getRoleSpecificSections(
             )}
 
 
-            <div className="h-full min-w-0">
-              <MissedCallNotifications />
-            </div>
+            {managerHasCallAccess && (
+              <div className="h-full min-w-0">
+                <MissedCallNotifications />
+              </div>
+            )}
           </div>
 
 
-          {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
+          {(hasPermission?.('module_access_leads') ?? true) && recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
@@ -2076,6 +2106,7 @@ function getRoleSpecificSections(
           )}
         </>
       )
+    }
 
     case 'agent':
     default:

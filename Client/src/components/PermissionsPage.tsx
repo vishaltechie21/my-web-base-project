@@ -154,7 +154,25 @@ export default function PermissionsPage() {
       });
       const data = await res.json();
       if (data.success) {
-        setRolePermissions(data.data.permissions || []);
+        let perms = data.data.permissions || [];
+        
+        if (role === "manager") {
+          const modulePerms = [
+            "module_access_leads",
+            "module_access_deals",
+            "module_access_calls",
+            "module_access_tasks",
+            "module_access_inventory",
+            "module_access_team"
+          ] as const;
+          
+          const hasAnyModulePerm = modulePerms.some(p => perms.includes(p as OrganizationPermission));
+          if (!hasAnyModulePerm) {
+            perms = [...perms, ...modulePerms];
+          }
+        }
+        
+        setRolePermissions(perms);
       }
     } catch (_err) {
       console.error("Failed to fetch permissions:", _err);
@@ -436,6 +454,63 @@ export default function PermissionsPage() {
       </div>
 
       <div className="space-y-6">
+        {/* Module Access - Manager only */}
+        {selectedRole === "manager" && (
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+              <i className="fas fa-cubes w-5 h-5 mr-2 text-neutral-600"></i>
+              Module Access
+            </h2>
+            <p className="text-sm text-neutral-500 mb-6">
+              Control which modules are visible to this manager
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <PermissionToggle
+                permission="module_access_leads"
+                description="Allow access to Leads module"
+                enabled={rolePermissions.includes("module_access_leads")}
+                onToggle={() => togglePermission("module_access_leads")}
+                disabled={!canManageRole(selectedRole)}
+              />
+              <PermissionToggle
+                permission="module_access_deals"
+                description="Allow access to Deal Management module"
+                enabled={rolePermissions.includes("module_access_deals")}
+                onToggle={() => togglePermission("module_access_deals")}
+                disabled={!canManageRole(selectedRole)}
+              />
+              <PermissionToggle
+                permission="module_access_calls"
+                description="Allow access to Call Management module"
+                enabled={rolePermissions.includes("module_access_calls")}
+                onToggle={() => togglePermission("module_access_calls")}
+                disabled={!canManageRole(selectedRole)}
+              />
+              <PermissionToggle
+                permission="module_access_tasks"
+                description="Allow access to Task Management module"
+                enabled={rolePermissions.includes("module_access_tasks")}
+                onToggle={() => togglePermission("module_access_tasks")}
+                disabled={!canManageRole(selectedRole)}
+              />
+              <PermissionToggle
+                permission="module_access_inventory"
+                description="Allow access to Inventory module"
+                enabled={rolePermissions.includes("module_access_inventory")}
+                onToggle={() => togglePermission("module_access_inventory")}
+                disabled={!canManageRole(selectedRole)}
+              />
+              <PermissionToggle
+                permission="module_access_team"
+                description="Allow access to Team Management module"
+                enabled={rolePermissions.includes("module_access_team")}
+                onToggle={() => togglePermission("module_access_team")}
+                disabled={!canManageRole(selectedRole)}
+              />
+            </div>
+          </div>
+        )}
+
         {/* CRM Permissions */}
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
@@ -447,7 +522,7 @@ export default function PermissionsPage() {
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Leads Module Permission */}
-            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+            <div className={`p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 ${selectedRole === "manager" && !rolePermissions.includes("module_access_leads") ? "opacity-50 pointer-events-none" : ""}`}>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
                   <i className="fas fa-users mr-2 text-primary"></i>
@@ -521,7 +596,7 @@ export default function PermissionsPage() {
             </div>
 
             {/* Task Management Permission */}
-            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+            <div className={`p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 ${selectedRole === "manager" && !rolePermissions.includes("module_access_tasks") ? "opacity-50 pointer-events-none" : ""}`}>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
                   <i className="fas fa-list-check mr-2 text-primary"></i>
@@ -592,7 +667,7 @@ export default function PermissionsPage() {
             </div>
 
             {/* Call Management Permission */}
-            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+            <div className={`p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 ${selectedRole === "manager" && !rolePermissions.includes("module_access_calls") ? "opacity-50 pointer-events-none" : ""}`}>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
                   <i className="fas fa-phone mr-2 text-primary"></i>
@@ -647,7 +722,7 @@ export default function PermissionsPage() {
             </div>
 
             {/* Deals Module Permission */}
-            <div className="p-4 rounded-lg border border-neutral-200 bg-neutral-50/50">
+            <div className={`p-4 rounded-lg border border-neutral-200 bg-neutral-50/50 ${selectedRole === "manager" && !rolePermissions.includes("module_access_deals") ? "opacity-50 pointer-events-none" : ""}`}>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-neutral-800 flex items-center">
                   <i className="fas fa-handshake mr-2 text-primary"></i>
@@ -726,7 +801,7 @@ export default function PermissionsPage() {
 
         {/* Inventory Permissions - Manager only */}
         {selectedRole === "manager" && (
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          <div className={`bg-background-secondary p-6 rounded-lg shadow-lg border ${!rolePermissions.includes("module_access_inventory") ? "opacity-50 pointer-events-none" : ""}`}>
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
               <i className="fas fa-warehouse w-5 h-5 mr-2 text-neutral-600"></i>
               Inventory Permissions
