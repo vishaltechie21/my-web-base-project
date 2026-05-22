@@ -565,7 +565,7 @@ export default function CallDetails() {
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
                 <i className="fas fa-phone text-primary mr-2"></i>
-                Caller Number
+                {callDetails.call_type === 'outbound' ? "Agent's Number" : "Lead's Number"}
               </label>
               <p className="text-lg font-mono text-neutral-800">
                 {callDetails.call_type === 'outbound'
@@ -577,7 +577,7 @@ export default function CallDetails() {
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
                 <i className="fas fa-phone-alt text-primary mr-2"></i>
-                Called Number
+                {callDetails.call_type === 'outbound' ? "Lead's Number" : "Agent's Number"}
               </label>
               <p className="text-lg font-mono text-neutral-800">
                 {callDetails.call_type === 'outbound'
