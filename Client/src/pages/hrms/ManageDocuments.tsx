@@ -3,6 +3,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
+import { useActivityLog } from '../../hooks/useActivityLog'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
@@ -32,6 +33,7 @@ function useDebounce<T>(value: T, delay: number): T {
 export default function ManageDocuments() {
     const { data: profile, loading: profileLoading } = useProfile()
     const { organizationId, loading: organizationLoading } = useHRMSOrganization()
+    const { logActivity, flushLogs } = useActivityLog()
     const [loading, setLoading] = useState(false)
     const hasInitiallyLoadedRef = useRef(false)
     const loadedForProfileOrgRef = useRef<string>('')
@@ -335,6 +337,14 @@ export default function ManageDocuments() {
                 confirmButtonText: 'OK'
             })
 
+            // Log activity before reload so it appears in reports
+            logActivity('document_uploaded', 'action', {
+                document_type: uploadForm.document_type,
+                title: uploadForm.title || uploadForm.file?.name,
+                employee_id: targetUserId
+            })
+            await flushLogs()
+
             setShowUploadForm(false)
             setUploadForm({
                 employee_id: '',
@@ -427,6 +437,15 @@ export default function ManageDocuments() {
         try {
             const documentService = new DocumentService(profile)
             await documentService.deleteDocument(documentId)
+
+            // Log activity before reload so it appears in reports
+            const deletedDoc = documents.find(d => d.id === documentId)
+            logActivity('document_deleted', 'action', {
+                document_id: documentId,
+                title: deletedDoc?.title || 'Unknown',
+                document_type: deletedDoc?.document_type || 'unknown'
+            })
+            await flushLogs()
 
             await Swal.fire({
                 title: 'Deleted!',

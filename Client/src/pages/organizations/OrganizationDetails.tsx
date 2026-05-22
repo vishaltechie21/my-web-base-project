@@ -1927,7 +1927,7 @@ function EditAgentModal({
             </div>
           </div>
 
-          <div>
+          {/* <div>
             <label className="flex items-center space-x-2">
               <input
                 type="checkbox"
@@ -1943,7 +1943,7 @@ function EditAgentModal({
             <p className="text-xs text-neutral-500 mt-1">
               Enable this agent to receive calls via Tata Tele Services
             </p>
-          </div>
+          </div> */}
 
           <div>
             <label className="flex items-center space-x-2">

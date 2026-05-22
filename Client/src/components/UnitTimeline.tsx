@@ -3,6 +3,8 @@ import { unitTimelineService, type UnitTimelineEventWithCreator, type UnitTimeli
 import type { Json } from '../types/db'
 import { formatDate } from '../utils/dateFormat'
 import { UI_TERMINOLOGY } from '../constants/terminology'
+import { useProfile } from '../hooks/useProfile'
+import { usePermissions } from './layout/permissions-context'
 
 interface UnitTimelineProps {
   plotId: string
@@ -15,6 +17,25 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
   const [events, setEvents] = useState<UnitTimelineEventWithCreator[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  
+  const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
+
+  // Logic: Visible if empty (permissions is null or empty array)
+  // OR if manage_unit_timeline is explicitly granted
+  // AND NOT if manage_unit_timeline:false is explicitly present
+  const canManageTimeline = (() => {
+    // Check for explicit denial string
+    if ((profile?.permissions as string[])?.includes('manage_unit_timeline:false')) return false;
+
+    // Administrators with restricted features must have the 'units' feature
+    if (profile?.role === 'administrator' && profile.features && profile.features.length > 0) {
+      return hasPermission('manage_unit_timeline');
+    }
+
+    // Visible if empty OR has the permission
+    return !profile?.permissions || profile.permissions.length === 0 || hasPermission('manage_unit_timeline');
+  })();
 
   // Format hold information (could be JSON array string, array of strings, or single string)
   const formatHoldBy = (holdBy: unknown): string => {
@@ -374,13 +395,79 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
       })
     }
 
+    // Add any other fields from metadata that aren't specifically handled above
+    const handledKeys = [
+      'previous_status', 'new_status', 'hold_by', 'previous_hold_by', 
+      'hold_valid_till', 'price_change', 'previous_price', 'new_price',
+      'previous_sold_to', 'previous_sold_by', 'sold_to', 'sold_by',
+      'reason', 'expected_registry_date', 'registry_date', 'sold_date',
+      'registry_name', 'decision_notes', 'lead_name', 'audit_log'
+    ]
+
+    const addMetadataItems = (data: Record<string, unknown>) => {
+      Object.entries(data).forEach(([key, value]) => {
+        // If it's a nested 'changes' object (from old event logic), process its contents
+        if (key === 'changes' && typeof value === 'object' && value !== null) {
+          addMetadataItems(value as Record<string, unknown>)
+          return
+        }
+
+        if (!handledKeys.includes(key) && value !== null && value !== undefined && value !== '') {
+          // If this key is a previous_* and the new value exists, skip it here because we handle it when we process the new value
+          if (key.startsWith('previous_')) {
+            const baseKey = key.replace('previous_', '')
+            if (data[baseKey] !== undefined && !handledKeys.includes(baseKey)) {
+              return // Skip, handled when baseKey is processed
+            }
+          }
+
+          // Format the key to be more readable (e.g., plot_number -> Plot Number)
+          const label = key.split('_')
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(' ')
+
+          let displayValue = ''
+          if (typeof value === 'string' && (value.includes('T') && !isNaN(Date.parse(value)))) {
+            displayValue = new Date(value).toLocaleDateString()
+          } else if (typeof value === 'object') {
+            displayValue = JSON.stringify(value)
+          } else {
+            displayValue = String(value)
+          }
+
+          // Check if there is a previous value
+          const previousKey = `previous_${key}`
+          if (data[previousKey] !== undefined && !handledKeys.includes(previousKey)) {
+             let prevDisplayValue = ''
+             const prevValue = data[previousKey]
+             if (typeof prevValue === 'string' && (prevValue.includes('T') && !isNaN(Date.parse(prevValue)))) {
+               prevDisplayValue = new Date(prevValue).toLocaleDateString()
+             } else if (typeof prevValue === 'object') {
+               prevDisplayValue = JSON.stringify(prevValue)
+             } else {
+               prevDisplayValue = String(prevValue)
+             }
+             
+             displayValue = `${prevDisplayValue} → ${displayValue}`
+          }
+
+          items.push({
+            label,
+            value: displayValue
+          })
+        }
+      })
+    }
+
+    addMetadataItems(metadata)
+
     if (items.length === 0) return null
 
     return (
       <div className="mt-3 pt-3 border-t border-neutral-200">
         <div className="flex items-center justify-between mb-2">
           <h5 className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Details</h5>
-          {UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
+          {canManageTimeline && (
             <button
               onClick={() => {
                 const newMetadata = { ...(event.metadata as Record<string, unknown>) }
@@ -564,7 +651,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                       <div className="text-right text-sm text-neutral-500 shrink-0">
                         <div>{formatRelativeDate(event.event_date || event.created_at || '')}</div>
                         <div className="text-xs mt-1">{formatDate(event.event_date || event.created_at || '')}</div>
-                        {UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
+                        {canManageTimeline && (
                           <div className="mt-2 flex items-center justify-end gap-2">
                             <button
                               type="button"

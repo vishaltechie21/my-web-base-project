@@ -92,7 +92,7 @@ interface CallLogQueryResult {
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, permissions: userPermissions } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams()
@@ -556,11 +556,25 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         throw error;
       }
 
-      setCallLogs(((data || []) as unknown as CallLogQueryResult[]).map(call => ({
+      const rawLogs = (data || []) as unknown as CallLogQueryResult[];
+      const validLogs = rawLogs.filter(call => {
+        if (call.calling_platform === 'callerdesk') {
+          if (!call.agent_id) return false;
+          
+          const wm = call.webhook_metadata as Record<string, unknown> | null;
+          if (wm) {
+            if (!wm.Status && !wm.status) return false;
+          }
+          if (call.caller_number === '0' || call.called_number === '0') return false;
+        }
+        return true;
+      });
+
+      const formattedLogs = validLogs.map(call => ({
         ...call,
         caller_number: call.caller_number || '',
         smartflo_call_id: call.smartflo_call_id || '',
-        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound',
+        call_type: (call.call_type === 'outbound' ? 'outbound' : 'inbound') as 'inbound' | 'outbound',
         call_status: (call.call_status || 'initiated') as TataTeleCallLog['call_status'],
         call_duration: call.call_duration || 0,
         call_start_time: call.call_start_time || null,
@@ -573,7 +587,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         users: call.users || undefined,
         leads: call.leads || undefined,
         notes: call.notes || null,
-      })));
+      }));
+      setCallLogs(formattedLogs);
       setTotalCallsCount(count || 0);
 
       // Load available agents
@@ -1164,15 +1179,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
-            // Map agent IDs to names for agent filters
-            if (f.id === 'agent_id' || f.id === 'assigned_to') {
-              subFilters = rawSubFilters.map(id => {
-                const agent = allAgents.find(a => a.id === id);
-                return agent ? agent.name : id;
-              });
-            } else {
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues;
               subFilters = rawSubFilters;
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+              // Map agent IDs to names for agent filters
+              if (f.id === 'agent_id' || f.id === 'assigned_to') {
+                subFilters = rawSubFilters.map(id => {
+                  const agent = allAgents.find(a => a.id === id);
+                  return agent ? agent.name : id;
+                });
+              } else {
+                subFilters = rawSubFilters;
+              }
             }
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -1345,6 +1366,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           activeFilterCount={activeZohoFiltersCount}
           isCollapsed={isFilterCollapsed && !isFilterHovered}
           onClose={handleCloseZohoFilters}
+          userPermissions={userPermissions}
         />
       </div>
 
@@ -1879,10 +1901,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                     <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                     <div>
                                       <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                        {call.caller_number}
+                                        {call.caller_number} <span className="font-normal text-xs text-neutral-500">{call.call_type === 'outbound' ? '(Agent)' : '(Lead)'}</span>
                                       </div>
                                       <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                        — {call.called_number}
+                                        — {call.called_number} <span className="font-normal text-xs">{call.call_type === 'outbound' ? '(Lead)' : '(Agent)'}</span>
                                       </div>
                                     </div>
                                   </div>

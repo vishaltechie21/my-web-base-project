@@ -31,6 +31,9 @@ export default function LeadProfileOverview({
 }: LeadProfileOverviewProps) {
 
     const isAgent = profile?.role === 'agent'
+    // const isManager = profile?.role === 'manager'
+    const isOrganization = profile?.role === 'organization'
+    // const isAdministrator = profile?.role === 'administrator'
 
     const formatDate = (dateString: string | null | undefined) => {
         if (!dateString) return '-'

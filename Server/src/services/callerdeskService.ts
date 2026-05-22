@@ -954,6 +954,15 @@ export class CallerDeskService {
 
       const isOutbound = callType === 'outbound';
 
+      // --- FILTER LOGIC: Empty status and '0' phone numbers ---
+      if (!statusRaw) {
+        return; // Status and status are both empty
+      }
+
+      if (sourceNum === '0' || destNum === '0' || customerPhone === '0' || dialWhomNum === '0') {
+        return; // Ignore '0' phone number results
+      }
+
       // --- FILTER LOGIC: Ignore Leg A (Deskphone -> Agent) logs ---
       // We also check for short numbers (extensions) which are handled by Leg A filter below.
       const deskphoneRaw = config?.phone_number?.replace(/[^\d]/g, '') || '';
@@ -1137,6 +1146,12 @@ export class CallerDeskService {
           } else {
           }
         }
+      }
+
+      // --- FILTER LOGIC: Agent not found ---
+      if (!agentId) {
+        console.warn(`⚠️ [CallerDeskService] Agent could not be resolved for webhook. Discarding call log.`);
+        return; // Don't store logs with null agent_id
       }
 
       // Determine lead_id logic

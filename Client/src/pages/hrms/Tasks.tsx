@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
@@ -21,6 +21,7 @@ type TaskAssignableUser = {
   name: string
   email?: string | null
   role: string
+  department?: string | null
   hr_manager_id?: string | null
   organization_id?: string | null
 }
@@ -47,6 +48,15 @@ export default function Tasks() {
   usePermissions()
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<HrmsTask[]>([])
+
+  const setAndFilterTasks = useCallback((loadedTasks: HrmsTask[]) => {
+    let userTasks = loadedTasks || []
+    if (profile?.role === 'agent' || profile?.role === 'other') {
+      userTasks = userTasks.filter(t => t.assigned_to === profile?.id)
+    }
+    setTasks(userTasks)
+  }, [profile?.role, profile?.id])
+
   const [employees, setEmployees] = useState<TaskAssignableUser[]>([])
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [selectedTask, setSelectedTask] = useState<HrmsTask | null>(null)
@@ -137,6 +147,7 @@ export default function Tasks() {
                 name: profile.name || 'Myself',
                 email: profile.email,
                 role: profile.role,
+                department: profile.department,
                 hr_manager_id: null,
                 organization_id: profile.organization_id
               },
@@ -146,6 +157,7 @@ export default function Tasks() {
                 name: emp.name,
                 email: emp.email,
                 role: emp.role,
+                department: emp.department,
                 hr_manager_id: null,
                 organization_id: emp.organization_id
               }))
@@ -164,6 +176,7 @@ export default function Tasks() {
                 name: emp.name,
                 email: emp.email,
                 role: emp.role,
+                department: emp.department,
                 hr_manager_id: emp.hr_manager_id,
                 organization_id: emp.organization_id
               }))
@@ -177,6 +190,7 @@ export default function Tasks() {
                 name: emp.name,
                 email: emp.email,
                 role: emp.role,
+                department: emp.department,
                 hr_manager_id: emp.hr_manager_id,
                 organization_id: emp.organization_id
               }))
@@ -186,7 +200,7 @@ export default function Tasks() {
 
         // Load tasks
         const loadedTasks = await taskService.getTasks()
-        setTasks(loadedTasks || [])
+        setAndFilterTasks(loadedTasks || [])
 
         // Mark overdue tasks periodically (only for administrators, organizations, and HR)
         if (['administrator', 'organization', 'hr'].includes(profile.role)) {
@@ -210,7 +224,7 @@ export default function Tasks() {
     }
 
     loadData()
-  }, [profile])
+  }, [profile, setAndFilterTasks])
 
   // Apply filters and search to tasks
   const filteredTasks = useMemo(() => {
@@ -550,11 +564,20 @@ export default function Tasks() {
       }
 
       const taskService = new HrmsTaskService(profile!)
+      
+      // If administrator, we need to pass the organization_id of the assigned employee
+      let organizationId = undefined;
+      if (profile.role === 'administrator') {
+        const assignedEmployee = employees.find(emp => emp.id === createForm.assigned_to);
+        organizationId = assignedEmployee?.organization_id || undefined;
+      }
+
       await taskService.createTask({
         ...createForm,
         title: trimmedTitle,
         description: trimmedDescription,
         due_date: formattedDueDate,
+        organization_id: organizationId,
         attachments
       })
 
@@ -579,7 +602,7 @@ export default function Tasks() {
 
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
-      setTasks(loadedTasks)
+      setAndFilterTasks(loadedTasks)
     } catch (error) {
       console.error('Error creating task:', error)
       await Swal.fire({
@@ -630,7 +653,7 @@ export default function Tasks() {
 
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
-      setTasks(loadedTasks)
+      setAndFilterTasks(loadedTasks)
 
       await Swal.fire({
         title: 'Success!',
@@ -677,7 +700,7 @@ export default function Tasks() {
 
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
-      setTasks(loadedTasks)
+      setAndFilterTasks(loadedTasks)
     } catch (error) {
       console.error('Error deleting task:', error)
       await Swal.fire({
@@ -1244,7 +1267,7 @@ export default function Tasks() {
                                   {task.assigned_to_user.name}
                                 </span>
                                 <span className="text-xs text-neutral-500 capitalize">
-                                  {task.assigned_to_user.role}
+                                  {task.assigned_to_user.department || task.assigned_to_user.role}
                                 </span>
                               </div>
                             ) : (
@@ -1658,7 +1681,7 @@ export default function Tasks() {
                     Assigned To
                   </label>
                   <p className="text-neutral-600">
-                    {selectedTask.assigned_to_user?.name || 'Unknown'} ({selectedTask.assigned_to_user?.role || 'Unknown'})
+                    {selectedTask.assigned_to_user?.name || 'Unknown'} ({selectedTask.assigned_to_user?.department || selectedTask.assigned_to_user?.role || 'Unknown'})
                   </p>
                 </div>
                 <div>
@@ -1667,7 +1690,7 @@ export default function Tasks() {
                     Assigned By
                   </label>
                   <p className="text-neutral-600">
-                    {selectedTask.assigned_by_user?.name || 'Unknown'} ({selectedTask.assigned_by_user?.role || 'Unknown'})
+                    {selectedTask.assigned_by_user?.name || 'Unknown'} ({selectedTask.assigned_by_user?.department || selectedTask.assigned_by_user?.role || 'Unknown'})
                   </p>
                 </div>
               </div>

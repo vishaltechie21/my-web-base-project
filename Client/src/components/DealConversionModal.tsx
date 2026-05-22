@@ -4,6 +4,7 @@ import Swal from 'sweetalert2'
 import { fetchAssignableUsersForLeads, updateLeadApi } from '../services/leadsServerApi'
 import { timelineService } from '../services/timelineService'
 import { notifyDealConversion } from '../utils/notifications'
+import { useActivityLog } from '../hooks/useActivityLog'
 
 
 type Lead = Database['public']['Tables']['leads']['Row']
@@ -37,6 +38,7 @@ export default function DealConversionModal({
   const [loadingUsers, setLoadingUsers] = useState(false)
   const [isConverting, setIsConverting] = useState(false)
   const [hasWarning, setHasWarning] = useState(false)
+  const { logActivity } = useActivityLog()
 
   const fetchAssignableUsers = useCallback(async () => {
     setLoadingUsers(true)
@@ -176,6 +178,7 @@ export default function DealConversionModal({
       // Close modal first, then show success message
       onClose()
       onSuccess()
+      logActivity('lead_converted_to_deal', 'action', { leadId: lead.id, leadName: leadDisplayName, dealOwner })
 
       // Use setTimeout to ensure modal is fully closed and removed from DOM before showing SweetAlert
       setTimeout(async () => {

@@ -28,7 +28,7 @@ cat > "$PRE_COMMIT_TARGET" <<'EOF'
 #!/bin/bash
 set -e
 ROOT_DIR="$(git rev-parse --show-toplevel)"
-"${ROOT_DIR}/Scripts/pre-commit-check.sh"
+"${ROOT_DIR}/scripts/pre-commit-check.sh"
 EOF
 
 chmod +x "$PRE_COMMIT_TARGET"

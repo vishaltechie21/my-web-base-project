@@ -10,4 +10,7 @@ router.post('/login', AuthController.login)
 // Protected session info
 router.get('/session', authenticateJWT, AuthController.getSession)
 
+// Logout endpoint
+router.post('/logout', authenticateJWT, AuthController.logout)
+
 export default router

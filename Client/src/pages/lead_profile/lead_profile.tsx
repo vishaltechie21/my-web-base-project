@@ -44,6 +44,7 @@ import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../typ
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
 import { canUserAssignLead, canUserEditLead } from '../../utils/crmAccess'
 import { usePermissions } from '../../components/layout/permissions-context'
+import { useActivityLog } from '../../hooks/useActivityLog'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -222,6 +223,7 @@ export default function LeadProfile() {
     const { data: profile } = useProfile()
     const { hasPermission } = usePermissions()
     const { hasFeature } = useFeatures()
+    const { logActivity } = useActivityLog()
     const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
     const [lead, setLead] = useState<LeadRow | null>(null)
     const [assignedUser, setAssignedUser] = useState<Database['public']['Tables']['users']['Row'] | null>(null)
@@ -253,7 +255,7 @@ export default function LeadProfile() {
     const isGlobalEditing = isEditing
     const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing || isTimelineNoteEditing
 
-    const hasInventoryFeature = hasFeature('inventory_management')
+    const hasInventoryFeature = hasFeature('units')
 
     // Track editing fields count - use size directly which changes when Set is modified
     const editingFieldsCount = editingFields.size
@@ -376,8 +378,8 @@ export default function LeadProfile() {
     }, [])
 
     // Permission-based access controls
-    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission), [profile, hasPermission])
-    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission), [profile, hasPermission])
+    const canAssignLead = useMemo(() => canUserAssignLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
+    const canEditLead = useMemo(() => canUserEditLead(profile || null, hasPermission, hasFeature), [profile, hasPermission, hasFeature])
 
     const canEditLeadStatus = profile?.role === 'agent' && canEditLead
     const hasSiteVisitData = Boolean(
@@ -1652,6 +1654,12 @@ export default function LeadProfile() {
                 timer: 2000,
                 showConfirmButton: false
             })
+            logActivity('lead_field_updated', 'action', {
+                leadId: lead.id,
+                leadName: lead.full_name || lead.first_name || 'Unknown',
+                field: fieldName,
+                newValue: newValue || ''
+            })
         } catch (error) {
             console.error('Error updating field:', error)
             await Swal.fire({
@@ -1660,7 +1668,7 @@ export default function LeadProfile() {
                 icon: 'error'
             })
         }
-    }, [lead, individualFieldValues, handleCancelIndividualEdit])
+    }, [lead, individualFieldValues, handleCancelIndividualEdit, logActivity])
 
     // Update function refs
     useEffect(() => {
@@ -1719,6 +1727,12 @@ export default function LeadProfile() {
                 icon: 'success',
                 timer: 2000,
                 showConfirmButton: false
+            })
+            logActivity('deal_stage_changed', 'action', {
+                leadId: lead.id,
+                leadName: lead.full_name,
+                oldStage,
+                newStage
             })
         } catch (error) {
             console.error('Error updating deal stage:', error)
@@ -1819,6 +1833,13 @@ export default function LeadProfile() {
                 icon: 'success',
                 timer: 2000,
                 showConfirmButton: false
+            })
+            logActivity(isInitialAssignment ? 'lead_assigned' : 'lead_reassigned', 'action', {
+                leadId: lead.id,
+                leadName: lead.full_name || lead.first_name || 'Unknown',
+                oldAgent: oldAgentName,
+                newAgent: newAgentName,
+                type: lead.is_deal ? 'deal' : 'lead'
             })
         } catch (error) {
             console.error('Error reassigning:', error)
@@ -1999,6 +2020,10 @@ export default function LeadProfile() {
                 icon: 'success',
                 timer: 2000,
                 showConfirmButton: false
+            })
+            logActivity('lead_updated', 'action', {
+                leadId: lead.id,
+                leadName: lead.full_name || lead.first_name || 'Unknown'
             })
         } catch (error) {
             console.error('Error updating lead:', error)
@@ -2631,6 +2656,10 @@ export default function LeadProfile() {
         if (result.isConfirmed) {
             try {
                 await deleteLeadApi(lead.id)
+                logActivity('lead_deleted', 'action', {
+                    leadId: lead.id,
+                    leadName: lead.full_name || lead.first_name || 'Unknown'
+                })
 
                 await Swal.fire(
                     'Deleted!',

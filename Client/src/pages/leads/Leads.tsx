@@ -7,6 +7,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
 import { createAutoTimelineEvent } from '../../utils/timelineUtils'
 import LeadSourceStats from '../../components/LeadSourceStats'
+import { useActivityLog } from '../../hooks/useActivityLog'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
@@ -51,8 +52,9 @@ export default function Leads() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { agentId } = useParams<{ agentId?: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
-  const { hasPermission } = usePermissions()
+  const { hasPermission, permissions: userPermissions } = usePermissions()
   const { hasFeature } = useFeatures()
+  const { logActivity } = useActivityLog()
   
   const isReadOnly = hasPermission('access_leads_readonly') && !hasPermission('access_leads')
   const [rows, setRows] = useState<LeadRow[]>([])
@@ -137,8 +139,8 @@ export default function Leads() {
 
   // Check if user has permission to view leads using the centralized utility
   const canViewLeads = canUserViewLeads(profile, hasPermission, hasFeature)
-  const canAssignLeads = canUserAssignLead(profile, hasPermission)
-  const canExportLeads = canUserExportLeads(profile, hasPermission)
+  const canAssignLeads = canUserAssignLead(profile, hasPermission, hasFeature)
+  const canExportLeads = canUserExportLeads(profile, hasPermission, hasFeature)
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
@@ -927,6 +929,7 @@ export default function Leads() {
         timer: 1500,
         showConfirmButton: false
       })
+      logActivity('leads_exported', 'action', { format: exportFormat, count: dataset.length })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({
@@ -1257,6 +1260,16 @@ export default function Leads() {
             field: 'assigned_to'
           }
         })
+
+        // Log activity for Audit Trail
+        if (typeof logActivity === 'function') {
+          logActivity('lead_assigned', 'action', {
+            lead_id: leadId,
+            lead_name: assigningLead.full_name || `${assigningLead.first_name || ''} ${assigningLead.last_name || ''}`.trim(),
+            assigned_to: userId,
+            assigned_to_name: assignedAgentName
+          })
+        }
       } catch (timelineError) {
         console.error('Error recording assignment timeline event:', timelineError)
       }
@@ -1411,6 +1424,11 @@ export default function Leads() {
         timer: 1800,
         showConfirmButton: false
       })
+      logActivity('bulk_leads_assigned', 'action', {
+        count: leadIds.length,
+        assignedTo: userName,
+        assignedToId: userId
+      })
     } catch (error) {
       console.error('Bulk assign failed:', error)
       await Swal.fire({
@@ -1485,6 +1503,13 @@ export default function Leads() {
         setRows(prevRows => prevRows.filter(row => !selectedLeads.has(row.id)))
         setSelectedLeads(new Set())
         setTotalLeadsCount(prev => Math.max(0, prev - deletedCount))
+
+        // Log activity for Audit Trail
+        if (typeof logActivity === 'function') {
+          logActivity('bulk_leads_deleted', 'action', {
+            count: deletedCount
+          })
+        }
 
         await Swal.fire(
           'Deleted!',
@@ -1656,7 +1681,12 @@ export default function Leads() {
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map(v => String(v))
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues
+            } else {
+              rawSubFilters = (f.value as string[]).map(v => String(v))
+            }
             subFilters = rawSubFilters.map(v => (f.id === 'lead_source' ? normalizeLeadSourceLabel(v) : v))
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -1799,6 +1829,7 @@ export default function Leads() {
           onClearFilters={handleClearZohoFilters}
           activeFilterCount={activeZohoFiltersCount}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
         />
       </div>
 

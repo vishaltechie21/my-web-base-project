@@ -98,7 +98,7 @@ export default function DealSiteVisitModal({
 }: DealSiteVisitModalProps) {
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
-  const hasInventoryFeature = hasFeature('inventory_management')
+  const hasInventoryFeature = hasFeature('units')
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [projectNameInput, setProjectNameInput] = useState('')

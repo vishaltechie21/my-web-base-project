@@ -17,6 +17,7 @@ import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from 
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import Loader from '../../components/Loader'
+import { useActivityLog } from '../../hooks/useActivityLog'
 
 export interface DealRow {
   id: string
@@ -58,9 +59,9 @@ export default function Deals() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
-  const { hasPermission } = usePermissions()
-
-  // Selection State
+  const { hasPermission, permissions: userPermissions } = usePermissions()
+  const { logActivity } = useActivityLog()
+  //Bulk Selection State
   const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set())
   const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [showSelectionDropdown, setShowSelectionDropdown] = useState(false)
@@ -189,8 +190,6 @@ export default function Deals() {
         await Swal.fire('Deleted!', 'Deals removed.', 'success')
       } catch {
         await Swal.fire('Error', 'Deletion failed.', 'error')
-      } finally {
-        setLoading(false)
       }
     }
   }
@@ -246,6 +245,7 @@ export default function Deals() {
           onApplyFilters={handleApplyZohoFilters}
           onClearFilters={() => setZohoFilters(null)}
           onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
         />
       </div>
 

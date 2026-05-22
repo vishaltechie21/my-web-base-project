@@ -26,6 +26,7 @@ import type {
 import { removeSingleZohoFilterValue } from "../../utils/zohoFilters";
 import { FieldSelectionModal } from "../../components/modals/FieldSelectionModal";
 import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
+import { useActivityLog } from '../../hooks/useActivityLog';
 
 /**
  * Premium Activities Page for Maxpine CRM.
@@ -33,10 +34,14 @@ import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
  */
 export default function Activities() {
   const { data: user } = useProfile();
-  const { hasPermission } = usePermissions();
+  const { hasPermission, permissions: userPermissions } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
-  const { taskId } = useParams<{ taskId?: string }>();
+  const { logActivity } = useActivityLog();
+  const { taskId, taskType } = useParams<{
+    taskId?: string;
+    taskType?: string;
+  }>();
   const [searchParams] = useSearchParams();
   
   const isClosedTasksPage = useMemo(() => {
@@ -90,6 +95,42 @@ export default function Activities() {
     if (user && !isTaskDetailPage && !isCreateTaskPage) loadTasks();
   }, [user, taskStatus, isTaskDetailPage, isCreateTaskPage, leadId, loadTasks]);
 
+  const handleTaskClick = (task: TaskWithDetails) => {
+    logActivity('task_viewed', 'action', { taskId: task.id, taskType: task.task_metadata?.task_type, subject: task.task_metadata?.task_subject });
+    if (leadId) {
+      navigate(`/activities/${task.id}?leadId=${leadId}`);
+    } else {
+      navigate(`/activities/${task.id}`);
+    }
+  };
+
+  const handleTaskUpdated = () => {
+    logActivity('task_updated', 'action', { taskId });
+    if (taskId) {
+      // Reload the task
+      loadTask(taskId);
+      // Also reload the list in case we need to navigate back
+      loadTasks();
+    } else {
+      loadTasks();
+    }
+  };
+
+  const handleBackClick = () => {
+    handleBack();
+  };
+
+  const handleTaskCreated = () => {
+    logActivity('task_created', 'action', { leadId });
+    if (leadId) {
+      navigate(`/leads/profile/${leadId}`);
+    } else {
+      navigate("/activities");
+      loadTasks();
+    }
+  };
+
+  // Filter tasks based on search and Zoho filters
   const filteredTasks = useMemo(() => {
     let result = [...tasks];
     if (filter !== "all") {
@@ -118,16 +159,111 @@ export default function Activities() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 pb-20">
-      {/* Premium Header */}
-      <div className="bg-white border-b border-neutral-100 px-8 py-10 shadow-sm relative overflow-hidden">
-        <div className="absolute right-0 top-0 w-64 h-64 bg-emerald-50 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl opacity-50"></div>
-        <div className="max-w-7xl mx-auto relative z-10">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-8">
-            <div>
-              <div className="flex items-center gap-3 mb-4">
-                <div className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-[0.2em] ${isClosedTasksPage ? 'bg-neutral-100 text-neutral-500' : 'bg-emerald-50 text-emerald-600'}`}>
-                  {isClosedTasksPage ? 'Archive' : 'Active Workspace'}
+    <div className="flex h-screen overflow-hidden">
+      
+      <div
+        className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? (isFilterCollapsed && !isFilterHovered ? "w-20 mr-5 opacity-100" : "w-80 mr-5 opacity-100") : "w-0 mr-0 opacity-0"}`}
+        onMouseEnter={() => setIsFilterHovered(true)}
+        onMouseLeave={() => setIsFilterHovered(false)}
+      >
+        <ZohoStyleFilterPanel
+          entityType={
+            entityTypeForFilters as
+            | "activities"
+            | "activities-closed"
+            | "leads"
+            | "calls"
+            | "deals"
+          }
+          userRole={user?.role || "agent"}
+          userId={user?.id || ""}
+          organizationId={user?.organization_id || undefined}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          isCollapsed={isFilterCollapsed && !isFilterHovered}
+          onClose={() => setShowZohoFilters(false)}
+          userPermissions={userPermissions}
+        />
+      </div>
+
+      
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-7xl p-6">
+          <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
+            <div className="p-6 border-b border-neutral-200">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-3 mb-2">
+                    {leadId && (
+                      <button
+                        onClick={handleBackClick}
+                        className="mr-1 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200"
+                      >
+                        <i className="fas fa-arrow-left text-xl"></i>
+                      </button>
+                    )}
+                    <div className="w-12 h-12 bg-primary rounded-full flex items-center justify-center">
+                      <i className="fas fa-tasks text-white text-xl"></i>
+                    </div>
+                    <h1 className="text-2xl font-bold text-neutral-900">
+                      {isClosedTasksPage ? "Closed Tasks" : "Open Tasks"}
+                    </h1>
+                  </div>
+                  <p className="text-neutral-600">
+                    {isClosedTasksPage
+                      ? "View and manage completed tasks"
+                      : "View and manage open task activities"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  
+                  <div className="relative flex-1 max-w-md">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <i className="fas fa-search text-neutral-400"></i>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="Search tasks by subject, description, lead, or creator..."
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      className="block w-full pl-10 pr-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm"
+                    />
+                    {searchInput && (
+                      <button
+                        onClick={() => setSearchInput("")}
+                        className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
+                      >
+                        <i className="fas fa-times"></i>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="relative group">
+                    <button
+                      data-filter-toggle="true"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowZohoFilters(!showZohoFilters);
+                      }}
+                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${showZohoFilters
+                        ? 'bg-white text-primary border-2 border-primary shadow-md'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-50 hover:text-primary shadow-sm hover:shadow'
+                        } relative`}
+                    >
+                      <i className={`fas fa-filter mr-2 ${showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                      <span data-filter-toggle="true">
+                        {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
+                      </span>
+                      {activeZohoFiltersCount > 0 && (
+                        <span
+                          data-filter-toggle="true"
+                          className={`ml-2 text-xs px-2 py-1 rounded-full font-bold ${showZohoFilters ? 'bg-primary/10 text-primary' : 'bg-white/20 text-white'}`}>
+                          {activeZohoFiltersCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
               <h1 className="text-5xl font-black text-neutral-900 tracking-tighter mb-2">

@@ -18,6 +18,7 @@ import type { HoldEntry } from '../types/project'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
 import Loader from './Loader'
 import { API_BASE_URL } from '../api'
+import { useActivityLog } from '../hooks/useActivityLog'
 import { UI_TERMINOLOGY } from '../constants/terminology'
 import OtpVerificationModal from './OtpVerificationModal'
 import { notifyDealWon } from '../utils/notifications'
@@ -93,8 +94,9 @@ export default function DealClosedWonModal({
   currentDealValue
 }: DealClosedWonModalProps) {
   const { hasFeature } = useFeatures()
-  const hasInventoryFeature = hasFeature('inventory_management')
+  const hasInventoryFeature = hasFeature('units')
   const { data: profile } = useProfile()
+  const { logActivity } = useActivityLog()
   const [amount, setAmount] = useState('')
   const [unitSoldPrices, setUnitSoldPrices] = useState<Map<string, string>>(new Map()) // Map<unitId, price>
   const [unitSoldPriceErrors, setUnitSoldPriceErrors] = useState<Map<string, string>>(new Map()) // Map<unitId, error message>
@@ -1125,6 +1127,7 @@ export default function DealClosedWonModal({
       // Close modal first, then show success message
       onClose()
       onSuccess()
+      logActivity('deal_won', 'action', { leadId, amount: Number(amount) })
 
       // Use setTimeout to ensure modal is fully closed and removed from DOM before showing SweetAlert
       setTimeout(async () => {

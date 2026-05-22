@@ -62,7 +62,7 @@ interface CallFilters {
 export default function CallerDeskPage() {
     const { data: user, loading: profileLoading } = useProfile();
     const { isAuthenticated, loading: authLoading } = useAuth();
-    const { hasPermission } = usePermissions();
+    const { hasPermission, permissions: userPermissions } = usePermissions();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const [callLogs, setCallLogs] = useState<CallLog[]>([]);
@@ -365,12 +365,24 @@ export default function CallerDeskPage() {
 
             if (error) throw error;
 
-            setCallLogs((data || []).map(call => ({
+            const rawLogs = data || [];
+            type CallData = { agent_id?: string; webhook_metadata?: { Status?: string; status?: string }; caller_number?: string; called_number?: string; smartflo_call_id?: string; call_type?: string; [key: string]: unknown };
+            const validLogs = rawLogs.filter((call: CallData) => {
+                if (!call.agent_id) return false;
+                const wm = call.webhook_metadata;
+                if (wm) {
+                    if (!wm.Status && !wm.status) return false;
+                }
+                if (call.caller_number === '0' || call.called_number === '0') return false;
+                return true;
+            });
+
+            setCallLogs(validLogs.map((call: CallData) => ({
                 ...call,
                 caller_number: call.caller_number || '',
                 smartflo_call_id: call.smartflo_call_id || '',
-                call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
-            })));
+                call_type: (call.call_type === 'outbound' ? 'outbound' : 'inbound') as 'inbound' | 'outbound'
+            } as unknown as CallLog)));
             setTotalCallsCount(count || 0);
         } catch (err) {
             console.error('Error loading Caller Desk calls:', err);
@@ -596,7 +608,12 @@ export default function CallerDeskPage() {
                 if (f.type === 'multiselect') {
                     isActive = Array.isArray(f.value) && f.value.length > 0;
                     if (isActive) {
-                        rawSubFilters = (f.value as string[]).map(v => String(v));
+                        // Use displayValues if available (for mapped IDs like managers/agents)
+                        if (f.displayValues && f.displayValues.length > 0) {
+                            rawSubFilters = f.displayValues;
+                        } else {
+                            rawSubFilters = (f.value as string[]).map(v => String(v));
+                        }
                         subFilters = rawSubFilters;
                     }
                 } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -745,6 +762,7 @@ export default function CallerDeskPage() {
                     isCollapsed={isFilterCollapsed && !isFilterHovered}
                     onClose={() => setShowZohoFilters(false)}
                     hiddenFilterIds={['calling_platform']}
+                    userPermissions={userPermissions}
                 />
             </div>
             <div className="flex-1 overflow-y-auto bg-neutral-50 px-8 py-8 transition-all duration-300">
@@ -1086,10 +1104,10 @@ export default function CallerDeskPage() {
                                                                     <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                                                     <div>
                                                                         <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                                                            {call.caller_number}
+                                                                            {call.caller_number} <span className="font-normal text-xs text-neutral-500">{call.call_type === 'outbound' ? '(Agent)' : '(Lead)'}</span>
                                                                         </div>
                                                                         <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                                                            — {call.called_number}
+                                                                            — {call.called_number} <span className="font-normal text-xs">{call.call_type === 'outbound' ? '(Lead)' : '(Agent)'}</span>
                                                                         </div>
                                                                     </div>
                                                                 </div>

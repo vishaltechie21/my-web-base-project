@@ -17,6 +17,7 @@ import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
 import { usePermissions } from './permissions-context'
 import GlobalBirthdayBanner from './GlobalBirthdayBanner'
+import { ActivityTracker } from './ActivityTracker'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -189,21 +190,40 @@ export default function AppLayout() {
   useEffect(() => {
     if (profile?.role === 'administrator') {
       const savedOrgId = localStorage.getItem('hrms_selected_organization_id')
-      if (savedOrgId) {
-        const fetchOrg = async () => {
-          try {
-            const orgData = await SessionContextApi.getOrganizationProfile(savedOrgId)
-            if (orgData) {
-              setSelectedOrgForHRMS(orgData)
-              setOrganization(orgData)
-            } else {
-              localStorage.removeItem('hrms_selected_organization_id')
-            }
-          } catch {
+
+      const fetchOrg = async (orgId: string) => {
+        try {
+          const orgData = await SessionContextApi.getOrganizationProfile(orgId)
+          if (orgData) {
+            setSelectedOrgForHRMS(orgData)
+            setOrganization(orgData)
+          } else {
             localStorage.removeItem('hrms_selected_organization_id')
           }
+        } catch {
+          localStorage.removeItem('hrms_selected_organization_id')
         }
-        void fetchOrg()
+      }
+
+      if (savedOrgId) {
+        void fetchOrg(savedOrgId)
+      } else {
+        // Auto-select first organization if none saved in localStorage
+        const autoSelect = async () => {
+          try {
+            const organizations = await SessionContextApi.listOrganizationsSummary()
+            if (organizations && organizations.length > 0) {
+              const firstOrgId = organizations[0].id
+              localStorage.setItem('hrms_selected_organization_id', firstOrgId)
+              void fetchOrg(firstOrgId)
+              // Notify components about the auto-selection
+              window.dispatchEvent(new Event('hrmsOrgChanged'))
+            }
+          } catch (e) {
+            console.error('Error auto-selecting organization in AppLayout:', e)
+          }
+        }
+        void autoSelect()
       }
 
       // Fetch organizations count for conditional UI
@@ -395,6 +415,9 @@ export default function AppLayout() {
       setSelectedOrgForHRMS(selectedOrg)
       setOrganization(selectedOrg)
       localStorage.setItem('hrms_selected_organization_id', selectedOrg.id)
+      
+      // Dispatch custom event to notify useHRMSOrganization hook
+      window.dispatchEvent(new Event('hrmsOrgChanged'))
 
       // Navigate to HRMS
       await attemptNavigation('/hrms')
@@ -411,6 +434,7 @@ export default function AppLayout() {
 
   return (
     <div className="h-screen overflow-hidden bg-neutral-50 text-neutral-900">
+      <ActivityTracker />
       <div className="flex h-full">
         
         {activeModule === 'crm' && (
