@@ -2789,14 +2789,9 @@ export default function App() {
           </SocketProvider>
         </AuthProvider>
       </BrowserRouter>
-<<<<<<< HEAD
       </ErrorBoundary>
     </ThemeProvider>
   )
-=======
-    </ErrorBoundary>
-  );
->>>>>>> 8b6bbf1a7785869c7a30abe946f3f120b11cf917
 }
 
 function RootRedirect() {
