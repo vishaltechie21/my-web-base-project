@@ -151,6 +151,7 @@ export class InventoryDashboardBackendService {
 
         const isAdministrator = this.user.role === 'administrator'
         const isAgent = this.user.role === 'agent'
+        const isManager = this.user.role === 'manager'
         const organization_id = this.getOrganizationId()
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
@@ -172,6 +173,40 @@ export class InventoryDashboardBackendService {
             if (assignedProjectIds.length === 0) return []
         }
 
+        // If user is a manager, find projects assigned to their agents
+        if (isManager) {
+            // Get agents under this manager
+            const { data: teamAgents, error: teamError } = await supabase
+                .from('users')
+                .select('id')
+                .eq('parent_id', this.user.id)
+                .eq('role', 'agent')
+
+            if (teamError) {
+                console.error('Error fetching manager team agents:', teamError)
+                throw teamError
+            }
+
+            const agentIds = (teamAgents || []).map(a => a.id)
+            if (agentIds.length === 0) return []
+
+            // Get projects assigned to these agents
+            const { data: agentAssignments, error: assignmentsError } = await supabase
+                .from('project_agents')
+                .select('project_id')
+                .in('agent_id', agentIds)
+                .eq('is_active', true)
+
+            if (assignmentsError) {
+                console.error('Error fetching manager agent project assignments:', assignmentsError)
+                throw assignmentsError
+            }
+
+            // Deduplicate project IDs
+            assignedProjectIds = [...new Set((agentAssignments || []).map(a => a.project_id))]
+            if (assignedProjectIds.length === 0) return []
+        }
+
         let query = supabase
             .from('projects')
             .select('id, name')
@@ -182,7 +217,7 @@ export class InventoryDashboardBackendService {
             query = query.eq('organization_id', organization_id)
         }
 
-        if (isAgent && assignedProjectIds) {
+        if ((isAgent || isManager) && assignedProjectIds) {
             query = query.in('id', assignedProjectIds)
         }
 

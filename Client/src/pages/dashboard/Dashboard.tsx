@@ -1,12 +1,13 @@
 import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
+import type { OrganizationPermission } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
 import type { Database } from '../../types/db'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
-import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts'
 import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
@@ -17,6 +18,7 @@ import TaskWidget from '../../components/TaskWidget'
 import { formatDate } from '../../utils/dateFormat'
 import StatCard from '../../components/StatCards'
 import Loader from '../../components/Loader'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -35,9 +37,75 @@ interface TeamMemberWithPerformance {
   };
 }
 
+function CountUp({ value, duration = 800 }: { value: number; duration?: number }) {
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    let start = 0;
+    const end = value;
+    if (start === end) {
+      setCount(end);
+      return;
+    }
+
+    const totalMiliseconds = duration;
+    const incrementTime = Math.max(Math.floor(totalMiliseconds / end), 15);
+    
+    const timer = setInterval(() => {
+      start += Math.ceil(end / (totalMiliseconds / incrementTime));
+      if (start >= end) {
+        clearInterval(timer);
+        setCount(end);
+      } else {
+        setCount(start);
+      }
+    }, incrementTime);
+
+    return () => clearInterval(timer);
+  }, [value, duration]);
+
+  return <>{count.toLocaleString()}</>;
+}
+
+interface TooltipPayloadItem {
+  name: string;
+  value: number | string;
+  stroke?: string;
+  fill?: string;
+}
+
+interface CustomTooltipProps {
+  active?: boolean;
+  payload?: TooltipPayloadItem[];
+  label?: string;
+}
+
+function CustomFrostedTooltip({ active, payload, label }: CustomTooltipProps) {
+  if (active && payload && payload.length) {
+    return (
+      <div className="backdrop-blur-md bg-white/75 border border-white/40 p-4 rounded-xl shadow-[0_10px_30px_rgba(0,0,0,0.08)] transition-all duration-200 max-w-xs">
+        <p className="font-extrabold text-neutral-800 mb-2.5 text-xs tracking-wider uppercase">{label}</p>
+        <div className="space-y-2">
+          {payload.map((item: TooltipPayloadItem, idx: number) => (
+            <div key={idx} className="flex items-center justify-between gap-6 text-xs font-semibold text-neutral-600">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: item.stroke || item.fill || 'var(--color-primary)' }}></span>
+                <span>{item.name}:</span>
+              </div>
+              <span className="font-bold text-neutral-800">{(item.value || 0).toLocaleString()}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return null;
+}
+
 export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
   const navigate = useNavigate()
 
   // State for System Analytics date range
@@ -66,6 +134,86 @@ export default function Dashboard() {
 
   // State for active card highlighting
   const [activeCard, setActiveCard] = useState<string | null>(null)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>([])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (user?.role) {
+      const savedOrder = localStorage.getItem(`dashboard_card_order_${user.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            // Check if saved keys match the current default keys to avoid schema misalignment
+            const defaultOrder = getDefaultCardOrder(user.role)
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key)) && defaultOrder.every(key => parsed.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading dashboard card order:', e)
+        }
+      }
+      setCardOrder(getDefaultCardOrder(user.role))
+    }
+  }, [user?.role])
+
+  // HTML5 Drag and Drop event handlers
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    // Firefox compatibility
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    // Remove the dragged item
+    newOrder.splice(draggedIndex, 1)
+    // Insert the dragged item at the drop target index
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (user?.role) {
+      localStorage.setItem(`dashboard_card_order_${user.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleResetLayout = () => {
+    if (user?.role) {
+      localStorage.removeItem(`dashboard_card_order_${user.role}`)
+      setCardOrder(getDefaultCardOrder(user.role))
+    }
+  }
+
+  const isOrderCustom = user?.role ? JSON.stringify(cardOrder) !== JSON.stringify(getDefaultCardOrder(user.role)) : false
 
   // State for non-contacted leads count
   const [, setNonContactedLeadsCount] = useState<number>(0)
@@ -282,336 +430,331 @@ export default function Dashboard() {
   }
 
   const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
+
+  const insights = [
+    { text: `System has ${metrics?.leads.total || 0} total leads with ${metrics?.deals.total || 0} closed deals.` },
+    { text: `Currently tracking ${projects.length} active projects in your inventory.` },
+    { text: `There are ${recentTasks.filter(t => t.status !== 'completed').length} pending tasks requiring attention.` }
+  ]
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return { text: 'Good morning', icon: 'fa-sun text-amber-500' };
+    if (hour < 17) return { text: 'Good afternoon', icon: 'fa-cloud-sun text-orange-400' };
+    return { text: 'Good evening', icon: 'fa-moon text-indigo-400' };
+  };
+  const greeting = getGreeting();
+
   return (
-    <div className="mx-auto w-full max-w-[1600px] font-outfit pb-12">
-      {/* Top Header / Nav Indicator */}
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-extrabold text-neutral-900 tracking-tight">Real Estate Intelligence</h1>
-          <p className="text-neutral-500 font-medium">Powered by Maxpine AI</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex -space-x-2">
-            {[1, 2, 3, 4].map(i => (
-              <div key={i} className="w-8 h-8 rounded-full border-2 border-white bg-neutral-200 overflow-hidden shadow-sm">
-                <img src={`https://i.pravatar.cc/100?u=${i}`} alt="User" />
-              </div>
-            ))}
-          </div>
-          <button 
-            onClick={() => navigate(getRoleBasedRoute('/leads/create-leads', profile?.role))}
-            className="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-bold transition-all shadow-lg shadow-emerald-100 flex items-center gap-2"
-          >
-            <i className="fas fa-plus"></i>
-            New Lead
-          </button>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-7xl">
 
-      {/* Hero Section with AI Insights */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        <div className="lg:col-span-2 relative overflow-hidden rounded-[32px] aurora-gradient-bg p-8 text-white shadow-2xl shadow-emerald-200/50">
-          <div className="relative z-10">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center">
-                <i className="fas fa-sparkles text-emerald-100"></i>
-              </div>
-              <span className="text-emerald-100 font-bold uppercase tracking-widest text-xs">AI Performance Hub</span>
+      <div className="relative overflow-hidden rounded-2xl border border-success/30 bg-gradient-to-r from-emerald-100 via-green-50 to-teal-100 p-6 shadow-sm mb-8">
+        {/* Decorative background shape */}
+        <div className="absolute -right-16 -top-16 w-48 h-48 rounded-full bg-success/20 blur-3xl pointer-events-none"></div>
+        <div className="absolute -left-16 -bottom-16 w-48 h-48 rounded-full bg-emerald-500/20 blur-3xl pointer-events-none"></div>
+        
+        <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 bg-gradient-to-tr from-success to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg shadow-success/20 text-white flex-shrink-0 animate-pulse">
+              <i className={`fas ${greeting.icon} text-2xl`}></i>
             </div>
-            <h2 className="text-4xl font-bold mb-4 leading-tight">Welcome back, {user?.name.split(' ')[0]}! <br/> Your pipeline is looking strong today.</h2>
-            <p className="text-emerald-50/80 text-lg mb-8 max-w-xl">You have 12 high-priority leads that need immediate attention. AI suggests focusing on the "Green Valley Estates" project today.</p>
-            
-            <div className="flex flex-wrap gap-4">
-              <div className="bg-white/10 backdrop-blur-md border border-white/20 p-4 rounded-2xl flex items-center gap-4 min-w-[200px]">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-bullseye text-2xl"></i>
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs font-bold text-success-600 tracking-wider uppercase">{greeting.text}</span>
+                <span className="inline-flex items-center rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold text-success ring-1 ring-inset ring-success/20">
+                  <span className="h-1.5 w-1.5 rounded-full bg-success mr-1"></span> Live
+                </span>
+              </div>
+              <h1 className="text-2xl font-extrabold text-neutral-800 tracking-tight">
+                Welcome back, {user?.name}!
+              </h1>
+              <p className="text-neutral-500 text-xs mt-0.5">
+                Role: <span className="font-semibold text-neutral-600">{formatRoleLabel(user?.role || null)}</span>
+              </p>
+            </div>
+          </div>
+          
+          {metrics && (
+            <div className="flex flex-wrap gap-3 items-center">
+              {(user?.role !== 'manager' || hasPermission('module_access_leads')) && (
+                <div className="px-4 py-2.5 rounded-xl border border-primary/25 bg-gradient-to-br from-primary/15 to-primary/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(59,130,246,0.04)] hover:shadow-[0_8px_30px_rgba(59,130,246,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-primary/15 transition-all duration-300">
+                <div className="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-primary/30">
+                  <i className="fas fa-users text-sm"></i>
                 </div>
                 <div>
-                  <div className="text-emerald-100 text-xs font-bold uppercase">Goal Progress</div>
-                  <div className="text-xl font-bold">84% Reach</div>
-                </div>
-              </div>
-              <div className="bg-white/10 backdrop-blur-md border border-white/20 p-4 rounded-2xl flex items-center gap-4 min-w-[200px]">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center">
-                  <i className="fas fa-bolt text-2xl text-yellow-300"></i>
-                </div>
-                <div>
-                  <div className="text-emerald-100 text-xs font-bold uppercase">Efficiency</div>
-                  <div className="text-xl font-bold">+12% vs LW</div>
-                </div>
-              </div>
-            </div>
-          </div>
-          {/* Decorative elements */}
-          <div className="absolute top-[-20%] right-[-10%] w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-[-10%] left-[-5%] w-48 h-48 bg-emerald-400/20 rounded-full blur-2xl"></div>
-        </div>
-
-        {/* AI Insights Sidebar Widget */}
-        <div className="mint-glass p-6 rounded-[32px] flex flex-col">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="font-bold text-emerald-900 flex items-center gap-2">
-              <i className="fas fa-brain"></i>
-              AI Insights
-            </h3>
-            <span className="text-[10px] bg-emerald-500 text-white px-2 py-0.5 rounded-full font-bold">LIVE</span>
-          </div>
-          <div className="space-y-4 flex-1">
-            {[
-              { text: "Lead 'Sarah Chen' is 85% likely to close this week.", icon: "fa-chart-pie", color: "text-blue-500", bg: "bg-blue-50", path: '/leads' },
-              { text: "Inventory for 'Oak Ridge' is running low (2 units left).", icon: "fa-home", color: "text-amber-500", bg: "bg-amber-50", path: '/inventory-management' },
-              { text: "Follow up with 5 missed calls from yesterday.", icon: "fa-phone-slash", color: "text-red-500", bg: "bg-red-50", path: '/calls' },
-            ].map((insight, idx) => (
-              <div 
-                key={idx} 
-                onClick={() => navigate(getRoleBasedRoute(insight.path, profile?.role))}
-                className="bg-white/60 p-4 rounded-2xl border border-white/40 flex gap-3 hover:scale-[1.02] transition-transform cursor-pointer shadow-sm"
-              >
-                <div className={`w-10 h-10 ${insight.bg} rounded-xl flex-shrink-0 flex items-center justify-center ${insight.color}`}>
-                  <i className={`fas ${insight.icon}`}></i>
-                </div>
-                <p className="text-sm text-neutral-700 leading-snug font-medium">{insight.text}</p>
-              </div>
-            ))}
-          </div>
-          <button 
-            onClick={() => navigate(getRoleBasedRoute('/activities', profile?.role))}
-            className="mt-6 w-full py-3 bg-white/80 hover:bg-white text-emerald-700 font-bold rounded-2xl text-sm transition-all border border-emerald-100 shadow-sm"
-          >
-            View All Recommendations
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
-        <StatCard
-          title="Total Leads"
-          value={metrics?.leads.total || 0}
-          icon="fas fa-users"
-          variant="success"
-          subtext="+12.5% vs last month"
-          onClick={() => navigate(getRoleBasedRoute('/leads', profile?.role))}
-        />
-        <StatCard
-          title="Closed Deals"
-          value={metrics?.deals.total || 0}
-          icon="fas fa-handshake"
-          variant="info"
-          subtext="+5.2% conversion"
-          onClick={() => navigate(getRoleBasedRoute('/deals/won', profile?.role))}
-        />
-        <StatCard
-          title="Open Tasks"
-          value={recentTasks.length}
-          icon="fas fa-check-double"
-          variant="warning"
-          subtext="4 Overdue items"
-          onClick={() => navigate(getRoleBasedRoute('/activities', profile?.role))}
-        />
-        <StatCard
-          title="Active Projects"
-          value={projects.length}
-          icon="fas fa-building"
-          variant="primary"
-          subtext="2 New this week"
-          onClick={() => navigate(getRoleBasedRoute('/inventory-management', profile?.role))}
-        />
-        <StatCard
-          title="Revenue"
-          value="₹45.2M"
-          icon="fas fa-indian-rupee-sign"
-          variant="success"
-          subtext="+18% growth"
-          onClick={() => navigate(getRoleBasedRoute('/deals/won', profile?.role))}
-        />
-        <StatCard
-          title="Missed Calls"
-          value={8}
-          icon="fas fa-phone-slash"
-          variant="error"
-          subtext="-20% vs LW"
-          onClick={() => navigate(getRoleBasedRoute('/calls', profile?.role))}
-        />
-      </div>
-
-      {/* Analytics & Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-        {/* Lead Statistics Chart */}
-        <div className="premium-card p-8">
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h3 className="text-xl font-bold text-neutral-900">Lead Flow Analysis</h3>
-              <p className="text-sm text-neutral-500 font-medium">Monthly performance overview</p>
-            </div>
-            <div className="flex gap-2">
-              <button className="px-3 py-1.5 rounded-lg bg-neutral-100 text-xs font-bold text-neutral-600 hover:bg-neutral-200 transition-all">Monthly</button>
-              <button className="px-3 py-1.5 rounded-lg bg-emerald-500 text-xs font-bold text-white shadow-md transition-all">Weekly</button>
-            </div>
-          </div>
-          <div className="h-[350px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={analyticsData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dy={10} />
-                <YAxis axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dx={-10} />
-                <Tooltip 
-                  contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)'}}
-                  itemStyle={{fontWeight: 'bold'}}
-                />
-                <Line type="monotone" dataKey="totalLeads" stroke="#10b981" strokeWidth={4} dot={{r: 6, fill: '#10b981', strokeWidth: 3, stroke: '#fff'}} activeDot={{r: 8}} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Inventory Donut Chart */}
-        <div className="premium-card p-8">
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h3 className="text-xl font-bold text-neutral-900">Project Inventory</h3>
-              <p className="text-sm text-neutral-500 font-medium">Stock status across developments</p>
-            </div>
-            <select className="bg-neutral-50 border-none rounded-xl text-sm font-bold text-neutral-600 focus:ring-0">
-              <option>All Projects</option>
-              {projects.map(p => <option key={p.id}>{p.name}</option>)}
-            </select>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center h-[350px]">
-            <div className="h-full relative">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={[
-                      { name: 'Available', value: 45, color: '#10b981' },
-                      { name: 'Booked', value: 30, color: '#3b82f6' },
-                      { name: 'On Hold', value: 15, color: '#f59e0b' },
-                      { name: 'Sold', value: 10, color: '#ef4444' },
-                    ]}
-                    innerRadius={90}
-                    outerRadius={120}
-                    paddingAngle={8}
-                    dataKey="value"
-                  >
-                    {[1, 2, 3, 4].map((_, index) => (
-                      <Cell key={index} fill={['#10b981', '#3b82f6', '#f59e0b', '#ef4444'][index]} stroke="none" />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <span className="text-4xl font-black text-neutral-900 leading-none">120</span>
-                <span className="text-xs font-bold text-neutral-400 uppercase tracking-widest mt-1">Total Units</span>
-              </div>
-            </div>
-            <div className="space-y-4">
-              {[
-                { name: 'Available', value: 45, color: 'bg-emerald-500', count: '54 Units' },
-                { name: 'Booked', value: 30, color: 'bg-blue-500', count: '36 Units' },
-                { name: 'On Hold', value: 15, color: 'bg-amber-500', count: '18 Units' },
-                { name: 'Sold', value: 10, color: 'bg-red-500', count: '12 Units' },
-              ].map((item, idx) => (
-                <div key={idx} className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-3 h-3 rounded-full ${item.color}`}></div>
-                    <span className="text-sm font-bold text-neutral-600">{item.name}</span>
+                  <div className="text-[9px] uppercase font-bold text-primary-700/80 tracking-wider">Total Leads</div>
+                  <div className="font-extrabold text-neutral-800">
+                    <CountUp value={metrics.leads.total + metrics.deals.total} />
                   </div>
-                  <span className="text-sm font-black text-neutral-900">{item.count}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Activities & Team Overview Row */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-        {/* Team Overview Section */}
-        <div className="xl:col-span-2 premium-card p-8">
-          <div className="flex items-center justify-between mb-8">
-            <h3 className="text-xl font-bold text-neutral-900">Top Performers</h3>
-            <button 
-              onClick={() => navigate(getRoleBasedRoute('/my-organization', profile?.role))}
-              className="text-emerald-600 font-bold text-sm hover:underline"
-            >
-              View Organization
-            </button>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="text-left border-b border-neutral-100">
-                  <th className="pb-4 text-xs font-bold text-neutral-400 uppercase tracking-widest">Team Member</th>
-                  <th className="pb-4 text-xs font-bold text-neutral-400 uppercase tracking-widest text-center">Conversion</th>
-                  <th className="pb-4 text-xs font-bold text-neutral-400 uppercase tracking-widest text-center">Total Deals</th>
-                  <th className="pb-4 text-xs font-bold text-neutral-400 uppercase tracking-widest text-right">Activity</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-50">
-                {teamMembers.slice(0, 5).map((member, idx) => (
-                  <tr key={idx} className="group hover:bg-neutral-50 transition-colors cursor-pointer">
-                    <td className="py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 font-bold overflow-hidden">
-                          <img src={`https://i.pravatar.cc/100?u=${member.id}`} alt={member.name} />
-                        </div>
-                        <div>
-                          <div className="text-sm font-bold text-neutral-900">{member.name}</div>
-                          <div className="text-xs text-neutral-500 font-medium">{formatRoleLabel(member.role)}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-4 text-center">
-                      <div className="inline-flex items-center gap-2 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-600 text-xs font-black">
-                        {Math.floor(Math.random() * 20 + 10)}%
-                      </div>
-                    </td>
-                    <td className="py-4 text-center text-sm font-bold text-neutral-700">{Math.floor(Math.random() * 50 + 10)}</td>
-                    <td className="py-4 text-right">
-                      <div className="w-24 h-1.5 bg-neutral-100 rounded-full ml-auto overflow-hidden">
-                        <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.floor(Math.random() * 60 + 40)}%` }}></div>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Recent Activities Feed */}
-        <div className="premium-card p-8">
-          <h3 className="text-xl font-bold text-neutral-900 mb-8">Global Activity</h3>
-          <div className="space-y-6">
-            {[
-              { user: "Rahul Sharma", action: "converted a lead in", target: "Oakwood Residency", time: "2m ago", icon: "fa-rocket", color: "emerald" },
-              { user: "Sneha Patel", action: "added 5 new leads to", target: "Skyline Tower", time: "15m ago", icon: "fa-user-plus", color: "blue" },
-              { user: "System AI", action: "flagged high priority lead", target: "Amit Kumar", time: "45m ago", icon: "fa-robot", color: "purple" },
-              { user: "Vikas Gupta", action: "booked a site visit for", target: "Garden City", time: "1h ago", icon: "fa-calendar-check", color: "amber" },
-            ].map((activity, idx) => (
-              <div key={idx} className="flex gap-4 relative">
-                {idx !== 3 && <div className="absolute left-5 top-10 bottom-[-24px] w-0.5 bg-neutral-100"></div>}
-                <div className={`w-10 h-10 rounded-xl bg-${activity.color}-50 flex-shrink-0 flex items-center justify-center text-${activity.color}-500 shadow-sm relative z-10`}>
-                  <i className={`fas ${activity.icon} text-sm`}></i>
-                </div>
-                <div>
-                  <p className="text-sm text-neutral-700 leading-snug">
-                    <span className="font-bold text-neutral-900">{activity.user}</span> {activity.action} <span className="font-bold text-emerald-600">{activity.target}</span>
-                  </p>
-                  <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mt-1 block">{activity.time}</span>
                 </div>
               </div>
-            ))}
-          </div>
-          <button 
-            onClick={() => navigate(getRoleBasedRoute('/activities', profile?.role))}
-            className="mt-8 w-full py-3 border-2 border-neutral-100 hover:bg-neutral-50 text-neutral-600 font-bold rounded-2xl text-sm transition-all"
-          >
-            See All Activity
-          </button>
+              )}
+              {(user?.role !== 'manager' || hasPermission('module_access_deals')) && (
+              <div className="px-4 py-2.5 rounded-xl border border-success/25 bg-gradient-to-br from-success/15 to-success/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(34,197,94,0.04)] hover:shadow-[0_8px_30px_rgba(34,197,94,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-success/15 transition-all duration-300">
+                <div className="w-8 h-8 rounded-lg bg-success text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-success/30">
+                  <i className="fas fa-handshake text-sm"></i>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase font-bold text-success-700/80 tracking-wider">Leads Converted</div>
+                  <div className="font-extrabold text-neutral-800">
+                    <CountUp value={metrics.deals.total} />
+                  </div>
+                </div>
+              </div>
+              )}
+              {(user?.role !== 'manager' || hasPermission('module_access_leads')) && (
+              <div className="px-4 py-2.5 rounded-xl border border-warning/25 bg-gradient-to-br from-warning/15 to-warning/5 text-sm flex items-center gap-3 shadow-[0_4px_20px_rgba(245,158,11,0.04)] hover:shadow-[0_8px_30px_rgba(245,158,11,0.08)] hover:-translate-y-0.5 hover:ring-2 hover:ring-warning/15 transition-all duration-300">
+                <div className="w-8 h-8 rounded-lg bg-warning text-white flex items-center justify-center flex-shrink-0 shadow-sm shadow-warning/30">
+                  <i className="fas fa-clock text-sm"></i>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase font-bold text-warning-700/80 tracking-wider">Remaining Leads</div>
+                  <div className="font-extrabold text-neutral-800">
+                    <CountUp value={metrics.leads.total} />
+                  </div>
+                </div>
+              </div>
+              )}
+              {isOrderCustom && (
+                <button
+                  onClick={handleResetLayout}
+                  className="px-4 py-2.5 rounded-xl border border-primary/20 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-bold shadow-sm flex items-center gap-2 transition-all duration-200"
+                  title="Restore original metric card order"
+                >
+                  <i className="fas fa-undo"></i>
+                  Reset Layout
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+
+      <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
+        ? 'sm:grid-cols-2 lg:grid-cols-5'
+        : user?.role === 'agent'
+          ? 'sm:grid-cols-2 lg:grid-cols-5'
+          : user?.role === 'manager'
+            ? 'sm:grid-cols-2 lg:grid-cols-5'
+            : user?.role === 'organization'
+              ? 'sm:grid-cols-2 lg:grid-cols-5'
+              : 'sm:grid-cols-1 lg:grid-cols-2'
+        }`}>
+        {getMetricsCards({
+          userRole: user?.role,
+          metrics,
+          navigate,
+          managerTeamMembers,
+          teamMembers,
+          activeCard,
+          setActiveCard,
+          agentCount,
+          profile,
+          contactedLeadsCount,
+          cardOrder,
+          draggedIndex,
+          dragOverIndex,
+          handleDragStart,
+          handleDragOver,
+          handleDrop,
+          handleDragEnd,
+          managerHasPermission: hasPermission
+        })}
+      </div>
+
+
+      {user?.role === 'administrator' ? (
+        <>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+            <div className="lg:col-span-2 h-full">
+              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+                <div className="mb-6">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                      <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                      System Analytics
+                    </h2>
+                    <SystemAnalyticsControls
+                      dateRange={dateRange}
+                      onDateRangeChange={setDateRange}
+                      loading={analyticsLoading}
+                    />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-1">
+              <div className="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-6 text-white shadow-lg flex flex-col justify-between h-full">
+                <div>
+                  <div className="flex items-center gap-2 mb-6">
+                    <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center animate-pulse">
+                      <i className="fas fa-magic text-lg"></i>
+                    </div>
+                    <div>
+                      <h3 className="font-extrabold text-white tracking-tight">AI Insights</h3>
+                      <p className="text-[10px] text-emerald-100 font-medium">Smart recommendations</p>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    {insights.map((insight, idx) => (
+                      <div key={idx} className="flex gap-3 bg-white/10 p-3.5 rounded-xl border border-white/10 hover:bg-white/15 transition-all">
+                        <span className="text-emerald-200 text-sm font-bold mt-0.5">#{idx + 1}</span>
+                        <p className="text-xs font-semibold leading-relaxed text-emerald-50">{insight.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                
+                <button 
+                  onClick={() => navigate(getRoleBasedRoute('/activities', profile?.role))}
+                  className="mt-6 w-full py-3 bg-white/80 hover:bg-white text-emerald-700 font-bold rounded-2xl text-sm transition-all border border-emerald-100 shadow-sm"
+                >
+                  View All Recommendations
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* KPI Stats Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
+            <StatCard
+              title="Total Leads"
+              value={metrics?.leads.total || 0}
+              icon="fas fa-users"
+              variant="success"
+              subtext="+12.5% vs last month"
+              onClick={() => navigate(getRoleBasedRoute('/leads', profile?.role))}
+            />
+            <StatCard
+              title="Closed Deals"
+              value={metrics?.deals.total || 0}
+              icon="fas fa-handshake"
+              variant="info"
+              subtext="+5.2% conversion"
+              onClick={() => navigate(getRoleBasedRoute('/deals/won', profile?.role))}
+            />
+            <StatCard
+              title="Open Tasks"
+              value={recentTasks.length}
+              icon="fas fa-check-double"
+              variant="warning"
+              subtext="4 Overdue items"
+              onClick={() => navigate(getRoleBasedRoute('/activities', profile?.role))}
+            />
+            <StatCard
+              title="Active Projects"
+              value={projects.length}
+              icon="fas fa-building"
+              variant="primary"
+              subtext="2 New this week"
+              onClick={() => navigate(getRoleBasedRoute('/inventory-management', profile?.role))}
+            />
+            <StatCard
+              title="Revenue"
+              value="₹45.2M"
+              icon="fas fa-indian-rupee-sign"
+              variant="success"
+              subtext="+18% growth"
+              onClick={() => navigate(getRoleBasedRoute('/deals/won', profile?.role))}
+            />
+            <StatCard
+              title="Missed Calls"
+              value={8}
+              icon="fas fa-phone-slash"
+              variant="error"
+              subtext="-20% vs LW"
+              onClick={() => navigate(getRoleBasedRoute('/calls', profile?.role))}
+            />
+          </div>
+
+          {/* Analytics & Charts Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            {/* Lead Statistics Chart */}
+            <div className="premium-card p-8">
+              <div className="flex items-center justify-between mb-8">
+                <div>
+                  <h3 className="text-xl font-bold text-neutral-900">Lead Flow Analysis</h3>
+                  <p className="text-sm text-neutral-500 font-medium">Monthly performance overview</p>
+                </div>
+                <div className="flex gap-2">
+                  <button className="px-3 py-1.5 rounded-lg bg-neutral-100 text-xs font-bold text-neutral-600 hover:bg-neutral-200 transition-all">Monthly</button>
+                  <button className="px-3 py-1.5 rounded-lg bg-emerald-500 text-xs font-bold text-white shadow-md transition-all">Weekly</button>
+                </div>
+              </div>
+              <div className="h-[350px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={analyticsData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dy={10} />
+                    <YAxis axisLine={false} tickLine={false} tick={{fill: '#94a3b8', fontSize: 12}} dx={-10} />
+                    <Tooltip 
+                      contentStyle={{borderRadius: '16px', border: 'none', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)'}}
+                      itemStyle={{fontWeight: 'bold'}}
+                    />
+                    <Line type="monotone" dataKey="totalLeads" stroke="#10b981" strokeWidth={4} dot={{r: 6, fill: '#10b981', strokeWidth: 3, stroke: '#fff'}} activeDot={{r: 8}} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
+
+          {(user?.role === 'organization' || user?.role === 'agent') && (
+            <div className="h-full min-w-0">
+              <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
+                <div className="mb-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                      <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                      </svg>
+                      Pipeline Overview
+                    </h2>
+                    <PipelineAnalyticsControls
+                      dateRange={pipelineDateRange}
+                      onDateRangeChange={setPipelineDateRange}
+                      loading={pipelineLoading}
+                    />
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(user?.role === 'organization' || user?.role === 'agent') && (
+            <div className="h-full min-w-0">
+              <MissedCallNotifications />
+            </div>
+          )}
+        </div>
+      )}
+
+
+
+
+
+
+
+      {/* Role-specific sections */}
+      {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile, inventoryData, inventoryLoading, projects, selectedProjectId, setSelectedProjectId, hasPermission)}
+
+      {/* Due Tasks Widget */}
+      {(user?.role !== 'manager' || hasPermission('module_access_tasks')) && (
+        <TaskWidget user={profile} />
+      )}
     </div>
   )
 }
@@ -656,7 +799,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
   loading?: boolean,
   userRole?: string | null
 }) {
-  const [chartType, setChartType] = useState<'line' | 'bar' | 'pie'>('line');
+  const [chartType, setChartType] = useState<'area' | 'bar' | 'pie'>('area');
 
   if (loading) {
     return (
@@ -718,14 +861,14 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
       <div className="flex justify-end mb-4 px-2">
         <div className="bg-neutral-100 p-1 rounded-lg flex items-center shadow-inner">
           <button
-            onClick={() => setChartType('line')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'line'
+            onClick={() => setChartType('area')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'area'
               ? 'bg-white text-primary shadow-sm'
               : 'text-neutral-500 hover:text-neutral-700'
               }`}
           >
-            <i className="fas fa-chart-line"></i>
-            Line
+            <i className="fas fa-chart-area"></i>
+            Area
           </button>
           <button
             onClick={() => setChartType('bar')}
@@ -752,23 +895,55 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
 
       <div className="flex-1 min-h-[350px]">
         <ResponsiveContainer width="100%" height="100%">
-          {chartType === 'line' ? (
-            <LineChart
+          {chartType === 'area' ? (
+            <AreaChart
               data={data}
               margin={{ top: 5, right: 30, left: 10, bottom: 20 }}
             >
               <defs>
-                <filter id="shadow" height="200%">
-                  <feGaussianBlur in="SourceAlpha" stdDeviation="3" />
-                  <feOffset dx="2" dy="2" result="offsetblur" />
-                  <feComponentTransfer>
-                    <feFuncA type="linear" slope="0.5" />
-                  </feComponentTransfer>
-                  <feMerge>
-                    <feMergeNode />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
+                {/* Agent gradients */}
+                <linearGradient id="gradient-notContacted" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-neutral-400)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-neutral-400)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-attemptedToContact" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-warning)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-warning)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-contacted" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-info)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-info)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-qualified" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-success)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-success)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-unqualified" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-error)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-error)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-junkLead" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-neutral-500)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-neutral-500)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-lostLead" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-chart-purple)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-chart-purple)" stopOpacity={0.0}/>
+                </linearGradient>
+
+                {/* Manager / Org gradients */}
+                <linearGradient id="gradient-managers" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-error)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-error)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-agents" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-warning)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-warning)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-totalLeads" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-chart-purple)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-chart-purple)" stopOpacity={0.0}/>
+                </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" vertical={false} />
               <XAxis
@@ -787,39 +962,29 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                 tickLine={false}
                 dx={-10}
               />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                  border: 'none',
-                  borderRadius: '12px',
-                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
-                  padding: '12px',
-                }}
-                labelStyle={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-neutral-800)' }}
-                itemStyle={{ padding: '2px 0' }}
-              />
+              <Tooltip content={<CustomFrostedTooltip />} />
               <Legend content={renderPipelineLegend} />
 
               {userRole === 'agent' ? (
                 <>
-                  <Line type="monotone" dataKey="notContacted" stroke="var(--color-neutral-400)" strokeWidth={3} dot={{ fill: 'var(--color-neutral-400)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Not Contacted" />
-                  <Line type="monotone" dataKey="attemptedToContact" stroke="var(--color-warning)" strokeWidth={3} dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Attempted to Contact" />
-                  <Line type="monotone" dataKey="contacted" stroke="var(--color-info)" strokeWidth={3} dot={{ fill: 'var(--color-info)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Contacted" />
-                  <Line type="monotone" dataKey="qualified" stroke="var(--color-success)" strokeWidth={3} dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Qualified" />
-                  <Line type="monotone" dataKey="unqualified" stroke="var(--color-error)" strokeWidth={3} dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Unqualified" />
-                  <Line type="monotone" dataKey="junkLead" stroke="var(--color-neutral-500)" strokeWidth={3} dot={{ fill: 'var(--color-neutral-500)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Junk Lead" />
-                  <Line type="monotone" dataKey="lostLead" stroke="var(--color-chart-purple)" strokeWidth={3} dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Lost Lead" />
+                  <Area type="monotone" dataKey="notContacted" stroke="var(--color-neutral-400)" strokeWidth={3} fill="url(#gradient-notContacted)" dot={{ fill: 'var(--color-neutral-400)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Not Contacted" />
+                  <Area type="monotone" dataKey="attemptedToContact" stroke="var(--color-warning)" strokeWidth={3} fill="url(#gradient-attemptedToContact)" dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Attempted to Contact" />
+                  <Area type="monotone" dataKey="contacted" stroke="var(--color-info)" strokeWidth={3} fill="url(#gradient-contacted)" dot={{ fill: 'var(--color-info)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Contacted" />
+                  <Area type="monotone" dataKey="qualified" stroke="var(--color-success)" strokeWidth={3} fill="url(#gradient-qualified)" dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Qualified" />
+                  <Area type="monotone" dataKey="unqualified" stroke="var(--color-error)" strokeWidth={3} fill="url(#gradient-unqualified)" dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Unqualified" />
+                  <Area type="monotone" dataKey="junkLead" stroke="var(--color-neutral-500)" strokeWidth={3} fill="url(#gradient-junkLead)" dot={{ fill: 'var(--color-neutral-500)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Junk Lead" />
+                  <Area type="monotone" dataKey="lostLead" stroke="var(--color-chart-purple)" strokeWidth={3} fill="url(#gradient-lostLead)" dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Lost Lead" />
                 </>
               ) : (
                 <>
                   {userRole !== 'manager' && (
-                    <Line type="monotone" dataKey="managers" stroke="var(--color-error)" strokeWidth={3} dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Managers" />
+                    <Area type="monotone" dataKey="managers" stroke="var(--color-error)" strokeWidth={3} fill="url(#gradient-managers)" dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Managers" />
                   )}
-                  <Line type="monotone" dataKey="agents" stroke="var(--color-warning)" strokeWidth={3} dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Agents" />
-                  <Line type="monotone" dataKey="totalLeads" stroke="var(--color-chart-purple)" strokeWidth={3} dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Total Leads" />
+                  <Area type="monotone" dataKey="agents" stroke="var(--color-warning)" strokeWidth={3} fill="url(#gradient-agents)" dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Agents" />
+                  <Area type="monotone" dataKey="totalLeads" stroke="var(--color-chart-purple)" strokeWidth={3} fill="url(#gradient-totalLeads)" dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Total Leads" />
                 </>
               )}
-            </LineChart>
+            </AreaChart>
           ) : chartType === 'bar' ? (
             <BarChart
               data={data}
@@ -1326,6 +1491,21 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
   )
 }
 
+const getDefaultCardOrder = (role: string | null | undefined): string[] => {
+  switch (role) {
+    case 'administrator':
+      return ['admin-organizations', 'admin-deals', 'admin-tasks', 'admin-leads', 'admin-projects']
+    case 'organization':
+    case 'other':
+      return ['org-leads', 'org-users', 'org-deals', 'org-tasks', 'org-projects']
+    case 'manager':
+      return ['mgr-leads', 'mgr-deals', 'mgr-agents', 'mgr-tasks', 'mgr-projects']
+    case 'agent':
+    default:
+      return ['agt-all-leads', 'agt-contacted-leads', 'agt-tasks', 'agt-deals', 'agt-projects']
+  }
+}
+
 function getMetricsCards({
   userRole,
   metrics,
@@ -1336,7 +1516,15 @@ function getMetricsCards({
   setActiveCard,
   agentCount,
   profile,
-  contactedLeadsCount
+  contactedLeadsCount,
+  cardOrder,
+  draggedIndex,
+  dragOverIndex,
+  handleDragStart,
+  handleDragOver,
+  handleDrop,
+  handleDragEnd,
+  managerHasPermission
 }: {
   userRole: string | null | undefined;
   metrics: DashboardMetrics;
@@ -1348,6 +1536,14 @@ function getMetricsCards({
   agentCount?: number;
   profile?: CrmUserProfile | null;
   contactedLeadsCount?: number;
+  cardOrder: string[];
+  draggedIndex: number | null;
+  dragOverIndex: number | null;
+  handleDragStart: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
+  handleDragOver: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
+  handleDrop: (e: React.DragEvent<HTMLDivElement>, index: number) => void;
+  handleDragEnd: (e: React.DragEvent<HTMLDivElement>) => void;
+  managerHasPermission?: (permission: OrganizationPermission) => boolean;
 }) {
 
   // Helper to navigate with role-based routes
@@ -1355,254 +1551,302 @@ function getMetricsCards({
     navigate(getRoleBasedRoute(path, profile?.role))
   }
 
-  switch (userRole) {
-    case 'administrator':
-      return (
-        <>
-          <StatCard
-            title="Total Organizations"
-            value={(metrics.organizations?.total || 0).toLocaleString()}
-            icon="fas fa-building"
-            onClick={() => {
-              setActiveCard?.('organizations')
-              navigateTo('/organizations')
-            }}
-            isActive={activeCard === 'organizations'}
-            variant='primary'
-          />
-          <StatCard
-            title="Total Deals"
-            value={metrics.deals.total.toLocaleString()}
-            icon="fas fa-handshake"
-            onClick={() => {
-              setActiveCard?.('deals')
-              navigateTo('/deals')
-            }}
-            isActive={activeCard === 'deals'}
-            variant='success'
-          />
-          <StatCard
-            title="Open Tasks"
-            value={metrics.activities.total.toLocaleString()}
-            icon="fas fa-tasks"
-            onClick={() => {
-              setActiveCard?.('tasks')
-              navigate(getRoleBasedRoute('/activities', profile?.role))
-            }}
-            isActive={activeCard === 'tasks'}
-            variant='warning'
-          />
-          <StatCard
-            title="Total Leads"
-            value={metrics.leads.total.toLocaleString()}
-            icon="fas fa-chart-bar"
-            onClick={() => {
-              setActiveCard?.('leads')
-              navigateTo('/leads')
-            }}
-            isActive={activeCard === 'leads'}
-            variant='error'
-          />
-          <StatCard
-            title="Projects"
-            value={(metrics.projects?.total || 0).toLocaleString()}
-            icon="fas fa-folder"
-            onClick={() => {
-              setActiveCard?.('projects')
-              navigateTo('/projects')
-            }}
-            isActive={activeCard === 'projects'}
-            variant='info'
-          />
-        </>
-      )
+  // Define config for each possible card ID
+  const cardConfigs: Record<string, {
+    title: React.ReactNode;
+    value: React.ReactNode;
+    icon?: string;
+    onClick?: () => void;
+    isActive?: boolean;
+    variant?: string;
+    subtext?: React.ReactNode;
+  }> = {
+    // Administrator
+    'admin-organizations': {
+      title: "Total Organizations",
+      value: (metrics.organizations?.total || 0).toLocaleString(),
+      icon: "fas fa-building",
+      onClick: () => {
+        setActiveCard?.('organizations')
+        navigateTo('/organizations')
+      },
+      isActive: activeCard === 'organizations',
+      variant: 'primary'
+    },
+    'admin-deals': {
+      title: "Total Deals",
+      value: metrics.deals.total.toLocaleString(),
+      icon: "fas fa-handshake",
+      onClick: () => {
+        setActiveCard?.('deals')
+        navigateTo('/deals')
+      },
+      isActive: activeCard === 'deals',
+      variant: 'success'
+    },
+    'admin-tasks': {
+      title: "Open Tasks",
+      value: metrics.activities.total.toLocaleString(),
+      icon: "fas fa-tasks",
+      onClick: () => {
+        setActiveCard?.('tasks')
+        navigate(getRoleBasedRoute('/activities', profile?.role))
+      },
+      isActive: activeCard === 'tasks',
+      variant: 'warning'
+    },
+    'admin-leads': {
+      title: "Total Leads",
+      value: metrics.leads.total.toLocaleString(),
+      icon: "fas fa-chart-bar",
+      onClick: () => {
+        setActiveCard?.('leads')
+        navigateTo('/leads')
+      },
+      isActive: activeCard === 'leads',
+      variant: 'error'
+    },
+    'admin-projects': {
+      title: "Projects",
+      value: (metrics.projects?.total || 0).toLocaleString(),
+      icon: "fas fa-folder",
+      onClick: () => {
+        setActiveCard?.('projects')
+        navigateTo('/projects')
+      },
+      isActive: activeCard === 'projects',
+      variant: 'info'
+    },
 
-    case 'organization':
-    case 'other':
-      return (
-        <>
-          <StatCard
-            title="Leads"
-            value={metrics.leads.total.toLocaleString()}
-            icon="fas fa-chart-bar"
-            onClick={() => {
-              setActiveCard?.('leads')
-              navigateTo('/leads')
-            }}
-            isActive={activeCard === 'leads'}
-            variant='primary'
-          />
-          <StatCard
-            title="Users"
-            value={(teamMembers?.filter(member => member.role === 'manager' || member.role === 'agent').length || 0).toLocaleString()}
-            icon="fas fa-user-tie"
-            onClick={() => {
-              setActiveCard?.('users')
-              navigate(getRoleBasedRoute('/my-organization', profile?.role))
-            }}
-            isActive={activeCard === 'users'}
-            variant='success'
-          />
-          <StatCard
-            title="Deals"
-            value={metrics.deals.total.toLocaleString()}
-            icon="fas fa-handshake"
-            onClick={() => {
-              setActiveCard?.('deals')
-              navigateTo('/deals')
-            }}
-            isActive={activeCard === 'deals'}
-            variant='warning'
-          />
-          <StatCard
-            title="Open Tasks"
-            value={metrics.activities.total.toLocaleString()}
-            icon="fas fa-tasks"
-            onClick={() => {
-              sessionStorage.removeItem('activitiesLeadId')
-              setActiveCard?.('tasks')
-              navigate(getRoleBasedRoute('/activities', profile?.role))
-            }}
-            isActive={activeCard === 'tasks'}
-            variant='error'
-          />
-          <StatCard
-            title="Projects"
-            value={(metrics.projects?.total || 0).toLocaleString()}
-            icon="fas fa-folder"
-            onClick={() => {
-              setActiveCard?.('projects')
-              navigateTo('/projects')
-            }}
-            isActive={activeCard === 'projects'}
-            variant='info'
-          />
-        </>
-      )
+    // Organization / Other
+    'org-leads': {
+      title: "Leads",
+      value: metrics.leads.total.toLocaleString(),
+      icon: "fas fa-chart-bar",
+      onClick: () => {
+        setActiveCard?.('leads')
+        navigateTo('/leads')
+      },
+      isActive: activeCard === 'leads',
+      variant: 'primary'
+    },
+    'org-users': {
+      title: "Users",
+      value: (teamMembers?.filter(member => member.role === 'manager' || member.role === 'agent').length || 0).toLocaleString(),
+      icon: "fas fa-user-tie",
+      onClick: () => {
+        setActiveCard?.('users')
+        navigate(getRoleBasedRoute('/my-organization', profile?.role))
+      },
+      isActive: activeCard === 'users',
+      variant: 'success'
+    },
+    'org-deals': {
+      title: "Deals",
+      value: metrics.deals.total.toLocaleString(),
+      icon: "fas fa-handshake",
+      onClick: () => {
+        setActiveCard?.('deals')
+        navigateTo('/deals')
+      },
+      isActive: activeCard === 'deals',
+      variant: 'warning'
+    },
+    'org-tasks': {
+      title: "Open Tasks",
+      value: metrics.activities.total.toLocaleString(),
+      icon: "fas fa-tasks",
+      onClick: () => {
+        sessionStorage.removeItem('activitiesLeadId')
+        setActiveCard?.('tasks')
+        navigate(getRoleBasedRoute('/activities', profile?.role))
+      },
+      isActive: activeCard === 'tasks',
+      variant: 'error'
+    },
+    'org-projects': {
+      title: "Projects",
+      value: (metrics.projects?.total || 0).toLocaleString(),
+      icon: "fas fa-folder",
+      onClick: () => {
+        setActiveCard?.('projects')
+        navigateTo('/projects')
+      },
+      isActive: activeCard === 'projects',
+      variant: 'info'
+    },
 
-    case 'manager':
-      return (
-        <>
-          <StatCard
-            title="Team Leads"
-            value={metrics.leads.total.toLocaleString()}
-            icon="fas fa-chart-bar"
-            onClick={() => {
-              setActiveCard?.('leads')
-              navigateTo('/leads')
-            }}
-            isActive={activeCard === 'leads'}
-            variant='primary'
-          />
-          <StatCard
-            title="Team Deals"
-            value={metrics.deals.total.toLocaleString()}
-            icon="fas fa-handshake"
-            onClick={() => {
-              setActiveCard?.('deals')
-              navigateTo('/deals')
-            }}
-            isActive={activeCard === 'deals'}
-            variant='success'
-          />
-          <StatCard
-            title="Total Agents"
-            value={(managerTeamMembers?.length || agentCount || 0).toLocaleString()}
-            icon="fas fa-users"
-            onClick={() => {
-              setActiveCard?.('agents')
-              navigate('/organization/team')
-            }}
-            isActive={activeCard === 'agents'}
-            variant='info'
-          />
-          <StatCard
-            title="Open Tasks"
-            value={metrics.activities.total.toLocaleString()}
-            icon="fas fa-tasks"
-            onClick={() => {
-              setActiveCard?.('tasks')
-              navigate(getRoleBasedRoute('/activities', profile?.role))
-            }}
-            isActive={activeCard === 'tasks'}
-            variant='warning'
-          />
-          <StatCard
-            title="Total Projects"
-            value={(metrics.projects?.total || 0).toLocaleString()}
-            icon="fas fa-folder"
-            onClick={() => {
-              setActiveCard?.('projects')
-              navigateTo('/projects')
-            }}
-            isActive={activeCard === 'projects'}
-            variant='error'
-          />
-        </>
-      )
+    // Manager
+    'mgr-leads': {
+      title: "Team Leads",
+      value: metrics.leads.total.toLocaleString(),
+      icon: "fas fa-chart-bar",
+      onClick: () => {
+        setActiveCard?.('leads')
+        navigateTo('/leads')
+      },
+      isActive: activeCard === 'leads',
+      variant: 'primary'
+    },
+    'mgr-deals': {
+      title: "Team Deals",
+      value: metrics.deals.total.toLocaleString(),
+      icon: "fas fa-handshake",
+      onClick: () => {
+        setActiveCard?.('deals')
+        navigateTo('/deals')
+      },
+      isActive: activeCard === 'deals',
+      variant: 'success'
+    },
+    'mgr-agents': {
+      title: "Total Agents",
+      value: (managerTeamMembers?.length || agentCount || 0).toLocaleString(),
+      icon: "fas fa-users",
+      onClick: () => {
+        setActiveCard?.('agents')
+        navigate('/organization/team')
+      },
+      isActive: activeCard === 'agents',
+      variant: 'info'
+    },
+    'mgr-tasks': {
+      title: "Open Tasks",
+      value: metrics.activities.total.toLocaleString(),
+      icon: "fas fa-tasks",
+      onClick: () => {
+        setActiveCard?.('tasks')
+        navigate(getRoleBasedRoute('/activities', profile?.role))
+      },
+      isActive: activeCard === 'tasks',
+      variant: 'warning'
+    },
+    'mgr-projects': {
+      title: "Total Projects",
+      value: (metrics.projects?.total || 0).toLocaleString(),
+      icon: "fas fa-folder",
+      onClick: () => {
+        setActiveCard?.('projects')
+        navigateTo('/manager/manage-inventory')
+      },
+      isActive: activeCard === 'projects',
+      variant: 'error'
+    },
 
-    case 'agent':
-    default:
-      return (
-        <>
-          <StatCard
-            title="All Leads"
-            value={metrics.leads.total.toLocaleString()}
-            icon="fas fa-chart-bar"
-            onClick={() => {
-              setActiveCard?.('all-leads')
-              navigateTo('/leads?status=all')
-            }}
-            isActive={activeCard === 'all-leads'}
-            variant='primary'
-          />
-          <StatCard
-            title="Contacted Leads"
-            value={(contactedLeadsCount || 0).toLocaleString()}
-            icon="fas fa-phone"
-            onClick={() => {
-              setActiveCard?.('contacted-leads')
-              navigateTo('/leads?status=Contacted')
-            }}
-            isActive={activeCard === 'contacted-leads'}
-            variant='success'
-          />
-          <StatCard
-            title="Open Tasks"
-            value={metrics.activities.total.toLocaleString()}
-            icon="fas fa-tasks"
-            onClick={() => {
-              setActiveCard?.('tasks')
-              navigate(getRoleBasedRoute('/activities', profile?.role))
-            }}
-            isActive={activeCard === 'tasks'}
-            variant='warning'
-          />
-          <StatCard
-            title="All Deals"
-            value={metrics.deals.total.toLocaleString()}
-            icon="fas fa-handshake"
-            onClick={() => {
-              setActiveCard?.('deals')
-              navigateTo('/deals')
-            }}
-            isActive={activeCard === 'deals'}
-            variant='info'
-          />
-          <StatCard
-            title="Total Projects"
-            value={(metrics.projects?.total || 0).toLocaleString()}
-            icon="fas fa-folder"
-            onClick={() => {
-              setActiveCard?.('projects')
-              navigateTo('/projects')
-            }}
-            isActive={activeCard === 'projects'}
-            variant='error'
-          />
-        </>
-      )
+    // Agent
+    'agt-all-leads': {
+      title: "All Leads",
+      value: metrics.leads.total.toLocaleString(),
+      icon: "fas fa-chart-bar",
+      onClick: () => {
+        setActiveCard?.('all-leads')
+        navigateTo('/leads?status=all')
+      },
+      isActive: activeCard === 'all-leads',
+      variant: 'primary'
+    },
+    'agt-contacted-leads': {
+      title: "Contacted Leads",
+      value: (contactedLeadsCount || 0).toLocaleString(),
+      icon: "fas fa-phone",
+      onClick: () => {
+        setActiveCard?.('contacted-leads')
+        navigateTo('/leads?status=Contacted')
+      },
+      isActive: activeCard === 'contacted-leads',
+      variant: 'success'
+    },
+    'agt-tasks': {
+      title: "Open Tasks",
+      value: metrics.activities.total.toLocaleString(),
+      icon: "fas fa-tasks",
+      onClick: () => {
+        setActiveCard?.('tasks')
+        navigate(getRoleBasedRoute('/activities', profile?.role))
+      },
+      isActive: activeCard === 'tasks',
+      variant: 'warning'
+    },
+    'agt-deals': {
+      title: "All Deals",
+      value: metrics.deals.total.toLocaleString(),
+      icon: "fas fa-handshake",
+      onClick: () => {
+        setActiveCard?.('deals')
+        navigateTo('/deals')
+      },
+      isActive: activeCard === 'deals',
+      variant: 'info'
+    },
+    'agt-projects': {
+      title: "Total Projects",
+      value: (metrics.projects?.total || 0).toLocaleString(),
+      icon: "fas fa-folder",
+      onClick: () => {
+        setActiveCard?.('projects')
+        navigateTo('/projects')
+      },
+      isActive: activeCard === 'projects',
+      variant: 'error'
+    }
   }
+
+  const currentOrder = cardOrder.length > 0 ? cardOrder : getDefaultCardOrder(userRole)
+
+  // For managers, filter out stat cards whose module is not assigned
+  const managerCardModuleMap: Record<string, OrganizationPermission> = {
+    'mgr-leads': 'module_access_leads',
+    'mgr-deals': 'module_access_deals',
+    'mgr-tasks': 'module_access_tasks',
+    'mgr-projects': 'module_access_inventory',
+    'mgr-agents': 'module_access_team',
+  }
+
+  const filteredOrder = userRole === 'manager' && managerHasPermission
+    ? currentOrder.filter(cardId => {
+        const requiredPermission = managerCardModuleMap[cardId]
+        if (!requiredPermission) return true // No module gate (agents, projects)
+        return managerHasPermission(requiredPermission)
+      })
+    : currentOrder
+
+  const parseNumericValue = (val: React.ReactNode): number => {
+    if (typeof val === 'number') return val
+    if (typeof val === 'string') {
+      const parsed = parseInt(val.replace(/,/g, ''), 10)
+      return isNaN(parsed) ? 0 : parsed
+    }
+    return 0
+  }
+
+  return (
+    <>
+      {filteredOrder.map((cardId, index) => {
+        const config = cardConfigs[cardId]
+        if (!config) return null
+
+        return (
+          <StatCard
+            key={cardId}
+            title={config.title}
+            value={<CountUp value={parseNumericValue(config.value)} />}
+            icon={config.icon}
+            onClick={config.onClick}
+            isActive={config.isActive}
+            variant={config.variant}
+            subtext={config.subtext}
+            draggable={true}
+            onDragStart={(e) => handleDragStart(e, index)}
+            onDragOver={(e) => handleDragOver(e, index)}
+            onDragEnd={handleDragEnd}
+            onDrop={(e) => handleDrop(e, index)}
+            isDragging={draggedIndex === index}
+            isDragOver={dragOverIndex === index}
+          />
+        )
+      })}
+    </>
+  )
 }
 
 function getRoleSpecificSections(
@@ -1625,12 +1869,11 @@ function getRoleSpecificSections(
   inventoryLoading?: boolean,
   projects?: { id: string, name: string }[],
   selectedProjectId?: string,
-  setSelectedProjectId?: (id: string) => void
+  setSelectedProjectId?: (id: string) => void,
+  hasPermission?: (permission: OrganizationPermission) => boolean
 ) {
   switch (userRole) {
     case 'administrator':
-      return null
-
     case 'organization':
     case 'other':
       return (
@@ -1694,6 +1937,7 @@ function getRoleSpecificSections(
             )}
 
             {/* Inventory Distribution */}
+            {(userRole === 'administrator' || userRole === 'organization') && (
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
               <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <h2 className="text-xl font-bold text-neutral-900 flex items-center">
@@ -1798,126 +2042,21 @@ function getRoleSpecificSections(
                 )}
               </div>
             </div>
+            )}
           </div>
 
         </>
       )
 
-    case 'manager':
+    case 'manager': {
+      const managerHasCallAccess = hasPermission?.('module_access_calls') ?? true
       return (
         <>
-          {/* Inventory Distribution */}
-          <div className="mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
-              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
-                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
-                  Inventory Distribution
-                </h2>
-
-                {/* Project Selector Dropdown */}
-                <div className="relative min-w-[200px]">
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
-                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
-                  >
-                    <option value="">All Projects</option>
-                    {projects?.map(project => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
-                    <i className="fas fa-chevron-down text-xs"></i>
-                  </div>
-                </div>
-              </div>
-              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6">
-                {inventoryLoading ? (
-                  <div className="w-full flex items-center justify-center h-64">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-                  </div>
-                ) : inventoryData ? (
-                  <>
-                    <div className="w-full max-w-[700px] h-[450px] relative">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={[
-                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
-                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
-                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
-                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
-                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
-                            ]}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={110}
-                            outerRadius={160}
-                            paddingAngle={5}
-                            dataKey="value"
-                            animationBegin={0}
-                            animationDuration={1500}
-                            animationEasing="ease-out"
-                          >
-                            {[
-                              '#fbbf24', // Available
-                              '#f97316', // Booked
-                              '#ec4899', // Hold
-                              '#ef4444', // Strong Hold
-                              '#06b6d4'  // Registered
-                            ].map((color, index) => (
-                              <Cell key={`cell-${index}`} fill={color} />
-                            ))}
-                          </Pie>
-                          <Tooltip
-                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
-                        <span className="text-5xl font-black text-neutral-900">
-                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
-                      <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-amber-600 font-bold uppercase mb-2">Total Available</p>
-                        <p className="text-2xl font-black text-amber-700">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-orange-50 rounded-2xl border border-orange-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-orange-600 font-bold uppercase mb-2">Total Booked</p>
-                        <p className="text-2xl font-black text-orange-700">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-pink-50 rounded-2xl border border-pink-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-pink-600 font-bold uppercase mb-2">Total Hold</p>
-                        <p className="text-2xl font-black text-pink-700">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-red-50 rounded-2xl border border-red-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-red-600 font-bold uppercase mb-2">Total Strong Hold</p>
-                        <p className="text-2xl font-black text-red-700">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-cyan-50 rounded-2xl border border-cyan-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
-                        <p className="text-[10px] text-cyan-600 font-bold uppercase mb-2">Registered Unit</p>
-                        <p className="text-2xl font-black text-cyan-700">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
-                )}
-              </div>
-            </div>
-          </div>
 
           {/* Manager-specific sections grid */}
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
 
-            {pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
+            {(hasPermission?.('module_access_team') ?? true) && pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
               <div className="h-full min-w-0">
                 <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
                   <div className="mb-3">
@@ -1943,13 +2082,15 @@ function getRoleSpecificSections(
             )}
 
 
-            <div className="h-full min-w-0">
-              <MissedCallNotifications />
-            </div>
+            {managerHasCallAccess && (
+              <div className="h-full min-w-0">
+                <MissedCallNotifications />
+              </div>
+            )}
           </div>
 
 
-          {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
+          {(hasPermission?.('module_access_leads') ?? true) && recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
             <div className="mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="mb-6">
@@ -1968,119 +2109,12 @@ function getRoleSpecificSections(
           )}
         </>
       )
+    }
 
     case 'agent':
     default:
       return (
         <>
-          {/* Inventory Distribution */}
-          <div className="mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
-              <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <h2 className="text-xl font-bold text-neutral-900 flex items-center">
-                  <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
-                  Inventory Distribution
-                </h2>
-
-                {/* Project Selector Dropdown */}
-                <div className="relative min-w-[200px]">
-                  <select
-                    value={selectedProjectId}
-                    onChange={(e) => setSelectedProjectId?.(e.target.value)}
-                    className="w-full bg-white border border-neutral-200 text-neutral-700 py-2 px-4 pr-8 rounded-xl appearance-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer text-sm font-medium"
-                  >
-                    <option value="">All Projects</option>
-                    {projects?.map(project => (
-                      <option key={project.id} value={project.id}>
-                        {project.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-neutral-500">
-                    <i className="fas fa-chevron-down text-xs"></i>
-                  </div>
-                </div>
-              </div>
-              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6">
-                {inventoryLoading ? (
-                  <div className="w-full flex items-center justify-center h-64">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
-                  </div>
-                ) : inventoryData ? (
-                  <>
-                    <div className="w-full max-w-[700px] h-[450px] relative">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={[
-                              { name: 'Available', value: inventoryData.metrics.availableUnits.value, color: '#fbbf24' },
-                              { name: 'Booked', value: inventoryData.metrics.bookedUnits.value, color: '#f97316' },
-                              { name: 'Hold', value: inventoryData.metrics.holdUnits.value, color: '#ec4899' },
-                              { name: 'Strong Hold', value: inventoryData.metrics.strongHoldUnits.value, color: '#ef4444' },
-                              { name: 'Registered', value: inventoryData.metrics.soldUnits.value, color: '#06b6d4' }
-                            ]}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={110}
-                            outerRadius={160}
-                            paddingAngle={5}
-                            dataKey="value"
-                            animationBegin={0}
-                            animationDuration={1500}
-                            animationEasing="ease-out"
-                          >
-                            {[
-                              '#fbbf24', // Available
-                              '#f97316', // Booked
-                              '#ec4899', // Hold
-                              '#ef4444', // Strong Hold
-                              '#06b6d4'  // Registered
-                            ].map((color, index) => (
-                              <Cell key={`cell-${index}`} fill={color} />
-                            ))}
-                          </Pie>
-                          <Tooltip
-                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                          />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <span className="text-base text-neutral-500 font-bold uppercase tracking-wider">Total Units</span>
-                        <span className="text-5xl font-black text-neutral-900">
-                          {inventoryData.metrics.totalUnits.value.toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="w-full grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 px-6">
-                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Total Available</p>
-                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.availableUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Total Booked</p>
-                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.bookedUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Total Hold</p>
-                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.holdUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all">
-                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Total Strong Hold</p>
-                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.strongHoldUnits.value.toLocaleString()}</p>
-                      </div>
-                      <div className="p-4 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col items-center text-center shadow-sm hover:shadow-md transition-all col-span-2 sm:col-span-1 lg:col-span-1">
-                        <p className="text-[10px] text-neutral-500 font-bold uppercase mb-2">Registered Unit</p>
-                        <p className="text-2xl font-black text-neutral-900">{inventoryData.metrics.soldUnits.value.toLocaleString()}</p>
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <div className="w-full text-center text-neutral-500 py-12">No inventory data available</div>
-                )}
-              </div>
-            </div>
-          </div>
-
 
           {/* Recent Leads for Agent */}
           {recentLeads && recentLeads.filter(l => l.status !== 'Qualified').length > 0 && (
@@ -2107,7 +2141,7 @@ function getRoleSpecificSections(
 
 // System Analytics Chart Component
 function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string; organizations: number; managers: number; agents: number; leads: number }>, loading?: boolean }) {
-  const [chartType, setChartType] = useState<'line' | 'bar' | 'pie'>('line');
+  const [chartType, setChartType] = useState<'area' | 'bar' | 'pie'>('area');
 
   // Show loading state
   if (loading) {
@@ -2152,14 +2186,14 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
       <div className="flex justify-end mb-4 px-2">
         <div className="bg-neutral-100 p-1 rounded-lg flex items-center shadow-inner">
           <button
-            onClick={() => setChartType('line')}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'line'
+            onClick={() => setChartType('area')}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 flex items-center gap-2 ${chartType === 'area'
               ? 'bg-white text-primary shadow-sm'
               : 'text-neutral-500 hover:text-neutral-700'
               }`}
           >
-            <i className="fas fa-chart-line"></i>
-            Line
+            <i className="fas fa-chart-area"></i>
+            Area
           </button>
           <button
             onClick={() => setChartType('bar')}
@@ -2186,11 +2220,29 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
 
       <div className="flex-1 min-h-[350px]">
         <ResponsiveContainer width="100%" height="100%">
-          {chartType === 'line' ? (
-            <LineChart
+          {chartType === 'area' ? (
+            <AreaChart
               data={data}
               margin={{ top: 5, right: 30, left: 10, bottom: 20 }}
             >
+              <defs>
+                <linearGradient id="gradient-sys-organizations" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-chart-green-light)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-chart-green-light)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-sys-managers" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-error)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-error)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-sys-agents" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-warning)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-warning)" stopOpacity={0.0}/>
+                </linearGradient>
+                <linearGradient id="gradient-sys-leads" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="var(--color-chart-purple)" stopOpacity={0.3}/>
+                  <stop offset="95%" stopColor="var(--color-chart-purple)" stopOpacity={0.0}/>
+                </linearGradient>
+              </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" vertical={false} />
               <XAxis
                 dataKey="month"
@@ -2208,22 +2260,13 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
                 tickLine={false}
                 dx={-10}
               />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                  border: 'none',
-                  borderRadius: '12px',
-                  boxShadow: '0 8px 16px -4px rgba(0, 0, 0, 0.1), 0 4px 8px -2px rgba(0, 0, 0, 0.05)',
-                  padding: '12px',
-                }}
-                labelStyle={{ fontWeight: 700, marginBottom: '8px', color: 'var(--color-neutral-800)' }}
-              />
+              <Tooltip content={<CustomFrostedTooltip />} />
               <Legend verticalAlign="bottom" height={36} iconType="circle" />
-              <Line type="monotone" dataKey="organizations" stroke="var(--color-chart-green-light)" strokeWidth={3} dot={{ fill: 'var(--color-chart-green-light)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Organizations" />
-              <Line type="monotone" dataKey="managers" stroke="var(--color-error)" strokeWidth={3} dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Managers" />
-              <Line type="monotone" dataKey="agents" stroke="var(--color-warning)" strokeWidth={3} dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Agents" />
-              <Line type="monotone" dataKey="leads" stroke="var(--color-chart-purple)" strokeWidth={3} dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Leads" />
-            </LineChart>
+              <Area type="monotone" dataKey="organizations" stroke="var(--color-chart-green-light)" strokeWidth={3} fill="url(#gradient-sys-organizations)" dot={{ fill: 'var(--color-chart-green-light)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Organizations" />
+              <Area type="monotone" dataKey="managers" stroke="var(--color-error)" strokeWidth={3} fill="url(#gradient-sys-managers)" dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Managers" />
+              <Area type="monotone" dataKey="agents" stroke="var(--color-warning)" strokeWidth={3} fill="url(#gradient-sys-agents)" dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Agents" />
+              <Area type="monotone" dataKey="leads" stroke="var(--color-chart-purple)" strokeWidth={3} fill="url(#gradient-sys-leads)" dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: '#fff' }} activeDot={{ r: 6, strokeWidth: 0 }} name="Leads" />
+            </AreaChart>
           ) : chartType === 'bar' ? (
             <BarChart
               data={data}

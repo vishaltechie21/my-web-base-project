@@ -3,15 +3,25 @@ import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { Project, Plot } from '../../types/project'
 import Loader from '../../components/Loader'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 export default function ManageInventory() {
     const { data: profile } = useProfile()
+    const { hasPermission } = usePermissions()
+    const onlyViewAvailable = hasPermission('only_view_available_units')
     const [projects, setProjects] = useState<Project[]>([])
     const [selectedProject, setSelectedProject] = useState<Project | null>(null)
     const [plots, setPlots] = useState<(Plot & { blocks: { name: string } | null })[]>([])
     const [loading, setLoading] = useState(true)
     const [fetchingPlots, setFetchingPlots] = useState(false)
     const [statusFilter, setStatusFilter] = useState<'available' | 'hold'>('available')
+
+    // If permission restricts to available-only, lock the filter
+    useEffect(() => {
+        if (onlyViewAvailable) {
+            setStatusFilter('available')
+        }
+    }, [onlyViewAvailable])
     const [currentPage, setCurrentPage] = useState(1)
     const itemsPerPage = 10
     const [error, setError] = useState<string | null>(null)
@@ -80,6 +90,7 @@ export default function ManageInventory() {
         setSelectedProject(project)
         setFetchingPlots(true)
         try {
+            const statusesToFetch: string[] = onlyViewAvailable ? ['available'] : ['available', 'hold']
             const { data: plotData, error: plotError } = await supabase
                 .from('plots')
                 .select(`
@@ -87,7 +98,7 @@ export default function ManageInventory() {
                     blocks (name)
                 `)
                 .eq('project_id', project.id)
-                .in('status', ['available', 'hold'])
+                .in('status', statusesToFetch)
                 .order('plot_number')
 
             if (plotError) throw plotError
@@ -152,17 +163,19 @@ export default function ManageInventory() {
                             <i className={`fas fa-circle-check ${statusFilter === 'available' ? 'text-emerald-500' : 'text-neutral-400'}`}></i>
                             AVAILABLE
                         </button>
-                        <button
-                            onClick={() => handleStatusFilterChange('hold')}
-                            className={`px-8 py-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center gap-2 ${
-                                statusFilter === 'hold'
-                                    ? 'bg-white text-amber-600 shadow-sm border border-neutral-100'
-                                    : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50 cursor-pointer border border-transparent'
-                            }`}
-                        >
-                            <i className={`fas fa-hand-paper ${statusFilter === 'hold' ? 'text-amber-500' : 'text-neutral-400'}`}></i>
-                            HOLD
-                        </button>
+                        {!onlyViewAvailable && (
+                            <button
+                                onClick={() => handleStatusFilterChange('hold')}
+                                className={`px-8 py-3 rounded-xl text-sm font-bold transition-all duration-200 flex items-center gap-2 ${
+                                    statusFilter === 'hold'
+                                        ? 'bg-white text-amber-600 shadow-sm border border-neutral-100'
+                                        : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-50 cursor-pointer border border-transparent'
+                                }`}
+                            >
+                                <i className={`fas fa-hand-paper ${statusFilter === 'hold' ? 'text-amber-500' : 'text-neutral-400'}`}></i>
+                                HOLD
+                            </button>
+                        )}
                     </div>
 
                     <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-neutral-100 min-w-[140px] relative overflow-hidden hidden md:block w-full sm:w-auto self-start sm:self-auto">

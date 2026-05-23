@@ -42,6 +42,7 @@ export default function AppLayout() {
   const { hasPermission } = usePermissions()
   const hasHRMSFeature = hasFeature('hrms')
   const canAccessLeads = hasPermission('access_leads') || hasPermission('access_leads_readonly')
+  const managerCanAccessHRMS = profile?.role === 'manager' ? !hasPermission('module_access_hrms') : true
 
   const location = useLocation()
 
@@ -662,7 +663,7 @@ export default function AppLayout() {
             <div className="flex shrink-0 items-center gap-2 sm:gap-3">
               
               
-              {hasHRMSFeature && profile?.role !== 'hr' && (
+              {hasHRMSFeature && profile?.role !== 'hr' && managerCanAccessHRMS && (
                 (profile?.role !== 'other' || canAccessLeads || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
                   <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                     <button
