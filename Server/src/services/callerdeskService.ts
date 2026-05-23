@@ -983,6 +983,23 @@ export class CallerDeskService {
       } else {
       }
 
+      // 3. Validate agent phone: if present, must be a valid 10+ digit number (not an extension)
+      if (agentPhoneToMatch && agentPhoneToMatch !== '0') {
+        const cleanAgentValidation = clean(agentPhoneToMatch);
+        if (cleanAgentValidation.length > 0 && cleanAgentValidation.length < 10) {
+          return;
+        }
+      }
+
+      // 4. Customer and agent phone numbers must be different
+      const cleanAgentForDupeCheck = clean(agentPhoneToMatch);
+      if (cleanCustomer && cleanAgentForDupeCheck
+        && cleanCustomer.length >= 10 && cleanAgentForDupeCheck.length >= 10
+        && cleanCustomer === cleanAgentForDupeCheck) {
+        console.warn(`⚠️ [CallerDeskService] Customer and agent have the same number: "${cleanCustomer}". Discarding webhook.`);
+        return;
+      }
+
       // Validate required fields
       if (!callId) {
         console.error('❌ [CallerDeskService] Missing call_id (or CallSid) in webhook payload');
@@ -1311,13 +1328,24 @@ export class CallerDeskService {
       }
       // -------------------------------
 
+      // Determine correct caller/called numbers based on call direction:
+      // Inbound: caller = customer (who called in), called = agent/receiver
+      // Outbound: caller = agent (who placed the call), called = customer
+      const validAgentPhone = (agentPhoneToMatch && agentPhoneToMatch !== '0') ? agentPhoneToMatch : null;
+      const resolvedCallerNumber = callType === 'inbound'
+        ? (customerPhone || sourceNum || null)
+        : (validAgentPhone || sourceNum || null);
+      const resolvedCalledNumber = callType === 'inbound'
+        ? (validAgentPhone || destNum || null)
+        : (customerPhone || destNum || null);
+
       const callLogData = {
         organization_id: organizationId,
         smartflo_call_id: callId,
         calling_platform: 'callerdesk',
         call_type: callType,
-        caller_number: agentPhoneToMatch || sourceNum || null,
-        called_number: customerPhone || destNum || null,
+        caller_number: resolvedCallerNumber,
+        called_number: resolvedCalledNumber,
         call_status: callStatus,
         call_duration: callDuration,
         call_start_time: parseTimestamp(startTimeVal),
@@ -1328,6 +1356,23 @@ export class CallerDeskService {
         notes: payload.event_type ? `Last Event: ${payload.event_type}` : null,
         webhook_metadata: payload
       };
+
+      // --- FINAL VALIDATION: caller/called must be valid 10+ digit numbers and different ---
+      const finalCallerClean = clean(resolvedCallerNumber);
+      const finalCalledClean = clean(resolvedCalledNumber);
+
+      if (!finalCallerClean || finalCallerClean.length < 10) {
+        console.warn(`⚠️ [CallerDeskService] Invalid caller_number: "${resolvedCallerNumber}". Not storing call log.`);
+        return;
+      }
+      if (!finalCalledClean || finalCalledClean.length < 10) {
+        console.warn(`⚠️ [CallerDeskService] Invalid called_number: "${resolvedCalledNumber}". Not storing call log.`);
+        return;
+      }
+      if (finalCallerClean === finalCalledClean) {
+        console.warn(`⚠️ [CallerDeskService] caller and called are the same number: "${finalCallerClean}". Not storing call log.`);
+        return;
+      }
 
       if (matchedExistingCall) {
         // Update existing call log

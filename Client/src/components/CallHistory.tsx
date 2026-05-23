@@ -89,7 +89,15 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
         return false;
       });
 
-      setCallLogs(leadCalls);
+      // Filter out call logs with invalid or matching caller/called numbers
+      const validCalls = leadCalls.filter(call => {
+        const callerClean = normalizePhoneNumber(call.caller_number);
+        const calledClean = normalizePhoneNumber(call.called_number);
+        // Both must be valid 10+ digit numbers and different from each other
+        return callerClean.length >= 10 && calledClean.length >= 10 && callerClean !== calledClean;
+      });
+
+      setCallLogs(validCalls);
     } catch (err) {
       console.error('Error loading call history:', err);
       setError('Failed to load call history');

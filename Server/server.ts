@@ -345,13 +345,14 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
 
       let direction: 'inbound' | 'outbound' = 'outbound';
       const rawDirection = (payload.Direction || '').toUpperCase();
-      if (rawDirection.includes('INBOUND')) direction = 'inbound';
+      if (rawDirection.includes('INBOUND') || rawDirection === 'IVR') direction = 'inbound';
       else if (rawDirection.includes('OBD') || rawDirection.includes('OUTBOUND') || rawDirection === 'WEBOBD') direction = 'outbound';
 
       let status = (payload.Status || '').toLowerCase();
       if (status === 'answer') status = 'answered';
 
       payload = {
+        ...payload,
         call_id: payload.CallSid || payload.call_id,
         from_number: payload.SourceNumber || payload.from_number || '',
         to_number: payload.DestinationNumber || payload.to_number || '',
@@ -363,7 +364,6 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
         direction: direction,
         recording_url: payload.CallRecordingUrl || payload.recording_url,
         event_type: 'call_report',
-        ...payload
       };
     }
 
