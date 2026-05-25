@@ -576,7 +576,12 @@ export class TataTeleService {
       const customerNumberWithPrefix = (payloadRecord.customer_number_with_prefix ||
         payloadRecord['customer_no_with_prefix '] ||
         null) as string | null;
-      const callerIdentifier = (payloadRecord.caller_id_number || customerNumberWithPrefix || null) as string | null;
+      
+      // Treat "0" or numbers with less than 10 digits as invalid, and fall back to customerNumberWithPrefix
+      const rawCaller = (payloadRecord.caller_id_number || '') as string;
+      const isValidCaller = rawCaller && rawCaller.trim() !== '0' && rawCaller.replace(/\D/g, '').length >= 10;
+      const callerIdentifier = isValidCaller ? rawCaller : (customerNumberWithPrefix || null);
+      
       const destIdentifier = (payload.call_to_number || null) as string | null;
 
       // Ignore internal extensions as "Lead/Customer"
@@ -812,8 +817,10 @@ export class TataTeleService {
         if (callerNumber && typeof callerNumber === 'string') {
           // Clean phone number for checking
           const cleanedPhone = LeadValidator.cleanPhone(callerNumber);
+          const cleanedAgentPhone = payload.answered_agent_number ? LeadValidator.cleanPhone(payload.answered_agent_number) : null;
 
-          if (cleanedPhone) {
+          // Ensure customer (lead) number is not the same as the answering agent's number
+          if (cleanedPhone && cleanedPhone !== cleanedAgentPhone) {
 
             // Check for existing lead by phone number
             // We need to check all possible phone number formats in the database
@@ -952,7 +959,8 @@ export class TataTeleService {
         smartflo_call_id: callIdentifier,
         agent_id: agentId, // CRITICAL: Store the resolved agent ID
         call_type: callType,
-        caller_number: callType === 'inbound' ? payload.caller_id_number : payload.call_to_number,
+        // Use the resolved callerIdentifier for inbound calls to avoid storing "0" or invalid short numbers in caller_number
+        caller_number: callType === 'inbound' ? (callerIdentifier || payload.caller_id_number) : payload.call_to_number,
         called_number: callType === 'inbound' ? payload.call_to_number : payload.caller_id_number,
         call_status: callStatus,
         call_duration: callDuration,
