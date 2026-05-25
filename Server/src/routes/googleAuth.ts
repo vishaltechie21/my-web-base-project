@@ -1,8 +1,11 @@
 import { Router, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
 import { verifyGoogleIdToken } from '../services/googleAuthVerification.js';
 import { supabase } from '../config/database.js';
+import { getDeviceInfo, getLocationFromIp, getClientIp, isPrivateIp, cleanIpPrefix, getCountryName } from '../utils/sessionUtils.js';
 
 const router = Router();
+const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production';
 
 /**
  * POST /api/auth/google/verify
@@ -263,8 +266,67 @@ router.post('/verify', async (req: Request, res: Response) => {
       console.log('🆕 [Google Auth API] This is a NEW USER');
     }
 
-    // Step 4: Return success
-    console.log('✅ [Google Auth API] Step 4: Returning success response');
+    // Step 4: Generate JWT and Create Session
+    const token = jwt.sign(
+      {
+        userId: user.id,
+        email: user.email,
+        role: user.role,
+        organizationId: user.organization_id
+      },
+      JWT_SECRET,
+      { expiresIn: '24h' }
+    );
+
+    // Create user session record
+    const userAgent = req.headers['user-agent'] || '';
+    const { browser, device, os } = getDeviceInfo(userAgent);
+    
+    // Robust IP detection using sessionUtils
+    // Prioritize client-provided IP if server-detected IP is private (local testing)
+    let ipAddress = getClientIp(req);
+    const providedIp = req.body.clientIp ? cleanIpPrefix(req.body.clientIp) : null;
+    
+    if (providedIp && isPrivateIp(ipAddress)) {
+      ipAddress = providedIp;
+    }
+    
+    // Get location details, prioritizing client-provided city and country
+    const geoLoc = getLocationFromIp(ipAddress);
+    const city = req.body.clientCity || geoLoc.city;
+    const country = req.body.clientCountry 
+      ? (req.body.clientCountry.length === 2 ? getCountryName(req.body.clientCountry) : req.body.clientCountry)
+      : geoLoc.country;
+
+    let sessionId: string | null = null;
+    try {
+      const { data: sessionData } = await supabase
+        .from('user_sessions')
+        .insert({
+          user_id: user.id,
+          session_token: token,
+          ip_address: ipAddress,
+          browser,
+          device,
+          os,
+          location_city: city,
+          location_country: country,
+          user_agent: userAgent,
+          is_active: true,
+          login_at: new Date().toISOString()
+        })
+        .select('id')
+        .single();
+      
+      if (sessionData) {
+        sessionId = sessionData.id;
+      }
+    } catch (sessionError) {
+      console.log('⚠️ [Google Auth] Could not create session record:', sessionError instanceof Error ? sessionError.message : 'Unknown error');
+    }
+
+    // Step 5: Return success
+    console.log('✅ [Google Auth API] Step 5: Returning success response');
     console.log('🎉 [Google Auth API] AUTHENTICATION COMPLETE');
     console.log('📊 [Google Auth API] User approval status:', user.is_approved);
     console.log('📊 [Google Auth API] Is new user:', isNewUser);
@@ -274,6 +336,8 @@ router.post('/verify', async (req: Request, res: Response) => {
 
     return res.status(200).json({
       success: true,
+      token,
+      sessionId,
       message: needsApproval
         ? 'Account created successfully. Please wait for admin approval before logging in.'
         : isNewUser
