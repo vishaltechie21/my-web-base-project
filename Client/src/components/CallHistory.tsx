@@ -159,7 +159,7 @@ export default function CallHistory({ leadId, className = '' }: CallHistoryProps
                 <div className="flex items-center">
                   <span className="text-neutral-500">Phone:</span>
                   <span className="ml-1 font-medium truncate max-w-[120px]">
-                    {call.call_type === 'inbound' ? call.caller_number : call.called_number}
+                    {call.caller_number || 'Unknown'}
                   </span>
                 </div>
               </div>
