@@ -15,6 +15,13 @@ export default function ActiveSessionsPage() {
  const [itemsPerPage, setItemsPerPage] = useState<number>(10)
   const [showRevokeDialog, setShowRevokeDialog] = useState(false)
   const [sessionToRevoke, setSessionToRevoke] = useState<string | null>(null)
+  const [now, setNow] = useState(new Date())
+
+  // Update "now" every minute to keep active durations fresh
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000)
+    return () => clearInterval(timer)
+  }, [])
 
   const getAvatarColor = (name: string) => {
     const colors = [
@@ -391,9 +398,17 @@ export default function ActiveSessionsPage() {
                     <td className="px-8 py-5">
                       <div className="flex flex-col items-center">
                         {session.is_active ? (
-                          <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--color-success)] px-3 py-1 bg-[var(--color-success)]/10 rounded-full animate-pulse">
-                            <i className="fas fa-clock text-xs"></i>
-                            Active now
+                          <div className="flex items-center gap-2 text-sm font-bold text-[var(--color-success)] px-3 py-1 bg-[var(--color-success)]/10 rounded-full">
+                            <span className="w-2 h-2 rounded-full bg-[var(--color-success)] animate-pulse"></span>
+                            {(() => {
+                              const loginTime = new Date(session.login_at).getTime();
+                              const diffMs = now.getTime() - loginTime;
+                              const diffHrs = diffMs / (1000 * 60 * 60);
+                              
+                              if (diffHrs < 0.017) return 'Just now'; // less than 1 min
+                              if (diffHrs < 1) return `${(diffHrs * 60).toFixed(0)}m`;
+                              return `${diffHrs.toFixed(1)}h`;
+                            })()}
                           </div>
                         ) : session.active_duration ? (
                           <span className="text-sm font-medium text-[var(--color-text-secondary)] px-3 py-1 bg-neutral-100 rounded-full">
@@ -416,7 +431,8 @@ export default function ActiveSessionsPage() {
                             Active
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-neutral-100 text-neutral-500 border border-neutral-200">
+                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-neutral-100 text-neutral-500 border border-neutral-200 shadow-sm">
+                            <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 mr-2"></span>
                             Logged out
                           </span>
                         )}
@@ -426,7 +442,7 @@ export default function ActiveSessionsPage() {
                     {/* ACTIVITY */}
                     <td className="px-8 py-5 text-center">
                       <NavLink
-                        to={`/activity-logs/${session.id}`}
+                        to={`/activity-logs?session_id=${session.id}`}
                         className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100 transition-all duration-200 border border-indigo-200 shadow-sm group"
                       >
                         <i className="fas fa-mouse-pointer text-xs group-hover:scale-110 transition-transform" aria-hidden></i>
