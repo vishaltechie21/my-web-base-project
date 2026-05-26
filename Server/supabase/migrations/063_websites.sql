@@ -14,6 +14,12 @@ create table public.websites (
   constraint websites_rule_id_fkey foreign KEY (rule_id) references assignment_rules (id) on delete set null
 ) TABLESPACE pg_default;
 
+ALTER TABLE public.websites
+ADD COLUMN IF NOT EXISTS source_type text NOT NULL DEFAULT 'lead'
+CONSTRAINT websites_source_type_check CHECK (source_type IN ('lead', 'job_application'));
+
+create index IF not exists idx_websites_source_type on public.websites using btree (source_type) TABLESPACE pg_default;
+
 create index IF not exists idx_websites_organization_id on public.websites using btree (organization_id) TABLESPACE pg_default;
 
 create index IF not exists idx_websites_organization_token on public.websites using btree (organization_token) TABLESPACE pg_default;
