@@ -556,11 +556,25 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         throw error;
       }
 
-      setCallLogs(((data || []) as unknown as CallLogQueryResult[]).map(call => ({
+      const rawLogs = (data || []) as unknown as CallLogQueryResult[];
+      const validLogs = rawLogs.filter(call => {
+        if (call.calling_platform === 'callerdesk') {
+          if (!call.agent_id) return false;
+          
+          const wm = call.webhook_metadata as Record<string, unknown> | null;
+          if (wm) {
+            if (!wm.Status && !wm.status) return false;
+          }
+          if (call.caller_number === '0' || call.called_number === '0') return false;
+        }
+        return true;
+      });
+
+      const formattedLogs = validLogs.map(call => ({
         ...call,
         caller_number: call.caller_number || '',
         smartflo_call_id: call.smartflo_call_id || '',
-        call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound',
+        call_type: (call.call_type === 'outbound' ? 'outbound' : 'inbound') as 'inbound' | 'outbound',
         call_status: (call.call_status || 'initiated') as TataTeleCallLog['call_status'],
         call_duration: call.call_duration || 0,
         call_start_time: call.call_start_time || null,
@@ -573,7 +587,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         users: call.users || undefined,
         leads: call.leads || undefined,
         notes: call.notes || null,
-      })));
+      }));
+      setCallLogs(formattedLogs);
       setTotalCallsCount(count || 0);
 
       // Load available agents
@@ -1886,10 +1901,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                     <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                     <div>
                                       <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                        {call.caller_number}
+                                        {call.caller_number} <span className="font-normal text-xs text-neutral-500">{call.call_type === 'outbound' ? '(Agent)' : '(Lead)'}</span>
                                       </div>
                                       <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                        — {call.called_number}
+                                        — {call.called_number} <span className="font-normal text-xs">{call.call_type === 'outbound' ? '(Lead)' : '(Agent)'}</span>
                                       </div>
                                     </div>
                                   </div>

@@ -18,7 +18,7 @@ import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
-  const { organizationId, loading: organizationLoading } = useHRMSOrganization()
+  const { organizationId } = useHRMSOrganization()
   const [searchParams, setSearchParams] = useSearchParams()
   const isHr = profile?.role === 'hr'
   const isHrControlMode = isHr && searchParams.get('mode') === 'control'

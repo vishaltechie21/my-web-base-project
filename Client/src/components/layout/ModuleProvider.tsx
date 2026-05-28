@@ -72,6 +72,19 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
       return
     }
 
+    // Manager role needs specific HRMS permission to access HRMS module
+    if (storedRole === 'manager' && module === 'hrms') {
+      const hasHrmsAccess = !hasPermission('module_access_hrms')
+      if (!hasHrmsAccess) {
+        const crmHome = getRoleBasedRoute('/dashboard', profile?.role)
+        if (location.pathname !== crmHome) {
+          navigate(crmHome, { replace: true })
+        }
+        setActiveModuleState('crm')
+        return
+      }
+    }
+
     if (storedRole === 'other' && module === 'crm') {
       const hasLeadAccess = canUserViewLeads(profile, hasPermission, hasFeature)
       if (!hasLeadAccess) {
@@ -103,6 +116,10 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
 
   const switchToModule = useCallback((module: ModuleType) => {
     if (module === 'hrms') {
+      if (storedRole === 'manager') {
+        const hasHrmsAccess = !hasPermission('module_access_hrms')
+        if (!hasHrmsAccess) return
+      }
       navigate('/hrms')
       return
     }

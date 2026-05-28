@@ -58,7 +58,7 @@ export default function LeadProfileOverview({
 
     const isAgent = profile?.role === 'agent'
     // const isManager = profile?.role === 'manager'
-    // const isOrganization = profile?.role === 'organization'
+    const isOrganization = profile?.role === 'organization'
     // const isAdministrator = profile?.role === 'administrator'
 
     const canEditRequirements = isAgent
@@ -276,32 +276,32 @@ export default function LeadProfileOverview({
                                                         </p>
                                                     </Tooltip>
                                                 </div>
-                        {canEditLead && (
-                            <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2 flex items-center gap-2">
-                                {isAgent && (
-                                    <ClickToCall
-                                        leadId={lead.id}
-                                        phoneNumber={lead.mobile}
-                                        leadName={lead.full_name || lead.first_name || 'Lead'}
-                                        assignedAgentId={lead.assigned_to}
-                                        currentStatus={lead.status}
-                                        onStatusChangeInitiated={setPendingStatusChange && setShowStatusChangeModal ? (oldStatus: string, newStatus: string) => {
-                                            setPendingStatusChange({ oldStatus, newStatus });
-                                            setTimeout(() => {
-                                                setShowStatusChangeModal(true);
-                                            }, 100);
-                                        } : undefined}
-                                    />
-                                )}
-                                <button
-                                    onClick={() => handleStartIndividualEdit('mobile')}
-                                    className="px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
-                                    title="Edit"
-                                >
-                                    <i className="fas fa-edit text-sm"></i>
-                                </button>
-                            </div>
-                        )}
+                                                {canEditLead && (
+                                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-1/2 right-4 transform -translate-y-1/2 flex items-center gap-2">
+                                                        {isAgent && (
+                                                            <ClickToCall
+                                                                leadId={lead.id}
+                                                                phoneNumber={lead.mobile}
+                                                                leadName={lead.full_name || lead.first_name || 'Lead'}
+                                                                assignedAgentId={lead.assigned_to}
+                                                                currentStatus={lead.status}
+                                                                onStatusChangeInitiated={setPendingStatusChange && setShowStatusChangeModal ? (oldStatus: string, newStatus: string) => {
+                                                                    setPendingStatusChange({ oldStatus, newStatus });
+                                                                    setTimeout(() => {
+                                                                        setShowStatusChangeModal(true);
+                                                                    }, 100);
+                                                                } : undefined}
+                                                            />
+                                                        )}
+                                                        <button
+                                                            onClick={() => handleStartIndividualEdit('mobile')}
+                                                            className="px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
+                                                            title="Edit"
+                                                        >
+                                                            <i className="fas fa-edit text-sm"></i>
+                                                        </button>
+                                                    </div>
+                                                )}
                                             </>
                                         )}
                                     </div>
@@ -417,7 +417,7 @@ export default function LeadProfileOverview({
                                 <i className="fas fa-align-left mr-3 text-primary"></i>
                                 Description
                             </div>
-                            {!isEditing && !editingFields.has('description') && canEditLead && (
+                            {!isEditing && !editingFields.has('description') && (isOrganization || isAgent) && (
                                 <button
                                     onClick={() => handleStartIndividualEdit('description')}
                                     className="px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"

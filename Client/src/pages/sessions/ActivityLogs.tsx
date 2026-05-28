@@ -15,8 +15,7 @@ export default function ActivityLogsPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const [totalLogs, setTotalLogs] = useState(0)
-  const [selectedLog, setSelectedLog] = useState<UserActivityLog | null>(null)
-  const itemsPerPage = 20
+  const [itemsPerPage, setItemsPerPage] = useState<number>(10)
 
   const { socket, isConnected } = useSocketContext()
 
@@ -66,7 +65,7 @@ export default function ActivityLogsPage() {
       toast.error(error instanceof Error ? error.message : 'An error occurred while fetching logs')
       setIsLoading(false)
     }
-  }, [currentPage, filterUserId, filterSessionId, socket, isConnected])
+  }, [currentPage, itemsPerPage, filterUserId, filterSessionId, socket, isConnected])
 
   useEffect(() => {
     if (socket && isConnected) {
@@ -74,14 +73,17 @@ export default function ActivityLogsPage() {
     }
   }, [fetchLogs, socket, isConnected])
 
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [itemsPerPage, searchTerm])
+
   const filteredLogs = useMemo(() => {
     if (!searchTerm) return logs
     const term = searchTerm.toLowerCase()
     return logs.filter(log =>
       log.profiles?.name?.toLowerCase().includes(term) ||
       log.activity_name?.toLowerCase().includes(term) ||
-      log.activity_type?.toLowerCase().includes(term) ||
-      log.ip_address?.toLowerCase().includes(term)
+      log.activity_type?.toLowerCase().includes(term)
     )
   }, [logs, searchTerm])
 
@@ -143,6 +145,21 @@ export default function ActivityLogsPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
+
+            {/* Rows per page */}
+            <select
+              id="rows-per-page"
+              value={itemsPerPage}
+              onChange={(e) => setItemsPerPage(Number(e.target.value))}
+              className="pl-3 pr-8 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-bold text-neutral-700 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer shadow-sm appearance-none"
+              style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E")`, backgroundRepeat: 'no-repeat', backgroundPosition: 'right 10px center' }}
+              title="Rows per page"
+            >
+              {[10, 20, 50, 100].map(n => (
+                <option key={n} value={n}>{n} Rows</option>
+              ))}
+            </select>
+
             <button
               onClick={() => { setCurrentPage(1); fetchLogs(); }}
               className="flex items-center gap-2 px-4 py-2 bg-white border border-neutral-200 rounded-xl text-sm font-bold text-primary hover:bg-neutral-50 transition-all shadow-sm active:scale-95 cursor-pointer group"
@@ -161,15 +178,13 @@ export default function ActivityLogsPage() {
                 <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">User</th>
                 <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Activity</th>
                 <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Type</th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">IP / Network</th>
                 <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Time</th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100 bg-white">
               {isLoading && logs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-8 py-20 text-center">
+                  <td colSpan={4} className="px-8 py-20 text-center">
                     <div className="flex justify-center items-center">
                       <i className="fas fa-spinner fa-spin text-[var(--color-primary)] text-3xl"></i>
                     </div>
@@ -177,7 +192,7 @@ export default function ActivityLogsPage() {
                 </tr>
               ) : filteredLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-8 py-20 text-center text-[var(--color-text-secondary)]">
+                  <td colSpan={4} className="px-8 py-20 text-center text-[var(--color-text-secondary)]">
                     <div className="flex flex-col items-center gap-2">
                       <i className="fas fa-list text-neutral-300 text-4xl"></i>
                       <p>No activity records found</p>
@@ -227,33 +242,10 @@ export default function ActivityLogsPage() {
                     </td>
                     <td className="px-8 py-5">
                       <div className="flex flex-col items-center">
-                        <span className="text-[11px] font-mono font-bold text-[var(--color-text-secondary)] bg-neutral-100 px-2 py-0.5 rounded">
-                          {log.ip_address || 'N/A'}
-                        </span>
-                        <span className="text-[10px] text-neutral-400 truncate max-w-[120px] mt-1 italic" title={log.user_agent || ''}>{log.user_agent}</span>
-                      </div>
-                    </td>
-                    <td className="px-8 py-5">
-                      <div className="flex flex-col items-center">
                         <div className="text-sm font-bold text-[var(--color-text)] leading-none mb-1.5">{formatDate(log.created_at)}</div>
                         <div className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[var(--color-primary)]/10 text-[var(--color-primary)] text-[10px] font-bold border border-[var(--color-primary)]/20 shadow-sm">
                           {new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </div>
-                      </div>
-                    </td>
-                    <td className="px-8 py-5">
-                      <div className="flex flex-col items-center">
-                        {log.details && Object.keys(log.details).length > 0 ? (
-                          <button
-                            onClick={() => setSelectedLog(log)}
-                            className="w-9 h-9 flex items-center justify-center text-[var(--color-primary)] bg-white hover:bg-[var(--color-primary)] hover:text-white transition-all rounded-full border border-[var(--color-primary)]/20 shadow-sm cursor-pointer active:scale-95"
-                            title="View Information"
-                          >
-                            <i className="fas fa-info-circle text-sm"></i>
-                          </button>
-                        ) : (
-                          <span className="text-neutral-200">—</span>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -264,109 +256,54 @@ export default function ActivityLogsPage() {
         </div>
 
         {/* PAGINATION MATCHING THEME */}
-        {totalPages > 1 && (
-          <div className="px-8 py-5 flex items-center justify-between border-t border-[var(--color-border)] bg-gray-50/30">
-            <span className="text-xs font-bold text-neutral-400 uppercase tracking-widest">
+        {totalLogs > 0 && totalPages > 1 && (
+          <div className="flex justify-between gap-3 mt-6 pt-6 pb-4 px-4 border-t border-[var(--color-border)] bg-[var(--color-background)]">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage(1)}
+                disabled={currentPage === 1}
+                className="px-3 py-2 border border-[var(--color-border)] rounded-lg disabled:opacity-40 cursor-pointer"
+                aria-label="First page"
+              >
+                <i className="fas fa-angle-double-left" aria-hidden></i>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-2 border border-[var(--color-border)] rounded-lg disabled:opacity-40 cursor-pointer"
+                aria-label="Previous page"
+              >
+                <i className="fas fa-chevron-left" aria-hidden></i>
+              </button>
+            </div>
+            <span className="text-sm max-sm:text-xs font-semibold text-[var(--color-text)] px-3 py-2 bg-[var(--color-primary-light)] rounded-lg">
               Page {currentPage} of {totalPages}
             </span>
             <div className="flex items-center gap-2">
               <button
-                disabled={currentPage === 1}
-                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                className="px-4 py-2 border border-neutral-300 rounded-xl text-xs font-bold hover:bg-white disabled:opacity-30 cursor-pointer shadow-sm transition-all active:scale-95"
+                type="button"
+                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                disabled={currentPage === totalPages}
+                className="px-3 py-2 border border-[var(--color-border)] rounded-lg disabled:opacity-40 cursor-pointer"
+                aria-label="Next page"
               >
-                Previous
+                <i className="fas fa-chevron-right" aria-hidden></i>
               </button>
               <button
+                type="button"
+                onClick={() => setCurrentPage(totalPages)}
                 disabled={currentPage === totalPages}
-                onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                className="px-4 py-2 border border-neutral-300 rounded-xl text-xs font-bold hover:bg-white disabled:opacity-30 cursor-pointer shadow-sm transition-all active:scale-95"
+                className="px-3 py-2 border border-[var(--color-border)] rounded-lg disabled:opacity-40 cursor-pointer"
+                aria-label="Last page"
               >
-                Next
+                <i className="fas fa-angle-double-right" aria-hidden></i>
               </button>
             </div>
           </div>
         )}
       </div>
-
-      {/* PREMIUM INFORMATION MODAL */}
-      {selectedLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/40 backdrop-blur-md transition-all duration-300">
-          <div
-            className="bg-white rounded-3xl shadow-2xl w-full max-w-lg border border-neutral-100 overflow-hidden animate-in slide-in-from-bottom-8 duration-500 ease-out"
-            role="dialog"
-            aria-modal="true"
-          >
-            {/* Header with Gradient Icon */}
-            <div className="px-8 py-6 border-b border-neutral-50 flex items-center justify-between bg-neutral-50/30">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[var(--color-primary)] to-[#4338ca] flex items-center justify-center shadow-lg shadow-[var(--color-primary)]/20">
-                  <i className="fas fa-fingerprint text-xl text-white"></i>
-                </div>
-                <div>
-                  <h3 className="font-bold text-neutral-900 text-lg">Event Insights</h3>
-                  <p className="text-xs text-neutral-400 font-medium uppercase tracking-widest">Metadata Breakdown</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setSelectedLog(null)}
-                className="w-10 h-10 rounded-full flex items-center justify-center text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 transition-all cursor-pointer group"
-              >
-                <i className="fas fa-times group-hover:rotate-90 transition-transform duration-300"></i>
-              </button>
-            </div>
-
-            <div className="p-8 max-h-[50vh] overflow-y-auto custom-scrollbar">
-              <div className="grid grid-cols-1 gap-4">
-                {selectedLog.details && typeof selectedLog.details === 'object' && Object.keys(selectedLog.details).length > 0 ? (
-                  Object.entries(selectedLog.details).map(([key, value]) => (
-                    <div key={key} className="relative bg-neutral-50 rounded-2xl p-5 border border-neutral-100 hover:border-[var(--color-primary)]/20 hover:bg-white transition-all duration-300 group">
-                      <div className="flex items-center gap-2 mb-2">
-                        <div className="w-2 h-2 rounded-full bg-[var(--color-primary)] opacity-40 group-hover:opacity-100 transition-opacity"></div>
-                        <div className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest">
-                          {key.replace(/_/g, ' ')}
-                        </div>
-                      </div>
-                      <div className="text-sm text-neutral-800 break-all font-bold pl-4">
-                        {typeof value === 'object' ? (
-                          <div className="bg-neutral-900 rounded-xl p-4 mt-2 shadow-inner">
-                            <pre className="text-[11px] text-emerald-400 font-mono overflow-x-auto">
-                              {JSON.stringify(value, null, 2)}
-                            </pre>
-                          </div>
-                        ) : (
-                          <span className="text-base text-neutral-900">{String(value)}</span>
-                        )}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="py-12 text-center flex flex-col items-center gap-4">
-                    <div className="w-20 h-20 rounded-full bg-neutral-50 flex items-center justify-center">
-                      <i className="fas fa-box-open text-3xl text-neutral-200"></i>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-neutral-900 font-bold">No Deep Data Available</p>
-                      <p className="text-sm text-neutral-400">This event didn't capture additional metadata.</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Footer Action */}
-            <div className="p-8 bg-neutral-50/50 border-t border-neutral-100">
-              <button
-                onClick={() => setSelectedLog(null)}
-                className="w-full py-4 bg-gradient-to-r from-[var(--color-primary)] to-[#4338ca] text-white rounded-2xl font-bold hover:shadow-xl hover:shadow-[var(--color-primary)]/30 transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-3 text-base"
-              >
-                <i className="fas fa-check-circle text-lg"></i>
-                Acknowledge Details
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
