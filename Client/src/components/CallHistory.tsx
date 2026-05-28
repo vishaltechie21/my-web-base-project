@@ -60,27 +60,44 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
       const leadCalls = logs.filter(call => {
         // First check: if call is linked by lead_id
         if (call.lead_id === leadId) {
+          // Ensure caller (customer) and called/agent numbers are not the same
+          const callCaller = normalizePhoneNumber(call.caller_number);
+          const callCalled = normalizePhoneNumber(call.called_number);
+          const agentPhone = normalizePhoneNumber(call.tata_agent_number || call.users?.phone);
+
+          if (callCaller && (callCaller === callCalled || (agentPhone && callCaller === agentPhone))) {
+            return false;
+          }
           return true;
         }
 
         // Second check: if call phone numbers match lead phone numbers
-        if (normalizedLeadPhone || normalizedLeadMobile) {
+        // Only perform phone matching if we have valid 10-digit normalized phone numbers
+        const hasValidLeadPhone = normalizedLeadPhone && normalizedLeadPhone.length === 10;
+        const hasValidLeadMobile = normalizedLeadMobile && normalizedLeadMobile.length === 10;
+
+        if (hasValidLeadPhone || hasValidLeadMobile) {
           const callCaller = normalizePhoneNumber(call.caller_number);
           const callCalled = normalizePhoneNumber(call.called_number);
+          const agentPhone = normalizePhoneNumber(call.tata_agent_number || call.users?.phone);
 
-          // Check if any of the phone numbers match
-          const matchesPhone = normalizedLeadPhone && (
-            callCaller.includes(normalizedLeadPhone) ||
-            normalizedLeadPhone.includes(callCaller) ||
-            callCalled.includes(normalizedLeadPhone) ||
-            normalizedLeadPhone.includes(callCalled)
+          // Ensure caller (customer) and called/agent numbers are not the same
+          if (callCaller && (callCaller === callCalled || (agentPhone && callCaller === agentPhone))) {
+            return false;
+          }
+
+          const hasValidCaller = callCaller && callCaller.length === 10;
+          const hasValidCalled = callCalled && callCalled.length === 10;
+
+          // Check if any of the valid phone numbers match exactly
+          const matchesPhone = hasValidLeadPhone && (
+            (hasValidCaller && callCaller === normalizedLeadPhone) ||
+            (hasValidCalled && callCalled === normalizedLeadPhone)
           );
 
-          const matchesMobile = normalizedLeadMobile && (
-            callCaller.includes(normalizedLeadMobile) ||
-            normalizedLeadMobile.includes(callCaller) ||
-            callCalled.includes(normalizedLeadMobile) ||
-            normalizedLeadMobile.includes(callCalled)
+          const matchesMobile = hasValidLeadMobile && (
+            (hasValidCaller && callCaller === normalizedLeadMobile) ||
+            (hasValidCalled && callCalled === normalizedLeadMobile)
           );
 
           return matchesPhone || matchesMobile;
@@ -228,7 +245,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                 <div className="flex items-center">
                   <span className="text-neutral-500">Phone:</span>
                   <span className="ml-1 font-medium truncate max-w-[120px]">
-                    {call.call_type === 'inbound' ? call.caller_number : call.called_number}
+                    {call.caller_number || 'Unknown'}
                   </span>
                 </div>
               </div>

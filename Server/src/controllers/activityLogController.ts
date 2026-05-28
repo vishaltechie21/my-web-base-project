@@ -1,6 +1,7 @@
 import { Response } from 'express'
 import { supabase } from '../config/database.js'
 import { CustomRequest } from '../middleware/auth.js'
+import { getLocationFromIp, getClientIp } from '../utils/sessionUtils.js'
 
 export class ActivityLogController {
   /**
@@ -28,7 +29,7 @@ export class ActivityLogController {
       }
 
       const userAgent = req.headers['user-agent'] || ''
-      const ipAddress = req.ip || req.socket?.remoteAddress || 'Unknown'
+      const ipAddress = getClientIp(req)
 
       const { data, error } = await supabase
         .from('user_activity_logs')
@@ -86,7 +87,7 @@ export class ActivityLogController {
       }
 
       const userAgent = req.headers['user-agent'] || ''
-      const ipAddress = req.ip || req.socket?.remoteAddress || 'Unknown'
+      const ipAddress = getClientIp(req)
 
       const logsToInsert = activities.map(activity => ({
         user_id: userId,

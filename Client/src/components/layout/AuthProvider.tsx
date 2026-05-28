@@ -208,10 +208,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       currentRole,
       async signInWithPassword({ email, password }: { email: string; password: string }) {
         try {
+          // Attempt to get public IPv4 and geo info for better session tracking
+          let clientIp = null;
+          let clientCity = null;
+          let clientCountry = null;
+          
+          try {
+            // Force IPv4 specifically (more recognizable and better for geo-mapping)
+            const ipResponse = await fetch('https://api4.ipify.org?format=json');
+            if (ipResponse.ok) {
+              const ipData = await ipResponse.json();
+              clientIp = ipData.ip;
+              
+              // Use that IPv4 to get accurate geo info
+              const geoResponse = await fetch(`https://ipapi.co/${clientIp}/json/`);
+              if (geoResponse.ok) {
+                const geoData = await geoResponse.json();
+                clientCity = geoData.city;
+                clientCountry = geoData.country_name || geoData.country;
+              }
+            } else {
+              // Fallback to general ipify if api4 is blocked
+              const fallbackIpResponse = await fetch('https://api.ipify.org?format=json');
+              if (fallbackIpResponse.ok) {
+                const fallbackIpData = await fallbackIpResponse.json();
+                clientIp = fallbackIpData.ip;
+                
+                const geoResponse = await fetch(`https://ipapi.co/${clientIp}/json/`);
+                if (geoResponse.ok) {
+                  const geoData = await geoResponse.json();
+                  clientCity = geoData.city;
+                  clientCountry = geoData.country_name || geoData.country;
+                }
+              }
+            }
+          } catch (e) {
+            console.log('IPv4 detection failed, falling back to default geo lookup:', e);
+            try {
+              const geoResponse = await fetch('https://ipapi.co/json/');
+              if (geoResponse.ok) {
+                const geoData = await geoResponse.json();
+                clientIp = geoData.ip;
+                clientCity = geoData.city;
+                clientCountry = geoData.country_name || geoData.country;
+              }
+            } catch (innerE) {
+              console.log('All IP detection services failed:', innerE);
+            }
+          }
+
           const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, password })
+            body: JSON.stringify({ 
+              email, 
+              password, 
+              clientIp,
+              clientCity,
+              clientCountry
+            })
           })
 
           const data = await response.json()

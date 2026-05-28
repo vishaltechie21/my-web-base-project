@@ -100,6 +100,7 @@ import sessionManagementRoutes from './src/routes/sessionManagement.js';
 
 
 const app = express();
+app.set('trust proxy', true);
 const server = http.createServer(app);
 aiCallingService.initializeVobizStreamServer(server);
 
