@@ -819,6 +819,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   collapsed={collapsed}
                   {...guardProps}
                 />
+                {profile?.permissions?.includes('can_see_overdue_price') && (
+                  <NavItem
+                    to={getRoleBasedRoute('/inventory/overdue-price-units', profile?.role)}
+                    icon={<i className="fas fa-indian-rupee-sign" aria-hidden></i>}
+                    label="Overdue Price Units"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    {...guardProps}
+                  />
+                )}
                 {profile?.role === 'manager' && (
                   <NavItem
                     to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
@@ -863,6 +873,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     collapsed={false}
                     {...guardProps}
                   />
+                  {profile?.permissions?.includes('can_see_overdue_price') && (
+                    <NavItem
+                      to={getRoleBasedRoute('/inventory/overdue-price-units', profile?.role)}
+                      icon={<i className="fas fa-indian-rupee-sign" aria-hidden></i>}
+                      label="Overdue Price Units"
+                      onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      {...guardProps}
+                    />
+                  )}
                   {profile?.role === 'manager' && (
                     <NavItem
                       to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}

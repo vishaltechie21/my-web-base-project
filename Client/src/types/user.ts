@@ -101,7 +101,8 @@ export type OrganizationPermission =
   | 'module_access_tasks'
   | 'module_access_inventory'
   | 'module_access_team'
-  | 'module_access_hrms';
+  | 'module_access_hrms'
+  | 'can_see_overdue_price';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

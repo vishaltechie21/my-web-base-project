@@ -3210,6 +3210,8 @@ export type Database = {
           sold_date: string | null
           sold_to: string | null
           status: Database["public"]["Enums"]["plot_status"]
+          overdue_price: number | null
+          overdue_price_date: string | null
           unit_description: string | null
           unit_location: string | null
           updated_at: string
@@ -3236,6 +3238,8 @@ export type Database = {
           sold_date?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
+          overdue_price?: number | null
+          overdue_price_date?: string | null
           unit_description?: string | null
           unit_location?: string | null
           updated_at?: string
@@ -3262,6 +3266,8 @@ export type Database = {
           sold_date?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
+          overdue_price?: number | null
+          overdue_price_date?: string | null
           unit_description?: string | null
           unit_location?: string | null
           updated_at?: string

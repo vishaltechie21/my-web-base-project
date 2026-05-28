@@ -10,6 +10,7 @@ router.use(authenticateJWT);
 // Project management
 router.get('/', ProjectsController.getLeadsProjects);
 router.get('/overdue-units', ProjectsController.getOverdueUnits);
+router.get('/overdue-price-units', ProjectsController.getOverduePriceUnits);
 router.get('/inventory-dashboard', ProjectsController.getInventoryDashboardData);
 router.get('/status-units', ProjectsController.getStatusUnits);
 router.get('/next-grid-position', ProjectsController.findNextAvailableGridPosition);

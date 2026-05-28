@@ -62,7 +62,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   module_access_tasks: 'Allow access to Task Management module',
   module_access_inventory: 'Allow access to Inventory module',
   module_access_team: 'Allow access to Team Management module',
-  module_access_hrms: 'Allow access to HRMS module'
+  module_access_hrms: 'Allow access to HRMS module',
+  can_see_overdue_price: 'Allow viewing Overdue Price Units page'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -98,7 +99,8 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'module_access_tasks',
   'module_access_inventory',
   'module_access_team',
-  'module_access_hrms'
+  'module_access_hrms',
+  'can_see_overdue_price'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
