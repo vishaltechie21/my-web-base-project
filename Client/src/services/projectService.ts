@@ -53,7 +53,8 @@ export class ProjectService {
    */
   static async getProjects(_user: CrmUserProfile, includeHidden = false): Promise<Project[]> {
     try {
-      const url = new URL(`${API_BASE_URL}/api/projects`)
+      // const url = new URL(`${API_BASE_URL}/api/projects`)
+      const url = new URL(`/api/projects`)
       if (includeHidden) url.searchParams.append('includeHidden', 'true')
 
       const response = await fetch(url.toString(), {
