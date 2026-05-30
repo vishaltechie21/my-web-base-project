@@ -297,15 +297,21 @@ export class LeadsService {
     }
     
     // Add timeline event
-    await supabase.from('timeline_events').insert({
+    const { error: timelineError } = await supabase.from('timeline_events').insert({
       lead_id: data.id,
       organization_id: data.organization_id,
       agent_id: userId,
-      event_type: 'lead',
-      event_subtype: 'lead_created',
+      event_type: 'status_change',
+      event_subtype: 'status_updated',
+      title: 'Lead Created',
+      description: 'Lead created manually',
       metadata: { source: params.source || (params as Record<string, unknown>).lead_source || 'Manual' },
-      is_system: true
+      event_date: new Date().toISOString()
     });
+
+    if (timelineError) {
+      console.error('❌ Failed to create timeline event for manual lead:', timelineError);
+    }
 
     return data;
   }

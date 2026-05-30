@@ -708,21 +708,18 @@ export class CrmDashboardService {
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd
     }).length || 0
 
-    // Get project counts for manager's organization
-    const organizationId = this.user?.organization_id || this.user?.id
-
-    // Get project counts for manager's organization
+    // Get project counts for manager's agents (only projects assigned to their team)
     const { count: totalProjects } = await supabase
-      .from('projects')
-      .select('id', { count: 'exact', head: true })
-      .eq('organization_id', organizationId)
-      .or('is_hidden.is.null,is_hidden.eq.false')
+      .from('project_agents')
+      .select('project_id', { count: 'exact', head: true })
+      .in('agent_id', agentIds)
+      .eq('is_active', true)
 
     const { count: lastMonthProjects } = await supabase
-      .from('projects')
-      .select('id', { count: 'exact', head: true })
-      .eq('organization_id', organizationId)
-      .or('is_hidden.is.null,is_hidden.eq.false')
+      .from('project_agents')
+      .select('project_id', { count: 'exact', head: true })
+      .in('agent_id', agentIds)
+      .eq('is_active', true)
       .gte('created_at', lastMonthStartISO)
       .lte('created_at', lastMonthEndISO)
 

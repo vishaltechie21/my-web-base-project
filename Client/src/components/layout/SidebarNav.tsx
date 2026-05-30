@@ -241,6 +241,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const showReopenRequests = canUserViewReopenRequests(profile || null, hasPermission, hasFeature)
   const canAccessDealsMenu = showDeals || showWonDeals || showLostDeals || showReopenRequests || profile?.role === 'agent'
 
+  // Manager module access permissions
+  const isManager = profile?.role === 'manager'
+  const managerLeadsAccess = !isManager || hasPermission('module_access_leads')
+  const managerDealsAccess = !isManager || hasPermission('module_access_deals')
+  const managerCallsAccess = !isManager || hasPermission('module_access_calls')
+  const managerTasksAccess = !isManager || hasPermission('module_access_tasks')
+  const managerInventoryAccess = !isManager || hasPermission('module_access_inventory')
+  const managerTeamAccess = !isManager || hasPermission('module_access_team')
+
 
   // Specific Action Permissions
   const isReadOnly = hasPermission('access_leads_readonly')
@@ -378,7 +387,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       </div>
 
 
-      {canAccessLeads && (
+      {canAccessLeads && managerLeadsAccess && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('leads')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Leads"
@@ -451,7 +460,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {canAccessDealsMenu && (
+      {canAccessDealsMenu && managerDealsAccess && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('deals')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Deals Management"
@@ -507,7 +516,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {canAccessCalling && (
+      {canAccessCalling && managerCallsAccess && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('calls')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Call Management"
@@ -552,7 +561,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {canAccessTasks && (
+      {canAccessTasks && managerTasksAccess && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('tasks')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Task Management"
@@ -585,7 +594,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {hasLiveMessagesFeature && (
+      {hasLiveMessagesFeature && profile?.role !== 'administrator' && (
         <div>
           <div className={`flex flex-col space-y-2 ${collapsed ? 'items-center' : ''}`}>
             <NavItem
@@ -718,7 +727,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
       {
-        hasTeamManagementFeature && (showTeamSection || showManagerOrgSection) && (
+        hasTeamManagementFeature && (showTeamSection || showManagerOrgSection) && managerTeamAccess && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('team')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Team Management"
@@ -772,7 +781,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
       {
-        hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || '') && (
+        hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || '') && managerInventoryAccess && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('inventory')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}

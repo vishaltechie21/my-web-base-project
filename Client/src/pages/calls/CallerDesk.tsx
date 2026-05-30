@@ -365,12 +365,24 @@ export default function CallerDeskPage() {
 
             if (error) throw error;
 
-            setCallLogs((data || []).map(call => ({
+            const rawLogs = data || [];
+            type CallData = { agent_id?: string; webhook_metadata?: { Status?: string; status?: string }; caller_number?: string; called_number?: string; smartflo_call_id?: string; call_type?: string; [key: string]: unknown };
+            const validLogs = rawLogs.filter((call: CallData) => {
+                if (!call.agent_id) return false;
+                const wm = call.webhook_metadata;
+                if (wm) {
+                    if (!wm.Status && !wm.status) return false;
+                }
+                if (call.caller_number === '0' || call.called_number === '0') return false;
+                return true;
+            });
+
+            setCallLogs(validLogs.map((call: CallData) => ({
                 ...call,
                 caller_number: call.caller_number || '',
                 smartflo_call_id: call.smartflo_call_id || '',
-                call_type: call.call_type === 'outbound' ? 'outbound' : 'inbound'
-            })));
+                call_type: (call.call_type === 'outbound' ? 'outbound' : 'inbound') as 'inbound' | 'outbound'
+            } as unknown as CallLog)));
             setTotalCallsCount(count || 0);
         } catch (err) {
             console.error('Error loading Caller Desk calls:', err);
@@ -1092,10 +1104,10 @@ export default function CallerDeskPage() {
                                                                     <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                                                     <div>
                                                                         <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                                                            {call.caller_number}
+                                                                            {call.caller_number} <span className="font-normal text-xs text-neutral-500">{call.call_type === 'outbound' ? '(Agent)' : '(Lead)'}</span>
                                                                         </div>
                                                                         <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                                                            — {call.called_number}
+                                                                            — {call.called_number} <span className="font-normal text-xs">{call.call_type === 'outbound' ? '(Lead)' : '(Agent)'}</span>
                                                                         </div>
                                                                     </div>
                                                                 </div>

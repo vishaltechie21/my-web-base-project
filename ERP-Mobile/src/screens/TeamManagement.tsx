@@ -486,7 +486,6 @@ export default function TeamManagementScreen({ navigation }: Props) {
                                     color={colors.primary}
                                     pointerEvents="none"
                                 />
-                                />
                             </Pressable>
                         </View>
                         {!!formErrors.password && <Text style={[styles.errorText, { color: '#EF4444' }]}>{formErrors.password}</Text>}

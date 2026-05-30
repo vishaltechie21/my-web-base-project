@@ -90,7 +90,7 @@ export default function ConfirmUnitScreen({ navigation, route }: Props) {
                             ]}
                             placeholder="e.g. Unit NO. 1, A-101"
                             value={unitNumber}
-                            onChangeText={(v) => {
+                            onChangeText={(v: string) => {
                                 setUnitNumber(v);
                                 if (formErrors.unitNumber) setFormErrors(prev => ({ ...prev, unitNumber: '' }));
                             }}
@@ -116,7 +116,7 @@ export default function ConfirmUnitScreen({ navigation, route }: Props) {
                             ]}
                             placeholder="e.g. Near 30ft road, Shani Mandir"
                             value={location}
-                            onChangeText={(v) => {
+                            onChangeText={(v: string) => {
                                 setLocation(v);
                                 if (formErrors.location) setFormErrors(prev => ({ ...prev, location: '' }));
                             }}
@@ -158,7 +158,7 @@ export default function ConfirmUnitScreen({ navigation, route }: Props) {
                                 ]}
                                 placeholder="e.g. 1200"
                                 value={unitSize}
-                                onChangeText={(v) => {
+                                onChangeText={(v: string) => {
                                     setUnitSize(v.replace(/[^0-9.]/g, ''));
                                     if (formErrors.unitSize) setFormErrors(prev => ({ ...prev, unitSize: '' }));
                                 }}

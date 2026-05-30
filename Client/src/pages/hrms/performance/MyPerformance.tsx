@@ -364,7 +364,9 @@ export default function MyPerformance() {
               <div className="mr-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary shadow-lg sm:mr-4 sm:h-12 sm:w-12">
                 <i className="fas fa-chart-line text-white text-xl" />
               </div>
-              <h1 className="text-2xl font-bold text-neutral-800 sm:text-3xl md:text-4xl">My Employees Performance</h1>
+              <h1 className="text-2xl font-bold text-neutral-800 sm:text-3xl md:text-4xl">
+                {['administrator', 'organization', 'hr'].includes(profile?.role || '') ? 'Employees Performance' : 'My Employees Performance'}
+              </h1>
             </div>
 
             <select
