@@ -973,11 +973,15 @@ export const downloadSampleTemplate = (): void => {
  * List of exportable fields for inventory
  */
 export const EXPORTABLE_FIELDS = [
+  { key: 'id', label: 'Unit ID' },
+  { key: 'project_id', label: 'Project ID' },
   { key: 'plot_number', label: 'Unit Number' },
   { key: 'block_id', label: 'Block Name' },
   { key: 'status', label: 'Status' },
   { key: 'unit_location', label: 'Unit Location' },
   { key: 'unit_description', label: 'Unit Description' },
+  { key: 'grid_row', label: 'Grid Row' },
+  { key: 'grid_col', label: 'Grid Column' },
   { key: 'plot_size', label: 'Plot Size' },
   { key: 'width', label: 'Width' },
   { key: 'length', label: 'Length' },
@@ -985,9 +989,15 @@ export const EXPORTABLE_FIELDS = [
   { key: 'price', label: 'Price' },
   { key: 'sold_to', label: 'Sold To' },
   { key: 'sold_by', label: 'Sold By' },
+  { key: 'sold_date', label: 'Booking Date' },
+  { key: 'registry_name', label: 'Registry Name' },
+  { key: 'registry_date', label: 'Registry Date' },
+  { key: 'expected_registry_date', label: 'Expected Registry Date' },
   { key: 'hold_by', label: 'Hold By' },
   { key: 'hold_till', label: 'Hold Till' },
-  { key: 'hold_date', label: 'Hold Date' }
+  { key: 'hold_date', label: 'Hold Date' },
+  { key: 'created_at', label: 'Created At' },
+  { key: 'updated_at', label: 'Updated At' }
 ] as const
 
 /**
@@ -1109,11 +1119,15 @@ export const exportFilteredResults = async (
       const row: Record<string, string | number> = {}
       
       const fieldMappings: Record<string, { label: string, value: string | number }> = {
+        'id': { label: 'Unit ID', value: plot.id || '—' },
+        'project_id': { label: 'Project ID', value: plot.project_id || '—' },
         'plot_number': { label: 'Unit Number', value: plot.plot_number || '—' },
         'block_id': { label: 'Block Name', value: blockName },
         'status': { label: 'Status', value: statusLabel },
         'unit_location': { label: 'Unit Location', value: plot.unit_location || '—' },
         'unit_description': { label: 'Unit Description', value: plot.unit_description || '—' },
+        'grid_row': { label: 'Grid Row', value: plot.grid_row ?? '—' },
+        'grid_col': { label: 'Grid Column', value: plot.grid_col ?? '—' },
         'plot_size': { label: 'Plot Size', value: plot.plot_size || '—' },
         'width': { label: 'Width', value: plot.width ?? '—' },
         'length': { label: 'Length', value: plot.length ?? '—' },
@@ -1121,9 +1135,15 @@ export const exportFilteredResults = async (
         'price': { label: 'Price', value: priceFormatted },
         'sold_to': { label: 'Sold To', value: plot.sold_to || '—' },
         'sold_by': { label: 'Sold By', value: plot.sold_by || '—' },
+        'sold_date': { label: 'Booking Date', value: plot.sold_date ? formatDatePreserveInput(plot.sold_date) : '—' },
+        'registry_name': { label: 'Registry Name', value: plot.registry_name || '—' },
+        'registry_date': { label: 'Registry Date', value: plot.registry_date ? formatDatePreserveInput(plot.registry_date) : '—' },
+        'expected_registry_date': { label: 'Expected Registry Date', value: plot.expected_registry_date ? formatDatePreserveInput(plot.expected_registry_date) : '—' },
         'hold_by': { label: 'Hold By', value: holdByData.names },
         'hold_till': { label: 'Hold Till', value: holdTill ? formatDatePreserveInput(holdTill) : '—' },
-        'hold_date': { label: 'Hold Date', value: finalHoldDate ? formatDatePreserveInput(finalHoldDate) : '—' }
+        'hold_date': { label: 'Hold Date', value: finalHoldDate ? formatDatePreserveInput(finalHoldDate) : '—' },
+        'created_at': { label: 'Created At', value: plot.created_at ? formatDatePreserveInput(plot.created_at) : '—' },
+        'updated_at': { label: 'Updated At', value: plot.updated_at ? formatDatePreserveInput(plot.updated_at) : '—' }
       }
 
       // If selectedFields is provided, only include those fields
@@ -1160,11 +1180,15 @@ export const exportFilteredResults = async (
     const columnWidths: { wch: number }[] = []
     
     const allColumnWidths: Record<string, number> = {
+      'Unit ID': 36,
+      'Project ID': 36,
       'Unit Number': 15,
       'Block Name': 20,
       'Status': 15,
       'Unit Location': 25,
       'Unit Description': 30,
+      'Grid Row': 12,
+      'Grid Column': 12,
       'Plot Size': 15,
       'Width': 12,
       'Length': 12,
@@ -1172,9 +1196,15 @@ export const exportFilteredResults = async (
       'Price': 18,
       'Sold To': 25,
       'Sold By': 20,
+      'Booking Date': 20,
+      'Registry Name': 25,
+      'Registry Date': 20,
+      'Expected Registry Date': 20,
       'Hold By': 20,
       'Hold Till': 20,
-      'Hold Date': 20
+      'Hold Date': 20,
+      'Created At': 20,
+      'Updated At': 20
     }
 
     if (excelData.length > 0) {
