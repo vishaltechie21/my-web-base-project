@@ -16,8 +16,16 @@ export function SocketProvider({ children }: SocketProviderProps) {
   const { data: profile } = useProfile();
 
   useEffect(() => {
+    if (!profile?.id) {
+      // Disconnect socket and clear state on logout or when not authenticated
+      metaSocket.disconnect();
+      setSocket(null);
+      setIsConnected(false);
+      return;
+    }
+
     // Connect to Socket.IO with user ID for targeted notifications
-    const socketInstance = metaSocket.connect(profile?.id);
+    const socketInstance = metaSocket.connect(profile.id);
     setSocket(socketInstance);
 
 
