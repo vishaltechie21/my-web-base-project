@@ -476,12 +476,12 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
               {/* Phase Badge */}
               {event.entity_type === 'job_application' && (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700 uppercase tracking-wider">
-                  Job Application
+                  Recruitment
                 </span>
               )}
               {event.entity_type === 'recruitment' && (
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 uppercase tracking-wider">
-                  Recruitment 
+                  Hiring 
                 </span>
               )}
 

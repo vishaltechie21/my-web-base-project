@@ -219,7 +219,7 @@ export default function JobApplicationDetail() {
                   {application.candidate_name}
                 </h1>
               </div>
-              <p className="text-neutral-600 text-lg">Job Application Details &amp; Information</p>
+              <p className="text-neutral-600 text-lg">Recruitment Details &amp; Information</p>
             </div>
           </div>
 

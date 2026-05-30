@@ -217,7 +217,7 @@ export default function RecruitmentDetail() {
                   {jobApp?.candidate_name || 'Unknown'}
                 </h1>
               </div>
-              <p className="text-neutral-600 text-lg">Recruitment &amp; Stage Progress</p>
+              <p className="text-neutral-600 text-lg">Hiring &amp; Stage Progress</p>
             </div>
           </div>
 
@@ -352,7 +352,7 @@ export default function RecruitmentDetail() {
             <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
               <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                 <i className="fas fa-layer-group mr-3 text-primary"></i>
-                Recruitment Stages
+                Hiring Stages
               </h2>
               <div className="space-y-3">
                 {stages.map((s, idx) => {
@@ -509,9 +509,9 @@ export default function RecruitmentDetail() {
               </div>
             </div>
 
-            {/* Recruitment Status */}
+            {/* Hiring Status */}
             <div className="bg-background-secondary rounded-lg shadow-lg border">
-              <SidebarCard icon="fas fa-circle-info" title="Recruitment Status">
+              <SidebarCard icon="fas fa-circle-info" title="Hiring">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-neutral-500 font-medium">Status</span>

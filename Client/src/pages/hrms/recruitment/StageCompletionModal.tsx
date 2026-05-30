@@ -55,9 +55,9 @@ export default function StageCompletionModal({ stage, onConfirm, onCancel, loadi
   // Interview fields
   const [interviewer, setInterviewer] = useState(assignedHrName || '')
   const [interviewMode, setInterviewMode] = useState('in_person')
-  const [technicalRating, setTechnicalRating] = useState(3)
+  const [confidenceRating, setConfidenceRating] = useState(3)
   const [communicationRating, setCommunicationRating] = useState(3)
-  const [problemSolvingRating, setProblemSolvingRating] = useState(3)
+  const [professionalismRating, setProfessionalismRating] = useState(3)
   const [culturalFitRating, setCulturalFitRating] = useState(3)
   // Verification fields
   const [verificationStatus, setVerificationStatus] = useState('clear')
@@ -79,16 +79,16 @@ export default function StageCompletionModal({ stage, onConfirm, onCancel, loadi
     let finalDoj: string | undefined
 
     if (stageType === 'interview') {
-      const avg = +((technicalRating + communicationRating + problemSolvingRating + culturalFitRating) / 4).toFixed(1)
+      const avg = +((confidenceRating + communicationRating + professionalismRating + culturalFitRating) / 4).toFixed(1)
       feedback = {
         type: 'interview',
         interviewer_name: interviewer,
         interview_mode: interviewMode,
         overall_rating: avg,
         scorecard: {
-          technical_skills: technicalRating,
+          confidence: confidenceRating,
           communication: communicationRating,
-          problem_solving: problemSolvingRating,
+          professionalism: professionalismRating,
           cultural_fit: culturalFitRating,
         },
       }
@@ -170,9 +170,9 @@ export default function StageCompletionModal({ stage, onConfirm, onCancel, loadi
                   <i className="fas fa-star-half-alt text-primary"></i>
                   Interview Scorecard
                 </p>
-                <RatingInput label="Technical Skills" value={technicalRating} onChange={setTechnicalRating} />
+                <RatingInput label="Confidence" value={confidenceRating} onChange={setConfidenceRating} />
                 <RatingInput label="Communication" value={communicationRating} onChange={setCommunicationRating} />
-                <RatingInput label="Problem Solving" value={problemSolvingRating} onChange={setProblemSolvingRating} />
+                <RatingInput label="Professionalism" value={professionalismRating} onChange={setProfessionalismRating} />
                 <RatingInput label="Cultural Fit" value={culturalFitRating} onChange={setCulturalFitRating} />
               </div>
 

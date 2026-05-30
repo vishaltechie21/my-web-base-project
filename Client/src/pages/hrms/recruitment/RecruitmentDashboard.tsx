@@ -282,11 +282,11 @@ export default function RecruitmentDashboard() {
                   <i className="fas fa-user-tie text-white text-xl"></i>
                 </div>
                 <h1 className="text-4xl font-bold text-neutral-800">
-                  Recruitment
+                  Hiring
                 </h1>
               </div>
               <p className="text-neutral-600 text-lg mt-2">
-                Track shortlisted candidates through recruitment stages
+                Track shortlisted candidates through hiring stages
               </p>
             </div>
 
@@ -332,11 +332,10 @@ export default function RecruitmentDashboard() {
           </div>
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 my-10">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 my-10">
             <StatCard title="Total" value={stats.total} icon="fa-solid fa-users" variant="primary" onClick={() => setFilterStatus('all')} isActive={filterStatus === 'all'} />
             <StatCard title="In Progress" value={stats.in_progress} icon="fa-solid fa-spinner" variant="info" onClick={() => setFilterStatus('in_progress')} isActive={filterStatus === 'in_progress'} />
             <StatCard title="Completed" value={stats.completed} icon="fa-solid fa-check-double" variant="success" onClick={() => setFilterStatus('completed')} isActive={filterStatus === 'completed'} />
-            <StatCard title="Offer Accepted" value={stats.offer_accepted} icon="fa-solid fa-handshake" variant="success" onClick={() => setFilterStatus('offer_accepted')} isActive={filterStatus === 'offer_accepted'} />
             <StatCard title="Onboarded" value={stats.onboarded} icon="fa-solid fa-user-check" variant="success" onClick={() => setFilterStatus('onboarded')} isActive={filterStatus === 'onboarded'} />
             <StatCard title="Rejected" value={stats.rejected} icon="fa-solid fa-times-circle" variant="error" onClick={() => setFilterStatus('rejected')} isActive={filterStatus === 'rejected'} />
           </div>
@@ -431,7 +430,7 @@ export default function RecruitmentDashboard() {
               <div className="px-6 py-4 border-b border-neutral-200">
                 <div className="flex justify-between items-center">
                   <div>
-                    <h2 className="text-lg font-semibold text-neutral-900">Recent Applications</h2>
+                    <h2 className="text-lg font-semibold text-neutral-900">Recent Hirings</h2>
                     <p className="text-sm text-neutral-500 mt-1">
                       {filteredApplications.length === 0 ? (
                         'View 0 of total 0 items'
@@ -488,8 +487,8 @@ export default function RecruitmentDashboard() {
                       <tr>
                         <td colSpan={6} className="text-center py-16 text-neutral-400">
                           <i className="fas fa-user-tie text-4xl mb-3 block opacity-50" />
-                          <p className="text-base">No recruitment applications found</p>
-                          <p className="text-xs mt-1">Shortlist candidates from Job Applications to start recruitment</p>
+                          <p className="text-base">No hiring applications found</p>
+                          <p className="text-xs mt-1">Shortlist candidates from Recruitments to start hiring</p>
                         </td>
                       </tr>
                     ) : (

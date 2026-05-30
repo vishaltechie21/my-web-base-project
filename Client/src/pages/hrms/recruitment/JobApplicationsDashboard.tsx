@@ -14,6 +14,7 @@ import ZohoStyleFilterPanel from '../../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../../components/filters/FilterSlidebar'
 import { CustomSelect } from '../../../components/ui/CustomSelect'
 import { removeSingleZohoFilterValue } from '../../../utils/zohoFilters'
+import ApplicationSourceStats from '../../../components/ApplicationSourceStats'
 
 
 const STATUS_LABELS: Record<string, { label: string; color: string; bg: string; icon: string }> = {
@@ -306,11 +307,11 @@ export default function JobApplicationsDashboard() {
               <i className="fas fa-file-lines text-white text-xl"></i>
             </div>
             <h1 className="text-4xl font-bold text-neutral-800">
-              Job Applications
+              Recruitment Management
             </h1>
           </div>
           <p className="text-neutral-600 text-lg mt-2">
-            View and manage all incoming job applications
+            View and manage all incoming recruitment leads
           </p>
         </div>
 
@@ -363,6 +364,11 @@ export default function JobApplicationsDashboard() {
         <StatCard title="Rejected" value={stats.rejected} icon="fas fa-times-circle" variant="error" onClick={() => setFilterStatus('rejected')} isActive={filterStatus === 'rejected'} />
       </div>
 
+      {/* Application Source Stats */}
+      <div className="mb-10">
+        <ApplicationSourceStats applications={applications} />
+      </div>
+
       {/* Filter Summary Bar */}
       {shouldShowFilterBar && (
         <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
@@ -377,7 +383,7 @@ export default function JobApplicationsDashboard() {
                     Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                   </span>
                   <span className="text-primary font-semibold text-sm">
-                    Showing {filteredApplications.length} of {applications.length} applications
+                    Showing {filteredApplications.length} of {applications.length} recruitments
                   </span>
                 </div>
               </div>
@@ -453,7 +459,7 @@ export default function JobApplicationsDashboard() {
           <div className="px-6 py-4 border-b border-neutral-200">
           <div className="flex justify-between items-center">
             <div>
-              <h2 className="text-lg font-semibold text-neutral-900">Recent Applications</h2>
+              <h2 className="text-lg font-semibold text-neutral-900">Recent Recruitment leads</h2>
               <p className="text-sm text-neutral-500 mt-1">
                 {filteredApplications.length === 0 ? (
                   'View 0 of total 0 items'
@@ -510,7 +516,7 @@ export default function JobApplicationsDashboard() {
                 <tr>
                   <td colSpan={6} className="text-center py-16 text-neutral-400">
                     <i className="fas fa-inbox text-4xl mb-3 block opacity-50" />
-                    <p className="text-base">No job applications found</p>
+                    <p className="text-base">No recruitments found</p>
                   </td>
                 </tr>
               ) : (

@@ -268,7 +268,7 @@ export default function TimelineView({ leadId, className = '', entityType = 'lea
                     <div className="flex items-center justify-center py-4 relative pl-[4.5rem]">
                       <div className="absolute w-full border-t-2 border-dashed border-gray-200 right-0"></div>
                       <span className="bg-white px-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest relative z-10 rounded-full border border-gray-200 shadow-sm">
-                        Historical: {event.entity_type === 'job_application' ? 'Job Application Phase' : 'Recruitment Phase'}
+                        Historical: {event.entity_type === 'job_application' ? 'Recruitment Phase' : 'Hiring Phase'}
                       </span>
                     </div>
                   )}

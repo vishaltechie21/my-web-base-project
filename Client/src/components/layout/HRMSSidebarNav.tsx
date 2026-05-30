@@ -457,7 +457,7 @@ export default function HRMSSidebarNav({
       {(canManageRecruitment || (isHr && canManageRecruitment)) && (
         <div>
           <SectionHeader
-            title="Recruitment"
+            title="Recruitment Management"
             icon={<i className="fas fa-user-tie"></i>}
             isOpen={recruitmentOpen}
             onClick={() => setRecruitmentOpen(!recruitmentOpen)}
@@ -469,7 +469,7 @@ export default function HRMSSidebarNav({
               <NavItem
                 to="/hrms/job-applications"
                 icon={<i className="fas fa-file-lines" aria-hidden></i>}
-                label="Job Applications"
+                label="Recruitment Dashboard"
                 onClick={onNavigate}
                 collapsed={collapsed}
                 {...guardProps}
@@ -485,7 +485,7 @@ export default function HRMSSidebarNav({
               <NavItem
                 to="/hrms/recruitment"
                 icon={<i className="fas fa-user-tie" aria-hidden></i>}
-                label="Recruitment"
+                label="Hiring"
                 onClick={onNavigate}
                 collapsed={collapsed}
                 {...guardProps}

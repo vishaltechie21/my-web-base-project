@@ -197,7 +197,7 @@ export default function CreateApplication() {
       await Swal.fire({
         icon: 'success',
         title: 'Application Created!',
-        text: `Job application for "${created.candidate_name}" has been created successfully.`,
+        text: `Recruitment for "${created.candidate_name}" has been created successfully.`,
         timer: 2500,
         showConfirmButton: false,
       })
