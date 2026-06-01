@@ -50,9 +50,10 @@ export class LeadSourceStatsService {
 
       if (source === 'other') category = 'Other';
       else if (source === 'website') category = 'Website';
-      else if (source === 'tata tale' || source.includes('tata') || source.includes('inbound') || source.includes('ivr')) category = 'Tata Tele';
+      else if (source === 'tata tale' || source.includes('tata')) category = 'Tata Tele';
       else if (source.includes('housing')) category = 'Housing';
       else if (source.includes('callerdesk')) category = 'CallerDesk';
+      else if (source.includes('ivrwale') || source.includes('ivr wale') || source.includes('ivrwala') || source.includes('ivr wala') || source.includes('inbound') || source.includes('ivr')) category = 'IVRWale';
       else if (source.includes('facebook') || source.includes('meta')) category = 'Meta';
       else if (source.includes('google') || source.includes('ads')) category = 'Google';
       else if (source.includes('import') || source.includes('upload') || source.includes('excel') || source.includes('csv')) category = 'Excel Import';
@@ -66,7 +67,7 @@ export class LeadSourceStatsService {
       }
     });
 
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tele', 'Housing', 'CallerDesk', 'Manual Entry', 'Excel Import'];
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Housing', 'CallerDesk', 'IVRWale', 'Manual Entry', 'Excel Import'];
     const result: LeadSourceStats[] = requiredCategories.map(category => (categorized[category] || { source: category, count: 0, percentage: 0 }));
 
     if (categorized['Other']) result.push(categorized['Other']);

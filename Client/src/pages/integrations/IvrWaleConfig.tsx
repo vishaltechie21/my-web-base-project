@@ -24,7 +24,6 @@ export default function IvrWaleConfig() {
   const [config, setConfig] = useState<IvrWaleConfigData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -134,14 +133,14 @@ export default function IvrWaleConfig() {
         return;
       }
 
-      const currentSecret = formData.webhook_secret || generateWebhookSecret();
+      const currentSecret = formData.api_token.trim();
       const generatedWebhookUrl = `${API_BASE_URL}/api/ivrwale/webhook?token=${currentSecret}`;
 
       const platformData = {
         organization_id: organizationId,
         platform_name: formData.platform_name.trim(),
         provider: 'ivrwale',
-        api_token: formData.api_token.trim(),
+        api_token: currentSecret,
         did_number: formData.did_number.trim(),
         virtual_number: formData.virtual_number.trim(),
         webhook_url: generatedWebhookUrl,
@@ -185,45 +184,51 @@ export default function IvrWaleConfig() {
     }
   };
 
-  const handleTestConnection = async () => {
+  const [syncing, setSyncing] = useState(false);
+
+  const handleSync = async () => {
     try {
-      setTesting(true);
+      setSyncing(true);
       setError(null);
       setSuccess(null);
 
-      if (!formData.api_token.trim()) {
-        setError('API Token is required to test the connection');
+      const organizationId = user?.id;
+      if (!organizationId) {
+        setError('Organization ID is required');
         return;
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/ivrwale/test`, {
+      const response = await fetch(`${API_BASE_URL}/api/ivrwale/sync`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-organization-id': organizationId,
+          'x-user-id': organizationId
         },
-        body: JSON.stringify({
-          api_token: formData.api_token.trim()
-        })
+        body: JSON.stringify({ organizationId })
       });
 
       const data = await response.json();
 
-      if (data.success) {
-        setSuccess('Connection verified successfully with IVRWale APIs!');
-        await Swal.fire({
-          title: 'Success!',
-          text: 'Connection verified successfully with IVRWale API!',
-          icon: 'success',
-          confirmButtonText: 'OK'
-        });
-      } else {
-        setError(data.message || 'API connection failed. Please check your token.');
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Sync failed');
       }
+
+      setSuccess('Call logs synchronized successfully!');
+      await Swal.fire({
+        title: 'Synced!',
+        text: 'Call logs downloaded successfully from IVRWale API.',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      });
+      
+      await loadConfig();
     } catch (err) {
-      console.error('Error testing connection:', err);
-      setError('Failed to connect to verification backend');
+      console.error('Error syncing call logs:', err);
+      setError(err instanceof Error ? err.message : 'Failed to sync call logs');
     } finally {
-      setTesting(false);
+      setSyncing(false);
     }
   };
 
@@ -411,7 +416,7 @@ export default function IvrWaleConfig() {
           <div className="flex space-x-4">
             <button
               onClick={handleSave}
-              disabled={saving || testing}
+              disabled={saving}
               className="bg-primary text-white py-3 px-6 rounded-lg font-semibold hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 cursor-pointer"
             >
               {saving ? (
@@ -427,23 +432,25 @@ export default function IvrWaleConfig() {
               )}
             </button>
 
-            <button
-              onClick={handleTestConnection}
-              disabled={saving || testing || !formData.api_token}
-              className="bg-info text-white py-3 px-6 rounded-lg font-semibold hover:bg-info-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 cursor-pointer"
-            >
-              {testing ? (
-                <>
-                  <i className="fas fa-spinner fa-spin mr-2"></i>
-                  Verifying...
-                </>
-              ) : (
-                <>
-                  <i className="fas fa-plug mr-2"></i>
-                  Test Connection
-                </>
-              )}
-            </button>
+            {config?.id && (
+              <button
+                onClick={handleSync}
+                disabled={syncing}
+                className="bg-success text-white py-3 px-6 rounded-lg font-semibold hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 cursor-pointer"
+              >
+                {syncing ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Syncing...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-sync mr-2"></i>
+                    Sync Call Logs
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -464,22 +471,25 @@ export default function IvrWaleConfig() {
             <div>
               <p className="font-semibold text-sm text-neutral-800 mb-1">Webhook Secret Token (Secure Header/Query Param):</p>
               <code className="bg-white px-3 py-2 rounded text-xs select-all border font-mono block max-w-lg overflow-x-auto text-primary">
-                {formData.webhook_secret || 'iw_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}
+                {formData.api_token || formData.webhook_secret || 'YOUR_API_TOKEN'}
               </code>
             </div>
 
             <div>
               <p className="font-semibold text-sm text-neutral-800 mb-1">Target Webhook URL:</p>
               <code className="bg-white px-3 py-2 rounded text-xs select-all border font-mono block max-w-lg overflow-x-auto text-primary">
-                {API_BASE_URL}/api/ivrwale/webhook?token={formData.webhook_secret || 'iw_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}
+                {API_BASE_URL}/api/ivrwale/webhook?token={formData.api_token || formData.webhook_secret || 'YOUR_API_TOKEN'}
               </code>
               <p className="text-xs text-neutral-500 mt-2">
-                Production Webhook URL: <code className="bg-neutral-100 px-1 rounded">{PRODUCTION_API_BASE_URL}/api/ivrwale/webhook?token={formData.webhook_secret || 'iw_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'}</code>
+                Production Webhook URL: <code className="bg-neutral-100 px-1 rounded">{PRODUCTION_API_BASE_URL}/api/ivrwale/webhook?token={formData.api_token || formData.webhook_secret || 'YOUR_API_TOKEN'}</code>
               </p>
             </div>
 
             <p className="text-sm text-neutral-600">
               <strong>Features supported:</strong> Automated inbound call logging, match incoming caller phone against active leads, auto-assign missed calls, and record logs mapping.
+            </p>
+            <p className="text-xs text-neutral-500 mt-1">
+              💡 <strong>Tip:</strong> The server automatically accepts both the correct URL path ending in <code>/webhook</code> and the common dashboard typo ending in <code>/webhcok</code>.
             </p>
           </div>
         </div>

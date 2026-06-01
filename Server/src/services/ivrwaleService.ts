@@ -37,18 +37,27 @@ export class IVRWaleService {
    */
   static async processWebhook(payload: IVRWaleWebhookPayload, organizationId: string): Promise<void> {
     try {
-      const callId = payload.uid;
+      console.log(`🔌 [IVRWaleService] Processing Webhook payload for organization: ${organizationId}`, JSON.stringify(payload));
+
+      // Map potential aliases for Call ID (converting uniqueid number to string safely)
+      const callId = payload.uid || payload.call_id || payload.unique_id || payload.callid || (payload.uniqueid ? String(payload.uniqueid) : '');
       if (!callId) {
-        console.error('❌ [IVRWaleService] Missing uid (call identifier) in webhook payload');
+        console.error('❌ [IVRWaleService] Missing call identifier (uid/call_id/callid/uniqueid) in webhook payload:', payload);
         return;
       }
 
       // 1. Clean phone numbers
       const clean = (v: string | null | undefined) => (v ? v.replace(/\D/g, '').slice(-10) : '');
-      const customerPhone = payload.from_number;
+      
+      // Map potential aliases for customer phone (including raw payload 'from')
+      const customerPhone = payload.from_number || (payload.caller as string) || (payload.customer_number as string) || (payload.phone as string) || (payload.mobile as string) || (payload.from ? String(payload.from) : '');
       const cleanCustomerPhone = clean(customerPhone);
-      const agentPhone = payload.agent_number || payload.to_number;
+      
+      // Map potential aliases for agent phone (including raw payload 'to')
+      const agentPhone = payload.agent_number || payload.to_number || (payload.agent_phone as string) || (payload.extension_number as string) || (payload.to ? String(payload.to) : '');
       const cleanAgentPhone = clean(agentPhone);
+
+      console.log(`📞 [IVRWaleService] Cleaned Numbers - Customer: ${cleanCustomerPhone} (raw: ${customerPhone}), Agent: ${cleanAgentPhone} (raw: ${agentPhone})`);
 
       // Ignore if phone number is invalid
       if (cleanCustomerPhone === '0' || cleanCustomerPhone === '') {
@@ -56,14 +65,26 @@ export class IVRWaleService {
         return;
       }
 
-      // Map status
-      const rawStatus = String(payload.call_status);
-      const isAnswered = rawStatus === '1' || rawStatus.toLowerCase() === 'answered';
+      // Map status aliases (including disposition and dial_status)
+      const rawStatus = String(payload.call_status ?? payload.status ?? payload.disposition ?? payload.dial_status ?? '');
+      const isAnswered = rawStatus === '1' || rawStatus.toLowerCase() === 'answered' || rawStatus.toLowerCase() === 'success' || rawStatus.toLowerCase() === 'completed' || rawStatus.toLowerCase() === 'answer';
       const callStatus = isAnswered ? 'answered' : 'missed';
 
-      const duration = typeof payload.duration === 'number' ? payload.duration : parseInt(String(payload.duration), 10) || 0;
-      const billsec = typeof payload.billsec === 'number' ? payload.billsec : parseInt(String(payload.billsec), 10) || 0;
-      const recordingUrl = payload.play || null;
+      // Map duration and billsec aliases (including duration_sec)
+      const rawDuration = payload.duration ?? payload.call_duration ?? payload.duration_sec ?? (payload.talk_time as number);
+      const duration = typeof rawDuration === 'number' ? rawDuration : parseInt(String(rawDuration || 0), 10) || 0;
+      
+      const rawBillsec = payload.billsec ?? payload.billing_seconds;
+      const billsec = typeof rawBillsec === 'number' ? rawBillsec : parseInt(String(rawBillsec || 0), 10) || 0;
+      
+      // Map recording URL aliases and build full URL if relative
+      let recordingUrl = payload.play || payload.recording_url || (payload.recording as string) || null;
+      if (recordingUrl && !recordingUrl.startsWith('http')) {
+        // Build the full recording URL using IVRWale recording server base path
+        recordingUrl = `http://49.50.106.182/recordings/answered/${recordingUrl}`;
+      }
+
+      console.log(`📞 [IVRWaleService] Parsed Call Details - ID: ${callId}, Status: ${callStatus} (raw: ${rawStatus}), Duration: ${duration}s, Recording: ${recordingUrl || 'None'}`);
 
       // 2. Try to find the agent who handled this call in the users table
       let agentId: string | null = null;
@@ -144,8 +165,8 @@ export class IVRWaleService {
             first_name: 'Unknown',
             last_name: 'Caller',
             full_name: 'Unknown Caller',
-            lead_source: 'Inbound Call',
-            subsource: 'IVRWale',
+            lead_source: 'IVRWale',
+            subsource: 'Inbound Call',
             status: 'Contacted',
             description: `Auto-created from IVRWale inbound ${callStatus} call. DID: ${payload.virtual_number || payload.to_number || ''}`,
             assigned_to: agentId || null,
@@ -189,17 +210,26 @@ export class IVRWaleService {
       }
 
       // 5. Construct Call Log entry
+      const rawStart = (payload.call_start || payload.start_time || payload.start) as string | undefined;
+      const rawEnd = (payload.call_end || payload.end_time || payload.end) as string | undefined;
+
+      const parseDate = (d: string | undefined | null) => {
+        if (!d) return new Date().toISOString();
+        const dateObj = new Date(d);
+        return isNaN(dateObj.getTime()) ? new Date().toISOString() : dateObj.toISOString();
+      };
+
       const callLogData = {
         organization_id: organizationId,
         smartflo_call_id: callId, // Using smartflo_call_id for compatibility
         calling_platform: 'ivrwale',
         call_type: 'inbound',
-        caller_number: customerPhone || null,
-        called_number: payload.virtual_number || payload.to_number || null,
+        caller_number: customerPhone ? String(customerPhone) : null,
+        called_number: payload.virtual_number || payload.to_number || (payload.to ? String(payload.to) : null),
         call_status: callStatus,
         call_duration: duration,
-        call_start_time: payload.call_start ? new Date(payload.call_start).toISOString() : new Date().toISOString(),
-        call_end_time: payload.call_end ? new Date(payload.call_end).toISOString() : new Date().toISOString(),
+        call_start_time: parseDate(rawStart),
+        call_end_time: parseDate(rawEnd),
         recording_url: recordingUrl,
         agent_id: agentId,
         lead_id: leadId,
@@ -207,40 +237,67 @@ export class IVRWaleService {
         webhook_metadata: payload
       };
 
+      console.log('📝 [IVRWaleService] Database Call Log Data:', JSON.stringify(callLogData));
+
       // Save to database
       if (existingCall) {
-        await supabase
+        console.log(`📝 [IVRWaleService] Updating existing call log ID: ${existingCall.id}`);
+        const { error: updateError } = await supabase
           .from('call_logs')
           .update(callLogData)
           .eq('id', existingCall.id);
+        
+        if (updateError) {
+          console.error('❌ [IVRWaleService] Error updating call log in database:', updateError);
+        } else {
+          console.log('✅ [IVRWaleService] Call log updated successfully');
+        }
       } else {
-        await supabase
+        console.log('📝 [IVRWaleService] Inserting new call log');
+        const { error: insertError } = await supabase
           .from('call_logs')
           .insert(callLogData);
+        
+        if (insertError) {
+          console.error('❌ [IVRWaleService] Error inserting call log into database:', insertError);
+        } else {
+          console.log('✅ [IVRWaleService] Call log inserted successfully');
+        }
 
         // Update lead metrics if matched
         if (leadId) {
           // Increment call count & update activity time
-          const { data: leadData } = await supabase
+          const { data: leadData, error: fetchLeadError } = await supabase
             .from('leads')
             .select('call_count')
             .eq('id', leadId)
             .single();
 
+          if (fetchLeadError) {
+            console.error('❌ [IVRWaleService] Error fetching lead call count:', fetchLeadError);
+          }
+
           if (leadData) {
-            await supabase
+            const { error: updateLeadError } = await supabase
               .from('leads')
               .update({
                 call_count: (leadData.call_count || 0) + 1,
                 last_call_time: new Date().toISOString()
               })
               .eq('id', leadId);
+            
+            if (updateLeadError) {
+              console.error('❌ [IVRWaleService] Error updating lead call count:', updateLeadError);
+            } else {
+              console.log('✅ [IVRWaleService] Lead call count updated successfully');
+            }
           }
 
           // Create timeline log entry matching Lead Timeline Entry specs
           const durationStr = duration > 0 ? `${duration} Seconds` : '0 Seconds';
           const recText = recordingUrl ? 'Recording Available' : 'No Recording';
-          await supabase.from('timeline_events').insert({
+          
+          const { error: timelineError } = await supabase.from('timeline_events').insert({
             lead_id: leadId,
             event_type: 'call',
             event_subtype: 'inbound_call',
@@ -257,10 +314,16 @@ export class IVRWaleService {
               virtual_number: payload.virtual_number || null
             },
             priority: 'normal',
-            event_date: payload.call_start ? new Date(payload.call_start).toISOString() : new Date().toISOString(),
+            event_date: parseDate(rawStart),
             agent_id: agentId || organizationId,
             organization_id: organizationId
           });
+
+          if (timelineError) {
+            console.error('❌ [IVRWaleService] Error inserting timeline event:', timelineError);
+          } else {
+            console.log('✅ [IVRWaleService] Timeline event created successfully');
+          }
         }
       }
 
@@ -284,19 +347,20 @@ export class IVRWaleService {
     }
   }
 
-  /**
-   * Node-cron fallback synchronization: Fetch active configs, call IVRWale GET API, check for missed calls, and store them.
-   */
   static async syncMissingCalls(organizationId: string, apiToken: string): Promise<void> {
     try {
       if (!apiToken) return;
 
       const url = `http://198.56.17.9/api/calls?token=${apiToken}`;
       const response = await axios.get(url, { timeout: 10000 });
-      const apiCalls = response.data;
+      const apiResponse = response.data;
 
-      // Expecting array of call log records
-      if (apiCalls && Array.isArray(apiCalls) && apiCalls.length > 0) {
+      // Extract array of call log records from response.data if present, else fallback
+      const apiCalls = apiResponse && Array.isArray(apiResponse.data)
+        ? apiResponse.data
+        : (Array.isArray(apiResponse) ? apiResponse : null);
+
+      if (apiCalls && apiCalls.length > 0) {
         console.log(`🔄 [IVRWaleService] Running Cron Fallback Sync for org ${organizationId}. Fetched ${apiCalls.length} calls.`);
 
         for (const call of apiCalls) {
@@ -314,21 +378,21 @@ export class IVRWaleService {
 
           if (!existingCall) {
             console.log(`   ➕ [IVRWaleService] Cron Sync detected missing call log ${callId}. Re-processing via webhook flow.`);
-            // Normalize API format to webhook format if needed
+            // Normalize API format to webhook format
             const normalizedPayload: IVRWaleWebhookPayload = {
               uid: callId,
               from_number: call.from_number || call.caller || '',
               to_number: call.to_number || call.called || '',
               virtual_number: call.virtual_number || call.did || '',
-              agent_name: call.agent_name || '',
+              agent_name: call.agent_name || call.user || '',
               agent_number: call.agent_number || '',
               call_status: call.call_status ?? call.status ?? 0,
               duration: call.duration ?? 0,
               billsec: call.billsec ?? 0,
               play: call.play || call.recording_url || '',
-              call_start: call.call_start || call.start_time || '',
-              call_answer: call.call_answer || call.answer_time || '',
-              call_end: call.call_end || call.end_time || '',
+              call_start: call.call_start || call.start_time || call.start || '',
+              call_answer: call.call_answer || call.answer_time || call.answer || '',
+              call_end: call.call_end || call.end_time || call.end || '',
               ...call
             };
 
