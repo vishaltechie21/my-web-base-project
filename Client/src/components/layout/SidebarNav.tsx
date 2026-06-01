@@ -1032,15 +1032,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
       {profile?.role === 'organization' && (
         <div className={`mt-auto pt-4 border-t border-neutral-200 space-y-2 ${collapsed ? 'flex flex-col items-center' : ''}`}>
-       {/*   <NavItem
+          {<NavItem
             to="/active-sessions"
             icon={<i className="fas fa-user-clock" aria-hidden></i>}
             label="Active Sessions"
             onClick={onNavigate}
             collapsed={collapsed}
             {...guardProps}
-          /> */}
-         {/* <NavItem
+          />}
+          {/* <NavItem
             to="/performance-reports"
             icon={<i className="fas fa-chart-line" aria-hidden></i>}
             label="Performance Reports"
