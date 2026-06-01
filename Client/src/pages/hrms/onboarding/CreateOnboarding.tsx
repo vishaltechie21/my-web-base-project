@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
@@ -38,6 +38,7 @@ interface Department {
 export default function CreateOnboarding() {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -158,6 +159,22 @@ export default function CreateOnboarding() {
     loadData()
   }, [profile])
 
+  // Pre-fill form data from recruitment query params ("Promote to Onboarding" flow)
+  useEffect(() => {
+    const fromRecruitment = searchParams.get('from_recruitment')
+    if (!fromRecruitment) return
+
+    setFormData(prev => ({
+      ...prev,
+      name: searchParams.get('name') || prev.name,
+      email: searchParams.get('email') || prev.email,
+      phone: searchParams.get('phone')?.replace(/\D/g, '').slice(0, PHONE_LENGTH) || prev.phone,
+      date_of_joining: searchParams.get('date_of_joining') || prev.date_of_joining,
+      hr_manager_id: searchParams.get('hr_manager_id') || prev.hr_manager_id,
+      source: 'portal' as OnboardingSource,
+    }))
+  }, [searchParams])
+
   // Track if form has any data (excluding default values)
   const hasFormData = useMemo(() => {
     // Default values that shouldn't trigger form active state
@@ -244,7 +261,8 @@ export default function CreateOnboarding() {
       }
 
       // Validate required fields
-      if (!formData.name || !formData.email || !formData.department || !formData.hr_manager_id || !formData.date_of_joining) {
+      const isReportingManagerRequired = formData.role !== 'manager' && ['administrator', 'organization'].includes(profile?.role || '')
+      if (!formData.name || !formData.email || !formData.department || !formData.hr_manager_id || !formData.date_of_joining || (isReportingManagerRequired && !formData.reporting_manager_id)) {
         throw new Error('Please fill all required fields')
       }
 
@@ -301,6 +319,19 @@ export default function CreateOnboarding() {
       const service = new OnboardingManagementService(profile)
       const result = await service.createOnboarding(formData)
 
+      // If this onboarding was promoted from recruitment, mark the recruitment as onboarded
+      const fromRecruitmentId = searchParams.get('from_recruitment')
+      if (fromRecruitmentId) {
+        try {
+          await supabase
+            .from('recruitment_applications')
+            .update({ status: 'onboarded', updated_at: new Date().toISOString() })
+            .eq('id', fromRecruitmentId)
+        } catch (err) {
+          console.error('Failed to update recruitment status to onboarded:', err)
+        }
+      }
+
       // Navigate to detail page
       navigate(`/hrms/onboarding/${result.onboarding.id}`, {
         state: { message: 'Onboarding created successfully' }
@@ -354,6 +385,23 @@ export default function CreateOnboarding() {
         <div className="mb-6 p-4 bg-error/10 border border-error/20 rounded-lg text-error">
           <i className="fas fa-exclamation-circle mr-2"></i>
           {error}
+        </div>
+      )}
+
+      {searchParams.get('from_recruitment') && (
+        <div className="mb-6 p-4 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+            <i className="fas fa-user-check text-emerald-600"></i>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-emerald-800">
+              <i className="fas fa-arrow-circle-up mr-1.5"></i>
+              Promoted from Recruitment
+            </p>
+            <p className="text-xs text-emerald-600 mt-0.5">
+              Candidate details have been pre-filled from the recruitment phase. Please review and complete the remaining fields.
+            </p>
+          </div>
         </div>
       )}
 
@@ -648,14 +696,17 @@ export default function CreateOnboarding() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">Reporting Manager</label>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Reporting Manager {formData.role !== 'manager' && <span className="text-error">*</span>}
+            </label>
             <select
               value={formData.reporting_manager_id || ''}
               onChange={(e) => setFormData({ ...formData, reporting_manager_id: e.target.value || undefined })}
               disabled={formData.role === 'manager' || !['administrator', 'organization'].includes(profile?.role || '')}
+              required={formData.role !== 'manager' && ['administrator', 'organization'].includes(profile?.role || '')}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-neutral-100"
             >
-              <option value="">Select Reporting Manager (Optional)</option>
+              <option value="">{formData.role === 'manager' ? 'N/A' : 'Select Reporting Manager'}</option>
               {managers.map(manager => (
                 <option key={manager.id} value={manager.id}>{manager.name} ({manager.email})</option>
               ))}

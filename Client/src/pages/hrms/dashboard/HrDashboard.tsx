@@ -109,10 +109,9 @@ export default function HrDashboard() {
           </div>
           <div>
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">HR Dashboard</h1>
-            <p className="text-neutral-600 text-lg">Monitor all your employees at a glance</p>
+            <p className="text-neutral-600 text-lg">Monitor only the employees assigned to you</p>
           </div>
         </div>
-        <p className="text-neutral-600 text-lg">Monitor only the employees assigned to you</p>
       </div>
 
       {profile && <NoticeBoard profile={profile} />}

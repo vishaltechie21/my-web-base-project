@@ -28,7 +28,7 @@ export const previewDocument = async (
     mimeType.includes('presentationml') ||
     mimeType.includes('csv')
 
-  const isPublicUrl = url.startsWith('http')
+  const isPublicUrl = cleanUrl.startsWith('http')
 
   const commonSwalConfig = {
     padding: '1.25rem',

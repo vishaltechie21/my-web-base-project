@@ -2,43 +2,9 @@ import { Request, Response } from 'express'
 import jwt from 'jsonwebtoken'
 import { supabase } from '../config/database.js'
 import { verifyPassword } from '../utils/passwordHash.js'
-import geoip from 'geoip-lite'
-import { UAParser } from 'ua-parser-js'
+import { getDeviceInfo, getLocationFromIp, getClientIp, isPrivateIp, cleanIpPrefix, getCountryName } from '../utils/sessionUtils.js'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
-
-function getDeviceInfo(userAgent: string): { browser: string; device: string; os: string } {
-  const parser = new UAParser()
-  parser.setUA(userAgent)
-  const result = parser.getResult()
-
-  const browser = result.browser.name || 'Unknown'
-  const device = result.device.type === 'mobile' ? 'Mobile' : 'Desktop'
-  const os = result.os.name ? `${result.os.name} ${result.os.version || ''}`.trim() : 'Unknown'
-
-  return { browser, device, os: os || 'Unknown' }
-}
-
-function getLocationFromIp(ip: string): { city: string | null; country: string | null } {
-  // Handle localhost/loopback IPs
-  if (ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1') {
-    return { city: 'Local', country: 'Local' }
-  }
-
-  // Handle IPv6 localhost
-  if (ip.startsWith('::ffff:')) {
-    ip = ip.replace('::ffff:', '')
-  }
-
-  const geo = geoip.lookup(ip)
-  if (geo) {
-    return {
-      city: geo.city || null,
-      country: geo.country || null
-    }
-  }
-  return { city: null, country: null }
-}
 
 export class AuthController {
   /**
@@ -108,8 +74,22 @@ export class AuthController {
       // 6. Create user session record with the JWT token (optional - only if table exists)
       const userAgent = req.headers['user-agent'] || ''
       const { browser, device, os } = getDeviceInfo(userAgent)
-      const ipAddress = req.ip || req.socket?.remoteAddress || 'Unknown'
-      const { city, country } = getLocationFromIp(ipAddress)
+      
+      // Robust IP detection using sessionUtils
+      // Prioritize client-provided IP if server-detected IP is private (local testing)
+      let ipAddress = getClientIp(req)
+      const providedIp = req.body.clientIp ? cleanIpPrefix(req.body.clientIp) : null;
+      
+      if (providedIp && isPrivateIp(ipAddress)) {
+        ipAddress = providedIp;
+      }
+      
+      // Get location details, prioritizing client-provided city and country
+      const geoLoc = getLocationFromIp(ipAddress)
+      const city = req.body.clientCity || geoLoc.city
+      const country = req.body.clientCountry 
+        ? (req.body.clientCountry.length === 2 ? getCountryName(req.body.clientCountry) : req.body.clientCountry)
+        : geoLoc.country
 
       let sessionId: string | null = null;
       try {

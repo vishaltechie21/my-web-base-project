@@ -48,6 +48,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_lost_deals: 'Access to view lost deals history',
   access_reopen_requests: 'Access to view and manage deal reopen requests',
   create_task: 'Allow creating new tasks on leads and deals',
+  recruitment: 'Manage job applications and recruitment',
   access_agent_filter: 'Allow to view agent filter with CallerDesk availability active',
   access_agent_filter_leads: 'Allow to view agent filter in Leads with CallerDesk availability active',
   access_agent_filter_tasks: 'Allow to view agent filter in Tasks with CallerDesk availability active',
@@ -55,6 +56,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   access_agent_filter_deals: 'Allow to view agent filter in Deals with CallerDesk availability active',
   manage_unit_timeline: 'Allow editing and deleting events in the Unit Timeline',
   edit_unit_btn: 'Allow updating unit details',
+  can_export_units: 'Allow exporting unit details to Excel',
   only_view_available_units: 'Only allow to view available units',
   module_access_leads: 'Allow access to Leads module',
   module_access_deals: 'Allow access to Deal Management module',
@@ -91,6 +93,7 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'access_agent_filter_deals',
   'manage_unit_timeline',
   'edit_unit_btn',
+  'can_export_units',
   'only_view_available_units',
   'module_access_leads',
   'module_access_deals',
@@ -123,7 +126,8 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'manage_payroll_management',
   'configure_biometric',
   'manage_hr_tasks',
-  'manage_departments'
+  'manage_departments',
+  'recruitment'
 ]
 
 // Cache for organization permissions to avoid repeated DB calls
