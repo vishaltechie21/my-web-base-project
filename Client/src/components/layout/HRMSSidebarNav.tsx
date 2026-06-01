@@ -204,13 +204,10 @@ export default function HRMSSidebarNav({
       isOrganization ||
       hasPermissionSync(profile, "manage_departments", contextPermissions)
     );
-    
   const canManageRecruitment =
-    !isAgent && (
-      isAdministrator ||
-      isOrganization ||
-      hasPermissionSync(profile, "recruitment", contextPermissions)
-    );
+    isAdministrator ||
+    isOrganization ||
+    hasPermissionSync(profile, "recruitment", contextPermissions);
 
   // Show sections based on permissions - strict permission control
   const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees;

@@ -55,7 +55,7 @@ export default function Tasks() {
       userTasks = userTasks.filter(t => t.assigned_to === profile?.id)
     }
     setTasks(userTasks)
-  }, [profile?.role, profile?.id])
+  }, [profile])
 
   const [employees, setEmployees] = useState<TaskAssignableUser[]>([])
   const [showCreateModal, setShowCreateModal] = useState(false)
