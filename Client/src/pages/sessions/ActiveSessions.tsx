@@ -1,50 +1,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { NavLink } from 'react-router-dom'
-import { sessionManagementService, type UserSession, type UserActivityLog } from '../../services/sessionManagementService'
-import { useSocketContext } from '../../hooks/useSocketContext'
+import { sessionManagementService, type UserSession } from '../../services/sessionManagementService'
 import { toast } from 'sonner'
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 import StatCard from '../../components/StatCards'
 import ConfirmationDialog from '../../components/ConfirmationDialog'
 import { formatDate } from '../../utils/dateFormat'
-
-const formatDateTime = (dateStr: string | Date) => {
-  const date = dateStr instanceof Date ? dateStr : new Date(dateStr);
-  if (isNaN(date.getTime())) return String(dateStr);
-  const d = String(date.getDate()).padStart(2, '0');
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const y = date.getFullYear();
-  let hours = date.getHours();
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  const seconds = String(date.getSeconds()).padStart(2, '0');
-  const ampm = hours >= 12 ? 'PM' : 'AM';
-  hours = hours % 12;
-  hours = hours ? hours : 12; // the hour '0' should be '12'
-  const h = String(hours).padStart(2, '0');
-  return `${d}/${m}/${y} ${h}:${minutes}:${seconds} ${ampm}`;
-};
-
-const formatDetails = (details: Record<string, unknown> | unknown) => {
-  if (!details || typeof details !== 'object' || Object.keys(details).length === 0) return '-';
-  
-  return Object.entries(details)
-    .filter(([key, value]) => {
-      if (value === null || value === undefined || value === '') return false;
-      if (key === 'session_id' || key === 'organization_id' || key === 'user_id' || key === 'id') return false;
-      return true;
-    })
-    .map(([key, value]) => {
-      let displayKey = key;
-      if (key === 'pathname') displayKey = 'Path';
-      else if (key === 'search') displayKey = 'Search';
-      else displayKey = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-      
-      const displayValue = typeof value === 'object' ? JSON.stringify(value) : String(value);
-      return `${displayKey}: ${displayValue}`;
-    })
-    .join(', ');
-};
 
 export default function ActiveSessionsPage() {
   const [sessions, setSessions] = useState<UserSession[]>([])
@@ -55,8 +15,13 @@ export default function ActiveSessionsPage() {
  const [itemsPerPage, setItemsPerPage] = useState<number>(10)
   const [showRevokeDialog, setShowRevokeDialog] = useState(false)
   const [sessionToRevoke, setSessionToRevoke] = useState<string | null>(null)
+  const [now, setNow] = useState(new Date())
 
-  const { socket, isConnected } = useSocketContext()
+  // Update "now" every minute to keep active durations fresh
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000)
+    return () => clearInterval(timer)
+  }, [])
 
   const getAvatarColor = (name: string) => {
     const colors = [
@@ -168,105 +133,6 @@ export default function ActiveSessionsPage() {
       setSessionToRevoke(null)
     }
   }
-
-  const handleDownloadLogs = async (session: UserSession) => {
-    if (!socket || !isConnected) {
-      toast.error('WebSocket not connected. Please try again in a moment.', { id: 'download-logs' });
-      return;
-    }
-
-    try {
-      toast.loading('Preparing log file...', { id: 'download-logs' });
-
-      // Use Socket.IO acknowledgement callback to get the response
-      socket.emit('get-session-activity-logs', { sessionId: session.id }, (response: { success: boolean; data?: UserActivityLog[]; error?: string }) => {
-        if (!response?.success) {
-          toast.error(response?.error || 'Failed to fetch logs from server.', { id: 'download-logs' });
-          return;
-        }
-
-        const logs: UserActivityLog[] = response.data || [];
-
-        if (logs.length === 0) {
-          toast.error('No activity logs found for this session.', { id: 'download-logs' });
-          return;
-        }
-
-        // Generate PDF using jsPDF
-        const doc = new jsPDF();
-        const pageWidth = doc.internal.pageSize.getWidth();
-        
-        // Header - Title
-        doc.setFontSize(20);
-        doc.setTextColor(67, 56, 202); // Primary Indigo color
-        doc.text('ACTIVITY LOG REPORT', pageWidth / 2, 20, { align: 'center' });
-        
-        // Header - Metadata
-        doc.setFontSize(10);
-        doc.setTextColor(100, 116, 139); // Slate color
-        doc.text(`Generated on: ${formatDateTime(new Date())}`, pageWidth - 15, 30, { align: 'right' });
-        
-        doc.setDrawColor(226, 232, 240); // Border color
-        doc.line(15, 35, pageWidth - 15, 35);
-        
-        // Session Info Block
-        doc.setFontSize(12);
-        doc.setTextColor(30, 41, 59); // Dark slate
-        doc.text('Session Information', 15, 45);
-        
-        doc.setFontSize(10);
-        doc.text(`User: ${session.profiles?.name || 'Unknown'} (${session.profiles?.email || 'N/A'})`, 15, 52);
-        doc.text(`Session ID: ${session.id}`, 15, 58);
-        doc.text(`Login Time: ${formatDateTime(session.login_at)}`, 15, 64);
-        doc.text(`IP Address: ${session.ip_address || 'N/A'}`, pageWidth / 2 + 10, 52);
-        doc.text(`Device: ${session.os || 'N/A'} / ${session.browser || 'N/A'}`, pageWidth / 2 + 10, 58);
-        doc.text(`Status: ${session.is_active ? 'Active' : 'Logged Out'}`, pageWidth / 2 + 10, 64);
-        
-        // Logs Table
-        const tableData = logs.map(log => [
-          formatDateTime(log.created_at),
-          (log.activity_type || 'action').toUpperCase(),
-          log.activity_name,
-          formatDetails(log.details)
-        ]);
-        
-        autoTable(doc, {
-          startY: 75,
-          head: [['Timestamp', 'Type', 'Activity Name', 'Details']],
-          body: tableData,
-          headStyles: { fillColor: [67, 56, 202], textColor: 255, fontStyle: 'bold' },
-          alternateRowStyles: { fillColor: [248, 250, 252] },
-          margin: { top: 75 },
-          styles: { fontSize: 9, cellPadding: 3 },
-          columnStyles: {
-            0: { cellWidth: 40 },
-            1: { cellWidth: 25 },
-            2: { cellWidth: 60 },
-            3: { cellWidth: 'auto' }
-          }
-        });
-        
-        // Footer
-        const totalPages = (doc as unknown as { internal: { getNumberOfPages: () => number } }).internal.getNumberOfPages();
-        for (let i = 1; i <= totalPages; i++) {
-          doc.setPage(i);
-          doc.setFontSize(8);
-          doc.setTextColor(150);
-          doc.text(`Page ${i} of ${totalPages}`, pageWidth / 2, doc.internal.pageSize.getHeight() - 10, { align: 'center' });
-          doc.text('Maxpine CRM - Secure Audit Log', 15, doc.internal.pageSize.getHeight() - 10);
-        }
-        
-        // Save PDF
-        const fileName = `log_${session.profiles?.name?.replace(/\s+/g, '_') || 'user'}_${session.id.substring(0, 8)}.pdf`;
-        doc.save(fileName);
-
-        toast.success('PDF report generated successfully.', { id: 'download-logs' });
-      });
-    } catch (error) {
-      console.error('Error downloading logs:', error);
-      toast.error('Failed to generate log file.', { id: 'download-logs' });
-    }
-  };
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -410,9 +276,6 @@ export default function ActiveSessionsPage() {
                   Activity
                 </th>
                 <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
-                  Download
-                </th>
-                <th className="px-8 py-5 text-xs font-bold text-neutral-500 uppercase tracking-wider text-center">
                   Action
                 </th>
               </tr>
@@ -420,7 +283,7 @@ export default function ActiveSessionsPage() {
             <tbody className="divide-y divide-neutral-100 bg-white">
               {isLoading ? (
                 <tr>
-                  <td colSpan={10} className="px-8 py-16 text-center">
+                  <td colSpan={9} className="px-8 py-16 text-center">
                     <div className="flex flex-col justify-center items-center gap-3">
                       <i className="fas fa-spinner fa-spin text-[var(--color-primary)] text-3xl" aria-hidden></i>
                       <span className="text-sm text-[var(--color-text-secondary)] font-medium">Loading sessions...</span>
@@ -429,7 +292,7 @@ export default function ActiveSessionsPage() {
                 </tr>
               ) : paginatedSessions.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="px-8 py-16 text-center text-[var(--color-text-secondary)]">
+                  <td colSpan={9} className="px-8 py-16 text-center text-[var(--color-text-secondary)]">
                     <div className="flex flex-col items-center gap-3">
                       <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-2">
                         <i className="fas fa-users text-neutral-400 text-3xl" aria-hidden></i>
@@ -488,19 +351,34 @@ export default function ActiveSessionsPage() {
                     {/* IP ADDRESS */}
                     <td className="px-8 py-5">
                       <div className="flex flex-col items-center">
-                        <span className="text-sm text-[var(--color-text-secondary)] font-mono bg-neutral-100 px-2.5 py-1 rounded-md">
-                          {session.ip_address || 'N/A'}
+                        <span className="text-sm text-[var(--color-text-secondary)] font-mono bg-neutral-100 px-2.5 py-1 rounded-md border border-neutral-200 shadow-sm">
+                          {session.ip_address && session.ip_address !== 'Unknown' 
+                            ? (session.ip_address.startsWith('::ffff:') ? session.ip_address.replace('::ffff:', '') : session.ip_address)
+                            : 'N/A'}
                         </span>
                       </div>
                     </td>
 
                     {/* LOCATION */}
                     <td className="px-8 py-5">
-                      <div className="flex flex-col items-center text-center text-sm text-[var(--color-text-secondary)]">
-                        <div className="w-8 h-8 bg-neutral-100 rounded-full flex items-center justify-center mb-1 text-primary/70">
-                          <i className="fas fa-map-marker-alt" aria-hidden></i>
+                      <div className="flex flex-col items-center text-center text-sm">
+                        <div className="w-7 h-7 bg-neutral-100 rounded-full flex items-center justify-center mb-1.5 text-indigo-500/80 shadow-sm border border-neutral-200">
+                          <i className="fas fa-map-marker-alt text-[11px]" aria-hidden></i>
                         </div>
-                        <span>{session.location_city || 'Unknown'}, {session.location_country || 'Unknown'}</span>
+                        <span className="font-semibold text-neutral-800 whitespace-nowrap">
+                          {session.location_city 
+                            ? session.location_city.split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ')
+                            : 'Unknown City'}
+                        </span>
+                        <span className="text-xs text-neutral-500 font-medium">
+                          {(() => {
+                            const country = session.location_country;
+                            if (!country) return 'Unknown Country';
+                            if (country === 'IN' || country.toLowerCase() === 'india') return 'India';
+                            if (country === 'US' || country.toLowerCase() === 'united states') return 'United States';
+                            return country;
+                          })()}
+                        </span>
                       </div>
                     </td>
 
@@ -520,9 +398,17 @@ export default function ActiveSessionsPage() {
                     <td className="px-8 py-5">
                       <div className="flex flex-col items-center">
                         {session.is_active ? (
-                          <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--color-success)] px-3 py-1 bg-[var(--color-success)]/10 rounded-full animate-pulse">
-                            <i className="fas fa-clock text-xs"></i>
-                            Active now
+                          <div className="flex items-center gap-2 text-sm font-bold text-[var(--color-success)] px-3 py-1 bg-[var(--color-success)]/10 rounded-full">
+                            <span className="w-2 h-2 rounded-full bg-[var(--color-success)] animate-pulse"></span>
+                            {(() => {
+                              const loginTime = new Date(session.login_at).getTime();
+                              const diffMs = now.getTime() - loginTime;
+                              const diffHrs = diffMs / (1000 * 60 * 60);
+                              
+                              if (diffHrs < 0.017) return 'Just now'; // less than 1 min
+                              if (diffHrs < 1) return `${(diffHrs * 60).toFixed(0)}m`;
+                              return `${diffHrs.toFixed(1)}h`;
+                            })()}
                           </div>
                         ) : session.active_duration ? (
                           <span className="text-sm font-medium text-[var(--color-text-secondary)] px-3 py-1 bg-neutral-100 rounded-full">
@@ -545,7 +431,8 @@ export default function ActiveSessionsPage() {
                             Active
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-neutral-100 text-neutral-500 border border-neutral-200">
+                          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-neutral-100 text-neutral-500 border border-neutral-200 shadow-sm">
+                            <span className="w-1.5 h-1.5 rounded-full bg-neutral-400 mr-2"></span>
                             Logged out
                           </span>
                         )}
@@ -553,42 +440,18 @@ export default function ActiveSessionsPage() {
                     </td>
 
                     {/* ACTIVITY */}
-                    <td className="px-8 py-5">
-                      <div className="flex flex-col items-center">
-                        <NavLink
-                          to={`/activity-logs?session_id=${session.id}`}
-                          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--color-primary)]/5 text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:!text-white transition-all duration-200 border border-[var(--color-primary)]/10 shadow-sm group"
-                          title="View detailed activity logs"
-                        >
-                          <i className={`fas ${session.last_activity?.includes('login') ? 'fa-sign-in-alt' :
-                              session.last_activity?.includes('lead') ? 'fa-user-plus' :
-                                session.last_activity?.includes('delete') ? 'fa-trash-alt' :
-                                  session.last_activity?.includes('assign') ? 'fa-user-tag' :
-                                    'fa-mouse-pointer'
-                            } text-xs group-hover:scale-110 group-hover:!text-white transition-transform`}></i>
-                          <span className="text-sm font-bold truncate max-w-[120px] group-hover:!text-white">
-                            {session.last_activity?.replace(/_/g, ' ') || 'Activity'}
-                          </span>
-                        </NavLink>
-                      </div>
-                    </td>
-
-                    {/* DOWNLOAD */}
-                    <td className="px-8 py-5">
-                      <div className="flex flex-col items-center">
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadLogs(session)}
-                          className="w-10 h-10 flex items-center justify-center text-[var(--color-primary)] hover:text-white transition-all rounded-full hover:bg-[var(--color-primary)] border border-[var(--color-primary)]/20 cursor-pointer shadow-sm active:scale-95"
-                          title="Download session logs"
-                        >
-                          <i className="fas fa-download text-sm" aria-hidden></i>
-                        </button>
-                      </div>
+                    <td className="px-8 py-5 text-center">
+                      <NavLink
+                        to={`/activity-logs?session_id=${session.id}`}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-50 text-indigo-700 rounded-lg hover:bg-indigo-100 transition-all duration-200 border border-indigo-200 shadow-sm group"
+                      >
+                        <i className="fas fa-mouse-pointer text-xs group-hover:scale-110 transition-transform" aria-hidden></i>
+                        <span className="text-xs font-bold">Activity</span>
+                      </NavLink>
                     </td>
 
                     {/* ACTION */}
-                    <td className="px-8 py-5">
+                    <td className="px-8 py-5 text-center">
                       <div className="flex flex-col items-center">
                         {session.is_active ? (
                           <button

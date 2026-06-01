@@ -2712,17 +2712,17 @@ export default function App() {
                           />
 
                           <Route path="/active-sessions" element={
-                            <RoleGuard allowedRoles={['organization']}>
+                            <RoleGuard allowedRoles={['organization', 'administrator', 'super_admin']}>
                               <ActiveSessions />
                             </RoleGuard>
                           } />
                           <Route path="/performance-reports" element={
-                            <RoleGuard allowedRoles={['organization']}>
+                            <RoleGuard allowedRoles={['organization', 'administrator', 'super_admin']}>
                               <ReportsPage />
                             </RoleGuard>
                           } />
                           <Route path="/activity-logs" element={
-                            <RoleGuard allowedRoles={['organization']}>
+                            <RoleGuard allowedRoles={['organization', 'administrator', 'super_admin']}>
                               <ActivityLogs />
                             </RoleGuard>
                           } />

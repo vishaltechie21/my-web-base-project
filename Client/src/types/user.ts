@@ -95,6 +95,7 @@ export type OrganizationPermission =
   | 'access_agent_filter_deals'
   | 'manage_unit_timeline'
   | 'edit_unit_btn'
+  | 'can_export_units'
   | 'only_view_available_units'
   | 'module_access_leads'
   | 'module_access_deals'
