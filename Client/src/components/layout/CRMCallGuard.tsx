@@ -5,12 +5,13 @@ import { usePermissions } from "./permissions-context";
 import {
   canUserViewCallHistory,
   canUserViewCallerDesk,
+  canUserViewIvrWale,
 } from "../../utils/crmAccess";
 import Loader from "../Loader";
 
 interface CRMCallGuardProps {
   children: ReactNode;
-  type: "history" | "caller-desk";
+  type: "history" | "caller-desk" | "ivrwale";
   redirectTo?: string;
 }
 
@@ -41,6 +42,8 @@ export function CRMCallGuard({
     hasAccess = canUserViewCallHistory(user, hasPermission, hasFeature);
   } else if (type === "caller-desk") {
     hasAccess = canUserViewCallerDesk(user, hasPermission, hasFeature);
+  } else if (type === "ivrwale") {
+    hasAccess = canUserViewIvrWale(user, hasPermission, hasFeature);
   }
 
   if (!hasAccess) {

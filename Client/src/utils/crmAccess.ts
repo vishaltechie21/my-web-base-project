@@ -237,6 +237,26 @@ export function canUserViewCallerDesk(
 }
 
 /**
+ * Checks if a user has access to IVRWale call logs
+ */
+export function canUserViewIvrWale(
+  profile: CrmUserProfile | null,
+  hasPermission: (permission: OrganizationPermission) => boolean,
+  hasFeature: (feature: CRMFeature) => boolean
+): boolean {
+  if (!profile) return false;
+
+  // Administrators check features
+  if (profile.role === 'administrator') return hasFeature('calling');
+
+  // Organization, Manager, and Agent roles always have access if feature is enabled
+  if (['organization', 'manager', 'agent'].includes(profile.role) && hasFeature('calling')) return true;
+
+  // Check for explicit call permissions
+  return hasPermission('access_caller_desk');
+}
+
+/**
  * Checks if a user has access to view all active deals
  */
 export function canUserViewDeals(

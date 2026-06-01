@@ -202,6 +202,14 @@ export function getRoleBasedRoute(
       other: '/calls/caller-desk',
       administrator: '/calls/caller-desk',
     },
+    '/calls/ivr-wale': {
+      agent: '/calls/ivr-wale',
+      manager: '/calls/ivr-wale',
+      channel_partner: '/calls/ivr-wale',
+      organization: '/organization/calls/ivr-wale',
+      other: '/calls/ivr-wale',
+      administrator: '/calls/ivr-wale',
+    },
     '/activities': {
       agent: '/agent/tasks/open',
       manager: '/manager/tasks/open',

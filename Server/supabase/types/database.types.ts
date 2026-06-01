@@ -740,6 +740,59 @@ export type Database = {
           },
         ]
       }
+      calling_platforms: {
+        Row: {
+          api_token: string | null
+          created_at: string
+          did_number: string | null
+          id: string
+          organization_id: string
+          platform_name: string
+          provider: string
+          status: string
+          updated_at: string
+          virtual_number: string | null
+          webhook_secret: string
+          webhook_url: string | null
+        }
+        Insert: {
+          api_token?: string | null
+          created_at?: string
+          did_number?: string | null
+          id?: string
+          organization_id: string
+          platform_name: string
+          provider: string
+          status?: string
+          updated_at?: string
+          virtual_number?: string | null
+          webhook_secret: string
+          webhook_url?: string | null
+        }
+        Update: {
+          api_token?: string | null
+          created_at?: string
+          did_number?: string | null
+          id?: string
+          organization_id?: string
+          platform_name?: string
+          provider?: string
+          status?: string
+          updated_at?: string
+          virtual_number?: string | null
+          webhook_secret?: string
+          webhook_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calling_platforms_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chats: {
         Row: {
           buyer_id: string | null
@@ -1854,7 +1907,7 @@ export type Database = {
           last_updated_at: string | null
           last_updated_by: string | null
           notes: string | null
-          organization_id: string
+          organization_id: string | null
           performance_impacted: boolean
           priority: Database["public"]["Enums"]["hrms_task_priority"]
           status: Database["public"]["Enums"]["hrms_task_status"]
@@ -1876,7 +1929,7 @@ export type Database = {
           last_updated_at?: string | null
           last_updated_by?: string | null
           notes?: string | null
-          organization_id: string
+          organization_id?: string | null
           performance_impacted?: boolean
           priority?: Database["public"]["Enums"]["hrms_task_priority"]
           status?: Database["public"]["Enums"]["hrms_task_status"]
@@ -1898,7 +1951,7 @@ export type Database = {
           last_updated_at?: string | null
           last_updated_by?: string | null
           notes?: string | null
-          organization_id?: string
+          organization_id?: string | null
           performance_impacted?: boolean
           priority?: Database["public"]["Enums"]["hrms_task_priority"]
           status?: Database["public"]["Enums"]["hrms_task_status"]
@@ -3200,6 +3253,8 @@ export type Database = {
           hold_valid_till: string | null
           id: string
           length: number | null
+          overdue_price: number | null
+          overdue_price_date: string | null
           plot_number: string
           plot_size: string | null
           price: number | null
@@ -3226,6 +3281,8 @@ export type Database = {
           hold_valid_till?: string | null
           id?: string
           length?: number | null
+          overdue_price?: number | null
+          overdue_price_date?: string | null
           plot_number: string
           plot_size?: string | null
           price?: number | null
@@ -3252,6 +3309,8 @@ export type Database = {
           hold_valid_till?: string | null
           id?: string
           length?: number | null
+          overdue_price?: number | null
+          overdue_price_date?: string | null
           plot_number?: string
           plot_size?: string | null
           price?: number | null
@@ -4137,6 +4196,119 @@ export type Database = {
           },
         ]
       }
+      user_activity_logs: {
+        Row: {
+          activity_name: string
+          activity_type: string
+          created_at: string | null
+          details: Json | null
+          id: string
+          ip_address: string | null
+          session_id: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          activity_name: string
+          activity_type: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+          ip_address?: string | null
+          session_id?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          activity_name?: string
+          activity_type?: string
+          created_at?: string | null
+          details?: Json | null
+          id?: string
+          ip_address?: string | null
+          session_id?: string | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_activity_logs_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "user_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_activity_logs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_sessions: {
+        Row: {
+          active_duration: number | null
+          browser: string | null
+          created_at: string | null
+          device: string | null
+          id: string
+          ip_address: string | null
+          is_active: boolean | null
+          location_city: string | null
+          location_country: string | null
+          login_at: string | null
+          logout_at: string | null
+          os: string | null
+          session_token: string | null
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          active_duration?: number | null
+          browser?: string | null
+          created_at?: string | null
+          device?: string | null
+          id?: string
+          ip_address?: string | null
+          is_active?: boolean | null
+          location_city?: string | null
+          location_country?: string | null
+          login_at?: string | null
+          logout_at?: string | null
+          os?: string | null
+          session_token?: string | null
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          active_duration?: number | null
+          browser?: string | null
+          created_at?: string | null
+          device?: string | null
+          id?: string
+          ip_address?: string | null
+          is_active?: boolean | null
+          location_city?: string | null
+          location_country?: string | null
+          login_at?: string | null
+          logout_at?: string | null
+          os?: string | null
+          session_token?: string | null
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_sessions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_subscriptions: {
         Row: {
           auto_renew: boolean | null
@@ -4825,7 +4997,12 @@ export type Database = {
       appraisal_feedback_type: "strength" | "improvement_area" | "goal"
       appraisal_status: "draft" | "in_progress" | "completed" | "cancelled"
       attendance_source: "biometric" | "manual" | "mobile_app"
-      attendance_status: "present" | "absent" | "half_day" | "on_leave"
+      attendance_status:
+        | "present"
+        | "absent"
+        | "half_day"
+        | "on_leave"
+        | "short_leave"
       biometric_sync_status: "success" | "failed" | "partial"
       biometric_sync_type: "attendance" | "users" | "full"
       crm_lead_priority: "Normal" | "High" | "Urgent"
@@ -5036,7 +5213,13 @@ export const Constants = {
       appraisal_feedback_type: ["strength", "improvement_area", "goal"],
       appraisal_status: ["draft", "in_progress", "completed", "cancelled"],
       attendance_source: ["biometric", "manual", "mobile_app"],
-      attendance_status: ["present", "absent", "half_day", "on_leave"],
+      attendance_status: [
+        "present",
+        "absent",
+        "half_day",
+        "on_leave",
+        "short_leave",
+      ],
       biometric_sync_status: ["success", "failed", "partial"],
       biometric_sync_type: ["attendance", "users", "full"],
       crm_lead_priority: ["Normal", "High", "Urgent"],
