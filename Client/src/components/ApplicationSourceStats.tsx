@@ -17,7 +17,7 @@ export default function ApplicationSourceStats({
   const [startIndex, setStartIndex] = useState(0)
   const [isScrolling, setIsScrolling] = useState(false)
 
-  const cardsToShow = 5
+  const cardsToShow = 4
 
   // Compute stats from applications prop
   const sourceCountMap = applications.reduce((acc, app) => {
@@ -39,6 +39,7 @@ export default function ApplicationSourceStats({
   }, {} as Record<string, number>)
 
   const stats = Object.keys(sourceCountMap)
+    .filter(source => source.toLowerCase() !== 'linkedin')
     .map(source => ({
       source,
       count: sourceCountMap[source]
@@ -192,7 +193,7 @@ export default function ApplicationSourceStats({
                 <div
                   key={stat.source}
                   onClick={() => handleCardClick(stat.source)}
-                  className={`group flex-none w-full md:w-[calc(50%-12px)] lg:w-[calc(33.333%-11px)] xl:w-[calc(20%-13px)] rounded-xl p-5 transition-all duration-300 cursor-pointer bg-white border border-neutral-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] ${activeFilter === stat.source
+                  className={`group flex-none w-full md:w-[calc(50%-8px)] lg:w-[calc(33.333%-10.66px)] xl:w-[calc(25%-12px)] rounded-xl p-5 transition-all duration-300 cursor-pointer bg-white border border-neutral-100 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] ${activeFilter === stat.source
                     ? 'ring-2 ring-primary border-primary'
                     : 'hover:shadow-[0_8px_30px_-4px_rgba(0,0,0,0.1)] hover:-translate-y-1'
                     }`}
