@@ -125,8 +125,8 @@ export class TimelineWriteService {
       .insert({
         lead_id: leadId,
         entity_type: entity_type || 'lead',
-        event_type: resolvedType,
-        event_subtype: resolvedSubtype,
+        event_type: body.event_type,
+        event_subtype: body.event_subtype,
         title: body.title,
         description: body.description ?? null,
         metadata: (body.metadata ?? {}) as Record<string, unknown>,
