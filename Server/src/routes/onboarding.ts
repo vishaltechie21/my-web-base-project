@@ -21,6 +21,7 @@ router.get('/dashboard-stats', OnboardingController.getDashboardStats);
 router.get('/my-status', OnboardingController.getMyOnboardingStatus);
 router.get('/has-default-checklist', OnboardingController.hasDefaultChecklist);
 router.get('/:id', OnboardingController.getOnboardingById);
+router.delete('/:id', OnboardingController.deleteOnboarding);
 router.post('/start', OnboardingController.startOnboarding);
 router.post('/approve', OnboardingController.approveOnboarding);
 router.post('/reject', OnboardingController.rejectOnboarding);

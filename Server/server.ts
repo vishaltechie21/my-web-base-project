@@ -95,7 +95,10 @@ import taskRoutes from './src/routes/task.js';
 import userNotificationRoutes from './src/routes/userNotifications.js';
 import projectAgentRoutes from './src/routes/projectAgents.js';
 import managerRoutes from './src/routes/manager.js';
+import jobApplicationRoutes from './src/routes/jobApplication.js';
+import recruitmentRoutes from './src/routes/recruitment.js';
 import sessionManagementRoutes from './src/routes/sessionManagement.js';
+
 
 
 
@@ -419,6 +422,8 @@ app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
 app.use('/api/performance', performanceRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/job-applications', jobApplicationRoutes);
+app.use('/api/recruitment', recruitmentRoutes);
 app.use('/api/admin/analytics', adminAnalyticsRoutes);
 app.use('/api/appraisal', appraisalRoutes);
 app.use('/api/housing', housingRoutes);
