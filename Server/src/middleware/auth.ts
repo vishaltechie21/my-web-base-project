@@ -23,8 +23,15 @@ export interface CustomRequest extends Request {
  */
 export async function authenticateJWT(req: CustomRequest, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization
+  let token = ''
 
-  if (!authHeader) {
+  if (authHeader) {
+    token = (authHeader.split(' ')[1] || '').trim()
+  } else if (req.query.token) {
+    token = String(req.query.token).trim()
+  }
+
+  if (!token) {
     // Fallback to legacy headers (x-user-id, x-user-role) ONLY in dev if token is missing
     // or if we're gradually migrating. But for security, we should ONLY trust JWT.
     const userId = req.headers['x-user-id'] as string | undefined
@@ -32,7 +39,7 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
     const organizationId = req.headers['x-organization-id'] as string | undefined
 
     if (process.env.NODE_ENV === 'production') {
-      console.log('❌ Auth failed: No authorization header in production');
+      console.log('❌ Auth failed: No authorization token in production');
       res.status(401).json({ success: false, error: 'Unauthorized: Access token is required' })
       return
     } else if (userId && userRole) {
@@ -43,30 +50,19 @@ export async function authenticateJWT(req: CustomRequest, res: Response, next: N
       req.user = { id: userId, role: userRole, organizationId }
       return next()
     } else {
-      console.log('❌ Auth failed: No authorization header and no fallback headers');
+      console.log('❌ Auth failed: No authorization token and no fallback headers');
       res.status(401).json({ success: false, error: 'Unauthorized' })
       return
     }
   }
 
-  const token = (authHeader.split(' ')[1] || '').trim()
-
-  if (!token) {
-    console.log('❌ Auth failed: Token missing or malformed from header:', authHeader.substring(0, 20));
-    res.status(401).json({ success: false, error: 'Unauthorized: missing or malformed token. Please log in again.' })
-    return
-  }
-
   try {
-    console.log('🔐 Verifying token with JWT_SECRET...');
     const decoded = jwt.verify(token, JWT_SECRET) as {
       userId: string
       userRole: string
       role: string
       organizationId: string
     }
-
-    console.log('✅ JWT verified successfully:', { userId: decoded.userId, role: decoded.role });
 
     let currentSessionId: string | undefined;
 

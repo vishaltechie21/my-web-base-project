@@ -175,13 +175,28 @@ export default function IvrWalePage() {
                 audioRef.current.pause();
             }
 
-            const audio = new Audio(url);
+            let playUrl = url;
+            if (url && url.startsWith('http:')) {
+                const savedSession = localStorage.getItem('user_session');
+                let token = '';
+                if (savedSession) {
+                    try {
+                        const parsed = JSON.parse(savedSession);
+                        token = parsed.token || '';
+                    } catch (err) {
+                        console.error('Error parsing session for audio auth:', err);
+                    }
+                }
+                playUrl = `${API_BASE_URL}/api/call-logs/${callId}/recording?token=${encodeURIComponent(token)}`;
+            }
+
+            const audio = new Audio(playUrl);
             audio.onended = () => {
                 setPlayingAudioId(null);
                 audioRef.current = null;
             };
             audio.onerror = () => {
-                console.error('Error playing audio:', url);
+                console.error('Error playing audio:', playUrl);
                 setPlayingAudioId(null);
                 audioRef.current = null;
             };
@@ -293,10 +308,10 @@ export default function IvrWalePage() {
 
             // Apply date range filter
             if (filters.dateRange.start) {
-                query = query.gte('created_at', filters.dateRange.start);
+                query = query.gte('call_start_time', filters.dateRange.start);
             }
             if (filters.dateRange.end) {
-                query = query.lte('created_at', filters.dateRange.end + 'T23:59:59');
+                query = query.lte('call_start_time', filters.dateRange.end + 'T23:59:59');
             }
 
             // Apply call type filter
@@ -344,10 +359,10 @@ export default function IvrWalePage() {
                         }
                     } else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
                         if (typeof filter.value.from === 'string' && filter.value.from) {
-                            query = query.gte('created_at', filter.value.from);
+                            query = query.gte('call_start_time', filter.value.from);
                         }
                         if (typeof filter.value.to === 'string' && filter.value.to) {
-                            query = query.lte('created_at', filter.value.to + 'T23:59:59');
+                            query = query.lte('call_start_time', filter.value.to + 'T23:59:59');
                         }
                     }
                 });
@@ -358,7 +373,7 @@ export default function IvrWalePage() {
             const to = from + callLimit - 1;
 
             query = query
-                .order('created_at', { ascending: false })
+                .order('call_start_time', { ascending: false })
                 .range(from, to);
 
             const { data, error, count } = await query;

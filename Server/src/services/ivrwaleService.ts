@@ -19,6 +19,7 @@ export interface IVRWaleWebhookPayload {
   call_answer?: string; // Call answer timestamp
   call_end?: string; // Call end timestamp
   [key: string]: unknown; // Other raw metadata
+  startwith:string;
 }
 
 export class IVRWaleService {
@@ -65,9 +66,12 @@ export class IVRWaleService {
         return;
       }
 
+      const answerTime = String(payload.call_answer || payload.answer_time || payload.answer || '');
+      const isZeroAnswerTime = answerTime.includes('0000-00-00') || answerTime === '00' || !answerTime;
+
       // Map status aliases (including disposition and dial_status)
       const rawStatus = String(payload.call_status ?? payload.status ?? payload.disposition ?? payload.dial_status ?? '');
-      const isAnswered = rawStatus === '1' || rawStatus.toLowerCase() === 'answered' || rawStatus.toLowerCase() === 'success' || rawStatus.toLowerCase() === 'completed' || rawStatus.toLowerCase() === 'answer';
+      const isAnswered = !isZeroAnswerTime && (rawStatus === '1' || rawStatus.toLowerCase() === 'answered' || rawStatus.toLowerCase() === 'success' || rawStatus.toLowerCase() === 'completed' || rawStatus.toLowerCase() === 'answer');
       const callStatus = isAnswered ? 'answered' : 'missed';
 
       // Map duration and billsec aliases (including duration_sec)
@@ -78,10 +82,14 @@ export class IVRWaleService {
       const billsec = typeof rawBillsec === 'number' ? rawBillsec : parseInt(String(rawBillsec || 0), 10) || 0;
       
       // Map recording URL aliases and build full URL if relative
-      let recordingUrl = payload.play || payload.recording_url || (payload.recording as string) || null;
-      if (recordingUrl && !recordingUrl.startsWith('http')) {
-        // Build the full recording URL using IVRWale recording server base path
-        recordingUrl = `http://49.50.106.182/recordings/answered/${recordingUrl}`;
+      let recordingUrl = (payload.play || payload.recording_url || payload.recording || null) as string | null;
+      if (recordingUrl) {
+        if (!recordingUrl.startsWith('http')) {
+          // Build the full recording URL using IVRWale recording server base path
+          recordingUrl = `http://49.50.106.182/recordings/answered/${recordingUrl}`;
+        }
+        // Replace spaces with %20 for URL encoding
+        recordingUrl = recordingUrl.replace(/\s+/g, '%20');
       }
 
       console.log(`📞 [IVRWaleService] Parsed Call Details - ID: ${callId}, Status: ${callStatus} (raw: ${rawStatus}), Duration: ${duration}s, Recording: ${recordingUrl || 'None'}`);
@@ -155,19 +163,19 @@ export class IVRWaleService {
               .eq('id', leadId);
           }
         } else {
-          // Lead NOT found: Auto-create lead as "Unknown Caller" activity
+          // Lead NOT found: Auto-create lead as "IVR" activity
           const deterministicLeadId = `iw_${organizationId}_${cleanCustomerPhone}`;
           const newLeadData = {
             id: deterministicLeadId,
             organization_id: organizationId,
             phone: customerPhone,
             mobile: cleanCustomerPhone,
-            first_name: 'Unknown',
-            last_name: 'Caller',
-            full_name: 'Unknown Caller',
+            first_name: 'IVR',
+            last_name: '',
+            full_name: 'IVR',
             lead_source: 'IVRWale',
             subsource: 'Inbound Call',
-            status: 'Contacted',
+            status: isZeroAnswerTime ? 'Not Contacted' : 'Contacted',
             description: `Auto-created from IVRWale inbound ${callStatus} call. DID: ${payload.virtual_number || payload.to_number || ''}`,
             assigned_to: agentId || null,
             priority: 'Normal' as const,
@@ -184,14 +192,14 @@ export class IVRWaleService {
 
           if (!createError && createdLead) {
             leadId = createdLead.id;
-            console.log(`✅ [IVRWaleService] Created unknown caller lead: ${createdLead.id}`);
+            console.log(`✅ [IVRWaleService] Created IVR lead: ${createdLead.id}`);
 
             // Create initial lead creation timeline event
             await supabase.from('timeline_events').insert({
               lead_id: createdLead.id,
               event_type: 'call',
               event_subtype: 'inbound_call',
-              title: 'Unknown Caller Lead Created',
+              title: 'IVR Lead Created',
               description: `New lead created from inbound IVRWale call (${callStatus}).`,
               metadata: {
                 created_via: 'ivrwale_inbound_call',
@@ -204,7 +212,7 @@ export class IVRWaleService {
               event_date: new Date().toISOString()
             });
           } else if (createError) {
-            console.error('❌ [IVRWaleService] Failed to create lead for unknown caller:', createError);
+            console.error('❌ [IVRWaleService] Failed to create lead for IVR:', createError);
           }
         }
       }
@@ -256,7 +264,10 @@ export class IVRWaleService {
         console.log('📝 [IVRWaleService] Inserting new call log');
         const { error: insertError } = await supabase
           .from('call_logs')
-          .insert(callLogData);
+          .insert({
+            ...callLogData,
+            created_at: new Date().toISOString()
+          });
         
         if (insertError) {
           console.error('❌ [IVRWaleService] Error inserting call log into database:', insertError);
@@ -366,6 +377,19 @@ export class IVRWaleService {
         for (const call of apiCalls) {
           const callId = call.uid || call.call_id;
           if (!callId) continue;
+
+          // Skip calls older than 30 minutes to prevent historical lead generation
+          const startStr = call.call_start || call.start_time || call.start;
+          if (startStr) {
+            const startTime = new Date(startStr).getTime();
+            if (!isNaN(startTime)) {
+              const thirtyMinsAgo = Date.now() - 30 * 60 * 1000;
+              if (startTime < thirtyMinsAgo) {
+                console.log(`   ⏭️ [IVRWaleService] Cron Sync skipping historical call ${callId} started at ${startStr} (older than 30 mins)`);
+                continue;
+              }
+            }
+          }
 
           // Check if call exists already in database
           const { data: existingCall } = await supabase

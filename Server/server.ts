@@ -157,10 +157,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-user-role', 'x-user-id', 'Accept']
 }));
 
-// Global logger to track incoming requests
 app.use((req, res, next) => {
-  const url = req.url.split('?')[0];
-  console.log(`[Server] Incoming ${req.method} request to: ${url}`);
   next();
 });
 

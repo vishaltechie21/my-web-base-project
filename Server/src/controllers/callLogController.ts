@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
+import axios from 'axios';
+
 
 export class CallLogController {
   static async listCallLogs(req: CustomRequest, res: Response): Promise<void | Response> {
@@ -128,6 +130,65 @@ export class CallLogController {
       return res.status(200).json({ count });
     } catch (error: unknown) {
       return res.status(500).json({ error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  static async proxyRecording(req: CustomRequest, res: Response): Promise<void | Response> {
+    try {
+      const { id } = req.params;
+      const organizationId = req.organizationId;
+
+      if (!organizationId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      // Fetch call log to get recording URL and verify ownership
+      const { data: callLog, error } = await supabase
+        .from('call_logs')
+        .select('recording_url')
+        .eq('id', id)
+        .eq('organization_id', organizationId)
+        .single();
+
+      if (error || !callLog || !callLog.recording_url) {
+        return res.status(404).json({ error: 'Recording not found or not available' });
+      }
+
+      // Stream the recording from the target server
+      const headers: Record<string, string> = {};
+      if (callLog.recording_url.includes('49.50.106.182') || callLog.recording_url.toLowerCase().includes('ivrwale')) {
+        const { data: platformConfig } = await supabase
+          .from('calling_platforms')
+          .select('api_token')
+          .eq('organization_id', organizationId)
+          .eq('provider', 'ivrwale')
+          .maybeSingle();
+
+        if (platformConfig?.api_token) {
+          headers['Authorization'] = `Bearer ${platformConfig.api_token}`;
+        }
+      }
+
+      const response = await axios({
+        method: 'get',
+        url: callLog.recording_url,
+        headers,
+        responseType: 'stream',
+        timeout: 10000
+      });
+
+      // Forward response headers
+      res.setHeader('Content-Type', response.headers['content-type'] || 'audio/wav');
+      if (response.headers['content-length']) {
+        res.setHeader('Content-Length', response.headers['content-length']);
+      }
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+
+      // Pipe the stream to response
+      response.data.pipe(res);
+    } catch (error: unknown) {
+      console.error('Error proxying call recording:', error);
+      return res.status(500).json({ error: 'Failed to retrieve recording' });
     }
   }
 }

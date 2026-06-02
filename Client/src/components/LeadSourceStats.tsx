@@ -327,7 +327,7 @@ export default function LeadSourceStats({
                         />
                       ) : getSourceIcon(stat.source) === 'ivrwale-logo' ? (
                         <div className="flex items-center justify-center bg-primary/10 w-full h-full rounded-lg select-none">
-                          <span className="text-primary font-black text-xs tracking-tighter">IVRWale</span>
+                          <i className="fas fa-tachometer-alt text-2xl text-primary"></i>
                         </div>
                       ) : getSourceIcon(stat.source) === 'tata-ivr-logo' ? (
                         <img

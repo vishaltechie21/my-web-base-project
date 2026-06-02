@@ -1998,6 +1998,78 @@ export type Database = {
           },
         ]
       }
+      job_applications: {
+        Row: {
+          assigned_hr_id: string | null
+          candidate_email: string
+          candidate_name: string
+          candidate_phone: string | null
+          candidate_resume_url: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          organization_id: string
+          position_applied: string | null
+          rejection_reason: string | null
+          shortlisted_at: string | null
+          source: string
+          status: string
+          updated_at: string
+          web_page: string | null
+        }
+        Insert: {
+          assigned_hr_id?: string | null
+          candidate_email: string
+          candidate_name: string
+          candidate_phone?: string | null
+          candidate_resume_url?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          organization_id: string
+          position_applied?: string | null
+          rejection_reason?: string | null
+          shortlisted_at?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          web_page?: string | null
+        }
+        Update: {
+          assigned_hr_id?: string | null
+          candidate_email?: string
+          candidate_name?: string
+          candidate_phone?: string | null
+          candidate_resume_url?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          organization_id?: string
+          position_applied?: string | null
+          rejection_reason?: string | null
+          shortlisted_at?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          web_page?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_applications_assigned_hr_id_fkey"
+            columns: ["assigned_hr_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_applications_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kpi_templates: {
         Row: {
           category: string | null
@@ -3735,6 +3807,173 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recruitment_applications: {
+        Row: {
+          assigned_hr_id: string | null
+          completed_at: string | null
+          created_at: string
+          current_stage_id: string | null
+          date_of_joining: string | null
+          id: string
+          job_application_id: string
+          notes: string | null
+          organization_id: string
+          rejection_reason: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_hr_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          current_stage_id?: string | null
+          date_of_joining?: string | null
+          id?: string
+          job_application_id: string
+          notes?: string | null
+          organization_id: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_hr_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          current_stage_id?: string | null
+          date_of_joining?: string | null
+          id?: string
+          job_application_id?: string
+          notes?: string | null
+          organization_id?: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruitment_applications_assigned_hr_id_fkey"
+            columns: ["assigned_hr_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_applications_current_stage_id_fkey"
+            columns: ["current_stage_id"]
+            isOneToOne: false
+            referencedRelation: "recruitment_stage_configs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_applications_job_app_fkey"
+            columns: ["job_application_id"]
+            isOneToOne: true
+            referencedRelation: "job_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_applications_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recruitment_stage_configs: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          is_mandatory: boolean
+          organization_id: string
+          stage_name: string
+          stage_order: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_mandatory?: boolean
+          organization_id: string
+          stage_name: string
+          stage_order: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          is_mandatory?: boolean
+          organization_id?: string
+          stage_name?: string
+          stage_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruitment_stage_configs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recruitment_stage_progress: {
+        Row: {
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          recruitment_application_id: string
+          stage_id: string
+          status: string
+        }
+        Insert: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recruitment_application_id: string
+          stage_id: string
+          status?: string
+        }
+        Update: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          recruitment_application_id?: string
+          stage_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruitment_stage_progress_app_fkey"
+            columns: ["recruitment_application_id"]
+            isOneToOne: false
+            referencedRelation: "recruitment_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_stage_progress_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruitment_stage_progress_stage_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "recruitment_stage_configs"
             referencedColumns: ["id"]
           },
         ]
