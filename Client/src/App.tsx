@@ -66,6 +66,7 @@ import LinkedInAdsCallback from "./pages/integrations/LinkedInAdsCallback";
 import XAdsCallback from "./pages/integrations/XAdsCallback";
 import TataTeleConfig from "./pages/integrations/TataTeleConfig";
 import CallerDeskConfig from "./pages/integrations/Callerdeskconfig";
+import IvrWaleConfig from "./pages/integrations/IvrWaleConfig";
 import MetaWebhookConfig from "./pages/integrations/MetaWebhookConfig";
 import CallingPlatforms from "./pages/integrations/CallingPlatforms";
 import AdPlatforms from "./pages/integrations/AdPlatforms";
@@ -86,6 +87,7 @@ import MissedCalls from "./pages/calls/MissedCalls";
 import CompletedCalls from "./pages/calls/CompletedCalls";
 import TataTelePage from "./pages/calls/TataTele";
 import CallerDeskPage from "./pages/calls/CallerDesk";
+import IvrWalePage from "./pages/calls/IvrWale";
 import CallerLivePage from "./pages/calls/CallerLive";
 import Activities from "./pages/activities/Activities";
 import PrivacyPolicy from "./pages/auth/PrivacyPolicy";
@@ -577,6 +579,16 @@ export default function App() {
                             }
                           />
                           <Route
+                            path="/integrations/ivr-wale"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard feature="integrations">
+                                  <IvrWaleConfig />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
                             path="/integrations/meta-webhook-config"
                             element={
                               <RoleGuard allowedRoles={["organization"]}>
@@ -898,6 +910,14 @@ export default function App() {
                               </CRMCallGuard>
                             }
                           />
+                          <Route
+                            path="/calls/ivr-wale"
+                            element={
+                              <CRMCallGuard type="ivrwale">
+                                <IvrWalePage />
+                              </CRMCallGuard>
+                            }
+                          />
 
                           <Route
                             path="/organization/calls/tata-tele"
@@ -912,6 +932,14 @@ export default function App() {
                             element={
                               <CRMCallGuard type="caller-desk">
                                 <CallerDeskPage />
+                              </CRMCallGuard>
+                            }
+                          />
+                          <Route
+                            path="/organization/calls/ivr-wale"
+                            element={
+                              <CRMCallGuard type="ivrwale">
+                                <IvrWalePage />
                               </CRMCallGuard>
                             }
                           />

@@ -22,7 +22,7 @@ export default function MissedCallNotifications() {
   const navigate = useNavigate();
   const [missedCalls, setMissedCalls] = useState<MissedCall[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'All' | 'CallerDesk'>('All');
+  const [activeTab, setActiveTab] = useState<'All' | 'CallerDesk'>('CallerDesk');
   const [totalCount, setTotalCount] = useState<number>(0);
 
   useEffect(() => {
@@ -107,20 +107,12 @@ export default function MissedCallNotifications() {
       {/* Tabs */}
       <div className="flex items-center gap-6 border-b border-neutral-200 mb-5">
         <button
-          onClick={() => setActiveTab('All')}
-          className={`pb-1 text-[15px] font-semibold transition-colors relative ${activeTab === 'All' ? 'text-[#cf3833]' : 'text-neutral-500 hover:text-neutral-700'}`}
-        >
-          All
-          {activeTab === 'All' && <div className="absolute bottom-[-1px] left-0 right-0 h-[3px] bg-[#cf3833]"></div>}
-        </button>
-        <button
           onClick={() => setActiveTab('CallerDesk')}
           className={`pb-1 text-[15px] font-semibold transition-colors relative ${activeTab === 'CallerDesk' ? 'text-[#cf3833]' : 'text-neutral-500 hover:text-neutral-700'}`}
         >
           CallerDesk
           {activeTab === 'CallerDesk' && <div className="absolute bottom-[-1px] left-0 right-0 h-[3px] bg-[#cf3833]"></div>}
         </button>
-
       </div>
 
       {/* Sub Header */}

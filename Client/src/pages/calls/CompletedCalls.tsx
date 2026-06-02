@@ -130,7 +130,7 @@ export default function CompletedCalls() {
   const [callLimit, setCallLimit] = useState(() => getCallsPerPageFromSearchParams(searchParams));
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
-  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('all');
+  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('callerdesk');
   const [platformStats, setPlatformStats] = useState({
     all: 0,
     tata_tele: 0,
@@ -805,20 +805,6 @@ export default function CompletedCalls() {
           <div className="mb-4">
             <div className="border-b border-neutral-200">
               <nav className="-mb-px flex space-x-8" aria-label="Tabs">
-                <button
-                  onClick={() => setActivePlatformTab('all')}
-                  className={`${activePlatformTab === 'all'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                >
-                  <i className="fas fa-list mr-2"></i>
-                  Total Completed
-                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
-                    {platformStats.all}
-                  </span>
-                </button>
-
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'
