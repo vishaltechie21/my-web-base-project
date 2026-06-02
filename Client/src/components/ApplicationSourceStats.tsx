@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import type { JobApplication } from '../services/recruitmentService'
 
 interface ApplicationSourceStatsProps {
@@ -16,35 +16,51 @@ export default function ApplicationSourceStats({
 }: ApplicationSourceStatsProps) {
   const [startIndex, setStartIndex] = useState(0)
   const [isScrolling, setIsScrolling] = useState(false)
+  const [windowWidth, setWindowWidth] = useState(typeof window !== 'undefined' ? window.innerWidth : 1200)
 
-  const cardsToShow = 4
+  useEffect(() => {
+    const handleResize = () => setWindowWidth(window.innerWidth)
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [])
 
-  // Compute stats from applications prop
-  const sourceCountMap = applications.reduce((acc, app) => {
-    let source = app.source || 'Other'
-    
-    // User requested: "career page do cards me hai ek ko naukari me convert kar do"
-    // If the source is exactly lowercase "career page", we convert it to "Naukri.com"
-    if (source === 'career page') {
-      source = 'Naukri.com'
-    } else if (source.toLowerCase() === 'career page' && source !== 'Career Page') {
-      // If it's some other casing but not the main "Career Page", also convert
-      source = 'Naukri.com'
-    } else if (source === 'website') {
-      // just in case, to make it look like a platform if needed, though they only asked for career page
+  const getCardsToShow = () => {
+    if (windowWidth >= 1280) return 4
+    if (windowWidth >= 1024) return 3
+    if (windowWidth >= 768) return 2
+    return 1
+  }
+
+  const cardsToShow = getCardsToShow()
+
+  // Normalize and calculate count for exactly 4 sources, excluding LinkedIn
+  const counts: Record<string, number> = {
+    'Career Page': 0,
+    'Resume Upload': 0,
+    'Manual Entry': 0,
+    'Naukri.com': 0,
+  }
+
+  applications.forEach(app => {
+    const rawSource = (app.source || '').toLowerCase().trim()
+    if (rawSource.includes('career') || rawSource.includes('carrer') || rawSource === 'website') {
+      counts['Career Page']++
+    } else if (rawSource.includes('resume') || rawSource.includes('cv')) {
+      counts['Resume Upload']++
+    } else if (rawSource.includes('manual')) {
+      counts['Manual Entry']++
+    } else if (rawSource.includes('naukri') || rawSource.includes('naukari')) {
+      counts['Naukri.com']++
     }
+  })
 
-    acc[source] = (acc[source] || 0) + 1
-    return acc
-  }, {} as Record<string, number>)
-
-  const stats = Object.keys(sourceCountMap)
-    .filter(source => source.toLowerCase() !== 'linkedin')
-    .map(source => ({
-      source,
-      count: sourceCountMap[source]
-    }))
-    .sort((a, b) => b.count - a.count)
+  // Fixed set of 4 cards as requested
+  const stats = [
+    { source: 'Career Page', count: counts['Career Page'] },
+    { source: 'Resume Upload', count: counts['Resume Upload'] },
+    { source: 'Manual Entry', count: counts['Manual Entry'] },
+    { source: 'Naukri.com', count: counts['Naukri.com'] },
+  ]
 
   const nextSlide = () => {
     if (startIndex + cardsToShow < stats.length) {
@@ -81,14 +97,6 @@ export default function ApplicationSourceStats({
   const renderIcon = (source: string) => {
     const lower = source.toLowerCase()
     
-    // Attempt to mimic the exact UI of the screenshot which has large clean icons
-    if (lower.includes('linkedin')) {
-      return (
-        <div className="w-10 h-10 flex items-center justify-center">
-          <i className="fab fa-linkedin text-4xl text-[#0a66c2]"></i>
-        </div>
-      )
-    }
     if (lower.includes('naukri')) {
       return (
         <div className="w-10 h-10 flex items-center justify-center">
@@ -96,31 +104,10 @@ export default function ApplicationSourceStats({
         </div>
       )
     }
-    if (lower.includes('workindia')) {
-      return (
-        <div className="w-10 h-10 bg-[#136dc6] rounded-xl flex items-center justify-center shadow-sm">
-          <i className="fas fa-building text-white text-xl"></i>
-        </div>
-      )
-    }
-    if (lower.includes('indeed')) {
-      return (
-        <div className="w-10 h-10 flex items-center justify-center">
-          <i className="fas fa-search text-3xl text-[#003A9B]"></i>
-        </div>
-      )
-    }
     if (lower.includes('career page')) {
       return (
         <div className="w-10 h-10 flex items-center justify-center">
           <i className="fas fa-globe text-3xl text-primary"></i>
-        </div>
-      )
-    }
-    if (lower.includes('referral')) {
-      return (
-        <div className="w-10 h-10 flex items-center justify-center">
-          <i className="fas fa-users text-3xl text-[#34A853]"></i>
         </div>
       )
     }
@@ -132,7 +119,7 @@ export default function ApplicationSourceStats({
       )
     }
     
-    // Default fallback resembling manual entry or others
+    // Default fallback (Manual Entry)
     return (
       <div className="w-10 h-10 bg-[#e0892a] rounded-xl flex items-center justify-center shadow-sm">
         <i className="fas fa-keyboard text-white text-xl"></i>
@@ -142,12 +129,8 @@ export default function ApplicationSourceStats({
 
   const getProgressBarGradient = (source: string) => {
     const lower = source.toLowerCase()
-    if (lower.includes('linkedin')) return 'bg-[#0a66c2]'
     if (lower.includes('naukri')) return 'bg-[#127dc7]'
-    if (lower.includes('workindia')) return 'bg-[#136dc6]'
-    if (lower.includes('indeed')) return 'bg-[#003A9B]'
     if (lower.includes('career page')) return 'bg-primary'
-    if (lower.includes('referral')) return 'bg-[#34A853]'
     if (lower.includes('resume')) return 'bg-[#8b5cf6]'
     return 'bg-[#e0892a]' // Matches the orange keyboard in screenshot
   }
@@ -156,10 +139,6 @@ export default function ApplicationSourceStats({
     if (onCardClick) {
       onCardClick(source)
     }
-  }
-
-  if (stats.length === 0) {
-    return null
   }
 
   return (
@@ -240,4 +219,3 @@ export default function ApplicationSourceStats({
     </div>
   )
 }
-

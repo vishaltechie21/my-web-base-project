@@ -717,7 +717,7 @@ export default function DealClosedWonModal({
     if (hasInventoryFeature && !isAlphaOnly(soldTo.trim())) {
       Swal.fire({
         title: 'Letters Only',
-        text: 'Sold To should contain letters only.',
+        text: `${UI_TERMINOLOGY.SOLD_TO} should contain letters only.`,
         icon: 'warning',
         didOpen: bringSwalToFront
       })
@@ -737,7 +737,7 @@ export default function DealClosedWonModal({
     if (hasInventoryFeature && !isAlphaOnly(soldBy.trim())) {
       Swal.fire({
         title: 'Letters Only',
-        text: 'Sold By should contain letters only.',
+        text: `${UI_TERMINOLOGY.SOLD_BY} should contain letters only.`,
         icon: 'warning',
         didOpen: bringSwalToFront
       })

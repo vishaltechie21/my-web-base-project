@@ -23,6 +23,7 @@ import { UI_TERMINOLOGY } from '../constants/terminology'
 import { notifyUnitEvent } from '../utils/notifications'
 import { supabase } from '../lib/supabase'
 import { usePermissions } from './layout/permissions-context'
+import { fetchAssignableUsersForLeads } from '../services/leadsServerApi'
 
 
 interface PlotDetailsModalProps {
@@ -94,6 +95,7 @@ export default function PlotDetailsModal({
 }: PlotDetailsModalProps) {
   const { data: profile } = useProfile()
   const { hasPermission } = usePermissions()
+  const isAdministrator = profile?.role === 'administrator'
 
   // Logic: Visible if empty (permissions is null or empty array)
   // OR if edit_unit_btn is explicitly granted
@@ -244,41 +246,84 @@ export default function PlotDetailsModal({
   }, [isOpen, hasFormChanges])
 
   useEffect(() => {
-    const fetchProjectAgents = async () => {
-      if (!profile || !projectId) {
+    const fetchAssignableUsers = async () => {
+      if (!profile) {
         setUserSuggestions([])
         return
       }
 
-      try {
-        const agents = await ProjectAgentService.getProjectAgentsWithDetails(projectId)
+      const uniqueNames = new Set<string>()
 
-        const uniqueNames = new Set<string>()
-        agents.forEach(agent => {
-          if (agent.users?.name) {
-            uniqueNames.add(agent.users.name)
+      // 1. Add current user/profile
+      if (profile.name) {
+        uniqueNames.add(profile.name)
+      }
+
+      // 2. Add current hold_by and sold_by values from the plot
+      if (plot) {
+        if (plot.sold_by) {
+          uniqueNames.add(plot.sold_by)
+        }
+        if (plot.hold_by) {
+          const currentHoldBy = (() => {
+            if (Array.isArray(plot.hold_by)) return plot.hold_by.join(', ')
+            if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
+              try {
+                const parsed = JSON.parse(plot.hold_by) as Array<string | HoldEntry>
+                if (Array.isArray(parsed)) {
+                  return parsed.map(h => typeof h === 'string' ? h : h.name || '').join(', ')
+                }
+              } catch {
+                // Ignore
+              }
+            }
+            return String(plot.hold_by)
+          })()
+
+          if (currentHoldBy) {
+            currentHoldBy.split(',').forEach(name => {
+              const trimmed = name.trim()
+              if (trimmed) uniqueNames.add(trimmed)
+            })
           }
-        })
+        }
+      }
 
-        // Also add current user if they are an agent and not already in the list
-        if (profile.role === 'agent' && profile.name) {
-          uniqueNames.add(profile.name)
+      try {
+        // 3. Fetch organization assignable users
+        const organizationScopeId =
+          profile.role === 'organization'
+            ? profile.id
+            : profile.organization_id ?? profile.parent_id
+
+        if (organizationScopeId) {
+          const orgUsers = await fetchAssignableUsersForLeads(organizationScopeId)
+          orgUsers?.forEach(user => {
+            if (user?.name) {
+              uniqueNames.add(user.name)
+            }
+          })
         }
 
-        // If no agents found, fallback to minimum
-        if (uniqueNames.size === 0 && profile.name) {
-          uniqueNames.add(profile.name)
+        // 4. Fetch project agents
+        if (projectId) {
+          const agents = await ProjectAgentService.getProjectAgentsWithDetails(projectId)
+          agents.forEach(agent => {
+            if (agent.users?.name) {
+              uniqueNames.add(agent.users.name)
+            }
+          })
         }
 
         setUserSuggestions(Array.from(uniqueNames))
       } catch (error) {
-        console.error('Error fetching project agents:', error)
-        setUserSuggestions(profile.name ? [profile.name] : [])
+        console.error('Error fetching assignable users:', error)
+        setUserSuggestions(Array.from(uniqueNames))
       }
     }
 
-    void fetchProjectAgents()
-  }, [profile, projectId])
+    void fetchAssignableUsers()
+  }, [profile, projectId, plot])
 
   // Keep dimension unit aligned with selected plot size unit
   useEffect(() => {
@@ -659,7 +704,9 @@ export default function PlotDetailsModal({
       return
     }
 
-    if (!hasFormChanges) {
+    const canSave = plot ? ((plot.status !== 'sold' || isAdministrator) && canEditUnit) : canEditUnit
+
+    if (!hasFormChanges || !canSave) {
       onClose()
       return
     }
@@ -698,7 +745,7 @@ export default function PlotDetailsModal({
       }
       // If cancelled, do nothing - stay in modal
     })
-  }, [submitting, hasFormChanges, onClose])
+  }, [submitting, hasFormChanges, onClose, plot, isAdministrator, canEditUnit])
 
   // Handle escape key
   useEffect(() => {
@@ -1075,7 +1122,6 @@ export default function PlotDetailsModal({
 
   const isSoldOrRegistry = formData.status === 'sold' || formData.status === 'registry'
   const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
-  const isAdministrator = profile?.role === 'administrator'
   const isSoldOrRegistryUnit = plot?.status === 'sold' || plot?.status === 'registry'
 
   // General details (number, location, description, status, dimensions, price)
