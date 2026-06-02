@@ -1,11 +1,11 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
+
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { usePermissions } from '../../components/layout/permissions-context';
 import { useDebounce } from '../../hooks/useDebounce';
-import { buildPhoneVariants } from '../../utils/phoneUtils';
+
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
@@ -41,6 +41,7 @@ interface CallLog {
     tata_agent_name: string | null;
     recording_url?: string | null;
     created_at: string | null;
+    webhook_metadata?: Record<string, unknown> | null;
     users?: {
         name: string;
     } | null;
@@ -78,8 +79,8 @@ export default function IvrWalePage() {
     const [filters, setFilters] = useState<CallFilters>(() => {
         const defaultFilters: CallFilters = {
             dateRange: {
-                start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                end: new Date().toISOString().split('T')[0]
+                start: '',
+                end: ''
             },
             callType: 'all',
             callStatus: 'all',
@@ -92,12 +93,17 @@ export default function IvrWalePage() {
         if (saved) {
             try {
                 const parsed = JSON.parse(saved);
+                const today = new Date().toISOString().split('T')[0];
+                const savedDateRange = parsed.dateRange || {};
+                // If saved end date is in the past, update it to today so today's records are always visible
+                const endDate = savedDateRange.end && savedDateRange.end < today ? today : savedDateRange.end;
                 return {
                     ...defaultFilters,
                     ...parsed,
                     dateRange: {
                         ...defaultFilters.dateRange,
-                        ...(parsed.dateRange || {})
+                        ...savedDateRange,
+                        end: endDate
                     }
                 };
             } catch (e) {
@@ -207,45 +213,7 @@ export default function IvrWalePage() {
         }
     };
 
-    const loadAgents = useCallback(async () => {
-        try {
-            const organizationId = user?.organization_id || user?.id;
-            if (!organizationId) return;
 
-            const { data: callLogsData, error: callLogsError } = await supabase
-                .from('call_logs')
-                .select('agent_id')
-                .eq('organization_id', organizationId)
-                .eq('calling_platform', 'ivrwale')
-                .not('agent_id', 'is', null);
-
-            if (callLogsError) {
-                console.error('Error loading agent IDs from calls:', callLogsError);
-                return;
-            }
-
-            const uniqueAgentIds = Array.from(
-                new Set((callLogsData || []).map(call => call.agent_id).filter(Boolean))
-            ) as string[];
-
-            if (uniqueAgentIds.length === 0) {
-                return;
-            }
-
-            const { error: agentsError } = await supabase
-                .from('users')
-                .select('id, name, phone')
-                .in('id', uniqueAgentIds)
-                .eq('role', 'agent')
-                .order('name');
-
-            if (agentsError) {
-                console.error('Error loading agents:', agentsError);
-            }
-        } catch (err) {
-            console.error('Error loading agents:', err);
-        }
-    }, [user]);
 
     const loadIvrWaleCalls = useCallback(async () => {
         try {
@@ -263,137 +231,98 @@ export default function IvrWalePage() {
                 return;
             }
 
-            let query = supabase
-                .from('call_logs')
-                .select('*', { count: 'exact' })
-                .eq('organization_id', organizationId)
-                .eq('calling_platform', 'ivrwale');
+            // Build query params for the dedicated IVRWale calls endpoint
+            const params: Record<string, string> = {
+                page: String(currentPage),
+                limit: String(callLimit),
+                sortField: 'call_start_time',
+                sortOrder: 'desc',
+            };
 
             // Apply Status Tab filter
             if (activeStatusTab === 'completed') {
-                query = query.in('call_status', ['completed', 'answered']);
+                params.status = 'completed,answered';
             } else if (activeStatusTab === 'missed') {
-                query = query.eq('call_status', 'missed');
-            }
-
-            // Role-based visibility
-            if (user?.role === 'agent') {
-                const variants = user.phone ? buildPhoneVariants(user.phone) : [];
-
-                if (variants.length > 0) {
-                    const orParts: string[] = [];
-                    variants.forEach((v) => {
-                        orParts.push(`caller_number.ilike.%${v}%`);
-                        orParts.push(`called_number.ilike.%${v}%`);
-                    });
-                    orParts.push(`agent_id.eq.${user.id}`);
-                    query = query.or(orParts.join(','));
-                } else {
-                    query = query.eq('agent_id', user.id);
-                }
-            } else if (user?.role === 'manager') {
-                const { data: teamAgents } = await supabase
-                    .from('users')
-                    .select('id')
-                    .eq('parent_id', user.id)
-                    .eq('role', 'agent');
-
-                const agentIds = (teamAgents || []).map(a => a.id);
-                if (agentIds.length > 0) {
-                    query = query.in('agent_id', agentIds);
-                } else {
-                    query = query.eq('id', 'no-matching-calls-manager-no-agents');
-                }
+                params.status = 'missed';
             }
 
             // Apply date range filter
             if (filters.dateRange.start) {
-                query = query.gte('call_start_time', filters.dateRange.start);
+                params.startDate = filters.dateRange.start;
             }
             if (filters.dateRange.end) {
-                query = query.lte('call_start_time', filters.dateRange.end + 'T23:59:59');
+                params.endDate = filters.dateRange.end;
             }
 
             // Apply call type filter
             if (filters.callType !== 'all') {
-                query = query.eq('call_type', filters.callType);
+                params.callType = filters.callType;
             }
 
             // Apply agent filter
             if (filters.agentId) {
-                query = query.eq('agent_id', filters.agentId);
+                params.agentId = filters.agentId;
             }
 
             // Apply lead filter
             if (filters.leadId) {
-                query = query.eq('lead_id', filters.leadId);
+                params.leadId = filters.leadId;
             }
 
             // Apply search term
             if (filters.searchTerm) {
-                query = query.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%,tata_agent_name.ilike.%${filters.searchTerm}%`);
+                params.searchTerm = filters.searchTerm;
             }
 
-            // Apply Zoho filters
+            // Apply Zoho filters that the server supports
             if (zohoFilters && zohoFilters.fieldFilters) {
                 zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
                     if (!filter.active) return;
 
                     if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
-                        query = query.in('agent_id', filter.value);
+                        params.agentId = filter.value[0];
                     } else if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
-                        query = query.in('call_type', filter.value);
+                        params.callType = filter.value[0];
                     } else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
-                        query = query.ilike('caller_number', `%${filter.value}%`);
-                    } else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
-                        query = query.ilike('called_number', `%${filter.value}%`);
-                    } else if (filter.id === 'has_recording' && typeof filter.value === 'string' && filter.value) {
-                        const isYes = filter.value === 'Yes';
-                        const isInclude = filter.operator !== 'exclude';
-                        if ((isYes && isInclude) || (!isYes && !isInclude)) {
-                            query = query
-                                .not('recording_url', 'is', null)
-                                .neq('recording_url', '');
-                        } else {
-                            query = query.or('recording_url.is.null,recording_url.eq.""');
-                        }
+                        params.searchTerm = filter.value;
                     } else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
                         if (typeof filter.value.from === 'string' && filter.value.from) {
-                            query = query.gte('call_start_time', filter.value.from);
+                            params.startDate = filter.value.from;
                         }
                         if (typeof filter.value.to === 'string' && filter.value.to) {
-                            query = query.lte('call_start_time', filter.value.to + 'T23:59:59');
+                            params.endDate = filter.value.to;
                         }
                     }
                 });
             }
 
-            // Apply pagination
-            const from = (currentPage - 1) * callLimit;
-            const to = from + callLimit - 1;
+            const qs = new URLSearchParams(params).toString();
+            const response = await fetch(`${API_BASE_URL}/api/ivrwale/calls?${qs}`, {
+                headers: getAuthHeaders(),
+            });
 
-            query = query
-                .order('call_start_time', { ascending: false })
-                .range(from, to);
+            if (!response.ok) {
+                const errBody = await response.json().catch(() => ({}));
+                throw new Error((errBody as Record<string, string>).error || 'Failed to fetch IVRWale calls');
+            }
 
-            const { data, error, count } = await query;
+            const result = await response.json() as { data: CallLog[]; count: number };
+            console.log('[IvrWale] API response:', { count: result.count, dataLength: result.data?.length, url: `${API_BASE_URL}/api/call-logs?${qs}` });
+            const rawLogs: CallLog[] = result.data || [];
 
-            if (error) throw error;
-
-            const rawLogs = data || [];
-            type CallData = { agent_id?: string; webhook_metadata?: { Status?: string; status?: string }; caller_number?: string; called_number?: string; smartflo_call_id?: string; call_type?: string; [key: string]: unknown };
-            const validLogs = rawLogs.filter((call: CallData) => {
+            // Filter out invalid placeholder records
+            const validLogs = rawLogs.filter((call) => {
                 if (call.caller_number === '0' || call.called_number === '0') return false;
                 return true;
             });
 
-            setCallLogs(validLogs.map((call: CallData) => ({
+            setCallLogs(validLogs.map((call) => ({
                 ...call,
                 caller_number: call.caller_number || '',
                 smartflo_call_id: call.smartflo_call_id || '',
                 call_type: (call.call_type === 'outbound' ? 'outbound' : 'inbound') as 'inbound' | 'outbound'
-            } as unknown as CallLog)));
-            setTotalCallsCount(count || 0);
+            })));
+            setTotalCallsCount(result.count || 0);
         } catch (err) {
             console.error('Error loading IVRWale calls:', err);
             setError('Failed to load IVRWale calls');
@@ -451,12 +380,7 @@ export default function IvrWalePage() {
         }
     }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadIvrWaleCalls, loadStatusStats]);
 
-    // Load agents when component mounts
-    useEffect(() => {
-        if (user?.organization_id || user?.id) {
-            loadAgents();
-        }
-    }, [user?.organization_id, user?.id, loadAgents]);
+
 
     // Reload data whenever filters change
     useEffect(() => {
@@ -855,7 +779,7 @@ export default function IvrWalePage() {
                                                 Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                                             </span>
                                             <span className="text-primary font-medium text-sm">
-                                                Showing {totalCallsCount} IVRWale calls (30 Days)
+                                                Showing {totalCallsCount} IVRWale calls
                                             </span>
                                         </div>
                                     </div>
@@ -1014,7 +938,7 @@ export default function IvrWalePage() {
                                 <div className="px-6 py-4 border-b border-neutral-200">
                                     <div className="flex justify-between items-center">
                                         <div>
-                                            <h2 className="text-lg font-semibold text-neutral-900">IVRWale Calls (30 Days)</h2>
+                                            <h2 className="text-lg font-semibold text-neutral-900">IVRWale Calls</h2>
                                             <p className="text-sm text-neutral-500 mt-1">
                                                 View {startIndex}-{endIndex} of total {totalCallsCount} calls
                                             </p>
@@ -1159,21 +1083,25 @@ export default function IvrWalePage() {
                                                                 {call.tata_agent_name || call.users?.name || 'Unassigned'}
                                                             </td>
                                                             <td className="px-6 py-4 whitespace-nowrap">
-                                                                {call.recording_url ? (
-                                                                    <button
-                                                                        disabled={!call.call_duration || call.call_duration === 0}
-                                                                        onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
-                                                                        className={`transition-all duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
-                                                                            ? 'text-neutral-300 cursor-not-allowed'
-                                                                            : playingAudioId === call.id
-                                                                                ? 'text-primary scale-110'
-                                                                                : 'text-success hover:scale-110'
-                                                                            }`}
-                                                                        title={(!call.call_duration || call.call_duration === 0) ? "No recording for 0s call" : playingAudioId === call.id ? "Pause" : "Play"}
-                                                                    >
-                                                                        <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-xl`}></i>
-                                                                    </button>
-                                                                ) : (
+                                                                {call.recording_url ? (() => {
+                                                                    const billsec = (call.webhook_metadata as Record<string, unknown> | null)?.billsec;
+                                                                    const hasRealRecording = Number(billsec) > 0 && !String(call.recording_url).includes('0000-00-00');
+                                                                    return (
+                                                                        <button
+                                                                            disabled={!hasRealRecording}
+                                                                            onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
+                                                                            className={`transition-all duration-200 focus:outline-none ${!hasRealRecording
+                                                                                ? 'text-neutral-300 cursor-not-allowed'
+                                                                                : playingAudioId === call.id
+                                                                                    ? 'text-primary scale-110'
+                                                                                    : 'text-success hover:scale-110'
+                                                                                }`}
+                                                                            title={!hasRealRecording ? "No recording for missed call" : playingAudioId === call.id ? "Pause" : "Play"}
+                                                                        >
+                                                                            <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-xl`}></i>
+                                                                        </button>
+                                                                    );
+                                                                })() : (
                                                                     <span className="text-neutral-300" title="No recording available">
                                                                         <i className="fas fa-volume-mute text-lg"></i>
                                                                     </span>

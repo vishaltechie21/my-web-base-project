@@ -533,7 +533,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && callsOpen && (
             <div className="mt-2 space-y-2 pl-6">
               {showCallHistory && (
-                <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="CallerDesk" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
               {showIvrWale && (
                 <NavItem to={getRoleBasedRoute('/calls/ivr-wale', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="IVRWale" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
@@ -548,7 +548,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
               <div className="p-3 space-y-2">
                 {showCallHistory && (
-                  <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                  <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="CallerDesk" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 )}
                 {showIvrWale && (
                   <NavItem to={getRoleBasedRoute('/calls/ivr-wale', profile?.role)} icon={<i className="fas fa-headset" aria-hidden></i>} label="IVRWale" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />

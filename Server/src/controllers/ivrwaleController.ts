@@ -4,9 +4,105 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { IVRWaleService, IVRWaleWebhookPayload } from '../services/ivrwaleService.js';
+import { CustomRequest } from '../middleware/auth.js';
 import axios from 'axios';
 
 export class IVRWaleController {
+  /**
+   * List IVRWale call logs for the authenticated organization
+   */
+  static async listCalls(req: CustomRequest, res: Response): Promise<void | Response> {
+    try {
+      const organizationId = req.organizationId;
+      const userRole = req.userRole;
+      const userId = req.userId;
+
+      if (!organizationId || !userId || !userRole) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+      }
+
+      const {
+        status,
+        callType,
+        agentId,
+        leadId,
+        searchTerm,
+        startDate,
+        endDate,
+        page = 1,
+        limit = 50,
+        sortField = 'call_start_time',
+        sortOrder = 'desc',
+      } = req.query;
+
+      let query = supabase
+        .from('call_logs')
+        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
+        .eq('organization_id', organizationId)
+        .eq('calling_platform', 'ivrwale');
+
+      // Status filter
+      if (status) {
+        const statusValues = String(status).split(',').map(s => s.trim()).filter(Boolean);
+        if (statusValues.length === 1) {
+          query = query.eq('call_status', statusValues[0]);
+        } else if (statusValues.length > 1) {
+          query = query.in('call_status', statusValues);
+        }
+      }
+
+      // Call type filter
+      if (callType && callType !== 'all') {
+        query = query.eq('call_type', callType);
+      }
+
+      // Role-based visibility
+      if (userRole === 'agent') {
+        query = query.eq('agent_id', userId);
+      } else if (userRole === 'manager') {
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', userId)
+          .eq('role', 'agent');
+        const agentIds = (teamAgents || []).map((a: { id: string }) => a.id);
+        if (agentIds.length > 0) {
+          query = query.or(`agent_id.in.(${agentIds.join(',')}),agent_id.eq.${userId}`);
+        } else {
+          query = query.eq('agent_id', userId);
+        }
+      }
+
+      if (agentId) query = query.eq('agent_id', agentId);
+      if (leadId) query = query.eq('lead_id', leadId);
+
+      // Date range
+      if (startDate) query = query.gte('call_start_time', startDate);
+      if (endDate) query = query.lte('call_start_time', `${endDate}T23:59:59`);
+
+      // Search
+      if (searchTerm) {
+        query = query.or(`caller_number.ilike.%${searchTerm}%,called_number.ilike.%${searchTerm}%,tata_agent_name.ilike.%${searchTerm}%`);
+      }
+
+      // Pagination
+      const from = (Number(page) - 1) * Number(limit);
+      const to = from + Number(limit) - 1;
+
+      const { data, count, error } = await query
+        .order(String(sortField), { ascending: sortOrder === 'asc' })
+        .range(from, to);
+
+      if (error) throw error;
+
+      console.log('[IVRWaleController] listCalls result:', { count, dataLength: data?.length });
+
+      return res.json({ success: true, data, count });
+    } catch (error) {
+      return res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
   /**
    * Handle incoming Inbound Call Webhook from IVRWale
    */
@@ -34,13 +130,6 @@ export class IVRWaleController {
         payload?.webhookToken ||
         payload?.webhook_secret
       ) as string | undefined;
-
-      console.log(`📞 [IVRWaleController] Incoming Webhook [${req.method}] - Token: ${secretToken || 'None'}`);
-      if (req.method === 'GET') {
-        console.log(`🔍 [IVRWaleController] GET Params:`, req.query);
-      } else {
-        console.log(`🔍 [IVRWaleController] POST Body:`, req.body);
-      }
 
       if (!secretToken) {
         console.error('❌ [IVRWaleController] Unauthorized webhook request: Missing webhook secret token');

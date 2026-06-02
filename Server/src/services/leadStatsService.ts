@@ -65,7 +65,7 @@ export class LeadStatsService {
       'Meta': results[2]?.count || 0,
       'Manual Entry': results[3]?.count || 0,
       'Excel Import': results[4]?.count || 0,
-      'Tata Tele': results[5]?.count || 0,
+      'IVRWale': results[5]?.count || 0,
       'Housing': results[6]?.count || 0,
       'CallerDesk': results[7]?.count || 0,
     };

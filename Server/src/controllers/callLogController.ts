@@ -12,8 +12,11 @@ export class CallLogController {
       const organizationId = req.organizationId;
 
       if (!userId || !userRole || !organizationId) {
+        console.log('[CallLogController] Missing auth:', { userId, userRole, organizationId });
         return res.status(401).json({ success: false, error: 'Unauthorized' });
       }
+
+      console.log('[CallLogController] listCallLogs called:', { userId, userRole, organizationId, query: req.query });
 
       const {
         status,
@@ -37,10 +40,16 @@ export class CallLogController {
 
       // Status filter
       if (status) {
+        let statusValues: string[];
         if (Array.isArray(status)) {
-          query = query.in('call_status', status);
+          statusValues = status.map(String);
         } else {
-          query = query.eq('call_status', status);
+          statusValues = String(status).split(',').map(s => s.trim()).filter(Boolean);
+        }
+        if (statusValues.length === 1) {
+          query = query.eq('call_status', statusValues[0]);
+        } else if (statusValues.length > 1) {
+          query = query.in('call_status', statusValues);
         }
       }
 
@@ -94,6 +103,8 @@ export class CallLogController {
         .range(from, to);
 
       if (error) throw error;
+
+      console.log('[CallLogController] Query result:', { count, dataLength: data?.length, platform: req.query.platform });
 
       res.json({ success: true, data, count });
     } catch (error) {

@@ -27,7 +27,7 @@ interface CallDetails {
   description: string | null;
   created_at: string;
   updated_at: string;
-  calling_platform?: 'tata_tele' | 'callerdesk' | null;
+  calling_platform?: 'tata_tele' | 'callerdesk' | 'ivrwale' | null;
   tata_agent_name?: string | null;
   tata_agent_id?: string | null;
   tata_agent_number?: string | null;

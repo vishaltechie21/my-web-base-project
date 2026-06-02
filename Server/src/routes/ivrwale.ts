@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { IVRWaleController } from '../controllers/ivrwaleController.js';
+import { protect } from '../middleware/auth.js';
 
 const router = Router();
+
+// List IVRWale call logs (authenticated)
+router.get('/api/ivrwale/calls', protect, IVRWaleController.listCalls);
 
 // Webhook endpoints (handles correct spelling 'webhook' and portal typo 'webhcok')
 router.post('/api/ivrwale/webhook', IVRWaleController.handleWebhook);

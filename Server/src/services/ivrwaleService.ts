@@ -38,8 +38,6 @@ export class IVRWaleService {
    */
   static async processWebhook(payload: IVRWaleWebhookPayload, organizationId: string): Promise<void> {
     try {
-      console.log(`🔌 [IVRWaleService] Processing Webhook payload for organization: ${organizationId}`, JSON.stringify(payload));
-
       // Map potential aliases for Call ID (converting uniqueid number to string safely)
       const callId = payload.uid || payload.call_id || payload.unique_id || payload.callid || (payload.uniqueid ? String(payload.uniqueid) : '');
       if (!callId) {
@@ -57,8 +55,6 @@ export class IVRWaleService {
       // Map potential aliases for agent phone (including raw payload 'to')
       const agentPhone = payload.agent_number || payload.to_number || (payload.agent_phone as string) || (payload.extension_number as string) || (payload.to ? String(payload.to) : '');
       const cleanAgentPhone = clean(agentPhone);
-
-      console.log(`📞 [IVRWaleService] Cleaned Numbers - Customer: ${cleanCustomerPhone} (raw: ${customerPhone}), Agent: ${cleanAgentPhone} (raw: ${agentPhone})`);
 
       // Ignore if phone number is invalid
       if (cleanCustomerPhone === '0' || cleanCustomerPhone === '') {
@@ -91,8 +87,6 @@ export class IVRWaleService {
         // Replace spaces with %20 for URL encoding
         recordingUrl = recordingUrl.replace(/\s+/g, '%20');
       }
-
-      console.log(`📞 [IVRWaleService] Parsed Call Details - ID: ${callId}, Status: ${callStatus} (raw: ${rawStatus}), Duration: ${duration}s, Recording: ${recordingUrl || 'None'}`);
 
       // 2. Try to find the agent who handled this call in the users table
       let agentId: string | null = null;
@@ -192,7 +186,6 @@ export class IVRWaleService {
 
           if (!createError && createdLead) {
             leadId = createdLead.id;
-            console.log(`✅ [IVRWaleService] Created IVR lead: ${createdLead.id}`);
 
             // Create initial lead creation timeline event
             await supabase.from('timeline_events').insert({
@@ -245,11 +238,8 @@ export class IVRWaleService {
         webhook_metadata: payload
       };
 
-      console.log('📝 [IVRWaleService] Database Call Log Data:', JSON.stringify(callLogData));
-
       // Save to database
       if (existingCall) {
-        console.log(`📝 [IVRWaleService] Updating existing call log ID: ${existingCall.id}`);
         const { error: updateError } = await supabase
           .from('call_logs')
           .update(callLogData)
@@ -257,11 +247,8 @@ export class IVRWaleService {
         
         if (updateError) {
           console.error('❌ [IVRWaleService] Error updating call log in database:', updateError);
-        } else {
-          console.log('✅ [IVRWaleService] Call log updated successfully');
         }
       } else {
-        console.log('📝 [IVRWaleService] Inserting new call log');
         const { error: insertError } = await supabase
           .from('call_logs')
           .insert({
@@ -271,8 +258,6 @@ export class IVRWaleService {
         
         if (insertError) {
           console.error('❌ [IVRWaleService] Error inserting call log into database:', insertError);
-        } else {
-          console.log('✅ [IVRWaleService] Call log inserted successfully');
         }
 
         // Update lead metrics if matched
@@ -299,8 +284,6 @@ export class IVRWaleService {
             
             if (updateLeadError) {
               console.error('❌ [IVRWaleService] Error updating lead call count:', updateLeadError);
-            } else {
-              console.log('✅ [IVRWaleService] Lead call count updated successfully');
             }
           }
 
@@ -332,8 +315,6 @@ export class IVRWaleService {
 
           if (timelineError) {
             console.error('❌ [IVRWaleService] Error inserting timeline event:', timelineError);
-          } else {
-            console.log('✅ [IVRWaleService] Timeline event created successfully');
           }
         }
       }
@@ -372,8 +353,6 @@ export class IVRWaleService {
         : (Array.isArray(apiResponse) ? apiResponse : null);
 
       if (apiCalls && apiCalls.length > 0) {
-        console.log(`🔄 [IVRWaleService] Running Cron Fallback Sync for org ${organizationId}. Fetched ${apiCalls.length} calls.`);
-
         for (const call of apiCalls) {
           const callId = call.uid || call.call_id;
           if (!callId) continue;
@@ -385,7 +364,7 @@ export class IVRWaleService {
             if (!isNaN(startTime)) {
               const thirtyMinsAgo = Date.now() - 30 * 60 * 1000;
               if (startTime < thirtyMinsAgo) {
-                console.log(`   ⏭️ [IVRWaleService] Cron Sync skipping historical call ${callId} started at ${startStr} (older than 30 mins)`);
+                // console.log(`   ⏭️ [IVRWaleService] Cron Sync skipping historical call ${callId} started at ${startStr} (older than 30 mins)`);
                 continue;
               }
             }
@@ -401,7 +380,6 @@ export class IVRWaleService {
             .maybeSingle();
 
           if (!existingCall) {
-            console.log(`   ➕ [IVRWaleService] Cron Sync detected missing call log ${callId}. Re-processing via webhook flow.`);
             // Normalize API format to webhook format
             const normalizedPayload: IVRWaleWebhookPayload = {
               uid: callId,
