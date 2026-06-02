@@ -9,7 +9,6 @@ import {
   canUserViewOpenTasks,
   canUserViewClosedTasks,
   canUserViewTaskPerformance,
-  canUserViewCallHistory,
   canUserViewCallerDesk,
   canUserViewIvrWale,
   canUserViewDeals,
@@ -232,10 +231,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const showTaskPerformance = canUserViewTaskPerformance(profile || null, hasPermission, hasFeature)
   const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance
 
-  const showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
   const showCallerDesk = canUserViewCallerDesk(profile || null, hasPermission, hasFeature)
   const showIvrWale = canUserViewIvrWale(profile || null, hasPermission, hasFeature)
-  const canAccessCalling = (showCallHistory || showIvrWale) && profile?.role !== 'administrator' && hasFeature('calling')
+  const canAccessCalling = (showCallerDesk || showIvrWale) && profile?.role !== 'administrator' && hasFeature('calling')
 
   const showDeals = canUserViewDeals(profile || null, hasPermission, hasFeature)
   const showWonDeals = canUserViewWonDeals(profile || null, hasPermission, hasFeature)
@@ -532,7 +530,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && callsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              {showCallHistory && (
+              {showCallerDesk && (
                 <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="CallerDesk" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}
               {showIvrWale && (
@@ -547,7 +545,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {collapsed && callsOpen && (
             <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
               <div className="p-3 space-y-2">
-                {showCallHistory && (
+                {showCallerDesk && (
                   <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="CallerDesk" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 )}
                 {showIvrWale && (

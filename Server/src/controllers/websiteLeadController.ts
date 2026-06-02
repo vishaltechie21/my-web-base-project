@@ -92,16 +92,40 @@ export class WebsiteLeadController {
           const normalizedReceivedUrl = normalizeUrl(web_page);
           
           // Get all active websites for this organization (including source_type)
-          const { data: allWebsites, error: websitesError } = await supabase
+          let allWebsites: any[] | null = null;
+          let websitesError: any = null;
+
+          const { data: fetchWebsites, error: fetchError } = await supabase
             .from('websites')
             .select('id, website_name, website_url, rule_id, source_type')
             .eq('organization_id', organization.id)
             .eq('is_active', true);
 
+          allWebsites = fetchWebsites;
+          websitesError = fetchError;
+
           if (websitesError) {
-            console.error("❌ Error fetching website configurations:", websitesError);
-          } else if (allWebsites && allWebsites.length > 0) {
-            
+            // Fallback if source_type column is missing (Postgres error 42703)
+            if (websitesError.code === '42703') {
+              console.warn("⚠️ 'source_type' column does not exist on 'websites' table. Retrying query without it...");
+              const { data: retryWebsites, error: retryError } = await supabase
+                .from('websites')
+                .select('id, website_name, website_url, rule_id')
+                .eq('organization_id', organization.id)
+                .eq('is_active', true);
+              
+              if (retryError) {
+                console.error("❌ Error fetching website configurations (fallback):", retryError);
+              } else {
+                allWebsites = retryWebsites?.map(w => ({ ...w, source_type: 'lead' })) || null;
+                websitesError = null;
+              }
+            } else {
+              console.error("❌ Error fetching website configurations:", websitesError);
+            }
+          }
+
+          if (allWebsites && allWebsites.length > 0) {
             // Try to find a match using URL normalization
             const matchingWebsite = allWebsites.find(website => {
               const normalizedConfiguredUrl = normalizeUrl(website.website_url);
