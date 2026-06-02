@@ -271,6 +271,9 @@ export function getRoleBasedRoute(
     '/integrations/whatsapp/conversations': {
       organization: '/organization/integrations/whatsapp/conversations',
     },
+    '/integrations/whatsapp/demo-chat': {
+      organization: '/organization/integrations/whatsapp/demo-chat',
+    },
     '/lead-management': {
       organization: '/organization/rules/lead',
     },

@@ -628,6 +628,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && integrationsOpen && (
             <div className="mt-2 space-y-2 pl-6">
 
+
               <div>
                 <SectionHeader
                   title="WhatsApp"
@@ -644,6 +645,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram" aria-hidden></i>} label="Workflow" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/demo-chat', profile?.role)} icon={<i className="fas fa-vial" aria-hidden></i>} label="Demo Chat" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                   </div>
 
                 )}
@@ -676,10 +678,13 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {collapsed && integrationsOpen && (
             <div className="absolute left-full top-0 ml-3 w-64 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
               <div className="p-3 space-y-2">
+
+                <div className="h-px bg-neutral-100 my-2" />
                 <div className="text-xs font-semibold text-neutral-400 uppercase">WhatsApp</div>
                 <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt" aria-hidden></i>} label="Templates" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments" aria-hidden></i>} label="Conversations" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram" aria-hidden></i>} label="Workflow" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/integrations/whatsapp/demo-chat', profile?.role)} icon={<i className="fas fa-vial" aria-hidden></i>} label="Demo Chat" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 <div className="h-px bg-neutral-100 my-2" />
                 <div className="text-xs font-semibold text-neutral-400 uppercase">Google Ads</div>
                 <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />

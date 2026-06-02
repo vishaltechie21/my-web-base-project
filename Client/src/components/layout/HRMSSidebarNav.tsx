@@ -132,6 +132,7 @@ export default function HRMSSidebarNav({
   const [boardingOpen, setBoardingOpen] = useState(false);
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [departmentOpen, setDepartmentOpen] = useState(false);
+  const [recruitmentOpen, setRecruitmentOpen] = useState(false);
 
   const isAdministrator = profile?.role === "administrator";
   const isOrganization = profile?.role === "organization";
@@ -203,6 +204,10 @@ export default function HRMSSidebarNav({
       isOrganization ||
       hasPermissionSync(profile, "manage_departments", contextPermissions)
     );
+  const canManageRecruitment =
+    isAdministrator ||
+    isOrganization ||
+    hasPermissionSync(profile, "recruitment", contextPermissions);
 
   // Show sections based on permissions - strict permission control
   const showEmployees = (isAdministrator || isOrganization || isHr) && canViewEmployees;
@@ -444,6 +449,48 @@ export default function HRMSSidebarNav({
           {...guardProps}
         />
       </div>
+
+      {/* Recruitment Section */}
+      {(canManageRecruitment || (isHr && canManageRecruitment)) && (
+        <div>
+          <SectionHeader
+            title="Recruitment Management"
+            icon={<i className="fas fa-user-tie"></i>}
+            isOpen={recruitmentOpen}
+            onClick={() => setRecruitmentOpen(!recruitmentOpen)}
+            collapsed={collapsed}
+            {...guardProps}
+          />
+          {!collapsed && recruitmentOpen && (
+            <div className="pl-6 space-y-2 mt-2">
+              <NavItem
+                to="/hrms/job-applications"
+                icon={<i className="fas fa-file-lines" aria-hidden></i>}
+                label="Recruitment Dashboard"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                {...guardProps}
+              />
+              <NavItem
+                to="/hrms/recruitment/create-application"
+                icon={<i className="fas fa-file-upload" aria-hidden></i>}
+                label="Create Application"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                {...guardProps}
+              />
+              <NavItem
+                to="/hrms/recruitment"
+                icon={<i className="fas fa-user-tie" aria-hidden></i>}
+                label="Hiring"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                {...guardProps}
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       
       {showBoarding && (

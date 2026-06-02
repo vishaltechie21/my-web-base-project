@@ -20,13 +20,22 @@ export interface AutoTimelineEventData {
 export async function createAutoTimelineEvent(data: AutoTimelineEventData): Promise<void> {
   try {
     // Use the backend API instead of direct database calls
-    const response = await fetch(`${API_BASE_URL}/api/timeline/auto-create`, {
+    const response = await fetch(`${API_BASE_URL}/api/timeline/events`, {
       method: 'POST',
       headers: {
         ...getAuthHeaders(),
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(data)
+      body: JSON.stringify({
+        lead_id: data.leadId,
+        event_type: data.eventType,
+        event_subtype: data.eventSubtype,
+        title: data.title,
+        description: data.description,
+        metadata: data.metadata,
+        outcome: data.outcome,
+        duration: data.duration
+      })
     });
 
     if (!response.ok) {
