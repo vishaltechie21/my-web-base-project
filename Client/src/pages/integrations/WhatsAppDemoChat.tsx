@@ -412,10 +412,10 @@ export default function WhatsAppDemoChat() {
   };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto h-[calc(100vh-3.5rem)] flex flex-col font-sans text-neutral-800">
+    <div className="px-6 py-5 max-w-7xl mx-auto min-h-[calc(100vh-3.5rem)] flex flex-col font-sans text-neutral-800">
 
       {/* Header section to match other WhatsApp pages */}
-      <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="mb-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center mb-1">
             <div className="w-10 h-10 bg-green-500 rounded-xl flex items-center justify-center mr-3 shadow-lg shadow-green-500/20">
@@ -451,10 +451,10 @@ export default function WhatsAppDemoChat() {
       </div>
 
       {/* Main container wrapper matching CRM style - centered Phone Mockup */}
-      <div className="flex flex-1 bg-white rounded-2xl shadow-xl overflow-hidden border border-neutral-200 h-[calc(100vh-140px)] justify-center items-center p-6 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]">
+      <div className="flex flex-1 bg-white rounded-2xl shadow-xl overflow-auto border border-neutral-200 min-h-[680px] max-h-[calc(100vh-155px)] justify-center items-center px-6 py-8 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] [background-size:16px_16px]">
 
         {/* Visual Chat (WhatsApp Phone Mockup) */}
-        <div className="w-[340px] h-[640px] bg-neutral-800 rounded-[3rem] p-3 shadow-2xl relative border-4 border-neutral-750 flex flex-col overflow-hidden">
+        <div className="w-[340px] h-[640px] max-h-[calc(100vh-230px)] min-h-[560px] bg-neutral-800 rounded-[3rem] p-3 shadow-2xl relative border-4 border-neutral-750 flex flex-col overflow-hidden shrink-0">
           {/* Notch */}
           <div className="absolute top-0 left-1/2 transform -translate-x-1/2 w-32 h-5 bg-neutral-900 rounded-b-xl z-20"></div>
 
