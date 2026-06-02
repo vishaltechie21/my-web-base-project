@@ -77,6 +77,7 @@ import WhatsAppConversations from "./pages/integrations/WhatsAppConversations";
 import WhatsAppHistory from "./pages/integrations/WhatsAppHistory";
 import WhatsAppWorkflow from "./pages/integrations/WhatsAppWorkflow";
 import WhatsAppWorkflowBuilder from "./pages/integrations/WhatsAppWorkflowBuilder";
+import WhatsAppDemoChat from "./pages/integrations/WhatsAppDemoChat";
 import LiveMessages from "./pages/messages/LiveMessages";
 
 import CallManagementPage from "./pages/calls/CallManagement";
@@ -682,6 +683,16 @@ export default function App() {
                               <RoleGuard allowedRoles={["organization"]}>
                                 <FeatureGuard feature="integrations">
                                   <WhatsAppWorkflowBuilder />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/integrations/whatsapp/demo-chat"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard feature="integrations">
+                                  <WhatsAppDemoChat />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -2471,6 +2482,16 @@ export default function App() {
                               <RoleGuard allowedRoles={["organization"]}>
                                 <FeatureGuard feature="integrations">
                                   <WhatsAppWorkflow />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/organization/integrations/whatsapp/demo-chat"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard feature="integrations">
+                                  <WhatsAppDemoChat />
                                 </FeatureGuard>
                               </RoleGuard>
                             }

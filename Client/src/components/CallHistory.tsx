@@ -3,10 +3,22 @@ import type { MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
-import type { TataTeleCallLog } from '../lib/tata-tele-api';
 import { formatDateTime } from '../utils/timeFormat';
 import Loader from './Loader';
 import { CallLogService, type CallLog } from '../services/callLogService';
+
+type CallStatus = 'initiated' | 'ringing' | 'answered' | 'completed' | 'failed' | 'busy' | 'no_answer' | 'missed';
+type CallOutcome = 'interested' | 'not_interested' | 'callback_requested' | 'wrong_number' | 'no_response' | 'other' | null;
+
+const toCallStatus = (status: string): CallStatus => {
+  const knownStatuses: CallStatus[] = ['initiated', 'ringing', 'answered', 'completed', 'failed', 'busy', 'no_answer', 'missed'];
+  return knownStatuses.includes(status as CallStatus) ? status as CallStatus : 'initiated';
+};
+
+const toCallOutcome = (outcome: string | null): CallOutcome => {
+  const knownOutcomes: Exclude<CallOutcome, null>[] = ['interested', 'not_interested', 'callback_requested', 'wrong_number', 'no_response', 'other'];
+  return outcome && knownOutcomes.includes(outcome as Exclude<CallOutcome, null>) ? outcome as CallOutcome : null;
+};
 
 interface CallHistoryProps {
   leadId: string;
@@ -144,7 +156,7 @@ export default function CallHistory({ leadId, className = '' }: CallHistoryProps
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${tataTeleAPI.getCallStatusColor(call.call_status as any)}`}>
+                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${tataTeleAPI.getCallStatusColor(toCallStatus(call.call_status))}`}>
                     <i className={`${getCallStatusIcon(call.call_status)} mr-1`}></i>
                     {call.call_status}
                   </span>
@@ -154,7 +166,7 @@ export default function CallHistory({ leadId, className = '' }: CallHistoryProps
               <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm mt-2">
                 <div className="flex items-center">
                   <span className="text-neutral-500">Duration:</span>
-                  <span className="ml-1 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration as any)}</span>
+                  <span className="ml-1 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration ?? 0)}</span>
                 </div>
                 <div className="flex items-center">
                   <span className="text-neutral-500">Phone:</span>
@@ -167,7 +179,7 @@ export default function CallHistory({ leadId, className = '' }: CallHistoryProps
               {call.call_outcome && (
                 <div className="mt-2 flex items-center">
                   <span className="text-neutral-500 text-sm">Outcome:</span>
-                  <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(call.call_outcome as any)}`}>
+                  <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(toCallOutcome(call.call_outcome))}`}>
                     {call.call_outcome}
                   </span>
                 </div>

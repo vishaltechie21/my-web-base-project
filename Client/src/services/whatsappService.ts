@@ -81,6 +81,14 @@ export const whatsappService = {
         return response.data;
     },
 
+    async generateAiAssistantReply(message: string, history: Array<{ sender: string; message: string }> = []) {
+        const response = await axios.post(`${WHATSAPP_API_URL}/ai-assistant`, {
+            message,
+            history
+        });
+        return response.data.data as { reply: string };
+    },
+
     // Workflows
     async getWorkflows() {
         const response = await axios.get(`${WHATSAPP_API_URL}/workflows`, {
