@@ -47,14 +47,17 @@ export class LeadStatsService {
         let q = supabase.from('leads').select('id', { count: 'exact', head: true }).or('is_deal.is.null,is_deal.eq.false');
         if (organizationId) q = q.eq('organization_id', organizationId);
         if (agentId) q = q.eq('assigned_to', agentId);
-        return q.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%').not('description', 'ilike', '%callerdesk%').not('lead_source', 'ilike', '%callerdesk%');
+        return q.or('lead_source.ilike.%ivrwale%,lead_source.ilike.%ivrwala%,lead_source.ilike.%ivr wale%,lead_source.ilike.%ivr wala%')
+          .not('description', 'ilike', '%callerdesk%')
+          .not('lead_source', 'ilike', '%callerdesk%')
+          .not('id', 'ilike', 'cd_%');
       })(),
       buildCountQuery({ excludeAdPlatform: 'website' }).or('ad_platform.neq.website,ad_platform.is.null').not('lead_source', 'ilike', '%website%').or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%'),
       (() => {
         let q = supabase.from('leads').select('id', { count: 'exact', head: true }).or('is_deal.is.null,is_deal.eq.false');
         if (organizationId) q = q.eq('organization_id', organizationId);
         if (agentId) q = q.eq('assigned_to', agentId);
-        return q.or('lead_source.ilike.%callerdesk%,description.ilike.%callerdesk%');
+        return q.or('lead_source.ilike.%callerdesk%,description.ilike.%callerdesk%,id.ilike.cd_%');
       })()
     ];
 
@@ -113,7 +116,13 @@ export class LeadStatsService {
       buildCountQuery({ excludeAdPlatform: 'website' }).or('ad_platform.neq.website,ad_platform.is.null').not('lead_source', 'ilike', '%website%').or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%'),
       buildCountQuery({ excludeAdPlatform: 'website' }).or('ad_platform.neq.website,ad_platform.is.null').not('lead_source', 'ilike', '%website%').or('lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Manual,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research'),
       buildCountQuery({ excludeAdPlatform: 'website' }).or('ad_platform.neq.website,ad_platform.is.null').not('lead_source', 'ilike', '%website%').or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%'),
-      buildCountQuery({ excludeAdPlatform: 'website' }).or('ad_platform.neq.website,ad_platform.is.null').not('lead_source', 'ilike', '%website%').or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%'),
+      buildCountQuery({ excludeAdPlatform: 'website' })
+        .or('ad_platform.neq.website,ad_platform.is.null')
+        .not('lead_source', 'ilike', '%website%')
+        .or('lead_source.ilike.%ivrwale%,lead_source.ilike.%ivrwala%,lead_source.ilike.%ivr wale%,lead_source.ilike.%ivr wala%')
+        .not('description', 'ilike', '%callerdesk%')
+        .not('lead_source', 'ilike', '%callerdesk%')
+        .not('id', 'ilike', 'cd_%'),
       buildCountQuery({ excludeAdPlatform: 'website' }).or('ad_platform.neq.website,ad_platform.is.null').not('lead_source', 'ilike', '%website%').or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
     ];
 

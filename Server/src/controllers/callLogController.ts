@@ -35,7 +35,7 @@ export class CallLogController {
 
       let query = supabase
         .from('call_logs')
-        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
+        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(full_name, phone)', { count: 'exact' })
         .eq('organization_id', organizationId);
 
       // Status filter
