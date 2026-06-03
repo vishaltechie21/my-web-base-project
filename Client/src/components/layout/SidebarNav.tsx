@@ -9,6 +9,7 @@ import {
   canUserViewOpenTasks,
   canUserViewClosedTasks,
   canUserViewTaskPerformance,
+  canUserViewCallHistory,
   canUserViewCallerDesk,
   canUserViewIvrWale,
   canUserViewDeals,
@@ -231,6 +232,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const showTaskPerformance = canUserViewTaskPerformance(profile || null, hasPermission, hasFeature)
   const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance
 
+  const _showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
   const showCallerDesk = canUserViewCallerDesk(profile || null, hasPermission, hasFeature)
   const showIvrWale = canUserViewIvrWale(profile || null, hasPermission, hasFeature)
   const canAccessCalling = (showCallerDesk || showIvrWale) && profile?.role !== 'administrator' && hasFeature('calling')
