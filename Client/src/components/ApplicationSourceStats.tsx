@@ -33,12 +33,13 @@ export default function ApplicationSourceStats({
 
   const cardsToShow = getCardsToShow()
 
-  // Normalize and calculate count for exactly 4 sources, excluding LinkedIn
+  // Normalize and calculate count for exactly 5 sources, excluding LinkedIn
   const counts: Record<string, number> = {
     'Career Page': 0,
     'Resume Upload': 0,
     'Manual Entry': 0,
     'Naukri.com': 0,
+    'Meta': 0,
   }
 
   applications.forEach(app => {
@@ -51,15 +52,18 @@ export default function ApplicationSourceStats({
       counts['Manual Entry']++
     } else if (rawSource.includes('naukri') || rawSource.includes('naukari')) {
       counts['Naukri.com']++
+    } else if (rawSource.includes('meta') || rawSource.includes('facebook') || rawSource.includes('instagram')) {
+      counts['Meta']++
     }
   })
 
-  // Fixed set of 4 cards as requested
+  // Fixed set of 5 cards as requested
   const stats = [
     { source: 'Career Page', count: counts['Career Page'] },
     { source: 'Resume Upload', count: counts['Resume Upload'] },
     { source: 'Manual Entry', count: counts['Manual Entry'] },
     { source: 'Naukri.com', count: counts['Naukri.com'] },
+    { source: 'Meta', count: counts['Meta'] },
   ]
 
   const nextSlide = () => {
@@ -100,7 +104,22 @@ export default function ApplicationSourceStats({
     if (lower.includes('naukri')) {
       return (
         <div className="w-10 h-10 flex items-center justify-center">
-          <i className="fas fa-briefcase text-3xl text-[#127dc7]"></i>
+          <img
+            src="/naukari.png"
+            alt="Naukri.com"
+            className="w-full h-full object-contain rounded-lg"
+          />
+        </div>
+      )
+    }
+    if (lower.includes('meta')) {
+      return (
+        <div className="w-10 h-10 flex items-center justify-center">
+          <img
+            src="/meta-ads-logo.png"
+            alt="Meta"
+            className="w-full h-full object-contain rounded-lg"
+          />
         </div>
       )
     }
@@ -130,6 +149,7 @@ export default function ApplicationSourceStats({
   const getProgressBarGradient = (source: string) => {
     const lower = source.toLowerCase()
     if (lower.includes('naukri')) return 'bg-[#127dc7]'
+    if (lower.includes('meta')) return 'bg-[#0668E1]'
     if (lower.includes('career page')) return 'bg-primary'
     if (lower.includes('resume')) return 'bg-[#8b5cf6]'
     return 'bg-[#e0892a]' // Matches the orange keyboard in screenshot
