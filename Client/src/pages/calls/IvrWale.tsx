@@ -44,6 +44,7 @@ interface CallLog {
     webhook_metadata?: Record<string, unknown> | null;
     users?: {
         name: string;
+        phone?: string | null;
     } | null;
     [key: string]: unknown;
 }
@@ -1039,7 +1040,7 @@ export default function IvrWalePage() {
                                                                             {call.caller_number} <span className="font-normal text-xs text-neutral-500">{call.call_type === 'outbound' ? '(Agent)' : '(Lead)'}</span>
                                                                         </div>
                                                                         <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                                                            — {call.called_number} <span className="font-normal text-xs">{call.call_type === 'outbound' ? '(Lead)' : '(Agent)'}</span>
+                                                                            — {call.call_type === 'outbound' ? call.called_number : (call.users?.phone || (call.webhook_metadata?.['agent_number'] as string | undefined) || call.called_number)} <span className="font-normal text-xs">{call.call_type === 'outbound' ? '(Lead)' : '(Agent)'}</span>
                                                                         </div>
                                                                     </div>
                                                                 </div>
