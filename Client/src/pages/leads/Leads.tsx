@@ -664,12 +664,19 @@ export default function Leads() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
-        (leadSourceFilter === 'Tata Tele' && (
-          (leadSourceLower.includes('inbound') || leadSourceLower.includes('ivr')) &&
-          !leadSourceLower.includes('callerdesk') &&
-          (!row.description || !row.description.toLowerCase().includes('callerdesk'))
+        (leadSourceFilter === 'IVRWale' && (
+          !row.id.startsWith('cd_') &&
+          !row.full_name?.toLowerCase().includes('caller desk') &&
+          (
+            leadSourceLower.includes('ivrwale') ||
+            leadSourceLower.includes('ivrwala') ||
+            leadSourceLower.includes('ivr wale') ||
+            leadSourceLower.includes('ivr wala')
+          )
         )) ||
         (leadSourceFilter === 'CallerDesk' && (
+          row.id.startsWith('cd_') ||
+          row.full_name?.toLowerCase().includes('caller desk') ||
           leadSourceLower.includes('callerdesk') ||
           (row.description && row.description.toLowerCase().includes('callerdesk'))
         )) ||
@@ -686,8 +693,10 @@ export default function Leads() {
           !leadSourceLower.includes('ads') &&
           !leadSourceLower.includes('facebook') &&
           !leadSourceLower.includes('meta') &&
-          !leadSourceLower.includes('inbound') &&
-          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('ivrwale') &&
+          !leadSourceLower.includes('ivrwala') &&
+          !leadSourceLower.includes('ivr wale') &&
+          !leadSourceLower.includes('ivr wala') &&
           !leadSourceLower.includes('housing.com') &&
           !leadSourceLower.includes('housing') &&
           // Exclude Manual Entry sources
@@ -805,16 +814,21 @@ export default function Leads() {
                 } else if (sourceValue === 'Excel Import') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('import') || fieldStr.includes('upload') || fieldStr.includes('excel')
-                } else if (sourceValue === 'Tata Tele') {
+                } else if (sourceValue === 'IVRWale') {
                   const fieldStr = String(fieldValue).toLowerCase()
-                  const descStr = String(row.description || '').toLowerCase()
-                  return (fieldStr.includes('inbound') || fieldStr.includes('ivr')) &&
-                    !fieldStr.includes('callerdesk') && !descStr.includes('callerdesk')
+                  return !row.id.startsWith('cd_') &&
+                    !row.full_name?.toLowerCase().includes('caller desk') &&
+                    (fieldStr.includes('ivrwale') ||
+                     fieldStr.includes('ivrwala') ||
+                     fieldStr.includes('ivr wale') ||
+                     fieldStr.includes('ivr wala'))
                 } else if (sourceValue === 'CallerDesk') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   // Check description for CallerDesk string as well since lead_source might be generic 'Inbound Call'
                   const descStr = String(row.description || '').toLowerCase()
-                  return fieldStr.includes('callerdesk') || descStr.includes('callerdesk')
+                  return row.id.startsWith('cd_') ||
+                    row.full_name?.toLowerCase().includes('caller desk') ||
+                    fieldStr.includes('callerdesk') || descStr.includes('callerdesk')
                 } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('housing.com') || fieldStr.includes('housing')

@@ -22,5 +22,5 @@ export function initializeSubscriptionJobs() {
     }
   });
 
-  console.log('✅ Subscription cron jobs initialized');
+  // console.log('✅ Subscription cron jobs initialized');
 }

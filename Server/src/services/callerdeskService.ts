@@ -1209,7 +1209,7 @@ export class CallerDeskService {
                     first_name: 'Caller',
                     last_name: 'Desk',
                     full_name: 'Caller Desk',
-                    lead_source: 'Inbound Call',
+                    lead_source: 'CallerDesk',
                     subsource: subSource, // Set subsource to formatted call status
                     status: 'Contacted', // They called us, so it's a contact
                     description: `Inbound ${callStatus} call via CallerDesk / ${subSource}`,

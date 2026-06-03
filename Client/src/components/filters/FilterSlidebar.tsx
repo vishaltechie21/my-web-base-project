@@ -38,6 +38,7 @@ interface ZohoStyleFilterPanelProps {
   | 'calls-completed'
   | 'calls-tata-tele'
   | 'calls-caller-desk'
+  | 'calls-ivrwale'
   | 'activities'
   | 'activities-closed'
   | 'deals'
@@ -143,7 +144,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       ? 'deals'
       : entityType === 'activities-closed'
         ? 'activities'
-        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed' || entityType === 'calls-tata-tele' || entityType === 'calls-caller-desk'
+        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed' || entityType === 'calls-tata-tele' || entityType === 'calls-caller-desk' || entityType === 'calls-ivrwale'
           ? 'calls'
           : entityType
   const isTeamsEntity = normalizedEntityType === 'teams'
@@ -826,7 +827,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tele', 'Housing.com', 'CallerDesk'],
+          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'IVRWale', 'Housing.com', 'CallerDesk'],
           active: false
         },
         {

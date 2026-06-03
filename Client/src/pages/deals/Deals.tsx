@@ -441,9 +441,16 @@ export default function Deals() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
-        (dealSourceFilter === 'Tata Tele' && (
+        (dealSourceFilter === 'IVRWale' && (
+          leadSourceLower.includes('ivrwale') ||
+          leadSourceLower.includes('ivrwala') ||
+          leadSourceLower.includes('ivr wale') ||
+          leadSourceLower.includes('ivr wala') ||
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
+        )) ||
+        (dealSourceFilter === 'CallerDesk' && (
+          leadSourceLower.includes('callerdesk')
         )) ||
         (dealSourceFilter === 'Other' && (
           // Other includes deals that don't match any of the main categories
@@ -453,8 +460,13 @@ export default function Deals() {
           !leadSourceLower.includes('ads') &&
           !leadSourceLower.includes('facebook') &&
           !leadSourceLower.includes('meta') &&
+          !leadSourceLower.includes('ivrwale') &&
+          !leadSourceLower.includes('ivrwala') &&
+          !leadSourceLower.includes('ivr wale') &&
+          !leadSourceLower.includes('ivr wala') &&
           !leadSourceLower.includes('inbound') &&
           !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('callerdesk') &&
           !leadSourceLower.includes('housing.com') &&
           !leadSourceLower.includes('housing') &&
           // Exclude Manual Entry sources
@@ -539,8 +551,15 @@ export default function Deals() {
                     fieldStrLower.includes('upload') ||
                     fieldStrLower.includes('excel') ||
                     fieldStrLower.includes('csv')
-                } else if (sourceValue === 'Tata Tele') {
-                  return fieldStrLower.includes('inbound') || fieldStrLower.includes('ivr')
+                } else if (sourceValue === 'IVRWale') {
+                  return fieldStrLower.includes('ivrwale') ||
+                    fieldStrLower.includes('ivrwala') ||
+                    fieldStrLower.includes('ivr wale') ||
+                    fieldStrLower.includes('ivr wala') ||
+                    fieldStrLower.includes('inbound') ||
+                    fieldStrLower.includes('ivr')
+                } else if (sourceValue === 'CallerDesk') {
+                  return fieldStrLower.includes('callerdesk')
                 } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
                   return fieldStrLower.includes('housing.com') || fieldStrLower.includes('housing')
                 }

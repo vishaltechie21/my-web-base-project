@@ -11,6 +11,7 @@ import {
   canUserViewTaskPerformance,
   canUserViewCallHistory,
   canUserViewCallerDesk,
+  canUserViewIvrWale,
   canUserViewDeals,
   canUserViewWonDeals,
   canUserViewLostDeals,
@@ -238,9 +239,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const showTaskPerformance = canUserViewTaskPerformance(profile || null, hasPermission, hasFeature)
   const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance
 
-  const showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
+  const _showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
   const showCallerDesk = canUserViewCallerDesk(profile || null, hasPermission, hasFeature)
-  const canAccessCalling = (showCallHistory || showCallerDesk) && profile?.role !== 'administrator' && hasFeature('calling')
+  const showIvrWale = canUserViewIvrWale(profile || null, hasPermission, hasFeature)
+  const canAccessCalling = (showCallerDesk || showIvrWale) && profile?.role !== 'administrator' && hasFeature('calling')
 
   const showDeals = canUserViewDeals(profile || null, hasPermission, hasFeature)
   const showWonDeals = canUserViewWonDeals(profile || null, hasPermission, hasFeature)
@@ -1054,18 +1056,23 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )} */}
 
       {profile?.role === 'organization' && (
-        <div>
-          <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
-            <NavItem
-              to="/active-sessions"
-              icon={<i className="fas fa-user-clock" aria-hidden></i>}
-              label="Active Sessions"
-              onClick={onNavigate}
-              collapsed={collapsed}
-              iconColorClass="text-emerald-500"
-              {...guardProps}
-            />
-          </div>
+        <div className={`mt-auto pt-4 border-t border-neutral-200 space-y-2 ${collapsed ? 'flex flex-col items-center' : ''}`}>
+          {<NavItem
+            to="/active-sessions"
+            icon={<i className="fas fa-user-clock" aria-hidden></i>}
+            label="Active Sessions"
+            onClick={onNavigate}
+            collapsed={collapsed}
+            {...guardProps}
+          />}
+          { <NavItem
+            to="/performance-reports"
+            icon={<i className="fas fa-chart-line" aria-hidden></i>}
+            label="Performance Reports"
+            onClick={onNavigate}
+            collapsed={collapsed}
+            {...guardProps}
+          /> }
         </div>
       )}
     </div>

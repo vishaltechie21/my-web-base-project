@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { formatCallTime } from '../utils/timeFormat';
-import { buildPhoneVariants } from '../utils/phoneUtils';
+import { API_BASE_URL, getAuthHeaders } from '../api';
 
 interface MissedCall {
   id: string;
@@ -22,7 +21,7 @@ export default function MissedCallNotifications() {
   const navigate = useNavigate();
   const [missedCalls, setMissedCalls] = useState<MissedCall[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'All' | 'CallerDesk'>('All');
+  const [activeTab, setActiveTab] = useState<'All' | 'CallerDesk'>('CallerDesk');
   const [totalCount, setTotalCount] = useState<number>(0);
 
   useEffect(() => {
@@ -32,55 +31,35 @@ export default function MissedCallNotifications() {
         return;
       }
 
-      const organizationId = user.organization_id || user.id;
-
       try {
-        let query = supabase
-          .from('call_logs')
-          .select('id, caller_number, called_number, call_start_time, call_type, tata_agent_name, leads!left(full_name, phone), users!call_logs_agent_id_fkey(name)', { count: 'exact' })
-          .eq('organization_id', organizationId)
-          .eq('call_status', 'missed');
+        const params: Record<string, string> = {
+          status: 'missed',
+          page: '1',
+          limit: '5',
+          sortField: 'call_start_time',
+          sortOrder: 'desc'
+        };
 
         if (activeTab === 'CallerDesk') {
-          query = query.eq('calling_platform', 'callerdesk');
+          params.platform = 'callerdesk';
         }
 
-        if (user.role === 'agent') {
-          const variants = user.phone ? buildPhoneVariants(user.phone) : [];
-          if (variants.length > 0) {
-            const orParts: string[] = [];
-            variants.forEach((v) => {
-              orParts.push(`caller_number.ilike.%${v}%`);
-              orParts.push(`called_number.ilike.%${v}%`);
-            });
-            orParts.push(`agent_id.eq.${user.id}`);
-            query = query.or(orParts.join(','));
-          } else {
-            query = query.eq('agent_id', user.id);
-          }
-        } else if (user.role === 'manager') {
-          const { data: teamAgents } = await supabase
-            .from('users')
-            .select('id')
-            .eq('parent_id', user.id)
-            .eq('role', 'agent');
+        const qs = new URLSearchParams(params).toString();
+        const response = await fetch(`${API_BASE_URL}/api/call-logs?${qs}`, {
+          headers: getAuthHeaders()
+        });
 
-          const agentIds = (teamAgents || []).map(a => a.id);
-          if (agentIds.length > 0) {
-            query = query.in('agent_id', agentIds);
-          } else {
-            query = query.eq('id', 'no-matching-calls');
-          }
+        if (!response.ok) {
+          throw new Error('Failed to fetch missed calls');
         }
 
-        const { data, error, count } = await query
-          .order('call_start_time', { ascending: false })
-          .limit(5);
+        const result = await response.json();
+        const rawLogs = result.data || [];
 
-        if (error) throw error;
-
-        setMissedCalls(((data ?? []) as unknown) as MissedCall[]);
-        if (count !== null) setTotalCount(count);
+        setMissedCalls(rawLogs as MissedCall[]);
+        if (result.count !== undefined) {
+          setTotalCount(result.count);
+        }
       } catch (err) {
         console.error('Error fetching missed calls:', err);
       } finally {
@@ -107,20 +86,12 @@ export default function MissedCallNotifications() {
       {/* Tabs */}
       <div className="flex items-center gap-6 border-b border-neutral-200 mb-5">
         <button
-          onClick={() => setActiveTab('All')}
-          className={`pb-1 text-[15px] font-semibold transition-colors relative ${activeTab === 'All' ? 'text-[#cf3833]' : 'text-neutral-500 hover:text-neutral-700'}`}
-        >
-          All
-          {activeTab === 'All' && <div className="absolute bottom-[-1px] left-0 right-0 h-[3px] bg-[#cf3833]"></div>}
-        </button>
-        <button
           onClick={() => setActiveTab('CallerDesk')}
           className={`pb-1 text-[15px] font-semibold transition-colors relative ${activeTab === 'CallerDesk' ? 'text-[#cf3833]' : 'text-neutral-500 hover:text-neutral-700'}`}
         >
           CallerDesk
           {activeTab === 'CallerDesk' && <div className="absolute bottom-[-1px] left-0 right-0 h-[3px] bg-[#cf3833]"></div>}
         </button>
-
       </div>
 
       {/* Sub Header */}

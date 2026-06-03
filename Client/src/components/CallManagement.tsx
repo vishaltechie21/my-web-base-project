@@ -258,7 +258,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>(() => {
     const platformParam = searchParams.get('platform');
     if (platformParam === 'tata_tele' || platformParam === 'callerdesk') return platformParam;
-    return 'all';
+    return 'callerdesk';
   });
 
   // Zoho-style filter state
@@ -299,7 +299,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     if (platformParam === 'tata_tele' || platformParam === 'callerdesk') {
       setActivePlatformTab(platformParam);
     } else if (!platformParam) {
-      setActivePlatformTab('all');
+      setActivePlatformTab('callerdesk');
     }
   }, [searchParams]);
 
@@ -1529,20 +1529,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           <div className="mb-4">
             <div className="border-b border-neutral-200">
               <nav className="-mb-px flex space-x-8" aria-label="Tabs">
-                <button
-                  onClick={() => setActivePlatformTab('all')}
-                  className={`${activePlatformTab === 'all'
-                    ? 'border-primary text-primary'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                >
-                  <i className="fas fa-list-ul mr-2"></i>
-                  All Calls
-                  <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'all' ? 'text-primary' : 'text-neutral-400'}`}>
-                    {stats.allTimeTotalCalls}
-                  </span>
-                </button>
-
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'

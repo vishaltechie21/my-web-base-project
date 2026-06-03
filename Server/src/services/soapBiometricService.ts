@@ -40,7 +40,7 @@ export class SoapBiometricService {
     private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
 
     public static startScheduler() {
-        console.log('Initializing Biometric Sync Scheduler...');
+        // console.log('Initializing Biometric Sync Scheduler...');
         
         // 1. Scheduled Sync: 9:30 AM IST (Daily)
         cron.schedule('30 9 * * *', () => {
