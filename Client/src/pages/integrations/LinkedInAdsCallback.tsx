@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
-import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
+import { createLinkedInAdsAPI } from '../../lib/linkedin-ads-api';
 
 export default function LinkedInAdsCallback() {
   const [searchParams] = useSearchParams();
@@ -32,6 +32,7 @@ export default function LinkedInAdsCallback() {
       }
 
       // Exchange code for tokens
+      const linkedinAdsAPI = createLinkedInAdsAPI();
       const tokens = await linkedinAdsAPI.exchangeCodeForTokens(code);
 
       // Get LinkedIn Ads accounts

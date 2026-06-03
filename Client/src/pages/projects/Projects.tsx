@@ -418,7 +418,7 @@ export default function Projects() {
             <div
               key={project.id}
               onClick={() => handleProjectClick(project.id)}
-              className="bg-white rounded-2xl shadow-xl border border-neutral-100 cursor-pointer hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 overflow-hidden flex flex-col md:flex-row group"
+              className="bg-white rounded-2xl shadow-xl border border-[#20AE9B]/30 hover:border-[#20AE9B]/60 cursor-pointer hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 overflow-hidden flex flex-col md:flex-row group"
             >
 
               <div className="w-full md:w-56 bg-white flex items-center justify-center border-b md:border-b-0 md:border-r border-neutral-100 shrink-0 overflow-hidden relative group">
