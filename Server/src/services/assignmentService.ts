@@ -1,5 +1,12 @@
 import { supabase } from '../config/database.js';
 
+export type AssignmentTarget = 'lead' | 'job_application';
+export type AssignmentMethod =
+  | 'round_robin'
+  | 'load_based'
+  | 'performance_based'
+  | 'location_based';
+
 interface Agent {
   agent_id: string;
   name: string;
@@ -10,7 +17,15 @@ interface Agent {
   state?: string | null;
 }
 
-const ASSIGNEE_ROLES = ['agent', 'independent_agent', 'channel_partner'];
+interface ResolvedRule {
+  rule_name: string;
+  assignment_method: AssignmentMethod;
+  assignment_target: AssignmentTarget;
+  is_active: boolean;
+}
+
+const LEAD_ASSIGNEE_ROLES = ['agent', 'independent_agent', 'channel_partner'];
+const HR_ASSIGNEE_ROLES = ['hr'];
 
 const OPEN_LEAD_STATUSES = [
   'Not Contacted',
@@ -19,45 +34,64 @@ const OPEN_LEAD_STATUSES = [
   'Qualified',
 ] as const;
 
+const ACTIVE_JOB_APPLICATION_STATUSES = ['new', 'telephonic', 'screening', 'shortlisted', 'on_hold'];
+
 const ASSIGNMENT_ORDER_WRAP_THRESHOLD = 2147483640;
 
-// Assignment algorithm type
-type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'location_based';
-
 export class AssignmentService {
-
-  // Main assignment method - supports multiple algorithms
   static async assignLeadToRule(
     lead: Record<string, unknown>,
     organizationId: string,
     ruleId?: string | null,
     algorithm?: AssignmentMethod
   ): Promise<string | null> {
+    return this.assignToRule(lead, organizationId, ruleId, 'lead', algorithm);
+  }
 
+  static async assignJobApplicationToRule(
+    application: Record<string, unknown>,
+    organizationId: string,
+    ruleId?: string | null,
+    algorithm?: AssignmentMethod
+  ): Promise<string | null> {
+    return this.assignToRule(application, organizationId, ruleId, 'job_application', algorithm);
+  }
+
+  private static async assignToRule(
+    record: Record<string, unknown>,
+    organizationId: string,
+    ruleId: string | null | undefined,
+    expectedTarget: AssignmentTarget,
+    algorithm?: AssignmentMethod
+  ): Promise<string | null> {
     try {
-
-      // Get assignment method from rule if not provided
       let assignmentMethod: AssignmentMethod = 'round_robin';
+      let assignmentTarget: AssignmentTarget = expectedTarget;
 
       if (ruleId) {
-        const { data: ruleData, error: ruleError } = await supabase
-          .from('assignment_rules')
-          .select('assignment_method, rule_name, is_active')
-          .eq('id', ruleId)
-          .single();
-
-        if (ruleError) {
-          console.error('❌ Error getting assignment rule:', ruleError);
+        const resolved = await this.resolveRule(ruleId);
+        if (!resolved) {
           return null;
         }
 
-        if (ruleData.is_active === false) {
-          console.warn(`⚠️ Assignment rule "${ruleData.rule_name}" is inactive. Skipping assignment.`);
+        if (resolved.is_active === false) {
+          console.warn(
+            `⚠️ Assignment rule "${resolved.rule_name}" is inactive. Skipping assignment.`
+          );
           return null;
         }
 
-        if (!algorithm && ruleData.assignment_method) {
-          assignmentMethod = ruleData.assignment_method as AssignmentMethod;
+        if (resolved.assignment_target !== expectedTarget) {
+          console.warn(
+            `⚠️ Rule "${resolved.rule_name}" targets ${resolved.assignment_target}, ` +
+              `but ${expectedTarget} assignment was requested. Skipping assignment.`
+          );
+          return null;
+        }
+
+        assignmentTarget = resolved.assignment_target;
+        if (!algorithm && resolved.assignment_method) {
+          assignmentMethod = resolved.assignment_method;
         }
       }
 
@@ -65,50 +99,65 @@ export class AssignmentService {
         assignmentMethod = algorithm;
       }
 
-      // Get available agents
       const agents = ruleId
-        ? await this.getRuleAgents(ruleId)
-        : await this.getOrganizationAgents(organizationId);
+        ? await this.getRuleAgents(ruleId, assignmentTarget)
+        : await this.getOrganizationAgents(organizationId, assignmentTarget);
 
-      if (!agents || agents.length === 0) {
-        console.warn('⚠️ No agents available for assignment. Rule may have no agents configured.');
+      if (!agents.length) {
+        console.warn(
+          '⚠️ No assignees available for assignment. Rule may have no members configured.'
+        );
         return null;
       }
 
-      // Route to appropriate assignment algorithm
-      let assignedAgentId: string | null = null;
-
       switch (assignmentMethod) {
         case 'round_robin':
-          assignedAgentId = await this.assignRoundRobin(agents, ruleId);
-          break;
+          return await this.assignRoundRobin(agents, ruleId);
         case 'load_based':
-          assignedAgentId = await this.assignLoadBased(agents, ruleId);
-          break;
+          return await this.assignLoadBased(agents, ruleId, assignmentTarget);
         case 'performance_based':
-          assignedAgentId = await this.assignPerformanceBased(agents, ruleId);
-          break;
+          return await this.assignPerformanceBased(agents, ruleId);
         case 'location_based':
-          assignedAgentId = await this.assignLocationBased(agents, lead, ruleId);
-          break;
+          return await this.assignLocationBased(agents, record, ruleId);
         default:
-          console.warn(`⚠️ Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
-          assignedAgentId = await this.assignRoundRobin(agents, ruleId);
+          console.warn(
+            `⚠️ Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`
+          );
+          return await this.assignRoundRobin(agents, ruleId);
       }
-
-      return assignedAgentId;
     } catch (error) {
-      console.error('❌ Error in assignLeadToRule:', error);
-      console.error('❌ Error details:', {
-        message: error instanceof Error ? error.message : 'Unknown error',
-        stack: error instanceof Error ? error.stack : undefined
-      });
+      console.error(`❌ Error in assignToRule (${expectedTarget}):`, error);
       return null;
     }
   }
 
-  // Round Robin Assignment - FIXED VERSION
-  private static async assignRoundRobin(agents: Agent[], ruleId?: string | null): Promise<string | null> {
+  private static async resolveRule(ruleId: string): Promise<ResolvedRule | null> {
+    const { data: ruleData, error: ruleError } = await supabase
+      .from('assignment_rules')
+      .select('assignment_method, rule_name, is_active, assignment_target')
+      .eq('id', ruleId)
+      .single();
+
+    if (ruleError) {
+      console.error('❌ Error getting assignment rule:', ruleError);
+      return null;
+    }
+
+    const target =
+      ruleData.assignment_target === 'job_application' ? 'job_application' : 'lead';
+
+    return {
+      rule_name: ruleData.rule_name,
+      assignment_method: (ruleData.assignment_method || 'round_robin') as AssignmentMethod,
+      assignment_target: target,
+      is_active: ruleData.is_active !== false,
+    };
+  }
+
+  private static async assignRoundRobin(
+    agents: Agent[],
+    ruleId?: string | null
+  ): Promise<string | null> {
     try {
       if (!ruleId) {
         const randomIndex = Math.floor(Math.random() * agents.length);
@@ -127,9 +176,6 @@ export class AssignmentService {
     }
   }
 
-  /**
-   * Round-robin within a scoped agent pool (full rule agents or location-matched subset).
-   */
   private static async assignRoundRobinAmongAgents(
     agents: Agent[],
     ruleId: string
@@ -208,17 +254,36 @@ export class AssignmentService {
     return selectedAgent.agent_id;
   }
 
-  // Load-Based Assignment (IMPLEMENTED)
-  private static async assignLoadBased(agents: Agent[], ruleId?: string | null): Promise<string | null> {
+  private static async assignLoadBased(
+    agents: Agent[],
+    ruleId: string | null | undefined,
+    target: AssignmentTarget
+  ): Promise<string | null> {
     try {
-
-      if (!agents || agents.length === 0) {
+      if (!agents.length) {
         return null;
       }
 
-      // Get open leads count for each agent
       const agentsWithLoads = await Promise.all(
         agents.map(async (agent) => {
+          if (target === 'job_application') {
+            const { count, error } = await supabase
+              .from('job_applications')
+              .select('*', { count: 'exact', head: true })
+              .eq('assigned_hr_id', agent.agent_id)
+              .in('status', ACTIVE_JOB_APPLICATION_STATUSES);
+
+            if (error) {
+              console.error(
+                `Error getting job application count for HR ${agent.agent_id}:`,
+                error
+              );
+              return { ...agent, leadCount: 0 };
+            }
+
+            return { ...agent, leadCount: count || 0 };
+          }
+
           const { count, error } = await supabase
             .from('leads')
             .select('*', { count: 'exact', head: true })
@@ -230,33 +295,26 @@ export class AssignmentService {
             return { ...agent, leadCount: 0 };
           }
 
-          return {
-            ...agent,
-            leadCount: count || 0
-          };
+          return { ...agent, leadCount: count || 0 };
         })
       );
 
-      // Sort agents by lead count (ascending - least busy first)
       agentsWithLoads.sort((a, b) => {
         if (a.leadCount !== b.leadCount) {
           return a.leadCount - b.leadCount;
         }
-        // Tie-breaking: Use agent ID for consistency
         return a.agent_id.localeCompare(b.agent_id);
       });
 
       const leastLoadedAgent = agentsWithLoads[0];
-
       if (!leastLoadedAgent) {
-        console.error('No agent found after load calculation');
+        console.error('No assignee found after load calculation');
         return null;
       }
 
       return leastLoadedAgent.agent_id;
     } catch (error) {
       console.error('Error in assignLoadBased:', error);
-      // Fallback to Round Robin on error
       return await this.assignRoundRobin(agents, ruleId);
     }
   }
@@ -279,33 +337,49 @@ export class AssignmentService {
     return regex.test(text);
   }
 
-  private static buildAgentLocationParts(agent: Agent): { city: string; state: string; address: string } {
+  private static buildAgentLocationParts(agent: Agent): {
+    city: string;
+    state: string;
+    address: string;
+  } {
     return {
       city: this.normalizeLocation(agent.city || ''),
       state: this.normalizeLocation(agent.state || ''),
-      address: this.normalizeLocation(agent.address || '')
+      address: this.normalizeLocation(agent.address || ''),
     };
   }
 
-  private static buildLeadLocationParts(lead: Record<string, unknown>): { city: string; state: string; street: string } {
+  private static buildLeadLocationParts(lead: Record<string, unknown>): {
+    city: string;
+    state: string;
+    street: string;
+  } {
     const address = lead.address;
     const addressText = typeof address === 'string' ? address : '';
-    const addressCity = typeof address === 'object' && address ? (address as Record<string, string>)?.city : '';
-    const street = this.normalizeLocation((lead.street as string) || '') || this.normalizeLocation(addressText);
+    const addressCity =
+      typeof address === 'object' && address
+        ? (address as Record<string, string>)?.city
+        : '';
+    const street =
+      this.normalizeLocation((lead.street as string) || '') ||
+      this.normalizeLocation(addressText);
     return {
       city: this.normalizeLocation((lead.city as string) || addressCity || ''),
       state: this.normalizeLocation((lead.state as string) || ''),
-      street
+      street,
     };
   }
 
-  private static async resolveLeadLocationParts(lead: Record<string, unknown>): Promise<{ city: string; state: string; street: string }> {
+  private static async resolveLeadLocationParts(
+    lead: Record<string, unknown>
+  ): Promise<{ city: string; state: string; street: string }> {
     const initialParts = this.buildLeadLocationParts(lead);
     if (initialParts.city || initialParts.state || initialParts.street) {
       return initialParts;
     }
 
-    const leadId = (lead.id as string | undefined) || (lead.ad_lead_id as string | undefined);
+    const leadId =
+      (lead.id as string | undefined) || (lead.ad_lead_id as string | undefined);
     if (!leadId) {
       return initialParts;
     }
@@ -331,7 +405,10 @@ export class AssignmentService {
       if (leadParts.city === agentParts.city) {
         return true;
       }
-      return this.wordBoundaryMatch(leadParts.city, agentParts.city) || this.wordBoundaryMatch(agentParts.city, leadParts.city);
+      return (
+        this.wordBoundaryMatch(leadParts.city, agentParts.city) ||
+        this.wordBoundaryMatch(agentParts.city, leadParts.city)
+      );
     }
     if (leadParts.city && !agentParts.city && agentParts.address) {
       return this.wordBoundaryMatch(leadParts.city, agentParts.address);
@@ -345,49 +422,53 @@ export class AssignmentService {
     return false;
   }
 
-  private static async assignLocationBased(agents: Agent[], lead: Record<string, unknown>, ruleId?: string | null): Promise<string | null> {
+  private static async assignLocationBased(
+    agents: Agent[],
+    lead: Record<string, unknown>,
+    ruleId?: string | null
+  ): Promise<string | null> {
     try {
       if (!ruleId) {
-        console.warn('⚠️ Location-based assignment is only supported for assignment rules. Fallback to Round Robin.');
+        console.warn(
+          '⚠️ Location-based assignment is only supported for assignment rules. Fallback to Round Robin.'
+        );
         return await this.assignRoundRobin(agents, ruleId);
       }
 
       const leadParts = await this.resolveLeadLocationParts(lead);
-      const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
+      const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state]
+        .filter(Boolean)
+        .join(' ');
 
       if (!leadParts.city && !leadParts.street && !leadParts.state) {
-        console.warn('⚠️ Lead has no location/city. Fallback to Round Robin.');
+        console.warn('⚠️ Record has no location/city. Fallback to Round Robin.');
         return await this.assignRoundRobin(agents, ruleId);
       }
 
-      const matchingAgents = agents.filter(agent => {
+      const matchingAgents = agents.filter((agent) => {
         const agentParts = this.buildAgentLocationParts(agent);
         return this.locationMatches(leadParts, agentParts);
       });
 
       if (matchingAgents.length === 0) {
-        console.warn(`⚠️ No agents found for location "${leadLocationLabel}". Skipping assignment.`);
+        console.warn(
+          `⚠️ No assignees found for location "${leadLocationLabel}". Skipping assignment.`
+        );
         return null;
       }
 
       return await this.assignRoundRobinAmongAgents(matchingAgents, ruleId);
-
     } catch (error) {
       console.error('Error in assignLocationBased:', error);
       return await this.assignRoundRobin(agents, ruleId);
     }
   }
 
-  // Performance-Based Assignment (PLACEHOLDER - TO BE IMPLEMENTED)
-  private static async assignPerformanceBased(agents: Agent[], ruleId?: string | null): Promise<string | null> {
+  private static async assignPerformanceBased(
+    agents: Agent[],
+    ruleId?: string | null
+  ): Promise<string | null> {
     try {
-
-      // TODO: Implement performance-based assignment
-      // - Calculate agent conversion rates (converted_leads / total_leads)
-      // - Calculate average response time
-      // - Query: SELECT agent_id, AVG(conversion_rate), AVG(response_time) FROM agent_performance GROUP BY agent_id
-      // - Assign to agent with highest performance score
-
       return await this.assignRoundRobin(agents, ruleId);
     } catch (error) {
       console.error('Error in assignPerformanceBased:', error);
@@ -395,58 +476,81 @@ export class AssignmentService {
     }
   }
 
-  // Get available assignment algorithms
-  static getAvailableAlgorithms(): Array<{ value: AssignmentMethod, label: string, description: string, implemented: boolean }> {
+  static getAvailableAlgorithms(
+    target: AssignmentTarget = 'lead'
+  ): Array<{
+    value: AssignmentMethod;
+    label: string;
+    description: string;
+    implemented: boolean;
+  }> {
+    const loadDescription =
+      target === 'job_application'
+        ? 'Assigns to HR with the fewest active job applications'
+        : 'Assigns to agent with lowest number of open leads';
+
     return [
       {
         value: 'round_robin',
         label: 'Round Robin',
-        description: 'Distributes leads evenly among agents in rotation',
-        implemented: true
+        description: 'Distributes records evenly among members in rotation',
+        implemented: true,
       },
       {
         value: 'load_based',
         label: 'Load-Based',
-        description: 'Assigns to agent with lowest number of open leads',
-        implemented: true
+        description: loadDescription,
+        implemented: true,
       },
       {
         value: 'location_based',
         label: 'Location-Based',
-        description: 'Matches lead location (City) with agent location',
-        implemented: true
+        description: 'Matches location (city/state) with assignee profile',
+        implemented: true,
       },
       {
         value: 'performance_based',
         label: 'Performance-Based',
-        description: 'Assigns to agent with highest conversion rate and fastest response time',
-        implemented: false
-      }
+        description: 'Assigns to member with highest conversion rate',
+        implemented: false,
+      },
     ];
   }
 
-  // Get agents for a specific rule
-  private static async getRuleAgents(ruleId: string): Promise<Agent[]> {
+  private static async getRuleAgents(
+    ruleId: string,
+    target: AssignmentTarget
+  ): Promise<Agent[]> {
     try {
-      const { data, error } = await supabase
+      const roles = target === 'job_application' ? HR_ASSIGNEE_ROLES : LEAD_ASSIGNEE_ROLES;
+
+      let query = supabase
         .from('assignment_rule_agents')
         .select(`
           agent_id,
           assignment_order,
-          users:users!assignment_rule_agents_agent_id_fkey!inner(id, name, role, status, address, city, state)
+          users:users!assignment_rule_agents_agent_id_fkey!inner(
+            id, name, role, status, permissions, address, city, state
+          )
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)
         .eq('users.status', 'active')
         .neq('users.status', 'suspended')
-        .in('users.role', ASSIGNEE_ROLES);
- 
-       if (error) {
-         console.error('❌ Error getting rule agents:', error);
-         return [];
-       }
- 
-       interface RuleAgentWithUser {
+        .in('users.role', roles);
+
+      if (target === 'job_application') {
+        query = query.contains('users.permissions', ['recruitment']);
+      }
+
+      const { data, error } = await query;
+
+      if (error) {
+        console.error('❌ Error getting rule agents:', error);
+        return [];
+      }
+
+      interface RuleAgentWithUser {
         agent_id: string;
         assignment_order: number;
         users: {
@@ -454,34 +558,39 @@ export class AssignmentService {
           name: string;
           role: string;
           status: string;
+          permissions?: string[] | null;
           address?: string | null;
           city?: string | null;
           state?: string | null;
         } | null;
       }
 
-      const agents = (data as unknown as RuleAgentWithUser[])
-        ?.filter(item => {
-          const isActive = item.users !== null && item.users.status === 'active';
-          if (!isActive && item.users) {
-            console.log(`ℹ️ Skipping non-active agent ${item.users.name} (${item.users.status}) for rule ${ruleId}`);
-          }
-          return isActive;
-        })
-        .map(item => {
-          const userItem = item.users!;
-          return {
-            agent_id: item.agent_id,
-            name: userItem.name || 'Unknown Agent',
-            assignment_order: item.assignment_order,
-            address: userItem.address ?? null,
-            city: userItem.city ?? null,
-            state: userItem.state ?? null
-          };
-        }) || [];
+      const agents =
+        (data as unknown as RuleAgentWithUser[])
+          ?.filter((item) => {
+            if (!item.users || item.users.status !== 'active') {
+              return false;
+            }
+            if (target === 'job_application') {
+              const permissions = item.users.permissions || [];
+              return permissions.includes('recruitment');
+            }
+            return LEAD_ASSIGNEE_ROLES.includes(item.users.role);
+          })
+          .map((item) => {
+            const userItem = item.users!;
+            return {
+              agent_id: item.agent_id,
+              name: userItem.name || 'Unknown',
+              assignment_order: item.assignment_order,
+              address: userItem.address ?? null,
+              city: userItem.city ?? null,
+              state: userItem.state ?? null,
+            };
+          }) || [];
 
       if (agents.length === 0) {
-        console.warn('⚠️ No active agents found for rule:', ruleId);
+        console.warn('⚠️ No active assignees found for rule:', ruleId);
       }
 
       return agents;
@@ -491,55 +600,79 @@ export class AssignmentService {
     }
   }
 
-  // Get all agents for an organization (fallback)
-  private static async getOrganizationAgents(organizationId: string): Promise<Agent[]> {
+  private static async getOrganizationAgents(
+    organizationId: string,
+    target: AssignmentTarget
+  ): Promise<Agent[]> {
     try {
-      const { data, error } = await supabase
+      const roles = target === 'job_application' ? HR_ASSIGNEE_ROLES : LEAD_ASSIGNEE_ROLES;
+
+      let query = supabase
         .from('users')
-        .select('id, name, role, status, address, city, state')
+        .select('id, name, role, status, permissions, address, city, state')
         .eq('organization_id', organizationId)
-        .in('role', ASSIGNEE_ROLES)
+        .in('role', roles)
         .eq('status', 'active')
         .neq('status', 'suspended');
+
+      if (target === 'job_application') {
+        query = query.contains('permissions', ['recruitment']);
+      }
+
+      const { data, error } = await query;
 
       if (error) {
         console.error('❌ Error getting organization agents:', error);
         return [];
       }
 
-      const agents = (data || [])
-        ?.filter(agent => agent.status === 'active')
-        .map(agent => ({
-          agent_id: agent.id,
-          name: agent.name,
-          address: (agent.address as string | null) ?? null,
-          city: (agent.city as string | null) ?? null,
-          state: (agent.state as string | null) ?? null
-        })) || [];
-
-      return agents;
+      return (
+        (data || [])
+          ?.filter((user) => {
+            if (user.status !== 'active') return false;
+            if (target === 'job_application') {
+              const permissions = (user.permissions as string[] | null) || [];
+              return permissions.includes('recruitment');
+            }
+            return LEAD_ASSIGNEE_ROLES.includes(user.role as string);
+          })
+          .map((user) => ({
+            agent_id: user.id,
+            name: user.name,
+            address: (user.address as string | null) ?? null,
+            city: (user.city as string | null) ?? null,
+            state: (user.state as string | null) ?? null,
+          })) || []
+      );
     } catch (error) {
       console.error('Error in getOrganizationAgents:', error);
       return [];
     }
   }
 
-  // Helper method to check if assignment rules are available
-  static async hasAssignmentRules(organizationId: string): Promise<boolean> {
+  static async hasAssignmentRules(
+    organizationId: string,
+    target?: AssignmentTarget
+  ): Promise<boolean> {
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from('assignment_rules')
         .select('id')
         .eq('organization_id', organizationId)
-        .eq('is_active', true)
-        .limit(1);
+        .eq('is_active', true);
+
+      if (target) {
+        query = query.eq('assignment_target', target);
+      }
+
+      const { data, error } = await query.limit(1);
 
       if (error) {
         console.error('Error checking assignment rules:', error);
         return false;
       }
 
-      return (data && data.length > 0);
+      return Boolean(data && data.length > 0);
     } catch (error) {
       console.error('Error in hasAssignmentRules:', error);
       return false;

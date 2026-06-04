@@ -79,7 +79,7 @@ export class LeadImportAssignmentService {
 
     const { data: ruleData, error: ruleError } = await supabase
       .from('assignment_rules')
-      .select('rule_name, is_active')
+      .select('rule_name, is_active, assignment_target')
       .eq('id', ruleId)
       .single()
 
@@ -88,6 +88,11 @@ export class LeadImportAssignmentService {
     }
     if (ruleData.is_active === false) {
       throw new Error('Rule is inactive')
+    }
+    if (ruleData.assignment_target === 'job_application') {
+      throw new Error(
+        'This rule is for job applications. Use recruitment workflows to assign applications.'
+      )
     }
 
     const { data: ruleAgents, error: agentsError } = await supabase

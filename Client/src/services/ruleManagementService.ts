@@ -1,5 +1,14 @@
 import { API_BASE_URL, getAuthHeaders } from '../api';
-import type { AssignmentMethod, AssignmentRule, ManagerAgentPerformance, Manager, Agent } from '../types/assignment';
+import { supabase } from '../lib/supabase';
+import type {
+  AssignmentMethod,
+  AssignmentRule,
+  AssignmentTarget,
+  ManagerAgentPerformance,
+  Manager,
+  Agent,
+  RecruitmentHrUser,
+} from '../types/assignment';
 import type { CrmUserProfile } from '../types/user';
 import { ProjectAgentService } from './projectAgentService';
 
@@ -75,13 +84,41 @@ export class RuleManagementService {
   }
 
   // Create a new custom rule
+  static async getAvailableHrRecruiters(organizationId: string): Promise<RecruitmentHrUser[]> {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, name, email, role, status, permissions')
+      .eq('organization_id', organizationId)
+      .eq('role', 'hr')
+      .eq('status', 'active');
+
+    if (error) {
+      console.error('Error fetching HR recruiters:', error);
+      return [];
+    }
+
+    return (data || [])
+      .filter((user) => {
+        const permissions = (user.permissions as string[] | null) || [];
+        return permissions.includes('recruitment');
+      })
+      .map((user) => ({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: 'hr' as const,
+        status: user.status,
+      }));
+  }
+
   static async createCustomRule(
     organizationId: string,
     ruleName: string,
     description: string,
     agentIds: string[],
     assignmentMethod: AssignmentMethod = 'round_robin',
-    projectId?: string | null
+    projectId?: string | null,
+    assignmentTarget: AssignmentTarget = 'lead'
   ): Promise<AssignmentRule> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/assignment-rules`, {
@@ -93,7 +130,8 @@ export class RuleManagementService {
           description,
           agentIds,
           assignmentMethod,
-          projectId
+          projectId: assignmentTarget === 'lead' ? projectId : null,
+          assignmentTarget,
         })
       });
 
@@ -129,6 +167,7 @@ export class RuleManagementService {
       description?: string;
       is_active?: boolean;
       assignment_method?: AssignmentMethod;
+      assignment_target?: AssignmentTarget;
       project_id?: string | null;
     }
   ): Promise<void> {
@@ -345,13 +384,18 @@ export class RuleManagementService {
     selectedManagers: string[],
     selectedIndividualAgents: string[],
     assignmentMethod: AssignmentMethod = 'round_robin',
-    projectId?: string | null
+    projectId?: string | null,
+    assignmentTarget: AssignmentTarget = 'lead',
+    selectedHrIds: string[] = []
   ): Promise<AssignmentRule> {
-    const finalAgentIds = await this.expandManagerSelections(
-      organizationId,
-      selectedManagers,
-      selectedIndividualAgents
-    );
+    const finalAgentIds =
+      assignmentTarget === 'job_application'
+        ? selectedHrIds
+        : await this.expandManagerSelections(
+            organizationId,
+            selectedManagers,
+            selectedIndividualAgents
+          );
 
     return this.createCustomRule(
       organizationId,
@@ -359,15 +403,38 @@ export class RuleManagementService {
       description,
       finalAgentIds,
       assignmentMethod,
-      projectId
+      projectId,
+      assignmentTarget
     );
   }
 
-  static getAvailableAlgorithms(): Array<{ value: AssignmentMethod, label: string, description: string, implemented: boolean }> {
+  static getAvailableAlgorithms(
+    target: AssignmentTarget = 'lead'
+  ): Array<{ value: AssignmentMethod; label: string; description: string; implemented: boolean }> {
+    const loadDescription =
+      target === 'job_application'
+        ? 'Assigns to HR with the fewest active job applications'
+        : 'Assigns to agent with lowest number of open leads';
+
     return [
-      { value: 'round_robin', label: 'Round Robin', description: 'Distributes leads evenly among agents in rotation', implemented: true },
-      { value: 'load_based', label: 'Load-Based', description: 'Assigns to agent with lowest number of open leads', implemented: true },
-      { value: 'location_based', label: 'Location-Based', description: 'Matches lead location (City) with agent location', implemented: true }
+      {
+        value: 'round_robin',
+        label: 'Round Robin',
+        description: 'Distributes records evenly among members in rotation',
+        implemented: true,
+      },
+      {
+        value: 'load_based',
+        label: 'Load-Based',
+        description: loadDescription,
+        implemented: true,
+      },
+      {
+        value: 'location_based',
+        label: 'Location-Based',
+        description: 'Matches location with assignee profile',
+        implemented: true,
+      },
     ];
   }
 }
