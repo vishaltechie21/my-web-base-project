@@ -12,6 +12,15 @@ interface Agent {
 
 const ASSIGNEE_ROLES = ['agent', 'independent_agent', 'channel_partner'];
 
+const OPEN_LEAD_STATUSES = [
+  'Not Contacted',
+  'Attempted to Contact',
+  'Contacted',
+  'Qualified',
+] as const;
+
+const ASSIGNMENT_ORDER_WRAP_THRESHOLD = 2147483640;
+
 // Assignment algorithm type
 type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'location_based';
 
@@ -30,19 +39,29 @@ export class AssignmentService {
       // Get assignment method from rule if not provided
       let assignmentMethod: AssignmentMethod = 'round_robin';
 
-      if (ruleId && !algorithm) {
+      if (ruleId) {
         const { data: ruleData, error: ruleError } = await supabase
           .from('assignment_rules')
-          .select('assignment_method, rule_name')
+          .select('assignment_method, rule_name, is_active')
           .eq('id', ruleId)
           .single();
 
         if (ruleError) {
-          console.error('❌ Error getting rule assignment method:', ruleError);
-        } else if (ruleData?.assignment_method) {
+          console.error('❌ Error getting assignment rule:', ruleError);
+          return null;
+        }
+
+        if (ruleData.is_active === false) {
+          console.warn(`⚠️ Assignment rule "${ruleData.rule_name}" is inactive. Skipping assignment.`);
+          return null;
+        }
+
+        if (!algorithm && ruleData.assignment_method) {
           assignmentMethod = ruleData.assignment_method as AssignmentMethod;
         }
-      } else if (algorithm) {
+      }
+
+      if (algorithm) {
         assignmentMethod = algorithm;
       }
 
@@ -92,7 +111,6 @@ export class AssignmentService {
   private static async assignRoundRobin(agents: Agent[], ruleId?: string | null): Promise<string | null> {
     try {
       if (!ruleId) {
-        // For non-rule assignments, use simple round robin
         const randomIndex = Math.floor(Math.random() * agents.length);
         const selectedAgent = agents[randomIndex];
         if (!selectedAgent) {
@@ -102,81 +120,92 @@ export class AssignmentService {
         return selectedAgent.agent_id;
       }
 
-      // Sort agents by their current assignment_order to maintain consistent order
-      const sortedAgents = [...agents].sort((a, b) => (a.assignment_order || 0) - (b.assignment_order || 0));
-
-      // Get the agent with the highest assignment_order (last assigned)
-      const { data: lastAssignedAgent, error: orderError } = await supabase
-        .from('assignment_rule_agents')
-        .select('agent_id, assignment_order')
-        .eq('rule_id', ruleId)
-        .order('assignment_order', { ascending: false })
-        .limit(1);
-
-      if (orderError) {
-        console.error('Error getting last assigned agent:', orderError);
-        return null;
-      }
-
-      let nextAgentIndex = 0; // Default to first agent
-
-      if (lastAssignedAgent && lastAssignedAgent[0]) {
-        const lastAssignedAgentId = lastAssignedAgent[0].agent_id;
-        // Find the index of the last assigned agent in our sorted list
-        const lastAgentIndex = sortedAgents.findIndex(agent =>
-          agent.agent_id === lastAssignedAgentId
-        );
-
-        if (lastAgentIndex !== -1) {
-          // Move to next agent in sequence
-          nextAgentIndex = (lastAgentIndex + 1) % sortedAgents.length;
-        }
-      }
-
-      const selectedAgent = sortedAgents[nextAgentIndex];
-
-      if (!selectedAgent) {
-        console.error('No agent found at calculated index');
-        return null;
-      }
-
-      // Update assignment_order for the selected agent to mark it as last assigned
-      // Use an incrementing counter based on current max order to avoid integer overflow
-      // Get the current max assignment_order for this rule
-      const { data: maxOrderData, error: maxOrderError } = await supabase
-        .from('assignment_rule_agents')
-        .select('assignment_order')
-        .eq('rule_id', ruleId)
-        .order('assignment_order', { ascending: false })
-        .limit(1);
-
-      let newOrder = 1; // Default starting value
-
-      if (!maxOrderError && maxOrderData && maxOrderData[0]) {
-        const currentMaxOrder = maxOrderData[0].assignment_order || 0;
-        // Increment by 1, but wrap around if we're approaching integer limit (2^31 - 1)
-        // This prevents overflow while maintaining round-robin order
-        newOrder = currentMaxOrder >= 2147483640 ? 1 : currentMaxOrder + 1;
-      }
-
-      const { error: updateError } = await supabase
-        .from('assignment_rule_agents')
-        .update({ assignment_order: newOrder })
-        .eq('rule_id', ruleId)
-        .eq('agent_id', selectedAgent.agent_id);
-
-      if (updateError) {
-        console.error('Error updating assignment order:', updateError);
-        // Don't fail assignment - continue even if order update fails
-        // This is a non-critical operation for tracking purposes
-        console.warn('⚠️ Assignment order update failed, but assignment will continue');
-      }
-
-      return selectedAgent.agent_id;
+      return await this.assignRoundRobinAmongAgents(agents, ruleId);
     } catch (error) {
       console.error('Error in assignRoundRobin:', error);
       return null;
     }
+  }
+
+  /**
+   * Round-robin within a scoped agent pool (full rule agents or location-matched subset).
+   */
+  private static async assignRoundRobinAmongAgents(
+    agents: Agent[],
+    ruleId: string
+  ): Promise<string | null> {
+    if (!agents.length) {
+      return null;
+    }
+
+    const sortedAgents = [...agents].sort((a, b) => {
+      const orderDiff = (a.assignment_order || 0) - (b.assignment_order || 0);
+      if (orderDiff !== 0) return orderDiff;
+      return a.agent_id.localeCompare(b.agent_id);
+    });
+
+    const agentIds = sortedAgents.map((agent) => agent.agent_id);
+
+    const { data: lastAssignedAgent, error: orderError } = await supabase
+      .from('assignment_rule_agents')
+      .select('agent_id, assignment_order')
+      .eq('rule_id', ruleId)
+      .in('agent_id', agentIds)
+      .order('assignment_order', { ascending: false })
+      .order('agent_id', { ascending: false })
+      .limit(1);
+
+    if (orderError) {
+      console.error('Error getting last assigned agent:', orderError);
+      return null;
+    }
+
+    let nextAgentIndex = 0;
+
+    if (lastAssignedAgent?.[0]) {
+      const lastAssignedAgentId = lastAssignedAgent[0].agent_id;
+      const lastAgentIndex = sortedAgents.findIndex(
+        (agent) => agent.agent_id === lastAssignedAgentId
+      );
+
+      if (lastAgentIndex !== -1) {
+        nextAgentIndex = (lastAgentIndex + 1) % sortedAgents.length;
+      }
+    }
+
+    const selectedAgent = sortedAgents[nextAgentIndex];
+    if (!selectedAgent) {
+      console.error('No agent found at calculated index');
+      return null;
+    }
+
+    const { data: maxOrderData, error: maxOrderError } = await supabase
+      .from('assignment_rule_agents')
+      .select('assignment_order')
+      .eq('rule_id', ruleId)
+      .order('assignment_order', { ascending: false })
+      .limit(1);
+
+    let newOrder = 1;
+
+    if (!maxOrderError && maxOrderData?.[0]) {
+      const currentMaxOrder = maxOrderData[0].assignment_order || 0;
+      newOrder =
+        currentMaxOrder >= ASSIGNMENT_ORDER_WRAP_THRESHOLD ? 1 : currentMaxOrder + 1;
+    }
+
+    const { error: updateError } = await supabase
+      .from('assignment_rule_agents')
+      .update({ assignment_order: newOrder })
+      .eq('rule_id', ruleId)
+      .eq('agent_id', selectedAgent.agent_id);
+
+    if (updateError) {
+      console.error('Error updating assignment order:', updateError);
+      console.warn('⚠️ Assignment order update failed, but assignment will continue');
+    }
+
+    return selectedAgent.agent_id;
   }
 
   // Load-Based Assignment (IMPLEMENTED)
@@ -194,7 +223,7 @@ export class AssignmentService {
             .from('leads')
             .select('*', { count: 'exact', head: true })
             .eq('assigned_to', agent.agent_id)
-            .in('status', ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified']);
+            .in('status', [...OPEN_LEAD_STATUSES]);
 
           if (error) {
             console.error(`Error getting lead count for agent ${agent.agent_id}:`, error);
@@ -341,37 +370,7 @@ export class AssignmentService {
         return null;
       }
 
-      const sortedAgents = [...matchingAgents].sort((a, b) => {
-        const aOrder = a.assignment_order || 0;
-        const bOrder = b.assignment_order || 0;
-        if (aOrder !== bOrder) return aOrder - bOrder;
-        return a.agent_id.localeCompare(b.agent_id);
-      });
-
-      const lastAssignedIndex = sortedAgents.length - 1;
-      const nextAgentIndex = (lastAssignedIndex + 1) % sortedAgents.length;
-      const selectedAgent = sortedAgents[nextAgentIndex];
-
-      if (!selectedAgent) {
-        console.error('No agent found at calculated index');
-        return null;
-      }
-
-      const maxOrder = sortedAgents[sortedAgents.length - 1]?.assignment_order || 0;
-      const newOrder = maxOrder >= 2147483640 ? 1 : maxOrder + 1;
-
-      const { error: updateError } = await supabase
-        .from('assignment_rule_agents')
-        .update({ assignment_order: newOrder })
-        .eq('rule_id', ruleId)
-        .eq('agent_id', selectedAgent.agent_id);
-
-      if (updateError) {
-        console.error('Error updating assignment order:', updateError);
-        return null;
-      }
-
-      return selectedAgent.agent_id;
+      return await this.assignRoundRobinAmongAgents(matchingAgents, ruleId);
 
     } catch (error) {
       console.error('Error in assignLocationBased:', error);
