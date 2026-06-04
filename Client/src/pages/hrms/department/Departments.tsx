@@ -8,11 +8,13 @@ import type { CrmUserProfile } from "../../../types/user";
 import { mapToCrmUserProfile } from "../../../types/user";
 import { StatCard } from "../dashboard/components/StatCard";
 import { supabase } from "../../../lib/supabase";
+import { useProfile } from "../../../hooks/useProfile";
 
 type DepartmentType = "calling" | "non_calling";
 type UserRoleFilter = "administrator" | "organization" | "manager" | "hr" | "agent" | "other";
 
 export default function Departments() {
+  const { data: profile } = useProfile();
   const [departments, setDepartments] = useState<Department[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
@@ -21,6 +23,72 @@ export default function Departments() {
   const [showAddMemberModal, setShowAddMemberModal] = useState(false);
   const [showViewMembersModal, setShowViewMembersModal] = useState(false);
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'members']);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_departments_metrics_order_${profile.role}`);
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder);
+          const defaultOrder = ['total', 'members'];
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key));
+            if (hasSameKeys) {
+              setCardOrder(parsed);
+              return;
+            }
+          }
+        } catch (e) {
+          console.error('Error loading department metrics card order:', e);
+        }
+      }
+      setCardOrder(['total', 'members']);
+    }
+  }, [profile?.role]);
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', index.toString());
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === index) return;
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null) return;
+
+    const newOrder = [...cardOrder];
+    const draggedKey = newOrder[draggedIndex];
+    
+    newOrder.splice(draggedIndex, 1);
+    newOrder.splice(index, 0, draggedKey);
+
+    setCardOrder(newOrder);
+    if (profile?.role) {
+      localStorage.setItem(`hrms_departments_metrics_order_${profile.role}`, JSON.stringify(newOrder));
+    }
+
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
   // =========================
   // FETCH DATA
   // =========================
@@ -219,18 +287,45 @@ export default function Departments() {
 
           {/* ================= STATS ================= */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
-            <StatCard
-              title="Total Departments"
-              value={departments.length.toString()}
-              icon="fas fa-building"
-              variant="primary"
-            />
-            <StatCard
-              title="Total Members"
-              value={totalMembers.toString()}
-              icon="fas fa-users"
-              variant="info"
-            />
+            {cardOrder.map((key, index) => {
+              if (key === 'total') {
+                return (
+                  <StatCard
+                    key="total"
+                    title="Total Departments"
+                    value={departments.length.toString()}
+                    icon="fas fa-building"
+                    variant="primary"
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDrop={(e) => handleDrop(e, index)}
+                    onDragEnd={handleDragEnd}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                );
+              }
+              if (key === 'members') {
+                return (
+                  <StatCard
+                    key="members"
+                    title="Total Members"
+                    value={totalMembers.toString()}
+                    icon="fas fa-users"
+                    variant="info"
+                    draggable
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDrop={(e) => handleDrop(e, index)}
+                    onDragEnd={handleDragEnd}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                );
+              }
+              return null;
+            })}
           </div>
 
           {/* ================= LIST ================= */}

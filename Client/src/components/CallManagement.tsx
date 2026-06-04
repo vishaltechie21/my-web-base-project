@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../hooks/useProfile';
@@ -102,6 +102,72 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [loading, setLoading] = useState(true);
   const [tableLoading, setTableLoading] = useState(false);
   const initialLoadDone = useRef(false);
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total-calls', 'other-calls', 'missed-calls', 'available-agents']);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (user?.role) {
+      const savedOrder = localStorage.getItem(`call_history_metrics_order_${user.role}`);
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder);
+          const defaultOrder = ['total-calls', 'other-calls', 'missed-calls', 'available-agents'];
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key));
+            if (hasSameKeys) {
+              setCardOrder(parsed);
+              return;
+            }
+          }
+        } catch (e) {
+          console.error('Error loading call history metrics card order:', e);
+        }
+      }
+      setCardOrder(['total-calls', 'other-calls', 'missed-calls', 'available-agents']);
+    }
+  }, [user?.role]);
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', index.toString());
+  };
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null || draggedIndex === index) return;
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    if (draggedIndex === null) return;
+
+    const newOrder = [...cardOrder];
+    const draggedKey = newOrder[draggedIndex];
+    
+    newOrder.splice(draggedIndex, 1);
+    newOrder.splice(index, 0, draggedKey);
+
+    setCardOrder(newOrder);
+    if (user?.role) {
+      localStorage.setItem(`call_history_metrics_order_${user.role}`, JSON.stringify(newOrder));
+    }
+
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null);
+    setDragOverIndex(null);
+  };
 
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
@@ -1548,84 +1614,131 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           <div
             className="flex overflow-x-auto pb-4 gap-6 mb-8 scrollbar-hide snap-x snap-mandatory"
           >
-            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
-              <StatCard
-                title="Total Calls"
-                value={stats.totalCalls.toString()}
-                icon="fas fa-phone"
-                color="primary"
-                isActive={activeCard === 'total-calls'}
-                onClick={() => {
-                  setActiveCard('total-calls');
-                  setShowAvailableAgents(false);
-                  handleFilterChange('callStatus', 'all');
-                  if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
-                    const newZohoFilters = { ...zohoFilters };
-                    newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
-                    handleApplyZohoFilters(newZohoFilters);
-                  }
-                }}
-              />
-            </div>
-
-            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
-              <StatCard
-                title="Other Calls"
-                value={stats.otherCalls.toString()}
-                icon="fas fa-play-circle"
-                color="warning"
-                isActive={activeCard === 'other-calls'}
-                onClick={() => {
-                  setActiveCard('other-calls');
-                  setShowAvailableAgents(false);
-                  handleFilterChange('callStatus', 'other');
-                }}
-              />
-            </div>
-
-            <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
-              <StatCard
-                title="Missed Calls"
-                value={stats.missedCalls.toString()}
-                icon="fas fa-times-circle"
-                color="error"
-                isActive={activeCard === 'missed-calls'}
-                onClick={() => {
-                  setActiveCard('missed-calls');
-                  setShowAvailableAgents(false);
-                  handleFilterChange('callStatus', 'missed');
-                }}
-              />
-            </div>
-
-            {user?.role !== 'agent' && (
-              <div className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start">
-                <StatCard
-                  title="Available Agents"
-                  value={stats.availableAgents.toString()}
-                  icon="fas fa-users"
-                  color="info"
-                  isActive={activeCard === 'available-agents'}
-                  onClick={() => {
-                    setActiveCard('available-agents');
-                    const nextShow = !showAvailableAgents;
-                    setShowAvailableAgents(nextShow);
-                    if (nextShow) {
-                      handleClearZohoFilters();
-                      setFilters(prev => ({
-                        ...prev,
-                        callType: 'all',
-                        callStatus: 'all',
-                        agentId: '',
-                        leadId: '',
-                        searchTerm: ''
-                      }));
-                      setCurrentPage(1);
-                    }
-                  }}
-                />
-              </div>
-            )}
+            {cardOrder
+              .filter(key => key !== 'available-agents' || user?.role !== 'agent')
+              .map((key, index) => {
+                let cardContent = null;
+                switch (key) {
+                  case 'total-calls':
+                    cardContent = (
+                      <StatCard
+                        title="Total Calls"
+                        value={stats.totalCalls.toString()}
+                        icon="fas fa-phone"
+                        color="primary"
+                        isActive={activeCard === 'total-calls'}
+                        onClick={() => {
+                          setActiveCard('total-calls');
+                          setShowAvailableAgents(false);
+                          handleFilterChange('callStatus', 'all');
+                          if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
+                            const newZohoFilters = { ...zohoFilters };
+                            newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
+                            handleApplyZohoFilters(newZohoFilters);
+                          }
+                        }}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    );
+                    break;
+                  case 'other-calls':
+                    cardContent = (
+                      <StatCard
+                        title="Other Calls"
+                        value={stats.otherCalls.toString()}
+                        icon="fas fa-play-circle"
+                        color="warning"
+                        isActive={activeCard === 'other-calls'}
+                        onClick={() => {
+                          setActiveCard('other-calls');
+                          setShowAvailableAgents(false);
+                          handleFilterChange('callStatus', 'other');
+                        }}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    );
+                    break;
+                  case 'missed-calls':
+                    cardContent = (
+                      <StatCard
+                        title="Missed Calls"
+                        value={stats.missedCalls.toString()}
+                        icon="fas fa-times-circle"
+                        color="error"
+                        isActive={activeCard === 'missed-calls'}
+                        onClick={() => {
+                          setActiveCard('missed-calls');
+                          setShowAvailableAgents(false);
+                          handleFilterChange('callStatus', 'missed');
+                        }}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    );
+                    break;
+                  case 'available-agents':
+                    cardContent = (
+                      <StatCard
+                        title="Available Agents"
+                        value={stats.availableAgents.toString()}
+                        icon="fas fa-users"
+                        color="info"
+                        isActive={activeCard === 'available-agents'}
+                        onClick={() => {
+                          setActiveCard('available-agents');
+                          const nextShow = !showAvailableAgents;
+                          setShowAvailableAgents(nextShow);
+                          if (nextShow) {
+                            handleClearZohoFilters();
+                            setFilters(prev => ({
+                              ...prev,
+                              callType: 'all',
+                              callStatus: 'all',
+                              agentId: '',
+                              leadId: '',
+                              searchTerm: ''
+                            }));
+                            setCurrentPage(1);
+                          }
+                        }}
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    );
+                    break;
+                }
+                if (!cardContent) return null;
+                return (
+                  <div
+                    key={key}
+                    className="flex-shrink-0 w-[calc(100%-48px)] sm:w-[calc(50%-12px)] lg:w-[calc(25%-18px)] snap-start"
+                  >
+                    {cardContent}
+                  </div>
+                );
+              })}
           </div>
 
 

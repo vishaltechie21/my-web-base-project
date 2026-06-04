@@ -22,6 +22,72 @@ export default function InventoryDashboard() {
         return saved !== null ? Number(saved) : 0;
     })
 
+    // Drag and drop states for metrics cards
+    const [cardOrder, setCardOrder] = useState<string[]>(['availableUnits', 'bookedUnits', 'holdUnits', 'strongHoldUnits', 'soldUnits'])
+    const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+    // Load card order from localStorage or default on user role load
+    useEffect(() => {
+        if (profile?.role) {
+            const savedOrder = localStorage.getItem(`inventory_metrics_order_${profile.role}`)
+            if (savedOrder) {
+                try {
+                    const parsed = JSON.parse(savedOrder)
+                    const defaultOrder = ['availableUnits', 'bookedUnits', 'holdUnits', 'strongHoldUnits', 'soldUnits']
+                    if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+                        const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+                        if (hasSameKeys) {
+                            setCardOrder(parsed)
+                            return
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error loading inventory metrics card order:', e)
+                }
+            }
+            setCardOrder(['availableUnits', 'bookedUnits', 'holdUnits', 'strongHoldUnits', 'soldUnits'])
+        }
+    }, [profile?.role])
+
+    const handleDragStart = (e: React.DragEvent, index: number) => {
+        setDraggedIndex(index)
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', index.toString())
+    }
+
+    const handleDragOver = (e: React.DragEvent, index: number) => {
+        e.preventDefault()
+        if (draggedIndex === null || draggedIndex === index) return
+        if (dragOverIndex !== index) {
+            setDragOverIndex(index)
+        }
+    }
+
+    const handleDrop = (e: React.DragEvent, index: number) => {
+        e.preventDefault()
+        if (draggedIndex === null) return
+
+        const newOrder = [...cardOrder]
+        const draggedKey = newOrder[draggedIndex]
+        
+        newOrder.splice(draggedIndex, 1)
+        newOrder.splice(index, 0, draggedKey)
+
+        setCardOrder(newOrder)
+        if (profile?.role) {
+            localStorage.setItem(`inventory_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+        }
+
+        setDraggedIndex(null)
+        setDragOverIndex(null)
+    }
+
+    const handleDragEnd = () => {
+        setDraggedIndex(null)
+        setDragOverIndex(null)
+    }
+
     useEffect(() => {
         localStorage.setItem('inventory_time_range', timeRange.toString());
     }, [timeRange])
@@ -99,37 +165,56 @@ export default function InventoryDashboard() {
 
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
-                {Object.entries(metrics)
-                    .filter(([key]) => key !== 'totalUnits')
-                    .map(([key, metric], index) => {
-                        const timeLabel = timeRange === 0 ? 'Today' :
-                            timeRange === 7 ? '7 Days' :
-                                timeRange === 15 ? '15 Days' :
-                                    timeRange === 30 ? '30 Days' :
-                                        timeRange === 90 ? '90 Days' : 'Period';
-                        const displayLabel = metric.label.replace('Total', timeLabel);
+                {cardOrder.map((key, index) => {
+                    const metric = metrics[key as keyof typeof metrics];
+                    if (!metric) return null;
 
-                        return (
-                            <StatCard
-                                key={key}
-                                title={displayLabel}
-                                value={
-                                    <div className="flex flex-col">
-                                        <h3 className="text-2xl font-bold">{metric.periodValue?.toLocaleString() ?? 0}</h3>
-                                        <div className="flex items-center gap-1.5 mt-1">
-                                            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight">Total:</span>
-                                            <span className="text-xs font-black text-primary bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
-                                                {metric.value.toLocaleString()}
-                                            </span>
-                                        </div>
+                    const timeLabel = timeRange === 0 ? 'Today' :
+                        timeRange === 7 ? '7 Days' :
+                            timeRange === 15 ? '15 Days' :
+                                timeRange === 30 ? '30 Days' :
+                                    timeRange === 90 ? '90 Days' : 'Period';
+                    const displayLabel = metric.label.replace('Total', timeLabel);
+
+                    const getColor = () => {
+                        switch (key) {
+                            case 'availableUnits': return 'success';
+                            case 'bookedUnits': return 'info';
+                            case 'holdUnits': return 'warning';
+                            case 'strongHoldUnits': return 'primary';
+                            case 'soldUnits': return 'error';
+                            default: return 'primary';
+                        }
+                    }
+
+                    return (
+                        <StatCard
+                            key={key}
+                            title={displayLabel}
+                            value={
+                                <div className="flex flex-col">
+                                    <h3 className="text-2xl font-bold">{metric.periodValue?.toLocaleString() ?? 0}</h3>
+                                    <div className="flex items-center gap-1.5 mt-1">
+                                        <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight">Total:</span>
+                                        <span className="text-xs font-black text-primary bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
+                                            {metric.value.toLocaleString()}
+                                        </span>
                                     </div>
-                                }
-                                color={index === 0 ? 'success' : index === 1 ? 'info' : index === 2 ? 'warning' : index === 3 ? 'primary' : 'error'}
-                                onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
-                                subtext={metric.trend !== 0 ? `${metric.trend > 0 ? '+' : ''}${metric.trend}% Trend` : undefined}
-                            />
-                        )
-                    })}
+                                </div>
+                            }
+                            color={getColor()}
+                            onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
+                            subtext={metric.trend !== 0 ? `${metric.trend > 0 ? '+' : ''}${metric.trend}% Trend` : undefined}
+                            draggable={true}
+                            onDragStart={(e) => handleDragStart(e, index)}
+                            onDragOver={(e) => handleDragOver(e, index)}
+                            onDragEnd={handleDragEnd}
+                            onDrop={(e) => handleDrop(e, index)}
+                            isDragging={draggedIndex === index}
+                            isDragOver={dragOverIndex === index}
+                        />
+                    )
+                })}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

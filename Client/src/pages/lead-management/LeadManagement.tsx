@@ -53,6 +53,72 @@ export default function LeadManagement() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'active' | 'default' | 'custom'>('all');
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['activeRules', 'totalAgents', 'defaultRules', 'customRules'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`lead_rules_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['activeRules', 'totalAgents', 'defaultRules', 'customRules']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading lead rules metrics card order:', e)
+        }
+      }
+      setCardOrder(['activeRules', 'totalAgents', 'defaultRules', 'customRules'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`lead_rules_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   const fetchRules = useCallback(async () => {
     if (!profile?.organization_id) return;
 
@@ -237,48 +303,95 @@ export default function LeadManagement() {
 
 
       <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Active Rules"
-          value={rules.filter(rule => rule.is_active).length}
-          icon="fas fa-check-circle"
-          variant="success"
-          onClick={() => setFilterType(prev => prev === 'active' ? 'all' : 'active')}
-          isActive={filterType === 'active'}
-        />
-
-        <StatCard
-          title="Total Agents"
-          value={(() => {
-            const uniqueAgentIds = new Set<string>();
-            rules.forEach(rule => {
-              rule.assignment_rule_agents.forEach(agent => {
-                uniqueAgentIds.add(agent.agent_id);
-              });
-            });
-            return uniqueAgentIds.size;
-          })()}
-          icon="fas fa-users"
-          variant="primary"
-          onClick={() => navigate('/hrms/employees')}
-        />
-
-        <StatCard
-          title="Default Rules"
-          value={rules.filter(rule => rule.is_default).length}
-          icon="fas fa-cog"
-          variant="warning"
-          onClick={() => setFilterType(prev => prev === 'default' ? 'all' : 'default')}
-          isActive={filterType === 'default'}
-        />
-
-        <StatCard
-          title="Custom Rules"
-          value={rules.filter(rule => !rule.is_default).length}
-          icon="fas fa-plus-circle"
-          variant="primary"
-          onClick={() => setFilterType(prev => prev === 'custom' ? 'all' : 'custom')}
-          isActive={filterType === 'custom'}
-        />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'activeRules':
+              return (
+                <StatCard
+                  key={key}
+                  title="Active Rules"
+                  value={rules.filter(rule => rule.is_active).length}
+                  icon="fas fa-check-circle"
+                  variant="success"
+                  onClick={() => setFilterType(prev => prev === 'active' ? 'all' : 'active')}
+                  isActive={filterType === 'active'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'totalAgents':
+              return (
+                <StatCard
+                  key={key}
+                  title="Total Agents"
+                  value={(() => {
+                    const uniqueAgentIds = new Set<string>();
+                    rules.forEach(rule => {
+                      rule.assignment_rule_agents.forEach(agent => {
+                        uniqueAgentIds.add(agent.agent_id);
+                      });
+                    });
+                    return uniqueAgentIds.size;
+                  })()}
+                  icon="fas fa-users"
+                  variant="primary"
+                  onClick={() => navigate('/hrms/employees')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'defaultRules':
+              return (
+                <StatCard
+                  key={key}
+                  title="Default Rules"
+                  value={rules.filter(rule => rule.is_default).length}
+                  icon="fas fa-cog"
+                  variant="warning"
+                  onClick={() => setFilterType(prev => prev === 'default' ? 'all' : 'default')}
+                  isActive={filterType === 'default'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'customRules':
+              return (
+                <StatCard
+                  key={key}
+                  title="Custom Rules"
+                  value={rules.filter(rule => !rule.is_default).length}
+                  icon="fas fa-plus-circle"
+                  variant="primary"
+                  onClick={() => setFilterType(prev => prev === 'custom' ? 'all' : 'custom')}
+                  isActive={filterType === 'custom'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
 

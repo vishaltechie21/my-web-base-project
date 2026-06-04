@@ -233,6 +233,68 @@ export default function WhatsAppTemplates() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [templates, setTemplates] = useState<WhatsAppTemplate[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'approved', 'pending', 'rejected'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage
+  useEffect(() => {
+    const savedOrder = localStorage.getItem(`whatsapp_templates_metrics_order`)
+    if (savedOrder) {
+      try {
+        const parsed = JSON.parse(savedOrder)
+        const defaultOrder = ['total', 'approved', 'pending', 'rejected']
+        if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+          const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+          if (hasSameKeys) {
+            setCardOrder(parsed)
+            return
+          }
+        }
+      } catch (e) {
+        console.error('Error loading whatsapp templates metrics card order:', e)
+      }
+    }
+    setCardOrder(['total', 'approved', 'pending', 'rejected'])
+  }, [])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    localStorage.setItem(`whatsapp_templates_metrics_order`, JSON.stringify(newOrder))
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
   const [error, setError] = useState<string | null>(null);
   const [, setConfigStatus] = useState<{ configured: boolean, businessApiConfigured: boolean } | null>(null);
 
@@ -306,40 +368,87 @@ export default function WhatsAppTemplates() {
 
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 mb-8">
-        <StatCard
-          title="Total Templates"
-          value={templateStats.total}
-          icon="fas fa-file-alt"
-          variant="primary"
-          onClick={() => setStatusFilter(prev => prev === 'all' ? '' : 'all')}
-        />
-
-        <StatCard
-          title="Approved"
-          value={templateStats.approved}
-          icon="fas fa-check-circle"
-          variant="success"
-          onClick={() => setStatusFilter(prev => prev === 'approved' ? 'all' : 'approved')}
-          isActive={statusFilter === 'approved'}
-        />
-
-        <StatCard
-          title="Pending"
-          value={templateStats.pending}
-          icon="fas fa-clock"
-          variant="warning"
-          onClick={() => setStatusFilter(prev => prev === 'pending' ? 'all' : 'pending')}
-          isActive={statusFilter === 'pending'}
-        />
-
-        <StatCard
-          title="Rejected"
-          value={templateStats.rejected}
-          icon="fas fa-times-circle"
-          variant="error"
-          onClick={() => setStatusFilter(prev => prev === 'rejected' ? 'all' : 'rejected')}
-          isActive={statusFilter === 'rejected'}
-        />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'total':
+              return (
+                <StatCard
+                  key={key}
+                  title="Total Templates"
+                  value={templateStats.total}
+                  icon="fas fa-file-alt"
+                  variant="primary"
+                  onClick={() => setStatusFilter(prev => prev === 'all' ? '' : 'all')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'approved':
+              return (
+                <StatCard
+                  key={key}
+                  title="Approved"
+                  value={templateStats.approved}
+                  icon="fas fa-check-circle"
+                  variant="success"
+                  onClick={() => setStatusFilter(prev => prev === 'approved' ? 'all' : 'approved')}
+                  isActive={statusFilter === 'approved'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'pending':
+              return (
+                <StatCard
+                  key={key}
+                  title="Pending"
+                  value={templateStats.pending}
+                  icon="fas fa-clock"
+                  variant="warning"
+                  onClick={() => setStatusFilter(prev => prev === 'pending' ? 'all' : 'pending')}
+                  isActive={statusFilter === 'pending'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'rejected':
+              return (
+                <StatCard
+                  key={key}
+                  title="Rejected"
+                  value={templateStats.rejected}
+                  icon="fas fa-times-circle"
+                  variant="error"
+                  onClick={() => setStatusFilter(prev => prev === 'rejected' ? 'all' : 'rejected')}
+                  isActive={statusFilter === 'rejected'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
 
