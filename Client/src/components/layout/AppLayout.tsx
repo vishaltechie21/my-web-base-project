@@ -448,7 +448,11 @@ export default function AppLayout() {
             <div className={`relative flex items-center justify-between overflow-hidden bg-gradient-to-br from-[#20AE9B] to-[#15786b] transition-all duration-300 rounded-bl-[24px] h-20 ${isSidebarExpanded ? 'p-4' : 'p-2'}`}>
               {isSidebarExpanded ? (
                 <div className="flex items-center justify-between w-full">
-                  <div className="flex items-center gap-3">
+                  <div
+                    onClick={() => { void handleSidebarLogoClick() }}
+                    className="flex items-center gap-3 cursor-pointer hover:opacity-95 transition-opacity"
+                    title="Go to Dashboard"
+                  >
                     <img src="/logo.png" alt="Maxpine CRM" className="w-11 h-11 object-contain brightness-0 invert" />
                     <span className="text-white font-bold text-base tracking-wide whitespace-nowrap">
                       {sidebarBrand}
@@ -480,7 +484,11 @@ export default function AppLayout() {
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-center h-full w-full">
+                <div
+                  onClick={() => { void handleSidebarLogoClick() }}
+                  className="flex items-center justify-center h-full w-full cursor-pointer hover:opacity-95 transition-opacity"
+                  title="Go to Dashboard"
+                >
                   <img src="/logo.png" alt="Maxpine CRM" className="w-10 h-10 object-contain brightness-0 invert" />
                 </div>
               )}
@@ -503,7 +511,11 @@ export default function AppLayout() {
             <div className={`relative flex items-center justify-between overflow-hidden bg-gradient-to-br from-[#20AE9B] to-[#15786b] transition-all duration-300 rounded-bl-[24px] h-20 ${isSidebarExpanded ? 'p-4' : 'p-2'}`}>
               {isSidebarExpanded ? (
                 <div className="flex items-center justify-between w-full">
-                  <div className="flex items-center gap-3">
+                  <div
+                    onClick={() => { void handleSidebarLogoClick() }}
+                    className="flex items-center gap-3 cursor-pointer hover:opacity-95 transition-opacity"
+                    title="Go to Dashboard"
+                  >
                     <img src="/logo.png" alt="Maxpine CRM" className="w-11 h-11 object-contain brightness-0 invert" />
                     <span className="text-white font-bold text-base tracking-wide whitespace-nowrap">
                       {sidebarBrand}
@@ -535,7 +547,11 @@ export default function AppLayout() {
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center justify-center h-full w-full">
+                <div
+                  onClick={() => { void handleSidebarLogoClick() }}
+                  className="flex items-center justify-center h-full w-full cursor-pointer hover:opacity-95 transition-opacity"
+                  title="Go to Dashboard"
+                >
                   <img src="/logo.png" alt="Maxpine CRM" className="w-10 h-10 object-contain brightness-0 invert" />
                 </div>
               )}
