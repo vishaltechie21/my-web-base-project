@@ -133,6 +133,27 @@ export default function Attendance() {
     setDraggedIndex(null)
     setDragOverIndex(null)
   }
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  })
+
+  const monthOptions = useMemo(() => {
+    return Array.from({ length: 12 }, (_, i) => {
+      const date = new Date()
+      date.setMonth(date.getMonth() - i)
+      const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+      const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+      return { value, label }
+    })
+  }, [])
+
+  const selectedMonthLabel = useMemo(() => {
+    const [yearStr, monthStr] = selectedMonth.split('-')
+    const date = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10) - 1, 1)
+    return date.toLocaleString('default', { month: 'long', year: 'numeric' })
+  }, [selectedMonth])
+
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null)
   const [employeeTodayAttendance, setEmployeeTodayAttendance] = useState<Map<string, AttendanceRecord>>(new Map())
   const [showManualForm, setShowManualForm] = useState(false)
@@ -310,7 +331,7 @@ export default function Attendance() {
     }
 
     // Create the load key at this point when all data is ready
-    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}`
+    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}-${selectedMonth}`
 
     // CRITICAL: Skip if we've already loaded for this exact profile/org combination
     // This prevents all duplicate loads including StrictMode double renders
@@ -372,11 +393,14 @@ export default function Attendance() {
             setEmployeeTodayAttendance(new Map())
           }
 
-          // Load current month summary for current user
-          const now = new Date()
-          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+          // Load selected month summary for current user
+          const [yearStr, monthStr] = selectedMonth.split('-')
+          const year = parseInt(yearStr, 10)
+          const month = parseInt(monthStr, 10)
+
+          const monthStart = new Date(year, month - 1, 1)
           monthStart.setHours(0, 0, 0, 0)
-          const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+          const monthEnd = new Date(year, month, 0)
           monthEnd.setHours(23, 59, 59, 999)
 
           try {
@@ -689,7 +713,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading])
+  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading, selectedMonth])
 
   // Auto-mark absent if shift ended and user hasn't checked in
   useEffect(() => {
@@ -1708,10 +1732,10 @@ export default function Attendance() {
                     )}
                   </div>
 
-                  {/* Current Month Summary */}
+                  {/* Selected Month Summary */}
                   {attendanceSummary && (
                     <div>
-                      <p className="text-xs text-neutral-500 mb-2 font-medium">{new Date().toLocaleString('default', { month: 'long', year: 'numeric' })} Summary</p>
+                      <p className="text-xs text-neutral-500 mb-2 font-medium">{selectedMonthLabel} Summary</p>
                       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4.5">
                         {/* Present */}
                         <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
@@ -1910,11 +1934,30 @@ export default function Attendance() {
                   {isEmployee ? 'My Attendance History' : 'Attendance Records'}
                 </h2>
                 {isEmployee ? (
-                  attendanceRecords.length > 0 && (
-                    <p className="text-sm text-neutral-600">
-                      Showing {filteredAttendanceRecords.length}{filteredAttendanceRecords.length !== attendanceRecords.length ? ` of ${attendanceRecords.length}` : ''} record{filteredAttendanceRecords.length !== 1 ? 's' : ''}
-                    </p>
-                  )
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                        <i className="fas fa-calendar-alt text-primary"></i>
+                        Select Month:
+                      </label>
+                      <select
+                        value={selectedMonth}
+                        onChange={(e) => setSelectedMonth(e.target.value)}
+                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                      >
+                        {monthOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {attendanceRecords.length > 0 && (
+                      <p className="text-sm text-neutral-600 whitespace-nowrap">
+                        Showing {filteredAttendanceRecords.length}{filteredAttendanceRecords.length !== attendanceRecords.length ? ` of ${attendanceRecords.length}` : ''} record{filteredAttendanceRecords.length !== 1 ? 's' : ''}
+                      </p>
+                    )}
+                  </div>
                 ) : employees.length > 0 && (
                   <div className='flex items-center space-x-3'>
                     <p className="text-sm text-neutral-600">
