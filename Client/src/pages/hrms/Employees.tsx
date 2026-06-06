@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
@@ -56,6 +56,72 @@ export default function Employees() {
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'manager', 'agent', 'hr', 'other'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_employees_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'manager', 'agent', 'hr', 'other']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading employees metrics card order:', e)
+        }
+      }
+      setCardOrder(['total', 'manager', 'agent', 'hr', 'other'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_employees_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -604,61 +670,122 @@ export default function Employees() {
 
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-              <StatCard
-                title="Total Employees"
-                value={roleCounts.total}
-                icon="fas fa-users"
-                onClick={() => {
-                  setSelectedRoleFilter('all')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'all'}
-                variant="primary"
-              />
-              <StatCard
-                title="Managers"
-                value={roleCounts.manager}
-                icon="fas fa-user-tie"
-                onClick={() => {
-                  setSelectedRoleFilter('manager')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'manager'}
-                variant="info"
-              />
-              <StatCard
-                title="Agents"
-                value={roleCounts.agent}
-                icon="fas fa-user-tie"
-                onClick={() => {
-                  setSelectedRoleFilter('agent')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'agent'}
-                variant="success"
-              />
-              <StatCard
-                title="HR"
-                value={roleCounts.hr}
-                icon="fas fa-user-shield"
-                onClick={() => {
-                  setSelectedRoleFilter('hr')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'hr'}
-                variant="error"
-              />
-              <StatCard
-                title="Others"
-                value={roleCounts.other}
-                icon="fas fa-user-circle"
-                onClick={() => {
-                  setSelectedRoleFilter('other')
-                  setCurrentPage(1)
-                }}
-                isActive={selectedRoleFilter === 'other'}
-                variant="warning"
-              />
+              {cardOrder.map((key, index) => {
+                switch (key) {
+                  case 'total':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Total Employees"
+                        value={roleCounts.total}
+                        icon="fas fa-users"
+                        onClick={() => {
+                          setSelectedRoleFilter('all')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'all'}
+                        variant="primary"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'manager':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Managers"
+                        value={roleCounts.manager}
+                        icon="fas fa-user-tie"
+                        onClick={() => {
+                          setSelectedRoleFilter('manager')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'manager'}
+                        variant="info"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'agent':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Agents"
+                        value={roleCounts.agent}
+                        icon="fas fa-user-tie"
+                        onClick={() => {
+                          setSelectedRoleFilter('agent')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'agent'}
+                        variant="success"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'hr':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="HR"
+                        value={roleCounts.hr}
+                        icon="fas fa-user-shield"
+                        onClick={() => {
+                          setSelectedRoleFilter('hr')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'hr'}
+                        variant="error"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  case 'other':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Others"
+                        value={roleCounts.other}
+                        icon="fas fa-user-circle"
+                        onClick={() => {
+                          setSelectedRoleFilter('other')
+                          setCurrentPage(1)
+                        }}
+                        isActive={selectedRoleFilter === 'other'}
+                        variant="warning"
+                        draggable={true}
+                        onDragStart={(e) => handleDragStart(e, index)}
+                        onDragOver={(e) => handleDragOver(e, index)}
+                        onDragEnd={handleDragEnd}
+                        onDrop={(e) => handleDrop(e, index)}
+                        isDragging={draggedIndex === index}
+                        isDragOver={dragOverIndex === index}
+                      />
+                    )
+                  default:
+                    return null
+                }
+              })}
             </div>
 
 

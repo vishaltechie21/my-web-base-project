@@ -88,6 +88,72 @@ export default function Activities() {
   const [taskLoading, setTaskLoading] = useState(false);
   const [showZohoFilters, setShowZohoFilters] = useState(false);
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['all', 'calls', 'emails', 'meetings'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (user?.role) {
+      const savedOrder = localStorage.getItem(`tasks_metrics_order_${user.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['all', 'calls', 'emails', 'meetings']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading tasks metrics card order:', e)
+        }
+      }
+      setCardOrder(['all', 'calls', 'emails', 'meetings'])
+    }
+  }, [user?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (user?.role) {
+      localStorage.setItem(`tasks_metrics_order_${user.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   // Initialize searchInput from sessionStorage
   const [searchInput, setSearchInput] = useState(() => {
     try {
@@ -1196,27 +1262,44 @@ export default function Activities() {
             {/* Filter Cards */}
             <div className="px-6 py-6 border-b border-neutral-100 bg-neutral-50/30">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {[
-                  { key: "all", label: "All Tasks", icon: "fas fa-tasks", variant: "primary" },
-                  { key: "calls", label: "Calls", icon: "fas fa-phone", variant: "info" },
-                  { key: "emails", label: "Emails", icon: "fas fa-envelope", variant: "warning" },
-                  {
-                    key: "meetings",
-                    label: "Meetings",
-                    icon: "fas fa-calendar-alt",
-                    variant: "success",
-                  },
-                ].map((tab) => (
-                  <StatCard
-                    key={tab.key}
-                    title={tab.label}
-                    value={counts[tab.key as keyof typeof counts].toLocaleString()}
-                    icon={tab.icon}
-                    variant={tab.variant}
-                    onClick={() => setFilter(tab.key)}
-                    isActive={filter === tab.key}
-                  />
-                ))}
+                {cardOrder.map((key, index) => {
+                  const getTabConfig = () => {
+                    switch (key) {
+                      case "all":
+                        return { label: "All Tasks", icon: "fas fa-tasks", variant: "primary" as const }
+                      case "calls":
+                        return { label: "Calls", icon: "fas fa-phone", variant: "info" as const }
+                      case "emails":
+                        return { label: "Emails", icon: "fas fa-envelope", variant: "warning" as const }
+                      case "meetings":
+                        return { label: "Meetings", icon: "fas fa-calendar-alt", variant: "success" as const }
+                      default:
+                        return null
+                    }
+                  }
+
+                  const tab = getTabConfig()
+                  if (!tab) return null
+
+                  return (
+                    <StatCard
+                      key={key}
+                      title={tab.label}
+                      value={counts[key as keyof typeof counts].toLocaleString()}
+                      icon={tab.icon}
+                      variant={tab.variant}
+                      onClick={() => setFilter(key)}
+                      isActive={filter === key}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                })}
               </div>
             </div>
 

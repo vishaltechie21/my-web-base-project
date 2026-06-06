@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
@@ -67,6 +67,72 @@ export default function Attendance() {
   const [todayLate, setTodayLate] = useState(0)
   const [todayLateIds, setTodayLateIds] = useState<Set<string>>(new Set())
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'present', 'absent', 'leave', 'late'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_attendance_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'present', 'absent', 'leave', 'late']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading attendance metrics card order:', e)
+        }
+      }
+      setCardOrder(['total', 'present', 'absent', 'leave', 'late'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_attendance_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null)
   const [employeeTodayAttendance, setEmployeeTodayAttendance] = useState<Map<string, AttendanceRecord>>(new Map())
   const [showManualForm, setShowManualForm] = useState(false)
@@ -1734,45 +1800,106 @@ export default function Attendance() {
             {/* Summary Cards */}
             {!isEmployee && (
               <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
-                <StatCard
-                  title="Total Employees"
-                  value={totalEmployees}
-                  icon="fas fa-users"
-                  variant="primary"
-                  onClick={() => setSelectedStatusFilter('all')}
-                />
-                <StatCard
-                  title="Today Present"
-                  value={todayPresent}
-                  icon="fas fa-check-circle"
-                  variant="success"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'present' ? 'all' : 'present')}
-                  isActive={selectedStatusFilter === 'present'}
-                />
-                <StatCard
-                  title="Today Absent"
-                  value={todayAbsent}
-                  icon="fas fa-times-circle"
-                  variant="error"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'absent' ? 'all' : 'absent')}
-                  isActive={selectedStatusFilter === 'absent'}
-                />
-                <StatCard
-                  title="On Leave Today"
-                  value={todayOnLeave}
-                  icon="fas fa-times-circle"
-                  variant="warning"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'on_leave' ? 'all' : 'on_leave')}
-                  isActive={selectedStatusFilter === 'on_leave'}
-                />
-                 <StatCard
-                  title="Today Late"
-                  value={todayLate}
-                  icon="fas fa-clock"
-                  variant="error"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'late' ? 'all' : 'late')}
-                  isActive={selectedStatusFilter === 'late'}
-                />
+                {cardOrder.map((key, index) => {
+                  switch (key) {
+                    case 'total':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Total Employees"
+                          value={totalEmployees}
+                          icon="fas fa-users"
+                          variant="primary"
+                          onClick={() => setSelectedStatusFilter('all')}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'present':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Today Present"
+                          value={todayPresent}
+                          icon="fas fa-check-circle"
+                          variant="success"
+                          onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'present' ? 'all' : 'present')}
+                          isActive={selectedStatusFilter === 'present'}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'absent':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Today Absent"
+                          value={todayAbsent}
+                          icon="fas fa-times-circle"
+                          variant="error"
+                          onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'absent' ? 'all' : 'absent')}
+                          isActive={selectedStatusFilter === 'absent'}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'leave':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="On Leave Today"
+                          value={todayOnLeave}
+                          icon="fas fa-times-circle"
+                          variant="warning"
+                          onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'on_leave' ? 'all' : 'on_leave')}
+                          isActive={selectedStatusFilter === 'on_leave'}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'late':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Today Late"
+                          value={todayLate}
+                          icon="fas fa-clock"
+                          variant="error"
+                          onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'late' ? 'all' : 'late')}
+                          isActive={selectedStatusFilter === 'late'}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    default:
+                      return null
+                  }
+                })}
               </div>
             )}
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { ProfileType } from '../../../types/hrms'
 import type { CrmUserProfile } from '../../../types/user'
@@ -34,6 +34,72 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
   const [managerStats, setManagerStats] = useState<ManagerDashboardStats | null>(null)
   const [recentDocs, setRecentDocs] = useState<HRMSDocument[]>([])
   const [docsLoading, setDocsLoading] = useState(true)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['hours', 'leaves', 'tasks', 'score'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_other_dashboard_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['hours', 'leaves', 'tasks', 'score']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading hrms other dashboard metrics order:', e)
+        }
+      }
+      setCardOrder(['hours', 'leaves', 'tasks', 'score'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_other_dashboard_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
 
   const displayName = profile?.name && profile.name.trim().length > 0 ? profile.name : profile?.email ?? 'Team Member'
   const profileType = (profile?.profile_type as ProfileType) || 'other'
@@ -264,52 +330,105 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <StatCard
-          title={config.statLabels.hours}
-          value={`${stats.workHours.toFixed(1)} hrs`}
-          icon="fas fa-clock"
-          onClick={() => navigate('/hrms/attendance')}
-          variant="info"
-          subtext="This month's productivity"
-        />
-
-        <StatCard
-          title={config.statLabels.leaves}
-          value={`${stats.leaveBalance} days`}
-          icon="fas fa-umbrella-beach"
-          onClick={() => navigate('/hrms/leaves?tab=balance')}
-          variant="success"
-          subtext="Available Balance"
-        />
-
-        {isManager && managerStats ? (
-          <StatCard
-            title="Team Presence"
-            value={`${managerStats?.presentToday} / ${managerStats?.totalTeamMembers}`}
-            icon="fas fa-users"
-            onClick={() => navigate('/hrms/employees')}
-            variant="warning"
-            subtext="Active Now"
-          />
-        ) : (
-          <StatCard
-            title={config.statLabels.tasks}
-            value={stats.pendingTasks}
-            icon="fas fa-tasks"
-            onClick={() => navigate('/hrms/tasks')}
-            variant="warning"
-            subtext="Action Required"
-          />
-        )}
-
-        <StatCard
-          title={config.statLabels.score}
-          value={`${stats.performanceScore} / 100`}
-          icon="fas fa-chart-pie"
-          onClick={() => navigate('/hrms/performance')}
-          variant="primary"
-          subtext="Good Standing"
-        />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'hours':
+              return (
+                <StatCard
+                  key={key}
+                  title={config.statLabels.hours}
+                  value={`${stats.workHours.toFixed(1)} hrs`}
+                  icon="fas fa-clock"
+                  onClick={() => navigate('/hrms/attendance')}
+                  variant="info"
+                  subtext="This month's productivity"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'leaves':
+              return (
+                <StatCard
+                  key={key}
+                  title={config.statLabels.leaves}
+                  value={`${stats.leaveBalance} days`}
+                  icon="fas fa-umbrella-beach"
+                  onClick={() => navigate('/hrms/leaves?tab=balance')}
+                  variant="success"
+                  subtext="Available Balance"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'tasks':
+              return isManager && managerStats ? (
+                <StatCard
+                  key={key}
+                  title="Team Presence"
+                  value={`${managerStats?.presentToday} / ${managerStats?.totalTeamMembers}`}
+                  icon="fas fa-users"
+                  onClick={() => navigate('/hrms/employees')}
+                  variant="warning"
+                  subtext="Active Now"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              ) : (
+                <StatCard
+                  key={key}
+                  title={config.statLabels.tasks}
+                  value={stats.pendingTasks}
+                  icon="fas fa-tasks"
+                  onClick={() => navigate('/hrms/tasks')}
+                  variant="warning"
+                  subtext="Action Required"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'score':
+              return (
+                <StatCard
+                  key={key}
+                  title={config.statLabels.score}
+                  value={`${stats.performanceScore} / 100`}
+                  icon="fas fa-chart-pie"
+                  onClick={() => navigate('/hrms/performance')}
+                  variant="primary"
+                  subtext="Good Standing"
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
 

@@ -264,4 +264,6 @@ class LinkedInAdsAPI {
   }
 }
 
-export const linkedinAdsAPI = new LinkedInAdsAPI();
+export function createLinkedInAdsAPI() {
+  return new LinkedInAdsAPI();
+}

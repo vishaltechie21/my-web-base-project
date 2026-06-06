@@ -32,6 +32,72 @@ export default function AgentPerformanceReport() {
   const [agent, setAgent] = useState<CrmUserProfile | null>(null)
   const [tasks, setTasks] = useState<TaskWithDetails[]>([])
   const [activeTab, setActiveTab] = useState<'all' | 'open' | 'closed'>('open')
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['totalTasks', 'completed', 'openTasks', 'completionRate'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`agent_report_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['totalTasks', 'completed', 'openTasks', 'completionRate']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading agent report metrics card order:', e)
+        }
+      }
+      setCardOrder(['totalTasks', 'completed', 'openTasks', 'completionRate'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`agent_report_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
 
@@ -196,36 +262,86 @@ export default function AgentPerformanceReport() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        <StatCard 
-          title="Total Tasks" 
-          value={stats.total.toLocaleString()} 
-          icon="fas fa-tasks" 
-          variant="primary"
-          onClick={() => handleTabChange('all')}
-          isActive={activeTab === 'all'}
-        />
-        <StatCard 
-          title="Completed" 
-          value={stats.closed.toLocaleString()} 
-          icon="fas fa-check-circle" 
-          variant='success'
-          onClick={() => handleTabChange('closed')}
-          isActive={activeTab === 'closed'}
-        />
-        <StatCard 
-          title="Open Tasks" 
-          value={stats.open.toLocaleString()} 
-          icon="fas fa-clock" 
-          variant='warning'
-          onClick={() => handleTabChange('open')}
-          isActive={activeTab === 'open'}
-        />
-        <StatCard 
-          title="Completion Rate" 
-          value={`${stats.completionRate.toFixed(1)}%`} 
-          icon="fas fa-percentage" 
-          variant='info'
-        />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'totalTasks':
+              return (
+                <StatCard 
+                  key={key}
+                  title="Total Tasks" 
+                  value={stats.total.toLocaleString()} 
+                  icon="fas fa-tasks" 
+                  variant="primary"
+                  onClick={() => handleTabChange('all')}
+                  isActive={activeTab === 'all'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'completed':
+              return (
+                <StatCard 
+                  key={key}
+                  title="Completed" 
+                  value={stats.closed.toLocaleString()} 
+                  icon="fas fa-check-circle" 
+                  variant='success'
+                  onClick={() => handleTabChange('closed')}
+                  isActive={activeTab === 'closed'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'openTasks':
+              return (
+                <StatCard 
+                  key={key}
+                  title="Open Tasks" 
+                  value={stats.open.toLocaleString()} 
+                  icon="fas fa-clock" 
+                  variant='warning'
+                  onClick={() => handleTabChange('open')}
+                  isActive={activeTab === 'open'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'completionRate':
+              return (
+                <StatCard 
+                  key={key}
+                  title="Completion Rate" 
+                  value={`${stats.completionRate.toFixed(1)}%`} 
+                  icon="fas fa-percentage" 
+                  variant='info'
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">

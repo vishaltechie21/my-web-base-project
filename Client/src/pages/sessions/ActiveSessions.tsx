@@ -11,6 +11,68 @@ export default function ActiveSessionsPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [activeTab, setActiveTab] = useState<'all' | 'active' | 'history' | 'today'>('active')
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'active', 'history', 'today'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage
+  useEffect(() => {
+    const savedOrder = localStorage.getItem(`active_sessions_metrics_order`)
+    if (savedOrder) {
+      try {
+        const parsed = JSON.parse(savedOrder)
+        const defaultOrder = ['total', 'active', 'history', 'today']
+        if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+          const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+          if (hasSameKeys) {
+            setCardOrder(parsed)
+            return
+          }
+        }
+      } catch (e) {
+        console.error('Error loading active sessions metrics card order:', e)
+      }
+    }
+    setCardOrder(['total', 'active', 'history', 'today'])
+  }, [])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    localStorage.setItem(`active_sessions_metrics_order`, JSON.stringify(newOrder))
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
   const [currentPage, setCurrentPage] = useState(1)
  const [itemsPerPage, setItemsPerPage] = useState<number>(10)
   const [showRevokeDialog, setShowRevokeDialog] = useState(false)
@@ -154,42 +216,92 @@ export default function ActiveSessionsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        <StatCard
-          title="Total Sessions"
-          value={stats.total}
-          subtext="All login records"
-          variant="primary"
-          icon="fas fa-user-clock"
-          onClick={() => setActiveTab('all')}
-          isActive={activeTab === 'all'}
-        />
-        <StatCard
-          title="Active Sessions"
-          value={stats.active}
-          subtext="Currently online"
-          variant="success"
-          icon="fas fa-user-check"
-          onClick={() => setActiveTab('active')}
-          isActive={activeTab === 'active'}
-        />
-        <StatCard
-          title="History Sessions"
-          value={stats.history}
-          subtext="Logged out sessions"
-          variant="warning"
-          icon="fas fa-history"
-          onClick={() => setActiveTab('history')}
-          isActive={activeTab === 'history'}
-        />
-        <StatCard
-          title="Today"
-          value={stats.todayCount}
-          subtext={`${stats.today} (Date)`}
-          variant="info"
-          icon="fas fa-calendar-day"
-          onClick={() => setActiveTab('today')}
-          isActive={activeTab === 'today'}
-        />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'total':
+              return (
+                <StatCard
+                  key={key}
+                  title="Total Sessions"
+                  value={stats.total}
+                  subtext="All login records"
+                  variant="primary"
+                  icon="fas fa-user-clock"
+                  onClick={() => setActiveTab('all')}
+                  isActive={activeTab === 'all'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'active':
+              return (
+                <StatCard
+                  key={key}
+                  title="Active Sessions"
+                  value={stats.active}
+                  subtext="Currently online"
+                  variant="success"
+                  icon="fas fa-user-check"
+                  onClick={() => setActiveTab('active')}
+                  isActive={activeTab === 'active'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'history':
+              return (
+                <StatCard
+                  key={key}
+                  title="History Sessions"
+                  value={stats.history}
+                  subtext="Logged out sessions"
+                  variant="warning"
+                  icon="fas fa-history"
+                  onClick={() => setActiveTab('history')}
+                  isActive={activeTab === 'history'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'today':
+              return (
+                <StatCard
+                  key={key}
+                  title="Today"
+                  value={stats.todayCount}
+                  subtext={`${stats.today} (Date)`}
+                  variant="info"
+                  icon="fas fa-calendar-day"
+                  onClick={() => setActiveTab('today')}
+                  isActive={activeTab === 'today'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
       <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-lg overflow-hidden">

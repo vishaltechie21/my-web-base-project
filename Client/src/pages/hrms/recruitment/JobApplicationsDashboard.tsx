@@ -41,6 +41,72 @@ export default function JobApplicationsDashboard() {
   const [showFilters, setShowFilters] = useState(false)
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'new', 'shortlisted', 'rejected'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_hiring_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'new', 'shortlisted', 'rejected']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading hiring metrics card order:', e)
+        }
+      }
+      setCardOrder(['total', 'new', 'shortlisted', 'rejected'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_hiring_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
   
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -358,10 +424,88 @@ export default function JobApplicationsDashboard() {
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 my-10">
-        <StatCard title="Total" value={stats.total} icon="fas fa-chart-bar" variant="primary" onClick={() => setFilterStatus('all')} isActive={filterStatus === 'all'} />
-        <StatCard title="New" value={stats.new} icon="fas fa-sparkles" variant="success" onClick={() => setFilterStatus('new')} isActive={filterStatus === 'new'} />
-        <StatCard title="Shortlisted" value={stats.shortlisted} icon="fas fa-check-circle" variant="info" onClick={() => setFilterStatus('shortlisted')} isActive={filterStatus === 'shortlisted'} />
-        <StatCard title="Rejected" value={stats.rejected} icon="fas fa-times-circle" variant="error" onClick={() => setFilterStatus('rejected')} isActive={filterStatus === 'rejected'} />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'total':
+              return (
+                <StatCard
+                  key={key}
+                  title="Total"
+                  value={stats.total}
+                  icon="fas fa-chart-bar"
+                  variant="primary"
+                  onClick={() => setFilterStatus('all')}
+                  isActive={filterStatus === 'all'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'new':
+              return (
+                <StatCard
+                  key={key}
+                  title="New"
+                  value={stats.new}
+                  icon="fas fa-sparkles"
+                  variant="success"
+                  onClick={() => setFilterStatus('new')}
+                  isActive={filterStatus === 'new'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'shortlisted':
+              return (
+                <StatCard
+                  key={key}
+                  title="Shortlisted"
+                  value={stats.shortlisted}
+                  icon="fas fa-check-circle"
+                  variant="info"
+                  onClick={() => setFilterStatus('shortlisted')}
+                  isActive={filterStatus === 'shortlisted'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'rejected':
+              return (
+                <StatCard
+                  key={key}
+                  title="Rejected"
+                  value={stats.rejected}
+                  icon="fas fa-times-circle"
+                  variant="error"
+                  onClick={() => setFilterStatus('rejected')}
+                  isActive={filterStatus === 'rejected'}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
       {/* Application Source Stats */}

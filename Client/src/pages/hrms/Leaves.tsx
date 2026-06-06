@@ -41,6 +41,72 @@ export default function Leaves() {
   const tabFromUrl = searchParams.get('tab') as 'requests' | 'calendar' | 'balance' | 'types' | null;
   const [activeTab, setActiveTab] = useState<'requests' | 'calendar' | 'balance' | 'types'>(tabFromUrl || 'requests');
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['pendingRequests', 'monthLeaves', 'approvedRequests', 'todayLeaves'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_leaves_page_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['pendingRequests', 'monthLeaves', 'approvedRequests', 'todayLeaves']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading leaves page metrics card order:', e)
+        }
+      }
+      setCardOrder(['pendingRequests', 'monthLeaves', 'approvedRequests', 'todayLeaves'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_leaves_page_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   // Sub-view inside the combined "All Leaves" tab — controlled by stat cards
   type RequestSubView = 'allLeaves' | 'pendingRequests' | 'approvedRequests' | 'rejectedRequests' | 'monthLeaves' | 'todayLeaves';
   const subViewFromUrl = searchParams.get('tab');
@@ -810,164 +876,206 @@ export default function Leaves() {
       {/* Summary Cards for all relevant roles */}
       {(profile?.role === 'administrator' || profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' || profile?.role === 'organization') && (
         <>
-          
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {/* Pending Leave Requests */}
-            <StatCard
-              title="Pending Requests"
-              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
-              icon="fas fa-clock"
-              subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
-              variant="warning"
-              isActive={activeTab === 'requests' && requestSubView === 'pendingRequests'}
-              onClick={() => {
-                // Toggle: clicking active card resets to default
-                if (activeTab === 'requests' && requestSubView === 'pendingRequests') {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.delete('status');
-                    return sp;
-                  }, { replace: true });
-                  setRequestSubView('allLeaves');
-                  lastRequestSubViewRef.current = 'allLeaves';
-                  lastStatusFilterRef.current = null;
-                } else {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.set('status', 'pending');
-                    return sp;
-                  }, { replace: true });
-                  setActiveTab('requests');
-                  setRequestSubView('pendingRequests');
-                  lastRequestSubViewRef.current = 'pendingRequests';
-                  lastStatusFilterRef.current = 'pending';
-                }
-              }}
-            />
-
-            {/* Leaves This Month */}
-            <StatCard
-              title="Leaves This Month"
-              value={currentMonthLeaves}
-              icon="fas fa-calendar-day"
-              subtext={`Approved days in ${format(new Date(), 'MMMM')}`}
-              variant="primary"
-              isActive={activeTab === 'requests' && requestSubView === 'monthLeaves'}
-              onClick={() => {
-                if (activeTab === 'requests' && requestSubView === 'monthLeaves') {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.delete('status');
-                    return sp;
-                  }, { replace: true });
-                  setRequestSubView('allLeaves');
-                  lastRequestSubViewRef.current = 'allLeaves';
-                  lastStatusFilterRef.current = null;
-                } else {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'monthLeaves');
-                    sp.delete('status');
-                    return sp;
-                  }, { replace: true });
-                  setActiveTab('requests');
-                  setRequestSubView('monthLeaves');
-                  lastRequestSubViewRef.current = 'monthLeaves';
-                  lastStatusFilterRef.current = null;
-                }
-              }}
-            />
-
-            {/* Approved Leaves */}
-            <StatCard
-              title="Approved"
-              value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
-              icon="fas fa-check-circle"
-              subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
-              variant="success"
-              isActive={activeTab === 'requests' && requestSubView === 'approvedRequests'}
-              onClick={() => {
-                if (activeTab === 'requests' && requestSubView === 'approvedRequests') {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.delete('status');
-                    return sp;
-                  }, { replace: true });
-                  setRequestSubView('allLeaves');
-                  lastRequestSubViewRef.current = 'allLeaves';
-                  lastStatusFilterRef.current = null;
-                } else {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'requests');
-                    sp.set('status', 'approved');
-                    return sp;
-                  }, { replace: true });
-                  setActiveTab('requests');
-                  setRequestSubView('approvedRequests');
-                  lastRequestSubViewRef.current = 'approvedRequests';
-                  lastStatusFilterRef.current = 'approved';
-                }
-              }}
-            />
-
-            {/* Today's Leave / Used Days */}
-            <StatCard
-              title={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Today\'s Leaves' : 'My Used Days'}
-              value={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? totalEmployeesOnLeaveToday : totalUsedDays}
-              icon="fas fa-calendar-times"
-              subtext={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Total employees on leave today' : 'Total days used this year'}
-              variant="info"
-              isActive={activeTab === 'requests' && requestSubView === 'todayLeaves' || activeTab == 'balance'}
-              onClick={() => {
-                if (profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) {
-                  if (activeTab === 'requests' && requestSubView === 'todayLeaves') {
-                    setSearchParams(prev => {
-                      const sp = new URLSearchParams(prev);
-                      sp.set('tab', 'requests');
-                      sp.delete('status');
-                      return sp;
-                    }, { replace: true });
-                    setRequestSubView('allLeaves');
-                    lastRequestSubViewRef.current = 'allLeaves';
-                    lastStatusFilterRef.current = null;
-                  } else {
-                    setSearchParams(prev => {
-                      const sp = new URLSearchParams(prev);
-                      sp.set('tab', 'todayLeaves');
-                      sp.delete('status');
-                      return sp;
-                    }, { replace: true });
-                    setActiveTab('requests');
-                    setRequestSubView('todayLeaves');
-                    lastRequestSubViewRef.current = 'todayLeaves';
-                    lastStatusFilterRef.current = null;
-                  }
-                } else {
-                  setSearchParams(prev => {
-                    const sp = new URLSearchParams(prev);
-                    sp.set('tab', 'balance');
-                    return sp;
-                  }, { replace: true });
-                  setActiveTab('balance');
-                  if (activeTab == 'balance') {
-                    setSearchParams(prev => {
-                      const sp = new URLSearchParams(prev);
-                      sp.set('tab', 'requests');
-                      sp.delete('status');
-                      return sp;
-                    }, { replace: true });
-                    setRequestSubView('allLeaves');
-                    lastRequestSubViewRef.current = 'allLeaves';
-                    lastStatusFilterRef.current = null;
-                  }
-                }
-              }}
-            />
+            {cardOrder.map((key, index) => {
+              switch (key) {
+                case 'pendingRequests':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Pending Requests"
+                      value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
+                      icon="fas fa-clock"
+                      subtext={isSelfLeaveView ? 'Your pending requests' : 'Team pending requests'}
+                      variant="warning"
+                      isActive={activeTab === 'requests' && requestSubView === 'pendingRequests'}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                      onClick={() => {
+                        // Toggle: clicking active card resets to default
+                        if (activeTab === 'requests' && requestSubView === 'pendingRequests') {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.delete('status');
+                            return sp;
+                          }, { replace: true });
+                          setRequestSubView('allLeaves');
+                          lastRequestSubViewRef.current = 'allLeaves';
+                          lastStatusFilterRef.current = null;
+                        } else {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.set('status', 'pending');
+                            return sp;
+                          }, { replace: true });
+                          setActiveTab('requests');
+                          setRequestSubView('pendingRequests');
+                          lastRequestSubViewRef.current = 'pendingRequests';
+                          lastStatusFilterRef.current = 'pending';
+                        }
+                      }}
+                    />
+                  )
+                case 'monthLeaves':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Leaves This Month"
+                      value={currentMonthLeaves}
+                      icon="fas fa-calendar-day"
+                      subtext={`Approved days in ${format(new Date(), 'MMMM')}`}
+                      variant="primary"
+                      isActive={activeTab === 'requests' && requestSubView === 'monthLeaves'}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                      onClick={() => {
+                        if (activeTab === 'requests' && requestSubView === 'monthLeaves') {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.delete('status');
+                            return sp;
+                          }, { replace: true });
+                          setRequestSubView('allLeaves');
+                          lastRequestSubViewRef.current = 'allLeaves';
+                          lastStatusFilterRef.current = null;
+                        } else {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'monthLeaves');
+                            sp.delete('status');
+                            return sp;
+                          }, { replace: true });
+                          setActiveTab('requests');
+                          setRequestSubView('monthLeaves');
+                          lastRequestSubViewRef.current = 'monthLeaves';
+                          lastStatusFilterRef.current = null;
+                        }
+                      }}
+                    />
+                  )
+                case 'approvedRequests':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Approved"
+                      value={leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
+                      icon="fas fa-check-circle"
+                      subtext={isSelfLeaveView ? 'Your approved leaves' : 'Team approved leaves'}
+                      variant="success"
+                      isActive={activeTab === 'requests' && requestSubView === 'approvedRequests'}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                      onClick={() => {
+                        if (activeTab === 'requests' && requestSubView === 'approvedRequests') {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.delete('status');
+                            return sp;
+                          }, { replace: true });
+                          setRequestSubView('allLeaves');
+                          lastRequestSubViewRef.current = 'allLeaves';
+                          lastStatusFilterRef.current = null;
+                        } else {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'requests');
+                            sp.set('status', 'approved');
+                            return sp;
+                          }, { replace: true });
+                          setActiveTab('requests');
+                          setRequestSubView('approvedRequests');
+                          lastRequestSubViewRef.current = 'approvedRequests';
+                          lastStatusFilterRef.current = 'approved';
+                        }
+                      }}
+                    />
+                  )
+                case 'todayLeaves':
+                  return (
+                    <StatCard
+                      key={key}
+                      title={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Today\'s Leaves' : 'My Used Days'}
+                      value={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? totalEmployeesOnLeaveToday : totalUsedDays}
+                      icon="fas fa-calendar-times"
+                      subtext={(profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) ? 'Total employees on leave today' : 'Total days used this year'}
+                      variant="info"
+                      isActive={activeTab === 'requests' && requestSubView === 'todayLeaves' || activeTab == 'balance'}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                      onClick={() => {
+                        if (profile?.role === 'administrator' || profile?.role === 'organization' || (profile?.role === 'hr' && isHrControlMode)) {
+                          if (activeTab === 'requests' && requestSubView === 'todayLeaves') {
+                            setSearchParams(prev => {
+                              const sp = new URLSearchParams(prev);
+                              sp.set('tab', 'requests');
+                              sp.delete('status');
+                              return sp;
+                            }, { replace: true });
+                            setRequestSubView('allLeaves');
+                            lastRequestSubViewRef.current = 'allLeaves';
+                            lastStatusFilterRef.current = null;
+                          } else {
+                            setSearchParams(prev => {
+                              const sp = new URLSearchParams(prev);
+                              sp.set('tab', 'todayLeaves');
+                              sp.delete('status');
+                              return sp;
+                            }, { replace: true });
+                            setActiveTab('requests');
+                            setRequestSubView('todayLeaves');
+                            lastRequestSubViewRef.current = 'todayLeaves';
+                            lastStatusFilterRef.current = null;
+                          }
+                        } else {
+                          setSearchParams(prev => {
+                            const sp = new URLSearchParams(prev);
+                            sp.set('tab', 'balance');
+                            return sp;
+                          }, { replace: true });
+                          setActiveTab('balance');
+                          if (activeTab == 'balance') {
+                            setSearchParams(prev => {
+                              const sp = new URLSearchParams(prev);
+                              sp.set('tab', 'requests');
+                              sp.delete('status');
+                              return sp;
+                            }, { replace: true });
+                            setRequestSubView('allLeaves');
+                            lastRequestSubViewRef.current = 'allLeaves';
+                            lastStatusFilterRef.current = null;
+                          }
+                        }
+                      }}
+                    />
+                  )
+                default:
+                  return null
+              }
+            })}
           </div>
         </>
       )}
