@@ -163,6 +163,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [independentOpen, setIndependentOpen] = useState(false)
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
+  const [sessionsOpen, setSessionsOpen] = useState(false)
   // Auto-expand sections based on current route
   useEffect(() => {
     const pathname = location.pathname
@@ -176,6 +177,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     if (pathname.includes('/google-ads')) {
       setIntegrationsOpen(true)
       setGoogleAdsOpen(true)
+    }
+    if (pathname === '/active-sessions' || pathname === '/performance-reports') {
+      setSessionsOpen(true)
     }
   }, [location.pathname])
 
@@ -199,6 +203,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         setIndependentOpen(false)
         setSubscriptionsOpen(false)
         setToolsOpen(false)
+        setSessionsOpen(false)
       }
     }
 
@@ -287,7 +292,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   }
 
   // Define SectionKey type
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent' | 'subscriptions' | 'tools';
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent' | 'subscriptions' | 'tools' | 'sessions';
 
   // Function to toggle dropdowns for collapsed sidebar (moved inside component)
   const handleDropdownToggle = (section: SectionKey) => {
@@ -316,6 +321,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setIndependentOpen(section === 'independent' ? !independentOpen : false);
     setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false);
     setToolsOpen(section === 'tools' ? !toolsOpen : false);
+    setSessionsOpen(section === 'sessions' ? !sessionsOpen : false);
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -349,6 +355,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setIndependentOpen(section === 'independent' ? !independentOpen : false)
     setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false)
     setToolsOpen(section === 'tools' ? !toolsOpen : false)
+    setSessionsOpen(section === 'sessions' ? !sessionsOpen : false)
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -383,6 +390,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       setIndependentOpen(false);
       setSubscriptionsOpen(false);
       setToolsOpen(false);
+      setSessionsOpen(false);
     }
   };
 
@@ -1056,25 +1064,30 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )} */}
 
       {profile?.role === 'organization' && (
-        <div className={`flex flex-col space-y-1.5 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem
-            to="/active-sessions"
-            icon={<i className="fas fa-user-clock" aria-hidden></i>}
-            label="Active Sessions"
-            onClick={onNavigate}
+        <div className="relative" onMouseEnter={() => handleMouseEnter('sessions')} onMouseLeave={handleMouseLeave}>
+          <SectionHeader
+            title="Sessions and Report"
+            icon={<i className="fas fa-folder-open"></i>}
+            isOpen={sessionsOpen}
+            onClick={() => handleDropdownToggle('sessions')}
             collapsed={collapsed}
+            disabled={navigationGuard.visualDisabled}
+            guardActive={navigationGuard.disabled}
             iconColorClass="text-emerald-500"
-            {...guardProps}
+            onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
           />
-          <NavItem
-            to="/performance-reports"
-            icon={<i className="fas fa-chart-line" aria-hidden></i>}
-            label="Performance Reports"
-            onClick={onNavigate}
-            collapsed={collapsed}
-            iconColorClass="text-blue-500"
-            {...guardProps}
-          />
+          {!collapsed && sessionsOpen && (
+            <div className="mt-1 space-y-1 pl-10">
+              <NavItem to="/active-sessions" icon={<i className="fas fa-user-clock text-xs" aria-hidden></i>} label="Active Sessions" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+              <NavItem to="/performance-reports" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Performance Reports" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+            </div>
+          )}
+          {collapsed && sessionsOpen && (
+            <CollapsedDropdown className="w-56">
+              <NavItem to="/active-sessions" icon={<i className="fas fa-user-clock text-xs" aria-hidden></i>} label="Active Sessions" onClick={() => { setSessionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              <NavItem to="/performance-reports" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Performance Reports" onClick={() => { setSessionsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+            </CollapsedDropdown>
+          )}
         </div>
       )}
     </div>
