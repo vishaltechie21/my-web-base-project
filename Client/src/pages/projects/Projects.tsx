@@ -498,6 +498,8 @@ export default function Projects() {
                 hoverText: 'group-hover:text-[#20AE9B]',
                 bgLight10: 'bg-[#20AE9B]/10',
                 border: 'border-[#20AE9B]',
+                hoverBorder: 'hover:border-[#20AE9B]',
+                groupHoverBorder: 'group-hover:border-[#20AE9B]',
                 border30: 'border-[#20AE9B]/30',
                 btnShadow: 'shadow-[4px_4px_0px_0px_#20AE9B]',
                 btnHoverBg: 'hover:bg-[#20AE9B]/5',
@@ -510,6 +512,8 @@ export default function Projects() {
                 hoverText: 'group-hover:text-[#4F46E5]',
                 bgLight10: 'bg-[#4F46E5]/10',
                 border: 'border-[#4F46E5]',
+                hoverBorder: 'hover:border-[#4F46E5]',
+                groupHoverBorder: 'group-hover:border-[#4F46E5]',
                 border30: 'border-[#4F46E5]/30',
                 btnShadow: 'shadow-[4px_4px_0px_0px_#4F46E5]',
                 btnHoverBg: 'hover:bg-[#4F46E5]/5',
@@ -522,6 +526,8 @@ export default function Projects() {
                 hoverText: 'group-hover:text-[#E11D48]',
                 bgLight10: 'bg-[#E11D48]/10',
                 border: 'border-[#E11D48]',
+                hoverBorder: 'hover:border-[#E11D48]',
+                groupHoverBorder: 'group-hover:border-[#E11D48]',
                 border30: 'border-[#E11D48]/30',
                 btnShadow: 'shadow-[4px_4px_0px_0px_#E11D48]',
                 btnHoverBg: 'hover:bg-[#E11D48]/5',
@@ -534,6 +540,8 @@ export default function Projects() {
                 hoverText: 'group-hover:text-[#D97706]',
                 bgLight10: 'bg-[#D97706]/10',
                 border: 'border-[#D97706]',
+                hoverBorder: 'hover:border-[#D97706]',
+                groupHoverBorder: 'group-hover:border-[#D97706]',
                 border30: 'border-[#D97706]/30',
                 btnShadow: 'shadow-[4px_4px_0px_0px_#D97706]',
                 btnHoverBg: 'hover:bg-[#D97706]/5',
@@ -546,6 +554,8 @@ export default function Projects() {
                 hoverText: 'group-hover:text-[#0284C7]',
                 bgLight10: 'bg-[#0284C7]/10',
                 border: 'border-[#0284C7]',
+                hoverBorder: 'hover:border-[#0284C7]',
+                groupHoverBorder: 'group-hover:border-[#0284C7]',
                 border30: 'border-[#0284C7]/30',
                 btnShadow: 'shadow-[4px_4px_0px_0px_#0284C7]',
                 btnHoverBg: 'hover:bg-[#0284C7]/5',
@@ -558,6 +568,8 @@ export default function Projects() {
                 hoverText: 'group-hover:text-[#7C3AED]',
                 bgLight10: 'bg-[#7C3AED]/10',
                 border: 'border-[#7C3AED]',
+                hoverBorder: 'hover:border-[#7C3AED]',
+                groupHoverBorder: 'group-hover:border-[#7C3AED]',
                 border30: 'border-[#7C3AED]/30',
                 btnShadow: 'shadow-[4px_4px_0px_0px_#7C3AED]',
                 btnHoverBg: 'hover:bg-[#7C3AED]/5',
@@ -571,25 +583,32 @@ export default function Projects() {
               <div
                 key={project.id}
                 onClick={() => handleProjectClick(project.id)}
-                className={`relative bg-white rounded-tr-[40px] rounded-bl-[40px] rounded-tl-2xl rounded-br-2xl border border-neutral-200 hover:border-neutral-900 shadow-[4px_4px_0px_0px_rgba(0,0,0,0.03)] ${theme.hoverShadow} hover:-translate-x-1 hover:-translate-y-1 cursor-pointer transition-all duration-300 flex flex-col group p-6 pt-12 min-h-[320px] hover:z-20`}
+                className={`relative bg-white rounded-tr-[40px] rounded-bl-[40px] rounded-tl-2xl rounded-br-2xl border border-neutral-200 ${theme.hoverBorder} shadow-[4px_4px_0px_0px_rgba(0,0,0,0.03)] ${theme.hoverShadow} hover:-translate-x-1 hover:-translate-y-1 cursor-pointer transition-all duration-300 flex flex-col group p-6 pt-16 min-h-[320px] hover:z-20`}
               >
                 {/* Floating logo/icon circular badge */}
-                <div className="absolute -top-10 left-6 w-20 h-20 bg-white border border-neutral-200 group-hover:border-neutral-900 rounded-full shadow-md flex items-center justify-center p-3 z-10 transition-all duration-300 group-hover:scale-110 group-hover:rotate-3">
+                <div className={`absolute -top-[26px] left-6 w-32 h-32 bg-white border border-neutral-200 ${theme.groupHoverBorder} rounded-tr-[32px] rounded-bl-[32px] rounded-tl-2xl rounded-br-2xl shadow-md flex items-center justify-center p-1.5 z-10 transition-all duration-300 group-hover:scale-110 group-hover:rotate-3`}>
                   {project.logo_url ? (
-                    <img src={project.logo_url} alt={project.name} className="w-full h-full object-contain rounded-full" />
+                    <img src={project.logo_url} alt={project.name} className="w-full h-full object-contain rounded-tr-[26px] rounded-bl-[26px] rounded-tl-md rounded-br-md" />
                   ) : (
-                    <div className={`w-full h-full rounded-full ${theme.bgLight10} flex items-center justify-center ${theme.text}`}>
-                      <i className="fas fa-warehouse text-2xl"></i>
+                    <div className={`w-full h-full rounded-tr-[26px] rounded-bl-[26px] rounded-tl-md rounded-br-md ${theme.bgLight10} flex items-center justify-center ${theme.text}`}>
+                      <i className="fas fa-warehouse text-5xl"></i>
                     </div>
                   )}
                 </div>
 
                 {/* Header Area */}
                 <div className="flex justify-between items-start mb-5 gap-4">
-                  <div className="min-w-0">
-                    <h3 className={`text-xl font-extrabold text-neutral-900 tracking-tight leading-snug ${theme.hoverText} transition-colors duration-200 line-clamp-2`}>
-                      {project.name}
-                    </h3>
+                  {/* Empty spacer block on the left to prevent overlap with the absolute badge */}
+                  <div className="w-32 shrink-0 h-1" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-3 w-fit">
+                      <h3 className={`text-xl font-extrabold text-neutral-900 tracking-tight leading-snug ${theme.hoverText} transition-colors duration-200 line-clamp-2 w-fit`}>
+                        {project.name}
+                      </h3>
+                      {project.logo_url && (
+                        <img src={project.logo_url} alt="" className={`w-10 h-10 rounded-full object-contain bg-white border ${theme.border} shadow-sm shrink-0`} />
+                      )}
+                    </div>
                   </div>
                    <div className="flex flex-col items-end gap-1.5 shrink-0 text-right">
                     <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] font-mono font-bold tracking-wider bg-white border ${theme.border30} ${theme.text} uppercase shadow-sm`}>
@@ -674,6 +693,9 @@ export default function Projects() {
                       handleProjectClick(project.id);
                     }}
                   >
+                    {project.logo_url && (
+                      <img src={project.logo_url} alt="" className={`w-5 h-5 rounded-full object-contain border ${theme.border} mr-0.5 shrink-0 bg-white`} />
+                    )}
                     <span>Manage Project</span>
                     <i className="fas fa-arrow-right text-[10px]"></i>
                   </button>
