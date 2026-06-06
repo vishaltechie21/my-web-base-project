@@ -30,6 +30,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   configure_biometric: 'Configure biometric attendance devices',
   manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses',
   manage_departments: 'Create department management',
+  view_previous_month_attendance: 'Allow employees to see their previous month attendance',
   access_leads: 'Access Leads page and view leads list',
   access_leads_readonly: 'Read-only access to Leads page (view only)',
   access_lead_profile: 'Access to view detailed lead profile and timeline',
@@ -127,7 +128,8 @@ export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'configure_biometric',
   'manage_hr_tasks',
   'manage_departments',
-  'recruitment'
+  'recruitment',
+  'view_previous_month_attendance'
 ]
 
 // Cache for organization permissions to avoid repeated DB calls

@@ -840,7 +840,10 @@ export default function PermissionsPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {HRMS_PERMISSIONS.filter((permission) => {
               if (selectedRole === "other") {
-                return permission === "manage_performance";
+                return (
+                  permission === "manage_performance" ||
+                  permission === "view_previous_month_attendance"
+                );
               }
               return true;
             }).map((permission) => (
