@@ -5,7 +5,7 @@ export const UI_TERMINOLOGY = {
     SOLD_DATE: 'Booking Date',
     ENABLE_UNIT_DELETION: false,
     SHOW_TIMELINE_ACTIONS: false,
-    SHOW_CREATE_RULE_BUTTON: true,
-    SHOW_EDIT_BUTTON: true,
+    SHOW_CREATE_RULE_BUTTON: false,
+    SHOW_EDIT_BUTTON: false,
     SHOW_DELETE_BUTTON: false
 } as const;
