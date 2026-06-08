@@ -58,6 +58,16 @@ export default function ReportsPage() {
   const [isUsersLoading, setIsUsersLoading] = useState(false)
   const [includePageViews, setIncludePageViews] = useState(false)
   const [selectedLog, setSelectedLog] = useState<ActivityLog | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState<number>(10)
+  
+  const [summaryCurrentPage, setSummaryCurrentPage] = useState(1)
+  const [summaryItemsPerPage, setSummaryItemsPerPage] = useState<number>(10)
+
+  useEffect(() => {
+    setCurrentPage(1)
+    setSummaryCurrentPage(1)
+  }, [includePageViews, itemsPerPage, summaryItemsPerPage, reportData])
 
   // Main cards DND states
   const [mainCardOrder, setMainCardOrder] = useState<string[]>(['workingHours', 'performanceScore', 'activeWorkTime', 'activityTypes'])
@@ -177,6 +187,25 @@ export default function ReportsPage() {
   }
 
   const { socket, isConnected } = useSocketContext()
+
+  const { totalTimelineLogs, totalTimelinePages, paginatedTimelineLogs } = useMemo(() => {
+    if (!reportData) return { filteredTimelineLogs: [], totalTimelineLogs: 0, totalTimelinePages: 0, paginatedTimelineLogs: [] };
+    const filtered = reportData.dailyLogs
+      .filter((log: ActivityLog) => includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view')
+      .sort((a: ActivityLog, b: ActivityLog) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    const total = filtered.length;
+    const pages = Math.ceil(total / itemsPerPage);
+    const paginated = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    return { filteredTimelineLogs: filtered, totalTimelineLogs: total, totalTimelinePages: pages, paginatedTimelineLogs: paginated };
+  }, [reportData, includePageViews, currentPage, itemsPerPage]);
+
+  const { totalSummaryLogs, totalSummaryPages, paginatedSummaries } = useMemo(() => {
+    if (!reportData || !reportData.summaries) return { totalSummaryLogs: 0, totalSummaryPages: 0, paginatedSummaries: [] };
+    const total = reportData.summaries.length;
+    const pages = Math.ceil(total / summaryItemsPerPage);
+    const paginated = reportData.summaries.slice((summaryCurrentPage - 1) * summaryItemsPerPage, summaryCurrentPage * summaryItemsPerPage);
+    return { totalSummaryLogs: total, totalSummaryPages: pages, paginatedSummaries: paginated };
+  }, [reportData, summaryCurrentPage, summaryItemsPerPage]);
 
   // Fetch users if organization or manager
   useEffect(() => {
@@ -554,7 +583,7 @@ export default function ReportsPage() {
     // --- ACTIVITY LOGS (TIMELINE) SECTION ---
     const filteredLogs = reportData.dailyLogs.filter((log: ActivityLog) => 
       includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view'
-    );
+    ).sort((a: ActivityLog, b: ActivityLog) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
     if (filteredLogs.length > 0) {
       doc.addPage();
@@ -1133,10 +1162,23 @@ export default function ReportsPage() {
           {/* TABLE */}
           <div className="bg-white rounded-xl shadow-2xl shadow-neutral-200/50 border border-neutral-100 overflow-hidden">
             <div className="px-10 py-8 border-b border-neutral-50 bg-neutral-50/30 flex items-center justify-between">
-              <h3 className="font-bold text-2xl text-neutral-800 tracking-tight">Detailed Activity Log</h3>
-              <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest">
-                Granular Breakdown
-              </span>
+              <div className="flex items-center gap-6">
+                <h3 className="font-bold text-2xl text-neutral-800 tracking-tight">Detailed Activity Log</h3>
+                <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest hidden sm:inline-block">
+                  Granular Breakdown
+                </span>
+              </div>
+              
+              <select
+                value={summaryItemsPerPage}
+                onChange={(e) => setSummaryItemsPerPage(Number(e.target.value))}
+                className="px-3 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-bold text-neutral-600 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+              >
+                <option value={10}>10 Rows</option>
+                <option value={20}>20 Rows</option>
+                <option value={50}>50 Rows</option>
+                <option value={100}>100 Rows</option>
+              </select>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
@@ -1149,7 +1191,7 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-50/50">
-                  {reportData.summaries.map((s, i) => (
+                  {paginatedSummaries.map((s, i) => (
                     <tr key={i} className="hover:bg-neutral-50/80 transition-colors group">
                       <td className="px-10 py-7 font-bold text-neutral-700 text-lg">{s.category}</td>
                       <td className="px-10 py-7 text-center">
@@ -1174,6 +1216,50 @@ export default function ReportsPage() {
                 </tbody>
               </table>
             </div>
+
+            {totalSummaryLogs > 0 && totalSummaryPages > 1 && (
+              <div className="flex items-center justify-between gap-3 px-10 py-5 border-t border-neutral-100 bg-neutral-50/50">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSummaryCurrentPage(1)}
+                    disabled={summaryCurrentPage === 1}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-angle-double-left text-neutral-500"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSummaryCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={summaryCurrentPage === 1}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-chevron-left text-neutral-500"></i>
+                  </button>
+                </div>
+                <span className="text-sm font-bold text-neutral-900 px-4 py-2 bg-[#34d399] rounded-lg shadow-sm border border-[#34d399]">
+                  Page {summaryCurrentPage} of {totalSummaryPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSummaryCurrentPage(prev => Math.min(totalSummaryPages, prev + 1))}
+                    disabled={summaryCurrentPage === totalSummaryPages}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-chevron-right text-neutral-500"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSummaryCurrentPage(totalSummaryPages)}
+                    disabled={summaryCurrentPage === totalSummaryPages}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-angle-double-right text-neutral-500"></i>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* DETAILED ACTIVITY TIMELINE */}
@@ -1185,6 +1271,7 @@ export default function ReportsPage() {
                   <p className="text-xs text-neutral-400 mt-1">Every action performed during the selected period</p>
                 </div>
                 <div className="h-10 w-[1px] bg-neutral-200 hidden md:block"></div>
+                
                 <div 
                   onClick={() => setIncludePageViews(!includePageViews)}
                   className="flex items-center gap-3 cursor-pointer select-none group"
@@ -1204,12 +1291,24 @@ export default function ReportsPage() {
                     Include Page Views
                   </span>
                 </div>
+
+                <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest whitespace-nowrap hidden sm:inline-block">
+                  {totalTimelineLogs} Actions
+                </span>
               </div>
-              <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest">
-                {reportData.dailyLogs.filter((l: ActivityLog) => includePageViews || (l.activity_type || '').toLowerCase() !== 'page_view').length} Actions
-              </span>
+              
+              <select
+                value={itemsPerPage}
+                onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                className="px-3 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-bold text-neutral-600 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+              >
+                <option value={10}>10 Rows</option>
+                <option value={20}>20 Rows</option>
+                <option value={50}>50 Rows</option>
+                <option value={100}>100 Rows</option>
+              </select>
             </div>
-            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+            <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead className="sticky top-0 bg-white z-10">
                   <tr className="text-[10px] uppercase font-bold text-neutral-400 border-b border-neutral-100 tracking-[0.2em]">
@@ -1223,9 +1322,7 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-50/50">
-                  {reportData.dailyLogs
-                    .filter((log: ActivityLog) => includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view')
-                    .map((log: ActivityLog, i: number) => {
+                  {paginatedTimelineLogs.map((log: ActivityLog, i: number) => {
                     const name = (log.activity_name || '').toLowerCase();
                     const type = (log.activity_type || '').toLowerCase();
                     
@@ -1468,13 +1565,57 @@ export default function ReportsPage() {
                   })}
                 </tbody>
               </table>
-              {reportData.dailyLogs.length === 0 && (
+              {totalTimelineLogs === 0 && (
                 <div className="py-16 text-center text-neutral-300">
                   <i className="fas fa-stream text-4xl mb-4 block"></i>
                   <p className="font-bold">No activity events recorded for this period</p>
                 </div>
               )}
             </div>
+
+            {totalTimelineLogs > 0 && totalTimelinePages > 1 && (
+              <div className="flex items-center justify-between gap-3 px-10 py-5 border-t border-neutral-100 bg-neutral-50/50">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(1)}
+                    disabled={currentPage === 1}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-angle-double-left text-neutral-500"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-chevron-left text-neutral-500"></i>
+                  </button>
+                </div>
+                <span className="text-sm font-bold text-neutral-900 px-4 py-2 bg-[#34d399] rounded-lg shadow-sm border border-[#34d399]">
+                  Page {currentPage} of {totalTimelinePages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(prev => Math.min(totalTimelinePages, prev + 1))}
+                    disabled={currentPage === totalTimelinePages}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-chevron-right text-neutral-500"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(totalTimelinePages)}
+                    disabled={currentPage === totalTimelinePages}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-angle-double-right text-neutral-500"></i>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </motion.div>
       ) : (
