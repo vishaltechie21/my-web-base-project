@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import StatCard from '../../components/StatCards';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
@@ -75,6 +75,72 @@ export default function CallerLivePage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState('');
+
+    // Drag and drop states for metrics cards
+    const [cardOrder, setCardOrder] = useState<string[]>(['liveActive', 'activeAgents', 'inboundOutbound']);
+    const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+    // Load card order from localStorage or default on user role load
+    useEffect(() => {
+        if (user?.role) {
+            const savedOrder = localStorage.getItem(`live_calls_metrics_order_${user.role}`);
+            if (savedOrder) {
+                try {
+                    const parsed = JSON.parse(savedOrder);
+                    const defaultOrder = ['liveActive', 'activeAgents', 'inboundOutbound'];
+                    if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+                        const hasSameKeys = parsed.every(key => defaultOrder.includes(key));
+                        if (hasSameKeys) {
+                            setCardOrder(parsed);
+                            return;
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error loading live calls metrics card order:', e);
+                }
+            }
+            setCardOrder(['liveActive', 'activeAgents', 'inboundOutbound']);
+        }
+    }, [user?.role]);
+
+    const handleDragStart = (e: React.DragEvent, index: number) => {
+        setDraggedIndex(index);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', index.toString());
+    };
+
+    const handleDragOver = (e: React.DragEvent, index: number) => {
+        e.preventDefault();
+        if (draggedIndex === null || draggedIndex === index) return;
+        if (dragOverIndex !== index) {
+            setDragOverIndex(index);
+        }
+    };
+
+    const handleDrop = (e: React.DragEvent, index: number) => {
+        e.preventDefault();
+        if (draggedIndex === null) return;
+
+        const newOrder = [...cardOrder];
+        const draggedKey = newOrder[draggedIndex];
+        
+        newOrder.splice(draggedIndex, 1);
+        newOrder.splice(index, 0, draggedKey);
+
+        setCardOrder(newOrder);
+        if (user?.role) {
+            localStorage.setItem(`live_calls_metrics_order_${user.role}`, JSON.stringify(newOrder));
+        }
+
+        setDraggedIndex(null);
+        setDragOverIndex(null);
+    };
+
+    const handleDragEnd = () => {
+        setDraggedIndex(null);
+        setDragOverIndex(null);
+    };
     const [, setTick] = useState(0);
     const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -364,27 +430,66 @@ export default function CallerLivePage() {
 
                 {/* Stats row */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-                    <StatCard
-                        title="Live Active"
-                        value={filtered.length}
-                        icon="fas fa-phone-volume"
-                        variant="success"
-                        hoverEffect={true}
-                    />
-                    <StatCard
-                        title="Active Agents"
-                        value={new Set(filtered.map(c => c.agent_id || c.caller_agent).filter(Boolean)).size}
-                        icon="fas fa-user-check"
-                        variant="info"
-                        hoverEffect={true}
-                    />
-                    <StatCard
-                        title="Inbound / Outbound"
-                        value={`${filtered.filter(c => c.call_type === 'inbound').length} / ${filtered.filter(c => c.call_type === 'outbound').length}`}
-                        icon="fas fa-exchange-alt"
-                        variant="primary"
-                        hoverEffect={true}
-                    />
+                    {cardOrder.map((key, index) => {
+                        switch (key) {
+                            case 'liveActive':
+                                return (
+                                    <StatCard
+                                        key={key}
+                                        title="Live Active"
+                                        value={filtered.length}
+                                        icon="fas fa-phone-volume"
+                                        variant="success"
+                                        hoverEffect={true}
+                                        draggable={true}
+                                        onDragStart={(e) => handleDragStart(e, index)}
+                                        onDragOver={(e) => handleDragOver(e, index)}
+                                        onDragEnd={handleDragEnd}
+                                        onDrop={(e) => handleDrop(e, index)}
+                                        isDragging={draggedIndex === index}
+                                        isDragOver={dragOverIndex === index}
+                                    />
+                                );
+                            case 'activeAgents':
+                                return (
+                                    <StatCard
+                                        key={key}
+                                        title="Active Agents"
+                                        value={new Set(filtered.map(c => c.agent_id || c.caller_agent).filter(Boolean)).size}
+                                        icon="fas fa-user-check"
+                                        variant="info"
+                                        hoverEffect={true}
+                                        draggable={true}
+                                        onDragStart={(e) => handleDragStart(e, index)}
+                                        onDragOver={(e) => handleDragOver(e, index)}
+                                        onDragEnd={handleDragEnd}
+                                        onDrop={(e) => handleDrop(e, index)}
+                                        isDragging={draggedIndex === index}
+                                        isDragOver={dragOverIndex === index}
+                                    />
+                                );
+                            case 'inboundOutbound':
+                                return (
+                                    <StatCard
+                                        key={key}
+                                        title="Inbound / Outbound"
+                                        value={`${filtered.filter(c => c.call_type === 'inbound').length} / ${filtered.filter(c => c.call_type === 'outbound').length}`}
+                                        icon="fas fa-exchange-alt"
+                                        variant="primary"
+                                        hoverEffect={true}
+                                        draggable={true}
+                                        onDragStart={(e) => handleDragStart(e, index)}
+                                        onDragOver={(e) => handleDragOver(e, index)}
+                                        onDragEnd={handleDragEnd}
+                                        onDrop={(e) => handleDrop(e, index)}
+                                        isDragging={draggedIndex === index}
+                                        isDragOver={dragOverIndex === index}
+                                    />
+                                );
+                            default:
+                                return null;
+                        }
+                    })}
                 </div>
 
                 {/* Table */}

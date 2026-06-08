@@ -17,6 +17,72 @@ export default function HrLeaves() {
   const [error, setError] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['totalRequests', 'pending', 'approved', 'rejected'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hr_leaves_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['totalRequests', 'pending', 'approved', 'rejected']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading hr leaves metrics card order:', e)
+        }
+      }
+      setCardOrder(['totalRequests', 'pending', 'approved', 'rejected'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hr_leaves_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   useEffect(() => {
     if (profileLoading) {
       return
@@ -134,38 +200,88 @@ export default function HrLeaves() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <StatCard
-          title="Total Requests"
-          value={leaves.length}
-          icon="fas fa-list"
-          color="primary"
-          isActive={filter === 'all'}
-          onClick={() => setFilter('all')}
-        />
-        <StatCard
-          title="Pending"
-          value={pendingCount}
-          icon="fas fa-clock"
-          color="warning"
-          isActive={filter === 'pending'}
-          onClick={() => setFilter('pending')}
-        />
-        <StatCard
-          title="Approved"
-          value={approvedCount}
-          icon="fas fa-check-circle"
-          color="success"
-          isActive={filter === 'approved'}
-          onClick={() => setFilter('approved')}
-        />
-        <StatCard
-          title="Rejected"
-          value={leaves.filter((leave) => leave.status === 'rejected').length}
-          icon="fas fa-times-circle"
-          color="error"
-          isActive={filter === 'rejected'}
-          onClick={() => setFilter('rejected')}
-        />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'totalRequests':
+              return (
+                <StatCard
+                  key={key}
+                  title="Total Requests"
+                  value={leaves.length}
+                  icon="fas fa-list"
+                  color="primary"
+                  isActive={filter === 'all'}
+                  onClick={() => setFilter('all')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'pending':
+              return (
+                <StatCard
+                  key={key}
+                  title="Pending"
+                  value={pendingCount}
+                  icon="fas fa-clock"
+                  color="warning"
+                  isActive={filter === 'pending'}
+                  onClick={() => setFilter('pending')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'approved':
+              return (
+                <StatCard
+                  key={key}
+                  title="Approved"
+                  value={approvedCount}
+                  icon="fas fa-check-circle"
+                  color="success"
+                  isActive={filter === 'approved'}
+                  onClick={() => setFilter('approved')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'rejected':
+              return (
+                <StatCard
+                  key={key}
+                  title="Rejected"
+                  value={leaves.filter((leave) => leave.status === 'rejected').length}
+                  icon="fas fa-times-circle"
+                  color="error"
+                  isActive={filter === 'rejected'}
+                  onClick={() => setFilter('rejected')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">

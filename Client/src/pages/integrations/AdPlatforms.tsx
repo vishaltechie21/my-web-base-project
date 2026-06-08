@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { supabase } from '../../lib/supabase';
-import { googleAdsAPI } from '../../lib/google-ads-api';
+import { createGoogleAdsAPI } from '../../lib/google-ads-api';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
 // import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 // import { xAdsAPI } from '../../lib/x-ads-api';
@@ -417,7 +417,7 @@ export default function AdPlatforms() {
             throw new Error('Google Ads API is not configured. Please contact your administrator.');
           }
 
-          const authUrl = googleAdsAPI.generateAuthUrl();
+          const authUrl = createGoogleAdsAPI().generateAuthUrl();
           window.location.href = authUrl;
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Failed to initiate Google Ads connection');

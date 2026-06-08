@@ -20,6 +20,72 @@ export default function AssignHr() {
   const [updatingEmployee, setUpdatingEmployee] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'assigned', 'activeHr'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_assign_hr_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'assigned', 'activeHr']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading assign HR metrics card order:', e)
+        }
+      }
+      setCardOrder(['total', 'assigned', 'activeHr'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_assign_hr_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(10)
@@ -160,27 +226,66 @@ export default function AssignHr() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <StatCard
-          title="Total Employees"
-          value={employees.length}
-          icon="fas fa-users"
-          variant="primary"
-          onClick={() => navigate('/hrms/employees')}
-        />
-        <StatCard
-          title="Assigned Employees"
-          value={assignedCount}
-          icon="fas fa-user-check"
-          variant="success"
-          onClick={() => navigate('/hrms/employees?filter=assigned')}
-        />
-        <StatCard
-          title="Active HR Executives"
-          value={hrUsers.length}
-          icon="fas fa-user-tie"
-          variant="primary"
-          onClick={() => navigate('/org/hr/list')}
-        />
+        {cardOrder.map((key, index) => {
+          switch (key) {
+            case 'total':
+              return (
+                <StatCard
+                  key={key}
+                  title="Total Employees"
+                  value={employees.length}
+                  icon="fas fa-users"
+                  variant="primary"
+                  onClick={() => navigate('/hrms/employees')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'assigned':
+              return (
+                <StatCard
+                  key={key}
+                  title="Assigned Employees"
+                  value={assignedCount}
+                  icon="fas fa-user-check"
+                  variant="success"
+                  onClick={() => navigate('/hrms/employees?filter=assigned')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            case 'activeHr':
+              return (
+                <StatCard
+                  key={key}
+                  title="Active HR Executives"
+                  value={hrUsers.length}
+                  icon="fas fa-user-tie"
+                  variant="primary"
+                  onClick={() => navigate('/org/hr/list')}
+                  draggable={true}
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDragEnd={handleDragEnd}
+                  onDrop={(e) => handleDrop(e, index)}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            default:
+              return null
+          }
+        })}
       </div>
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">

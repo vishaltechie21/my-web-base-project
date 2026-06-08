@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
@@ -67,6 +67,93 @@ export default function Attendance() {
   const [todayLate, setTodayLate] = useState(0)
   const [todayLateIds, setTodayLateIds] = useState<Set<string>>(new Set())
   const [todayAttendance, setTodayAttendance] = useState<AttendanceRecord | null>(null)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'present', 'absent', 'leave', 'late'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_attendance_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'present', 'absent', 'leave', 'late']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading attendance metrics card order:', e)
+        }
+      }
+      setCardOrder(['total', 'present', 'absent', 'leave', 'late'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_attendance_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  })
+
+  const monthOptions = useMemo(() => {
+    return Array.from({ length: 12 }, (_, i) => {
+      const date = new Date()
+      date.setMonth(date.getMonth() - i)
+      const value = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+      const label = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+      return { value, label }
+    })
+  }, [])
+
+  const selectedMonthLabel = useMemo(() => {
+    const [yearStr, monthStr] = selectedMonth.split('-')
+    const date = new Date(parseInt(yearStr, 10), parseInt(monthStr, 10) - 1, 1)
+    return date.toLocaleString('default', { month: 'long', year: 'numeric' })
+  }, [selectedMonth])
+
   const [attendanceSummary, setAttendanceSummary] = useState<AttendanceSummary | null>(null)
   const [employeeTodayAttendance, setEmployeeTodayAttendance] = useState<Map<string, AttendanceRecord>>(new Map())
   const [showManualForm, setShowManualForm] = useState(false)
@@ -244,7 +331,7 @@ export default function Attendance() {
     }
 
     // Create the load key at this point when all data is ready
-    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}`
+    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}-${selectedMonth}`
 
     // CRITICAL: Skip if we've already loaded for this exact profile/org combination
     // This prevents all duplicate loads including StrictMode double renders
@@ -306,11 +393,14 @@ export default function Attendance() {
             setEmployeeTodayAttendance(new Map())
           }
 
-          // Load current month summary for current user
-          const now = new Date()
-          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+          // Load selected month summary for current user
+          const [yearStr, monthStr] = selectedMonth.split('-')
+          const year = parseInt(yearStr, 10)
+          const month = parseInt(monthStr, 10)
+
+          const monthStart = new Date(year, month - 1, 1)
           monthStart.setHours(0, 0, 0, 0)
-          const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+          const monthEnd = new Date(year, month, 0)
           monthEnd.setHours(23, 59, 59, 999)
 
           try {
@@ -623,7 +713,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading])
+  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading, selectedMonth])
 
   // Auto-mark absent if shift ended and user hasn't checked in
   useEffect(() => {
@@ -1642,10 +1732,10 @@ export default function Attendance() {
                     )}
                   </div>
 
-                  {/* Current Month Summary */}
+                  {/* Selected Month Summary */}
                   {attendanceSummary && (
                     <div>
-                      <p className="text-xs text-neutral-500 mb-2 font-medium">{new Date().toLocaleString('default', { month: 'long', year: 'numeric' })} Summary</p>
+                      <p className="text-xs text-neutral-500 mb-2 font-medium">{selectedMonthLabel} Summary</p>
                       <div className="grid grid-cols-2 lg:grid-cols-3 gap-4.5">
                         {/* Present */}
                         <div className="p-4 bg-white rounded-lg border flex justify-between items-center gap-3">
@@ -1734,45 +1824,106 @@ export default function Attendance() {
             {/* Summary Cards */}
             {!isEmployee && (
               <div className="grid grid-cols-1 md:grid-cols-5 gap-6 mb-6">
-                <StatCard
-                  title="Total Employees"
-                  value={totalEmployees}
-                  icon="fas fa-users"
-                  variant="primary"
-                  onClick={() => setSelectedStatusFilter('all')}
-                />
-                <StatCard
-                  title="Today Present"
-                  value={todayPresent}
-                  icon="fas fa-check-circle"
-                  variant="success"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'present' ? 'all' : 'present')}
-                  isActive={selectedStatusFilter === 'present'}
-                />
-                <StatCard
-                  title="Today Absent"
-                  value={todayAbsent}
-                  icon="fas fa-times-circle"
-                  variant="error"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'absent' ? 'all' : 'absent')}
-                  isActive={selectedStatusFilter === 'absent'}
-                />
-                <StatCard
-                  title="On Leave Today"
-                  value={todayOnLeave}
-                  icon="fas fa-times-circle"
-                  variant="warning"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'on_leave' ? 'all' : 'on_leave')}
-                  isActive={selectedStatusFilter === 'on_leave'}
-                />
-                 <StatCard
-                  title="Today Late"
-                  value={todayLate}
-                  icon="fas fa-clock"
-                  variant="error"
-                  onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'late' ? 'all' : 'late')}
-                  isActive={selectedStatusFilter === 'late'}
-                />
+                {cardOrder.map((key, index) => {
+                  switch (key) {
+                    case 'total':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Total Employees"
+                          value={totalEmployees}
+                          icon="fas fa-users"
+                          variant="primary"
+                          onClick={() => setSelectedStatusFilter('all')}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'present':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Today Present"
+                          value={todayPresent}
+                          icon="fas fa-check-circle"
+                          variant="success"
+                          onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'present' ? 'all' : 'present')}
+                          isActive={selectedStatusFilter === 'present'}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'absent':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Today Absent"
+                          value={todayAbsent}
+                          icon="fas fa-times-circle"
+                          variant="error"
+                          onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'absent' ? 'all' : 'absent')}
+                          isActive={selectedStatusFilter === 'absent'}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'leave':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="On Leave Today"
+                          value={todayOnLeave}
+                          icon="fas fa-times-circle"
+                          variant="warning"
+                          onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'on_leave' ? 'all' : 'on_leave')}
+                          isActive={selectedStatusFilter === 'on_leave'}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    case 'late':
+                      return (
+                        <StatCard
+                          key={key}
+                          title="Today Late"
+                          value={todayLate}
+                          icon="fas fa-clock"
+                          variant="error"
+                          onClick={() => setSelectedStatusFilter(selectedStatusFilter === 'late' ? 'all' : 'late')}
+                          isActive={selectedStatusFilter === 'late'}
+                          draggable={true}
+                          onDragStart={(e) => handleDragStart(e, index)}
+                          onDragOver={(e) => handleDragOver(e, index)}
+                          onDragEnd={handleDragEnd}
+                          onDrop={(e) => handleDrop(e, index)}
+                          isDragging={draggedIndex === index}
+                          isDragOver={dragOverIndex === index}
+                        />
+                      )
+                    default:
+                      return null
+                  }
+                })}
               </div>
             )}
 
@@ -1783,11 +1934,30 @@ export default function Attendance() {
                   {isEmployee ? 'My Attendance History' : 'Attendance Records'}
                 </h2>
                 {isEmployee ? (
-                  attendanceRecords.length > 0 && (
-                    <p className="text-sm text-neutral-600">
-                      Showing {filteredAttendanceRecords.length}{filteredAttendanceRecords.length !== attendanceRecords.length ? ` of ${attendanceRecords.length}` : ''} record{filteredAttendanceRecords.length !== 1 ? 's' : ''}
-                    </p>
-                  )
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                        <i className="fas fa-calendar-alt text-primary"></i>
+                        Select Month:
+                      </label>
+                      <select
+                        value={selectedMonth}
+                        onChange={(e) => setSelectedMonth(e.target.value)}
+                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                      >
+                        {monthOptions.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {attendanceRecords.length > 0 && (
+                      <p className="text-sm text-neutral-600 whitespace-nowrap">
+                        Showing {filteredAttendanceRecords.length}{filteredAttendanceRecords.length !== attendanceRecords.length ? ` of ${attendanceRecords.length}` : ''} record{filteredAttendanceRecords.length !== 1 ? 's' : ''}
+                      </p>
+                    )}
+                  </div>
                 ) : employees.length > 0 && (
                   <div className='flex items-center space-x-3'>
                     <p className="text-sm text-neutral-600">

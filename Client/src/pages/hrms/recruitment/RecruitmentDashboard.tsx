@@ -37,6 +37,72 @@ export default function RecruitmentDashboard() {
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['total', 'in_progress', 'completed', 'onboarded', 'rejected'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`hrms_recruitment_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['total', 'in_progress', 'completed', 'onboarded', 'rejected']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading recruitment metrics card order:', e)
+        }
+      }
+      setCardOrder(['total', 'in_progress', 'completed', 'onboarded', 'rejected'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`hrms_recruitment_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
   }
@@ -333,11 +399,107 @@ export default function RecruitmentDashboard() {
 
           {/* Stats Cards */}
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 my-10">
-            <StatCard title="Total" value={stats.total} icon="fa-solid fa-users" variant="primary" onClick={() => setFilterStatus('all')} isActive={filterStatus === 'all'} />
-            <StatCard title="In Progress" value={stats.in_progress} icon="fa-solid fa-spinner" variant="info" onClick={() => setFilterStatus('in_progress')} isActive={filterStatus === 'in_progress'} />
-            <StatCard title="Completed" value={stats.completed} icon="fa-solid fa-check-double" variant="success" onClick={() => setFilterStatus('completed')} isActive={filterStatus === 'completed'} />
-            <StatCard title="Onboarded" value={stats.onboarded} icon="fa-solid fa-user-check" variant="success" onClick={() => setFilterStatus('onboarded')} isActive={filterStatus === 'onboarded'} />
-            <StatCard title="Rejected" value={stats.rejected} icon="fa-solid fa-times-circle" variant="error" onClick={() => setFilterStatus('rejected')} isActive={filterStatus === 'rejected'} />
+            {cardOrder.map((key, index) => {
+              switch (key) {
+                case 'total':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Total"
+                      value={stats.total}
+                      icon="fa-solid fa-users"
+                      variant="primary"
+                      onClick={() => setFilterStatus('all')}
+                      isActive={filterStatus === 'all'}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'in_progress':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="In Progress"
+                      value={stats.in_progress}
+                      icon="fa-solid fa-spinner"
+                      variant="info"
+                      onClick={() => setFilterStatus('in_progress')}
+                      isActive={filterStatus === 'in_progress'}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'completed':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Completed"
+                      value={stats.completed}
+                      icon="fa-solid fa-check-double"
+                      variant="success"
+                      onClick={() => setFilterStatus('completed')}
+                      isActive={filterStatus === 'completed'}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'onboarded':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Onboarded"
+                      value={stats.onboarded}
+                      icon="fa-solid fa-user-check"
+                      variant="success"
+                      onClick={() => setFilterStatus('onboarded')}
+                      isActive={filterStatus === 'onboarded'}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'rejected':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Rejected"
+                      value={stats.rejected}
+                      icon="fa-solid fa-times-circle"
+                      variant="error"
+                      onClick={() => setFilterStatus('rejected')}
+                      isActive={filterStatus === 'rejected'}
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                default:
+                  return null
+              }
+            })}
           </div>
 
           {/* Filter Summary Bar */}

@@ -36,6 +36,72 @@ export default function ManageChannelPartners() {
   const [partners, setPartners] = useState<ChannelPartnerUser[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['partners', 'agents'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`manage_partners_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['partners', 'agents']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading manage partners metrics card order:', e)
+        }
+      }
+      setCardOrder(['partners', 'agents'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`manage_partners_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [expandedPartnerId, setExpandedPartnerId] = useState<string | null>(null)
   const [partnerAgents, setPartnerAgents] = useState<Record<string, AgentUser[]>>({})
@@ -315,18 +381,46 @@ export default function ManageChannelPartners() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mb-8">
-            <StatCard
-              title="Channel Partners"
-              value={filteredPartners.length}
-              icon="fas fa-handshake"
-              variant='success'
-            />
-            <StatCard
-              title="Total Agents"
-              value={filteredAgentsCount}
-              icon="fas fa-users"
-              variant='info'
-            />
+            {cardOrder.map((key, index) => {
+              switch (key) {
+                case 'partners':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Channel Partners"
+                      value={filteredPartners.length}
+                      icon="fas fa-handshake"
+                      variant='success'
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'agents':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Total Agents"
+                      value={filteredAgentsCount}
+                      icon="fas fa-users"
+                      variant='info'
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                default:
+                  return null
+              }
+            })}
           </div>
 
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">

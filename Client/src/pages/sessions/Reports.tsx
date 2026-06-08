@@ -59,6 +59,123 @@ export default function ReportsPage() {
   const [includePageViews, setIncludePageViews] = useState(false)
   const [selectedLog, setSelectedLog] = useState<ActivityLog | null>(null)
 
+  // Main cards DND states
+  const [mainCardOrder, setMainCardOrder] = useState<string[]>(['workingHours', 'performanceScore', 'activeWorkTime', 'activityTypes'])
+  const [mainDraggedIndex, setMainDraggedIndex] = useState<number | null>(null)
+  const [mainDragOverIndex, setMainDragOverIndex] = useState<number | null>(null)
+
+  // Lead/deal cards DND states
+  const [leadDealCardOrder, setLeadDealCardOrder] = useState<string[]>(['viewedLeads', 'attendedLeads'])
+  const [leadDealDraggedIndex, setLeadDealDraggedIndex] = useState<number | null>(null)
+  const [leadDealDragOverIndex, setLeadDealDragOverIndex] = useState<number | null>(null)
+
+  // Load card orders from localStorage
+  useEffect(() => {
+    const savedMainOrder = localStorage.getItem(`reports_main_metrics_order`)
+    if (savedMainOrder) {
+      try {
+        const parsed = JSON.parse(savedMainOrder)
+        const defaultOrder = ['workingHours', 'performanceScore', 'activeWorkTime', 'activityTypes']
+        if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+          const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+          if (hasSameKeys) {
+            setMainCardOrder(parsed)
+          }
+        }
+      } catch (e) {
+        console.error('Error loading reports main metrics order:', e)
+      }
+    }
+
+    const savedLeadDealOrder = localStorage.getItem(`reports_lead_deal_metrics_order`)
+    if (savedLeadDealOrder) {
+      try {
+        const parsed = JSON.parse(savedLeadDealOrder)
+        const defaultOrder = ['viewedLeads', 'attendedLeads']
+        if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+          const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+          if (hasSameKeys) {
+            setLeadDealCardOrder(parsed)
+          }
+        }
+      } catch (e) {
+        console.error('Error loading reports lead deal metrics order:', e)
+      }
+    }
+  }, [])
+
+  const handleMainDragStart = (e: React.DragEvent, index: number) => {
+    setMainDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleMainDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (mainDraggedIndex === null || mainDraggedIndex === index) return
+    if (mainDragOverIndex !== index) {
+      setMainDragOverIndex(index)
+    }
+  }
+
+  const handleMainDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (mainDraggedIndex === null) return
+
+    const newOrder = [...mainCardOrder]
+    const draggedKey = newOrder[mainDraggedIndex]
+    
+    newOrder.splice(mainDraggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setMainCardOrder(newOrder)
+    localStorage.setItem(`reports_main_metrics_order`, JSON.stringify(newOrder))
+
+    setMainDraggedIndex(null)
+    setMainDragOverIndex(null)
+  }
+
+  const handleMainDragEnd = () => {
+    setMainDraggedIndex(null)
+    setMainDragOverIndex(null)
+  }
+
+  const handleLeadDealDragStart = (e: React.DragEvent, index: number) => {
+    setLeadDealDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleLeadDealDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (leadDealDraggedIndex === null || leadDealDraggedIndex === index) return
+    if (leadDealDragOverIndex !== index) {
+      setLeadDealDragOverIndex(index)
+    }
+  }
+
+  const handleLeadDealDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (leadDealDraggedIndex === null) return
+
+    const newOrder = [...leadDealCardOrder]
+    const draggedKey = newOrder[leadDealDraggedIndex]
+    
+    newOrder.splice(leadDealDraggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setLeadDealCardOrder(newOrder)
+    localStorage.setItem(`reports_lead_deal_metrics_order`, JSON.stringify(newOrder))
+
+    setLeadDealDraggedIndex(null)
+    setLeadDealDragOverIndex(null)
+  }
+
+  const handleLeadDealDragEnd = () => {
+    setLeadDealDraggedIndex(null)
+    setLeadDealDragOverIndex(null)
+  }
+
   const { socket, isConnected } = useSocketContext()
 
   // Fetch users if organization or manager
@@ -781,80 +898,155 @@ export default function ReportsPage() {
         >
           {/* STATS */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <StatCard
-              title="Total Working Hours"
-              value={
-                <div className="flex items-baseline gap-1">
-                  <span>{Math.floor((reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) / 60)}</span>
-                  <span className="text-sm text-neutral-400 font-bold uppercase">h</span>
-                  <span className="ml-1">{(reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) % 60}</span>
-                  <span className="text-sm text-neutral-400 font-bold uppercase">m</span>
-                </div>
+            {mainCardOrder.map((key, index) => {
+              switch (key) {
+                case 'workingHours':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Total Working Hours"
+                      value={
+                        <div className="flex items-baseline gap-1">
+                          <span>{Math.floor((reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) / 60)}</span>
+                          <span className="text-sm text-neutral-400 font-bold uppercase">h</span>
+                          <span className="ml-1">{(reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) % 60}</span>
+                          <span className="text-sm text-neutral-400 font-bold uppercase">m</span>
+                        </div>
+                      }
+                      subtext="Full shift span"
+                      icon="fas fa-business-time"
+                      variant="primary"
+                      draggable={true}
+                      onDragStart={(e) => handleMainDragStart(e, index)}
+                      onDragOver={(e) => handleMainDragOver(e, index)}
+                      onDragEnd={handleMainDragEnd}
+                      onDrop={(e) => handleMainDrop(e, index)}
+                      isDragging={mainDraggedIndex === index}
+                      isDragOver={mainDragOverIndex === index}
+                    />
+                  )
+                case 'performanceScore':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Performance Score"
+                      value={
+                        <div className="flex items-baseline gap-1">
+                          <span>{reportData.performanceScore}</span>
+                          <span className="text-sm text-neutral-400 font-bold">/100</span>
+                        </div>
+                      }
+                      subtext="Based on activity density"
+                      icon="fas fa-trophy"
+                      variant="success"
+                      draggable={true}
+                      onDragStart={(e) => handleMainDragStart(e, index)}
+                      onDragOver={(e) => handleMainDragOver(e, index)}
+                      onDragEnd={handleMainDragEnd}
+                      onDrop={(e) => handleMainDrop(e, index)}
+                      isDragging={mainDraggedIndex === index}
+                      isDragOver={mainDragOverIndex === index}
+                    />
+                  )
+                case 'activeWorkTime':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Active Work Time"
+                      value={
+                        <div className="flex items-baseline gap-1">
+                          <span>{Math.floor(reportData.totalActiveTimeMinutes / 60)}</span>
+                          <span className="text-sm text-neutral-400 font-bold uppercase">h</span>
+                          <span className="ml-1">{reportData.totalActiveTimeMinutes % 60}</span>
+                          <span className="text-sm text-neutral-400 font-bold uppercase">m</span>
+                        </div>
+                      }
+                      subtext="Actual CRM interaction"
+                      icon="fas fa-user-clock"
+                      variant="info"
+                      draggable={true}
+                      onDragStart={(e) => handleMainDragStart(e, index)}
+                      onDragOver={(e) => handleMainDragOver(e, index)}
+                      onDragEnd={handleMainDragEnd}
+                      onDrop={(e) => handleMainDrop(e, index)}
+                      isDragging={mainDraggedIndex === index}
+                      isDragOver={mainDragOverIndex === index}
+                    />
+                  )
+                case 'activityTypes':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Activity Types"
+                      value={
+                        <div className="flex items-baseline gap-2">
+                          <span>{reportData.summaries.length}</span>
+                          <span className="text-sm text-neutral-400 font-bold">Categories</span>
+                        </div>
+                      }
+                      subtext="Diverse tasks identified"
+                      icon="fas fa-tags"
+                      variant="warning"
+                      draggable={true}
+                      onDragStart={(e) => handleMainDragStart(e, index)}
+                      onDragOver={(e) => handleMainDragOver(e, index)}
+                      onDragEnd={handleMainDragEnd}
+                      onDrop={(e) => handleMainDrop(e, index)}
+                      isDragging={mainDraggedIndex === index}
+                      isDragOver={mainDragOverIndex === index}
+                    />
+                  )
+                default:
+                  return null
               }
-              subtext="Full shift span"
-              icon="fas fa-business-time"
-              variant="primary"
-            />
-
-            <StatCard
-              title="Performance Score"
-              value={
-                <div className="flex items-baseline gap-1">
-                  <span>{reportData.performanceScore}</span>
-                  <span className="text-sm text-neutral-400 font-bold">/100</span>
-                </div>
-              }
-              subtext="Based on activity density"
-              icon="fas fa-trophy"
-              variant="success"
-            />
-
-            <StatCard
-              title="Active Work Time"
-              value={
-                <div className="flex items-baseline gap-1">
-                  <span>{Math.floor(reportData.totalActiveTimeMinutes / 60)}</span>
-                  <span className="text-sm text-neutral-400 font-bold uppercase">h</span>
-                  <span className="ml-1">{reportData.totalActiveTimeMinutes % 60}</span>
-                  <span className="text-sm text-neutral-400 font-bold uppercase">m</span>
-                </div>
-              }
-              subtext="Actual CRM interaction"
-              icon="fas fa-user-clock"
-              variant="info"
-            />
-
-            <StatCard
-              title="Activity Types"
-              value={
-                <div className="flex items-baseline gap-2">
-                  <span>{reportData.summaries.length}</span>
-                  <span className="text-sm text-neutral-400 font-bold">Categories</span>
-                </div>
-              }
-              subtext="Diverse tasks identified"
-              icon="fas fa-tags"
-              variant="warning"
-            />
+            })}
           </div>
 
           {/* LEAD & DEAL METRICS */}
           {leadDealMetrics && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <StatCard
-                title="Unique Leads Viewed"
-                value={leadDealMetrics.viewedLeadsList.length}
-                subtext="Distinct profiles opened"
-                icon="fas fa-eye"
-                variant="info"
-              />
-              <StatCard
-                title="Unique Leads Attended"
-                value={leadDealMetrics.attendedLeadsCount}
-                subtext="Distinct leads modified/called/updated"
-                icon="fas fa-user-check"
-                variant="primary"
-              />
+              {leadDealCardOrder.map((key, index) => {
+                switch (key) {
+                  case 'viewedLeads':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Unique Leads Viewed"
+                        value={leadDealMetrics.viewedLeadsList.length}
+                        subtext="Distinct profiles opened"
+                        icon="fas fa-eye"
+                        variant="info"
+                        draggable={true}
+                        onDragStart={(e) => handleLeadDealDragStart(e, index)}
+                        onDragOver={(e) => handleLeadDealDragOver(e, index)}
+                        onDragEnd={handleLeadDealDragEnd}
+                        onDrop={(e) => handleLeadDealDrop(e, index)}
+                        isDragging={leadDealDraggedIndex === index}
+                        isDragOver={leadDealDragOverIndex === index}
+                      />
+                    )
+                  case 'attendedLeads':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Unique Leads Attended"
+                        value={leadDealMetrics.attendedLeadsCount}
+                        subtext="Distinct leads modified/called/updated"
+                        icon="fas fa-user-check"
+                        variant="primary"
+                        draggable={true}
+                        onDragStart={(e) => handleLeadDealDragStart(e, index)}
+                        onDragOver={(e) => handleLeadDealDragOver(e, index)}
+                        onDragEnd={handleLeadDealDragEnd}
+                        onDrop={(e) => handleLeadDealDrop(e, index)}
+                        isDragging={leadDealDraggedIndex === index}
+                        isDragOver={leadDealDragOverIndex === index}
+                      />
+                    )
+                  default:
+                    return null
+                }
+              })}
             </div>
           )}
 
