@@ -1935,23 +1935,25 @@ export default function Attendance() {
                 </h2>
                 {isEmployee ? (
                   <div className="flex items-center gap-3">
-                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                        <i className="fas fa-calendar-alt text-primary"></i>
-                        Select Month:
-                      </label>
-                      <select
-                        value={selectedMonth}
-                        onChange={(e) => setSelectedMonth(e.target.value)}
-                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
-                      >
-                        {monthOptions.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    {hasPermission('view_previous_month_attendance') && (
+                      <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                        <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                          <i className="fas fa-calendar-alt text-primary"></i>
+                          Select Month:
+                        </label>
+                        <select
+                          value={selectedMonth}
+                          onChange={(e) => setSelectedMonth(e.target.value)}
+                          className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                        >
+                          {monthOptions.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     {attendanceRecords.length > 0 && (
                       <p className="text-sm text-neutral-600 whitespace-nowrap">
                         Showing {filteredAttendanceRecords.length}{filteredAttendanceRecords.length !== attendanceRecords.length ? ` of ${attendanceRecords.length}` : ''} record{filteredAttendanceRecords.length !== 1 ? 's' : ''}

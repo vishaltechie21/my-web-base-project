@@ -2025,7 +2025,8 @@ function PermissionManagementModal({
     'approve_payroll_org',
     'configure_biometric',
     'manage_hr_tasks',
-    'manage_departments'
+    'manage_departments',
+    'view_previous_month_attendance'
   ]
 
   const handlePermissionToggle = (permission: OrganizationPermission) => {
