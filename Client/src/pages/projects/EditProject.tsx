@@ -905,7 +905,17 @@ export default function EditProject() {
       // Save agent assignments
       if (id) {
         try {
-          await ProjectAgentService.assignAgentsToProject(id, assignedAgentIds, profile)
+          const agentNames = availableAgents
+            .filter(a => assignedAgentIds.includes(a.id))
+            .map(a => a.name);
+
+          await ProjectAgentService.assignAgentsToProject(
+            id, 
+            assignedAgentIds, 
+            profile, 
+            formData.name || project?.name, 
+            agentNames
+          )
 
           // Lock all saved agents after successful save
           lockAgents(assignedAgentIds)

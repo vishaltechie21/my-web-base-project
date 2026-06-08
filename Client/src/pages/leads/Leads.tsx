@@ -1587,6 +1587,11 @@ export default function Leads() {
         const leadsToDelete = Array.from(selectedLeads)
         const deletedCount = leadsToDelete.length
 
+        // Capture lead names before deleting them from state
+        const deletedLeadNames = rows
+          .filter(row => selectedLeads.has(row.id))
+          .map(row => (row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim() || 'Unknown Lead'))
+
         await bulkDeleteLeadsApi(leadsToDelete)
 
         // Update local state by removing deleted leads
@@ -1597,7 +1602,8 @@ export default function Leads() {
         // Log activity for Audit Trail
         if (typeof logActivity === 'function') {
           logActivity('bulk_leads_deleted', 'action', {
-            count: deletedCount
+            count: deletedCount,
+            deleted_leads: deletedLeadNames
           })
         }
 

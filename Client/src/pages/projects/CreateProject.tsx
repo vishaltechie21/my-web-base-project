@@ -455,7 +455,17 @@ export default function CreateProject() {
       // Save agent assignments
       if (assignedAgentIds.length > 0) {
         try {
-          await ProjectAgentService.assignAgentsToProject(project.id, assignedAgentIds, profile)
+          const agentNames = availableAgents
+            .filter(a => assignedAgentIds.includes(a.id))
+            .map(a => a.name);
+
+          await ProjectAgentService.assignAgentsToProject(
+            project.id, 
+            assignedAgentIds, 
+            profile,
+            project.name,
+            agentNames
+          )
 
           // Lock all saved agents after successful save
           setLockedAgentIds(new Set(assignedAgentIds))
