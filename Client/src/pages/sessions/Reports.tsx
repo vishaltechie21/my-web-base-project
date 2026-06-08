@@ -47,6 +47,29 @@ interface PerformanceData {
   dailyLogs: ActivityLog[];
 }
 
+const COLORS = [
+  '#EF4444', // Red 500
+  '#F59E0B', // Amber 500
+  '#10B981', // Emerald 500
+  '#3B82F6', // Blue 500
+  '#8B5CF6', // Violet 500
+  '#EC4899', // Pink 500
+  '#F97316', // Orange 500
+  '#14B8A6', // Teal 500
+  '#0EA5E9', // Sky 500
+  '#EAB308', // Yellow 500
+  '#22C55E', // Green 500
+  '#6366F1', // Indigo 500
+  '#A855F7', // Purple 500
+  '#F43F5E', // Rose 500
+  '#84CC16', // Lime 500
+  '#06B6D4', // Cyan 500
+  '#D946EF', // Fuchsia 500
+  '#1D4ED8', // Blue 700
+  '#B45309', // Amber 700
+  '#047857', // Emerald 700
+];
+
 export default function ReportsPage() {
   const { data: profile } = useProfile()
   const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0])
@@ -63,6 +86,8 @@ export default function ReportsPage() {
   
   const [summaryCurrentPage, setSummaryCurrentPage] = useState(1)
   const [summaryItemsPerPage, setSummaryItemsPerPage] = useState<number>(10)
+  const [activePreset, setActivePreset] = useState<'today' | 'yesterday' | '7days' | 'custom'>('today')
+
 
   useEffect(() => {
     setCurrentPage(1)
@@ -266,7 +291,10 @@ export default function ReportsPage() {
     }
   }, [startDate, endDate, targetUserId, socket, isConnected, profile])
 
-  const setQuickDate = (preset: 'today' | 'yesterday' | '7days') => {
+  const setQuickDate = (preset: 'today' | 'yesterday' | '7days' | 'custom') => {
+    setActivePreset(preset);
+    if (preset === 'custom') return;
+
     const now = new Date();
     const today = now.toISOString().split('T')[0];
 
@@ -318,7 +346,7 @@ export default function ReportsPage() {
     if (!reportData) return;
     try {
       const doc = new jsPDF();
-      const primaryColor: [number, number, number] = [45, 101, 188]; // Maxpine Primary Blue
+      const primaryColor: [number, number, number] = [20, 184, 166]; // Teal #14B8A6
 
       // --- BRAND TOP STRIP ---
       doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
@@ -381,20 +409,62 @@ export default function ReportsPage() {
     doc.setFont('helvetica', 'bold');
     doc.text('USER PROFILE & PERFORMANCE SUMMARY', 20, userReportBannerY + 1.5);
 
-    // Avatar circle with initials
+    // Avatar circle with initials or profile picture
     const avatarX = 25;
     const avatarY = userReportBannerY + 20;
-    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.circle(avatarX, avatarY, 10, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    const initials = reportData.userName
-      .split(' ')
-      .slice(0, 2)
-      .map((w: string) => w.charAt(0).toUpperCase())
-      .join('');
-    doc.text(initials, avatarX, avatarY + 3.5, { align: 'center' });
+    const avatarRadius = 10;
+    let avatarLoaded = false;
+
+    if (selectedUser?.profile_image) {
+      try {
+        const base64data = await new Promise<string>((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'Anonymous';
+          img.onload = () => {
+            const size = Math.min(img.width, img.height);
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return resolve('');
+            
+            const offsetX = (img.width - size) / 2;
+            const offsetY = (img.height - size) / 2;
+
+            // Draw perfectly circular clipped image
+            ctx.beginPath();
+            ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(img, offsetX, offsetY, size, size, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/png'));
+          };
+          img.onerror = reject;
+          img.src = selectedUser.profile_image as string;
+        });
+        
+        if (base64data) {
+          doc.addImage(base64data, 'PNG', avatarX - avatarRadius, avatarY - avatarRadius, avatarRadius * 2, avatarRadius * 2);
+          avatarLoaded = true;
+        }
+      } catch (e) {
+        console.warn('Profile image could not be loaded or clipped for PDF:', e);
+      }
+    }
+
+    if (!avatarLoaded) {
+      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.circle(avatarX, avatarY, avatarRadius, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      const initials = reportData.userName
+        .split(' ')
+        .slice(0, 2)
+        .map((w: string) => w.charAt(0).toUpperCase())
+        .join('');
+      doc.text(initials, avatarX, avatarY + 3.5, { align: 'center' });
+    }
 
     // User name and role next to avatar
     doc.setTextColor(20, 20, 20);
@@ -492,15 +562,59 @@ export default function ReportsPage() {
     doc.setDrawColor(220, 220, 220);
     doc.line(15, sectionSepY, 195, sectionSepY);
 
-    const yPos = sectionSepY + 14;
+    // --- TIME DISTRIBUTION LEGEND ---
+    const hexToRgb = (hex: string) => { 
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex); 
+      return result ? [parseInt(result[1], 16), parseInt(result[2], 16), parseInt(result[3], 16)] : [0,0,0]; 
+    };
 
-    // --- ACTIVITY BREAKDOWN SECTION ---
+    const legendY = sectionSepY + 10;
     doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.roundedRect(15, yPos + 3, 180, 8, 1, 1, 'F');
+    doc.roundedRect(15, legendY, 180, 8, 1, 1, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
-    doc.text('GRANULAR ACTIVITY BREAKDOWN', 20, yPos + 8.5);
+    doc.text('TIME DISTRIBUTION (VISUAL SUMMARY)', 20, legendY + 5.5);
+
+    let legendCurrentX = 15;
+    let legendCurrentY = legendY + 15;
+    const legendBoxSize = 4;
+    const legendSpacingX = 60; // 3 columns
+    const legendSpacingY = 8;
+    
+    reportData.summaries.forEach((s, idx) => {
+      if (s.percentage > 0) {
+        if (legendCurrentX > 180) {
+          legendCurrentX = 15;
+          legendCurrentY += legendSpacingY;
+        }
+        const colorHex = COLORS[idx % COLORS.length];
+        const [r, g, b] = hexToRgb(colorHex);
+        doc.setFillColor(r, g, b);
+        doc.rect(legendCurrentX, legendCurrentY, legendBoxSize, legendBoxSize, 'F');
+        doc.setTextColor(60, 60, 60);
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'normal');
+        let catText = s.category;
+        if (catText.length > 25) catText = catText.substring(0, 22) + '...';
+        doc.text(`${catText} (${s.percentage}%)`, legendCurrentX + 6, legendCurrentY + 3.5);
+        legendCurrentX += legendSpacingX;
+      }
+    });
+
+    // --- ACTIVITY BREAKDOWN SECTION ---
+    let breakdownY = legendCurrentY + 15;
+    if (breakdownY > 260) {
+      doc.addPage();
+      breakdownY = 20;
+    }
+
+    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.roundedRect(15, breakdownY, 180, 8, 1, 1, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text('GRANULAR ACTIVITY BREAKDOWN', 20, breakdownY + 5.5);
 
 
     const tableData = reportData.summaries.map(s => [
@@ -511,7 +625,7 @@ export default function ReportsPage() {
     ]);
 
     autoTable(doc, {
-      startY: yPos + 17,
+      startY: breakdownY + 12,
       head: [['Work Category', 'Duration', 'Actions', 'Share']],
       body: tableData,
       headStyles: {
@@ -535,7 +649,7 @@ export default function ReportsPage() {
 
     // --- LEADS VIEWED SECTION ---
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const finalYAfterBreakdown = (doc as any).lastAutoTable?.finalY || (yPos + 50);
+    const finalYAfterBreakdown = (doc as any).lastAutoTable?.finalY || (breakdownY + 50);
     
     if (leadDealMetrics && leadDealMetrics.attendedLeadsList.length > 0) {
       let currentY = finalYAfterBreakdown + 15;
@@ -653,7 +767,7 @@ export default function ReportsPage() {
         head: logTableHead,
         body: logTableData,
         headStyles: {
-          fillColor: [70, 70, 70],
+          fillColor: primaryColor,
           textColor: [255, 255, 255],
           fontSize: 10,
           fontStyle: 'bold'
@@ -672,7 +786,7 @@ export default function ReportsPage() {
           2: { cellWidth: 45, fontStyle: 'bold' },
           3: { cellWidth: 'auto' }
         },
-        alternateRowStyles: { fillColor: [250, 250, 250] },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
         margin: { left: 15, right: 15 }
       });
     }
@@ -782,15 +896,6 @@ export default function ReportsPage() {
     };
   }, [reportData]);
 
-  const COLORS = [
-    'var(--color-chart-blue-light)',
-    'var(--color-chart-green-light)',
-    'var(--color-chart-orange-light)',
-    'var(--color-chart-purple-light)',
-    'var(--color-primary-400)',
-    'var(--color-info-dark)'
-  ];
-
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
@@ -817,26 +922,19 @@ export default function ReportsPage() {
           <div className="flex flex-col items-center gap-3">
             <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-[0.2em] mb-1">Quick Presets</span>
             <div className="flex p-1.5 bg-neutral-100 rounded-xl gap-1 border border-neutral-200/50">
-              {['today', 'yesterday', '7days'].map(preset => {
-                const todayStr = new Date().toISOString().split('T')[0];
-                const yesterdayStr = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-                const sevenDaysStr = new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
-
-                const isActive =
-                  (preset === 'today' && startDate === todayStr && endDate === todayStr) ||
-                  (preset === 'yesterday' && startDate === yesterdayStr && endDate === yesterdayStr) ||
-                  (preset === '7days' && startDate === sevenDaysStr && endDate === todayStr);
+              {['today', 'yesterday', '7days', 'custom'].map(preset => {
+                const isActive = activePreset === preset;
 
                 return (
                   <button
                     key={preset}
-                    onClick={() => setQuickDate(preset as 'today' | 'yesterday' | '7days')}
+                    onClick={() => setQuickDate(preset as 'today' | 'yesterday' | '7days' | 'custom')}
                     className={`px-6 py-2.5 rounded-lg text-xs font-bold transition-all uppercase tracking-widest ${isActive
                       ? 'bg-primary text-white shadow-md'
                       : 'text-neutral-500 hover:bg-white hover:text-primary'
                       }`}
                   >
-                    {preset}
+                    {preset === '7days' ? '7 DAYS' : preset}
                   </button>
                 )
               })}
@@ -846,7 +944,7 @@ export default function ReportsPage() {
           {/* MAIN CONTROLS */}
           <div className="w-full flex flex-wrap lg:flex-nowrap items-end justify-center gap-5">
             {['organization', 'manager', 'administrator'].includes(profile?.role || '') && (
-              <div className="flex-1 min-w-[240px] space-y-2">
+              <div className="w-[240px] space-y-2">
                 <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest ml-1">Team Member</label>
                 <div className="relative group">
                   <select
@@ -867,28 +965,30 @@ export default function ReportsPage() {
               </div>
             )}
 
-            <div className="flex-[2] min-w-[400px] space-y-2">
-              <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest block ml-1">Analysis Period</label>
-              <div className="flex items-center gap-3">
-                <div className="relative flex-1 group">
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
-                  />
-                </div>
-                <div className="text-neutral-300 font-bold text-xs">—</div>
-                <div className="relative flex-1 group">
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
-                  />
+            {activePreset === 'custom' && (
+              <div className="flex-[2] min-w-[400px] space-y-2 animate-in fade-in duration-300">
+                <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest block ml-1">Analysis Period</label>
+                <div className="flex items-center gap-3">
+                  <div className="relative flex-1 group">
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
+                    />
+                  </div>
+                  <div className="text-neutral-300 font-bold text-xs">—</div>
+                  <div className="relative flex-1 group">
+                    <input
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <button
               onClick={fetchReport}
@@ -1106,7 +1206,7 @@ export default function ReportsPage() {
                 <h3 className="text-2xl font-bold text-neutral-800 tracking-tight">Time Distribution</h3>
                 <i className="fas fa-chart-pie text-neutral-300 text-xl"></i>
               </div>
-              <div className="h-[300px]">
+              <div className="h-[400px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -1115,20 +1215,28 @@ export default function ReportsPage() {
                       nameKey="category"
                       cx="50%"
                       cy="50%"
+                      innerRadius={60}
                       outerRadius={100}
+                      paddingAngle={4}
+                      stroke="none"
                     >
                       {reportData.summaries.filter((s: ActivitySummary) => s.percentage > 0).map((_entry: ActivitySummary, index: number) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} className="focus:outline-none hover:opacity-80 transition-opacity duration-300 cursor-pointer" />
                       ))}
                     </Pie>
                     <Tooltip 
+                      contentStyle={{ borderRadius: '12px', border: '1px solid #f1f5f9', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)', padding: '12px 16px' }}
+                      itemStyle={{ color: '#1e293b', fontWeight: 'bold' }}
                       // eslint-disable-next-line @typescript-eslint/no-explicit-any
                       formatter={(value: any, _name: any, item: any) => [
                         `${value}% (${item.payload.durationMinutes}m)`,
                         item.payload.category
                       ]}
                     />
-                    <Legend />
+                    <Legend 
+                      formatter={(value) => <span className="text-neutral-600 font-bold text-[11px] ml-1">{value}</span>}
+                      wrapperStyle={{ paddingTop: '24px' }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
@@ -1143,16 +1251,24 @@ export default function ReportsPage() {
                 <h3 className="text-2xl font-bold text-neutral-800 tracking-tight">Action Volume</h3>
                 <i className="fas fa-chart-bar text-neutral-300 text-xl"></i>
               </div>
-              <div className="h-[300px]">
+              <div className="h-[400px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={reportData.summaries}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-gray-100)" />
                     <XAxis dataKey="category" hide />
                     <YAxis stroke="var(--color-gray-400)" fontSize={12} />
                     <Tooltip
-                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                      contentStyle={{ borderRadius: '12px', border: '1px solid #f1f5f9', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)', padding: '12px 16px' }}
+                      itemStyle={{ color: '#1e293b', fontWeight: 'bold' }}
+                      cursor={{ fill: '#f8fafc' }}
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      formatter={(value: any) => [value, <span key="action" className="text-neutral-500 font-medium mr-2">Actions</span>]}
                     />
-                    <Bar dataKey="actionCount" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="actionCount" radius={[6, 6, 0, 0]} animationDuration={1000}>
+                      {reportData.summaries.map((_entry: ActivitySummary, index: number) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} className="hover:opacity-80 transition-opacity duration-300 cursor-pointer" />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
