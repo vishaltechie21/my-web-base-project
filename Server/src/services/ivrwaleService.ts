@@ -79,14 +79,24 @@ export class IVRWaleService {
       
       // Map recording URL aliases and build full URL if relative
       let recordingUrl = (payload.play || payload.recording_url || payload.recording || null) as string | null;
+      
+      // Filter out dummy/unanswered call recording placeholders (e.g. containing '0000-00-00' or if the call is missed)
+      if (recordingUrl && (recordingUrl.includes('0000-00-00') || callStatus === 'missed')) {
+        recordingUrl = null;
+      }
+
       if (recordingUrl) {
         if (!recordingUrl.startsWith('http')) {
           // Build the full recording URL using IVRWale recording server base path
-          recordingUrl = `http://49.50.106.182/recordings/answered/${recordingUrl}`;
+          recordingUrl = `http://calls.ivrwale.com/recordings/answered/${recordingUrl}`;
+        } else if (recordingUrl.includes('49.50.106.182')) {
+          // Dynamically replace the old IP address with the new official domain
+          recordingUrl = recordingUrl.replace('49.50.106.182', 'calls.ivrwale.com');
         }
         // Replace spaces with %20 for URL encoding
         recordingUrl = recordingUrl.replace(/\s+/g, '%20');
       }
+
 
       // 2. Try to find the agent who handled this call in the users table
       let agentId: string | null = null;

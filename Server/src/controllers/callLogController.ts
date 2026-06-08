@@ -31,7 +31,7 @@ export class CallLogController {
         return res.status(401).json({ success: false, error: 'Unauthorized' });
       }
 
-      console.log('[CallLogController] listCallLogs called:', { userId, userRole, organizationId, query: req.query });
+      // console.log('[CallLogController] listCallLogs called:', { userId, userRole, organizationId, query: req.query });
 
       const {
         status,
@@ -119,7 +119,7 @@ export class CallLogController {
 
       if (error) throw error;
 
-      console.log('[CallLogController] Query result:', { count, dataLength: data?.length, platform: req.query.platform });
+      // console.log('[CallLogController] Query result:', { count, dataLength: data?.length, platform: req.query.platform });
 
       res.json({ success: true, data, count });
     } catch (error) {
