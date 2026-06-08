@@ -81,7 +81,7 @@ import WhatsAppWorkflowBuilder from "./pages/integrations/WhatsAppWorkflowBuilde
 import WhatsAppDemoChat from "./pages/integrations/WhatsAppDemoChat";
 import LiveMessages from "./pages/messages/LiveMessages";
 
-import CallManagementPage from "./pages/calls/CallManagement";
+// Removed CallManagementPage in favor of IvrWalePage
 import CallDetails from "./pages/calls/CallDetails";
 import MissedCalls from "./pages/calls/MissedCalls";
 import CompletedCalls from "./pages/calls/CompletedCalls";
@@ -873,8 +873,8 @@ export default function App() {
                           <Route
                             path="/calls"
                             element={
-                              <CRMCallGuard type="history">
-                                <CallManagementPage />
+                              <CRMCallGuard type="ivrwale">
+                                <IvrWalePage />
                               </CRMCallGuard>
                             }
                           />
@@ -1905,7 +1905,7 @@ export default function App() {
                             element={
                               <RoleGuard allowedRoles={["agent"]}>
                                 <FeatureGuard feature="calling">
-                                  <CallManagementPage />
+                                  <IvrWalePage />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -2053,7 +2053,7 @@ export default function App() {
                             element={
                               <RoleGuard allowedRoles={["channel_partner"]}>
                                 <FeatureGuard feature="calling">
-                                  <CallManagementPage />
+                                  <IvrWalePage />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -2210,7 +2210,7 @@ export default function App() {
                             element={
                               <RoleGuard allowedRoles={["manager"]}>
                                 <FeatureGuard feature="calling">
-                                  <CallManagementPage />
+                                  <IvrWalePage />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -2389,7 +2389,7 @@ export default function App() {
                             element={
                               <RoleGuard allowedRoles={["organization"]}>
                                 <FeatureGuard feature="calling">
-                                  <CallManagementPage />
+                                  <IvrWalePage />
                                 </FeatureGuard>
                               </RoleGuard>
                             }

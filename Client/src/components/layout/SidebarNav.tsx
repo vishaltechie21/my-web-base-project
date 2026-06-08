@@ -9,7 +9,6 @@ import {
   canUserViewOpenTasks,
   canUserViewClosedTasks,
   canUserViewTaskPerformance,
-  canUserViewCallHistory,
   canUserViewCallerDesk,
   canUserViewIvrWale,
   canUserViewDeals,
@@ -244,7 +243,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const showTaskPerformance = canUserViewTaskPerformance(profile || null, hasPermission, hasFeature)
   const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance
 
-  const showCallHistory = canUserViewCallHistory(profile || null, hasPermission, hasFeature)
+  // Removed Call History page in favor of IVRWale Call Logs
   const showCallerDesk = canUserViewCallerDesk(profile || null, hasPermission, hasFeature)
   const showIvrWale = canUserViewIvrWale(profile || null, hasPermission, hasFeature)
   const canAccessCalling = (showCallerDesk || showIvrWale) && profile?.role !== 'administrator' && hasFeature('calling')
@@ -553,8 +552,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && callsOpen && (
             <div className="mt-1 space-y-1 pl-10">
-              {showCallHistory && (
-                <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone text-xs" aria-hidden></i>} label="Call History" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+              {showIvrWale && (
+                <NavItem to={getRoleBasedRoute('/calls/ivr-wale', profile?.role)} icon={<i className="fas fa-phone text-xs" aria-hidden></i>} label="IVRWale Call Logs" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
               )}
               {showCallerDesk && (
                 <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset text-xs" aria-hidden></i>} label="Caller Desk" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
@@ -567,8 +566,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
           {collapsed && callsOpen && (
             <CollapsedDropdown>
-              {showCallHistory && (
-                <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone text-xs" aria-hidden></i>} label="Call History" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              {showIvrWale && (
+                <NavItem to={getRoleBasedRoute('/calls/ivr-wale', profile?.role)} icon={<i className="fas fa-phone text-xs" aria-hidden></i>} label="IVRWale" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
               )}
               {showCallerDesk && (
                 <NavItem to={getRoleBasedRoute('/calls/caller-desk', profile?.role)} icon={<i className="fas fa-headset text-xs" aria-hidden></i>} label="Caller Desk" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
