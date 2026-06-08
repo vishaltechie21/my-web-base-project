@@ -577,8 +577,9 @@ export default function ReportsPage() {
 
       // Smart detail formatter for PDF (matching UI logic)
       const formatDetailValue = (key: string, val: unknown): string | null => {
-        const skipKeys = ['method', 'status', 'endpoint', 'module', 'session_id'];
-        if (skipKeys.includes(key)) return null;
+        const normalizedKey = key.toLowerCase().replace(/_/g, '').replace(/\s+/g, '');
+        const skipKeys = ['method', 'status', 'endpoint', 'module', 'sessionid', 'apitoken', 'webhooksecret', 'webhookurl', 'organizationid', 'metadata', 'targetid', 'agentids', 'agentid', 'projectid', 'logourl'];
+        if (skipKeys.includes(normalizedKey)) return null;
         const strVal = String(val || '');
         if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(strVal)) return null;
         if (/^cd_[0-9a-f]{8}-/i.test(strVal)) return null;
@@ -1356,8 +1357,9 @@ export default function ReportsPage() {
                     // Smart detail formatter — show human-readable info, hide UUIDs and technical metadata
                     const formatDetailValue = (key: string, val: unknown): string | null => {
                       // Skip technical/internal fields
-                      const skipKeys = ['pathname', 'search', 'method', 'status', 'endpoint', 'module', 'session_id'];
-                      if (skipKeys.includes(key)) return null;
+                      const normalizedKey = key.toLowerCase().replace(/_/g, '').replace(/\s+/g, '');
+                      const skipKeys = ['pathname', 'search', 'method', 'status', 'endpoint', 'module', 'sessionid', 'apitoken', 'webhooksecret', 'webhookurl', 'organizationid', 'metadata', 'targetid', 'agentids', 'agentid', 'projectid', 'logourl'];
+                      if (skipKeys.includes(normalizedKey)) return null;
                       
                       // Skip UUID-like values
                       const strVal = String(val || '');
@@ -1543,12 +1545,50 @@ export default function ReportsPage() {
                     </div>
                   </div>
 
-                  <div className="p-6 bg-neutral-900 rounded-xl border border-neutral-800 shadow-inner">
-                    <p className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-4">Metadata Payload</p>
-                    <pre className="text-[11px] text-emerald-400 font-mono overflow-x-auto custom-scrollbar">
-                      {JSON.stringify(selectedLog.details, null, 2)}
-                    </pre>
-                  </div>
+                  {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
+                    <div className="p-6 bg-neutral-50 rounded-xl border border-neutral-100">
+                      <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-4">Event Specifics</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-5 gap-x-6">
+                        {Object.entries(selectedLog.details).map(([key, value]) => {
+                          const normalizedKey = key.toLowerCase().replace(/_/g, '').replace(/\s+/g, '');
+                          const hiddenKeys = ['apitoken', 'endpoint', 'status', 'method', 'webhookurl', 'webhooksecret', 'module', 'sessionid', 'organizationid', 'metadata', 'targetid', 'agentids', 'agentid', 'projectid', 'logourl'];
+                          if (hiddenKeys.includes(normalizedKey)) return null;
+                          if (value === null || value === undefined || value === '') return null;
+                          
+                          let keyLabel = key
+                            .replace(/([A-Z])/g, ' $1')
+                            .replace(/_/g, ' ')
+                            .replace(/^\w/, (c) => c.toUpperCase())
+                            .trim();
+
+                          if (key === 'pathname') keyLabel = 'Page Path';
+                          if (key === 'search') keyLabel = 'Search Parameters';
+                          if (keyLabel.toLowerCase() === 'id') keyLabel = 'Reference ID';
+
+                          let formattedValue = String(value);
+                          if (typeof value === 'boolean') {
+                            formattedValue = value ? 'Yes' : 'No';
+                          } else if (typeof value === 'string' && value.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)) {
+                            formattedValue = new Date(value).toLocaleString('en-IN', {
+                              day: '2-digit', month: 'short', year: 'numeric',
+                              hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+                            });
+                          } else if (Array.isArray(value)) {
+                            formattedValue = value.length > 0 ? value.join(', ') : 'None';
+                          } else if (typeof value === 'object') {
+                            formattedValue = JSON.stringify(value);
+                          }
+
+                          return (
+                            <div key={key} className="flex flex-col">
+                              <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider mb-1">{keyLabel}</span>
+                              <span className="text-sm font-bold text-neutral-700 break-all">{formattedValue}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
