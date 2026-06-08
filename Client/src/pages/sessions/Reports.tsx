@@ -900,9 +900,9 @@ export default function ReportsPage() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
       <div className="mb-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center">
-            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg shrink-0">
               <i className="fas fa-chart-line text-white text-xl"></i>
             </div>
             <div>
@@ -912,6 +912,20 @@ export default function ReportsPage() {
               </p>
             </div>
           </div>
+
+          <AnimatePresence>
+            {reportData && (
+              <motion.button
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                onClick={handleDownloadPDF}
+                className="h-[48px] px-8 bg-primary text-white rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-primary-dark transition-all active:scale-95 shadow-md shadow-primary/20 flex items-center justify-center gap-2 shrink-0"
+              >
+                <i className="fas fa-download text-base"></i> PDF
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -920,7 +934,6 @@ export default function ReportsPage() {
 
           {/* QUICK PRESETS */}
           <div className="flex flex-col items-center gap-3">
-            <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-[0.2em] mb-1">Quick Presets</span>
             <div className="flex p-1.5 bg-neutral-100 rounded-xl gap-1 border border-neutral-200/50">
               {['today', 'yesterday', '7days', 'custom'].map(preset => {
                 const isActive = activePreset === preset;
@@ -1000,23 +1013,7 @@ export default function ReportsPage() {
             </button>
           </div>
 
-          <AnimatePresence>
-            {reportData && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex gap-6 mt-2"
-              >
-                <button
-                  onClick={handleDownloadPDF}
-                  className="px-8 py-3.5 bg-emerald-50 text-emerald-600 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-3 border border-emerald-100 shadow-sm"
-                >
-                  <i className="fas fa-file-pdf text-base"></i> Export PDF Report
-                </button>
 
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       </div>
 
