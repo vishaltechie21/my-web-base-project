@@ -3,6 +3,21 @@ import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
 import axios from 'axios';
 
+function toResponseHeaderValue(value: unknown): string | number | undefined {
+  if (value === undefined || typeof value === 'boolean') {
+    return undefined;
+  }
+  if (typeof value === 'string' || typeof value === 'number') {
+    return value;
+  }
+  if (Array.isArray(value) && value.length > 0) {
+    const first = value[0];
+    if (typeof first === 'string' || typeof first === 'number') {
+      return first;
+    }
+  }
+  return undefined;
+}
 
 export class CallLogController {
   static async listCallLogs(req: CustomRequest, res: Response): Promise<void | Response> {
@@ -189,9 +204,11 @@ export class CallLogController {
       });
 
       // Forward response headers
-      res.setHeader('Content-Type', response.headers['content-type'] || 'audio/wav');
-      if (response.headers['content-length']) {
-        res.setHeader('Content-Length', response.headers['content-length']);
+      const contentType = toResponseHeaderValue(response.headers['content-type']) ?? 'audio/wav';
+      res.setHeader('Content-Type', contentType);
+      const contentLength = toResponseHeaderValue(response.headers['content-length']);
+      if (contentLength !== undefined) {
+        res.setHeader('Content-Length', contentLength);
       }
       res.setHeader('Cache-Control', 'public, max-age=86400');
 

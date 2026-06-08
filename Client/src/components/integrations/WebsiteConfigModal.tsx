@@ -9,6 +9,7 @@ interface AssignmentRule {
   description: string;
   is_default: boolean;
   is_active: boolean;
+  assignment_target?: 'lead' | 'job_application';
 }
 
 interface WebsiteConfigModalProps {
@@ -82,13 +83,35 @@ export default function WebsiteConfigModal({
           throw new Error('Organization not found');
         }
 
-        // Load only active rules for this specific organization
-        const { data: rulesData, error } = await supabase
+        const targetFilter = sourceType === 'job_application' ? 'job_application' : 'lead';
+
+        let rulesData: AssignmentRule[] | null = null;
+        let error: { code?: string; message?: string } | null = null;
+
+        const withTarget = await supabase
           .from('assignment_rules')
-          .select('id, rule_name, description, is_default, is_active, organization_id')
-          .eq('organization_id', orgUser.id)  // CRITICAL: Filter by organization ID
-          .eq('is_active', true)               // Only active rules
+          .select('id, rule_name, description, is_default, is_active, organization_id, assignment_target')
+          .eq('organization_id', orgUser.id)
+          .eq('is_active', true)
+          .eq('assignment_target', targetFilter)
           .order('rule_name');
+
+        rulesData = withTarget.data as AssignmentRule[] | null;
+        error = withTarget.error;
+
+        if (error?.code === '42703') {
+          const fallback = await supabase
+            .from('assignment_rules')
+            .select('id, rule_name, description, is_default, is_active, organization_id')
+            .eq('organization_id', orgUser.id)
+            .eq('is_active', true)
+            .order('rule_name');
+          rulesData = (fallback.data || []).map((rule) => ({
+            ...rule,
+            assignment_target: 'lead' as const,
+          }));
+          error = fallback.error;
+        }
 
         if (error) {
           console.error('Database error:', error);
@@ -99,7 +122,9 @@ export default function WebsiteConfigModal({
           ...rule,
           description: rule.description || '',
           is_default: !!rule.is_default,
-          is_active: !!rule.is_active
+          is_active: !!rule.is_active,
+          assignment_target:
+            rule.assignment_target === 'job_application' ? 'job_application' : 'lead',
         })));
       } catch (err) {
         console.error('Error loading rules:', err);
@@ -126,7 +151,7 @@ export default function WebsiteConfigModal({
       setFormFieldsResult(null);
       setFormFieldsError(null);
     }
-  }, [isOpen, website, organizationToken]);
+  }, [isOpen, website, organizationToken, sourceType]);
 
   const handleCheckFields = async () => {
     const trimmed = websiteUrl.trim();
@@ -603,7 +628,10 @@ export default function WebsiteConfigModal({
             <select
               id="source-type"
               value={sourceType}
-              onChange={(e) => setSourceType(e.target.value as 'lead' | 'job_application')}
+              onChange={(e) => {
+                setSourceType(e.target.value as 'lead' | 'job_application');
+                setSelectedRuleId('');
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               disabled={loading}
             >

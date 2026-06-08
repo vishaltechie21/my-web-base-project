@@ -472,6 +472,15 @@ function RuleCard({
             <div>
               <h3 className="font-semibold text-neutral-900">{rule.rule_name}</h3>
               <p className="text-sm text-neutral-500">{rule.description}</p>
+              <span
+                className={`inline-block mt-1 px-2 py-0.5 rounded text-xs font-medium ${
+                  rule.assignment_target === 'job_application'
+                    ? 'bg-info-light text-info'
+                    : 'bg-neutral-100 text-neutral-600'
+                }`}
+              >
+                {rule.assignment_target === 'job_application' ? 'Recruitment' : 'CRM Leads'}
+              </span>
             </div>
           </div>
           <span className={`px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-wide shadow-sm border ${rule.is_default
@@ -488,7 +497,7 @@ function RuleCard({
 
         <div className="mb-6">
           <h4 className="text-sm font-medium text-neutral-700 mb-3">
-            Agents ({(() => {
+            {rule.assignment_target === 'job_application' ? 'HR Members' : 'Agents'} ({(() => {
               const uniqueAgentIds = new Set<string>();
               (rule.assignment_rule_agents || []).forEach(agent => {
                 uniqueAgentIds.add(agent.agent_id);

@@ -205,8 +205,21 @@ export class WebsiteLeadController {
             return;
           }
 
-          // Auto-assign to HR with recruitment permission
-          const assignedHrId = await JobApplicationService.autoAssignToHr(organization.id);
+          let assignedHrId: string | null = null;
+          if (websiteRuleId) {
+            assignedHrId = await AssignmentService.assignJobApplicationToRule(
+              {
+                city: city || location || undefined,
+                state: state || undefined,
+                street: street || undefined,
+              },
+              organization.id,
+              websiteRuleId
+            );
+          }
+          if (!assignedHrId) {
+            assignedHrId = await JobApplicationService.autoAssignToHr(organization.id);
+          }
 
           // Create the job application
           const jobApplication = await JobApplicationService.createFromWebhook(

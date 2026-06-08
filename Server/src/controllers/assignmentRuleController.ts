@@ -51,12 +51,23 @@ export class AssignmentRuleController {
    */
   static async createCustomRule(req: CustomRequest, res: Response): Promise<void> {
     try {
-      const { organizationId, ruleName, description, agentIds, assignmentMethod, projectId } = req.body;
+      const {
+        organizationId,
+        ruleName,
+        description,
+        agentIds,
+        assignmentMethod,
+        projectId,
+        assignmentTarget,
+      } = req.body;
 
       if (!organizationId || !ruleName) {
         res.status(400).json({ success: false, error: 'Missing required fields' });
         return;
       }
+
+      const target =
+        assignmentTarget === 'job_application' ? 'job_application' : 'lead';
 
       // 1. Create the rule
       const { data: newRule, error: ruleError } = await supabase
@@ -66,7 +77,8 @@ export class AssignmentRuleController {
           rule_name: ruleName,
           description: description || '',
           assignment_method: assignmentMethod || 'round_robin',
-          project_id: projectId || null,
+          assignment_target: target,
+          project_id: target === 'lead' ? projectId || null : null,
           is_default: false,
           is_active: true,
           created_at: new Date().toISOString(),
