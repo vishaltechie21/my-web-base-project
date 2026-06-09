@@ -1565,7 +1565,7 @@ export class CrmDashboardService {
           id,
           created_at,
           organization_id,
-          organizations!inner(name)
+          organizations:users!leads_organization_id_fkey!inner(name)
         `)
         .order('created_at', { ascending: false })
         .limit(5)
