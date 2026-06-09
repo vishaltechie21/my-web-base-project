@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 import { supabase } from '../config/database.js'
+import type { AuthContext } from '../authorization/types.js'
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-default-secret-change-me-in-production'
 
@@ -9,6 +10,7 @@ export interface CustomRequest extends Request {
   userRole?: string | undefined;
   organizationId?: string | undefined;
   sessionId?: string | undefined;
+  authContext?: AuthContext | undefined;
   user?: {
     id: string;
     role: string;

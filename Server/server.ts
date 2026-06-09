@@ -71,6 +71,8 @@ import projectsRoutes from './src/routes/projects.js';
 import leavesRoutes from './src/routes/leaves.js';
 import attendanceRoutes from './src/routes/attendance.js';
 import authRoutes from './src/routes/auth.js';
+import authV2Routes from './src/routes/authV2.js';
+import migrationAdminRoutes from './src/routes/migrationAdmin.js';
 import dealsBoardRoutes from './src/routes/dealsBoard.js';
 import timelineRoutes from './src/routes/timeline.js';
 import quotationsRoutes from './src/routes/quotations.js';
@@ -446,6 +448,8 @@ app.use('/api/projects', projectsRoutes);
 app.use('/api/leaves', leavesRoutes);
 app.use('/api/attendance', attendanceRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/v2/auth', authV2Routes);
+app.use('/api/v2/admin/migration', migrationAdminRoutes);
 app.use('/api/session-management', sessionManagementRoutes);
 app.use('/api/payments', paymentRoutes);
 

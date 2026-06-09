@@ -12,10 +12,13 @@
     "test": "node test-webhook.js",
     "check-logs": "tsx src/check-logs.ts",
     "type-check": "tsc --noEmit",
-    "gen:types:dev": "npx supabase gen types typescript --project-id pwrmxcpdxmijtcbjlpqb --schema public > supabase/types/database.types.ts",
+    "gen:types:dev": "npx supabase gen types typescript --project-id vrxwgdyiorzkjkniupow --schema public > supabase/types/database.types.ts",
     "gen:types:prod": "npx supabase gen types typescript --project-id rbsdqlnlcxjdiogxdqeb --schema public > supabase/types/database.types.ts",
     "gen:db:types": "npm run gen:types:dev",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "migrate:auth-data": "tsx src/scripts/migrateAuthorizationData.ts",
+    "migrate:auth-data:dry": "tsx src/scripts/migrateAuthorizationData.ts --dry-run",
+    "migrate:auth-parity": "tsx src/scripts/runParityValidation.ts"
   },
   "type": "module",
   "engines": {
