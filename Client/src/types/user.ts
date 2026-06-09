@@ -104,6 +104,7 @@ export type OrganizationPermission =
   | 'module_access_inventory'
   | 'module_access_team'
   | 'module_access_hrms'
+  | 'can_see_overdue_price'
   | 'view_previous_month_attendance';
 export type CRMFeature =
   | 'leads'              // Lead Management Module

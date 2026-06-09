@@ -98,6 +98,7 @@ import CreateProject from "./pages/projects/CreateProject";
 import EditProject from "./pages/projects/EditProject";
 import ProjectDetail from "./pages/projects/ProjectDetail";
 import OverdueUnits from "./pages/inventory/OverdueUnits";
+import OverduePriceUnits from "./pages/inventory/OverduePriceUnits";
 import InventoryDashboard from "./pages/inventory/InventoryDashboard";
 import InventoryStatusDetails from "./pages/inventory/InventoryStatusDetails";
 import HRMSDashboard from "./pages/hrms/Dashboard";
@@ -1901,6 +1902,16 @@ export default function App() {
                             }
                           />
                           <Route
+                            path="/agent/inventory/overdue-price-units"
+                            element={
+                              <RoleGuard allowedRoles={["agent"]}>
+                                <FeatureGuard feature="units">
+                                  <OverduePriceUnits />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
                             path="/agent/calls/history"
                             element={
                               <RoleGuard allowedRoles={["agent"]}>
@@ -2049,6 +2060,16 @@ export default function App() {
                             }
                           />
                           <Route
+                            path="/channel-partner/inventory/overdue-price-units"
+                            element={
+                              <RoleGuard allowedRoles={["channel_partner"]}>
+                                <FeatureGuard feature="units">
+                                  <OverduePriceUnits />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
                             path="/channel-partner/calls/history"
                             element={
                               <RoleGuard allowedRoles={["channel_partner"]}>
@@ -2171,6 +2192,16 @@ export default function App() {
                               <RoleGuard allowedRoles={["manager"]}>
                                 <FeatureGuard feature="units">
                                   <OverdueUnits />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/manager/inventory/overdue-price-units"
+                            element={
+                              <RoleGuard allowedRoles={["manager"]}>
+                                <FeatureGuard feature="units">
+                                  <OverduePriceUnits />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -2575,6 +2606,16 @@ export default function App() {
                             }
                           />
                           <Route
+                            path="/organization/inventory/overdue-price-units"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard feature="units">
+                                  <OverduePriceUnits />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
                             path="/organization/analytics"
                             element={
                               <RoleGuard allowedRoles={["organization"]}>
@@ -2733,6 +2774,16 @@ export default function App() {
                               <RoleGuard allowedRoles={["administrator"]}>
                                 <FeatureGuard feature="units">
                                   <OverdueUnits />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/superadmin/inventory/overdue-price-units"
+                            element={
+                              <RoleGuard allowedRoles={["administrator", "organization", "manager", "agent"]}>
+                                <FeatureGuard feature="units">
+                                  <OverduePriceUnits />
                                 </FeatureGuard>
                               </RoleGuard>
                             }

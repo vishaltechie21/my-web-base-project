@@ -205,6 +205,20 @@ export class ProjectsController {
   }
 
   /**
+   * Get overdue price units (admin only)
+   */
+  static async getOverduePriceUnits(req: CustomRequest, res: Response) {
+    try {
+      const { organizationId, userRole } = req;
+      const overduePriceUnits = await ProjectsService.getOverduePriceUnits(organizationId || null, userRole || '');
+      return res.status(200).json(overduePriceUnits);
+    } catch (error: unknown) {
+      console.error('Error in getOverduePriceUnits controller:', error);
+      return res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  /**
    * Get inventory dashboard data
    */
   static async getInventoryDashboardData(req: CustomRequest, res: Response) {

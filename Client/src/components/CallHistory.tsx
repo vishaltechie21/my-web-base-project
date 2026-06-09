@@ -20,6 +20,11 @@ const toCallOutcome = (outcome: string | null): CallOutcome => {
   return outcome && knownOutcomes.includes(outcome as Exclude<CallOutcome, null>) ? outcome as CallOutcome : null;
 };
 
+/** Strips a phone string to digits only for comparison. */
+const normalizePhoneNumber = (phone: string | null | undefined): string => {
+  return (phone || '').replace(/\D/g, '');
+};
+
 interface CallHistoryProps {
   leadId: string;
   leadPhone?: string | null;
@@ -51,7 +56,15 @@ export default function CallHistory({ leadId, className = '' }: CallHistoryProps
       // Secondary guard: strictly filter by lead_id === leadId
       const leadCalls = (result.data || []).filter(call => call.lead_id === leadId);
 
-      setCallLogs(leadCalls);
+      // Filter out call logs with invalid or matching caller/called numbers
+      const validCalls = leadCalls.filter(call => {
+        const callerClean = normalizePhoneNumber(call.caller_number);
+        const calledClean = normalizePhoneNumber(call.called_number);
+        // Both must be valid 10+ digit numbers and different from each other
+        return callerClean.length >= 10 && calledClean.length >= 10 && callerClean !== calledClean;
+      });
+
+      setCallLogs(validCalls);
     } catch (err) {
       console.error('Error loading call history:', err);
       setError('Failed to load call history');
