@@ -20,6 +20,11 @@ const toCallOutcome = (outcome: string | null): CallOutcome => {
   return outcome && knownOutcomes.includes(outcome as Exclude<CallOutcome, null>) ? outcome as CallOutcome : null;
 };
 
+/** Strips a phone string to digits only for comparison. */
+const normalizePhoneNumber = (phone: string | null | undefined): string => {
+  return (phone || '').replace(/\D/g, '');
+};
+
 interface CallHistoryProps {
   leadId: string;
   leadPhone?: string | null;
