@@ -16,6 +16,7 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
 import './MyOrganization.css'
+import StatCard from '../../components/StatCards'
 
 // Simple Lead type definition (replace with proper Database type when available)
 type Lead = {
@@ -31,7 +32,6 @@ type Lead = {
 }
 
 import TaskWidget from '../../components/TaskWidget'
-import { StatCard } from '../../components/StatCards'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -75,6 +75,7 @@ export default function MyOrganization() {
   const [expandedManagers, setExpandedManagers] = useState<Record<string, boolean>>({})
   const [selectedMember, setSelectedMember] = useState<CrmUserProfile | null>(null)
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
+  const [selectedRoleFilter, setSelectedRoleFilter] = useState<string>('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
@@ -1669,130 +1670,191 @@ export default function MyOrganization() {
   }
 
   return (
-    <div className="org-page w-full min-h-screen">
-      {/* Topbar */}
-      <div className="org-topbar">
-        <div className="org-topbar-left">
-          <div className="org-badge-container">
-            <div className="org-avatar-box">
-              {getInitials(organization.name)}
-            </div>
-            <span className="org-name-text">{organization.name}</span>
-            <span className="org-role-tag">Organization</span>
-          </div>
-        </div>
-        <div className="org-topbar-right">
-          <button className="org-btn org-btn-sm" onClick={handleViewInvites}>
-            <i className="fas fa-envelope" aria-hidden="true"></i> Invites
-          </button>
-          <button className="org-btn org-btn-sm" onClick={handleExportToCsv}>
-            <i className="fas fa-download" aria-hidden="true"></i> Export
-          </button>
-          <button 
-            className="org-btn org-btn-primary org-btn-sm" 
-            onClick={() => navigate('/organization/team/create')}
-            disabled={profile?.role !== 'administrator' && !hasPermissionSync('add_managers') && !hasPermissionSync('add_agents')}
-          >
-            <i className="fas fa-plus" aria-hidden="true"></i> Add User
-          </button>
-        </div>
-      </div>
+    <div className="flex-1 flex flex-col">
+      <div className="flex-1">
+        <div className="w-full flex flex-col p-6">
 
-      <div className="org-main">
-        {/* Breadcrumb */}
-        <div className="org-breadcrumb">
-          <i className="fas fa-home" style={{ fontSize: '13px' }} aria-hidden="true"></i>
-          <span>{organization.name}</span>
-          <span className="org-br-sep">›</span>
-          <span style={{ color: 'var(--color-text-primary)', fontWeight: 500 }}>Members</span>
-        </div>
-
-        {/* Stats Row */}
-        <div className="org-summary-row">
-          <div className="org-stat-card">
-            <div className="org-stat-icon org-si-teal"><i className="fas fa-users" aria-hidden="true"></i></div>
-            <div className="org-stat-label">Managers</div>
-            <div className="org-stat-value">{managers.length}</div>
-            <div className="org-stat-sub">Across all teams</div>
-          </div>
-          <div className="org-stat-card">
-            <div className="org-stat-icon org-si-blue"><i className="fas fa-user" aria-hidden="true"></i></div>
-            <div className="org-stat-label">Total Agents</div>
-            <div className="org-stat-value">{totalAgents}</div>
-            <div className="org-stat-sub">Active in org</div>
-          </div>
-          <div className="org-stat-card">
-            <div className="org-stat-icon org-si-amber"><i className="fas fa-chart-bar" aria-hidden="true"></i></div>
-            <div className="org-stat-label">Active Now</div>
-            <div className="org-stat-value">{activeCount}</div>
-            <div className="org-stat-sub">Online members</div>
-          </div>
-          <div className="org-stat-card">
-            <div className="org-stat-icon org-si-purple"><i className="fas fa-building" aria-hidden="true"></i></div>
-            <div className="org-stat-label">Departments</div>
-            <div className="org-stat-value">{departmentsCount}</div>
-            <div className="org-stat-sub">Active departments</div>
-          </div>
-        </div>
-
-        {/* Main Workspace Area */}
-        <div className="org-content-area">
-          {/* Left Panel: Member List */}
-          <div className="org-panel">
-            <div className="org-panel-header">
-              <div className="org-panel-title">
-                <i className="fas fa-sitemap" style={{ fontSize: '15px' }} aria-hidden="true"></i>
-                Members
-                <span className="org-panel-count">
-                  {viewMode === 'hierarchy' 
-                    ? `${filteredManagersWithSearch.length + filteredHrsSorted.length + filteredOthersSorted.length + filteredStandaloneAgents.length} listed` 
-                    : `${filteredFlatMembers.length} total`}
-                </span>
+          {/* ── Page Header ──────────────────────────────────────── */}
+          <div className="mb-6 flex-shrink-0">
+            <div className="flex items-center justify-between mb-4 flex-wrap gap-4">
+              {/* Left: icon + title + subtitle */}
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <i className="fas fa-sitemap text-white text-xl" aria-hidden="true"></i>
+                </div>
+                <div>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                    {organization.name}
+                  </h1>
+                  <p className="text-neutral-600 text-lg">
+                    Manage your organization's team members and hierarchy
+                  </p>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <div className="org-tab-row" style={{ border: 'none', gap: 0 }}>
-                  <div 
-                    className={`org-tab ${viewMode === 'hierarchy' ? 'active' : ''}`} 
-                    onClick={() => setViewMode('hierarchy')}
-                  >
-                    Hierarchy
+
+              {/* Right: search + action buttons */}
+              <div className="flex items-center gap-3 flex-wrap">
+                {/* Search */}
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <input
+                    type="text"
+                    placeholder="Search by name, email…"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-56 shadow-sm text-sm"
+                  />
+                </div>
+
+                {/* Sort */}
+                <button
+                  className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-neutral-600 border border-neutral-300 hover:bg-neutral-50"
+                  onClick={handleToggleSort}
+                >
+                  <i className="fas fa-sort-amount-up-alt mr-2 text-xs" aria-hidden="true"></i>
+                  Sort ({sortOrder.toUpperCase()})
+                </button>
+
+                {/* Filters */}
+                <button
+                  data-filter-toggle="true"
+                  onClick={() => setShowZohoFilters(!showZohoFilters)}
+                  className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                >
+                  <i className="fas fa-filter mr-2 text-primary" aria-hidden="true"></i>
+                  {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
+                  {activeZohoFiltersCount > 0 && (
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      {activeZohoFiltersCount}
+                    </span>
+                  )}
+                </button>
+
+                {/* Export */}
+                <button
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-neutral-600 border border-neutral-300 hover:bg-neutral-50 shadow-sm"
+                  onClick={handleExportToCsv}
+                >
+                  <i className="fas fa-download" aria-hidden="true"></i>
+                  Export
+                </button>
+
+                {/* Invites */}
+                <button
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-neutral-600 border border-neutral-300 hover:bg-neutral-50 shadow-sm"
+                  onClick={handleViewInvites}
+                >
+                  <i className="fas fa-envelope" aria-hidden="true"></i>
+                  Invites
+                </button>
+
+                {/* Add User */}
+                <button
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-primary text-white hover:bg-primary-dark shadow-sm"
+                  onClick={() => navigate('/organization/team/create')}
+                  disabled={profile?.role !== 'administrator' && !hasPermissionSync('add_managers') && !hasPermissionSync('add_agents')}
+                >
+                  <i className="fas fa-plus" aria-hidden="true"></i>
+                  Add User
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Stats Cards ──────────────────────────────────────── */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <StatCard
+              title="Managers"
+              value={managers.length}
+              icon="fas fa-user-tie"
+              subtext="Across all teams"
+              variant="primary"
+            />
+            <StatCard
+              title="Total Agents"
+              value={totalAgents}
+              icon="fas fa-users"
+              subtext="Active in org"
+              variant="info"
+            />
+            <StatCard
+              title="Active Members"
+              value={activeCount}
+              icon="fas fa-chart-bar"
+              subtext="Online members"
+              variant="success"
+            />
+            <StatCard
+              title="Departments"
+              value={departmentsCount}
+              icon="fas fa-building"
+              subtext="Active departments"
+              variant="warning"
+            />
+          </div>
+
+          {/* ── Table Section (filter + member list) ─────────────── */}
+          <div className="flex min-h-0 gap-4">
+
+            {/* Filter Sidebar – slides in next to the table, same as Employees page */}
+            {showZohoFilters && (
+              <div className="w-80 flex-shrink-0 overflow-hidden border border-neutral-200 shadow-lg rounded-lg transition-all duration-300">
+                <ZohoStyleFilterPanel
+                  entityType="teams"
+                  userRole={profile?.role || 'organization'}
+                  userId={profile?.id || ''}
+                  organizationId={organization?.id}
+                  onApplyFilters={handleApplyZohoFilters}
+                  onClearFilters={handleClearZohoFilters}
+                  activeFilterCount={activeZohoFiltersCount}
+                  isCollapsed={false}
+                  onClose={() => setShowZohoFilters(false)}
+                />
+              </div>
+            )}
+
+            {/* Main table card */}
+            <div className="flex-1 bg-background-secondary rounded-lg shadow-lg border flex flex-col min-h-0">
+
+              {/* Card header: title + count + tabs */}
+              <div className="px-6 py-4 border-b border-neutral-200 flex-shrink-0">
+                <div className="flex items-center justify-between flex-wrap gap-3">
+                  <div>
+                    <h2 className="text-lg font-semibold text-neutral-900 flex items-center gap-2">
+                      <i className="fas fa-sitemap text-neutral-600"></i>
+                      Members
+                      <span className="ml-1 text-sm font-medium text-neutral-500 bg-neutral-100 rounded-full px-2 py-0.5">
+                        {viewMode === 'hierarchy'
+                          ? `${filteredManagersWithSearch.length + filteredHrsSorted.length + filteredOthersSorted.length + filteredStandaloneAgents.length} listed`
+                          : `${filteredFlatMembers.length} total`}
+                      </span>
+                    </h2>
+                    <p className="text-sm text-neutral-500 mt-0.5">
+                      {selectedRoleFilter !== 'all' ? `Filtered by: ${selectedRoleFilter}` : 'All team members'}
+                    </p>
                   </div>
-                  <div 
-                    className={`org-tab ${viewMode === 'flat' ? 'active' : ''}`} 
-                    onClick={() => setViewMode('flat')}
-                  >
-                    All Members
+
+                  {/* Hierarchy / All Members tabs */}
+                  <div className="flex items-center gap-1 bg-neutral-100 p-1 rounded-lg">
+                    <button
+                      onClick={() => setViewMode('hierarchy')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 ${
+                        viewMode === 'hierarchy' ? 'bg-white text-primary shadow-sm' : 'text-neutral-500 hover:text-neutral-700'
+                      }`}
+                    >
+                      <i className="fas fa-sitemap mr-1"></i>Hierarchy
+                    </button>
+                    <button
+                      onClick={() => setViewMode('flat')}
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all duration-200 ${
+                        viewMode === 'flat' ? 'bg-white text-primary shadow-sm' : 'text-neutral-500 hover:text-neutral-700'
+                      }`}
+                    >
+                      <i className="fas fa-list mr-1"></i>All Members
+                    </button>
                   </div>
                 </div>
               </div>
-            </div>
-
-            {/* Search/Filters */}
-            <div className="org-search-filter">
-              <div className="org-search-wrap">
-                <i className="fas fa-search" aria-hidden="true"></i>
-                <input 
-                  className="org-search-input" 
-                  type="text" 
-                  placeholder="Search by name, email or designation…" 
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-              <button 
-                data-filter-toggle="true"
-                onClick={() => setShowZohoFilters(!showZohoFilters)}
-                className="org-filter-btn"
-              >
-                <i className="fas fa-filter" style={{ fontSize: '13px' }} aria-hidden="true"></i> 
-                Filters {activeZohoFiltersCount > 0 ? `(${activeZohoFiltersCount})` : ''}
-              </button>
-              <button className="org-filter-btn" onClick={handleToggleSort}>
-                <i className="fas fa-sort-amount-up-alt" style={{ fontSize: '13px' }} aria-hidden="true"></i> 
-                Sort ({sortOrder.toUpperCase()})
-              </button>
-            </div>
-
             {/* Member List Content */}
             <div className="max-h-[600px] overflow-y-auto divide-y divide-gray-200">
               {viewMode === 'hierarchy' ? (
@@ -2487,7 +2549,8 @@ export default function MyOrganization() {
         )}
       </div>
       <TaskWidget user={profile ?? null} />
-    </div>
+        </div> {/* end w-full flex flex-col p-6 */}
+      </div> 
   )
 }
 

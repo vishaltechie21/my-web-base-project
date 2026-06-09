@@ -137,7 +137,7 @@ export default function CreateUser() {
     async function loadUserToEdit() {
       try {
         setFetchingData(true)
-        const user = await UserService.getUserById(userId)
+        const user = await UserService.getUserById(userId!)
         if (user) {
           setName(user.name || '')
           setEmail(user.email || '')
