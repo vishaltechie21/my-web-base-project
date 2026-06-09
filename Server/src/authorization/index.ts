@@ -12,3 +12,6 @@ export { AuthorizationService } from './AuthorizationService.js';
 export { LegacyCompatLayer } from './LegacyCompatLayer.js';
 export { loadAuthContext, getOrganizationAuthMode } from './authContextLoader.js';
 export { authorize } from './middleware/authorize.js';
+export { UserProvisioningService } from './UserProvisioningService.js';
+export { DesignationService } from './DesignationService.js';
+export { ReportingClosureService } from './ReportingClosureService.js';

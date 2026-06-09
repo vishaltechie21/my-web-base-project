@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { UserController } from '../controllers/userController.js';
 import { authenticateJWT, authorizeRole } from '../middleware/auth.js';
+import { authorize } from '../authorization/middleware/authorize.js';
 
 const router = Router();
 
@@ -11,9 +12,24 @@ router.get('/check-email', UserController.checkEmailAvailability);
 router.use(authenticateJWT);
 
 // User management routes
-router.post('/organizations', authorizeRole(['administrator']), UserController.createOrganization);
-router.post('/managers', authorizeRole(['administrator', 'organization']), UserController.createManager);
-router.post('/agents', authorizeRole(['administrator', 'organization', 'manager']), UserController.createAgent);
+router.post(
+  '/organizations',
+  authorizeRole(['administrator']),
+  authorize('users', 'create_organization'),
+  UserController.createOrganization
+);
+router.post(
+  '/managers',
+  authorizeRole(['administrator', 'organization']),
+  authorize('users', 'add_managers'),
+  UserController.createManager
+);
+router.post(
+  '/agents',
+  authorizeRole(['administrator', 'organization', 'manager']),
+  authorize('users', 'add_agents'),
+  UserController.createAgent
+);
 router.get('/agents', UserController.listAgents);
 
 // Permission management routes

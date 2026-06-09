@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 import crypto from 'crypto';
+import { UserProvisioningService } from '../authorization/UserProvisioningService.js';
+import { ReportingClosureService } from '../authorization/ReportingClosureService.js';
 
 interface CreateOrganizationRequest {
   name: string;
@@ -10,6 +12,7 @@ interface CreateOrganizationRequest {
   permissions?: string[];
   features?: string[];
   profileImage?: string;
+  designation?: string;
 }
 
 interface CreateManagerRequest {
@@ -20,6 +23,7 @@ interface CreateManagerRequest {
   organizationId: string;
   initialAgents?: InitialAgentRequest[];
   profileImage?: string;
+  designation?: string;
 }
 
 interface InitialAgentRequest {
@@ -42,6 +46,7 @@ interface CreateAgentRequest {
   callerdesk_extension?: string;
   can_call?: boolean;
   agent_type?: 'human' | 'ai';
+  designation?: string;
 }
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
@@ -88,7 +93,8 @@ export class UserController {
         password,
         permissions,
         features,
-        profileImage
+        profileImage,
+        designation,
       }: CreateOrganizationRequest = req.body;
 
       // Validate required fields
@@ -172,6 +178,18 @@ export class UserController {
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
+      const organizationAuthFields = await UserProvisioningService.buildUserInsertFields(
+        {
+          userId: organizationId,
+          legacyRole: 'organization',
+          organizationId,
+          permissions: permissions || [],
+          features: features || [],
+          designationName: designation ?? null,
+        },
+        { linkDesignation: false }
+      );
+
       // Create organization
       const { data: insertedOrg, error: insertError } = await supabase
         .from('users')
@@ -184,11 +202,10 @@ export class UserController {
           parent_id: creatorId,
           organization_id: organizationId,
           status: 'active',
-          permissions: permissions || [],
-          features: features || [],
           profile_image: profileImage || null,
           created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
+          ...organizationAuthFields,
         })
         .select()
         .single();
@@ -201,6 +218,22 @@ export class UserController {
         });
         return;
       }
+
+      await UserProvisioningService.afterUserCreated(
+        {
+          userId: organizationId,
+          legacyRole: 'organization',
+          organizationId,
+          permissions: permissions || [],
+          features: features || [],
+          designationName: designation ?? null,
+        },
+        {
+          organizationName: name,
+          organizationToken: insertedOrg.organization_token,
+          organizationStatus: insertedOrg.status,
+        }
+      );
 
       res.status(201).json({
         success: true,
@@ -239,7 +272,8 @@ export class UserController {
         phone,
         organizationId,
         initialAgents,
-        profileImage
+        profileImage,
+        designation,
       }: CreateManagerRequest = req.body;
 
       // Validate required fields
@@ -514,6 +548,14 @@ export class UserController {
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
+      const managerAuthFields = await UserProvisioningService.buildUserInsertFields({
+        userId: '',
+        legacyRole: 'manager',
+        organizationId,
+        managerId: organizationId,
+        designationName: designation ?? null,
+      });
+
       // Create manager
       const { data: insertedManager, error: insertError } = await supabase
         .from('users')
@@ -528,7 +570,8 @@ export class UserController {
           status: 'active',
           profile_image: profileImage || null,
           created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
+          ...managerAuthFields,
         })
         .select()
         .single();
@@ -552,6 +595,13 @@ export class UserController {
       }> = [];
       const createdAgentIds: string[] = [];
 
+      const agentAuthFields = await UserProvisioningService.buildUserInsertFields({
+        userId: '',
+        legacyRole: 'agent',
+        organizationId,
+        managerId: insertedManager.id,
+      });
+
       for (const agentCandidate of trimmedAgents) {
         const agentPlainPassword = agentCandidate.password;
         const agentPasswordHash = hashPassword(agentPlainPassword);
@@ -570,7 +620,8 @@ export class UserController {
             status: 'active',
             profile_image: agentCandidate.profileImage || null,
             created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
+            updated_at: new Date().toISOString(),
+            ...agentAuthFields,
           })
           .select()
           .single();
@@ -606,6 +657,31 @@ export class UserController {
           status: insertedAgent.status
         });
       }
+
+      await UserProvisioningService.afterUserCreated(
+        {
+          userId: insertedManager.id,
+          legacyRole: 'manager',
+          organizationId,
+          managerId: organizationId,
+          designationName: designation ?? null,
+        },
+        { rebuildReportingClosure: false }
+      );
+
+      for (const createdAgent of createdAgents) {
+        await UserProvisioningService.afterUserCreated(
+          {
+            userId: createdAgent.id,
+            legacyRole: 'agent',
+            organizationId,
+            managerId: insertedManager.id,
+          },
+          { rebuildReportingClosure: false }
+        );
+      }
+
+      await ReportingClosureService.rebuildForOrganization(organizationId);
 
       res.status(201).json({
         success: true,
@@ -647,7 +723,8 @@ export class UserController {
         callerdesk_member_id,
         callerdesk_extension,
         can_call,
-        agent_type
+        agent_type,
+        designation,
       }: CreateAgentRequest = req.body;
 
       const normalizedName = String(name || '').trim();
@@ -813,6 +890,14 @@ export class UserController {
       // Hash password on backend
       const passwordHash = hashPassword(plainPassword);
 
+      const agentAuthFields = await UserProvisioningService.buildUserInsertFields({
+        userId: '',
+        legacyRole: 'agent',
+        organizationId: normalizedOrganizationId,
+        managerId: normalizedManagerId,
+        designationName: designation ?? null,
+      });
+
       // Create agent
       const { data: insertedAgent, error: insertError } = await supabase
         .from('users')
@@ -832,7 +917,8 @@ export class UserController {
           callerdesk_extension: callerdesk_extension || null,
           is_available_for_calls: can_call === true,
           created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
+          updated_at: new Date().toISOString(),
+          ...agentAuthFields,
         })
         .select()
         .single();
@@ -845,6 +931,14 @@ export class UserController {
         });
         return;
       }
+
+      await UserProvisioningService.afterUserCreated({
+        userId: insertedAgent.id,
+        legacyRole: 'agent',
+        organizationId: normalizedOrganizationId,
+        managerId: normalizedManagerId,
+        designationName: designation ?? null,
+      });
 
       res.status(201).json({
         success: true,
