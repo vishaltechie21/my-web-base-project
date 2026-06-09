@@ -1,4 +1,4 @@
-create table public.meta_webhook_config (
+create table if not exists public.meta_webhook_config (
   id uuid not null default gen_random_uuid (),
   organization_id uuid null,
   app_id text not null,
@@ -21,6 +21,7 @@ create index IF not exists idx_meta_webhook_config_org_id on public.meta_webhook
 
 create index IF not exists idx_meta_webhook_config_page_id on public.meta_webhook_config using btree (page_id) TABLESPACE pg_default;
 
+DROP TRIGGER IF EXISTS trg_meta_webhook_config_updated_at ON public.meta_webhook_config;
 create trigger trg_meta_webhook_config_updated_at BEFORE
 update on meta_webhook_config for EACH row
 execute FUNCTION update_meta_webhook_config_updated_at ();

@@ -5,7 +5,7 @@ create table public.employee_kpis (
   period text not null,
   target_value numeric(12, 2) not null,
   actual_value numeric(12, 2) null,
-  achievement_percentage numeric GENERATED ALWAYS as (
+  achievement_percentage numeric(5, 2) GENERATED ALWAYS as (
     case
       when (target_value > (0)::numeric) then (
         (
@@ -14,7 +14,7 @@ create table public.employee_kpis (
       )
       else (0)::numeric
     end
-  ) STORED (5, 2) null,
+  ) STORED null,
   status public.kpi_status not null default 'on_track'::kpi_status,
   notes text null,
   evaluated_by uuid not null,

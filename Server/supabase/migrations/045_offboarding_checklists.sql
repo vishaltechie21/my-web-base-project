@@ -19,3 +19,7 @@ where
 create trigger trg_offboarding_checklists_touch_updated_at BEFORE
 update on offboarding_checklists for EACH row
 execute FUNCTION fn_touch_updated_at ();
+
+-- Add foreign key constraint to employee_offboarding now that offboarding_checklists table exists
+ALTER TABLE public.employee_offboarding
+  ADD CONSTRAINT employee_offboarding_checklist_template_id_fkey FOREIGN KEY (checklist_template_id) REFERENCES public.offboarding_checklists(id) ON DELETE RESTRICT;
