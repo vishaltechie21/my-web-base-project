@@ -42,7 +42,7 @@ export class LeaveController {
   static async createLeaveType(req: Request, res: Response): Promise<void> {
     try {
       const { userRole, userId } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
@@ -52,6 +52,10 @@ export class LeaveController {
       res.status(201).json({ success: true, data });
     } catch (error) {
       console.error("DEBUG Leave error:", error);
+      if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
+        res.status(409).json({ success: false, error: 'A leave type with this name already exists in your organization' });
+        return;
+      }
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
@@ -221,7 +225,7 @@ export class LeaveController {
   static async updateLeaveType(req: Request, res: Response): Promise<void> {
     try {
       const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
@@ -233,6 +237,10 @@ export class LeaveController {
       const data = await LeaveService.updateLeaveType(id, req.body);
       res.json({ success: true, data });
     } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === '23505') {
+        res.status(409).json({ success: false, error: 'A leave type with this name already exists in your organization' });
+        return;
+      }
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
@@ -244,7 +252,7 @@ export class LeaveController {
   static async deactivateLeaveType(req: Request, res: Response): Promise<void> {
     try {
       const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }
@@ -253,9 +261,14 @@ export class LeaveController {
         res.status(400).json({ success: false, error: 'ID is required' });
         return;
       }
-      await LeaveService.deactivateLeaveType(id);
-      res.json({ success: true, message: 'Leave type deactivated' });
+      const result = await LeaveService.deactivateLeaveType(id);
+      if (result === 'deleted') {
+        res.json({ success: true, message: 'Leave type deleted permanently' });
+      } else {
+        res.json({ success: true, message: 'Leave type has associated requests and was deactivated instead' });
+      }
     } catch (error) {
+      console.error("DEBUG deactivateLeaveType error:", error);
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
     }
   }
@@ -288,7 +301,7 @@ export class LeaveController {
   static async overrideBalance(req: Request, res: Response): Promise<void> {
     try {
       const { userRole } = getRequestContext(req);
-      if (userRole !== 'administrator' && userRole !== 'organization') {
+      if (userRole !== 'administrator' && userRole !== 'organization' && userRole !== 'hr') {
         res.status(403).json({ success: false, error: 'Permission denied' });
         return;
       }

@@ -480,9 +480,19 @@ export class LeaveService {
     return []; 
   }
 
-  static async deactivateLeaveType(id: string): Promise<void> {
-    const { error } = await supabase.from("leave_types").update({ is_active: false }).eq("id", id);
-    if (error) throw error;
+  static async deactivateLeaveType(id: string): Promise<'deleted' | 'deactivated'> {
+    // Try to hard delete first
+    const { error: deleteError } = await supabase.from("leave_types").delete().eq("id", id);
+    if (deleteError) {
+      if (deleteError.code === '23503') {
+        // Fallback to deactivating it if there are foreign key references (leave requests)
+        const { error: updateError } = await supabase.from("leave_types").update({ is_active: false }).eq("id", id);
+        if (updateError) throw updateError;
+        return 'deactivated';
+      }
+      throw deleteError;
+    }
+    return 'deleted';
   }
 
   static async updateLeaveType(id: string, data: Partial<LeaveType>): Promise<LeaveType> {

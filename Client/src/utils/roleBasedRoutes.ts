@@ -202,6 +202,14 @@ export function getRoleBasedRoute(
       other: '/calls/caller-desk',
       administrator: '/calls/caller-desk',
     },
+    '/calls/ivr-wale': {
+      agent: '/calls/ivr-wale',
+      manager: '/calls/ivr-wale',
+      channel_partner: '/calls/ivr-wale',
+      organization: '/organization/calls/ivr-wale',
+      other: '/calls/ivr-wale',
+      administrator: '/calls/ivr-wale',
+    },
     '/activities': {
       agent: '/agent/tasks/open',
       manager: '/manager/tasks/open',
@@ -269,6 +277,9 @@ export function getRoleBasedRoute(
     },
     '/integrations/whatsapp/conversations': {
       organization: '/organization/integrations/whatsapp/conversations',
+    },
+    '/integrations/whatsapp/demo-chat': {
+      organization: '/organization/integrations/whatsapp/demo-chat',
     },
     '/lead-management': {
       organization: '/organization/rules/lead',

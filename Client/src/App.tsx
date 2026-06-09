@@ -66,6 +66,7 @@ import LinkedInAdsCallback from "./pages/integrations/LinkedInAdsCallback";
 import XAdsCallback from "./pages/integrations/XAdsCallback";
 import TataTeleConfig from "./pages/integrations/TataTeleConfig";
 import CallerDeskConfig from "./pages/integrations/Callerdeskconfig";
+import IvrWaleConfig from "./pages/integrations/IvrWaleConfig";
 import MetaWebhookConfig from "./pages/integrations/MetaWebhookConfig";
 import CallingPlatforms from "./pages/integrations/CallingPlatforms";
 import AdPlatforms from "./pages/integrations/AdPlatforms";
@@ -77,14 +78,16 @@ import WhatsAppConversations from "./pages/integrations/WhatsAppConversations";
 import WhatsAppHistory from "./pages/integrations/WhatsAppHistory";
 import WhatsAppWorkflow from "./pages/integrations/WhatsAppWorkflow";
 import WhatsAppWorkflowBuilder from "./pages/integrations/WhatsAppWorkflowBuilder";
+import WhatsAppDemoChat from "./pages/integrations/WhatsAppDemoChat";
 import LiveMessages from "./pages/messages/LiveMessages";
 
-import CallManagementPage from "./pages/calls/CallManagement";
+// Removed CallManagementPage in favor of IvrWalePage
 import CallDetails from "./pages/calls/CallDetails";
 import MissedCalls from "./pages/calls/MissedCalls";
 import CompletedCalls from "./pages/calls/CompletedCalls";
 import TataTelePage from "./pages/calls/TataTele";
 import CallerDeskPage from "./pages/calls/CallerDesk";
+import IvrWalePage from "./pages/calls/IvrWale";
 import CallerLivePage from "./pages/calls/CallerLive";
 import Activities from "./pages/activities/Activities";
 import PrivacyPolicy from "./pages/auth/PrivacyPolicy";
@@ -114,6 +117,11 @@ import OnboardingChecklists from "./pages/hrms/onboarding/OnboardingChecklists";
 import Offboarding from "./pages/hrms/Offboarding";
 import CreateOffboarding from "./pages/hrms/offboarding/CreateOffboarding";
 import OffboardingChecklists from "./pages/hrms/offboarding/OffboardingChecklists";
+import JobApplicationsDashboard from './pages/hrms/recruitment/JobApplicationsDashboard'
+import JobApplicationDetail from './pages/hrms/recruitment/JobApplicationDetail'
+import RecruitmentDashboard from './pages/hrms/recruitment/RecruitmentDashboard'
+import RecruitmentDetail from './pages/hrms/recruitment/RecruitmentDetail'
+import CreateApplication from './pages/hrms/recruitment/CreateApplication'
 import OffboardingDetail from "./pages/hrms/offboarding/OffboardingDetail";
 import MyOffboardingStatus from "./pages/hrms/offboarding/MyOffboardingStatus";
 import NativePayrollDashboard from "./pages/hrms/NativePayrollDashboard";
@@ -572,6 +580,16 @@ export default function App() {
                             }
                           />
                           <Route
+                            path="/integrations/ivr-wale"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard feature="integrations">
+                                  <IvrWaleConfig />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
                             path="/integrations/meta-webhook-config"
                             element={
                               <RoleGuard allowedRoles={["organization"]}>
@@ -678,6 +696,16 @@ export default function App() {
                               <RoleGuard allowedRoles={["organization"]}>
                                 <FeatureGuard feature="integrations">
                                   <WhatsAppWorkflowBuilder />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/integrations/whatsapp/demo-chat"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard feature="integrations">
+                                  <WhatsAppDemoChat />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -846,8 +874,8 @@ export default function App() {
                           <Route
                             path="/calls"
                             element={
-                              <CRMCallGuard type="history">
-                                <CallManagementPage />
+                              <CRMCallGuard type="ivrwale">
+                                <IvrWalePage />
                               </CRMCallGuard>
                             }
                           />
@@ -883,6 +911,14 @@ export default function App() {
                               </CRMCallGuard>
                             }
                           />
+                          <Route
+                            path="/calls/ivr-wale"
+                            element={
+                              <CRMCallGuard type="ivrwale">
+                                <IvrWalePage />
+                              </CRMCallGuard>
+                            }
+                          />
 
                           <Route
                             path="/organization/calls/tata-tele"
@@ -897,6 +933,14 @@ export default function App() {
                             element={
                               <CRMCallGuard type="caller-desk">
                                 <CallerDeskPage />
+                              </CRMCallGuard>
+                            }
+                          />
+                          <Route
+                            path="/organization/calls/ivr-wale"
+                            element={
+                              <CRMCallGuard type="ivrwale">
+                                <IvrWalePage />
                               </CRMCallGuard>
                             }
                           />
@@ -1547,6 +1591,41 @@ export default function App() {
                               </FeatureGuard>
                             }
                           />
+                          <Route path="/hrms/job-applications" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <JobApplicationsDashboard />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/job-applications/:id" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <JobApplicationDetail />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/recruitment/create-application" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <CreateApplication />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/recruitment" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <RecruitmentDashboard />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
+                          <Route path="/hrms/recruitment/:id" element={
+                            <FeatureGuard feature="hrms">
+                              <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
+                                <RecruitmentDetail />
+                              </RoleGuard>
+                            </FeatureGuard>
+                          } />
                           <Route
                             path="/hrms/payroll"
                             element={
@@ -1837,7 +1916,7 @@ export default function App() {
                             element={
                               <RoleGuard allowedRoles={["agent"]}>
                                 <FeatureGuard feature="calling">
-                                  <CallManagementPage />
+                                  <IvrWalePage />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -1995,7 +2074,7 @@ export default function App() {
                             element={
                               <RoleGuard allowedRoles={["channel_partner"]}>
                                 <FeatureGuard feature="calling">
-                                  <CallManagementPage />
+                                  <IvrWalePage />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -2162,7 +2241,7 @@ export default function App() {
                             element={
                               <RoleGuard allowedRoles={["manager"]}>
                                 <FeatureGuard feature="calling">
-                                  <CallManagementPage />
+                                  <IvrWalePage />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -2341,7 +2420,7 @@ export default function App() {
                             element={
                               <RoleGuard allowedRoles={["organization"]}>
                                 <FeatureGuard feature="calling">
-                                  <CallManagementPage />
+                                  <IvrWalePage />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -2462,6 +2541,16 @@ export default function App() {
                               <RoleGuard allowedRoles={["organization"]}>
                                 <FeatureGuard feature="integrations">
                                   <WhatsAppWorkflow />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/organization/integrations/whatsapp/demo-chat"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard feature="integrations">
+                                  <WhatsAppDemoChat />
                                 </FeatureGuard>
                               </RoleGuard>
                             }

@@ -65,6 +65,72 @@ export default function ManageDocuments() {
     const [currentPage, setCurrentPage] = useState(1)
     const [itemsPerPage, setItemsPerPage] = useState(10)
 
+    // Drag and drop states for metrics cards
+    const [cardOrder, setCardOrder] = useState<string[]>(['total', 'offer_letter', 'id_proof', 'policy', 'other'])
+    const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+    const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+    // Load card order from localStorage or default on user role load
+    useEffect(() => {
+        if (profile?.role) {
+            const savedOrder = localStorage.getItem(`hrms_manage_documents_metrics_order_${profile.role}`)
+            if (savedOrder) {
+                try {
+                    const parsed = JSON.parse(savedOrder)
+                    const defaultOrder = ['total', 'offer_letter', 'id_proof', 'policy', 'other']
+                    if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+                        const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+                        if (hasSameKeys) {
+                            setCardOrder(parsed)
+                            return
+                        }
+                    }
+                } catch (e) {
+                    console.error('Error loading manage documents metrics card order:', e)
+                }
+            }
+            setCardOrder(['total', 'offer_letter', 'id_proof', 'policy', 'other'])
+        }
+    }, [profile?.role])
+
+    const handleDragStart = (e: React.DragEvent, index: number) => {
+        setDraggedIndex(index)
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', index.toString())
+    }
+
+    const handleDragOver = (e: React.DragEvent, index: number) => {
+        e.preventDefault()
+        if (draggedIndex === null || draggedIndex === index) return
+        if (dragOverIndex !== index) {
+            setDragOverIndex(index)
+        }
+    }
+
+    const handleDrop = (e: React.DragEvent, index: number) => {
+        e.preventDefault()
+        if (draggedIndex === null) return
+
+        const newOrder = [...cardOrder]
+        const draggedKey = newOrder[draggedIndex]
+        
+        newOrder.splice(draggedIndex, 1)
+        newOrder.splice(index, 0, draggedKey)
+
+        setCardOrder(newOrder)
+        if (profile?.role) {
+            localStorage.setItem(`hrms_manage_documents_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+        }
+
+        setDraggedIndex(null)
+        setDragOverIndex(null)
+    }
+
+    const handleDragEnd = () => {
+        setDraggedIndex(null)
+        setDragOverIndex(null)
+    }
+
     // Debounce search term
     const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
@@ -600,49 +666,106 @@ export default function ManageDocuments() {
                     {/* Stat Cards */}
                     {/* Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-            <StatCard
-              title="Total Documents"
-              value={documentCounts.total}
-              icon="fas fa-file"
-              onClick={() => setSelectedDocTypeFilter('all')}
-              variant="primary"
-            />
-
-            <StatCard
-              title="Offer Letters"
-              value={documentCounts.offer_letter}
-              icon="fas fa-file-contract"
-              onClick={() => setSelectedDocTypeFilter('offer_letter')}
-              isActive={selectedDocTypeFilter === 'offer_letter'}
-              variant="info"
-            />
-
-            <StatCard
-              title="ID Proofs"
-              value={documentCounts.id_proof}
-              icon="fas fa-id-card"
-              onClick={() => setSelectedDocTypeFilter('id_proof')}
-              isActive={selectedDocTypeFilter === 'id_proof'}
-              variant="success"
-            />
-
-            <StatCard
-              title="Policies"
-              value={documentCounts.policy}
-              icon="fas fa-file-alt"
-              onClick={() => setSelectedDocTypeFilter('policy')}
-              isActive={selectedDocTypeFilter === 'policy'}
-              variant="primary"
-            />
-
-            <StatCard
-              title="Others"
-              value={documentCounts.other}
-              icon="fas fa-folder"
-              onClick={() => setSelectedDocTypeFilter('other')}
-              isActive={selectedDocTypeFilter === 'other'}
-              variant="warning"
-            />
+            {cardOrder.map((key, index) => {
+              switch (key) {
+                case 'total':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Total Documents"
+                      value={documentCounts.total}
+                      icon="fas fa-file"
+                      onClick={() => setSelectedDocTypeFilter('all')}
+                      variant="primary"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'offer_letter':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Offer Letters"
+                      value={documentCounts.offer_letter}
+                      icon="fas fa-file-contract"
+                      onClick={() => setSelectedDocTypeFilter('offer_letter')}
+                      isActive={selectedDocTypeFilter === 'offer_letter'}
+                      variant="info"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'id_proof':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="ID Proofs"
+                      value={documentCounts.id_proof}
+                      icon="fas fa-id-card"
+                      onClick={() => setSelectedDocTypeFilter('id_proof')}
+                      isActive={selectedDocTypeFilter === 'id_proof'}
+                      variant="success"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'policy':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Policies"
+                      value={documentCounts.policy}
+                      icon="fas fa-file-alt"
+                      onClick={() => setSelectedDocTypeFilter('policy')}
+                      isActive={selectedDocTypeFilter === 'policy'}
+                      variant="primary"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                case 'other':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Others"
+                      value={documentCounts.other}
+                      icon="fas fa-folder"
+                      onClick={() => setSelectedDocTypeFilter('other')}
+                      isActive={selectedDocTypeFilter === 'other'}
+                      variant="warning"
+                      draggable={true}
+                      onDragStart={(e) => handleDragStart(e, index)}
+                      onDragOver={(e) => handleDragOver(e, index)}
+                      onDragEnd={handleDragEnd}
+                      onDrop={(e) => handleDrop(e, index)}
+                      isDragging={draggedIndex === index}
+                      isDragOver={dragOverIndex === index}
+                    />
+                  )
+                default:
+                  return null
+              }
+            })}
           </div>
 
 

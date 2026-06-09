@@ -330,8 +330,10 @@ export class LeadsPageService {
         q = q.neq('ad_platform', 'website')
         q = q.not('lead_source', 'eq', 'Google')
         q = q.not('lead_source', 'eq', 'Meta')
-        q = q.not('lead_source', 'ilike', '%ivr%')
-        q = q.not('lead_source', 'ilike', '%inbound%')
+        q = q.not('lead_source', 'ilike', '%ivrwale%')
+        q = q.not('lead_source', 'ilike', '%ivrwala%')
+        q = q.not('lead_source', 'ilike', '%ivr wale%')
+        q = q.not('lead_source', 'ilike', '%ivr wala%')
         q = q.not('lead_source', 'ilike', '%housing%')
         q = q.not('lead_source', 'ilike', '%manual%')
         q = q.not('lead_source', 'eq', 'Manual Entry')
@@ -344,12 +346,13 @@ export class LeadsPageService {
         q = q.not('lead_source', 'ilike', '%excel%')
         q = q.not('lead_source', 'ilike', '%csv%')
         q = q.not('lead_source', 'ilike', '%upload%')
-      } else if (leadSourceFilter === 'Tata Tele') {
-        q = q.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
+      } else if (leadSourceFilter === 'Tata Tele' || leadSourceFilter === 'IVRWale') {
+        q = q.or('lead_source.ilike.%ivrwale%,lead_source.ilike.%ivrwala%,lead_source.ilike.%ivr wale%,lead_source.ilike.%ivr wala%')
         q = q.not('description', 'ilike', '%callerdesk%')
         q = q.not('lead_source', 'ilike', '%callerdesk%')
+        q = q.not('id', 'ilike', 'cd_%')
       } else if (leadSourceFilter === 'CallerDesk') {
-        q = q.or('lead_source.ilike.%callerdesk%,description.ilike.%callerdesk%')
+        q = q.or('lead_source.ilike.%callerdesk%,description.ilike.%callerdesk%,id.ilike.cd_%')
       } else if (leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') {
         q = q.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
         q = q.neq('ad_platform', 'website')

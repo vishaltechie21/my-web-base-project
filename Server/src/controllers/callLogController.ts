@@ -1,6 +1,23 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CustomRequest } from '../middleware/auth.js';
+import axios from 'axios';
+
+function toResponseHeaderValue(value: unknown): string | number | undefined {
+  if (value === undefined || typeof value === 'boolean') {
+    return undefined;
+  }
+  if (typeof value === 'string' || typeof value === 'number') {
+    return value;
+  }
+  if (Array.isArray(value) && value.length > 0) {
+    const first = value[0];
+    if (typeof first === 'string' || typeof first === 'number') {
+      return first;
+    }
+  }
+  return undefined;
+}
 
 export class CallLogController {
   static async listCallLogs(req: CustomRequest, res: Response): Promise<void | Response> {
@@ -10,8 +27,11 @@ export class CallLogController {
       const organizationId = req.organizationId;
 
       if (!userId || !userRole || !organizationId) {
+        console.log('[CallLogController] Missing auth:', { userId, userRole, organizationId });
         return res.status(401).json({ success: false, error: 'Unauthorized' });
       }
+
+      // console.log('[CallLogController] listCallLogs called:', { userId, userRole, organizationId, query: req.query });
 
       const {
         status,
@@ -30,15 +50,21 @@ export class CallLogController {
 
       let query = supabase
         .from('call_logs')
-        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
+        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(full_name, phone)', { count: 'exact' })
         .eq('organization_id', organizationId);
 
       // Status filter
       if (status) {
+        let statusValues: string[];
         if (Array.isArray(status)) {
-          query = query.in('call_status', status);
+          statusValues = status.map(String);
         } else {
-          query = query.eq('call_status', status);
+          statusValues = String(status).split(',').map(s => s.trim()).filter(Boolean);
+        }
+        if (statusValues.length === 1) {
+          query = query.eq('call_status', statusValues[0]);
+        } else if (statusValues.length > 1) {
+          query = query.in('call_status', statusValues);
         }
       }
 
@@ -93,6 +119,8 @@ export class CallLogController {
 
       if (error) throw error;
 
+      // console.log('[CallLogController] Query result:', { count, dataLength: data?.length, platform: req.query.platform });
+
       res.json({ success: true, data, count });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
@@ -128,6 +156,67 @@ export class CallLogController {
       return res.status(200).json({ count });
     } catch (error: unknown) {
       return res.status(500).json({ error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  static async proxyRecording(req: CustomRequest, res: Response): Promise<void | Response> {
+    try {
+      const { id } = req.params;
+      const organizationId = req.organizationId;
+
+      if (!organizationId) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+
+      // Fetch call log to get recording URL and verify ownership
+      const { data: callLog, error } = await supabase
+        .from('call_logs')
+        .select('recording_url')
+        .eq('id', id)
+        .eq('organization_id', organizationId)
+        .single();
+
+      if (error || !callLog || !callLog.recording_url) {
+        return res.status(404).json({ error: 'Recording not found or not available' });
+      }
+
+      // Stream the recording from the target server
+      const headers: Record<string, string> = {};
+      if (callLog.recording_url.includes('49.50.106.182') || callLog.recording_url.toLowerCase().includes('ivrwale')) {
+        const { data: platformConfig } = await supabase
+          .from('calling_platforms')
+          .select('api_token')
+          .eq('organization_id', organizationId)
+          .eq('provider', 'ivrwale')
+          .maybeSingle();
+
+        if (platformConfig?.api_token) {
+          headers['Authorization'] = `Bearer ${platformConfig.api_token}`;
+        }
+      }
+
+      const response = await axios({
+        method: 'get',
+        url: callLog.recording_url,
+        headers,
+        responseType: 'stream',
+        timeout: 10000
+      });
+
+      // Forward response headers
+      const contentType = toResponseHeaderValue(response.headers['content-type']) ?? 'audio/wav';
+      res.setHeader('Content-Type', contentType);
+      const contentLength = toResponseHeaderValue(response.headers['content-length']);
+      if (contentLength !== undefined) {
+        res.setHeader('Content-Length', contentLength);
+      }
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+
+      // Pipe the stream to response
+      response.data.pipe(res);
+    } catch (error: unknown) {
+      console.error('Error proxying call recording:', error);
+      return res.status(500).json({ error: 'Failed to retrieve recording' });
     }
   }
 }

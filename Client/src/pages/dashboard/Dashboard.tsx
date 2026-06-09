@@ -561,8 +561,8 @@ export default function Dashboard() {
       {user?.role === 'administrator' ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
 
-          <div className="lg:col-span-2 h-full">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
+          <div className="lg:col-span-2 h-full min-w-0">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
               <div className="mb-6">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -578,7 +578,7 @@ export default function Dashboard() {
                   />
                 </div>
               </div>
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
               </div>
             </div>
@@ -622,7 +622,7 @@ export default function Dashboard() {
                     />
                   </div>
                 </div>
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
                 </div>
               </div>
@@ -941,8 +941,8 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                 data={pieData}
                 cx="50%"
                 cy="45%"
-                innerRadius={80}
-                outerRadius={120}
+                innerRadius="55%"
+                outerRadius="80%"
                 paddingAngle={5}
                 dataKey="value"
                 label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`}
@@ -1210,8 +1210,8 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
   return (
     <div className="space-y-4">
       <div className="overflow-hidden rounded-lg border border-neutral-200 bg-background-secondary shadow-sm">
-        <div className="">
-          <table className="w-full table-fixed divide-y divide-neutral-200">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[600px] table-fixed divide-y divide-neutral-200">
             <thead className="bg-neutral-50">
               <tr>
                 <th className="w-1/4 px-4 py-4 text-left text-xs font-semibold text-neutral-700 uppercase tracking-wider">Name</th>
@@ -1833,7 +1833,7 @@ function getRoleSpecificSections(
 
             {/* Inventory Distribution */}
             {(userRole === 'administrator' || userRole === 'organization') && (
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col items-center min-w-0">
               <div className="w-full mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <h2 className="text-xl font-bold text-neutral-900 flex items-center">
                   <i className="fas fa-boxes w-6 h-6 mr-2 text-neutral-600"></i>
@@ -1859,14 +1859,14 @@ function getRoleSpecificSections(
                   </div>
                 </div>
               </div>
-              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6">
+              <div className="flex-1 flex flex-col items-center justify-center gap-10 w-full pb-6 min-w-0">
                 {inventoryLoading ? (
                   <div className="w-full flex items-center justify-center h-64">
                     <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary"></div>
                   </div>
                 ) : inventoryData ? (
                   <>
-                    <div className="w-full max-w-[700px] h-[450px] relative">
+                    <div className="w-full max-w-[700px] h-[450px] relative min-w-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie
@@ -1879,8 +1879,8 @@ function getRoleSpecificSections(
                             ]}
                             cx="50%"
                             cy="50%"
-                            innerRadius={110}
-                            outerRadius={160}
+                            innerRadius="55%"
+                            outerRadius="80%"
                             paddingAngle={5}
                             dataKey="value"
                             animationBegin={0}

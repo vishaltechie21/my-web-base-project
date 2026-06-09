@@ -17,6 +17,7 @@ export interface CallLog {
   notes: string | null;
   tata_agent_name: string | null;
   created_at: string | null;
+  recording_url?: string | null;
   users?: {
     name: string;
     phone?: string | null;

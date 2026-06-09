@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue } from './auth-context'
-import { requestNotificationPermission } from '../../notifications/firebase'
+import { requestNotificationPermission, removeFcmToken } from '../../notifications/firebase'
 import { API_BASE_URL } from '../../api'
 
 // Unified session type for all users
@@ -114,7 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!session?.token) return
 
-    // Check every 30 seconds
+    // Check every 60 seconds
     const intervalId = setInterval(async () => {
       try {
         const response = await fetch(`${API_BASE_URL}/api/auth/session`, {
@@ -132,7 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch (_e) {
         // Silent fail on network errors during background check
       }
-    }, 5000)
+    }, 60000)
 
     return () => clearInterval(intervalId)
   }, [session?.token])
@@ -296,6 +296,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       },
       async signOut() {
+        if (session?.user_id) {
+          try {
+            await removeFcmToken(session.user_id);
+          } catch (e) {
+            console.error('Failed to remove FCM token on logout:', e);
+          }
+        }
         if (session?.session_id && session?.token) {
           try {
             await fetch(`${API_BASE_URL}/api/auth/logout`, {

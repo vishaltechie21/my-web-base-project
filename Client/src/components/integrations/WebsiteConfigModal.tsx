@@ -9,6 +9,7 @@ interface AssignmentRule {
   description: string;
   is_default: boolean;
   is_active: boolean;
+  assignment_target?: 'lead' | 'job_application';
 }
 
 interface WebsiteConfigModalProps {
@@ -21,6 +22,7 @@ interface WebsiteConfigModalProps {
     website_name: string;
     website_url: string;
     rule_id: string | null;
+    source_type?: 'lead' | 'job_application';
   } | null;
 }
 
@@ -57,6 +59,7 @@ export default function WebsiteConfigModal({
   const [websiteName, setWebsiteName] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
   const [selectedRuleId, setSelectedRuleId] = useState<string>('');
+  const [sourceType, setSourceType] = useState<'lead' | 'job_application'>('lead');
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,13 +83,35 @@ export default function WebsiteConfigModal({
           throw new Error('Organization not found');
         }
 
-        // Load only active rules for this specific organization
-        const { data: rulesData, error } = await supabase
+        const targetFilter = sourceType === 'job_application' ? 'job_application' : 'lead';
+
+        let rulesData: AssignmentRule[] | null = null;
+        let error: { code?: string; message?: string } | null = null;
+
+        const withTarget = await supabase
           .from('assignment_rules')
-          .select('id, rule_name, description, is_default, is_active, organization_id')
-          .eq('organization_id', orgUser.id)  // CRITICAL: Filter by organization ID
-          .eq('is_active', true)               // Only active rules
+          .select('id, rule_name, description, is_default, is_active, organization_id, assignment_target')
+          .eq('organization_id', orgUser.id)
+          .eq('is_active', true)
+          .eq('assignment_target', targetFilter)
           .order('rule_name');
+
+        rulesData = withTarget.data as AssignmentRule[] | null;
+        error = withTarget.error;
+
+        if (error?.code === '42703') {
+          const fallback = await supabase
+            .from('assignment_rules')
+            .select('id, rule_name, description, is_default, is_active, organization_id')
+            .eq('organization_id', orgUser.id)
+            .eq('is_active', true)
+            .order('rule_name');
+          rulesData = (fallback.data || []).map((rule) => ({
+            ...rule,
+            assignment_target: 'lead' as const,
+          }));
+          error = fallback.error;
+        }
 
         if (error) {
           console.error('Database error:', error);
@@ -97,7 +122,9 @@ export default function WebsiteConfigModal({
           ...rule,
           description: rule.description || '',
           is_default: !!rule.is_default,
-          is_active: !!rule.is_active
+          is_active: !!rule.is_active,
+          assignment_target:
+            rule.assignment_target === 'job_application' ? 'job_application' : 'lead',
         })));
       } catch (err) {
         console.error('Error loading rules:', err);
@@ -113,16 +140,18 @@ export default function WebsiteConfigModal({
         setWebsiteName(website.website_name);
         setWebsiteUrl(website.website_url);
         setSelectedRuleId(website.rule_id || '');
+        setSourceType(website.source_type || 'lead');
       } else {
         setWebsiteName('');
         setWebsiteUrl('');
         setSelectedRuleId('');
+        setSourceType('lead');
       }
       setError(null);
       setFormFieldsResult(null);
       setFormFieldsError(null);
     }
-  }, [isOpen, website, organizationToken]);
+  }, [isOpen, website, organizationToken, sourceType]);
 
   const handleCheckFields = async () => {
     const trimmed = websiteUrl.trim();
@@ -400,6 +429,7 @@ export default function WebsiteConfigModal({
             website_name: websiteName.trim(),
             website_url: websiteUrl.trim(),
             rule_id: selectedRuleId || null,
+            source_type: sourceType,
           }
         );
       } else {
@@ -408,6 +438,7 @@ export default function WebsiteConfigModal({
           website_name: websiteName.trim(),
           website_url: websiteUrl.trim(),
           rule_id: selectedRuleId || null,
+          source_type: sourceType,
         });
       }
 
@@ -587,6 +618,38 @@ export default function WebsiteConfigModal({
                 </div>
               );
             })()}
+          </div>
+
+          {/* Source Type Dropdown */}
+          <div className="mb-4">
+            <label htmlFor="source-type" className="block text-sm font-medium text-neutral-700 mb-2">
+              Source Type
+            </label>
+            <select
+              id="source-type"
+              value={sourceType}
+              onChange={(e) => {
+                setSourceType(e.target.value as 'lead' | 'job_application');
+                setSelectedRuleId('');
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              disabled={loading}
+            >
+              <option value="lead">Lead (CRM Lead Pipeline)</option>
+              <option value="job_application">Job Application (HRMS Recruitment)</option>
+            </select>
+            <p className="mt-1 text-sm text-neutral-500">
+              {sourceType === 'lead'
+                ? 'Form submissions from this website will create CRM leads'
+                : 'Form submissions from this website will create job applications in the HRMS recruitment'
+              }
+            </p>
+            {sourceType === 'job_application' && (
+              <div className="mt-2 p-3 bg-info/10 border border-info/20 rounded-lg text-xs text-neutral-700">
+                <i className="fas fa-info-circle mr-1.5 text-info"></i>
+                <strong>Job Application Mode:</strong> Incoming submissions will be treated as job applications, auto-assigned to HR users with the <strong>Recruitment</strong> permission, and appear in the HRMS Recruitment → Job Applications dashboard.
+              </div>
+            )}
           </div>
 
           

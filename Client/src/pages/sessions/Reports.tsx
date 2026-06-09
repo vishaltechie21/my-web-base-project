@@ -47,6 +47,29 @@ interface PerformanceData {
   dailyLogs: ActivityLog[];
 }
 
+const COLORS = [
+  '#EF4444', // Red 500
+  '#F59E0B', // Amber 500
+  '#10B981', // Emerald 500
+  '#3B82F6', // Blue 500
+  '#8B5CF6', // Violet 500
+  '#EC4899', // Pink 500
+  '#F97316', // Orange 500
+  '#14B8A6', // Teal 500
+  '#0EA5E9', // Sky 500
+  '#EAB308', // Yellow 500
+  '#22C55E', // Green 500
+  '#6366F1', // Indigo 500
+  '#A855F7', // Purple 500
+  '#F43F5E', // Rose 500
+  '#84CC16', // Lime 500
+  '#06B6D4', // Cyan 500
+  '#D946EF', // Fuchsia 500
+  '#1D4ED8', // Blue 700
+  '#B45309', // Amber 700
+  '#047857', // Emerald 700
+];
+
 export default function ReportsPage() {
   const { data: profile } = useProfile()
   const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0])
@@ -58,8 +81,156 @@ export default function ReportsPage() {
   const [isUsersLoading, setIsUsersLoading] = useState(false)
   const [includePageViews, setIncludePageViews] = useState(false)
   const [selectedLog, setSelectedLog] = useState<ActivityLog | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState<number>(10)
+  
+  const [summaryCurrentPage, setSummaryCurrentPage] = useState(1)
+  const [summaryItemsPerPage, setSummaryItemsPerPage] = useState<number>(10)
+  const [activePreset, setActivePreset] = useState<'today' | 'yesterday' | '7days' | 'custom'>('today')
+
+
+  useEffect(() => {
+    setCurrentPage(1)
+    setSummaryCurrentPage(1)
+  }, [includePageViews, itemsPerPage, summaryItemsPerPage, reportData])
+
+  // Main cards DND states
+  const [mainCardOrder, setMainCardOrder] = useState<string[]>(['workingHours', 'performanceScore', 'activeWorkTime', 'activityTypes'])
+  const [mainDraggedIndex, setMainDraggedIndex] = useState<number | null>(null)
+  const [mainDragOverIndex, setMainDragOverIndex] = useState<number | null>(null)
+
+  // Lead/deal cards DND states
+  const [leadDealCardOrder, setLeadDealCardOrder] = useState<string[]>(['viewedLeads', 'attendedLeads'])
+  const [leadDealDraggedIndex, setLeadDealDraggedIndex] = useState<number | null>(null)
+  const [leadDealDragOverIndex, setLeadDealDragOverIndex] = useState<number | null>(null)
+
+  // Load card orders from localStorage
+  useEffect(() => {
+    const savedMainOrder = localStorage.getItem(`reports_main_metrics_order`)
+    if (savedMainOrder) {
+      try {
+        const parsed = JSON.parse(savedMainOrder)
+        const defaultOrder = ['workingHours', 'performanceScore', 'activeWorkTime', 'activityTypes']
+        if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+          const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+          if (hasSameKeys) {
+            setMainCardOrder(parsed)
+          }
+        }
+      } catch (e) {
+        console.error('Error loading reports main metrics order:', e)
+      }
+    }
+
+    const savedLeadDealOrder = localStorage.getItem(`reports_lead_deal_metrics_order`)
+    if (savedLeadDealOrder) {
+      try {
+        const parsed = JSON.parse(savedLeadDealOrder)
+        const defaultOrder = ['viewedLeads', 'attendedLeads']
+        if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+          const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+          if (hasSameKeys) {
+            setLeadDealCardOrder(parsed)
+          }
+        }
+      } catch (e) {
+        console.error('Error loading reports lead deal metrics order:', e)
+      }
+    }
+  }, [])
+
+  const handleMainDragStart = (e: React.DragEvent, index: number) => {
+    setMainDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleMainDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (mainDraggedIndex === null || mainDraggedIndex === index) return
+    if (mainDragOverIndex !== index) {
+      setMainDragOverIndex(index)
+    }
+  }
+
+  const handleMainDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (mainDraggedIndex === null) return
+
+    const newOrder = [...mainCardOrder]
+    const draggedKey = newOrder[mainDraggedIndex]
+    
+    newOrder.splice(mainDraggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setMainCardOrder(newOrder)
+    localStorage.setItem(`reports_main_metrics_order`, JSON.stringify(newOrder))
+
+    setMainDraggedIndex(null)
+    setMainDragOverIndex(null)
+  }
+
+  const handleMainDragEnd = () => {
+    setMainDraggedIndex(null)
+    setMainDragOverIndex(null)
+  }
+
+  const handleLeadDealDragStart = (e: React.DragEvent, index: number) => {
+    setLeadDealDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleLeadDealDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (leadDealDraggedIndex === null || leadDealDraggedIndex === index) return
+    if (leadDealDragOverIndex !== index) {
+      setLeadDealDragOverIndex(index)
+    }
+  }
+
+  const handleLeadDealDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (leadDealDraggedIndex === null) return
+
+    const newOrder = [...leadDealCardOrder]
+    const draggedKey = newOrder[leadDealDraggedIndex]
+    
+    newOrder.splice(leadDealDraggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setLeadDealCardOrder(newOrder)
+    localStorage.setItem(`reports_lead_deal_metrics_order`, JSON.stringify(newOrder))
+
+    setLeadDealDraggedIndex(null)
+    setLeadDealDragOverIndex(null)
+  }
+
+  const handleLeadDealDragEnd = () => {
+    setLeadDealDraggedIndex(null)
+    setLeadDealDragOverIndex(null)
+  }
 
   const { socket, isConnected } = useSocketContext()
+
+  const { totalTimelineLogs, totalTimelinePages, paginatedTimelineLogs } = useMemo(() => {
+    if (!reportData) return { filteredTimelineLogs: [], totalTimelineLogs: 0, totalTimelinePages: 0, paginatedTimelineLogs: [] };
+    const filtered = reportData.dailyLogs
+      .filter((log: ActivityLog) => includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view')
+      .sort((a: ActivityLog, b: ActivityLog) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    const total = filtered.length;
+    const pages = Math.ceil(total / itemsPerPage);
+    const paginated = filtered.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+    return { filteredTimelineLogs: filtered, totalTimelineLogs: total, totalTimelinePages: pages, paginatedTimelineLogs: paginated };
+  }, [reportData, includePageViews, currentPage, itemsPerPage]);
+
+  const { totalSummaryLogs, totalSummaryPages, paginatedSummaries } = useMemo(() => {
+    if (!reportData || !reportData.summaries) return { totalSummaryLogs: 0, totalSummaryPages: 0, paginatedSummaries: [] };
+    const total = reportData.summaries.length;
+    const pages = Math.ceil(total / summaryItemsPerPage);
+    const paginated = reportData.summaries.slice((summaryCurrentPage - 1) * summaryItemsPerPage, summaryCurrentPage * summaryItemsPerPage);
+    return { totalSummaryLogs: total, totalSummaryPages: pages, paginatedSummaries: paginated };
+  }, [reportData, summaryCurrentPage, summaryItemsPerPage]);
 
   // Fetch users if organization or manager
   useEffect(() => {
@@ -120,7 +291,10 @@ export default function ReportsPage() {
     }
   }, [startDate, endDate, targetUserId, socket, isConnected, profile])
 
-  const setQuickDate = (preset: 'today' | 'yesterday' | '7days') => {
+  const setQuickDate = (preset: 'today' | 'yesterday' | '7days' | 'custom') => {
+    setActivePreset(preset);
+    if (preset === 'custom') return;
+
     const now = new Date();
     const today = now.toISOString().split('T')[0];
 
@@ -172,7 +346,7 @@ export default function ReportsPage() {
     if (!reportData) return;
     try {
       const doc = new jsPDF();
-      const primaryColor: [number, number, number] = [45, 101, 188]; // Maxpine Primary Blue
+      const primaryColor: [number, number, number] = [20, 184, 166]; // Teal #14B8A6
 
       // --- BRAND TOP STRIP ---
       doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
@@ -235,20 +409,62 @@ export default function ReportsPage() {
     doc.setFont('helvetica', 'bold');
     doc.text('USER PROFILE & PERFORMANCE SUMMARY', 20, userReportBannerY + 1.5);
 
-    // Avatar circle with initials
+    // Avatar circle with initials or profile picture
     const avatarX = 25;
     const avatarY = userReportBannerY + 20;
-    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.circle(avatarX, avatarY, 10, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'bold');
-    const initials = reportData.userName
-      .split(' ')
-      .slice(0, 2)
-      .map((w: string) => w.charAt(0).toUpperCase())
-      .join('');
-    doc.text(initials, avatarX, avatarY + 3.5, { align: 'center' });
+    const avatarRadius = 10;
+    let avatarLoaded = false;
+
+    if (selectedUser?.profile_image) {
+      try {
+        const base64data = await new Promise<string>((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'Anonymous';
+          img.onload = () => {
+            const size = Math.min(img.width, img.height);
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return resolve('');
+            
+            const offsetX = (img.width - size) / 2;
+            const offsetY = (img.height - size) / 2;
+
+            // Draw perfectly circular clipped image
+            ctx.beginPath();
+            ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+            ctx.closePath();
+            ctx.clip();
+            ctx.drawImage(img, offsetX, offsetY, size, size, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/png'));
+          };
+          img.onerror = reject;
+          img.src = selectedUser.profile_image as string;
+        });
+        
+        if (base64data) {
+          doc.addImage(base64data, 'PNG', avatarX - avatarRadius, avatarY - avatarRadius, avatarRadius * 2, avatarRadius * 2);
+          avatarLoaded = true;
+        }
+      } catch (e) {
+        console.warn('Profile image could not be loaded or clipped for PDF:', e);
+      }
+    }
+
+    if (!avatarLoaded) {
+      doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+      doc.circle(avatarX, avatarY, avatarRadius, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(10);
+      doc.setFont('helvetica', 'bold');
+      const initials = reportData.userName
+        .split(' ')
+        .slice(0, 2)
+        .map((w: string) => w.charAt(0).toUpperCase())
+        .join('');
+      doc.text(initials, avatarX, avatarY + 3.5, { align: 'center' });
+    }
 
     // User name and role next to avatar
     doc.setTextColor(20, 20, 20);
@@ -346,15 +562,59 @@ export default function ReportsPage() {
     doc.setDrawColor(220, 220, 220);
     doc.line(15, sectionSepY, 195, sectionSepY);
 
-    const yPos = sectionSepY + 14;
+    // --- TIME DISTRIBUTION LEGEND ---
+    const hexToRgb = (hex: string) => { 
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex); 
+      return result ? [parseInt(result[1], 16), parseInt(result[2], 16), parseInt(result[3], 16)] : [0,0,0]; 
+    };
 
-    // --- ACTIVITY BREAKDOWN SECTION ---
+    const legendY = sectionSepY + 10;
     doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
-    doc.roundedRect(15, yPos + 3, 180, 8, 1, 1, 'F');
+    doc.roundedRect(15, legendY, 180, 8, 1, 1, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFontSize(10);
     doc.setFont('helvetica', 'bold');
-    doc.text('GRANULAR ACTIVITY BREAKDOWN', 20, yPos + 8.5);
+    doc.text('TIME DISTRIBUTION (VISUAL SUMMARY)', 20, legendY + 5.5);
+
+    let legendCurrentX = 15;
+    let legendCurrentY = legendY + 15;
+    const legendBoxSize = 4;
+    const legendSpacingX = 60; // 3 columns
+    const legendSpacingY = 8;
+    
+    reportData.summaries.forEach((s, idx) => {
+      if (s.percentage > 0) {
+        if (legendCurrentX > 180) {
+          legendCurrentX = 15;
+          legendCurrentY += legendSpacingY;
+        }
+        const colorHex = COLORS[idx % COLORS.length];
+        const [r, g, b] = hexToRgb(colorHex);
+        doc.setFillColor(r, g, b);
+        doc.rect(legendCurrentX, legendCurrentY, legendBoxSize, legendBoxSize, 'F');
+        doc.setTextColor(60, 60, 60);
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'normal');
+        let catText = s.category;
+        if (catText.length > 25) catText = catText.substring(0, 22) + '...';
+        doc.text(`${catText} (${s.percentage}%)`, legendCurrentX + 6, legendCurrentY + 3.5);
+        legendCurrentX += legendSpacingX;
+      }
+    });
+
+    // --- ACTIVITY BREAKDOWN SECTION ---
+    let breakdownY = legendCurrentY + 15;
+    if (breakdownY > 260) {
+      doc.addPage();
+      breakdownY = 20;
+    }
+
+    doc.setFillColor(primaryColor[0], primaryColor[1], primaryColor[2]);
+    doc.roundedRect(15, breakdownY, 180, 8, 1, 1, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'bold');
+    doc.text('GRANULAR ACTIVITY BREAKDOWN', 20, breakdownY + 5.5);
 
 
     const tableData = reportData.summaries.map(s => [
@@ -365,7 +625,7 @@ export default function ReportsPage() {
     ]);
 
     autoTable(doc, {
-      startY: yPos + 17,
+      startY: breakdownY + 12,
       head: [['Work Category', 'Duration', 'Actions', 'Share']],
       body: tableData,
       headStyles: {
@@ -389,7 +649,7 @@ export default function ReportsPage() {
 
     // --- LEADS VIEWED SECTION ---
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const finalYAfterBreakdown = (doc as any).lastAutoTable?.finalY || (yPos + 50);
+    const finalYAfterBreakdown = (doc as any).lastAutoTable?.finalY || (breakdownY + 50);
     
     if (leadDealMetrics && leadDealMetrics.attendedLeadsList.length > 0) {
       let currentY = finalYAfterBreakdown + 15;
@@ -437,7 +697,7 @@ export default function ReportsPage() {
     // --- ACTIVITY LOGS (TIMELINE) SECTION ---
     const filteredLogs = reportData.dailyLogs.filter((log: ActivityLog) => 
       includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view'
-    );
+    ).sort((a: ActivityLog, b: ActivityLog) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
     if (filteredLogs.length > 0) {
       doc.addPage();
@@ -460,8 +720,9 @@ export default function ReportsPage() {
 
       // Smart detail formatter for PDF (matching UI logic)
       const formatDetailValue = (key: string, val: unknown): string | null => {
-        const skipKeys = ['method', 'status', 'endpoint', 'module', 'session_id'];
-        if (skipKeys.includes(key)) return null;
+        const normalizedKey = key.toLowerCase().replace(/_/g, '').replace(/\s+/g, '');
+        const skipKeys = ['method', 'status', 'endpoint', 'module', 'sessionid', 'apitoken', 'webhooksecret', 'webhookurl', 'organizationid', 'metadata', 'targetid', 'agentids', 'agentid', 'projectid', 'logourl'];
+        if (skipKeys.includes(normalizedKey)) return null;
         const strVal = String(val || '');
         if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(strVal)) return null;
         if (/^cd_[0-9a-f]{8}-/i.test(strVal)) return null;
@@ -506,7 +767,7 @@ export default function ReportsPage() {
         head: logTableHead,
         body: logTableData,
         headStyles: {
-          fillColor: [70, 70, 70],
+          fillColor: primaryColor,
           textColor: [255, 255, 255],
           fontSize: 10,
           fontStyle: 'bold'
@@ -525,7 +786,7 @@ export default function ReportsPage() {
           2: { cellWidth: 45, fontStyle: 'bold' },
           3: { cellWidth: 'auto' }
         },
-        alternateRowStyles: { fillColor: [250, 250, 250] },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
         margin: { left: 15, right: 15 }
       });
     }
@@ -635,22 +896,13 @@ export default function ReportsPage() {
     };
   }, [reportData]);
 
-  const COLORS = [
-    'var(--color-chart-blue-light)',
-    'var(--color-chart-green-light)',
-    'var(--color-chart-orange-light)',
-    'var(--color-chart-purple-light)',
-    'var(--color-primary-400)',
-    'var(--color-info-dark)'
-  ];
-
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
       <div className="mb-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center">
-            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <div className="w-12 h-12 bg-gradient-primary rounded-xl flex items-center justify-center mr-4 shadow-lg shrink-0">
               <i className="fas fa-chart-line text-white text-xl"></i>
             </div>
             <div>
@@ -660,6 +912,20 @@ export default function ReportsPage() {
               </p>
             </div>
           </div>
+
+          <AnimatePresence>
+            {reportData && (
+              <motion.button
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                onClick={handleDownloadPDF}
+                className="h-[48px] px-8 bg-primary text-white rounded-xl font-bold text-sm uppercase tracking-widest hover:bg-primary-dark transition-all active:scale-95 shadow-md shadow-primary/20 flex items-center justify-center gap-2 shrink-0"
+              >
+                <i className="fas fa-download text-base"></i> PDF
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 
@@ -668,28 +934,20 @@ export default function ReportsPage() {
 
           {/* QUICK PRESETS */}
           <div className="flex flex-col items-center gap-3">
-            <span className="text-[11px] font-bold text-neutral-400 uppercase tracking-[0.2em] mb-1">Quick Presets</span>
             <div className="flex p-1.5 bg-neutral-100 rounded-xl gap-1 border border-neutral-200/50">
-              {['today', 'yesterday', '7days'].map(preset => {
-                const todayStr = new Date().toISOString().split('T')[0];
-                const yesterdayStr = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-                const sevenDaysStr = new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
-
-                const isActive =
-                  (preset === 'today' && startDate === todayStr && endDate === todayStr) ||
-                  (preset === 'yesterday' && startDate === yesterdayStr && endDate === yesterdayStr) ||
-                  (preset === '7days' && startDate === sevenDaysStr && endDate === todayStr);
+              {['today', 'yesterday', '7days', 'custom'].map(preset => {
+                const isActive = activePreset === preset;
 
                 return (
                   <button
                     key={preset}
-                    onClick={() => setQuickDate(preset as 'today' | 'yesterday' | '7days')}
+                    onClick={() => setQuickDate(preset as 'today' | 'yesterday' | '7days' | 'custom')}
                     className={`px-6 py-2.5 rounded-lg text-xs font-bold transition-all uppercase tracking-widest ${isActive
                       ? 'bg-primary text-white shadow-md'
                       : 'text-neutral-500 hover:bg-white hover:text-primary'
                       }`}
                   >
-                    {preset}
+                    {preset === '7days' ? '7 DAYS' : preset}
                   </button>
                 )
               })}
@@ -699,7 +957,7 @@ export default function ReportsPage() {
           {/* MAIN CONTROLS */}
           <div className="w-full flex flex-wrap lg:flex-nowrap items-end justify-center gap-5">
             {['organization', 'manager', 'administrator'].includes(profile?.role || '') && (
-              <div className="flex-1 min-w-[240px] space-y-2">
+              <div className="w-[240px] space-y-2">
                 <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest ml-1">Team Member</label>
                 <div className="relative group">
                   <select
@@ -720,28 +978,30 @@ export default function ReportsPage() {
               </div>
             )}
 
-            <div className="flex-[2] min-w-[400px] space-y-2">
-              <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest block ml-1">Analysis Period</label>
-              <div className="flex items-center gap-3">
-                <div className="relative flex-1 group">
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
-                  />
-                </div>
-                <div className="text-neutral-300 font-bold text-xs">—</div>
-                <div className="relative flex-1 group">
-                  <input
-                    type="date"
-                    value={endDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
-                  />
+            {activePreset === 'custom' && (
+              <div className="flex-[2] min-w-[400px] space-y-2 animate-in fade-in duration-300">
+                <label className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest block ml-1">Analysis Period</label>
+                <div className="flex items-center gap-3">
+                  <div className="relative flex-1 group">
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
+                    />
+                  </div>
+                  <div className="text-neutral-300 font-bold text-xs">—</div>
+                  <div className="relative flex-1 group">
+                    <input
+                      type="date"
+                      value={endDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="block w-full h-[56px] px-6 bg-neutral-50 border border-neutral-200 rounded-xl focus:border-primary focus:bg-white outline-none font-bold text-neutral-700 shadow-sm transition-all"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
             <button
               onClick={fetchReport}
@@ -753,23 +1013,7 @@ export default function ReportsPage() {
             </button>
           </div>
 
-          <AnimatePresence>
-            {reportData && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex gap-6 mt-2"
-              >
-                <button
-                  onClick={handleDownloadPDF}
-                  className="px-8 py-3.5 bg-emerald-50 text-emerald-600 rounded-xl font-bold text-xs uppercase tracking-widest hover:bg-emerald-600 hover:text-white transition-all flex items-center gap-3 border border-emerald-100 shadow-sm"
-                >
-                  <i className="fas fa-file-pdf text-base"></i> Export PDF Report
-                </button>
 
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       </div>
 
@@ -781,80 +1025,155 @@ export default function ReportsPage() {
         >
           {/* STATS */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <StatCard
-              title="Total Working Hours"
-              value={
-                <div className="flex items-baseline gap-1">
-                  <span>{Math.floor((reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) / 60)}</span>
-                  <span className="text-sm text-neutral-400 font-bold uppercase">h</span>
-                  <span className="ml-1">{(reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) % 60}</span>
-                  <span className="text-sm text-neutral-400 font-bold uppercase">m</span>
-                </div>
+            {mainCardOrder.map((key, index) => {
+              switch (key) {
+                case 'workingHours':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Total Working Hours"
+                      value={
+                        <div className="flex items-baseline gap-1">
+                          <span>{Math.floor((reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) / 60)}</span>
+                          <span className="text-sm text-neutral-400 font-bold uppercase">h</span>
+                          <span className="ml-1">{(reportData.totalActiveTimeMinutes + reportData.totalIdleTimeMinutes) % 60}</span>
+                          <span className="text-sm text-neutral-400 font-bold uppercase">m</span>
+                        </div>
+                      }
+                      subtext="Full shift span"
+                      icon="fas fa-business-time"
+                      variant="primary"
+                      draggable={true}
+                      onDragStart={(e) => handleMainDragStart(e, index)}
+                      onDragOver={(e) => handleMainDragOver(e, index)}
+                      onDragEnd={handleMainDragEnd}
+                      onDrop={(e) => handleMainDrop(e, index)}
+                      isDragging={mainDraggedIndex === index}
+                      isDragOver={mainDragOverIndex === index}
+                    />
+                  )
+                case 'performanceScore':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Performance Score"
+                      value={
+                        <div className="flex items-baseline gap-1">
+                          <span>{reportData.performanceScore}</span>
+                          <span className="text-sm text-neutral-400 font-bold">/100</span>
+                        </div>
+                      }
+                      subtext="Based on activity density"
+                      icon="fas fa-trophy"
+                      variant="success"
+                      draggable={true}
+                      onDragStart={(e) => handleMainDragStart(e, index)}
+                      onDragOver={(e) => handleMainDragOver(e, index)}
+                      onDragEnd={handleMainDragEnd}
+                      onDrop={(e) => handleMainDrop(e, index)}
+                      isDragging={mainDraggedIndex === index}
+                      isDragOver={mainDragOverIndex === index}
+                    />
+                  )
+                case 'activeWorkTime':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Active Work Time"
+                      value={
+                        <div className="flex items-baseline gap-1">
+                          <span>{Math.floor(reportData.totalActiveTimeMinutes / 60)}</span>
+                          <span className="text-sm text-neutral-400 font-bold uppercase">h</span>
+                          <span className="ml-1">{reportData.totalActiveTimeMinutes % 60}</span>
+                          <span className="text-sm text-neutral-400 font-bold uppercase">m</span>
+                        </div>
+                      }
+                      subtext="Actual CRM interaction"
+                      icon="fas fa-user-clock"
+                      variant="info"
+                      draggable={true}
+                      onDragStart={(e) => handleMainDragStart(e, index)}
+                      onDragOver={(e) => handleMainDragOver(e, index)}
+                      onDragEnd={handleMainDragEnd}
+                      onDrop={(e) => handleMainDrop(e, index)}
+                      isDragging={mainDraggedIndex === index}
+                      isDragOver={mainDragOverIndex === index}
+                    />
+                  )
+                case 'activityTypes':
+                  return (
+                    <StatCard
+                      key={key}
+                      title="Activity Types"
+                      value={
+                        <div className="flex items-baseline gap-2">
+                          <span>{reportData.summaries.length}</span>
+                          <span className="text-sm text-neutral-400 font-bold">Categories</span>
+                        </div>
+                      }
+                      subtext="Diverse tasks identified"
+                      icon="fas fa-tags"
+                      variant="warning"
+                      draggable={true}
+                      onDragStart={(e) => handleMainDragStart(e, index)}
+                      onDragOver={(e) => handleMainDragOver(e, index)}
+                      onDragEnd={handleMainDragEnd}
+                      onDrop={(e) => handleMainDrop(e, index)}
+                      isDragging={mainDraggedIndex === index}
+                      isDragOver={mainDragOverIndex === index}
+                    />
+                  )
+                default:
+                  return null
               }
-              subtext="Full shift span"
-              icon="fas fa-business-time"
-              variant="primary"
-            />
-
-            <StatCard
-              title="Performance Score"
-              value={
-                <div className="flex items-baseline gap-1">
-                  <span>{reportData.performanceScore}</span>
-                  <span className="text-sm text-neutral-400 font-bold">/100</span>
-                </div>
-              }
-              subtext="Based on activity density"
-              icon="fas fa-trophy"
-              variant="success"
-            />
-
-            <StatCard
-              title="Active Work Time"
-              value={
-                <div className="flex items-baseline gap-1">
-                  <span>{Math.floor(reportData.totalActiveTimeMinutes / 60)}</span>
-                  <span className="text-sm text-neutral-400 font-bold uppercase">h</span>
-                  <span className="ml-1">{reportData.totalActiveTimeMinutes % 60}</span>
-                  <span className="text-sm text-neutral-400 font-bold uppercase">m</span>
-                </div>
-              }
-              subtext="Actual CRM interaction"
-              icon="fas fa-user-clock"
-              variant="info"
-            />
-
-            <StatCard
-              title="Activity Types"
-              value={
-                <div className="flex items-baseline gap-2">
-                  <span>{reportData.summaries.length}</span>
-                  <span className="text-sm text-neutral-400 font-bold">Categories</span>
-                </div>
-              }
-              subtext="Diverse tasks identified"
-              icon="fas fa-tags"
-              variant="warning"
-            />
+            })}
           </div>
 
           {/* LEAD & DEAL METRICS */}
           {leadDealMetrics && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <StatCard
-                title="Unique Leads Viewed"
-                value={leadDealMetrics.viewedLeadsList.length}
-                subtext="Distinct profiles opened"
-                icon="fas fa-eye"
-                variant="info"
-              />
-              <StatCard
-                title="Unique Leads Attended"
-                value={leadDealMetrics.attendedLeadsCount}
-                subtext="Distinct leads modified/called/updated"
-                icon="fas fa-user-check"
-                variant="primary"
-              />
+              {leadDealCardOrder.map((key, index) => {
+                switch (key) {
+                  case 'viewedLeads':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Unique Leads Viewed"
+                        value={leadDealMetrics.viewedLeadsList.length}
+                        subtext="Distinct profiles opened"
+                        icon="fas fa-eye"
+                        variant="info"
+                        draggable={true}
+                        onDragStart={(e) => handleLeadDealDragStart(e, index)}
+                        onDragOver={(e) => handleLeadDealDragOver(e, index)}
+                        onDragEnd={handleLeadDealDragEnd}
+                        onDrop={(e) => handleLeadDealDrop(e, index)}
+                        isDragging={leadDealDraggedIndex === index}
+                        isDragOver={leadDealDragOverIndex === index}
+                      />
+                    )
+                  case 'attendedLeads':
+                    return (
+                      <StatCard
+                        key={key}
+                        title="Unique Leads Attended"
+                        value={leadDealMetrics.attendedLeadsCount}
+                        subtext="Distinct leads modified/called/updated"
+                        icon="fas fa-user-check"
+                        variant="primary"
+                        draggable={true}
+                        onDragStart={(e) => handleLeadDealDragStart(e, index)}
+                        onDragOver={(e) => handleLeadDealDragOver(e, index)}
+                        onDragEnd={handleLeadDealDragEnd}
+                        onDrop={(e) => handleLeadDealDrop(e, index)}
+                        isDragging={leadDealDraggedIndex === index}
+                        isDragOver={leadDealDragOverIndex === index}
+                      />
+                    )
+                  default:
+                    return null
+                }
+              })}
             </div>
           )}
 
@@ -884,7 +1203,7 @@ export default function ReportsPage() {
                 <h3 className="text-2xl font-bold text-neutral-800 tracking-tight">Time Distribution</h3>
                 <i className="fas fa-chart-pie text-neutral-300 text-xl"></i>
               </div>
-              <div className="h-[300px]">
+              <div className="h-[400px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -893,20 +1212,28 @@ export default function ReportsPage() {
                       nameKey="category"
                       cx="50%"
                       cy="50%"
+                      innerRadius={60}
                       outerRadius={100}
+                      paddingAngle={4}
+                      stroke="none"
                     >
                       {reportData.summaries.filter((s: ActivitySummary) => s.percentage > 0).map((_entry: ActivitySummary, index: number) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} className="focus:outline-none hover:opacity-80 transition-opacity duration-300 cursor-pointer" />
                       ))}
                     </Pie>
                     <Tooltip 
+                      contentStyle={{ borderRadius: '12px', border: '1px solid #f1f5f9', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)', padding: '12px 16px' }}
+                      itemStyle={{ color: '#1e293b', fontWeight: 'bold' }}
                       // eslint-disable-next-line @typescript-eslint/no-explicit-any
                       formatter={(value: any, _name: any, item: any) => [
                         `${value}% (${item.payload.durationMinutes}m)`,
                         item.payload.category
                       ]}
                     />
-                    <Legend />
+                    <Legend 
+                      formatter={(value) => <span className="text-neutral-600 font-bold text-[11px] ml-1">{value}</span>}
+                      wrapperStyle={{ paddingTop: '24px' }}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
@@ -921,16 +1248,24 @@ export default function ReportsPage() {
                 <h3 className="text-2xl font-bold text-neutral-800 tracking-tight">Action Volume</h3>
                 <i className="fas fa-chart-bar text-neutral-300 text-xl"></i>
               </div>
-              <div className="h-[300px]">
+              <div className="h-[400px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={reportData.summaries}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-gray-100)" />
                     <XAxis dataKey="category" hide />
                     <YAxis stroke="var(--color-gray-400)" fontSize={12} />
                     <Tooltip
-                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                      contentStyle={{ borderRadius: '12px', border: '1px solid #f1f5f9', boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1)', padding: '12px 16px' }}
+                      itemStyle={{ color: '#1e293b', fontWeight: 'bold' }}
+                      cursor={{ fill: '#f8fafc' }}
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      formatter={(value: any) => [value, <span key="action" className="text-neutral-500 font-medium mr-2">Actions</span>]}
                     />
-                    <Bar dataKey="actionCount" fill="var(--color-primary)" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="actionCount" radius={[6, 6, 0, 0]} animationDuration={1000}>
+                      {reportData.summaries.map((_entry: ActivitySummary, index: number) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} className="hover:opacity-80 transition-opacity duration-300 cursor-pointer" />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -940,10 +1275,23 @@ export default function ReportsPage() {
           {/* TABLE */}
           <div className="bg-white rounded-xl shadow-2xl shadow-neutral-200/50 border border-neutral-100 overflow-hidden">
             <div className="px-10 py-8 border-b border-neutral-50 bg-neutral-50/30 flex items-center justify-between">
-              <h3 className="font-bold text-2xl text-neutral-800 tracking-tight">Detailed Activity Log</h3>
-              <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest">
-                Granular Breakdown
-              </span>
+              <div className="flex items-center gap-6">
+                <h3 className="font-bold text-2xl text-neutral-800 tracking-tight">Detailed Activity Log</h3>
+                <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest hidden sm:inline-block">
+                  Granular Breakdown
+                </span>
+              </div>
+              
+              <select
+                value={summaryItemsPerPage}
+                onChange={(e) => setSummaryItemsPerPage(Number(e.target.value))}
+                className="px-3 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-bold text-neutral-600 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+              >
+                <option value={10}>10 Rows</option>
+                <option value={20}>20 Rows</option>
+                <option value={50}>50 Rows</option>
+                <option value={100}>100 Rows</option>
+              </select>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left">
@@ -956,7 +1304,7 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-50/50">
-                  {reportData.summaries.map((s, i) => (
+                  {paginatedSummaries.map((s, i) => (
                     <tr key={i} className="hover:bg-neutral-50/80 transition-colors group">
                       <td className="px-10 py-7 font-bold text-neutral-700 text-lg">{s.category}</td>
                       <td className="px-10 py-7 text-center">
@@ -981,6 +1329,50 @@ export default function ReportsPage() {
                 </tbody>
               </table>
             </div>
+
+            {totalSummaryLogs > 0 && totalSummaryPages > 1 && (
+              <div className="flex items-center justify-between gap-3 px-10 py-5 border-t border-neutral-100 bg-neutral-50/50">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSummaryCurrentPage(1)}
+                    disabled={summaryCurrentPage === 1}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-angle-double-left text-neutral-500"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSummaryCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={summaryCurrentPage === 1}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-chevron-left text-neutral-500"></i>
+                  </button>
+                </div>
+                <span className="text-sm font-bold text-neutral-900 px-4 py-2 bg-[#34d399] rounded-lg shadow-sm border border-[#34d399]">
+                  Page {summaryCurrentPage} of {totalSummaryPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSummaryCurrentPage(prev => Math.min(totalSummaryPages, prev + 1))}
+                    disabled={summaryCurrentPage === totalSummaryPages}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-chevron-right text-neutral-500"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSummaryCurrentPage(totalSummaryPages)}
+                    disabled={summaryCurrentPage === totalSummaryPages}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-angle-double-right text-neutral-500"></i>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* DETAILED ACTIVITY TIMELINE */}
@@ -992,6 +1384,7 @@ export default function ReportsPage() {
                   <p className="text-xs text-neutral-400 mt-1">Every action performed during the selected period</p>
                 </div>
                 <div className="h-10 w-[1px] bg-neutral-200 hidden md:block"></div>
+                
                 <div 
                   onClick={() => setIncludePageViews(!includePageViews)}
                   className="flex items-center gap-3 cursor-pointer select-none group"
@@ -1011,12 +1404,24 @@ export default function ReportsPage() {
                     Include Page Views
                   </span>
                 </div>
+
+                <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest whitespace-nowrap hidden sm:inline-block">
+                  {totalTimelineLogs} Actions
+                </span>
               </div>
-              <span className="text-xs font-bold px-4 py-2 bg-primary/10 text-primary rounded-full uppercase tracking-widest">
-                {reportData.dailyLogs.filter((l: ActivityLog) => includePageViews || (l.activity_type || '').toLowerCase() !== 'page_view').length} Actions
-              </span>
+              
+              <select
+                value={itemsPerPage}
+                onChange={(e) => setItemsPerPage(Number(e.target.value))}
+                className="px-3 py-1.5 bg-white border border-neutral-200 rounded-lg text-xs font-bold text-neutral-600 focus:outline-none focus:ring-2 focus:ring-primary/20 cursor-pointer"
+              >
+                <option value={10}>10 Rows</option>
+                <option value={20}>20 Rows</option>
+                <option value={50}>50 Rows</option>
+                <option value={100}>100 Rows</option>
+              </select>
             </div>
-            <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+            <div className="overflow-x-auto">
               <table className="w-full text-left">
                 <thead className="sticky top-0 bg-white z-10">
                   <tr className="text-[10px] uppercase font-bold text-neutral-400 border-b border-neutral-100 tracking-[0.2em]">
@@ -1030,9 +1435,7 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-50/50">
-                  {reportData.dailyLogs
-                    .filter((log: ActivityLog) => includePageViews || (log.activity_type || '').toLowerCase() !== 'page_view')
-                    .map((log: ActivityLog, i: number) => {
+                  {paginatedTimelineLogs.map((log: ActivityLog, i: number) => {
                     const name = (log.activity_name || '').toLowerCase();
                     const type = (log.activity_type || '').toLowerCase();
                     
@@ -1164,8 +1567,9 @@ export default function ReportsPage() {
                     // Smart detail formatter — show human-readable info, hide UUIDs and technical metadata
                     const formatDetailValue = (key: string, val: unknown): string | null => {
                       // Skip technical/internal fields
-                      const skipKeys = ['pathname', 'search', 'method', 'status', 'endpoint', 'module', 'session_id'];
-                      if (skipKeys.includes(key)) return null;
+                      const normalizedKey = key.toLowerCase().replace(/_/g, '').replace(/\s+/g, '');
+                      const skipKeys = ['pathname', 'search', 'method', 'status', 'endpoint', 'module', 'sessionid', 'apitoken', 'webhooksecret', 'webhookurl', 'organizationid', 'metadata', 'targetid', 'agentids', 'agentid', 'projectid', 'logourl'];
+                      if (skipKeys.includes(normalizedKey)) return null;
                       
                       // Skip UUID-like values
                       const strVal = String(val || '');
@@ -1274,13 +1678,57 @@ export default function ReportsPage() {
                   })}
                 </tbody>
               </table>
-              {reportData.dailyLogs.length === 0 && (
+              {totalTimelineLogs === 0 && (
                 <div className="py-16 text-center text-neutral-300">
                   <i className="fas fa-stream text-4xl mb-4 block"></i>
                   <p className="font-bold">No activity events recorded for this period</p>
                 </div>
               )}
             </div>
+
+            {totalTimelineLogs > 0 && totalTimelinePages > 1 && (
+              <div className="flex items-center justify-between gap-3 px-10 py-5 border-t border-neutral-100 bg-neutral-50/50">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(1)}
+                    disabled={currentPage === 1}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-angle-double-left text-neutral-500"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-chevron-left text-neutral-500"></i>
+                  </button>
+                </div>
+                <span className="text-sm font-bold text-neutral-900 px-4 py-2 bg-[#34d399] rounded-lg shadow-sm border border-[#34d399]">
+                  Page {currentPage} of {totalTimelinePages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(prev => Math.min(totalTimelinePages, prev + 1))}
+                    disabled={currentPage === totalTimelinePages}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-chevron-right text-neutral-500"></i>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(totalTimelinePages)}
+                    disabled={currentPage === totalTimelinePages}
+                    className="px-3 py-2 border border-neutral-200 bg-white rounded-lg disabled:opacity-40 cursor-pointer shadow-sm hover:bg-neutral-50 transition-all active:scale-95"
+                  >
+                    <i className="fas fa-angle-double-right text-neutral-500"></i>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </motion.div>
       ) : (
@@ -1351,12 +1799,50 @@ export default function ReportsPage() {
                     </div>
                   </div>
 
-                  <div className="p-6 bg-neutral-900 rounded-xl border border-neutral-800 shadow-inner">
-                    <p className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest mb-4">Metadata Payload</p>
-                    <pre className="text-[11px] text-emerald-400 font-mono overflow-x-auto custom-scrollbar">
-                      {JSON.stringify(selectedLog.details, null, 2)}
-                    </pre>
-                  </div>
+                  {selectedLog.details && Object.keys(selectedLog.details).length > 0 && (
+                    <div className="p-6 bg-neutral-50 rounded-xl border border-neutral-100">
+                      <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mb-4">Event Specifics</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-5 gap-x-6">
+                        {Object.entries(selectedLog.details).map(([key, value]) => {
+                          const normalizedKey = key.toLowerCase().replace(/_/g, '').replace(/\s+/g, '');
+                          const hiddenKeys = ['apitoken', 'endpoint', 'status', 'method', 'webhookurl', 'webhooksecret', 'module', 'sessionid', 'organizationid', 'metadata', 'targetid', 'agentids', 'agentid', 'projectid', 'logourl'];
+                          if (hiddenKeys.includes(normalizedKey)) return null;
+                          if (value === null || value === undefined || value === '') return null;
+                          
+                          let keyLabel = key
+                            .replace(/([A-Z])/g, ' $1')
+                            .replace(/_/g, ' ')
+                            .replace(/^\w/, (c) => c.toUpperCase())
+                            .trim();
+
+                          if (key === 'pathname') keyLabel = 'Page Path';
+                          if (key === 'search') keyLabel = 'Search Parameters';
+                          if (keyLabel.toLowerCase() === 'id') keyLabel = 'Reference ID';
+
+                          let formattedValue = String(value);
+                          if (typeof value === 'boolean') {
+                            formattedValue = value ? 'Yes' : 'No';
+                          } else if (typeof value === 'string' && value.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)) {
+                            formattedValue = new Date(value).toLocaleString('en-IN', {
+                              day: '2-digit', month: 'short', year: 'numeric',
+                              hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+                            });
+                          } else if (Array.isArray(value)) {
+                            formattedValue = value.length > 0 ? value.join(', ') : 'None';
+                          } else if (typeof value === 'object') {
+                            formattedValue = JSON.stringify(value);
+                          }
+
+                          return (
+                            <div key={key} className="flex flex-col">
+                              <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider mb-1">{keyLabel}</span>
+                              <span className="text-sm font-bold text-neutral-700 break-all">{formattedValue}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

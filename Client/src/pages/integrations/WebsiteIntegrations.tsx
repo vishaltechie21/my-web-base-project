@@ -3,6 +3,8 @@ import { useProfile } from '../../hooks/useProfile';
 import WebsiteConfigModal from '../../components/integrations/WebsiteConfigModal';
 import { WebsiteManagementService, type Website } from '../../services/websiteManagementService';
 import { formatDate } from '../../utils/dateFormat';
+import { API_BASE_URL } from '../../api';
+import { toast } from 'sonner';
 
 export default function WebsiteIntegrations() {
   const { data: user, loading: profileLoading } = useProfile();
@@ -93,7 +95,41 @@ export default function WebsiteIntegrations() {
         )}
       </div>
 
-      
+      <div className="mb-8 bg-white border border-neutral-200 rounded-lg p-6 shadow-sm">
+        <div className="flex justify-between items-center mb-4">
+          <div className="flex items-center text-primary font-semibold text-lg">
+            <i className="far fa-paper-plane mr-2 text-xl"></i>
+            POST API Endpoint
+          </div>
+          <button className="text-neutral-400 hover:text-neutral-600 transition-colors">
+            <i className="fas fa-pencil-alt"></i>
+          </button>
+        </div>
+
+        <div className="bg-neutral-50 border border-neutral-200 rounded px-4 py-3 mb-4 font-mono text-sm text-neutral-700 flex items-center overflow-x-auto whitespace-nowrap">
+          {API_BASE_URL}/api/website-lead/leads/{user?.organization_token || 'YOUR_ORGANIZATION_TOKEN'}
+        </div>
+
+        <div className="space-y-1 mb-6 text-sm">
+          <p><span className="text-neutral-500 w-32 inline-block">Method:</span> <span className="font-semibold text-neutral-800">POST</span></p>
+          <p><span className="text-neutral-500 w-32 inline-block">Content-Type:</span> <span className="font-semibold text-neutral-800">application/json</span></p>
+          <p><span className="text-neutral-500 w-32 inline-block">Authentication:</span> <span className="font-semibold text-neutral-800">None required</span></p>
+        </div>
+
+        <div className="border-t border-neutral-100 pt-4 flex">
+          <button
+            onClick={() => {
+              navigator.clipboard.writeText(`${API_BASE_URL}/api/website-lead/leads/${user?.organization_token || 'YOUR_ORGANIZATION_TOKEN'}`);
+              toast.success('API Endpoint copied to clipboard!');
+            }}
+            className="border border-primary text-primary hover:bg-primary/5 px-4 py-2 rounded font-medium transition-colors flex items-center text-sm"
+          >
+            <i className="far fa-copy mr-2"></i>
+            Copy URL
+          </button>
+        </div>
+      </div>
+
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Website Lead Capture</h2>
 
@@ -183,6 +219,18 @@ export default function WebsiteIntegrations() {
                       <span className={`w-1.5 h-1.5 rounded-full mr-1 ${website.is_active ? 'bg-success' : 'bg-neutral-400'
                         }`}></span>
                       {website.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-neutral-600">Source Type:</span>
+                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                      website.source_type === 'job_application'
+                        ? 'bg-primary/10 text-primary border border-primary/20'
+                        : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                    }`}>
+                      <i className={`fas ${website.source_type === 'job_application' ? 'fa-user-tie' : 'fa-bullseye'} mr-1 text-[10px]`}></i>
+                      {website.source_type === 'job_application' ? 'Job Application' : 'Lead'}
                     </span>
                   </div>
 

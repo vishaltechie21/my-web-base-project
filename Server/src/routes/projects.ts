@@ -20,6 +20,7 @@ router.get('/:id', ProjectsController.getProject);
 // Admin/Organization only routes
 router.post('/', authorizeRole(['administrator', 'organization']), ProjectsController.createProject);
 router.put('/:id', authorizeRole(['administrator', 'organization']), ProjectsController.updateProject);
+router.patch('/:id', authorizeRole(['administrator', 'organization']), ProjectsController.updateProject);
 router.delete('/:id', authorizeRole(['administrator', 'organization']), ProjectsController.deleteProject);
 
 // Block management

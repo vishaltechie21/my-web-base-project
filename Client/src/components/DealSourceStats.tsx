@@ -79,7 +79,8 @@ export default function DealSourceStats({
         // Debug: Show categorization details in console
         DealSourceStatsService.debugDealCategorization(response.stats)
 
-        setStats(categorizedStats)
+        const filteredCategorizedStats = categorizedStats.filter(s => s.source.toLowerCase() !== 'tata tele')
+        setStats(filteredCategorizedStats)
       } catch (err) {
         setError('Failed to fetch deal source statistics')
         console.error('Error fetching deal source stats:', err)
@@ -103,6 +104,10 @@ export default function DealSourceStats({
         return 'tata-ivr-logo'
       case 'housing':
         return 'housing-logo' // Special marker for housing logo
+      case 'callerdesk':
+        return 'callerdesk-logo'
+      case 'ivrwale':
+        return 'ivrwale-logo'
       case 'manual entry':
         return 'fas fa-keyboard' // Icon for manual entry
       case 'excel import':
@@ -125,6 +130,10 @@ export default function DealSourceStats({
       case 'tata tele':
         return 'bg-transparent'
       case 'housing':
+        return 'bg-transparent'
+      case 'callerdesk':
+        return 'bg-transparent'
+      case 'ivrwale':
         return 'bg-transparent'
       case 'manual entry':
         return 'bg-gradient-warning text-white' // Color for manual entry
@@ -253,6 +262,16 @@ export default function DealSourceStats({
                         alt="Meta Ads"
                         className="w-full h-full object-contain rounded-lg p-1"
                       />
+                    ) : getSourceIcon(stat.source) === 'callerdesk-logo' ? (
+                      <img
+                        src="/callerdesk.png"
+                        alt="CallerDesk"
+                        className="w-full h-full object-contain rounded-lg"
+                      />
+                    ) : getSourceIcon(stat.source) === 'ivrwale-logo' ? (
+                      <div className="flex items-center justify-center bg-primary/10 w-full h-full rounded-lg select-none">
+                        <i className="fas fa-tachometer-alt text-2xl text-primary"></i>
+                      </div>
                     ) : getSourceIcon(stat.source) === 'tata-ivr-logo' ? (
                       <img
                         src="/tata-teleservices-vector-logo_logoshape.com_.png"

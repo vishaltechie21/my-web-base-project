@@ -42,7 +42,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     return note.author?.id === currentUser.id || note.created_by === currentUser.id
   }
 
-  const getEventIcon = (eventType: string, eventSubtype?: string) => {
+  const getEventIcon = (eventType: string, eventSubtype?: string, entityType?: string) => {
     switch (eventType) {
       case 'call':
         return eventSubtype === 'inbound_call' ? 'fas fa-phone' : 'fas fa-phone'
@@ -51,6 +51,8 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
       case 'meeting':
         return 'fas fa-calendar-alt'
       case 'status_change':
+        if (entityType === 'job_application') return 'fas fa-file-signature'
+        if (entityType === 'recruitment') return 'fas fa-user-tie'
         return 'fas fa-exchange-alt'
       case 'task':
         return 'fas fa-tasks'
@@ -63,7 +65,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     }
   }
 
-  const getEventColor = (eventType: string) => {
+  const getEventColor = (eventType: string, entityType?: string) => {
     switch (eventType) {
       case 'call':
         return 'text-primary'
@@ -72,6 +74,8 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
       case 'meeting':
         return 'text-warning'
       case 'status_change':
+        if (entityType === 'job_application') return 'text-purple-600'
+        if (entityType === 'recruitment') return 'text-emerald-600'
         return 'text-error'
       case 'task':
         return 'text-white'
@@ -84,7 +88,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     }
   }
 
-  const getEventBgColor = (eventType: string) => {
+  const getEventBgColor = (eventType: string, entityType?: string) => {
     switch (eventType) {
       case 'call':
         return 'bg-primary-light'
@@ -93,6 +97,8 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
       case 'meeting':
         return 'bg-warning-light'
       case 'status_change':
+        if (entityType === 'job_application') return 'bg-purple-100'
+        if (entityType === 'recruitment') return 'bg-emerald-100'
         return 'bg-error-light'
       case 'task':
         return 'bg-primary'
@@ -453,21 +459,33 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
       <div className="absolute left-6 top-12 w-0.5 h-full bg-gray-200"></div>
 
       
-      <div className="flex items-start space-x-4 pb-6">
+      <div className="flex items-start space-x-4  pb-6">
         
-        <div className={`flex-shrink-0 w-12 h-12 rounded-full ${getEventBgColor(event.event_type)} flex items-center justify-center relative z-10`}>
-          <i className={`${getEventIcon(event.event_type, event.event_subtype)} ${getEventColor(event.event_type)} text-lg`}></i>
+        <div className={`flex-shrink-0 w-12 h-12  rounded-full ${getEventBgColor(event.event_type, event.entity_type || undefined)} flex items-center justify-center relative z-10 shadow-sm`}>
+          <i className={`${getEventIcon(event.event_type, event.event_subtype, event.entity_type || undefined)} ${getEventColor(event.event_type, event.entity_type || undefined)} text-lg`}></i>
         </div>
 
         
-        <div className={`flex-1 min-w-0 bg-white rounded-lg border p-4 shadow-sm transition-all duration-300 ${isHighlighted ? 'border-primary shadow-lg ring-2 ring-primary ring-opacity-50' : 'border-gray-200'
+        <div className={`flex-1 min-w-0 bg-white rounded-lg border p-4 shadow-sm transition-all duration-300 ${isHighlighted ? 'border-primary shadow-lg ring-2 ring-primary ring-opacity-50' : 'border'
           }`}>
           
           <div className="flex items-center justify-between mb-2">
             <h4 className="text-sm font-semibold text-gray-900">{event.title}</h4>
             <div className="flex items-center space-x-3">
               
-              <div className="flex items-center space-x-1 bg-gray-50 px-2 py-1 rounded-md">
+              {/* Phase Badge */}
+              {event.entity_type === 'job_application' && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700 uppercase tracking-wider">
+                  Recruitment
+                </span>
+              )}
+              {event.entity_type === 'recruitment' && (
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-700 uppercase tracking-wider">
+                  Hiring 
+                </span>
+              )}
+
+              <div className="flex items-center space-x-1 bg-gray-50 border px-2 py-1 rounded-md">
                 <i className="fas fa-clock text-gray-400 text-xs"></i>
                 <span className="text-xs text-gray-500">Created:</span>
                 <span className="text-xs text-gray-700 font-medium">
@@ -496,7 +514,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
           )}
 
           
-          {event.description && !showDescriptionDiff && (
+          {event.description && !showDescriptionDiff && event.event_type !== 'status_change' && (
             <div className="mb-3">
               <p className="text-sm text-gray-700 leading-relaxed inline break-words ">{formatDatesInNoteContent(event.description)}</p>
               {hasDescriptionChanges && onViewInteraction && (
@@ -509,6 +527,109 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                 </button>
               )}
             </div>
+          )}
+
+          {/* Metadata for Stage / Status Change */}
+          {event.event_type === 'status_change' && event.metadata && (
+             <div className="mb-4 bg-gray-50/80 p-3.5 rounded-lg border border-gray-100 flex items-start gap-3">
+                <div className="mt-0.5 w-6 h-6 rounded-full bg-white shadow-sm border border-gray-100 flex items-center justify-center text-gray-400 shrink-0">
+                  <i className="fas fa-exchange-alt text-[10px]"></i>
+                </div>
+                <div className="flex-1 min-w-0">
+                   <p className="text-[10px] uppercase font-bold tracking-wider text-gray-500 mb-1.5">Update Details</p>
+                   
+                   {/* Job Application status change */}
+                   {(event.metadata as Record<string, string>)?.old_status && (event.metadata as Record<string, string>)?.new_status && (
+                     <div className="flex items-center flex-wrap gap-2 text-sm font-medium">
+                        <span className="px-2.5 py-1 bg-white border border-gray-200 text-gray-700 rounded-md text-xs capitalize shadow-sm">{(event.metadata as Record<string, string>).old_status.replace('_', ' ')}</span>
+                        <i className="fas fa-arrow-right text-gray-300 text-xs"></i>
+                        <span className="px-2.5 py-1 bg-primary/10 border border-primary/20 text-primary rounded-md text-xs capitalize font-bold shadow-sm">{(event.metadata as Record<string, string>).new_status.replace('_', ' ')}</span>
+                     </div>
+                   )}
+                   
+                   {/* Recruitment stage change */}
+                   {(event.metadata as Record<string, string>)?.stage_name && (event.metadata as Record<string, string>)?.new_status && (
+                     <div className="flex items-center flex-wrap gap-2 text-sm font-medium mt-1">
+                        <span className="text-gray-600 text-xs">Stage:</span>
+                        <span className="px-2.5 py-1 bg-white border border-gray-200 text-gray-800 font-semibold rounded-md text-xs shadow-sm">{(event.metadata as Record<string, string>).stage_name}</span>
+                        <i className="fas fa-arrow-right text-gray-300 text-xs"></i>
+                        <span className={`px-2.5 py-1 rounded-md text-xs capitalize font-bold shadow-sm border ${
+                          (event.metadata as Record<string, string>).new_status === 'completed' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 
+                          (event.metadata as Record<string, string>).new_status === 'rejected' ? 'bg-red-50 border-red-200 text-red-700' :
+                          'bg-amber-50 border-amber-200 text-amber-700'
+                        }`}>{(event.metadata as Record<string, string>).new_status.replace('_', ' ')}</span>
+                     </div>
+                   )}
+
+                   {/* Feedback details (interview scorecard, verification, salary etc.) */}
+                   {!!(event.metadata as Record<string, unknown>)?.feedback && (() => {
+                     const fb = (event.metadata as Record<string, unknown>)?.feedback as Record<string, unknown>
+                     return (
+                       <div className="mt-3 pt-2.5 border-t border-gray-200/60 space-y-2">
+                         <p className="text-[10px] uppercase font-bold tracking-wider text-gray-400 mb-1">
+                           <i className="fas fa-clipboard-list mr-1"></i>
+                           {fb.type === 'interview' ? 'Interview Feedback' : fb.type === 'verification' ? 'Verification Details' : fb.type === 'salary_negotiation' ? 'Salary Details' : fb.type === 'offer_letter' ? 'Offer Details' : 'Feedback'}
+                         </p>
+
+                         {fb.type === 'interview' && (
+                           <>
+                             {fb.interviewer_name && <div className="flex justify-between text-xs"><span className="text-gray-500">Interviewer</span><span className="font-semibold text-gray-800">{fb.interviewer_name as string}</span></div>}
+                             {fb.interview_mode && <div className="flex justify-between text-xs"><span className="text-gray-500">Mode</span><span className="font-semibold text-gray-800 capitalize">{(fb.interview_mode as string).replace('_', ' ')}</span></div>}
+                             {fb.overall_rating && <div className="flex justify-between text-xs"><span className="text-gray-500">Overall Rating</span><span className="font-bold text-amber-600"><i className="fas fa-star text-amber-400 mr-1"></i>{fb.overall_rating as string}/5</span></div>}
+                             {fb.scorecard && (
+                               <div className="bg-white p-2 rounded-md border border-gray-100 mt-1 space-y-1">
+                                 {Object.entries(fb.scorecard as Record<string, number>).map(([key, val]) => (
+                                   <div key={key} className="flex justify-between text-xs">
+                                     <span className="text-gray-500 capitalize">{key.replace('_', ' ')}</span>
+                                     <span className="font-semibold text-gray-700">{val}/5</span>
+                                   </div>
+                                 ))}
+                               </div>
+                             )}
+                             {fb.recommendation && <div className="flex justify-between text-xs mt-1"><span className="text-gray-500">Recommendation</span><span className={`font-bold capitalize ${fb.recommendation === 'proceed' ? 'text-emerald-600' : fb.recommendation === 'reject' ? 'text-red-600' : 'text-amber-600'}`}>{fb.recommendation as string}</span></div>}
+                           </>
+                         )}
+
+                         {fb.type === 'verification' && (
+                           <>
+                             {fb.verification_status && <div className="flex justify-between text-xs"><span className="text-gray-500">Status</span><span className={`font-bold capitalize ${fb.verification_status === 'clear' ? 'text-emerald-600' : 'text-amber-600'}`}>{(fb.verification_status as string).replace('_', ' ')}</span></div>}
+                             {fb.verified_by && <div className="flex justify-between text-xs"><span className="text-gray-500">Verified By</span><span className="font-semibold text-gray-800">{fb.verified_by as string}</span></div>}
+                             {fb.verification_method && <div className="flex justify-between text-xs"><span className="text-gray-500">Method</span><span className="font-semibold text-gray-800 capitalize">{(fb.verification_method as string).replace('_', ' ')}</span></div>}
+                           </>
+                         )}
+
+                         {fb.type === 'salary_negotiation' && (
+                           <>
+                             {fb.current_ctc && <div className="flex justify-between text-xs"><span className="text-gray-500">Current CTC</span><span className="font-semibold text-gray-800">{fb.current_ctc as string}</span></div>}
+                             {fb.expected_ctc && <div className="flex justify-between text-xs"><span className="text-gray-500">Expected CTC</span><span className="font-semibold text-gray-800">{fb.expected_ctc as string}</span></div>}
+                             {fb.offered_ctc && <div className="flex justify-between text-xs"><span className="text-gray-500">Offered CTC</span><span className="font-bold text-primary">{fb.offered_ctc as string}</span></div>}
+                             {fb.outcome && <div className="flex justify-between text-xs"><span className="text-gray-500">Outcome</span><span className={`font-bold capitalize ${fb.outcome === 'agreed' ? 'text-emerald-600' : fb.outcome === 'declined' ? 'text-red-600' : 'text-amber-600'}`}>{(fb.outcome as string).replace('_', ' ')}</span></div>}
+                           </>
+                         )}
+
+                         {fb.type === 'offer_letter' && (
+                           <>
+                             {fb.designation && <div className="flex justify-between text-xs"><span className="text-gray-500">Designation</span><span className="font-semibold text-gray-800">{fb.designation as string}</span></div>}
+                             {fb.offered_ctc && <div className="flex justify-between text-xs"><span className="text-gray-500">Offered CTC</span><span className="font-bold text-primary">{fb.offered_ctc as string}</span></div>}
+                             {fb.probation_period && <div className="flex justify-between text-xs"><span className="text-gray-500">Probation</span><span className="font-semibold text-gray-800">{fb.probation_period as string}</span></div>}
+                             {fb.date_of_joining && <div className="flex justify-between text-xs"><span className="text-gray-500">DOJ</span><span className="font-bold text-emerald-600">{fb.date_of_joining as string}</span></div>}
+                           </>
+                         )}
+                       </div>
+                     )
+                   })()}
+
+                   {/* User Notes / Description for the update */}
+                   {event.description && (
+                     <div className="mt-3 pt-2.5 border-t border-gray-200/60">
+                       <p className="text-xs font-semibold text-gray-600 mb-1"><i className="fas fa-comment-alt mr-1.5 text-gray-400"></i>Remarks / Notes:</p>
+                       <p className="text-sm text-gray-700 leading-relaxed break-words bg-white p-2.5 rounded-md border border-gray-100 shadow-sm">
+                         {formatDatesInNoteContent(event.description)}
+                       </p>
+                     </div>
+                   )}
+                </div>
+             </div>
           )}
 
           

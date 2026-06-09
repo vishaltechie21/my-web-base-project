@@ -173,6 +173,29 @@ export class OnboardingController {
   }
 
   /**
+   * Delete onboarding
+   * DELETE /api/onboarding/:id
+   */
+  static async deleteOnboarding(req: Request, res: Response): Promise<void> {
+    try {
+      const { userId, userRole } = getRequestContext(req);
+      if (!userId || !userRole) {
+        res.status(401).json({ success: false, error: 'Unauthorized' });
+        return;
+      }
+      const onboardingId = req.params.id;
+      if (!onboardingId) {
+        res.status(400).json({ success: false, error: 'Onboarding ID is required' });
+        return;
+      }
+      await OnboardingService.deleteOnboarding(userId, userRole, onboardingId);
+      res.json({ success: true, message: 'Onboarding deleted successfully' });
+    } catch (error) {
+      res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });
+    }
+  }
+
+  /**
    * Complete checklist item
    * POST /api/onboarding/complete-checklist-item
    */

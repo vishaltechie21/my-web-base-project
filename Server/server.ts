@@ -32,6 +32,7 @@ import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
 import aiCallingRoutes from './src/routes/aiCalling.js';
 import callerdeskRoutes from './src/routes/callerdesk.js';
+import ivrWaleRoutes from './src/routes/ivrwale.js';
 import { sipService } from './src/services/sipService.js';
 import { aiCallingService } from './src/services/aiCallingService.js';
 import { ActivityLogController } from './src/controllers/activityLogController.js';
@@ -87,6 +88,7 @@ import plotRoutes from './src/routes/plots.js';
 import callLogRoutes from './src/routes/callLogs.js';
 import paymentRoutes from './src/routes/payments.js';
 import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
+import { initializeIvrWaleSyncJob } from './src/jobs/ivrwaleSyncJob.js';
 import { NotificationSocketService } from './src/services/notificationSocketService.js';
 import workingDayPlanRoutes from './src/routes/workingDayPlan.js';
 import workingShiftRoutes from './src/routes/workingShift.js';
@@ -95,7 +97,10 @@ import taskRoutes from './src/routes/task.js';
 import userNotificationRoutes from './src/routes/userNotifications.js';
 import projectAgentRoutes from './src/routes/projectAgents.js';
 import managerRoutes from './src/routes/manager.js';
+import jobApplicationRoutes from './src/routes/jobApplication.js';
+import recruitmentRoutes from './src/routes/recruitment.js';
 import sessionManagementRoutes from './src/routes/sessionManagement.js';
+
 
 
 
@@ -152,10 +157,7 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'x-organization-id', 'x-user-role', 'x-user-id', 'Accept']
 }));
 
-// Global logger to track incoming requests
 app.use((req, res, next) => {
-  const url = req.url.split('?')[0];
-  console.log(`[Server] Incoming ${req.method} request to: ${url}`);
   next();
 });
 
@@ -419,6 +421,8 @@ app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
 app.use('/api/performance', performanceRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/job-applications', jobApplicationRoutes);
+app.use('/api/recruitment', recruitmentRoutes);
 app.use('/api/admin/analytics', adminAnalyticsRoutes);
 app.use('/api/appraisal', appraisalRoutes);
 app.use('/api/housing', housingRoutes);
@@ -449,6 +453,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/ai-calling', aiCallingRoutes);
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
+app.use('/', ivrWaleRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
 app.use('/', hrmsDocumentRoutes);
@@ -884,6 +889,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Initialize Subscription SaaS Jobs
   initializeSubscriptionJobs();
+
+  // Initialize IVRWale Fallback Sync Jobs
+  initializeIvrWaleSyncJob();
 });
 
 // Initialize Facebook Services

@@ -14,6 +14,9 @@ router.get('/status', whatsappController.getStatus.bind(whatsappController));
 
 import { extractUserFromHeaders } from '../middleware/auth.js';
 
+// AI Assistant sandbox endpoint
+router.post('/ai-assistant', whatsappController.generateAiAssistantReply.bind(whatsappController));
+
 // Business Management API endpoints
 router.get('/business-account', whatsappController.getBusinessAccountInfo.bind(whatsappController));
 router.get('/templates', whatsappController.getMessageTemplates.bind(whatsappController));

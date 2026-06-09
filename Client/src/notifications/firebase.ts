@@ -137,3 +137,26 @@ async function saveTokenToDatabase(userId: string, token: string) {
   }
 }
 
+/**
+ * Remove FCM token and mark it as inactive on user logout
+ */
+export async function removeFcmToken(userId: string): Promise<void> {
+  try {
+    const { error } = await supabase
+      .from("users")
+      .update({
+        fcm_token: null,
+        token_active: false,
+      })
+      .eq("id", userId);
+
+    if (error) {
+      console.error("❌ Supabase error removing FCM token on logout:", error);
+    } else {
+      console.log("✅ FCM token removed and marked inactive in DB");
+    }
+  } catch (err) {
+    console.error("❌ Exception removing FCM token on logout:", err);
+  }
+}
+

@@ -1,6 +1,7 @@
 import type { Plot } from '../types/project'
 import { STATUS_LABELS } from '../constants/inventory'
 import { formatDatePreserveInput } from './dateFormat'
+import { UI_TERMINOLOGY } from '../constants/terminology'
 
 type QuotationHoldInfo = {
   holdTill?: string
@@ -38,8 +39,8 @@ export const getPlotTooltipContent = (
 
   if (plot.price && userRole !== 'organization') content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
   if (plot.status === 'sold' || plot.status === 'registry') {
-    if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
-    if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
+    if (plot.sold_to) content += `\n${UI_TERMINOLOGY.SOLD_TO}: ${plot.sold_to}`
+    if (plot.sold_by) content += `\n${UI_TERMINOLOGY.SOLD_BY}: ${plot.sold_by}`
   }
 
   const holdInfo = quotationHoldInfoMap?.[plot.id]
@@ -80,7 +81,7 @@ export const getPlotTooltipContent = (
 
   // Add note for sold plots that they're not editable
   if (plot.status === 'sold') {
-    content += `\n\nNote: This unit is sold and cannot be edited`
+    content += `\n\nNote: This unit is ${UI_TERMINOLOGY.SOLD.toLowerCase()} and cannot be edited`
   }
 
   return content

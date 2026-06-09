@@ -98,6 +98,72 @@ export default function Deals() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Drag and drop states for metrics cards
+  const [cardOrder, setCardOrder] = useState<string[]>(['totalDeals', 'qualified', 'siteVisits', 'quotation', 'negotiation', 'otherDeals'])
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null)
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+
+  // Load card order from localStorage or default on user role load
+  useEffect(() => {
+    if (profile?.role) {
+      const savedOrder = localStorage.getItem(`deals_metrics_order_${profile.role}`)
+      if (savedOrder) {
+        try {
+          const parsed = JSON.parse(savedOrder)
+          const defaultOrder = ['totalDeals', 'qualified', 'siteVisits', 'quotation', 'negotiation', 'otherDeals']
+          if (Array.isArray(parsed) && parsed.length === defaultOrder.length) {
+            const hasSameKeys = parsed.every(key => defaultOrder.includes(key))
+            if (hasSameKeys) {
+              setCardOrder(parsed)
+              return
+            }
+          }
+        } catch (e) {
+          console.error('Error loading deals metrics card order:', e)
+        }
+      }
+      setCardOrder(['totalDeals', 'qualified', 'siteVisits', 'quotation', 'negotiation', 'otherDeals'])
+    }
+  }, [profile?.role])
+
+  const handleDragStart = (e: React.DragEvent, index: number) => {
+    setDraggedIndex(index)
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', index.toString())
+  }
+
+  const handleDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null || draggedIndex === index) return
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent, index: number) => {
+    e.preventDefault()
+    if (draggedIndex === null) return
+
+    const newOrder = [...cardOrder]
+    const draggedKey = newOrder[draggedIndex]
+    
+    newOrder.splice(draggedIndex, 1)
+    newOrder.splice(index, 0, draggedKey)
+
+    setCardOrder(newOrder)
+    if (profile?.role) {
+      localStorage.setItem(`deals_metrics_order_${profile.role}`, JSON.stringify(newOrder))
+    }
+
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedIndex(null)
+    setDragOverIndex(null)
+  }
+
   // Initialize state from sessionStorage
   const [searchTerm, setSearchTerm] = useState(() => {
     try {
@@ -441,9 +507,16 @@ export default function Deals() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
-        (dealSourceFilter === 'Tata Tele' && (
+        (dealSourceFilter === 'IVRWale' && (
+          leadSourceLower.includes('ivrwale') ||
+          leadSourceLower.includes('ivrwala') ||
+          leadSourceLower.includes('ivr wale') ||
+          leadSourceLower.includes('ivr wala') ||
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
+        )) ||
+        (dealSourceFilter === 'CallerDesk' && (
+          leadSourceLower.includes('callerdesk')
         )) ||
         (dealSourceFilter === 'Other' && (
           // Other includes deals that don't match any of the main categories
@@ -453,8 +526,13 @@ export default function Deals() {
           !leadSourceLower.includes('ads') &&
           !leadSourceLower.includes('facebook') &&
           !leadSourceLower.includes('meta') &&
+          !leadSourceLower.includes('ivrwale') &&
+          !leadSourceLower.includes('ivrwala') &&
+          !leadSourceLower.includes('ivr wale') &&
+          !leadSourceLower.includes('ivr wala') &&
           !leadSourceLower.includes('inbound') &&
           !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('callerdesk') &&
           !leadSourceLower.includes('housing.com') &&
           !leadSourceLower.includes('housing') &&
           // Exclude Manual Entry sources
@@ -539,8 +617,15 @@ export default function Deals() {
                     fieldStrLower.includes('upload') ||
                     fieldStrLower.includes('excel') ||
                     fieldStrLower.includes('csv')
-                } else if (sourceValue === 'Tata Tele') {
-                  return fieldStrLower.includes('inbound') || fieldStrLower.includes('ivr')
+                } else if (sourceValue === 'IVRWale') {
+                  return fieldStrLower.includes('ivrwale') ||
+                    fieldStrLower.includes('ivrwala') ||
+                    fieldStrLower.includes('ivr wale') ||
+                    fieldStrLower.includes('ivr wala') ||
+                    fieldStrLower.includes('inbound') ||
+                    fieldStrLower.includes('ivr')
+                } else if (sourceValue === 'CallerDesk') {
+                  return fieldStrLower.includes('callerdesk')
                 } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
                   return fieldStrLower.includes('housing.com') || fieldStrLower.includes('housing')
                 }
@@ -1112,57 +1197,90 @@ export default function Deals() {
 
           {viewType === 'all' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
-              <StatCard
-                title="Total Deals"
-                value={totalDealsCount}
-                icon="fas fa-handshake"
-                variant="primary"
-              />
+              {cardOrder.map((key, index) => {
+                const getCardConfig = () => {
+                  switch (key) {
+                    case 'totalDeals':
+                      return {
+                        title: "Total Deals",
+                        value: totalDealsCount,
+                        icon: "fas fa-handshake",
+                        variant: "primary" as const,
+                        onClick: undefined,
+                        isActive: false
+                      }
+                    case 'qualified':
+                      return {
+                        title: "Qualified",
+                        value: qualifiedCount,
+                        icon: "fas fa-check-circle",
+                        variant: "success" as const,
+                        onClick: () => handleStageCardClick('Qualified'),
+                        isActive: stageFilter === 'Qualified'
+                      }
+                    case 'siteVisits':
+                      return {
+                        title: "Site Visits",
+                        value: siteVisitCount,
+                        icon: "fas fa-map-marker-alt",
+                        variant: "info" as const,
+                        onClick: () => handleStageCardClick('Site Visit'),
+                        isActive: stageFilter === 'Site Visit'
+                      }
+                    case 'quotation':
+                      return {
+                        title: "Quotation",
+                        value: quotationCount,
+                        icon: "fas fa-file-invoice",
+                        variant: "warning" as const,
+                        onClick: () => handleStageCardClick('Quotation'),
+                        isActive: stageFilter === 'Quotation'
+                      }
+                    case 'negotiation':
+                      return {
+                        title: "Negotiation",
+                        value: negotiationCount,
+                        icon: "fas fa-handshake",
+                        variant: "success" as const,
+                        onClick: () => handleStageCardClick('Negotiation'),
+                        isActive: stageFilter === 'Negotiation'
+                      }
+                    case 'otherDeals':
+                      return {
+                        title: "Other Deals",
+                        value: otherDealsCount,
+                        icon: "fas fa-ellipsis-h",
+                        variant: "info" as const,
+                        onClick: () => handleStageCardClick('Other'),
+                        isActive: stageFilter === 'Other'
+                      }
+                    default:
+                      return null
+                  }
+                }
 
-              <StatCard
-                title="Qualified"
-                value={qualifiedCount}
-                icon="fas fa-check-circle"
-                onClick={() => handleStageCardClick('Qualified')}
-                isActive={stageFilter === 'Qualified'}
-                variant="success"
-              />
+                const config = getCardConfig()
+                if (!config) return null
 
-              <StatCard
-                title="Site Visits"
-                value={siteVisitCount}
-                icon="fas fa-map-marker-alt"
-                onClick={() => handleStageCardClick('Site Visit')}
-                isActive={stageFilter === 'Site Visit'}
-                variant="info"
-              />
-
-              <StatCard
-                title="Quotation"
-                value={quotationCount}
-                icon="fas fa-file-invoice"
-                onClick={() => handleStageCardClick('Quotation')}
-                isActive={stageFilter === 'Quotation'}
-                variant="warning"
-              />
-
-              <StatCard
-                title="Negotiation"
-                value={negotiationCount}
-                icon="fas fa-handshake"
-                onClick={() => handleStageCardClick('Negotiation')}
-                isActive={stageFilter === 'Negotiation'}
-                variant="success"
-              />
-
-              <StatCard
-                title="Other Deals"
-                value={otherDealsCount}
-                icon="fas fa-ellipsis-h"
-                onClick={() => handleStageCardClick('Other')}
-                isActive={stageFilter === 'Other'}
-                variant="info"
-              />
+                return (
+                  <StatCard
+                    key={key}
+                    title={config.title}
+                    value={config.value}
+                    icon={config.icon}
+                    variant={config.variant}
+                    onClick={config.onClick}
+                    isActive={config.isActive}
+                    draggable={true}
+                    onDragStart={(e) => handleDragStart(e, index)}
+                    onDragOver={(e) => handleDragOver(e, index)}
+                    onDragEnd={handleDragEnd}
+                    onDrop={(e) => handleDrop(e, index)}
+                    isDragging={draggedIndex === index}
+                    isDragOver={dragOverIndex === index}
+                  />
+                )
+              })}
             </div>
           )}
 

@@ -59,7 +59,7 @@ export class WebsiteManagementController {
     try {
       // Decode URL-encoded token
       const organizationToken = decodeURIComponent(req.params.organizationToken || '');
-      const { website_name, website_url, rule_id } = req.body;
+      const { website_name, website_url, rule_id, source_type } = req.body;
 
       // Validate required fields
       if (!website_name || !website_url) {
@@ -81,17 +81,20 @@ export class WebsiteManagementController {
       }
 
       // Insert website configuration
-      const { data, error } = await supabase
+      const insertPayload: Record<string, any> = {
+        organization_id: organization.id,
+        website_name,
+        website_url,
+        organization_token: organization.organization_token,
+        rule_id: rule_id || null,
+        source_type: source_type || 'lead',
+        is_active: true,
+        updated_at: new Date().toISOString()
+      };
+
+      let { data, error } = await supabase
         .from('websites')
-        .insert({
-          organization_id: organization.id,
-          website_name,
-          website_url,
-          organization_token: organization.organization_token,
-          rule_id: rule_id || null,
-          is_active: true,
-          updated_at: new Date().toISOString()
-        })
+        .insert(insertPayload)
         .select(`
           *,
           assignment_rules (
@@ -100,7 +103,30 @@ export class WebsiteManagementController {
             description
           )
         `)
-        .single();
+        .maybeSingle();
+
+      if (error && error.code === '42703') {
+        console.warn("⚠️ 'source_type' column does not exist on 'websites' table. Retrying insert without it...");
+        delete insertPayload.source_type;
+        const retryResult = await supabase
+          .from('websites')
+          .insert(insertPayload)
+          .select(`
+            *,
+            assignment_rules (
+              id,
+              rule_name,
+              description
+            )
+          `)
+          .maybeSingle();
+        
+        data = retryResult.data;
+        error = retryResult.error;
+        if (data) {
+          (data as any).source_type = 'lead';
+        }
+      }
 
       if (error) {
         console.error('Error creating website:', error);
@@ -123,7 +149,7 @@ export class WebsiteManagementController {
       // Decode URL-encoded token
       const organizationToken = decodeURIComponent(req.params.organizationToken || '');
       const { websiteId } = req.params;
-      const { website_name, website_url, rule_id, is_active } = req.body;
+      const { website_name, website_url, rule_id, is_active, source_type } = req.body;
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -147,8 +173,9 @@ export class WebsiteManagementController {
       if (website_url !== undefined) updateData.website_url = website_url;
       if (rule_id !== undefined) updateData.rule_id = rule_id;
       if (is_active !== undefined) updateData.is_active = is_active;
+      if (source_type !== undefined) updateData.source_type = source_type;
 
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('websites')
         .update(updateData)
         .eq('id', websiteId)
@@ -161,7 +188,32 @@ export class WebsiteManagementController {
             description
           )
         `)
-        .single();
+        .maybeSingle();
+
+      if (error && error.code === '42703' && 'source_type' in updateData) {
+        console.warn("⚠️ 'source_type' column does not exist on 'websites' table. Retrying update without it...");
+        delete updateData.source_type;
+        const retryResult = await supabase
+          .from('websites')
+          .update(updateData)
+          .eq('id', websiteId)
+          .eq('organization_id', organization.id)
+          .select(`
+            *,
+            assignment_rules (
+              id,
+              rule_name,
+              description
+            )
+          `)
+          .maybeSingle();
+        
+        data = retryResult.data;
+        error = retryResult.error;
+        if (data) {
+          (data as any).source_type = 'lead';
+        }
+      }
 
       if (error) {
         console.error('Error updating website:', error);

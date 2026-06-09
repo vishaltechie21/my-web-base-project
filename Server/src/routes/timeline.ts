@@ -8,7 +8,8 @@ router.use(extractUserFromHeaders);
 
 // Read routes
 router.get('/leads/:leadId', TimelineReadController.getLeadTimelineEvents);
-
+router.get('/job-applications/:applicationId', TimelineReadController.getJobApplicationTimelineEvents);
+router.get('/recruitment/:applicationId', TimelineReadController.getRecruitmentTimelineEvents);
 // Write routes (Event management)
 router.post('/events', TimelineWriteController.createEvent);
 router.post('/auto-create', TimelineWriteController.autoCreateEvent);
