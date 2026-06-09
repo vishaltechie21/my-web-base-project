@@ -28,6 +28,7 @@ import Organizations from "./pages/organizations/Organizations";
 import OrganizationDetails from "./pages/organizations/OrganizationDetails";
 import OrganizationTokens from "./pages/organizations/OrganizationTokens";
 import MyOrganization from "./pages/organizations/MyOrganization";
+import CreateUser from "./pages/organizations/CreateUser";
 import UsersList from "./pages/users/UsersList";
 import ManageChannelPartners from "./pages/users/ManageChannelPartners";
 import ManageIndependentTeam from "./pages/users/ManageIndependentTeam";
@@ -415,6 +416,16 @@ export default function App() {
                               <RoleGuard allowedRoles={["organization"]}>
                                 <FeatureGuard feature="team_management">
                                   <MyOrganization />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/organization/team/create"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard feature="team_management">
+                                  <CreateUser />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -2550,6 +2561,16 @@ export default function App() {
                               <RoleGuard allowedRoles={["organization"]}>
                                 <FeatureGuard feature="team_management">
                                   <MyOrganization />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/organization/team/create"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard feature="team_management">
+                                  <CreateUser />
                                 </FeatureGuard>
                               </RoleGuard>
                             }

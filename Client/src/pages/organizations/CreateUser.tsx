@@ -1,0 +1,820 @@
+import React, { useState, useEffect, useRef } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import Swal from 'sweetalert2'
+import { UserService } from '../../services/userService'
+import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
+import {
+  getAvailablePermissions,
+  PERMISSION_DESCRIPTIONS,
+  CRM_PERMISSIONS,
+  HRMS_PERMISSIONS,
+  CORE_PERMISSIONS
+} from '../../utils/permissions'
+import type { CRMFeature, OrganizationPermission, CrmUserProfile } from '../../types/user'
+import { validateEmailFormat } from '../../utils/inputSanitizers'
+
+// Defaults mapping
+const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
+  hr: ['hrms'],
+  manager: ['leads', 'deals', 'calling', 'tasks', 'analytics', 'team_management', 'assignment_rules'],
+  agent: ['leads', 'deals', 'calling', 'tasks', 'analytics'],
+  other: []
+}
+
+const ROLE_DEFAULT_PERMISSIONS: Record<'hr' | 'manager' | 'agent' | 'other', OrganizationPermission[]> = {
+  hr: [
+    'create_employees',
+    'view_employees',
+    'edit_employees',
+    'manage_attendance',
+    'approve_leaves',
+    'manage_performance',
+    'manage_documents',
+    'manage_onboarding',
+    'manage_offboarding'
+  ],
+  manager: [
+    'access_leads',
+    'access_lead_profile',
+    'access_open_tasks',
+    'access_closed_tasks',
+    'access_task_performance',
+    'access_call_history',
+    'access_caller_desk',
+    'access_won_deals',
+    'access_lost_deals',
+    'create_task',
+    'add_agents',
+    'delete_agents',
+    'module_access_leads',
+    'module_access_deals',
+    'module_access_calls',
+    'module_access_tasks',
+    'module_access_team'
+  ],
+  agent: [
+    'access_leads',
+    'access_lead_profile',
+    'access_open_tasks',
+    'access_closed_tasks',
+    'access_call_history',
+    'access_caller_desk',
+    'access_won_deals',
+    'access_lost_deals',
+    'create_task',
+    'module_access_leads',
+    'module_access_deals',
+    'module_access_calls',
+    'module_access_tasks'
+  ],
+  other: []
+}
+
+export default function CreateUser() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const userId = searchParams.get('userId')
+  const isEditMode = !!userId
+
+  // Form Fields
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
+  const [designation, setDesignation] = useState('')
+  const [role, setRole] = useState<'hr' | 'manager' | 'agent' | 'other'>('agent')
+
+  // Search & Multiple Manager Selection
+  const [selectedMembers, setSelectedMembers] = useState<CrmUserProfile[]>([])
+  const [searchQuery, setSearchQuery] = useState('')
+  const [showDropdown, setShowDropdown] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  // Overrides & Options
+  const [selectedFeatures, setSelectedFeatures] = useState<CRMFeature[]>([])
+  const [selectedPermissions, setSelectedPermissions] = useState<OrganizationPermission[]>([])
+  const [allUsers, setAllUsers] = useState<CrmUserProfile[]>([])
+  const [existingDesignations, setExistingDesignations] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
+  const [fetchingData, setFetchingData] = useState(true)
+  const isInitialLoad = useRef(true)
+
+  // Close dropdown on click outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setShowDropdown(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  // Fetch initial option lists (organization members, unique designations)
+  useEffect(() => {
+    async function loadOptions() {
+      try {
+        setFetchingData(true)
+        const [usersData, designationsData] = await Promise.all([
+          UserService.listUsers(),
+          UserService.getDesignations()
+        ])
+        setAllUsers(usersData || [])
+        setExistingDesignations(designationsData || [])
+      } catch (err) {
+        console.error('Error fetching initial options:', err)
+      } finally {
+        setFetchingData(false)
+      }
+    }
+    loadOptions()
+  }, [])
+
+  // Load user details for edit mode when allUsers is ready
+  useEffect(() => {
+    if (!userId || allUsers.length === 0) return
+
+    async function loadUserToEdit() {
+      try {
+        setFetchingData(true)
+        const user = await UserService.getUserById(userId)
+        if (user) {
+          setName(user.name || '')
+          setEmail(user.email || '')
+          setPhone(user.phone || '')
+          setDesignation(user.designation || '')
+          setRole(user.role as any)
+
+          // Load explicit features and permissions overrides
+          setSelectedFeatures(user.features || [])
+          setSelectedPermissions(user.permissions || [])
+
+          // Load reporting managers/supervisors into selectedMembers tags
+          const supervisors: CrmUserProfile[] = []
+          if (user.reporting_manager_id) {
+            const rep = allUsers.find((u) => u.id === user.reporting_manager_id)
+            if (rep) supervisors.push(rep)
+          }
+          if (user.hr_manager_id) {
+            const hr = allUsers.find((u) => u.id === user.hr_manager_id)
+            if (hr) supervisors.push(hr)
+          }
+          setSelectedMembers(supervisors)
+        }
+      } catch (err) {
+        console.error('Error loading user for edit:', err)
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'Failed to load user details for editing.'
+        })
+      } finally {
+        setFetchingData(false)
+      }
+    }
+
+    loadUserToEdit()
+  }, [userId, allUsers])
+
+  // Parse URL search parameters on mount (when allUsers are ready)
+  useEffect(() => {
+    if (isEditMode) return // Skip pre-selection parameters in edit mode
+
+    const roleParam = searchParams.get('role')
+    const managerIdParam = searchParams.get('managerId')
+
+    if (roleParam && ['hr', 'manager', 'agent', 'other'].includes(roleParam)) {
+      setRole(roleParam as 'hr' | 'manager' | 'agent' | 'other')
+    }
+
+    if (managerIdParam && allUsers.length > 0) {
+      const managerUser = allUsers.find((u) => u.id === managerIdParam)
+      if (managerUser) {
+        setSelectedMembers([managerUser])
+      }
+    }
+  }, [searchParams, allUsers, isEditMode])
+
+  // Auto-populate features and permissions when role changes (except initial edit mode load)
+  useEffect(() => {
+    if (isEditMode && isInitialLoad.current) {
+      isInitialLoad.current = false
+      return
+    }
+    setSelectedFeatures(ROLE_DEFAULT_FEATURES[role])
+    setSelectedPermissions(ROLE_DEFAULT_PERMISSIONS[role])
+  }, [role, isEditMode])
+
+  // Handlers
+  const handleFeatureToggle = (feature: CRMFeature) => {
+    setSelectedFeatures((prev) =>
+      prev.includes(feature) ? prev.filter((f) => f !== feature) : [...prev, feature]
+    )
+  }
+
+  const handlePermissionToggle = (permission: OrganizationPermission) => {
+    setSelectedPermissions((prev) =>
+      prev.includes(permission) ? prev.filter((p) => p !== permission) : [...prev, permission]
+    )
+  }
+
+  const handleSelectAllFeatures = () => {
+    setSelectedFeatures(getAvailableFeatures())
+  }
+
+  const handleClearFeatures = () => {
+    setSelectedFeatures([])
+  }
+
+  const handleSelectAllPermissions = () => {
+    setSelectedPermissions(getAvailablePermissions())
+  }
+
+  const handleClearPermissions = () => {
+    setSelectedPermissions([])
+  }
+
+  // Filter dropdown users by search input & exclude already selected ones
+  const filteredDropdownUsers = allUsers.filter((member) => {
+    if (selectedMembers.some((m) => m.id === member.id)) return false
+    if (!searchQuery.trim()) return true
+    const query = searchQuery.toLowerCase()
+    return (
+      (member.name || '').toLowerCase().includes(query) ||
+      (member.email || '').toLowerCase().includes(query) ||
+      (member.role || '').toLowerCase().includes(query)
+    )
+  })
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    // Validation
+    if (!name.trim()) {
+      Swal.fire({ icon: 'warning', title: 'Name Required', text: 'Please enter the full name' })
+      return
+    }
+    if (!email.trim()) {
+      Swal.fire({ icon: 'warning', title: 'Email Required', text: 'Please enter the email address' })
+      return
+    }
+    const emailErr = validateEmailFormat(email)
+    if (emailErr) {
+      Swal.fire({ icon: 'error', title: 'Invalid Email', text: emailErr })
+      return
+    }
+
+    if (phone.trim()) {
+      const phoneRegex = /^[6-9]\d{9}$/
+      if (!phoneRegex.test(phone.trim())) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Invalid Phone Number',
+          text: 'Please enter a valid 10-digit Indian mobile number (starting with 6, 7, 8, or 9).'
+        })
+        return
+      }
+    }
+
+    if (password.trim() && (password.trim().length < 8 || password.trim().length > 16)) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Weak Password',
+        text: 'Password must be between 8 and 16 characters'
+      })
+      return
+    }
+
+    // Resolve multiple managers: map first HR role to hr_manager_id, first non-HR to reporting_manager_id
+    let resolvedReportingManagerId: string | null = null
+    let resolvedHrManagerId: string | null = null
+
+    const hrUser = selectedMembers.find((m) => m.role === 'hr')
+    if (hrUser) {
+      resolvedHrManagerId = hrUser.id
+    }
+
+    const reportingUser = selectedMembers.find((m) => m.role !== 'hr')
+    if (reportingUser) {
+      resolvedReportingManagerId = reportingUser.id
+    } else if (selectedMembers.length > 0 && !hrUser) {
+      resolvedReportingManagerId = selectedMembers[0].id
+    }
+
+    try {
+      setLoading(true)
+      const payload: any = {
+        name,
+        email: email.trim(),
+        phone: phone.trim() || undefined,
+        role,
+        reporting_manager_id: resolvedReportingManagerId,
+        hr_manager_id: resolvedHrManagerId,
+        designation: designation.trim() || null,
+        features: selectedFeatures,
+        permissions: selectedPermissions
+      }
+
+      if (password.trim()) {
+        payload.password = password.trim()
+      }
+
+      let success = false
+      let msg = ''
+
+      if (isEditMode && userId) {
+        const response = await UserService.updateEmployeeProfile(userId, payload)
+        success = !!response
+        msg = 'User profile updated successfully!'
+      } else {
+        const response = await UserService.createUser(payload)
+        success = response.success
+        msg = `User created successfully!`
+        if (response.tempPassword) {
+          msg += ` Temporary Password: ${response.tempPassword}`
+        }
+      }
+
+      if (success) {
+        Swal.fire({
+          icon: 'success',
+          title: 'Success',
+          text: msg,
+          confirmButtonColor: 'var(--color-primary)'
+        }).then(() => {
+          navigate('/organization/team')
+        })
+      } else {
+        throw new Error('Operation failed')
+      }
+    } catch (err: any) {
+      console.error(err)
+      Swal.fire({
+        icon: 'error',
+        title: isEditMode ? 'Update Failed' : 'Creation Failed',
+        text: err.message || 'An error occurred.'
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-7xl px-4 py-6">
+      {/* Page Header */}
+      <div className="mb-8 flex items-center gap-4">
+        <button
+          onClick={() => navigate('/organization/team')}
+          className="w-10 h-10 rounded-xl border bg-background-secondary flex items-center justify-center text-neutral-600 hover:text-neutral-900 shadow-sm transition-all duration-200"
+          title="Back to Team"
+        >
+          <i className="fas fa-chevron-left text-sm"></i>
+        </button>
+        <div>
+          <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+            {isEditMode ? 'Edit User' : 'Create User'}
+          </h1>
+          <p className="text-neutral-600 text-lg">
+            {isEditMode
+              ? 'Update member profile details, role hierarchy, module features, and permissions overrides.'
+              : 'Add a new member to your team and configure their profile, role hierarchy, module features, and permissions overrides.'}
+          </p>
+        </div>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-8">
+        {/* Main Details Panel */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border border-gray-200">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+            <i className={isEditMode ? "fas fa-user-edit w-5 h-5 mr-2 text-neutral-600" : "fas fa-user-plus w-5 h-5 mr-2 text-neutral-600"}></i>
+            Basic Details
+          </h2>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {/* Full Name */}
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                Full Name <span className="text-error">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                  <i className="fas fa-user"></i>
+                </span>
+                <input
+                  type="text"
+                  required
+                  placeholder="Enter full name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                />
+              </div>
+            </div>
+
+            {/* Email Address */}
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                Email Address <span className="text-error">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                  <i className="fas fa-envelope"></i>
+                </span>
+                <input
+                  type="email"
+                  required
+                  placeholder="Enter email address"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                />
+              </div>
+            </div>
+
+            {/* Mobile Number */}
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                Mobile Number (Indian 10-digit)
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                  <i className="fas fa-phone"></i>
+                </span>
+                <input
+                  type="tel"
+                  placeholder="e.g. 9876543210"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                />
+              </div>
+            </div>
+
+            {/* Password */}
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                Password (Optional)
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                  <i className="fas fa-key"></i>
+                </span>
+                <input
+                  type="password"
+                  placeholder={isEditMode ? "Leave empty to keep current password" : "Leave empty for auto-generated"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                />
+              </div>
+              <p className="text-xs text-neutral-500 mt-1">
+                {isEditMode ? "Leave empty to keep current password." : "If empty, a random password will be created."}
+              </p>
+            </div>
+
+            {/* Designation suggestions */}
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                Designation
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                  <i className="fas fa-briefcase"></i>
+                </span>
+                <input
+                  list="designations-list"
+                  type="text"
+                  placeholder="e.g. Sales Executive"
+                  value={designation}
+                  onChange={(e) => setDesignation(e.target.value)}
+                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300"
+                />
+                <datalist id="designations-list">
+                  {existingDesignations.map((d) => (
+                    <option key={d} value={d} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Role & Hierarchy Panel */}
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border border-gray-200">
+          <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+            <i className="fas fa-sitemap w-5 h-5 mr-2 text-neutral-600"></i>
+            Role &amp; Hierarchy
+          </h2>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {/* System Role */}
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                System Role <span className="text-error">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                  <i className="fas fa-user-tag"></i>
+                </span>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as any)}
+                  className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300 bg-white"
+                >
+                  <option value="agent">Agent</option>
+                  <option value="manager">Manager</option>
+                  <option value="hr">HR</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Keyword Chip Search Input for Managers/HR Assignment */}
+            <div className="md:col-span-2 relative" ref={dropdownRef}>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                Assigned Supervisor(s) &amp; HR Manager(s)
+              </label>
+              <div className="min-h-[42px] w-full p-1.5 border rounded-lg border-gray-300 focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary bg-white flex flex-wrap gap-2 items-center">
+                {selectedMembers.map((member) => (
+                  <span
+                    key={member.id}
+                    className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-primary-50 text-primary-900 border border-primary/20"
+                  >
+                    <i className={`${member.role === 'hr' ? 'fas fa-users' : 'fas fa-user-tie'} mr-1 text-primary-600`}></i>
+                    {member.name || member.email} ({member.role || 'No Role'})
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMembers((prev) => prev.filter((m) => m.id !== member.id))
+                      }}
+                      className="ml-1.5 text-primary-600 hover:text-primary-800 focus:outline-none cursor-pointer"
+                    >
+                      <i className="fas fa-times"></i>
+                    </button>
+                  </span>
+                ))}
+                <input
+                  type="text"
+                  placeholder={selectedMembers.length === 0 ? "Type to search and select supervisors/HR managers..." : ""}
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value)
+                    setShowDropdown(true)
+                  }}
+                  onFocus={() => setShowDropdown(true)}
+                  className="flex-1 min-w-[200px] outline-none border-none p-0.5 text-sm bg-transparent"
+                />
+              </div>
+
+              {showDropdown && (
+                <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto">
+                  {filteredDropdownUsers.length === 0 ? (
+                    <div className="p-3 text-sm text-neutral-500 text-center">No matching members found</div>
+                  ) : (
+                    filteredDropdownUsers.map((member) => (
+                      <div
+                        key={member.id}
+                        onClick={() => {
+                          setSelectedMembers((prev) => [...prev, member])
+                          setSearchQuery('')
+                          setShowDropdown(false)
+                        }}
+                        className="p-2.5 hover:bg-primary-50 cursor-pointer text-sm flex items-center justify-between border-b last:border-b-0"
+                      >
+                        <div className="flex items-center gap-2">
+                          <i className={`${member.role === 'hr' ? 'fas fa-users text-neutral-500' : 'fas fa-user-tie text-neutral-500'}`}></i>
+                          <div>
+                            <span className="font-semibold text-neutral-800">{member.name || 'No Name'}</span>
+                            <span className="text-xs text-neutral-500 ml-2">({member.email})</span>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-800 capitalize">
+                          {member.role || 'No Role'}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+              <p className="text-xs text-neutral-500 mt-1">
+                Optional. Search and add supervisor(s) or HR manager(s) like tags/keywords. First selected HR goes to HR Manager, and first selected manager/user goes to Reporting Manager.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Access Configuration: Features & Permissions */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Module Features Card */}
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border border-gray-200">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                <i className="fas fa-cubes w-5 h-5 mr-2 text-neutral-600"></i>
+                Module Features Access
+              </h2>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleSelectAllFeatures}
+                  className="text-xs font-bold text-primary hover:underline"
+                >
+                  Select All
+                </button>
+                <span className="text-gray-300">|</span>
+                <button
+                  type="button"
+                  onClick={handleClearFeatures}
+                  className="text-xs font-bold text-gray-500 hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+              {getAvailableFeatures().map((feature) => {
+                const isChecked = selectedFeatures.includes(feature)
+                const iconClass = FEATURE_ICONS[feature] || 'fas fa-cog'
+                const description = FEATURE_DESCRIPTIONS[feature] || ''
+                return (
+                  <div
+                    key={feature}
+                    onClick={() => handleFeatureToggle(feature)}
+                    className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-all duration-200 ${
+                      isChecked
+                        ? 'border-primary bg-primary-50'
+                        : 'border-gray-200 hover:bg-gray-50 bg-white'
+                    }`}
+                  >
+                    <div
+                      className={`w-5 h-5 rounded border flex items-center justify-center mt-0.5 flex-shrink-0 transition-colors ${
+                        isChecked ? 'bg-primary border-primary text-white' : 'border-gray-300 bg-white'
+                      }`}
+                    >
+                      {isChecked && <i className="fas fa-check text-[10px]"></i>}
+                    </div>
+                    <div className="w-8 h-8 rounded-lg bg-gray-100 flex items-center justify-center text-neutral-600 flex-shrink-0">
+                      <i className={iconClass}></i>
+                    </div>
+                    <div>
+                      <div className="text-sm font-semibold text-neutral-800 capitalize">
+                        {feature.replace(/_/g, ' ')}
+                      </div>
+                      <div className="text-xs text-neutral-500 mt-0.5">{description}</div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Permissions overrides Card */}
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border border-gray-200">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+                <i className="fas fa-shield-alt w-5 h-5 mr-2 text-neutral-600"></i>
+                Permissions Overrides
+              </h2>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleSelectAllPermissions}
+                  className="text-xs font-bold text-primary hover:underline"
+                >
+                  Select All
+                </button>
+                <span className="text-gray-300">|</span>
+                <button
+                  type="button"
+                  onClick={handleClearPermissions}
+                  className="text-xs font-bold text-gray-500 hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-6 max-h-[500px] overflow-y-auto pr-2">
+              {/* CRM Permissions */}
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-3 border-b pb-1">
+                  CRM / Lead Pipeline
+                </h3>
+                <div className="space-y-2">
+                  {CRM_PERMISSIONS.map((perm) => {
+                    const isChecked = selectedPermissions.includes(perm)
+                    const desc = PERMISSION_DESCRIPTIONS[perm] || perm
+                    return (
+                      <label
+                        key={perm}
+                        className="flex items-start gap-2.5 p-2 rounded hover:bg-gray-50 cursor-pointer text-xs"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => handlePermissionToggle(perm)}
+                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                        />
+                        <div>
+                          <div className="font-semibold text-neutral-700">{perm.replace(/_/g, ' ')}</div>
+                          <div className="text-neutral-500">{desc}</div>
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* HRMS Permissions */}
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-3 border-b pb-1">
+                  HRMS (Attendance, Leaves, Payroll)
+                </h3>
+                <div className="space-y-2">
+                  {HRMS_PERMISSIONS.map((perm) => {
+                    const isChecked = selectedPermissions.includes(perm)
+                    const desc = PERMISSION_DESCRIPTIONS[perm] || perm
+                    return (
+                      <label
+                        key={perm}
+                        className="flex items-start gap-2.5 p-2 rounded hover:bg-gray-50 cursor-pointer text-xs"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => handlePermissionToggle(perm)}
+                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                        />
+                        <div>
+                          <div className="font-semibold text-neutral-700">{perm.replace(/_/g, ' ')}</div>
+                          <div className="text-neutral-500">{desc}</div>
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* Core / Team Permissions */}
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-3 border-b pb-1">
+                  Core Team Management
+                </h3>
+                <div className="space-y-2">
+                  {CORE_PERMISSIONS.map((perm) => {
+                    const isChecked = selectedPermissions.includes(perm)
+                    const desc = PERMISSION_DESCRIPTIONS[perm] || perm
+                    return (
+                      <label
+                        key={perm}
+                        className="flex items-start gap-2.5 p-2 rounded hover:bg-gray-50 cursor-pointer text-xs"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => handlePermissionToggle(perm)}
+                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                        />
+                        <div>
+                          <div className="font-semibold text-neutral-700">{perm.replace(/_/g, ' ')}</div>
+                          <div className="text-neutral-500">{desc}</div>
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex justify-end gap-4 border-t pt-6">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => navigate('/organization/team')}
+            className="px-6 py-2 border rounded-lg hover:bg-gray-50 text-neutral-700 font-semibold shadow-sm transition-all duration-200"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-6 py-2 rounded-lg bg-primary hover:bg-primary-dark text-white font-semibold shadow-md shadow-primary/20 hover:shadow-primary/30 hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-2"
+          >
+            {loading ? (
+              <>
+                <i className="fas fa-spinner fa-spin"></i> {isEditMode ? 'Saving...' : 'Creating...'}
+              </>
+            ) : (
+              <>
+                <i className={isEditMode ? "fas fa-save" : "fas fa-user-plus"}></i> {isEditMode ? 'Save Changes' : 'Create User'}
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}

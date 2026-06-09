@@ -44,5 +44,10 @@ router.get('/departments', UserController.getDepartments);
 router.get('/designations', UserController.getDesignations);
 router.get('/:id', UserController.getUserById);
 router.get('/', UserController.listUsers);
+router.post(
+  '/',
+  authorizeRole(['administrator', 'organization', 'hr']),
+  UserController.createUser
+);
 
 export default router;

@@ -151,6 +151,7 @@ export interface CrmUserProfile {
   created_at: string
   updated_at: string
   employee_id?: string | null
+  date_of_joining?: string | null
   salary?: number | null
   per_day_salary?: number | null
   shift_id?: string | null

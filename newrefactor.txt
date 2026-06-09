@@ -1,0 +1,182 @@
+Here’s a handoff summary you can share with your friend — what the goal is, what you’ve done, and what’s left.
+
+Maxpine Authorization Refactor — Progress Handoff
+End goal (what we’re building)
+Move from 11 hardcoded roles + frontend permission strings to:
+3 system roles:administrator|organization|user
+Fluid designationsper org (job titles, not security roles)
+manager_id hierarchy+reporting_closurefor team scope
+organizations tableas real tenant root
+Central AuthorizationService.can()on backend + frontend
+Zero breakagefor production —legacy_onlyuntil each org is ready
+Partners out of scope:channel_partner,independent_agentstay on legacy paths
+Important: The live implementation is a lean Phase 1 (simpler than the original plan). We did not build permission_grants, modules, permission_definitions, etc. users.permissions[] and users.features[] are still the source of truth.
+
+Overall progress (~35–40% of full project)
+PhasePlan timelineStatusYour progressPhase 1 — Foundation
+Weeks 1–3
+~95% done
+Schema, engine, migration, parity, compat layer
+Phase 2 — Backend enforcement
+Weeks 4–7
+~25% done
+Routes wired + user provisioning; controllers not refactored
+Phase 3 — Frontend
+Weeks 8–11
+0%
+Not started
+Phase 4 — Cleanup
+Weeks 12–14
+0%
+Not started
+Security hardening
+Parallel
+0%
+Not started
+
+Dev environment: Migration 080 applied, migrate:auth-data run, parity 4/4 passed.
+
+Phase 1 — Foundation :white_check_mark: (mostly done)
+Done
+AreaWhat existsDatabase
+080_authorization_foundation.sql — organizations, designations, reporting_closure, migration_parity_reports; new users columns: system_role, account_class, designation_id, manager_id
+Auth engine
+Server/src/authorization/ — AuthorizationService, PermissionResolver, LegacyPermissionEvaluator, EntitlementService, HierarchyService, PartnerAccessAdapter, authorize middleware
+Legacy safety
+All orgs default auth_mode: legacy_only — new engine does not enforce yet
+Login compat
+LegacyCompatLayer enriches login/session with system_role, account_class, designation_id, manager_id — old fields unchanged
+Data migration
+npm run migrate:auth-data / :dry — backfills orgs, users, designations, closure
+Parity
+npm run migrate:auth-parity — compares legacy vs new (you ran 4/4 pass)
+V2 APIs
+GET /api/v2/auth/permissions, admin migration routes
+Scripts
+package.json: migrate:auth-data, migrate:auth-data:dry, migrate:auth-parity
+Simplified vs original plan (friend should know)
+Original planWhat we actually builtpermission_grants, modules, permission_definitions tables
+Skipped — permissions stay in users.permissions[]
+Hardcoded designation seeds
+Skipped — fluid designations from org/user text
+Copy permissions → permission_grants
+Skipped — in-code legacyPermissionMap.ts only
+auth_mode = shadow on pilot org
+Not done yet — all orgs still legacy_only
+
+Phase 1 left (~5%)
+Run same 4 steps onstaging/production(backup first)
+Optionally flipone pilot orgtoshadowand watch logs
+ERP-Mobile smoke test (login should still work; new fields are additive)
+
+Phase 2 — Backend enforcement :large_yellow_circle: (~25% done)
+Done
+AreaWhat existsUser create provisioning
+UserProvisioningService — every new org/manager/agent/HR gets permissions, features, designation + designation_id, system_role, manager_id, org row, reporting_closure
+Supporting services
+DesignationService, ReportingClosureService
+Auth context
+authContextLoader merges org permissions/features for managers/agents (matches frontend)
+Route middleware (opt-in)
+authorize() on all leads routes + user create routes — no-op while legacy_only
+Wired create paths
+createOrganization, createManager, createAgent, createHrUser
+Phase 2 — NOT done yet (friend’s main backend work)
+Priority from the plan:
+#ModuleStatusWhat’s left1
+Leads
+:large_yellow_circle: Started
+Middleware on routes only; leadsController / leadsService / leadsPageService still use inline role checks (~10+ in controller). Need AuthorizationService.can() inside services + lead visibility via hierarchy
+2
+Users
+:large_yellow_circle: Partial
+Create paths provisioned; list/update/delete/permissions still legacy authorizeRole only
+3
+Deals
+:x:
+No authorize() on deals routes; no service refactor
+4
+HRMS
+:x:
+Leave, attendance, payroll, recruitment — unchanged
+5
+Projects / Inventory
+:x:
+Unchanged
+6
+Integrations
+:x:
+Unchanged
+
+Other Phase 2 items:
+Integration tests— legacy vs new per user fixture per module
+Per-org rollout—legacy_only→shadow→dual→new_only
+Dual-write on permission edits— when org updates role permissions, sync new model (if/when grants table exists)
+LeadAccessServicerefactor (plan mentioned) — team scope viareporting_closure/manager_id
+v2 lead API endpoints(if in plan) — not started
+Rule for friend: authorize() is safe to add everywhere — it’s a no-op until org auth_mode moves past legacy_only. Don’t remove legacy checks until parity is proven for that module.
+
+Phase 3 — Frontend :x: (0% — big chunk for friend if he does UI)
+Nothing started:
+AuthorizationProvider(dual-run withPermissionProvider,legacy wins on conflict)
+Cancomponent /AuthorizedRoutereplacingRoleGuardper org
+ConsumeGET /api/v2/auth/permissions
+MigrateSidebarNav, high-traffic pages (Leads, Deals, Dashboard, HRMS)
+Collapse/agent/*,/manager/*duplicate routes → single permission-driven tree
+Designation picker on create-user forms (optional; backend already defaults titles)
+PermissionsPage→ designation + grant editor
+Do not removePermissionProvider,FeatureProvider,permissions.ts,features.ts,crmAccess.tsuntil all orgs arenew_only
+Current frontend stack (unchanged):
+AuthProvider → PermissionProvider → FeatureProvider → ModuleProvider
+RoleGuard, FeatureGuard, CRM*Guard still in use
+
+
+Phase 4 — Cleanup :x: (0%)
+Drop legacyusers.role,permissions[],features[],parent_idfor internal users
+Remove compat shim
+Deprecate v1 permission APIs
+Optional Supabase RLS
+Keeppartner roles/paths until separate Partner Access initiative
+
+Security hardening :x: (0%)
+From plan, not touched:
+Auth on open routes (payments, payroll, biometric, upload)
+JWT refresh tokens
+Socket.IO JWT handshake
+Remove dev header bypass (x-user-id/x-user-rolein non-production)
+
+Key files for your friend
+PurposePathSchema
+Server/supabase/migrations/080_authorization_foundation.sql
+Auth engine
+Server/src/authorization/
+User provisioning
+Server/src/authorization/UserProvisioningService.ts
+Data migration
+Server/src/scripts/migrateAuthorizationData.ts
+Parity
+Server/src/scripts/runParityValidation.ts
+Login enrich
+Server/src/authorization/LegacyCompatLayer.ts
+Leads routes (middleware)
+Server/src/routes/leads.ts
+User create
+Server/src/controllers/userController.ts, Server/src/services/hrService.ts
+Frontend permissions (legacy)
+Client/src/utils/permissions.ts, FeatureProvider.tsx, RoleGuard.tsx
+Full plan
+.cursor/plans/enterprise_permission_refactor_a85ede1f.plan.md
+
+Suggested split for your friend
+If backend-focused:
+FinishLeads moduleend-to-end (controller + services + tests)
+Roll one org toshadow, fix parity gaps
+Deals→Users→HRMSin that order
+Add integration tests before any org goes todual
+If frontend-focused:
+Wait until Leads backend parity is proven OR startAuthorizationProviderinread-only shadow(log mismatches, don’t block UI)
+Migrate Leads pages first
+Sidebar + route consolidation last (highest risk)
+
+One-line status for your friend
+Phase 1 foundation is done on dev (lean schema, migration, parity, legacy-safe engine). Phase 2 is started: user-create provisioning + authorize middleware on leads/user routes, but most backend modules and all frontend work are still ahead. Everything runs in legacy_only — production behavior is unchanged until we flip organizations.settings.auth_mode per org.

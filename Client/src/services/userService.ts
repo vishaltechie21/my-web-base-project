@@ -42,7 +42,21 @@ interface CreateAgentRequest {
   agent_type?: 'human' | 'ai';
 }
 
-interface UserCreationResponse {
+export interface CreateUserRequest {
+  name: string;
+  email: string;
+  phone?: string;
+  password?: string;
+  role: 'hr' | 'manager' | 'agent' | 'other';
+  organization_id?: string;
+  reporting_manager_id?: string | null;
+  hr_manager_id?: string | null;
+  designation?: string | null;
+  permissions?: string[];
+  features?: string[];
+}
+
+export interface UserCreationResponse {
   success: boolean;
   organization?: {
     id: string;
@@ -288,6 +302,53 @@ export class UserService {
     } catch (error) {
       console.error('Error fetching user:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Create a new user with any role, manager assignments, designations, features and permissions overrides.
+   */
+  static async createUser(data: CreateUserRequest): Promise<UserCreationResponse> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(data),
+      });
+
+      const result: UserCreationResponse = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to create user: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error in createUser service:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get all unique designations for the organization.
+   */
+  static async getDesignations(): Promise<string[]> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/designations`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to fetch designations: ${response.statusText}`);
+      }
+
+      return result.data || result;
+    } catch (error) {
+      console.error('Error fetching designations:', error);
+      return [];
     }
   }
 }

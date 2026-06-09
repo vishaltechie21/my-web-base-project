@@ -1037,7 +1037,18 @@ export class UserController {
       const typed = req as any;
       const callerId = typed.userId;
       const callerRole = typed.userRole;
-      const { name, email, password, role, organization_id, reporting_manager_id, ...extra } = req.body;
+      const {
+        name,
+        email,
+        password,
+        role,
+        organization_id,
+        reporting_manager_id,
+        designation,
+        permissions,
+        features,
+        ...extra
+      } = req.body;
 
       if (!callerId || !callerRole) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -1063,6 +1074,11 @@ export class UserController {
       const plainPassword = password || generateTempPassword();
       const passwordHash = hashPassword(plainPassword);
 
+      const r_manager_id = reporting_manager_id || null;
+      let systemRoleValue = 'user';
+      if (role === 'administrator') systemRoleValue = 'administrator';
+      else if (role === 'organization') systemRoleValue = 'organization';
+
       const { data: user, error: insertError } = await supabase
         .from('users')
         .insert({
@@ -1071,7 +1087,10 @@ export class UserController {
           password_hash: passwordHash,
           role: role || 'agent',
           organization_id: orgId,
-          reporting_manager_id: reporting_manager_id || null,
+          reporting_manager_id: r_manager_id,
+          parent_id: role === 'agent' ? r_manager_id : orgId,
+          manager_id: r_manager_id,
+          system_role: systemRoleValue,
           status: 'active',
           ...extra,
           created_at: new Date().toISOString(),
@@ -1082,9 +1101,29 @@ export class UserController {
 
       if (insertError) throw insertError;
 
+      // Invoke provisioning service for permissions, features, designation, and closure trees
+      await UserProvisioningService.afterUserCreated({
+        userId: user.id,
+        legacyRole: role || 'agent',
+        organizationId: orgId,
+        managerId: r_manager_id,
+        designationName: designation || null,
+        permissions: permissions || null,
+        features: features || null
+      });
+
+      // Query the fully populated user row
+      const { data: updatedUser, error: fetchError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      if (fetchError) throw fetchError;
+
       res.status(201).json({
         success: true,
-        data: user,
+        data: updatedUser,
         tempPassword: !password ? plainPassword : undefined
       });
     } catch (error) {
