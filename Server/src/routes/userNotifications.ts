@@ -117,7 +117,7 @@ router.post('/', async (req: CustomRequest, res: Response) => {
     if (error) throw error;
 
     // Trigger webhook for processing (push/email)
-    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || `http://localhost:${process.env.PORT || 3001}/webhook/notification/process`;
+    const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || `http://localhost:${process.env.PORT || 3002}/webhook/notification/process`;
     fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
