@@ -1,5 +1,16 @@
 import type { OrganizationPermission, CrmUserProfile, CRMFeature } from '../types/user'
 import { SessionContextApi } from '../services/sessionContextService'
+import { resolveMemberEntitlements } from './roleEntitlementDefaults'
+import { getCachedOrganizationFeatures, validateFeatures } from './features'
+
+type InternalMemberRole = 'hr' | 'manager' | 'agent' | 'other'
+
+function asInternalMemberRole(role: CrmUserProfile['role']): InternalMemberRole | null {
+  if (role === 'hr' || role === 'manager' || role === 'agent' || role === 'other') {
+    return role
+  }
+  return null
+}
 
 // Re-export OrganizationPermission for use in other modules
 export type { OrganizationPermission }
@@ -109,8 +120,104 @@ export const CORE_PERMISSIONS: OrganizationPermission[] = [
   'add_managers',
   'add_agents',
   'delete_managers',
-  'delete_agents'
+  'delete_agents',
+  'transfer_agents',
 ]
+
+export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, CRMFeature>> = {
+  transfer_agents: 'team_management',
+  delete_managers: 'team_management',
+  delete_agents: 'team_management',
+  add_managers: 'team_management',
+  add_agents: 'team_management',
+  create_employees: 'hrms',
+  view_employees: 'hrms',
+  edit_employees: 'hrms',
+  delete_employees: 'hrms',
+  manage_attendance: 'hrms',
+  approve_leaves: 'hrms',
+  manage_performance: 'hrms',
+  manage_documents: 'hrms',
+  manage_onboarding: 'hrms',
+  manage_offboarding: 'hrms',
+  configure_payroll: 'hrms',
+  manage_payroll_management: 'hrms',
+  view_payroll: 'hrms',
+  generate_payroll: 'hrms',
+  approve_payroll_admin: 'hrms',
+  approve_payroll_org: 'hrms',
+  configure_biometric: 'hrms',
+  manage_hr_tasks: 'hrms',
+  manage_departments: 'hrms',
+  recruitment: 'hrms',
+  view_previous_month_attendance: 'hrms',
+  access_leads: 'leads',
+  access_leads_readonly: 'leads',
+  access_lead_profile: 'leads',
+  export_leads: 'leads',
+  access_deals: 'deals',
+  access_won_deals: 'deals',
+  access_lost_deals: 'deals',
+  access_reopen_requests: 'deals',
+  export_deals: 'deals',
+  access_open_tasks: 'tasks',
+  access_closed_tasks: 'tasks',
+  access_task_performance: 'tasks',
+  create_task: 'tasks',
+  export_tasks: 'tasks',
+  access_call_history: 'calling',
+  access_caller_desk: 'calling',
+  export_calls: 'calling',
+  manage_assignment_rules: 'assignment_rules',
+  access_agent_filter: 'calling',
+  access_agent_filter_leads: 'leads',
+  access_agent_filter_tasks: 'tasks',
+  access_agent_filter_calls: 'calling',
+  access_agent_filter_deals: 'deals',
+  manage_unit_timeline: 'units',
+  edit_unit_btn: 'units',
+  can_export_units: 'units',
+  only_view_available_units: 'units',
+  module_access_leads: 'leads',
+  module_access_deals: 'deals',
+  module_access_calls: 'calling',
+  module_access_tasks: 'tasks',
+  module_access_inventory: 'units',
+  module_access_team: 'team_management',
+  module_access_hrms: 'hrms',
+}
+
+export function getRequiredFeatureForPermission(
+  permission: OrganizationPermission
+): CRMFeature | null {
+  return PERMISSION_TO_FEATURE_MAP[permission] ?? null
+}
+
+export function isPermissionAvailableForFeatures(
+  permission: OrganizationPermission,
+  selectedFeatures: CRMFeature[]
+): boolean {
+  const requiredFeature = getRequiredFeatureForPermission(permission)
+  if (!requiredFeature) {
+    return true
+  }
+  return selectedFeatures.includes(requiredFeature)
+}
+
+export function stripPermissionsForFeatures(
+  permissions: OrganizationPermission[],
+  selectedFeatures: CRMFeature[]
+): OrganizationPermission[] {
+  return permissions.filter((permission) =>
+    isPermissionAvailableForFeatures(permission, selectedFeatures)
+  )
+}
+
+export function getPermissionsForFeature(feature: CRMFeature): OrganizationPermission[] {
+  return (Object.entries(PERMISSION_TO_FEATURE_MAP) as Array<[OrganizationPermission, CRMFeature]>)
+    .filter(([, mappedFeature]) => mappedFeature === feature)
+    .map(([permission]) => permission)
+}
 
 export const HRMS_PERMISSIONS: OrganizationPermission[] = [
   'create_employees',
@@ -174,207 +281,145 @@ export function clearAllPermissionCaches() {
   organizationPermissionsCache.clear()
 }
 
-// Check if user has specific permission (async version)
-export async function hasPermission(user: CrmUserProfile | null, permission: OrganizationPermission): Promise<boolean> {
-  if (!user) return false
-
-  // Administrator is read-only
-  if (user.role === 'administrator') return false
-
-  // Organization and HR check their own permissions
-  if (user.role === 'organization' || user.role === 'hr') {
-    return user.permissions?.includes(permission) ?? false
+function getCachedOrganizationPermissions(organizationId: string | null): OrganizationPermission[] {
+  if (!organizationId) {
+    return []
   }
-
-  // Managers and Agents inherit permissions from their organization
-  if (user.role === 'manager' || user.role === 'agent') {
-    const orgPermissions = await getOrganizationPermissions(user.organization_id)
-    const hasPerm = orgPermissions.includes(permission)
-
-    if (!hasPerm && user.role === 'manager' && permission.startsWith('module_access_')) {
-      const hasAnyModulePerm = orgPermissions.some(p => p.startsWith('module_access_')) || 
-                               (user.permissions || []).some(p => p.startsWith('module_access_'));
-      if (!hasAnyModulePerm) return true;
-    }
-
-    return hasPerm
+  const cached = organizationPermissionsCache.get(organizationId)
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    return cached.permissions
   }
-
-  return false
+  return []
 }
 
-// Check if user has specific permission (synchronous version)
-// Note: For managers/agents, this only works if permissions are pre-loaded
-// export function hasPermissionSync(user: CrmUserProfile | null, permission: OrganizationPermission, orgPermissions?: OrganizationPermission[]): boolean {
-//   if (!user) return false
+/** Resolved permissions for a user (sync). Uses role defaults + org cache when profile rows are incomplete. */
+export function getEffectivePermissionsSync(user: CrmUserProfile): OrganizationPermission[] {
+  if (user.role === 'organization') {
+    return validatePermissions((user.permissions ?? []).map(String))
+  }
 
-//   // Administrator is read-only
-//   if (user.role === 'administrator') return false
+  if (user.role === 'hr') {
+    const orgId = user.organization_id
+    return resolveMemberEntitlements({
+      role: 'hr',
+      orgPermissions: getCachedOrganizationPermissions(orgId),
+      orgFeatures: ['hrms'],
+      userPermissions: (user.permissions ?? null) as OrganizationPermission[] | null,
+      userFeatures: (user.features ?? null) as CRMFeature[] | null,
+    }).permissions
+  }
 
-//   // Organization and HR check their own permissions
-//   if (user.role === 'organization' || user.role === 'hr') {
-//     return user.permissions?.includes(permission) ?? false
-//   }
+  const memberRole = asInternalMemberRole(user.role)
+  if (!memberRole) {
+    return validatePermissions((user.permissions ?? []).map(String))
+  }
 
-//   // For managers/agents, use provided org permissions or check cache
-//   if (user.role === 'manager' || user.role === 'agent') {
-//     if (orgPermissions) {
-//       return orgPermissions.includes(permission)
-//     }
+  const orgId = user.organization_id
+  const resolved = resolveMemberEntitlements({
+    role: memberRole,
+    orgPermissions: getCachedOrganizationPermissions(orgId),
+    orgFeatures: orgId ? getCachedOrganizationFeatures(orgId) : [],
+    userPermissions: (user.permissions ?? null) as OrganizationPermission[] | null,
+    userFeatures: (user.features ?? null) as CRMFeature[] | null,
+  })
 
-//     // Check cache
-//     if (user.organization_id) {
-//       const cached = organizationPermissionsCache.get(user.organization_id)
-//       if (cached) {
-//         return cached.permissions.includes(permission)
-//       }
-//     }
+  return validatePermissions(resolved.permissions.map(String))
+}
 
-//     return false
-//   }
+function applyManagerModuleFallback(
+  user: CrmUserProfile,
+  permission: OrganizationPermission,
+  permissions: OrganizationPermission[]
+): boolean {
+  if (user.role !== 'manager' || !permission.startsWith('module_access_')) {
+    return false
+  }
+  const hasAnyModulePerm = permissions.some((p) => p.startsWith('module_access_'))
+  return !hasAnyModulePerm
+}
 
-//   return false
-// }
+export async function hasPermission(
+  user: CrmUserProfile | null,
+  permission: OrganizationPermission
+): Promise<boolean> {
+  if (!user) {
+    return false
+  }
 
+  if (user.role === 'administrator') {
+    return false
+  }
+
+  const effectivePermissions = await getUserPermissions(user)
+  if (effectivePermissions.includes(permission)) {
+    return true
+  }
+
+  return applyManagerModuleFallback(user, permission, effectivePermissions)
+}
+
+/**
+ * Synchronous permission check.
+ * @param effectivePermissions Pre-resolved list from PermissionProvider or getUserPermissions.
+ */
 export function hasPermissionSync(
   user: CrmUserProfile | null,
   permission: OrganizationPermission,
-  orgPermissions?: OrganizationPermission[]
+  effectivePermissions?: OrganizationPermission[]
 ): boolean {
-  if (!user) return false
+  if (!user) {
+    return false
+  }
 
-  // ✅ Administrator and Organization have full access unless restricted by features
   if (user.role === 'administrator' || user.role === 'organization') {
-    // If user has restricted features, we must check if the permission requires a feature
     if (user.features && user.features.length > 0) {
-      const permissionToFeatureMap: Partial<Record<OrganizationPermission, string>> = {
-        'access_leads': 'leads',
-        'access_leads_readonly': 'leads',
-        'access_lead_profile': 'leads',
-        'export_leads': 'leads',
-        'access_deals': 'deals',
-        'access_won_deals': 'deals',
-        'access_lost_deals': 'deals',
-        'access_reopen_requests': 'deals',
-        'export_deals': 'deals',
-        'access_open_tasks': 'tasks',
-        'access_closed_tasks': 'tasks',
-        'access_task_performance': 'tasks',
-        'create_task': 'tasks',
-        'export_tasks': 'tasks',
-        'access_call_history': 'calling',
-        'access_caller_desk': 'calling',
-        'export_calls': 'calling',
-        'manage_assignment_rules': 'assignment_rules',
-        'manage_attendance': 'hrms',
-        'approve_leaves': 'hrms',
-        'manage_performance': 'hrms',
-        'manage_documents': 'hrms',
-        'manage_onboarding': 'hrms',
-        'manage_offboarding': 'hrms',
-        'configure_payroll': 'hrms',
-        'manage_payroll_management': 'hrms',
-        'view_payroll': 'hrms',
-        'generate_payroll': 'hrms',
-        'approve_payroll_admin': 'hrms',
-        'approve_payroll_org': 'hrms',
-        'configure_biometric': 'hrms',
-        'manage_hr_tasks': 'hrms',
-        'manage_departments': 'hrms',
-        'manage_unit_timeline': 'units',
-        'edit_unit_btn': 'units',
-        'only_view_available_units': 'units',
-        'module_access_leads': 'leads',
-        'module_access_deals': 'deals',
-        'module_access_calls': 'calling',
-        'module_access_tasks': 'tasks',
-        'module_access_inventory': 'units',
-        'module_access_team': 'leads'
-      };
-
-      const requiredFeature = permissionToFeatureMap[permission];
+      const requiredFeature = getRequiredFeatureForPermission(permission)
       if (requiredFeature) {
-        return user.features.includes(requiredFeature as CRMFeature);
+        return user.features.includes(requiredFeature)
       }
     }
-    return true;
+    return true
   }
 
-  let hasPerm = false;
-  let hasAnyModulePerm = false;
+  const permissions = effectivePermissions ?? getEffectivePermissionsSync(user)
 
-  // ✅ Use the provided list if available (this is the most fresh data from context)
-  if (orgPermissions) {
-    hasPerm = orgPermissions.includes(permission)
-    hasAnyModulePerm = orgPermissions.some(p => p.startsWith('module_access_'))
-  }
-  // ✅ Fallback to user's own permissions (for Organization, HR, and custom overrides)
-  else if (user.permissions?.includes(permission)) {
-    hasPerm = true
-  } 
-  // ✅ Fallback to cache for manager/agent if orgPermissions not provided
-  else if (['manager', 'agent'].includes(user.role) && user.organization_id) {
-    const cached = organizationPermissionsCache.get(user.organization_id)
-    if (cached) {
-      hasPerm = cached.permissions.includes(permission)
-      hasAnyModulePerm = cached.permissions.some(p => p.startsWith('module_access_'))
-    }
+  if (permissions.includes(permission)) {
+    return true
   }
 
-  if (!hasAnyModulePerm && user.permissions) {
-    hasAnyModulePerm = user.permissions.some(p => p.startsWith('module_access_'))
-  }
-
-  if (!hasPerm && user.role === 'manager' && permission.startsWith('module_access_')) {
-    if (!hasAnyModulePerm) return true;
-  }
-
-  return hasPerm
+  return applyManagerModuleFallback(user, permission, permissions)
 }
 
-// Get all permissions for a user
 export async function getUserPermissions(user: CrmUserProfile | null): Promise<OrganizationPermission[]> {
-  if (!user) return []
+  if (!user) {
+    return []
+  }
 
-  // Administrator and Organization get full permissions (usually filtered by features in UI)
   if (user.role === 'administrator' || user.role === 'organization') {
     return getAvailablePermissions()
   }
 
-  // HR get permissions from their own record
-  if (user.role === 'hr') {
-    return user.permissions || []
+  const memberRole = asInternalMemberRole(user.role)
+  if (!memberRole) {
+    return validatePermissions((user.permissions ?? []).map(String))
   }
 
-  // Managers, Agents, and Other roles check their own permissions first (user-specific overrides)
-  // then fallback to organization permissions
-  const userSpecificPermissions = user.permissions || []
-  
-  if (['manager', 'agent'].includes(user.role)) {
-    const orgPermissions = await getOrganizationPermissions(user.organization_id)
-    // Merge user permissions with org permissions
-    const merged = Array.from(new Set([...userSpecificPermissions, ...orgPermissions]))
+  const orgId = user.organization_id
+  const orgPermissions = orgId ? await getOrganizationPermissions(orgId) : []
+  const orgFeaturesRaw = orgId ? await SessionContextApi.getOrganizationFeatures(orgId) : []
+  const orgFeatures = validateFeatures(
+    (Array.isArray(orgFeaturesRaw) ? orgFeaturesRaw : []).map(String)
+  )
 
-    if (user.role === 'manager') {
-      const hasAnyModulePerm = merged.some(p => p.startsWith('module_access_'));
-      if (!hasAnyModulePerm) {
-        const modulePerms: OrganizationPermission[] = [
-          'module_access_leads', 'module_access_deals', 'module_access_calls', 
-          'module_access_tasks', 'module_access_inventory', 'module_access_team'
-        ];
-        return Array.from(new Set([...merged, ...modulePerms]));
-      }
-    }
+  const resolved = resolveMemberEntitlements({
+    role: memberRole,
+    orgPermissions,
+    orgFeatures,
+    userPermissions: (user.permissions ?? null) as OrganizationPermission[] | null,
+    userFeatures: (user.features ?? null) as CRMFeature[] | null,
+  })
 
-    return merged
-  }
-
-  // Other role: ONLY use their own permissions (no organization inheritance)
-  if (user.role === 'other') {
-    return userSpecificPermissions
-  }
-
-  return userSpecificPermissions
+  return validatePermissions(resolved.permissions.map(String))
 }
 
 // Check if user can perform action

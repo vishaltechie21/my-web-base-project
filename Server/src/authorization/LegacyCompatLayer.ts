@@ -1,6 +1,6 @@
-import { supabase } from '../config/database.js';
 import type { AuthContext } from './types.js';
-import { loadAuthContext } from './authContextLoader.js';
+import { loadAuthContext, getOrganizationAuthMode } from './authContextLoader.js';
+import { AuthorizationService } from './AuthorizationService.js';
 
 export interface EnrichedUserResponse {
   user_id: string;
@@ -9,44 +9,46 @@ export interface EnrichedUserResponse {
   role: string;
   status: string;
   permissions: string[];
+  features?: string[];
   organization_id: string | null;
   system_role?: string | null;
   account_class?: string;
   designation_id?: string | null;
   manager_id?: string | null;
+  auth_mode?: string;
 }
 
 export class LegacyCompatLayer {
   /**
    * Adds new authorization fields without removing or renaming existing response keys.
-   * Safe when migration tables/columns are not yet applied (returns base user only).
+   * Permissions/features reflect effective entitlements (same as AuthorizationService).
    */
   static async enrichUserResponse(
     baseUser: EnrichedUserResponse
   ): Promise<EnrichedUserResponse> {
     try {
-      const ctx = await loadAuthContext(baseUser.user_id, baseUser.role, baseUser.organization_id);
+      const ctx = await loadAuthContext(
+        baseUser.user_id,
+        baseUser.role,
+        baseUser.organization_id
+      );
       if (!ctx) {
         return baseUser;
       }
 
-      const { data: extra } = await supabase
-        .from('users')
-        .select('manager_id, designation_id, system_role, account_class')
-        .eq('id', baseUser.user_id)
-        .maybeSingle();
-
-      if (!extra) {
-        return baseUser;
-      }
+      const allowedPermissions = AuthorizationService.getAllowedLegacyPermissionKeys(ctx);
+      const orgId = ctx.legacyRole === 'organization' ? ctx.userId : ctx.organizationId;
+      const authMode = await getOrganizationAuthMode(orgId ?? null);
 
       return {
         ...baseUser,
-        permissions: baseUser.permissions ?? ctx.permissions ?? [],
-        system_role: (extra.system_role as string | null) ?? ctx.systemRole,
-        account_class: (extra.account_class as string | undefined) ?? ctx.accountClass,
-        designation_id: (extra.designation_id as string | null) ?? ctx.designationId,
-        manager_id: (extra.manager_id as string | null) ?? null,
+        permissions: allowedPermissions,
+        features: ctx.features,
+        system_role: ctx.systemRole,
+        account_class: ctx.accountClass,
+        designation_id: ctx.designationId,
+        manager_id: ctx.managerId,
+        auth_mode: authMode,
       };
     } catch {
       return baseUser;
@@ -69,6 +71,7 @@ export class LegacyCompatLayer {
           : 'internal',
       organizationId: organizationId ?? null,
       designationId: null,
+      managerId: null,
       legacyRole: userRole,
       permissions: [],
       features: [],

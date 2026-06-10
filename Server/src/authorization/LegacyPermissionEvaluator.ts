@@ -22,19 +22,26 @@ export class LegacyPermissionEvaluator {
       return permissions.includes(legacyPermission);
     }
 
-    if (role === 'manager' || role === 'agent') {
+    if (role === 'manager' || role === 'agent' || role === 'other') {
       const hasPerm = permissions.includes(legacyPermission);
-      if (!hasPerm && role === 'manager' && legacyPermission.startsWith('module_access_')) {
-        const hasAnyModule = permissions.some((p) => p.startsWith('module_access_'));
-        if (!hasAnyModule) {
-          return true;
+      if (!hasPerm) {
+        if (role === 'manager' && legacyPermission.startsWith('module_access_')) {
+          const hasAnyModule = permissions.some((p) => p.startsWith('module_access_'));
+          if (!hasAnyModule) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      if (ctx.features && ctx.features.length > 0) {
+        const requiredFeature = legacyPermissionToFeature(legacyPermission);
+        if (requiredFeature && !ctx.features.includes(requiredFeature)) {
+          return false;
         }
       }
-      return hasPerm;
-    }
 
-    if (role === 'other') {
-      return permissions.includes(legacyPermission);
+      return true;
     }
 
     return permissions.includes(legacyPermission);
@@ -101,6 +108,14 @@ function legacyPermissionToFeature(legacyPermission: string): string | null {
     module_access_tasks: 'tasks',
     module_access_inventory: 'units',
     module_access_team: 'team_management',
+    module_access_hrms: 'hrms',
+    transfer_agents: 'team_management',
+    add_managers: 'team_management',
+    delete_managers: 'team_management',
+    add_agents: 'team_management',
+    delete_agents: 'team_management',
+    recruitment: 'hrms',
+    view_previous_month_attendance: 'hrms',
   };
 
   return map[legacyPermission] ?? null;

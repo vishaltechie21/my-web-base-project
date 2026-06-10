@@ -68,6 +68,15 @@ async function getOrganizationFeatures(organizationId: string | null): Promise<C
   }
 }
 
+/** Read cached org features for sync permission resolution (empty if cache miss). */
+export function getCachedOrganizationFeatures(organizationId: string): CRMFeature[] {
+  const cached = organizationFeaturesCache.get(organizationId)
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    return cached.features
+  }
+  return []
+}
+
 // Clear cache for a specific organization
 export function clearOrganizationFeaturesCache(organizationId: string) {
   organizationFeaturesCache.delete(organizationId)
@@ -104,8 +113,11 @@ export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeatur
     return validatedFeatures.includes(feature)
   }
 
-  // Managers, Agents, and Other roles inherit features from their organization
   if (['manager', 'agent', 'other'].includes(user.role)) {
+    if (Array.isArray(user.features) && user.features.length > 0) {
+      const userFeatures = validateFeatures(user.features as string[])
+      return userFeatures.includes(feature)
+    }
     const orgFeatures = await getOrganizationFeatures(user.organization_id)
     return orgFeatures.includes(feature)
   }
@@ -140,13 +152,16 @@ export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature,
     return validatedFeatures.includes(feature)
   }
 
-  // For managers/agents/other, use provided org features or check cache
   if (['manager', 'agent', 'other'].includes(user.role)) {
+    if (Array.isArray(user.features) && user.features.length > 0) {
+      const userFeatures = validateFeatures(user.features as string[])
+      return userFeatures.includes(feature)
+    }
+
     if (orgFeatures) {
       return orgFeatures.includes(feature)
     }
 
-    // Check cache
     if (user.organization_id) {
       const cached = organizationFeaturesCache.get(user.organization_id)
       if (cached) {
@@ -183,8 +198,10 @@ export async function getUserFeatures(user: CrmUserProfile | null): Promise<CRMF
     return validateFeatures((user.features || []) as string[])
   }
 
-  // Managers, Agents, and Other roles inherit features from their organization
   if (['manager', 'agent', 'other'].includes(user.role)) {
+    if (Array.isArray(user.features) && user.features.length > 0) {
+      return validateFeatures(user.features as string[])
+    }
     return await getOrganizationFeatures(user.organization_id)
   }
 

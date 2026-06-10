@@ -5,6 +5,7 @@ import {
   legacyPermissionToKey,
   permissionKeyToLegacy,
 } from './legacyPermissionMap.js';
+import { MODULE_ACTION_TO_LEGACY } from './moduleActionMap.js';
 
 const DEFAULT_SCOPE: PermissionScope = 'organization';
 
@@ -28,6 +29,14 @@ export class PermissionResolver {
   }
 
   static async canPermissionKey(ctx: AuthContext, permissionKey: string): Promise<boolean> {
+    const routeMapped = MODULE_ACTION_TO_LEGACY[permissionKey];
+    if (routeMapped) {
+      const legacyKeys = Array.isArray(routeMapped) ? routeMapped : [routeMapped];
+      return legacyKeys.some((legacyKey) =>
+        LegacyPermissionEvaluator.hasLegacyPermissionSyncAdmin(ctx, legacyKey)
+      );
+    }
+
     const legacyKey = permissionKeyToLegacy(permissionKey);
     if (!legacyKey) {
       return false;

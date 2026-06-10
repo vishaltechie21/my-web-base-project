@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./components/layout/AuthProvider";
+import { AuthorizationProvider } from "./components/layout/AuthorizationProvider";
 import { PermissionProvider } from "./components/layout/PermissionProvider";
 import { FeatureProvider } from "./components/layout/FeatureProvider";
 import { ModuleProvider } from "./components/layout/ModuleProvider";
@@ -172,6 +173,7 @@ export default function App() {
     <ErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
+          <AuthorizationProvider>
           <SocketProvider>
             <CallProvider>
               <PermissionProvider>
@@ -2894,6 +2896,7 @@ export default function App() {
               />
             </CallProvider>
           </SocketProvider>
+          </AuthorizationProvider>
         </AuthProvider>
       </BrowserRouter>
     </ErrorBoundary>

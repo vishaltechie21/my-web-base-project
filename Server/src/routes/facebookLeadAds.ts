@@ -1,17 +1,20 @@
 import { Router } from 'express';
 import { FacebookLeadAdsController } from '../controllers/facebookLeadAdsController.js';
 import { MetaOAuthController } from '../controllers/metaOAuthController.js';
+import { extractUserFromHeaders } from '../middleware/auth.js';
 
 const router = Router();
 
-// Facebook Lead Ads API routes
-router.post('/fetch-leads', FacebookLeadAdsController.fetchLeads);
-router.post('/fetch-lead-forms', FacebookLeadAdsController.fetchLeadForms);
-router.post('/fetch-active-forms-in-campaigns', FacebookLeadAdsController.fetchActiveFormsInCampaigns);
 router.get('/health', FacebookLeadAdsController.healthCheck);
-
-// OAuth routes
-router.get('/oauth/initiate', MetaOAuthController.initiateOAuth);
 router.get('/oauth/callback', MetaOAuthController.handleCallback);
+
+router.post('/fetch-leads', extractUserFromHeaders, FacebookLeadAdsController.fetchLeads);
+router.post('/fetch-lead-forms', extractUserFromHeaders, FacebookLeadAdsController.fetchLeadForms);
+router.post(
+  '/fetch-active-forms-in-campaigns',
+  extractUserFromHeaders,
+  FacebookLeadAdsController.fetchActiveFormsInCampaigns
+);
+router.get('/oauth/initiate', extractUserFromHeaders, MetaOAuthController.initiateOAuth);
 
 export default router;

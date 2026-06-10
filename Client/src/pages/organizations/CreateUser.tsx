@@ -1,15 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import Swal from 'sweetalert2'
-import { UserService } from '../../services/userService'
+import { UserService, type CreateUserRequest } from '../../services/userService'
 import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
 import {
   getAvailablePermissions,
   PERMISSION_DESCRIPTIONS,
   CRM_PERMISSIONS,
   HRMS_PERMISSIONS,
-  CORE_PERMISSIONS
+  CORE_PERMISSIONS,
+  getPermissionsForFeature,
+  isPermissionAvailableForFeatures,
+  stripPermissionsForFeatures,
 } from '../../utils/permissions'
+import { derivePermissionsForFeatures } from '../../utils/roleEntitlementDefaults'
 import type { CRMFeature, OrganizationPermission, CrmUserProfile } from '../../types/user'
 import { validateEmailFormat } from '../../utils/inputSanitizers'
 
@@ -99,6 +103,27 @@ export default function CreateUser() {
   const [fetchingData, setFetchingData] = useState(true)
   const isInitialLoad = useRef(true)
 
+  const getEffectiveFeatures = useCallback((
+    features: CRMFeature[] = selectedFeatures,
+    activeRole: typeof role = role
+  ): CRMFeature[] => {
+    if (activeRole === 'hr') {
+      return Array.from(new Set([...features, 'hrms']))
+    }
+    return features
+  }, [selectedFeatures, role])
+
+  const effectiveFeatures = getEffectiveFeatures()
+  const visibleCrmPermissions = CRM_PERMISSIONS.filter((perm) =>
+    isPermissionAvailableForFeatures(perm, effectiveFeatures)
+  )
+  const visibleHrmsPermissions = HRMS_PERMISSIONS.filter((perm) =>
+    isPermissionAvailableForFeatures(perm, effectiveFeatures)
+  )
+  const visibleCorePermissions = CORE_PERMISSIONS.filter((perm) =>
+    isPermissionAvailableForFeatures(perm, effectiveFeatures)
+  )
+
   // Close dropdown on click outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -143,11 +168,21 @@ export default function CreateUser() {
           setEmail(user.email || '')
           setPhone(user.phone || '')
           setDesignation(user.designation || '')
-          setRole(user.role as any)
+          const userRole = user.role as typeof role
+          setRole(userRole)
 
-          // Load explicit features and permissions overrides
-          setSelectedFeatures(user.features || [])
-          setSelectedPermissions(user.permissions || [])
+          const loadedFeatures = (user.features || []) as CRMFeature[]
+          let loadedPermissions = (user.permissions || []) as OrganizationPermission[]
+          if (loadedFeatures.length > 0 && loadedPermissions.length === 0) {
+            loadedPermissions = derivePermissionsForFeatures(loadedFeatures, userRole)
+          }
+          setSelectedFeatures(loadedFeatures)
+          setSelectedPermissions(
+            stripPermissionsForFeatures(
+              loadedPermissions,
+              getEffectiveFeatures(loadedFeatures, userRole)
+            )
+          )
 
           // Load reporting managers/supervisors into selectedMembers tags
           const supervisors: CrmUserProfile[] = []
@@ -174,7 +209,7 @@ export default function CreateUser() {
     }
 
     loadUserToEdit()
-  }, [userId, allUsers])
+  }, [userId, allUsers, getEffectiveFeatures])
 
   // Parse URL search parameters on mount (when allUsers are ready)
   useEffect(() => {
@@ -207,12 +242,24 @@ export default function CreateUser() {
 
   // Handlers
   const handleFeatureToggle = (feature: CRMFeature) => {
-    setSelectedFeatures((prev) =>
-      prev.includes(feature) ? prev.filter((f) => f !== feature) : [...prev, feature]
-    )
+    const isRemoving = selectedFeatures.includes(feature)
+    const nextFeatures = isRemoving
+      ? selectedFeatures.filter((f) => f !== feature)
+      : [...selectedFeatures, feature]
+
+    setSelectedFeatures(nextFeatures)
+
+    if (isRemoving) {
+      const removedPermissions = getPermissionsForFeature(feature)
+      setSelectedPermissions((prev) => prev.filter((p) => !removedPermissions.includes(p)))
+    }
   }
 
   const handlePermissionToggle = (permission: OrganizationPermission) => {
+    if (!isPermissionAvailableForFeatures(permission, effectiveFeatures)) {
+      return
+    }
+
     setSelectedPermissions((prev) =>
       prev.includes(permission) ? prev.filter((p) => p !== permission) : [...prev, permission]
     )
@@ -224,6 +271,7 @@ export default function CreateUser() {
 
   const handleClearFeatures = () => {
     setSelectedFeatures([])
+    setSelectedPermissions([])
   }
 
   const handleSelectAllPermissions = () => {
@@ -303,7 +351,13 @@ export default function CreateUser() {
 
     try {
       setLoading(true)
-      const payload: any = {
+      const resolvedFeatures = getEffectiveFeatures()
+      const resolvedPermissions = stripPermissionsForFeatures(
+        selectedPermissions,
+        resolvedFeatures
+      )
+
+      const sharedFields = {
         name,
         email: email.trim(),
         phone: phone.trim() || undefined,
@@ -311,23 +365,27 @@ export default function CreateUser() {
         reporting_manager_id: resolvedReportingManagerId,
         hr_manager_id: resolvedHrManagerId,
         designation: designation.trim() || null,
-        features: selectedFeatures,
-        permissions: selectedPermissions
-      }
-
-      if (password.trim()) {
-        payload.password = password.trim()
+        features: resolvedFeatures,
+        permissions: resolvedPermissions,
       }
 
       let success = false
       let msg = ''
 
       if (isEditMode && userId) {
-        const response = await UserService.updateEmployeeProfile(userId, payload)
+        const updatePayload: Partial<CrmUserProfile> = {
+          ...sharedFields,
+          ...(password.trim() ? { password: password.trim() } : {}),
+        }
+        const response = await UserService.updateEmployeeProfile(userId, updatePayload)
         success = !!response
         msg = 'User profile updated successfully!'
       } else {
-        const response = await UserService.createUser(payload)
+        const createPayload: CreateUserRequest = {
+          ...sharedFields,
+          ...(password.trim() ? { password: password.trim() } : {}),
+        }
+        const response = await UserService.createUser(createPayload)
         success = response.success
         msg = `User created successfully!`
         if (response.tempPassword) {
@@ -347,16 +405,26 @@ export default function CreateUser() {
       } else {
         throw new Error('Operation failed')
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err)
+      const message = err instanceof Error ? err.message : 'An error occurred.'
       Swal.fire({
         icon: 'error',
         title: isEditMode ? 'Update Failed' : 'Creation Failed',
-        text: err.message || 'An error occurred.'
+        text: message
       })
     } finally {
       setLoading(false)
     }
+  }
+
+  if (fetchingData) {
+    return (
+      <div className="mx-auto flex min-h-[400px] w-full max-w-7xl items-center justify-center px-4 py-6">
+        <i className="fas fa-spinner fa-spin text-2xl text-primary" aria-hidden="true"></i>
+        <span className="sr-only">Loading user form...</span>
+      </div>
+    )
   }
 
   return (
@@ -518,7 +586,7 @@ export default function CreateUser() {
                 </span>
                 <select
                   value={role}
-                  onChange={(e) => setRole(e.target.value as any)}
+                  onChange={(e) => setRole(e.target.value as 'hr' | 'manager' | 'agent' | 'other')}
                   className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-primary focus:border-primary border-gray-300 bg-white"
                 >
                   <option value="agent">Agent</option>
@@ -701,7 +769,12 @@ export default function CreateUser() {
                   CRM / Lead Pipeline
                 </h3>
                 <div className="space-y-2">
-                  {CRM_PERMISSIONS.map((perm) => {
+                  {visibleCrmPermissions.length === 0 && (
+                    <p className="text-xs text-neutral-500 italic">
+                      Select a CRM module on the left to configure permissions.
+                    </p>
+                  )}
+                  {visibleCrmPermissions.map((perm) => {
                     const isChecked = selectedPermissions.includes(perm)
                     const desc = PERMISSION_DESCRIPTIONS[perm] || perm
                     return (
@@ -731,7 +804,12 @@ export default function CreateUser() {
                   HRMS (Attendance, Leaves, Payroll)
                 </h3>
                 <div className="space-y-2">
-                  {HRMS_PERMISSIONS.map((perm) => {
+                  {visibleHrmsPermissions.length === 0 && (
+                    <p className="text-xs text-neutral-500 italic">
+                      Enable the HRMS module to configure HR permissions.
+                    </p>
+                  )}
+                  {visibleHrmsPermissions.map((perm) => {
                     const isChecked = selectedPermissions.includes(perm)
                     const desc = PERMISSION_DESCRIPTIONS[perm] || perm
                     return (
@@ -761,7 +839,12 @@ export default function CreateUser() {
                   Core Team Management
                 </h3>
                 <div className="space-y-2">
-                  {CORE_PERMISSIONS.map((perm) => {
+                  {visibleCorePermissions.length === 0 && (
+                    <p className="text-xs text-neutral-500 italic">
+                      Enable Team Management to configure team permissions.
+                    </p>
+                  )}
+                  {visibleCorePermissions.map((perm) => {
                     const isChecked = selectedPermissions.includes(perm)
                     const desc = PERMISSION_DESCRIPTIONS[perm] || perm
                     return (

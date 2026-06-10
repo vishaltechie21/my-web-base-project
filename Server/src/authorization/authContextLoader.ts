@@ -3,6 +3,8 @@ import type { AuthContext, OrgAuthMode } from './types.js';
 import { inferAccountClassFromLegacyRole } from './accountClass.js';
 import { mapLegacyRoleToSystemRole } from './systemRoleMap.js';
 import { parseAuthMode } from './authMode.js';
+import { UserProvisioningService } from './UserProvisioningService.js';
+import { resolveMemberEntitlements } from './roleEntitlementDefaults.js';
 
 interface UserAuthRow {
   id: string;
@@ -11,59 +13,69 @@ interface UserAuthRow {
   account_class: string | null;
   organization_id: string | null;
   designation_id: string | null;
+  manager_id: string | null;
   permissions: string[] | null;
   features: string[] | null;
   is_approved: boolean | null;
 }
 
-const MANAGER_DEFAULT_MODULE_PERMISSIONS = [
-  'module_access_leads',
-  'module_access_deals',
-  'module_access_calls',
-  'module_access_tasks',
-  'module_access_inventory',
-  'module_access_team',
-];
+const ORG_ENTITLEMENTS_TTL_MS = 5 * 60 * 1000;
+const AUTH_MODE_TTL_MS = 5 * 60 * 1000;
 
-async function resolveEffectiveEntitlements(
-  row: UserAuthRow
+const orgEntitlementsCache = new Map<
+  string,
+  { permissions: string[]; features: string[]; expiresAt: number }
+>();
+const authModeCache = new Map<string, { mode: OrgAuthMode; expiresAt: number }>();
+
+async function getOrgEntitlements(
+  organizationId: string
 ): Promise<{ permissions: string[]; features: string[] }> {
+  const cached = orgEntitlementsCache.get(organizationId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { permissions: cached.permissions, features: cached.features };
+  }
+
+  const entitlements = await UserProvisioningService.getOrganizationEntitlements(organizationId);
+  orgEntitlementsCache.set(organizationId, {
+    ...entitlements,
+    expiresAt: Date.now() + ORG_ENTITLEMENTS_TTL_MS,
+  });
+  return entitlements;
+}
+
+function resolveEffectiveEntitlements(
+  row: UserAuthRow,
+  orgEntitlements: { permissions: string[]; features: string[] } | null
+): { permissions: string[]; features: string[] } {
   const role = row.role ?? 'other';
-  let permissions = Array.isArray(row.permissions) ? row.permissions.map(String) : [];
-  let features = Array.isArray(row.features) ? row.features.map(String) : [];
+  const orgPerms = orgEntitlements?.permissions ?? [];
+  const orgFeatures = orgEntitlements?.features ?? [];
 
-  if ((role === 'manager' || role === 'agent') && row.organization_id) {
-    const { data: orgUser } = await supabase
-      .from('users')
-      .select('permissions, features')
-      .eq('id', row.organization_id)
-      .eq('role', 'organization')
-      .maybeSingle();
-
-    const orgPermissions = Array.isArray(orgUser?.permissions)
-      ? orgUser.permissions.map(String)
-      : [];
-    const orgFeatures = Array.isArray(orgUser?.features) ? orgUser.features.map(String) : [];
-
-    permissions = Array.from(new Set([...permissions, ...orgPermissions]));
-
-    if (role === 'manager') {
-      const hasModulePerm = permissions.some((permission) => permission.startsWith('module_access_'));
-      if (!hasModulePerm) {
-        permissions = Array.from(new Set([...permissions, ...MANAGER_DEFAULT_MODULE_PERMISSIONS]));
-      }
-    }
-
-    if (features.length === 0) {
-      features = orgFeatures;
-    }
+  if (
+    orgEntitlements &&
+    (role === 'manager' || role === 'agent' || role === 'hr' || role === 'other')
+  ) {
+    return resolveMemberEntitlements({
+      role,
+      orgPermissions: orgPerms,
+      orgFeatures: orgFeatures,
+      userPermissions: row.permissions,
+      userFeatures: row.features,
+    });
   }
 
-  if (role === 'hr' && features.length === 0) {
-    features = ['hrms'];
-  }
+  const explicitPermissions = Array.isArray(row.permissions) ? row.permissions.map(String) : null;
+  const explicitFeatures = Array.isArray(row.features) ? row.features.map(String) : null;
 
-  return { permissions, features };
+  return {
+    permissions: UserProvisioningService.resolvePermissionsForRole(
+      role,
+      explicitPermissions,
+      orgPerms
+    ),
+    features: UserProvisioningService.resolveFeaturesForRole(role, explicitFeatures, orgFeatures),
+  };
 }
 
 export async function loadAuthContext(
@@ -76,7 +88,7 @@ export async function loadAuthContext(
   const fullSelect = await supabase
     .from('users')
     .select(
-      'id, role, system_role, account_class, organization_id, designation_id, permissions, features, is_approved'
+      'id, role, system_role, account_class, organization_id, designation_id, manager_id, permissions, features, is_approved'
     )
     .eq('id', userId)
     .maybeSingle();
@@ -97,6 +109,7 @@ export async function loadAuthContext(
       system_role: null,
       account_class: null,
       designation_id: null,
+      manager_id: null,
     };
   } else {
     data = fullSelect.data as UserAuthRow | null;
@@ -112,7 +125,19 @@ export async function loadAuthContext(
     ?? inferAccountClassFromLegacyRole(legacyRole);
   const systemRole = (row.system_role as AuthContext['systemRole'])
     ?? mapLegacyRoleToSystemRole(legacyRole);
-  const { permissions, features } = await resolveEffectiveEntitlements(row);
+
+  let orgEntitlements: { permissions: string[]; features: string[] } | null = null;
+  const orgIdForMerge =
+    legacyRole === 'organization' ? row.id : row.organization_id;
+
+  if (
+    orgIdForMerge &&
+    (legacyRole === 'manager' || legacyRole === 'agent')
+  ) {
+    orgEntitlements = await getOrgEntitlements(String(orgIdForMerge));
+  }
+
+  const { permissions, features } = resolveEffectiveEntitlements(row, orgEntitlements);
 
   return {
     userId: row.id,
@@ -121,6 +146,7 @@ export async function loadAuthContext(
     accountClass,
     organizationId: row.organization_id ?? jwtOrganizationId ?? null,
     designationId: row.designation_id ?? null,
+    managerId: row.manager_id ?? null,
     legacyRole,
     permissions,
     features,
@@ -133,16 +159,28 @@ export async function getOrganizationAuthMode(organizationId: string | null): Pr
     return 'legacy_only';
   }
 
+  const cached = authModeCache.get(organizationId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.mode;
+  }
+
   const { data } = await supabase
     .from('organizations')
     .select('settings')
     .eq('id', organizationId)
     .maybeSingle();
 
-  if (!data?.settings || typeof data.settings !== 'object') {
-    return 'legacy_only';
+  let mode: OrgAuthMode = 'legacy_only';
+  if (data?.settings && typeof data.settings === 'object') {
+    const settings = data.settings as Record<string, unknown>;
+    mode = parseAuthMode(settings.auth_mode);
   }
 
-  const settings = data.settings as Record<string, unknown>;
-  return parseAuthMode(settings.auth_mode);
+  authModeCache.set(organizationId, { mode, expiresAt: Date.now() + AUTH_MODE_TTL_MS });
+  return mode;
+}
+
+export function clearAuthorizationCaches(): void {
+  orgEntitlementsCache.clear();
+  authModeCache.clear();
 }

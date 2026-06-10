@@ -6,6 +6,10 @@ import { LegacyPermissionEvaluator } from './LegacyPermissionEvaluator.js';
 import { PartnerAccessAdapter } from './PartnerAccessAdapter.js';
 import { PermissionResolver } from './PermissionResolver.js';
 import { ALL_LEGACY_PERMISSION_KEYS, legacyPermissionToKey } from './legacyPermissionMap.js';
+import {
+  evaluateLegacyModuleAction,
+  getLegacyPermissionsForModuleAction,
+} from './moduleActionMap.js';
 
 export class AuthorizationService {
   static async getOrgAuthMode(ctx: AuthContext): Promise<OrgAuthMode> {
@@ -25,10 +29,14 @@ export class AuthorizationService {
       return PartnerAccessAdapter.can(ctx, module, action, resource);
     }
 
-    const legacyPermission = this.moduleActionToLegacy(module, action);
-    const legacyResult = legacyPermission
-      ? LegacyPermissionEvaluator.hasLegacyPermissionSyncAdmin(ctx, legacyPermission)
-      : false;
+    const legacyPermissions = getLegacyPermissionsForModuleAction(module, action);
+    const legacyResult =
+      legacyPermissions.length === 0
+        ? true
+        : evaluateLegacyModuleAction(module, action, (legacyPermission) =>
+            LegacyPermissionEvaluator.hasLegacyPermissionSyncAdmin(ctx, legacyPermission)
+          );
+    const legacyPermission = legacyPermissions[0] ?? null;
 
     const newResult = await PermissionResolver.canPermissionKey(
       ctx,
@@ -81,6 +89,13 @@ export class AuthorizationService {
     return PermissionResolver.resolveEffectivePermissions(ctx);
   }
 
+  /** Effective allowed legacy permission strings (single source for UI + API). */
+  static getAllowedLegacyPermissionKeys(ctx: AuthContext): string[] {
+    return ALL_LEGACY_PERMISSION_KEYS.filter((legacyPermission) =>
+      LegacyPermissionEvaluator.hasLegacyPermissionSyncAdmin(ctx, legacyPermission)
+    );
+  }
+
   static async runParityCheck(ctx: AuthContext): Promise<
     Array<{ legacyPermission: string; legacyResult: boolean; newResult: boolean }>
   > {
@@ -106,19 +121,7 @@ export class AuthorizationService {
     return mismatches;
   }
 
-  private static moduleActionToLegacy(module: string, action: string): string | null {
-    const candidates = ALL_LEGACY_PERMISSION_KEYS.filter((legacy) => {
-      const mapped = legacyPermissionToKey(legacy);
-      return mapped === `${module}.${action}` || mapped?.startsWith(`${module}.`);
-    });
-
-    if (candidates.length === 1) {
-      return candidates[0] ?? null;
-    }
-
-    const direct = ALL_LEGACY_PERMISSION_KEYS.find(
-      (legacy) => legacyPermissionToKey(legacy) === `${module}.${action}`
-    );
-    return direct ?? null;
+  static getLegacyPermissionsForAction(module: string, action: string): string[] {
+    return getLegacyPermissionsForModuleAction(module, action);
   }
 }

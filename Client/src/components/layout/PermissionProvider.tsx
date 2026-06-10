@@ -2,16 +2,23 @@ import { useEffect, useState, useCallback } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import type { OrganizationPermission } from '../../types/user'
-import { hasPermissionSync, getUserPermissions } from '../../utils/permissions'
+import {
+  hasPermissionSync,
+  getUserPermissions,
+  getEffectivePermissionsSync,
+} from '../../utils/permissions'
 import { PermissionsContext } from './permissions-context'
-import { mapToCrmUserProfile } from '../../types/user'
+import { useAuthorization } from './authorization-context'
+import { isEnforcedAuthMode } from '../../services/authorizationService'
 import { supabase } from '../../lib/supabase'
-import { UserService } from '../../services/userService'
 
 export function PermissionProvider({ children }: { children: ReactNode }) {
   const { data: user, loading } = useProfile()
+  const { bundle, isLoading: authLoading } = useAuthorization()
   const [permissions, setPermissions] = useState<OrganizationPermission[]>([])
   const [permissionsLoading, setPermissionsLoading] = useState(true)
+
+  const useServerBundle = bundle !== null && isEnforcedAuthMode(bundle.auth_mode)
 
   const loadPermissions = useCallback(async () => {
     if (!user) {
@@ -20,33 +27,33 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
       return
     }
 
+    if (useServerBundle && bundle) {
+      setPermissions(bundle.legacy_permissions)
+      setPermissionsLoading(false)
+      return
+    }
+
     setPermissionsLoading(true)
     try {
-      // Fetch fresh user data to get latest permissions
-      const rawUser = await UserService.getUserById(user.id);
-      const freshProfile = rawUser ? mapToCrmUserProfile(rawUser) : null;
-      
-      if (freshProfile) {
-        const userPermissions = await getUserPermissions(freshProfile)
-        setPermissions(userPermissions)
-      } else {
-        setPermissions(user.permissions || [])
-      }
+      const userPermissions = await getUserPermissions(user)
+      setPermissions(userPermissions)
     } catch (error) {
       console.error('Error loading permissions:', error)
-      setPermissions(user.permissions || [])
+      setPermissions(getEffectivePermissionsSync(user))
     } finally {
       setPermissionsLoading(false)
     }
-  }, [user])
+  }, [user, useServerBundle, bundle])
 
-  // Load permissions when user changes
   useEffect(() => {
-    loadPermissions()
+    void loadPermissions()
+  }, [loadPermissions])
 
-    if (!user) return
+  useEffect(() => {
+    if (!user || useServerBundle) {
+      return
+    }
 
-    // Set up real-time subscription for the current user
     const channel = supabase
       .channel(`user-permissions-${user.id}`)
       .on(
@@ -58,8 +65,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
           filter: `id=eq.${user.id}`,
         },
         () => {
-          // Re-fetch permissions when the user record changes (e.g., permissions column updated)
-          loadPermissions()
+          void loadPermissions()
         }
       )
       .subscribe()
@@ -67,9 +73,15 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [user, loadPermissions])
+  }, [user, useServerBundle, loadPermissions])
 
   const checkPermission = (permission: OrganizationPermission): boolean => {
+    if (useServerBundle && bundle) {
+      if (bundle.legacy_permissions.includes(permission)) {
+        return true
+      }
+      return user ? hasPermissionSync(user, permission, bundle.legacy_permissions) : false
+    }
     return hasPermissionSync(user, permission, permissions)
   }
 
@@ -79,7 +91,7 @@ export function PermissionProvider({ children }: { children: ReactNode }) {
         user,
         permissions,
         hasPermission: checkPermission,
-        isLoading: loading || permissionsLoading,
+        isLoading: loading || authLoading || permissionsLoading,
         refreshPermissions: loadPermissions
       }}
     >

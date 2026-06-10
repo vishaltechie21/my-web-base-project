@@ -1,9 +1,9 @@
 import type { Response, NextFunction } from 'express';
 import type { CustomRequest } from '../../middleware/auth.js';
-import { loadAuthContext } from '../authContextLoader.js';
+import { loadAuthContext, getOrganizationAuthMode } from '../authContextLoader.js';
 import { AuthorizationService } from '../AuthorizationService.js';
 import { shouldEnforceNewAuthorization } from '../authMode.js';
-import { getOrganizationAuthMode } from '../authContextLoader.js';
+import { hasModuleActionMapping } from '../moduleActionMap.js';
 
 export function authorize(module: string, action: string) {
   return async (req: CustomRequest, res: Response, next: NextFunction): Promise<void> => {
@@ -21,11 +21,20 @@ export function authorize(module: string, action: string) {
         return;
       }
 
-      const ctx = await loadAuthContext(req.userId, req.userRole, req.organizationId);
+      if (!hasModuleActionMapping(module, action)) {
+        next();
+        return;
+      }
+
+      const ctx =
+        req.authContext ?? (await loadAuthContext(req.userId, req.userRole, req.organizationId));
+
       if (!ctx) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
         return;
       }
+
+      req.authContext = ctx;
 
       const allowed = await AuthorizationService.can(ctx, module, action);
       if (!allowed) {
@@ -33,7 +42,6 @@ export function authorize(module: string, action: string) {
         return;
       }
 
-      req.authContext = ctx;
       next();
     } catch (error) {
       console.error('[authorize] Error:', error);
