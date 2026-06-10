@@ -610,8 +610,31 @@ export default function PlotDetailsModal({
       if (!formData.sold_date.trim()) {
         newErrors.sold_date = `${UI_TERMINOLOGY.SOLD_DATE} is required`
       }
-      if (formData.status === 'sold' && !formData.expected_registry_date.trim()) {
-        newErrors.expected_registry_date = 'Expected Registry Date is required'
+      if (formData.status === 'sold') {
+        if (!formData.expected_registry_date.trim()) {
+          newErrors.expected_registry_date = 'Expected Registry Date is required'
+        }
+        if (!formData.overdue_price_date.trim()) {
+          newErrors.overdue_price_date = 'Overdue Price Date is required'
+        } else {
+          const opDate = new Date(formData.overdue_price_date)
+          const tomorrow = new Date()
+          tomorrow.setDate(tomorrow.getDate() + 1)
+          tomorrow.setHours(0, 0, 0, 0)
+          if (isNaN(opDate.getTime())) {
+            newErrors.overdue_price_date = 'Overdue Price Date must be a valid date'
+          } else if (opDate < tomorrow) {
+            newErrors.overdue_price_date = 'Overdue Price Date must be a future date'
+          }
+        }
+        if (!formData.overdue_price.trim()) {
+          newErrors.overdue_price = 'Overdue Price is required'
+        } else {
+          const opPrice = Number(formData.overdue_price)
+          if (isNaN(opPrice) || opPrice <= 0) {
+            newErrors.overdue_price = 'Overdue Price must be greater than 0'
+          }
+        }
       }
       if (formData.status === 'registry' && !formData.registry_date.trim()) {
         newErrors.registry_date = 'Registry Date is required'
@@ -1617,23 +1640,30 @@ export default function PlotDetailsModal({
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-neutral-600 mb-1">
-                    Overdue Price Date
+                    Overdue Price Date <span className="text-error">*</span>
                   </label>
                   <input
                     type="date"
                     value={formData.overdue_price_date}
                     onChange={(e) => updateField('overdue_price_date', e.target.value)}
                     min={new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().slice(0, 10)}
-                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.overdue_price_date
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                     disabled={submitting || isEffectivelyReadOnly}
+                    required
                   />
+                  {errors.overdue_price_date && (
+                    <p className="text-error text-xs mt-1">{errors.overdue_price_date}</p>
+                  )}
                   <p className="text-xs text-neutral-500 mt-1">
                     Date after which overdue price applies. Only future dates allowed.
                   </p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-neutral-600 mb-1">
-                    Overdue Price
+                    Overdue Price <span className="text-error">*</span>
                   </label>
                   <input
                     type="number"
@@ -1641,9 +1671,16 @@ export default function PlotDetailsModal({
                     onChange={(e) => updateField('overdue_price', e.target.value)}
                     placeholder="Enter overdue price"
                     min="0"
-                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.overdue_price
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                     disabled={submitting || isEffectivelyReadOnly}
+                    required
                   />
+                  {errors.overdue_price && (
+                    <p className="text-error text-xs mt-1">{errors.overdue_price}</p>
+                  )}
                   <p className="text-xs text-neutral-500 mt-1">
                     Price to apply after overdue date.
                   </p>
