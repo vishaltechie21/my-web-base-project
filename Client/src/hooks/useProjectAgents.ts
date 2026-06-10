@@ -1,18 +1,19 @@
 import { useState, useEffect, useCallback } from 'react'
-import type { Agent } from '../types/assignment'
+import type { CrmUserProfile } from '../types/user'
+
+type ProjectMember = Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>
 import { ProjectAgentService } from '../services/projectAgentService'
 import { RuleManagementService } from '../services/ruleManagementService'
-import type { CrmUserProfile } from '../types/user'
 
 /**
  * Hook for managing project agent assignments
- * Handles loading agents, tracking assignments, and managing protected/locked agents
+ * Handles loading members, tracking assignments, and managing protected/locked members
  */
 export const useProjectAgents = (
   projectId: string | undefined,
   profile: CrmUserProfile | null | undefined
 ) => {
-  const [availableAgents, setAvailableAgents] = useState<Agent[]>([])
+  const [availableAgents, setAvailableAgents] = useState<ProjectMember[]>([])
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
   const [initialAssignedAgentIds, setInitialAssignedAgentIds] = useState<string[]>([])
   const [loadingAgents, setLoadingAgents] = useState(false)
@@ -24,15 +25,9 @@ export const useProjectAgents = (
 
     try {
       setLoadingAgents(true)
-      // Load available agents
-      const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
-      // Filter to ensure only agents (not other roles)
-      const agentOnlyList = agents.filter(a => a.role === 'agent').map(a => ({
-        ...a,
-        role: 'agent' as const,
-        parent_id: a.parent_id ?? undefined
-      }));
-      setAvailableAgents(agentOnlyList)
+      // Load all available members
+      const members = await RuleManagementService.getAvailableMembers(profile.organization_id)
+      setAvailableAgents(members)
 
       // Load assigned agents for this project
       const projectAgents = await ProjectAgentService.getProjectAgents(projectId)
@@ -47,15 +42,15 @@ export const useProjectAgents = (
 
       // Check which agents are protected (assigned via rules or other projects)
       const protectedSet = new Set<string>()
-      for (const agent of agents) {
-        const protectionStatus = await ProjectAgentService.isAgentProtected(agent.id)
+      for (const member of members) {
+        const protectionStatus = await ProjectAgentService.isAgentProtected(member.id)
         if (protectionStatus.isProtected) {
-          protectedSet.add(agent.id)
+          protectedSet.add(member.id)
         }
       }
       setProtectedAgentIds(protectedSet)
     } catch (error) {
-      console.error('Error loading agents:', error)
+      console.error('Error loading members:', error)
     } finally {
       setLoadingAgents(false)
     }
@@ -84,4 +79,3 @@ export const useProjectAgents = (
     reloadAgents: loadAgents
   }
 }
-

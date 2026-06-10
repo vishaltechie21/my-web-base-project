@@ -291,6 +291,18 @@ export class RuleManagementService {
     return users.filter((user) => this.isAssignableAgentRole(user.role));
   }
 
+  /**
+   * Fetches all active members in the organization regardless of role.
+   * Used for project assignments where any team member can be assigned.
+   */
+  static async getAvailableMembers(organizationId: string): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
+    return this.fetchUsers({
+      organizationId,
+      status: 'active'
+      // No role filter — include agents, managers, HR, etc.
+    });
+  }
+
   static async getManagersWithAgentCounts(organizationId: string): Promise<Manager[]> {
     const managers = await this.fetchUsers({
       organizationId,

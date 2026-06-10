@@ -246,6 +246,15 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'module_access_inventory' as OrganizationPermission]))
         : perms.filter((p) => p !== 'module_access_inventory')
+    },
+    {
+      id: 'overdue_units_page',
+      label: 'Overdue Units page',
+      icon: 'fas fa-clock',
+      checked: (perms) => perms.includes('module_access_inventory'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'module_access_inventory' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'module_access_inventory')
     }
   ],
   hrms: [
@@ -332,8 +341,11 @@ export default function CreateUser() {
   const isInitialLoad = useRef(true)
   const [expandedFeatures, setExpandedFeatures] = useState<CRMFeature[]>([])
   const [coreExpanded, setCoreExpanded] = useState(false)
-  const [crmExpanded, setCrmExpanded] = useState(false)
   const [hrmsExpanded, setHrmsExpanded] = useState(false)
+  // CRM sub-group expanded state: each feature group is independently collapsible, all closed by default
+  const [crmGroupExpanded, setCrmGroupExpanded] = useState<Record<string, boolean>>({})
+  const toggleCrmGroup = (key: string) =>
+    setCrmGroupExpanded((prev) => ({ ...prev, [key]: !prev[key] }))
 
   const toggleFeatureExpand = (feature: CRMFeature, e: React.MouseEvent) => {
     e.stopPropagation()
@@ -1122,49 +1134,134 @@ export default function CreateUser() {
                 </div>
               )}
 
-              {/* CRM Permissions Section */}
-              {visibleCrmPermissions.length > 0 && (
-                <div className="border border-gray-100 rounded-lg p-2 bg-gray-50/50">
-                  <div
-                    onClick={() => setCrmExpanded(!crmExpanded)}
-                    className="flex items-center justify-between cursor-pointer py-1.5 hover:bg-gray-100 rounded-md px-2 transition-colors mb-2"
-                  >
-                    <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center">
-                      <i className="fas fa-chart-line mr-1.5"></i> CRM Permissions ({visibleCrmPermissions.length})
-                    </h3>
-                    <i className={`fas fa-chevron-${crmExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
-                  </div>
-                  {crmExpanded && (
-                    <div className="grid grid-cols-1 gap-2.5 mt-2">
-                      {visibleCrmPermissions.map((perm) => {
-                        const isChecked = selectedPermissions.includes(perm)
-                        const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                        return (
-                          <label
-                            key={perm}
-                            className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                              isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'leads', perm)}
-                              className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                            />
-                            <div>
-                              <div className="font-semibold text-neutral-700 capitalize">
-                                {perm.replace(/_/g, ' ')}
-                              </div>
-                              <div className="text-neutral-500 mt-0.5">{desc}</div>
-                            </div>
-                          </label>
-                        )
-                      })}
+              {/* CRM Permissions — grouped by feature module */}
+              {visibleCrmPermissions.length > 0 && (() => {
+                // Define the feature sub-groups with label, icon, and which permissions belong
+                // Permissions already shown as "Page Access" checkboxes on the left — exclude from right panel to avoid duplicates
+                const PAGE_LEVEL_PERMS = new Set<OrganizationPermission>([
+                  // Leads page checkboxes
+                  'access_leads', 'access_leads_readonly', 'export_leads',
+                  // Deals page checkboxes
+                  'access_deals', 'access_won_deals', 'access_lost_deals', 'access_reopen_requests',
+                  // Tasks page checkboxes
+                  'access_open_tasks', 'access_closed_tasks', 'access_task_performance',
+                  // Calling page checkboxes
+                  'access_call_history', 'access_caller_desk',
+                  // Assignment Rules page checkbox
+                  'manage_assignment_rules',
+                  // Units page checkboxes
+                  'module_access_inventory',
+                  // Team Management page checkbox
+                  'module_access_team',
+                  // Integrations page checkboxes
+                  'access_whatsapp', 'access_google_ads',
+                ])
+
+                const crmFeatureGroups: Array<{ key: string; label: string; icon: string; perms: OrganizationPermission[] }> = [
+                  {
+                    key: 'leads',
+                    label: 'Leads',
+                    icon: 'fas fa-user-tag',
+                    // Excluded: access_leads, access_leads_readonly, export_leads (page checkboxes)
+                    perms: [
+                      'module_access_leads', 'access_lead_profile',
+                      'access_agent_filter_leads'
+                    ] as OrganizationPermission[]
+                  },
+                  {
+                    key: 'deals',
+                    label: 'Deals',
+                    icon: 'fas fa-handshake',
+                    // Excluded: access_deals, access_won_deals, access_lost_deals, access_reopen_requests (page checkboxes)
+                    perms: [
+                      'module_access_deals', 'export_deals', 'access_agent_filter_deals'
+                    ] as OrganizationPermission[]
+                  },
+                  {
+                    key: 'tasks',
+                    label: 'Tasks & Activities',
+                    icon: 'fas fa-tasks',
+                    // Excluded: access_open_tasks, access_closed_tasks, access_task_performance (page checkboxes)
+                    perms: [
+                      'module_access_tasks', 'create_task', 'export_tasks', 'access_agent_filter_tasks'
+                    ] as OrganizationPermission[]
+                  },
+                  {
+                    key: 'calling',
+                    label: 'Calling',
+                    icon: 'fas fa-phone-alt',
+                    // Excluded: access_call_history, access_caller_desk (page checkboxes)
+                    perms: [
+                      'module_access_calls', 'export_calls', 'access_agent_filter', 'access_agent_filter_calls'
+                    ] as OrganizationPermission[]
+                  },
+                  {
+                    key: 'units',
+                    label: 'Units / Inventory',
+                    icon: 'fas fa-warehouse',
+                    // Excluded: module_access_inventory (page checkbox)
+                    perms: [
+                      'manage_unit_timeline', 'edit_unit_btn',
+                      'can_export_units', 'only_view_available_units'
+                    ] as OrganizationPermission[]
+                  },
+                  // Rules, Team Management, Integrations removed — all their perms are already page checkboxes
+                ].filter((group) => !group.perms.every((p) => PAGE_LEVEL_PERMS.has(p)))
+
+                return crmFeatureGroups.map(({ key, label, icon, perms }) => {
+                  // Only show permissions that are visible (feature enabled)
+                  const groupPerms = perms.filter((p) => visibleCrmPermissions.includes(p))
+                  if (groupPerms.length === 0) return null
+
+                  const isOpen = !!crmGroupExpanded[key]
+                  const checkedCount = groupPerms.filter((p) => selectedPermissions.includes(p)).length
+
+                  return (
+                    <div key={key} className="border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                      <div
+                        onClick={() => toggleCrmGroup(key)}
+                        className="flex items-center justify-between cursor-pointer py-1.5 hover:bg-gray-100 rounded-md px-2 transition-colors"
+                      >
+                        <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center">
+                          <i className={`${icon} mr-1.5`}></i>
+                          {label}
+                          <span className="ml-1.5 font-normal normal-case text-neutral-400">({checkedCount}/{groupPerms.length})</span>
+                        </h3>
+                        <i className={`fas fa-chevron-${isOpen ? 'up' : 'down'} text-xs text-neutral-400`}></i>
+                      </div>
+                      {isOpen && (
+                        <div className="grid grid-cols-1 gap-2.5 mt-2">
+                          {groupPerms.map((perm) => {
+                            const isChecked = selectedPermissions.includes(perm)
+                            const desc = PERMISSION_DESCRIPTIONS[perm] || perm
+                            return (
+                              <label
+                                key={perm}
+                                className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                                  isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'leads', perm)}
+                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                                />
+                                <div>
+                                  <div className="font-semibold text-neutral-700 capitalize">
+                                    {perm.replace(/_/g, ' ')}
+                                  </div>
+                                  <div className="text-neutral-500 mt-0.5">{desc}</div>
+                                </div>
+                              </label>
+                            )
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              )}
+                  )
+                })
+              })()}
 
               {/* HRMS Permissions Section */}
               {visibleHrmsPermissions.length > 0 && (

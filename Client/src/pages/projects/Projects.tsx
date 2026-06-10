@@ -183,8 +183,8 @@ export default function Projects() {
     e.stopPropagation()
     if (!project.agents || project.agents.length === 0) {
       void Swal.fire({
-        title: 'No Agents',
-        text: 'This project has no assigned agents.',
+        title: 'No Members',
+        text: 'This project has no assigned members.',
         icon: 'info'
       })
       return
@@ -212,7 +212,7 @@ export default function Projects() {
     `
 
     void Swal.fire({
-      title: `<span class="text-neutral-800 font-bold">Project Agents</span>`,
+      title: `<span class="text-neutral-800 font-bold">Project Members</span>`,
       html: agentsListHtml,
       width: '400px',
       showConfirmButton: true,
@@ -681,7 +681,7 @@ export default function Projects() {
                       )}
                     </div>
                     {project.agents && project.agents.length > 0 && (
-                      <span className="text-[9px] font-bold text-neutral-400 uppercase tracking-wider">Agents</span>
+                      <span className="text-[9px] font-bold text-neutral-400 uppercase tracking-wider">Members</span>
                     )}
                   </div>
 
