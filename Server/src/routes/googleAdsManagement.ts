@@ -4,12 +4,9 @@ import { extractUserFromHeaders } from '../middleware/auth.js';
 
 const router = Router();
 
-// Current user's linked Google Ads account (requires session headers)
-router.get(
-  '/account/me',
-  extractUserFromHeaders,
-  GoogleAdsManagementController.getMyGoogleAdsAccount
-);
+router.use(extractUserFromHeaders);
+
+router.get('/account/me', GoogleAdsManagementController.getMyGoogleAdsAccount);
 
 // Sync operations
 router.post('/sync/all', GoogleAdsManagementController.syncAllData);

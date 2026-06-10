@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+﻿import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import Swal from 'sweetalert2'
-import { AI_AGENT_TYPE, getAgentType, mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
+import { mapToCrmUserProfile, type CrmUserProfile } from '../../types/user'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
@@ -362,74 +362,6 @@ export default function MyOrganization() {
       fetchOrganizationDetails()
     }
   }, [profile, fetchOrganizationDetails])
-
-  const filteredManagers = managers.filter(manager => {
-    const term = searchTerm.toLowerCase()
-    const name = manager.name || ''
-    const email = manager.email || ''
-    const phone = manager.phone || ''
-
-    const matchesSearch =
-      name.toLowerCase().includes(term) ||
-      email.toLowerCase().includes(term) ||
-      phone.toLowerCase().includes(term)
-
-    // Apply field filters
-    const matchesFilters = checkFilterMatch(manager, zohoFilters)
-
-    return matchesSearch && matchesFilters
-  });
-
-  const filteredHrs = hrs.filter(hr => {
-    const term = searchTerm.toLowerCase()
-    const name = hr.name || ''
-    const email = hr.email || ''
-    const phone = hr.phone || ''
-
-    const matchesSearch =
-      name.toLowerCase().includes(term) ||
-      email.toLowerCase().includes(term) ||
-      phone.toLowerCase().includes(term)
-
-    // Apply field filters
-    const matchesFilters = checkFilterMatch(hr, zohoFilters)
-
-    return matchesSearch && matchesFilters
-  });
-
-  const filteredOthers = others.filter(other => {
-    const term = searchTerm.toLowerCase()
-    const name = other.name || ''
-    const email = other.email || ''
-    const phone = other.phone || ''
-
-    const matchesSearch =
-      name.toLowerCase().includes(term) ||
-      email.toLowerCase().includes(term) ||
-      phone.toLowerCase().includes(term)
-
-    // Apply field filters
-    const matchesFilters = checkFilterMatch(other, zohoFilters)
-
-    return matchesSearch && matchesFilters
-  });
-
-  const filteredAgents = agents.filter(agent => {
-    const term = searchTerm.toLowerCase()
-    const name = agent.name || ''
-    const email = agent.email || ''
-    const phone = agent.phone || ''
-
-    const matchesSearch =
-      name.toLowerCase().includes(term) ||
-      email.toLowerCase().includes(term) ||
-      phone.toLowerCase().includes(term)
-
-    // Apply field filters
-    const matchesFilters = checkFilterMatch(agent, zohoFilters)
-
-    return matchesSearch && matchesFilters
-  });
 
   const handleViewAgents = async (manager: CrmUserProfile) => {
     setSelectedManager(manager)
@@ -1583,6 +1515,40 @@ export default function MyOrganization() {
   const totalHrs = hrs.length
   const totalOthers = others.length
 
+  const metricCardConfig: Record<
+    string,
+    { title: string; value: number; icon: string; subtext: string; variant: string }
+  > = {
+    managers: {
+      title: 'Managers',
+      value: managers.length,
+      icon: 'fas fa-user-tie',
+      subtext: 'Across all teams',
+      variant: 'primary',
+    },
+    agents: {
+      title: 'Total Agents',
+      value: totalAgents,
+      icon: 'fas fa-users',
+      subtext: 'Active in org',
+      variant: 'info',
+    },
+    hrs: {
+      title: 'HR Members',
+      value: totalHrs,
+      icon: 'fas fa-id-badge',
+      subtext: 'Human resources',
+      variant: 'success',
+    },
+    others: {
+      title: 'Other Members',
+      value: totalOthers,
+      icon: 'fas fa-user',
+      subtext: 'Additional roles',
+      variant: 'warning',
+    },
+  }
+
   // Helpers for avatars
   const getInitials = (name?: string | null): string => {
     if (!name) return '??'
@@ -1663,7 +1629,9 @@ export default function MyOrganization() {
           (user.designation || '').toLowerCase().includes(term)
 
         const matchesFilters = checkFilterMatch(user, zohoFilters)
-        return matchesSearch && matchesFilters
+        const matchesRole =
+          selectedRoleFilter === 'all' || user.role === selectedRoleFilter
+        return matchesSearch && matchesFilters && matchesRole
       })
       .sort((a, b) => {
         const nameA = (a.name || '').toLowerCase()
@@ -1673,10 +1641,11 @@ export default function MyOrganization() {
       })
   }
 
-  const filteredManagersWithSearch = filterAndSortUsers(managers)
-  const filteredHrsSorted = filterAndSortUsers(hrs)
-  const filteredOthersSorted = filterAndSortUsers(others)
-  
+  const filteredManagers = filterAndSortUsers(managers)
+  const filteredHrs = filterAndSortUsers(hrs)
+  const filteredOthers = filterAndSortUsers(others)
+  const filteredAgents = filterAndSortUsers(agents)
+
   const filteredAgentsList = filterAndSortUsers(allOrganizationAgents)
   const getReportingAgents = (managerId: string) => {
     return filteredAgentsList.filter(a => a.parent_id === managerId)
@@ -1745,7 +1714,13 @@ export default function MyOrganization() {
                   />
                 </div>
 
-               
+                
+
+          
+
+             
+
+                
 
                 {/* Filters */}
                 <button
@@ -1762,6 +1737,10 @@ export default function MyOrganization() {
                   )}
                 </button>
 
+                
+
+              
+
                 {/* Add User */}
                 <button
                   className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-primary text-white hover:bg-primary-dark shadow-sm"
@@ -1775,36 +1754,39 @@ export default function MyOrganization() {
             </div>
           </div>
 
-          {/* ── Stats Cards ──────────────────────────────────────── */}
+          {/* ── Stats Cards (drag to reorder) ───────────────────── */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <StatCard
-              title="Managers"
-              value={managers.length}
-              icon="fas fa-user-tie"
-              subtext="Across all teams"
-              variant="primary"
-            />
-            <StatCard
-              title="Total Agents"
-              value={totalAgents}
-              icon="fas fa-users"
-              subtext="Active in org"
-              variant="info"
-            />
-            <StatCard
-              title="Active Members"
-              value={activeCount}
-              icon="fas fa-chart-bar"
-              subtext="Online members"
-              variant="success"
-            />
-            <StatCard
-              title="Departments"
-              value={departmentsCount}
-              icon="fas fa-building"
-              subtext="Active departments"
-              variant="warning"
-            />
+            {cardOrder.map((cardKey, index) => {
+              const config = metricCardConfig[cardKey]
+              if (!config) return null
+              return (
+                <StatCard
+                  key={cardKey}
+                  title={config.title}
+                  value={config.value}
+                  icon={config.icon}
+                  subtext={config.subtext}
+                  variant={config.variant}
+                  draggable
+                  onDragStart={(e) => handleDragStart(e, index)}
+                  onDragOver={(e) => handleDragOver(e, index)}
+                  onDrop={(e) => handleDrop(e, index)}
+                  onDragEnd={handleDragEnd}
+                  isDragging={draggedIndex === index}
+                  isDragOver={dragOverIndex === index}
+                />
+              )
+            })}
+          </div>
+          <div className="mb-6 flex flex-wrap gap-4 text-sm text-neutral-600">
+            <span>
+              <i className="fas fa-chart-bar mr-1 text-success" aria-hidden="true"></i>
+              {activeCount} active member{activeCount !== 1 ? 's' : ''}
+            </span>
+            <span>
+              <i className="fas fa-building mr-1 text-warning" aria-hidden="true"></i>
+              {departmentsCount} department{departmentsCount !== 1 ? 's' : ''}
+            </span>
           </div>
 
           {/* ── Pending Users Section ─────────────────────────────── */}
@@ -1935,7 +1917,7 @@ export default function MyOrganization() {
                       Members
                       <span className="ml-1 text-sm font-medium text-neutral-500 bg-neutral-100 rounded-full px-2 py-0.5">
                         {viewMode === 'hierarchy'
-                          ? `${filteredManagersWithSearch.length + filteredHrsSorted.length + filteredOthersSorted.length + filteredStandaloneAgents.length} listed`
+                          ? `${filteredManagers.length + filteredHrs.length + filteredOthers.length + filteredStandaloneAgents.length} listed`
                           : `${filteredFlatMembers.length} total`}
                       </span>
                     </h2>
@@ -1974,7 +1956,7 @@ export default function MyOrganization() {
               {viewMode === 'hierarchy' ? (
                 <>
                   {/* Managers & Reporting Agents */}
-                  {filteredManagersWithSearch.map((mgr) => {
+                  {filteredManagers.map((mgr) => {
                     const isExp = expandedManagers[mgr.id] !== false
                     const isSel = selectedMember?.id === mgr.id
                     const repAgents = getReportingAgents(mgr.id)
@@ -2007,13 +1989,24 @@ export default function MyOrganization() {
                           <div className={`org-status-dot ${mgr.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={mgr.status}></div>
                           
                           <div className="org-actions-row">
+                            <button
+                              className="org-btn org-btn-sm"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                void handleViewAgents(mgr)
+                              }}
+                              title="View agents"
+                            >
+                              <i className="fas fa-users" style={{ fontSize: '12px' }} aria-hidden="true"></i>
+                            </button>
                             <button 
                               className="org-btn org-btn-sm" 
                               onClick={(e) => {
                                 e.stopPropagation()
-                                navigate(`/organization/team/create?role=agent&managerId=${mgr.id}`)
+                                setSelectedManagerForAgent(mgr)
+                                setShowAddAgentModal(true)
                               }}
-                              title="Add agent"
+                              title="Quick add agent"
                             >
                               <i className="fas fa-user-plus" style={{ fontSize: '12px' }} aria-hidden="true"></i>
                             </button>
@@ -2021,9 +2014,9 @@ export default function MyOrganization() {
                               className="org-btn org-btn-sm" 
                               onClick={(e) => {
                                 e.stopPropagation()
-                                navigate(`/organization/team/create?userId=${mgr.id}`)
+                                handleEditManager(mgr)
                               }}
-                              title="Edit"
+                              title="Quick edit"
                             >
                               <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
                             </button>
@@ -2075,9 +2068,9 @@ export default function MyOrganization() {
                                         className="org-btn org-btn-sm" 
                                         onClick={(e) => {
                                           e.stopPropagation()
-                                          navigate(`/organization/team/create?userId=${ag.id}`)
+                                          handleEditAgent(ag)
                                         }}
-                                        title="Edit"
+                                        title="Quick edit"
                                       >
                                         <i className="fas fa-edit" style={{ fontSize: '12px' }} aria-hidden="true"></i>
                                       </button>
@@ -2119,7 +2112,7 @@ export default function MyOrganization() {
                   })}
 
                   {/* HR Members (Standalone Top-Level) */}
-                  {filteredHrsSorted.map((hr) => {
+                  {filteredHrs.map((hr) => {
                     const isSel = selectedMember?.id === hr.id
                     return (
                       <div 
@@ -2164,7 +2157,7 @@ export default function MyOrganization() {
                   })}
 
                   {/* Other Members (Standalone Top-Level) */}
-                  {filteredOthersSorted.map((other) => {
+                  {filteredOthers.map((other) => {
                     const isSel = selectedMember?.id === other.id
                     return (
                       <div 
@@ -2558,9 +2551,34 @@ export default function MyOrganization() {
                     <button className="org-sa-btn" onClick={() => navigate(`/organization/team/create?userId=${selectedMember.id}`)}>
                       <i className="fas fa-edit" aria-hidden="true"></i> Edit Profile & Overrides
                     </button>
+                    {(selectedMember.role === 'manager' || selectedMember.role === 'agent') && (
+                      <button
+                        className="org-sa-btn"
+                        onClick={() => {
+                          if (selectedMember.role === 'manager') {
+                            handleEditManager(selectedMember)
+                          } else {
+                            handleEditAgent(selectedMember)
+                          }
+                        }}
+                      >
+                        <i className="fas fa-pen" aria-hidden="true"></i> Quick Edit
+                      </button>
+                    )}
+                    {selectedMember.role === 'manager' && (
+                      <button
+                        className="org-sa-btn"
+                        onClick={() => {
+                          setSelectedManagerForAgent(selectedMember)
+                          setShowAddAgentModal(true)
+                        }}
+                      >
+                        <i className="fas fa-user-plus" aria-hidden="true"></i> Quick Add Agent
+                      </button>
+                    )}
                     {selectedMember.role === 'manager' && (
                       <button className="org-sa-btn" onClick={() => navigate(`/organization/team/create?role=agent&managerId=${selectedMember.id}`)}>
-                        <i className="fas fa-user-plus" aria-hidden="true"></i> Add Agent Under Manager
+                        <i className="fas fa-user-plus" aria-hidden="true"></i> Add Agent (Full Form)
                       </button>
                     )}
                     {selectedMember.role === 'agent' && profile?.role !== 'administrator' && (
@@ -2607,7 +2625,92 @@ export default function MyOrganization() {
 
 
 
+        {/* Manager agents panel */}
+        {showAgents && selectedManager && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className="w-full max-w-2xl rounded-lg bg-white shadow-xl border border-neutral-200 max-h-[80vh] flex flex-col">
+              <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
+                <div>
+                  <h3 className="text-lg font-semibold text-neutral-900">
+                    Agents under {selectedManager.name}
+                  </h3>
+                  <p className="text-sm text-neutral-500">{filteredAgents.length} agent(s)</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseAgents}
+                  className="text-neutral-500 hover:text-neutral-800"
+                  aria-label="Close agents panel"
+                >
+                  <i className="fas fa-times" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div className="overflow-y-auto divide-y divide-neutral-100 px-6 py-2">
+                {filteredAgents.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-neutral-500">No agents assigned yet.</p>
+                ) : (
+                  filteredAgents.map((agent) => (
+                    <div key={agent.id} className="flex items-center justify-between py-3 gap-3">
+                      <div>
+                        <div className="font-medium text-neutral-900">{agent.name}</div>
+                        <div className="text-sm text-neutral-500">{agent.email}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className="org-btn org-btn-sm"
+                        onClick={() => handleEditAgent(agent)}
+                      >
+                        <i className="fas fa-edit" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Modals rendering */}
+        {showAddManagerModal && (
+          <AddManagerModal
+            onClose={() => setShowAddManagerModal(false)}
+            onCreateManager={handleCreateManager}
+          />
+        )}
+
+        {showAddAgentModal && selectedManagerForAgent && (
+          <AddAgentModal
+            manager={selectedManagerForAgent}
+            onClose={() => {
+              setShowAddAgentModal(false)
+              setSelectedManagerForAgent(null)
+            }}
+            onCreateAgent={handleCreateAgent}
+          />
+        )}
+
+        {showEditManagerModal && selectedManagerForEdit && (
+          <EditManagerModal
+            manager={selectedManagerForEdit}
+            onClose={() => {
+              setShowEditManagerModal(false)
+              setSelectedManagerForEdit(null)
+            }}
+            onUpdate={handleUpdateManager}
+          />
+        )}
+
+        {showEditAgentModal && selectedAgentForEdit && (
+          <EditAgentModal
+            agent={selectedAgentForEdit}
+            onClose={() => {
+              setShowEditAgentModal(false)
+              setSelectedAgentForEdit(null)
+            }}
+            onUpdate={handleUpdateAgent}
+          />
+        )}
+
         {showLeadAssignmentModal && selectedAgent && (
           <LeadAssignmentModal
             user={selectedAgent}

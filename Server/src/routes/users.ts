@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { UserController } from '../controllers/userController.js';
 import { authenticateJWT, authorizeRole } from '../middleware/auth.js';
-import { authorize } from '../authorization/middleware/authorize.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
 
@@ -15,19 +15,18 @@ router.use(authenticateJWT);
 router.post(
   '/organizations',
   authorizeRole(['administrator']),
-  authorize('users', 'create_organization'),
   UserController.createOrganization
 );
 router.post(
   '/managers',
   authorizeRole(['administrator', 'organization']),
-  authorize('users', 'add_managers'),
+  authz.users.addManagers,
   UserController.createManager
 );
 router.post(
   '/agents',
   authorizeRole(['administrator', 'organization', 'manager']),
-  authorize('users', 'add_agents'),
+  authz.users.addAgents,
   UserController.createAgent
 );
 router.get('/agents', UserController.listAgents);
@@ -38,15 +37,16 @@ router.put('/permissions/:role', authorizeRole(['organization', 'administrator']
 
 // Employee/HRMS routes
 router.get('/profile/:id', UserController.getEmployeeProfile);
-router.put('/profile/:id', UserController.updateEmployeeProfile);
+router.put('/profile/:id', authz.users.update, UserController.updateEmployeeProfile);
 router.get('/hierarchy/:id', UserController.getEmployeeHierarchy);
 router.get('/departments', UserController.getDepartments);
 router.get('/designations', UserController.getDesignations);
 router.get('/:id', UserController.getUserById);
-router.get('/', UserController.listUsers);
+router.get('/', authz.users.view, UserController.listUsers);
 router.post(
   '/',
   authorizeRole(['administrator', 'organization', 'hr']),
+  authz.users.create,
   UserController.createUser
 );
 

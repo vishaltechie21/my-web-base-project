@@ -1108,8 +1108,8 @@ export class UserController {
         organizationId: orgId,
         managerId: r_manager_id,
         designationName: designation || null,
-        permissions: permissions || null,
-        features: features || null
+        permissions: Array.isArray(permissions) ? permissions : null,
+        features: Array.isArray(features) ? features : null,
       });
 
       // Query the fully populated user row
@@ -1278,19 +1278,72 @@ export class UserController {
    */
   static async updateEmployeeProfile(req: Request, res: Response): Promise<void> {
     try {
-      const { id } = req.params;
+      const { id: userId } = req.params;
+      if (!userId) {
+        res.status(400).json({ success: false, error: 'User id is required' });
+        return;
+      }
 
-      // Safely strip non-database fields from frontend payloads (e.g. document collections)
-      const { documents, password, ...updateFields } = req.body;
+      const {
+        documents,
+        password,
+        permissions,
+        features,
+        designation,
+        reporting_manager_id,
+        hr_manager_id,
+        role,
+        ...updateFields
+      } = req.body;
 
-      const updateData: any = {
+      const { data: existingUser, error: existingError } = await supabase
+        .from('users')
+        .select('id, role, organization_id, reporting_manager_id, permissions, features, designation')
+        .eq('id', userId)
+        .single();
+
+      if (existingError || !existingUser) {
+        res.status(404).json({ success: false, error: 'User not found' });
+        return;
+      }
+
+      const resolvedRole = (role ?? existingUser.role ?? 'other').toLowerCase();
+      const resolvedReportingManagerId =
+        reporting_manager_id === '' ? null : (reporting_manager_id ?? existingUser.reporting_manager_id ?? null);
+      const resolvedHrManagerId = hr_manager_id === '' ? null : hr_manager_id ?? null;
+
+      const updateData: Record<string, unknown> = {
         ...updateFields,
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       };
 
-      // Sanitize UUID fields - convert empty strings to null to avoid Postgres errors
-      const uuidFields = ['parent_id', 'reporting_manager_id', 'hr_manager_id', 'organization_id', 'shift_id', 'working_day_plan_id'];
-      uuidFields.forEach(field => {
+      if (role !== undefined) {
+        updateData.role = resolvedRole;
+      }
+      if (reporting_manager_id !== undefined) {
+        updateData.reporting_manager_id = resolvedReportingManagerId;
+        updateData.manager_id = resolvedReportingManagerId;
+      }
+      if (hr_manager_id !== undefined) {
+        updateData.hr_manager_id = resolvedHrManagerId;
+      }
+      if (designation !== undefined) {
+        updateData.designation = designation;
+      }
+      if (resolvedRole === 'agent') {
+        updateData.parent_id = resolvedReportingManagerId ?? existingUser.organization_id;
+      }
+
+      const uuidFields = [
+        'parent_id',
+        'reporting_manager_id',
+        'hr_manager_id',
+        'organization_id',
+        'shift_id',
+        'working_day_plan_id',
+        'manager_id',
+      ];
+      uuidFields.forEach((field) => {
         if (updateData[field] === '') {
           updateData[field] = null;
         }
@@ -1298,22 +1351,54 @@ export class UserController {
 
       if (password) {
         updateData.password_hash = await hashPassword(password);
-        updateData.temp_password = password; // Preserve existing behavior of storing temp password
+        updateData.temp_password = password;
       }
 
-      // console.log(`[UserController] Updating profile ${id}:`, JSON.stringify(updateData, null, 2));
-
-      const { data, error } = await supabase
-        .from('users')
-        .update(updateData)
-        .eq('id', id)
-        .select()
-        .single();
+      const { error } = await supabase.from('users').update(updateData).eq('id', userId);
 
       if (error) {
-        console.error(`[UserController] Error updating profile ${id}:`, error);
+        console.error(`[UserController] Error updating profile ${userId}:`, error);
         throw error;
       }
+
+      const shouldProvision =
+        Array.isArray(permissions) ||
+        Array.isArray(features) ||
+        role !== undefined ||
+        designation !== undefined ||
+        reporting_manager_id !== undefined;
+
+      if (shouldProvision) {
+        const resolvedPermissions = Array.isArray(permissions)
+          ? permissions
+          : (existingUser.permissions as string[] | null);
+        const resolvedFeatures = Array.isArray(features)
+          ? features
+          : (existingUser.features as string[] | null);
+        const resolvedDesignation =
+          designation !== undefined ? designation : (existingUser.designation as string | null);
+
+        await UserProvisioningService.afterUserCreated({
+          userId,
+          legacyRole: resolvedRole,
+          organizationId: existingUser.organization_id ?? null,
+          managerId: resolvedReportingManagerId,
+          designationName: resolvedDesignation,
+          permissions: resolvedPermissions,
+          features: resolvedFeatures,
+        });
+      }
+
+      const { data, error: fetchError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (fetchError) {
+        throw fetchError;
+      }
+
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Internal server error' });

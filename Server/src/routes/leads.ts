@@ -1,18 +1,17 @@
 import { Router } from 'express';
 import { LeadsController } from '../controllers/leadsController.js';
 import { extractUserFromHeaders } from '../middleware/auth.js';
-import { authorize } from '../authorization/middleware/authorize.js';
+import { authz } from '../authorization/routeAuthorizers.js';
 
 const router = Router();
 
-// Apply auth middleware to all routes
 router.use(extractUserFromHeaders);
 
-const viewLeads = authorize('leads', 'view');
-const createLead = authorize('leads', 'create');
-const updateLead = authorize('leads', 'update');
-const deleteLead = authorize('leads', 'delete');
-const exportLeads = authorize('leads', 'export');
+const viewLeads = authz.leads.view;
+const createLead = authz.leads.create;
+const updateLead = authz.leads.update;
+const deleteLead = authz.leads.delete;
+const exportLeads = authz.leads.export;
 
 // Special routes first to avoid catching :id
 router.post('/import', viewLeads, LeadsController.importLeads);

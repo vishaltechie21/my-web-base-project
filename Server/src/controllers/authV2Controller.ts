@@ -1,8 +1,7 @@
 import type { Response } from 'express';
 import type { CustomRequest } from '../middleware/auth.js';
-import { loadAuthContext } from '../authorization/authContextLoader.js';
+import { loadAuthContext, getOrganizationAuthMode } from '../authorization/authContextLoader.js';
 import { AuthorizationService } from '../authorization/AuthorizationService.js';
-import { getOrganizationAuthMode } from '../authorization/authContextLoader.js';
 
 export class AuthV2Controller {
   static async getPermissions(req: CustomRequest, res: Response): Promise<void> {
@@ -13,7 +12,8 @@ export class AuthV2Controller {
         return;
       }
 
-      const ctx = await loadAuthContext(userId, req.userRole, req.organizationId);
+      const ctx =
+        req.authContext ?? (await loadAuthContext(userId, req.userRole, req.organizationId));
       if (!ctx) {
         res.status(404).json({ success: false, error: 'User not found' });
         return;
@@ -21,7 +21,7 @@ export class AuthV2Controller {
 
       const orgId = ctx.legacyRole === 'organization' ? ctx.userId : ctx.organizationId;
       const authMode = await getOrganizationAuthMode(orgId ?? null);
-      const permissions = await AuthorizationService.getEffectivePermissions(ctx);
+      const legacyPermissions = AuthorizationService.getAllowedLegacyPermissionKeys(ctx);
 
       res.json({
         success: true,
@@ -30,8 +30,8 @@ export class AuthV2Controller {
           system_role: ctx.systemRole,
           account_class: ctx.accountClass,
           designation_id: ctx.designationId,
-          permissions,
-          legacy_permissions: ctx.permissions,
+          legacy_permissions: legacyPermissions,
+          features: ctx.features,
         },
       });
     } catch (error) {

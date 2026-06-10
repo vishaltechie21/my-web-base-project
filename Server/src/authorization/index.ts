@@ -10,7 +10,11 @@ export type {
 
 export { AuthorizationService } from './AuthorizationService.js';
 export { LegacyCompatLayer } from './LegacyCompatLayer.js';
-export { loadAuthContext, getOrganizationAuthMode } from './authContextLoader.js';
+export {
+  loadAuthContext,
+  getOrganizationAuthMode,
+  clearAuthorizationCaches,
+} from './authContextLoader.js';
 export { authorize } from './middleware/authorize.js';
 export { UserProvisioningService } from './UserProvisioningService.js';
 export { DesignationService } from './DesignationService.js';

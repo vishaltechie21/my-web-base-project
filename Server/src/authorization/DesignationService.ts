@@ -65,4 +65,31 @@ export class DesignationService {
 
     return { id: String(inserted.id), name: String(inserted.name) };
   }
+
+  /** In-memory cache for bulk sync — key: `${organizationId}:${slug}` */
+  static async getOrCreateCached(
+    cache: Map<string, string>,
+    organizationId: string,
+    name: string
+  ): Promise<string | null> {
+    const trimmed = name.trim();
+    if (!trimmed || !organizationId) {
+      return null;
+    }
+
+    const titleSlug = slugify(trimmed, trimmed);
+    const cacheKey = `${organizationId}:${titleSlug}`;
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
+
+    const designation = await this.getOrCreate(organizationId, trimmed);
+    if (!designation?.id) {
+      return null;
+    }
+
+    cache.set(cacheKey, designation.id);
+    return designation.id;
+  }
 }

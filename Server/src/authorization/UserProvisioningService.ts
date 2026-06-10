@@ -4,15 +4,9 @@ import { inferAccountClassFromLegacyRole, isPartnerLegacyRole } from './accountC
 import { DesignationService } from './DesignationService.js';
 import { ReportingClosureService } from './ReportingClosureService.js';
 import { slugify } from './utils/slugify.js';
-
-const MANAGER_DEFAULT_MODULE_PERMISSIONS = [
-  'module_access_leads',
-  'module_access_deals',
-  'module_access_calls',
-  'module_access_tasks',
-  'module_access_inventory',
-  'module_access_team',
-] as const;
+import { clearAuthorizationCaches } from './authContextLoader.js';
+import { EntitlementService } from './EntitlementService.js';
+import { resolveMemberEntitlements } from './roleEntitlementDefaults.js';
 
 export interface ProvisionUserInput {
   userId: string;
@@ -29,6 +23,32 @@ export interface ProvisionOrganizationInput {
   name: string;
   organizationToken?: string | null;
   status?: string;
+}
+
+export interface OrgEntitlements {
+  permissions: string[];
+  features: string[];
+}
+
+export interface SyncUserRow {
+  id: string;
+  role: string;
+  organization_id: string | null;
+  parent_id: string | null;
+  reporting_manager_id: string | null;
+  manager_id: string | null;
+  permissions: string[] | null;
+  features: string[] | null;
+  designation: string | null;
+}
+
+export interface SyncAuthorizationResult {
+  dryRun: boolean;
+  usersSynced: number;
+  orgsActivated: number;
+  closureOrgsRebuilt: number;
+  skippedPartners: number;
+  errors: string[];
 }
 
 export class UserProvisioningService {
@@ -52,6 +72,37 @@ export class UserProvisioningService {
     };
   }
 
+  private static isExplicitEntitlements(value: string[] | null | undefined): value is string[] {
+    return value !== null && value !== undefined;
+  }
+
+  /**
+   * Legacy rows often store `[]` before provisioning — treat as inherit-from-org, not deny-all.
+   * Used by sync backfill only; Create/Edit User provisioning keeps `[]` as intentional via isExplicitEntitlements.
+   */
+  static normalizeLegacyExplicitEntitlements(
+    value: string[] | null | undefined
+  ): string[] | null {
+    if (value === null || value === undefined) {
+      return null;
+    }
+    if (!Array.isArray(value) || value.length === 0) {
+      return null;
+    }
+    return value.map(String);
+  }
+
+  /** True when the user row has a non-empty per-user entitlement override (Create/Edit User or partial grant). */
+  static hasUserLevelEntitlementOverride(
+    permissions: string[] | null | undefined,
+    features: string[] | null | undefined
+  ): boolean {
+    return (
+      (Array.isArray(permissions) && permissions.length > 0) ||
+      (Array.isArray(features) && features.length > 0)
+    );
+  }
+
   static resolvePermissionsForRole(
     legacyRole: string,
     explicit: string[] | null | undefined,
@@ -68,14 +119,14 @@ export class UserProvisioningService {
     }
 
     if (role === 'manager' || role === 'agent') {
-      const base = explicit && explicit.length > 0 ? explicit : [...orgPermissions];
-      if (role === 'manager') {
-        const hasModulePerm = base.some((permission) => permission.startsWith('module_access_'));
-        if (!hasModulePerm) {
-          return Array.from(new Set([...base, ...MANAGER_DEFAULT_MODULE_PERMISSIONS]));
-        }
-      }
-      return base;
+      const resolved = resolveMemberEntitlements({
+        role,
+        orgPermissions,
+        orgFeatures: [],
+        userPermissions: this.isExplicitEntitlements(explicit) ? explicit : null,
+        userFeatures: null,
+      });
+      return resolved.permissions;
     }
 
     return explicit ?? [];
@@ -97,7 +148,14 @@ export class UserProvisioningService {
     }
 
     if (role === 'manager' || role === 'agent') {
-      return explicit && explicit.length > 0 ? explicit : [...orgFeatures];
+      const resolved = resolveMemberEntitlements({
+        role,
+        orgPermissions: [],
+        orgFeatures,
+        userPermissions: null,
+        userFeatures: this.isExplicitEntitlements(explicit) ? explicit : null,
+      });
+      return resolved.features;
     }
 
     return explicit ?? [];
@@ -117,16 +175,15 @@ export class UserProvisioningService {
         ? await this.getOrganizationEntitlements(organizationId)
         : { permissions: [], features: [] };
 
-    const permissions = this.resolvePermissionsForRole(
-      legacyRole,
-      input.permissions,
-      orgEntitlements.permissions
-    );
-    const features = this.resolveFeaturesForRole(
-      legacyRole,
-      input.features,
-      orgEntitlements.features
-    );
+    const memberResolved = resolveMemberEntitlements({
+      role: legacyRole,
+      orgPermissions: orgEntitlements.permissions,
+      orgFeatures: orgEntitlements.features,
+      userPermissions: input.permissions ?? null,
+      userFeatures: input.features ?? null,
+    });
+    const permissions = memberResolved.permissions;
+    const features = memberResolved.features;
 
     const designationName =
       (input.designationName?.trim() ||
@@ -170,7 +227,7 @@ export class UserProvisioningService {
         status: input.status ?? 'active',
         organization_token: input.organizationToken ?? null,
         owner_user_id: input.organizationId,
-        settings: { auth_mode: 'legacy_only' },
+        settings: { auth_mode: 'dual' },
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'id' }
@@ -231,5 +288,213 @@ export class UserProvisioningService {
     if (options?.rebuildReportingClosure !== false) {
       await ReportingClosureService.rebuildForOrganization(organizationId);
     }
+  }
+
+  static buildSyncFields(
+    row: SyncUserRow,
+    orgEntitlements: OrgEntitlements
+  ): Record<string, unknown> | null {
+    const legacyRole = String(row.role ?? 'other').toLowerCase();
+    if (isPartnerLegacyRole(legacyRole)) {
+      return null;
+    }
+
+    const organizationId =
+      legacyRole === 'organization' ? row.id : row.organization_id;
+    const managerId =
+      row.manager_id ?? row.reporting_manager_id ?? row.parent_id ?? null;
+
+    const { permissions, features } = resolveMemberEntitlements({
+      role: legacyRole,
+      orgPermissions: orgEntitlements.permissions,
+      orgFeatures: orgEntitlements.features,
+      userPermissions: row.permissions,
+      userFeatures: row.features,
+    });
+
+    const designationName =
+      (typeof row.designation === 'string' && row.designation.trim()) ||
+      DesignationService.defaultNameForLegacyRole(legacyRole);
+
+    const fields: Record<string, unknown> = {
+      permissions,
+      features,
+      designation: designationName,
+      system_role: mapLegacyRoleToSystemRole(legacyRole),
+      account_class: 'internal',
+      manager_id: legacyRole === 'organization' ? null : managerId,
+      updated_at: new Date().toISOString(),
+    };
+
+    return fields;
+  }
+
+  static async syncAllInternalUsers(options?: {
+    dryRun?: boolean;
+    activateDual?: boolean;
+  }): Promise<SyncAuthorizationResult> {
+    const dryRun = options?.dryRun ?? false;
+    const activateDual = options?.activateDual ?? true;
+    const result: SyncAuthorizationResult = {
+      dryRun,
+      usersSynced: 0,
+      orgsActivated: 0,
+      closureOrgsRebuilt: 0,
+      skippedPartners: 0,
+      errors: [],
+    };
+
+    const { data: orgUsers, error: orgError } = await supabase
+      .from('users')
+      .select('id, permissions, features')
+      .eq('role', 'organization');
+
+    if (orgError) {
+      result.errors.push(orgError.message);
+      return result;
+    }
+
+    const orgEntitlementsById = new Map<string, OrgEntitlements>();
+    for (const org of orgUsers ?? []) {
+      orgEntitlementsById.set(String(org.id), {
+        permissions: Array.isArray(org.permissions) ? org.permissions.map(String) : [],
+        features: Array.isArray(org.features) ? org.features.map(String) : [],
+      });
+    }
+
+    const { data: allUsers, error: usersError } = await supabase
+      .from('users')
+      .select(
+        'id, role, organization_id, parent_id, reporting_manager_id, manager_id, permissions, features, designation'
+      );
+
+    if (usersError) {
+      result.errors.push(usersError.message);
+      return result;
+    }
+
+    const designationCache = new Map<string, string>();
+    const orgIdsForClosure = new Set<string>();
+
+    for (const org of orgUsers ?? []) {
+      const orgId = String(org.id);
+      const members = (allUsers ?? []).filter((user) => {
+        const role = String(user.role ?? '');
+        if (isPartnerLegacyRole(role)) {
+          return false;
+        }
+        return role === 'organization' ? String(user.id) === orgId : user.organization_id === orgId;
+      });
+
+      const uniqueTitles = new Set<string>();
+      for (const member of members) {
+        const role = String(member.role ?? '');
+        const title =
+          (typeof member.designation === 'string' && member.designation.trim()) ||
+          DesignationService.defaultNameForLegacyRole(role);
+        uniqueTitles.add(title);
+      }
+
+      if (!dryRun) {
+        for (const title of uniqueTitles) {
+          await DesignationService.getOrCreateCached(designationCache, orgId, title);
+        }
+      }
+    }
+
+    for (const user of allUsers ?? []) {
+      const legacyRole = String(user.role ?? 'other');
+      if (isPartnerLegacyRole(legacyRole)) {
+        result.skippedPartners += 1;
+        continue;
+      }
+
+      const organizationId =
+        legacyRole === 'organization' ? String(user.id) : (user.organization_id as string | null);
+      const orgEntitlements = organizationId
+        ? orgEntitlementsById.get(organizationId) ?? { permissions: [], features: [] }
+        : { permissions: [], features: [] };
+
+      const fields = this.buildSyncFields(user as SyncUserRow, orgEntitlements);
+
+      if (!fields) {
+        continue;
+      }
+
+      if (!dryRun) {
+        const row = user as SyncUserRow;
+        const designationName =
+          (typeof row.designation === 'string' && row.designation.trim()) ||
+          DesignationService.defaultNameForLegacyRole(legacyRole);
+
+        if (organizationId && designationName && !fields.designation_id) {
+          const designationId = await DesignationService.getOrCreateCached(
+            designationCache,
+            organizationId,
+            designationName
+          );
+          if (designationId) {
+            fields.designation_id = designationId;
+          }
+        }
+
+        const { error } = await supabase.from('users').update(fields).eq('id', user.id);
+        if (error) {
+          result.errors.push(`user ${user.id}: ${error.message}`);
+          continue;
+        }
+      }
+
+      if (organizationId) {
+        orgIdsForClosure.add(organizationId);
+      }
+      result.usersSynced += 1;
+    }
+
+    if (!dryRun) {
+      for (const orgId of orgIdsForClosure) {
+        await ReportingClosureService.rebuildForOrganization(orgId);
+        result.closureOrgsRebuilt += 1;
+      }
+
+      if (activateDual) {
+        for (const org of orgUsers ?? []) {
+          const orgId = String(org.id);
+          const { data: existing } = await supabase
+            .from('organizations')
+            .select('settings')
+            .eq('id', orgId)
+            .maybeSingle();
+
+          const settings =
+            existing?.settings && typeof existing.settings === 'object'
+              ? (existing.settings as Record<string, unknown>)
+              : {};
+
+          const { error } = await supabase
+            .from('organizations')
+            .update({
+              settings: { ...settings, auth_mode: 'dual' },
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', orgId);
+
+          if (error) {
+            result.errors.push(`org activate ${orgId}: ${error.message}`);
+            continue;
+          }
+          result.orgsActivated += 1;
+        }
+      }
+    } else if (activateDual) {
+      result.orgsActivated = orgUsers?.length ?? 0;
+    }
+
+    if (!dryRun) {
+      clearAuthorizationCaches();
+      EntitlementService.clearCache();
+    }
+
+    return result;
   }
 }

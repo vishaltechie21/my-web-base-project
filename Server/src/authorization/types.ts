@@ -15,6 +15,7 @@ export interface AuthContext {
   accountClass: AccountClass;
   organizationId: string | null;
   designationId: string | null;
+  managerId: string | null;
   legacyRole: string;
   permissions: string[];
   features: string[];
