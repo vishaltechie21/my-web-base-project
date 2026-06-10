@@ -171,6 +171,7 @@ export default function CreateUser() {
           setDesignation(user.designation || '')
           const userRole = user.role as typeof role
           setRole(userRole)
+          setUserStatus(user.status || '')
 
           const loadedFeatures = (user.features || []) as CRMFeature[]
           let loadedPermissions = (user.permissions || []) as OrganizationPermission[]
@@ -178,10 +179,13 @@ export default function CreateUser() {
             loadedPermissions = derivePermissionsForFeatures(loadedFeatures, userRole)
           }
           setSelectedFeatures(loadedFeatures)
+          const effective = userRole === 'hr'
+            ? Array.from(new Set([...loadedFeatures, 'hrms' as CRMFeature]))
+            : loadedFeatures
           setSelectedPermissions(
             stripPermissionsForFeatures(
               loadedPermissions,
-              getEffectiveFeatures(loadedFeatures, userRole)
+              effective
             )
           )
 
@@ -210,7 +214,7 @@ export default function CreateUser() {
     }
 
     loadUserToEdit()
-  }, [userId, allUsers, getEffectiveFeatures])
+  }, [userId, allUsers])
 
   // Parse URL search parameters on mount (when allUsers are ready)
   useEffect(() => {
@@ -377,6 +381,9 @@ export default function CreateUser() {
         const updatePayload: Partial<CrmUserProfile> = {
           ...sharedFields,
           ...(password.trim() ? { password: password.trim() } : {}),
+        }
+        if (userStatus === 'pending') {
+          updatePayload.status = 'active'
         }
         const response = await UserService.updateEmployeeProfile(userId, updatePayload)
         success = !!response
