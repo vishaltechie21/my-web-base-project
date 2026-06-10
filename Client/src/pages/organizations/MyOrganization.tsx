@@ -182,6 +182,23 @@ export default function MyOrganization() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] })
   const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0
 
+  const [currentPage, setCurrentPage] = useState(1)
+  const itemsPerPage = 10
+  const [isPaginating, setIsPaginating] = useState(false)
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage === currentPage) return
+    setIsPaginating(true)
+    setTimeout(() => {
+      setCurrentPage(newPage)
+      setIsPaginating(false)
+    }, 150)
+  }
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [searchTerm, selectedRoleFilter, zohoFilters])
+
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     console.log('Applying filters:', filters)
     setZohoFilters(filters)
@@ -1656,6 +1673,12 @@ export default function MyOrganization() {
   const allOrgMembers = [...managers, ...hrs, ...others, ...allOrganizationAgents]
   const filteredFlatMembers = filterAndSortUsers(allOrgMembers)
 
+  const totalItems = filteredFlatMembers.length
+  const totalPages = Math.ceil(totalItems / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const paginatedFlatMembers = filteredFlatMembers.slice(startIndex, endIndex)
+
   const departmentsCount = Array.from(
     new Set(allOrgMembers.map((u) => u.department).filter(Boolean))
   ).length
@@ -1706,14 +1729,7 @@ export default function MyOrganization() {
                   />
                 </div>
 
-                {/* Sort */}
-                <button
-                  className="inline-flex items-center px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-neutral-600 border border-neutral-300 hover:bg-neutral-50"
-                  onClick={handleToggleSort}
-                >
-                  <i className="fas fa-sort-amount-up-alt mr-2 text-xs" aria-hidden="true"></i>
-                  Sort ({sortOrder.toUpperCase()})
-                </button>
+               
 
                 {/* Filters */}
                 <button
@@ -1730,23 +1746,9 @@ export default function MyOrganization() {
                   )}
                 </button>
 
-                {/* Export */}
-                <button
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-neutral-600 border border-neutral-300 hover:bg-neutral-50 shadow-sm"
-                  onClick={handleExportToCsv}
-                >
-                  <i className="fas fa-download" aria-hidden="true"></i>
-                  Export
-                </button>
+                
 
-                {/* Invites */}
-                <button
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-neutral-600 border border-neutral-300 hover:bg-neutral-50 shadow-sm"
-                  onClick={handleViewInvites}
-                >
-                  <i className="fas fa-envelope" aria-hidden="true"></i>
-                  Invites
-                </button>
+               
 
                 {/* Add User */}
                 <button
@@ -1830,7 +1832,11 @@ export default function MyOrganization() {
                       </span>
                     </h2>
                     <p className="text-sm text-neutral-500 mt-0.5">
-                      {selectedRoleFilter !== 'all' ? `Filtered by: ${selectedRoleFilter}` : 'All team members'}
+                      {viewMode === 'hierarchy' ? (
+                        selectedRoleFilter !== 'all' ? `Filtered by: ${selectedRoleFilter}` : 'All team members'
+                      ) : (
+                        `View ${totalItems > 0 ? `${startIndex + 1}-${Math.min(endIndex, totalItems)}` : '0-0'} of total ${totalItems} items`
+                      )}
                     </p>
                   </div>
 
@@ -2155,9 +2161,14 @@ export default function MyOrganization() {
                     )
                   })}
                 </>
+              ) : isPaginating ? (
+                <div className="py-20 text-center text-neutral-500">
+                  <i className="fas fa-spinner animate-spin mr-2"></i>
+                  Loading page...
+                </div>
               ) : (
                 /* Flat view of all filtered members */
-                filteredFlatMembers.map((member) => {
+                paginatedFlatMembers.map((member) => {
                   const isSel = selectedMember?.id === member.id
                   return (
                     <div 
@@ -2252,6 +2263,56 @@ export default function MyOrganization() {
                 })
               )}
             </div>
+
+            {viewMode === 'flat' && totalItems > 0 && (
+              <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(1)}
+                      disabled={currentPage === 1 || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <i className="fas fa-angle-double-left mr-1"></i>
+                      First
+                    </button>
+                    <button
+                      onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
+                      disabled={currentPage === 1 || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <i className="fas fa-angle-left mr-1"></i>
+                      Previous
+                    </button>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <span className="text-sm text-neutral-600">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
+                      disabled={currentPage === totalPages || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Next
+                      <i className="fas fa-angle-right ml-1"></i>
+                    </button>
+                    <button
+                      onClick={() => handlePageChange(totalPages)}
+                      disabled={currentPage === totalPages || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Last
+                      <i className="fas fa-angle-double-right ml-1"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Right Panel: Selected Member Preview Detail */}
@@ -2436,24 +2497,7 @@ export default function MyOrganization() {
           </div>
         </div>
 
-        {/* Backdrop filter sidebar overlay */}
-        {showZohoFilters && (
-          <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-xs flex justify-end" onClick={() => setShowZohoFilters(false)}>
-            <div className="w-80 h-full bg-white shadow-xl overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-              <ZohoStyleFilterPanel
-                entityType="teams"
-                userRole={profile?.role || 'organization'}
-                userId={profile?.id || ''}
-                organizationId={organization?.id}
-                onApplyFilters={handleApplyZohoFilters}
-                onClearFilters={handleClearZohoFilters}
-                activeFilterCount={activeZohoFiltersCount}
-                isCollapsed={false}
-                onClose={() => setShowZohoFilters(false)}
-              />
-            </div>
-          </div>
-        )}
+
 
         {/* Modals rendering */}
         {showLeadAssignmentModal && selectedAgent && (

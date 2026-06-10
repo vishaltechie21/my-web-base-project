@@ -582,10 +582,24 @@
 /* Connector line for tree view */
 .org-tree-line {
   position: absolute;
-  left: 36px;
+  left: 25px;
   top: 0;
-  bottom: 50%;
+  bottom: 0;
   width: 1px;
+  background-color: var(--color-gray-300);
+}
+
+.org-agent-row:last-child .org-tree-line {
+  bottom: 50%;
+}
+
+.org-tree-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 22px;
+  height: 1px;
   background-color: var(--color-gray-300);
 }
 
