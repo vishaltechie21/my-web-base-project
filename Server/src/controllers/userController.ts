@@ -1091,7 +1091,7 @@ export class UserController {
           parent_id: role === 'agent' ? r_manager_id : orgId,
           manager_id: r_manager_id,
           system_role: systemRoleValue,
-          status: 'active',
+          status: 'pending',
           ...extra,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()

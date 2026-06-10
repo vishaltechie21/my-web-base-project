@@ -97,6 +97,7 @@ export default function CreateUser() {
   const [existingDesignations, setExistingDesignations] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [fetchingData, setFetchingData] = useState(true)
+  const [userStatus, setUserStatus] = useState<string>('')
   const isInitialLoad = useRef(true)
 
   // Close dropdown on click outside
@@ -144,6 +145,7 @@ export default function CreateUser() {
           setPhone(user.phone || '')
           setDesignation(user.designation || '')
           setRole(user.role as any)
+          setUserStatus(user.status || '')
 
           // Load explicit features and permissions overrides
           setSelectedFeatures(user.features || [])
@@ -323,9 +325,16 @@ export default function CreateUser() {
       let msg = ''
 
       if (isEditMode && userId) {
-        const response = await UserService.updateEmployeeProfile(userId, payload)
+        // When editing a pending user, promote their status to 'active' (grant permissions)
+        const editPayload: Record<string, unknown> = { ...payload }
+        if (userStatus === 'pending') {
+          editPayload.status = 'active'
+        }
+        const response = await UserService.updateEmployeeProfile(userId, editPayload as Partial<CrmUserProfile>)
         success = !!response
-        msg = 'User profile updated successfully!'
+        msg = userStatus === 'pending'
+          ? 'Access granted! User is now active.'
+          : 'User profile updated successfully!'
       } else {
         const response = await UserService.createUser(payload)
         success = response.success
@@ -381,6 +390,24 @@ export default function CreateUser() {
           </p>
         </div>
       </div>
+
+      {isEditMode && userStatus === 'pending' && (
+        <div className="mb-6 flex items-start gap-4 rounded-xl border border-warning bg-warning-light p-4 shadow-sm">
+          <div className="w-10 h-10 rounded-lg bg-warning-light flex items-center justify-center flex-shrink-0">
+            <i className="fas fa-clock text-warning text-lg"></i>
+          </div>
+          <div>
+            <p className="text-sm font-bold text-warning-dark">
+              <i className="fas fa-hourglass-half mr-1.5"></i>
+              Pending — Awaiting Permission Grant
+            </p>
+            <p className="text-xs text-neutral-600 mt-0.5">
+              This user was created via onboarding and is not yet active. Review their permissions below, then click
+              <strong> &ldquo;Grant Access &amp; Save&rdquo;</strong> to activate their account.
+            </p>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Main Details Panel */}
@@ -809,7 +836,12 @@ export default function CreateUser() {
               </>
             ) : (
               <>
-                <i className={isEditMode ? "fas fa-save" : "fas fa-user-plus"}></i> {isEditMode ? 'Save Changes' : 'Create User'}
+                <i className={isEditMode && userStatus === 'pending' ? 'fas fa-key' : isEditMode ? 'fas fa-save' : 'fas fa-user-plus'}></i>
+                {isEditMode && userStatus === 'pending'
+                  ? 'Grant Access & Save'
+                  : isEditMode
+                  ? 'Save Changes'
+                  : 'Create User'}
               </>
             )}
           </button>

@@ -134,7 +134,7 @@ export interface CrmUserProfile {
   organization_id: string | null
   organization_token: string | null
   organization_token_inherited?: string | null
-  status: 'active' | 'inactive' | 'suspended'
+  status: 'active' | 'inactive' | 'suspended' | 'pending'
   phone?: string | null
   is_available_for_calls?: boolean | null
   is_approved?: boolean | null
@@ -179,6 +179,6 @@ export function mapToCrmUserProfile(data: unknown): CrmUserProfile | null {
     agent_type: d.agent_type as 'human' | 'ai' | null,
     permissions: d.permissions as OrganizationPermission[] | null,
     features: d.features as CRMFeature[] | null,
-    status: d.status as 'active' | 'inactive' | 'suspended'
+    status: d.status as 'active' | 'inactive' | 'suspended' | 'pending'
   } as unknown as CrmUserProfile
 }
