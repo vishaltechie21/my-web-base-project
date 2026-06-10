@@ -331,6 +331,9 @@ export default function CreateUser() {
   const [userStatus, setUserStatus] = useState<string>('')
   const isInitialLoad = useRef(true)
   const [expandedFeatures, setExpandedFeatures] = useState<CRMFeature[]>([])
+  const [coreExpanded, setCoreExpanded] = useState(false)
+  const [crmExpanded, setCrmExpanded] = useState(false)
+  const [hrmsExpanded, setHrmsExpanded] = useState(false)
 
   const toggleFeatureExpand = (feature: CRMFeature, e: React.MouseEvent) => {
     e.stopPropagation()
@@ -1077,109 +1080,133 @@ export default function CreateUser() {
             <div className="space-y-6 max-h-[600px] overflow-y-auto pr-2">
               {/* Core Permissions Section */}
               {visibleCorePermissions.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-3 flex items-center">
-                    <i className="fas fa-shield-alt mr-1.5"></i> Core Permissions
-                  </h3>
-                  <div className="grid grid-cols-1 gap-2.5">
-                    {visibleCorePermissions.map((perm) => {
-                      const isChecked = selectedPermissions.includes(perm)
-                      const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                      return (
-                        <label
-                          key={perm}
-                          className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                            isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'team_management', perm)}
-                            className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                          />
-                          <div>
-                            <div className="font-semibold text-neutral-700 capitalize">
-                              {perm.replace(/_/g, ' ')}
-                            </div>
-                            <div className="text-neutral-500 mt-0.5">{desc}</div>
-                          </div>
-                        </label>
-                      )
-                    })}
+                <div className="border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                  <div
+                    onClick={() => setCoreExpanded(!coreExpanded)}
+                    className="flex items-center justify-between cursor-pointer py-1.5 hover:bg-gray-100 rounded-md px-2 transition-colors mb-2"
+                  >
+                    <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center">
+                      <i className="fas fa-shield-alt mr-1.5"></i> Core Permissions ({visibleCorePermissions.length})
+                    </h3>
+                    <i className={`fas fa-chevron-${coreExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
                   </div>
+                  {coreExpanded && (
+                    <div className="grid grid-cols-1 gap-2.5 mt-2">
+                      {visibleCorePermissions.map((perm) => {
+                        const isChecked = selectedPermissions.includes(perm)
+                        const desc = PERMISSION_DESCRIPTIONS[perm] || perm
+                        return (
+                          <label
+                            key={perm}
+                            className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                              isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'team_management', perm)}
+                              className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                            />
+                            <div>
+                              <div className="font-semibold text-neutral-700 capitalize">
+                                {perm.replace(/_/g, ' ')}
+                              </div>
+                              <div className="text-neutral-500 mt-0.5">{desc}</div>
+                            </div>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 
               {/* CRM Permissions Section */}
               {visibleCrmPermissions.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-3 flex items-center">
-                    <i className="fas fa-chart-line mr-1.5"></i> CRM Permissions
-                  </h3>
-                  <div className="grid grid-cols-1 gap-2.5">
-                    {visibleCrmPermissions.map((perm) => {
-                      const isChecked = selectedPermissions.includes(perm)
-                      const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                      return (
-                        <label
-                          key={perm}
-                          className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                            isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'leads', perm)}
-                            className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                          />
-                          <div>
-                            <div className="font-semibold text-neutral-700 capitalize">
-                              {perm.replace(/_/g, ' ')}
-                            </div>
-                            <div className="text-neutral-500 mt-0.5">{desc}</div>
-                          </div>
-                        </label>
-                      )
-                    })}
+                <div className="border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                  <div
+                    onClick={() => setCrmExpanded(!crmExpanded)}
+                    className="flex items-center justify-between cursor-pointer py-1.5 hover:bg-gray-100 rounded-md px-2 transition-colors mb-2"
+                  >
+                    <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center">
+                      <i className="fas fa-chart-line mr-1.5"></i> CRM Permissions ({visibleCrmPermissions.length})
+                    </h3>
+                    <i className={`fas fa-chevron-${crmExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
                   </div>
+                  {crmExpanded && (
+                    <div className="grid grid-cols-1 gap-2.5 mt-2">
+                      {visibleCrmPermissions.map((perm) => {
+                        const isChecked = selectedPermissions.includes(perm)
+                        const desc = PERMISSION_DESCRIPTIONS[perm] || perm
+                        return (
+                          <label
+                            key={perm}
+                            className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                              isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'leads', perm)}
+                              className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                            />
+                            <div>
+                              <div className="font-semibold text-neutral-700 capitalize">
+                                {perm.replace(/_/g, ' ')}
+                              </div>
+                              <div className="text-neutral-500 mt-0.5">{desc}</div>
+                            </div>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 
               {/* HRMS Permissions Section */}
               {visibleHrmsPermissions.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-3 flex items-center">
-                    <i className="fas fa-user-shield mr-1.5"></i> HRMS Permissions
-                  </h3>
-                  <div className="grid grid-cols-1 gap-2.5">
-                    {visibleHrmsPermissions.map((perm) => {
-                      const isChecked = selectedPermissions.includes(perm)
-                      const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                      return (
-                        <label
-                          key={perm}
-                          className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                            isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'hrms', perm)}
-                            className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                          />
-                          <div>
-                            <div className="font-semibold text-neutral-700 capitalize">
-                              {perm.replace(/_/g, ' ')}
-                            </div>
-                            <div className="text-neutral-500 mt-0.5">{desc}</div>
-                          </div>
-                        </label>
-                      )
-                    })}
+                <div className="border border-gray-100 rounded-lg p-2 bg-gray-50/50">
+                  <div
+                    onClick={() => setHrmsExpanded(!hrmsExpanded)}
+                    className="flex items-center justify-between cursor-pointer py-1.5 hover:bg-gray-100 rounded-md px-2 transition-colors mb-2"
+                  >
+                    <h3 className="text-xs font-bold text-neutral-500 uppercase tracking-wider flex items-center">
+                      <i className="fas fa-user-shield mr-1.5"></i> HRMS Permissions ({visibleHrmsPermissions.length})
+                    </h3>
+                    <i className={`fas fa-chevron-${hrmsExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
                   </div>
+                  {hrmsExpanded && (
+                    <div className="grid grid-cols-1 gap-2.5 mt-2">
+                      {visibleHrmsPermissions.map((perm) => {
+                        const isChecked = selectedPermissions.includes(perm)
+                        const desc = PERMISSION_DESCRIPTIONS[perm] || perm
+                        return (
+                          <label
+                            key={perm}
+                            className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
+                              isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'hrms', perm)}
+                              className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                            />
+                            <div>
+                              <div className="font-semibold text-neutral-700 capitalize">
+                                {perm.replace(/_/g, ' ')}
+                              </div>
+                              <div className="text-neutral-500 mt-0.5">{desc}</div>
+                            </div>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
