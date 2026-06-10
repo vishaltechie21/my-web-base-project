@@ -1002,9 +1002,8 @@ export default function CreateUser() {
                 return (
                   <div
                     key={feature}
-                    className={`rounded-lg border transition-all duration-200 bg-white ${
-                      isChecked ? 'border-primary' : 'border-gray-200'
-                    }`}
+                    className={`rounded-lg border transition-all duration-200 bg-white ${isChecked ? 'border-primary' : 'border-gray-200'
+                      }`}
                   >
                     {/* Header Row */}
                     <div
@@ -1013,9 +1012,8 @@ export default function CreateUser() {
                     >
                       <div className="flex items-start gap-3">
                         <div
-                          className={`w-5 h-5 rounded border flex items-center justify-center mt-0.5 flex-shrink-0 transition-colors ${
-                            isChecked ? 'bg-primary border-primary text-white' : 'border-gray-300 bg-white'
-                          }`}
+                          className={`w-5 h-5 rounded border flex items-center justify-center mt-0.5 flex-shrink-0 transition-colors ${isChecked ? 'bg-primary border-primary text-white' : 'border-gray-300 bg-white'
+                            }`}
                         >
                           {isChecked && <i className="fas fa-check text-[10px]"></i>}
                         </div>
@@ -1056,11 +1054,10 @@ export default function CreateUser() {
                               <label
                                 key={page.id}
                                 onClick={(e) => e.stopPropagation()} // Prevent triggering parent toggle
-                                className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${
-                                  isPageChecked
+                                className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${isPageChecked
                                     ? 'bg-white border-primary/30 shadow-sm'
                                     : 'bg-white/50 border-gray-200 hover:bg-white hover:border-gray-300'
-                                }`}
+                                  }`}
                               >
                                 <input
                                   type="checkbox"
@@ -1110,9 +1107,8 @@ export default function CreateUser() {
                         return (
                           <label
                             key={perm}
-                            className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                              isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
-                            }`}
+                            className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                              }`}
                           >
                             <input
                               type="checkbox"
@@ -1237,9 +1233,8 @@ export default function CreateUser() {
                             return (
                               <label
                                 key={perm}
-                                className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                                  isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
-                                }`}
+                                className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                                  }`}
                               >
                                 <input
                                   type="checkbox"
@@ -1283,9 +1278,8 @@ export default function CreateUser() {
                         return (
                           <label
                             key={perm}
-                            className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${
-                              isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
-                            }`}
+                            className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                              }`}
                           >
                             <input
                               type="checkbox"
@@ -1335,8 +1329,8 @@ export default function CreateUser() {
                 {isEditMode && userStatus === 'pending'
                   ? 'Grant Access & Save'
                   : isEditMode
-                  ? 'Save Changes'
-                  : 'Create User'}
+                    ? 'Save Changes'
+                    : 'Create User'}
               </>
             )}
           </button>
