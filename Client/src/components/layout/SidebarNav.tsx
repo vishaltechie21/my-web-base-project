@@ -267,7 +267,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   // Specific Action Permissions
   const isReadOnly = hasPermission('access_leads_readonly')
   const canCreateLeads = profile?.role !== 'administrator' && (profile?.role === 'organization' || !isReadOnly)
-  const canImportLeads = profile?.role === 'organization'
+  const canImportLeads = profile?.role === 'organization' || hasPermission('export_leads')
 
   // Organizations section - only for administrators with the feature
   const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature
@@ -630,7 +630,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {hasIntegrationsFeature && profile?.role === 'organization' && (
+      {hasIntegrationsFeature && (profile?.role === 'organization' || hasPermission('access_whatsapp') || hasPermission('access_google_ads')) && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('integrations')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Platform Integrations"
@@ -645,71 +645,80 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
           {!collapsed && integrationsOpen && (
             <div className="mt-1 space-y-1 pl-10">
+              {(profile?.role === 'organization' || hasPermission('access_whatsapp')) && (
+                <div>
+                  <SectionHeader
+                    title="WhatsApp"
+                    icon={<i className="fab fa-whatsapp"></i>}
+                    isOpen={whatsappOpen}
+                    onClick={() => handleDropdownToggle('whatsapp')}
+                    collapsed={collapsed}
+                    disabled={navigationGuard.visualDisabled}
+                    guardActive={navigationGuard.disabled}
+                    iconColorClass="text-emerald-500"
+                    onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
+                  />
+                  {!collapsed && whatsappOpen && (
+                    <div className="mt-1 space-y-1 pl-10">
+                      <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt text-xs" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                      <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments text-xs" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                      <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram text-xs" aria-hidden></i>} label="Workflow" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                      <NavItem to={getRoleBasedRoute('/integrations/whatsapp/demo-chat', profile?.role)} icon={<i className="fas fa-vial" aria-hidden></i>} label="Demo Chat" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                    </div>
+                  )}
+                </div>
+              )}
 
-
-              <div>
-                <SectionHeader
-                  title="WhatsApp"
-                  icon={<i className="fab fa-whatsapp"></i>}
-                  isOpen={whatsappOpen}
-                  onClick={() => handleDropdownToggle('whatsapp')}
-                  collapsed={collapsed}
-                  disabled={navigationGuard.visualDisabled}
-                  guardActive={navigationGuard.disabled}
-                  iconColorClass="text-emerald-500"
-                  onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
-                />
-                {!collapsed && whatsappOpen && (
-                  <div className="mt-1 space-y-1 pl-10">
-                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt text-xs" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments text-xs" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram text-xs" aria-hidden></i>} label="Workflow" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/demo-chat', profile?.role)} icon={<i className="fas fa-vial" aria-hidden></i>} label="Demo Chat" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                  </div>
-
-                )}
-              </div>
-              <div>
-                <SectionHeader
-                  title="Google Ads"
-                  icon={<i className="fab fa-google"></i>}
-                  isOpen={googleAdsOpen}
-                  onClick={() => handleDropdownToggle('googleAds')}
-                  collapsed={collapsed}
-                  disabled={navigationGuard.disabled}
-                  iconColorClass="text-blue-600"
-                  onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
-                />
-                {!collapsed && googleAdsOpen && (
-                  <div className="mt-1 space-y-1 pl-10">
-                    <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>} label="Campaigns" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group text-xs" aria-hidden></i>} label="Ad Groups" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key text-xs" aria-hidden></i>} label="Keywords" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad text-xs" aria-hidden></i>} label="Ads" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                    <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy text-xs" aria-hidden></i>} label="Conversions" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
-                  </div>
-                )}
-              </div>
+              {(profile?.role === 'organization' || hasPermission('access_google_ads')) && (
+                <div>
+                  <SectionHeader
+                    title="Google Ads"
+                    icon={<i className="fab fa-google"></i>}
+                    isOpen={googleAdsOpen}
+                    onClick={() => handleDropdownToggle('googleAds')}
+                    collapsed={collapsed}
+                    disabled={navigationGuard.disabled}
+                    iconColorClass="text-blue-600"
+                    onDisabledAttempt={() => guardProps.onDisabledAttempt('#')}
+                  />
+                  {!collapsed && googleAdsOpen && (
+                    <div className="mt-1 space-y-1 pl-10">
+                      <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                      <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>} label="Campaigns" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                      <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group text-xs" aria-hidden></i>} label="Ad Groups" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                      <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key text-xs" aria-hidden></i>} label="Keywords" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                      <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad text-xs" aria-hidden></i>} label="Ads" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                      <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy text-xs" aria-hidden></i>} label="Conversions" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
-
           {collapsed && integrationsOpen && (
             <CollapsedDropdown>
-              <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">WhatsApp</div>
-              <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt text-xs" aria-hidden></i>} label="Templates" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments text-xs" aria-hidden></i>} label="Conversations" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram text-xs" aria-hidden></i>} label="Workflow" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/integrations/whatsapp/demo-chat', profile?.role)} icon={<i className="fas fa-vial" aria-hidden></i>} label="Demo Chat" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <div className="h-px bg-neutral-100 my-2" />
-              <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Google Ads</div>
-              <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Dashboard" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>} label="Campaigns" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group text-xs" aria-hidden></i>} label="Ad Groups" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key text-xs" aria-hidden></i>} label="Keywords" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad text-xs" aria-hidden></i>} label="Ads" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
-              <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy text-xs" aria-hidden></i>} label="Conversions" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+              {(profile?.role === 'organization' || hasPermission('access_whatsapp')) && (
+                <>
+                  <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">WhatsApp</div>
+                  <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt text-xs" aria-hidden></i>} label="Templates" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments text-xs" aria-hidden></i>} label="Conversations" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram text-xs" aria-hidden></i>} label="Workflow" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to={getRoleBasedRoute('/integrations/whatsapp/demo-chat', profile?.role)} icon={<i className="fas fa-vial" aria-hidden></i>} label="Demo Chat" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                </>
+              )}
+              {(profile?.role === 'organization' || hasPermission('access_google_ads')) && (
+                <>
+                  {(profile?.role === 'organization' || hasPermission('access_whatsapp')) ? <div className="h-px bg-neutral-100 my-2" /> : null}
+                  <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Google Ads</div>
+                  <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Dashboard" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>} label="Campaigns" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group text-xs" aria-hidden></i>} label="Ad Groups" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key text-xs" aria-hidden></i>} label="Keywords" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad text-xs" aria-hidden></i>} label="Ads" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                  <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy text-xs" aria-hidden></i>} label="Conversions" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
+                </>
+              )}
             </CollapsedDropdown>
           )}
         </div>

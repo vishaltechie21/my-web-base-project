@@ -104,7 +104,9 @@ export type OrganizationPermission =
   | 'module_access_inventory'
   | 'module_access_team'
   | 'module_access_hrms'
-  | 'view_previous_month_attendance';
+  | 'view_previous_month_attendance'
+  | 'access_whatsapp'
+  | 'access_google_ads';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

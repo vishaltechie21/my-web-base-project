@@ -8,6 +8,7 @@ import { FormProvider } from "./components/layout/FormContext";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
 import { RoleGuard } from "./components/layout/RoleGuard";
 import { FeatureGuard } from "./components/layout/FeatureGuard";
+import { PermissionGuard } from "./components/layout/PermissionGuard";
 import { CRMLeadGuard } from "./components/layout/CRMLeadGuard";
 import { CRMTaskGuard } from "./components/layout/CRMTaskGuard";
 import { CRMCallGuard } from "./components/layout/CRMCallGuard";
@@ -665,9 +666,11 @@ export default function App() {
                           <Route
                             path="/integrations/whatsapp/templates"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <WhatsAppTemplates />
+                                  <PermissionGuard permission="access_whatsapp">
+                                    <WhatsAppTemplates />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -675,9 +678,11 @@ export default function App() {
                           <Route
                             path="/integrations/whatsapp/conversations"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <WhatsAppConversations />
+                                  <PermissionGuard permission="access_whatsapp">
+                                    <WhatsAppConversations />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -685,9 +690,11 @@ export default function App() {
                           <Route
                             path="/integrations/whatsapp/data"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <WhatsAppHistory />
+                                  <PermissionGuard permission="access_whatsapp">
+                                    <WhatsAppHistory />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -695,9 +702,11 @@ export default function App() {
                           <Route
                             path="/integrations/whatsapp/workflow"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <WhatsAppWorkflow />
+                                  <PermissionGuard permission="access_whatsapp">
+                                    <WhatsAppWorkflow />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -705,9 +714,11 @@ export default function App() {
                           <Route
                             path="/integrations/whatsapp/workflow/:id"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <WhatsAppWorkflowBuilder />
+                                  <PermissionGuard permission="access_whatsapp">
+                                    <WhatsAppWorkflowBuilder />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -715,9 +726,11 @@ export default function App() {
                           <Route
                             path="/integrations/whatsapp/demo-chat"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <WhatsAppDemoChat />
+                                  <PermissionGuard permission="access_whatsapp">
+                                    <WhatsAppDemoChat />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -726,9 +739,11 @@ export default function App() {
                           <Route
                             path="/google-ads/dashboard"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsDashboard />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsDashboard />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -736,9 +751,11 @@ export default function App() {
                           <Route
                             path="/google-ads/campaigns"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsCampaigns />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsCampaigns />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -746,9 +763,11 @@ export default function App() {
                           <Route
                             path="/google-ads/campaigns/:campaignId"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsCampaignDetails />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsCampaignDetails />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -756,9 +775,11 @@ export default function App() {
                           <Route
                             path="/google-ads/ad-groups"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsAdGroups />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsAdGroups />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -766,9 +787,11 @@ export default function App() {
                           <Route
                             path="/google-ads/ad-groups/:adGroupId"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsAdGroupDetails />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsAdGroupDetails />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -776,9 +799,11 @@ export default function App() {
                           <Route
                             path="/google-ads/keywords"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsKeywords />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsKeywords />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -786,9 +811,11 @@ export default function App() {
                           <Route
                             path="/google-ads/keywords/:criterionId"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsKeywordDetails />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsKeywordDetails />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -796,9 +823,11 @@ export default function App() {
                           <Route
                             path="/google-ads/ads"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsAds />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsAds />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -806,9 +835,11 @@ export default function App() {
                           <Route
                             path="/google-ads/ads/:adId"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsAdDetails />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsAdDetails />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -816,9 +847,11 @@ export default function App() {
                           <Route
                             path="/google-ads/reports"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsReports />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsReports />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -826,9 +859,11 @@ export default function App() {
                           <Route
                             path="/google-ads/conversions"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsConversions />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsConversions />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -836,9 +871,11 @@ export default function App() {
                           <Route
                             path="/google-ads/conversions/:conversionId"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsConversionDetails />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsConversionDetails />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -846,9 +883,11 @@ export default function App() {
                           <Route
                             path="/google-ads/audiences"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsAudiences />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsAudiences />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -856,9 +895,11 @@ export default function App() {
                           <Route
                             path="/google-ads/bidding"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsBiddingStrategies />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsBiddingStrategies />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -866,9 +907,11 @@ export default function App() {
                           <Route
                             path="/google-ads/optimization"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsOptimization />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsOptimization />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
@@ -876,9 +919,11 @@ export default function App() {
                           <Route
                             path="/google-ads/search-terms"
                             element={
-                              <RoleGuard allowedRoles={["organization"]}>
+                              <RoleGuard allowedRoles={["organization", "manager", "agent"]}>
                                 <FeatureGuard feature="integrations">
-                                  <GoogleAdsSearchTerms />
+                                  <PermissionGuard permission="access_google_ads">
+                                    <GoogleAdsSearchTerms />
+                                  </PermissionGuard>
                                 </FeatureGuard>
                               </RoleGuard>
                             }
