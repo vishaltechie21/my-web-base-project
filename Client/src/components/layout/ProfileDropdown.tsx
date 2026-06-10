@@ -12,6 +12,7 @@ interface ProfileDropdownProps {
     name: string
     role: Database['public']['Enums']['crm_role']
     profileImage: string | null
+    designation?: string | null
   } | null
   avatarImage?: string | null
   formatRoleLabel: (value: Database['public']['Enums']['crm_role'] | null) => string
@@ -112,7 +113,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
           />
           <div className="hidden sm:block text-left">
             <div className="text-sm font-semibold text-white">{userData?.name || 'User'}</div>
-            <div className="text-xs text-white/70">{formatRoleLabel(userData?.role ?? null)}</div>
+            <div className="text-xs text-white/70">{userData?.designation || formatRoleLabel(userData?.role ?? null)}</div>
           </div>
           <i className={`fa-solid fa-chevron-down text-white/80 text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
         </button>
@@ -130,7 +131,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                 />
                 <div>
                   <div className="text-sm font-semibold text-neutral-900">{userData?.name || 'User'}</div>
-                  <div className="text-xs text-neutral-500">{formatRoleLabel(userData?.role ?? null)}</div>
+                  <div className="text-xs text-neutral-500">{userData?.designation || formatRoleLabel(userData?.role ?? null)}</div>
                 </div>
               </div>
             </div>

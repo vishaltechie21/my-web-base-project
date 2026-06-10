@@ -1301,7 +1301,7 @@ export class UserController {
         updateData.temp_password = password; // Preserve existing behavior of storing temp password
       }
 
-      console.log(`[UserController] Updating profile ${id}:`, JSON.stringify(updateData, null, 2));
+      // console.log(`[UserController] Updating profile ${id}:`, JSON.stringify(updateData, null, 2));
 
       const { data, error } = await supabase
         .from('users')

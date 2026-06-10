@@ -1889,7 +1889,7 @@ export default function MyOrganization() {
                             <div className="org-member-name">{mgr.name}</div>
                             <div className="org-member-email">{mgr.email}</div>
                           </div>
-                          <span className="org-member-role-badge org-role-manager mr-4">Manager</span>
+                          <span className="org-member-role-badge org-role-manager mr-4">{mgr.designation || 'Manager'}</span>
                           <div className={`org-status-dot ${mgr.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={mgr.status}></div>
                           
                           <div className="org-actions-row">
@@ -1954,7 +1954,7 @@ export default function MyOrganization() {
                                       <div className="org-member-name" style={{ fontSize: '12px' }}>{ag.name}</div>
                                       <div className="org-member-email">{ag.email}</div>
                                     </div>
-                                    <span className="org-member-role-badge org-role-agent mr-4">Agent</span>
+                                    <span className="org-member-role-badge org-role-agent mr-4">{ag.designation || 'Agent'}</span>
                                     <div className={`org-status-dot ${ag.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} style={{ width: '6px', height: '6px' }} title={ag.status}></div>
                                     <div className="org-actions-row">
                                       <button 
@@ -2021,7 +2021,7 @@ export default function MyOrganization() {
                           <div className="org-member-name">{hr.name}</div>
                           <div className="org-member-email">{hr.email}</div>
                         </div>
-                        <span className="org-member-role-badge org-role-hr mr-4">HR</span>
+                        <span className="org-member-role-badge org-role-hr mr-4">{hr.designation || 'HR'}</span>
                         <div className={`org-status-dot ${hr.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={hr.status}></div>
                         <div className="org-actions-row">
                           <button 
@@ -2066,7 +2066,7 @@ export default function MyOrganization() {
                           <div className="org-member-name">{other.name}</div>
                           <div className="org-member-email">{other.email}</div>
                         </div>
-                        <span className="org-member-role-badge org-role-other mr-4">Other</span>
+                        <span className="org-member-role-badge org-role-other mr-4">{other.designation || 'Other'}</span>
                         <div className={`org-status-dot ${other.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={other.status}></div>
                         <div className="org-actions-row">
                           <button 
@@ -2111,7 +2111,7 @@ export default function MyOrganization() {
                           <div className="org-member-name">{ag.name}</div>
                           <div className="org-member-email">{ag.email}</div>
                         </div>
-                        <span className="org-member-role-badge org-role-agent mr-4">Agent</span>
+                        <span className="org-member-role-badge org-role-agent mr-4">{ag.designation || 'Agent'}</span>
                         <div className={`org-status-dot ${ag.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={ag.status}></div>
                         <div className="org-actions-row">
                           <button 
@@ -2182,7 +2182,7 @@ export default function MyOrganization() {
                               ? 'org-role-hr' 
                               : 'org-role-other'
                       } mr-4 capitalize`}>
-                        {member.role || 'Member'}
+                        {member.designation || member.role || 'Member'}
                       </span>
                       <div className={`org-status-dot ${member.status === 'active' ? 'org-dot-active' : 'org-dot-inactive'} mr-4`} title={member.status}></div>
                       <div className="org-actions-row">
@@ -2287,7 +2287,7 @@ export default function MyOrganization() {
                               ? 'org-role-hr' 
                               : 'org-role-other'
                       } capitalize`}>
-                        {selectedMember.role || 'Member'}
+                        {selectedMember.designation || selectedMember.role || 'Member'}
                       </span>
                       <span style={{ 
                         fontSize: '11px', 

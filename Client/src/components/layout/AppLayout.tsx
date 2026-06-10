@@ -28,6 +28,7 @@ export default function AppLayout() {
     name: string
     role: Database['public']['Enums']['crm_role']
     profileImage: string | null
+    designation?: string | null
   } | null>(null)
   const [profileImageOverride, setProfileImageOverride] = useState<string | null | undefined>(undefined)
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
@@ -84,7 +85,8 @@ export default function AppLayout() {
         setUserData({
           name: parsed.name,
           role: normalizeRole(parsed.role),
-          profileImage: parsed.profile_image ?? null
+          profileImage: parsed.profile_image ?? null,
+          designation: parsed.designation ?? null
         })
       } catch (e) {
         console.error('Error parsing session:', e)
@@ -162,7 +164,7 @@ export default function AppLayout() {
           return { ...prev, profileImage: image }
         }
         if (profile) {
-          return { name: profile.name, role: normalizeRole(profile.role), profileImage: image }
+          return { name: profile.name, role: normalizeRole(profile.role), profileImage: image, designation: profile.designation ?? null }
         }
         return null
       })
@@ -182,7 +184,8 @@ export default function AppLayout() {
       setUserData({
         name: profile.name,
         role: normalizeRole(profile.role),
-        profileImage: profile.profile_image ?? null
+        profileImage: profile.profile_image ?? null,
+        designation: profile.designation ?? null
       })
     }
   }, [profile, normalizeRole])
@@ -328,9 +331,10 @@ export default function AppLayout() {
       name: string
       role: Database['public']['Enums']['crm_role']
       profileImage: string | null
+      designation?: string | null
     }
     | null = profile
-      ? { name: profile.name, role: normalizeRole(profile.role), profileImage: profile.profile_image ?? null }
+      ? { name: profile.name, role: normalizeRole(profile.role), profileImage: profile.profile_image ?? null, designation: profile.designation ?? null }
       : userData
 
   const isHRMSModule = activeModule === 'hrms'
@@ -662,7 +666,7 @@ export default function AppLayout() {
                     </span>
                     {profile && (
                       <span className="hidden xl:inline-flex items-center rounded-full border border-white/20 bg-white/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
-                        {formatRoleLabel(normalizeRole(profile.role))}
+                        {profile.designation || formatRoleLabel(normalizeRole(profile.role))}
                       </span>
                     )}
                   </div>
