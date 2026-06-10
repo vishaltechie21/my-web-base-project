@@ -972,7 +972,7 @@ export default function OrganizationDetails() {
     setShowEditManagerModal(true)
   }
 
-  const handleUpdateManager = async (managerData: { name: string; email: string; status: 'active' | 'inactive' | 'suspended' }) => {
+  const handleUpdateManager = async (managerData: { name: string; email: string; status: CrmUserProfile['status'] }) => {
     if (!selectedManagerForEdit) return
 
     try {
@@ -1016,7 +1016,7 @@ export default function OrganizationDetails() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: 'active' | 'inactive' | 'suspended'; phone?: string; is_available_for_calls?: boolean, preferences?: Record<string, unknown>, callerdesk_member_id?: string | null, callerdesk_extension?: string | null }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: CrmUserProfile['status']; phone?: string; is_available_for_calls?: boolean, preferences?: Record<string, unknown>, callerdesk_member_id?: string | null, callerdesk_extension?: string | null }) => {
     if (!selectedAgentForEdit) return
 
     try {
@@ -1550,12 +1550,12 @@ function EditManagerModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: 'active' | 'inactive' | 'suspended' }) => void
+  onUpdate: (data: { name: string; email: string; status: CrmUserProfile['status'] }) => void
 }) {
   const [formData, setFormData] = useState<{
     name: string;
     email: string;
-    status: 'active' | 'inactive' | 'suspended';
+    status: CrmUserProfile['status'];
   }>({
     name: manager.name,
     email: manager.email,
@@ -1709,7 +1709,7 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: 'active' | 'inactive' | 'suspended'; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
+  onUpdate: (data: { name: string; email: string; status: CrmUserProfile['status']; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
 }) {
   const isAiAgent = agent.agent_type === 'ai' || agent.profile_type === 'ai_agent'
   const existingPrefs = (agent.preferences as Record<string, unknown> | null) || null
@@ -1720,7 +1720,7 @@ function EditAgentModal({
   const [formData, setFormData] = useState<{
     name: string;
     email: string;
-    status: 'active' | 'inactive' | 'suspended';
+    status: CrmUserProfile['status'];
     phone: string;
     is_available_for_calls: boolean;
     is_available_for_callerdesk: boolean;
