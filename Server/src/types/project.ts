@@ -76,6 +76,8 @@ export interface Plot {
   sold_date: string | null
   registry_name: string | null
   expected_registry_date: string | null
+  overdue_price_date: string | null
+  overdue_price: number | null
   created_at: string
   updated_at: string
 }
@@ -129,6 +131,8 @@ export interface CreatePlotData {
   sold_date?: string | null
   registry_name?: string | null
   expected_registry_date?: string | null
+  overdue_price_date?: string | null
+  overdue_price?: number | null
   organization_id?: string
 }
 
@@ -151,6 +155,8 @@ export interface UpdatePlotData {
   sold_date?: string | null
   registry_name?: string | null
   expected_registry_date?: string | null
+  overdue_price_date?: string | null
+  overdue_price?: number | null
   updated_at?: string
   exclude_lead_id?: string
 }

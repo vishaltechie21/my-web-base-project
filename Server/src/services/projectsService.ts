@@ -640,6 +640,40 @@ export class ProjectsService {
   }
 
   /**
+   * Get overdue price units — booked units where overdue_price_date has passed
+   */
+  static async getOverduePriceUnits(organizationId: string | null, userRole: string) {
+    const now = new Date().toISOString();
+    let query = supabase.from('plots')
+      .select('id, plot_number, status, price, overdue_price_date, overdue_price, projects(id, name), blocks(id, name)')
+      .eq('status', 'sold')
+      .not('overdue_price_date', 'is', null)
+      .lt('overdue_price_date', now);
+
+    if (userRole !== 'administrator' && organizationId) {
+      // Filter by projects belonging to the organization
+      const { data: orgProjects } = await supabase.from('projects').select('id').eq('organization_id', organizationId);
+      const orgProjectIds = (orgProjects || []).map(p => p.id);
+      if (orgProjectIds.length === 0) return [];
+      query = query.in('project_id', orgProjectIds);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    return (data || []).map((plot: Record<string, unknown>) => ({
+      id: plot.id as string,
+      plot_number: plot.plot_number as string,
+      status: plot.status as string,
+      price: plot.price as number | null,
+      overdue_price_date: plot.overdue_price_date as string | null,
+      overdue_price: plot.overdue_price as number | null,
+      project_name: ((plot.projects as Record<string, unknown> | null)?.name as string) || '',
+      block_name: ((plot.blocks as Record<string, unknown> | null)?.name as string) || null
+    }));
+  }
+
+  /**
    * Get inventory dashboard data
    */
   static async getInventoryDashboardData(organizationId: string | null, userRole: string, days: number = 30, projectId?: string): Promise<InventoryDashboardData> {

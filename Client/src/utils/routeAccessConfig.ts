@@ -8,7 +8,7 @@ export const FEATURE_PERMISSION_BYPASS: Partial<
   deals: ['access_deals', 'access_won_deals', 'access_lost_deals', 'access_reopen_requests'],
   tasks: ['access_open_tasks', 'access_closed_tasks', 'access_task_performance'],
   calling: ['access_call_history', 'access_caller_desk'],
-  units: ['module_access_inventory', 'only_view_available_units'],
+  units: ['module_access_inventory', 'only_view_available_units', 'access_units_table_view', 'access_units_grid_view', 'can_see_overdue_price'],
   assignment_rules: ['manage_assignment_rules'],
   team_management: ['module_access_team'],
   integrations: ['access_whatsapp', 'access_google_ads'],

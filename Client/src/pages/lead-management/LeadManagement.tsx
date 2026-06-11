@@ -425,7 +425,7 @@ export default function LeadManagement() {
               : 'Create your first assignment rule to automatically distribute leads to your team members.'
             }
           </p>
-          {!searchTerm && (
+          {!searchTerm && UI_TERMINOLOGY.SHOW_CREATE_RULE_BUTTON && (
             <button
               onClick={handleCreateRule}
               className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"

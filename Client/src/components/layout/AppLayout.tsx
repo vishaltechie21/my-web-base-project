@@ -43,7 +43,7 @@ export default function AppLayout() {
   const { hasPermission } = usePermissions()
   const hasHRMSFeature = hasFeature('hrms')
   const canAccessLeads = hasPermission('access_leads') || hasPermission('access_leads_readonly')
-  const managerCanAccessHRMS = profile?.role === 'manager' ? !hasPermission('module_access_hrms') : true
+  const managerCanAccessHRMS = profile?.role === 'manager' ? hasPermission('module_access_hrms') : true
 
   const location = useLocation()
 

@@ -125,6 +125,8 @@ export default function PlotDetailsModal({
     sold_date: string
     registry_name: string
     expected_registry_date: string
+    overdue_price_date: string
+    overdue_price: string
   }>({
     plot_number: '',
     status: 'available',
@@ -136,7 +138,9 @@ export default function PlotDetailsModal({
     registry_date: '',
     sold_date: '',
     registry_name: '',
-    expected_registry_date: ''
+    expected_registry_date: '',
+    overdue_price_date: '',
+    overdue_price: ''
   })
   const [plotSizeValue, setPlotSizeValue] = useState('')
   const [plotSizeUnit, setPlotSizeUnit] = useState<UnitSizeUnit>('sq ft')
@@ -198,7 +202,9 @@ export default function PlotDetailsModal({
         formData.registry_date !== (plot.registry_date ? new Date(plot.registry_date).toISOString().slice(0, 10) : '') ||
         formData.sold_date !== (plot.sold_date ? new Date(plot.sold_date).toISOString().slice(0, 10) : '') ||
         formData.registry_name !== (plot.registry_name || '') ||
-        formData.expected_registry_date !== (plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : '')
+        formData.expected_registry_date !== (plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : '') ||
+        formData.overdue_price_date !== (plot.overdue_price_date ? new Date(plot.overdue_price_date).toISOString().slice(0, 10) : '') ||
+        formData.overdue_price !== (plot.overdue_price ? String(plot.overdue_price) : '')
       )
     }
 
@@ -220,7 +226,9 @@ export default function PlotDetailsModal({
       formData.registry_date.trim() !== '' ||
       formData.sold_date.trim() !== '' ||
       formData.registry_name.trim() !== '' ||
-      formData.expected_registry_date.trim() !== ''
+      formData.expected_registry_date.trim() !== '' ||
+      formData.overdue_price_date.trim() !== '' ||
+      formData.overdue_price.trim() !== ''
     )
   }, [plot, formData, plotSizeValue, plotSizeUnit, unitLocation, unitDescription, width, length, dimensionUnit, defaultUserName])
 
@@ -416,7 +424,9 @@ export default function PlotDetailsModal({
         registry_date: plot.registry_date ? new Date(plot.registry_date).toISOString().slice(0, 10) : '',
         sold_date: plot.sold_date ? new Date(plot.sold_date).toISOString().slice(0, 10) : '',
         registry_name: plot.registry_name || '',
-        expected_registry_date: plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : ''
+        expected_registry_date: plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : '',
+        overdue_price_date: plot.overdue_price_date ? new Date(plot.overdue_price_date).toISOString().slice(0, 10) : '',
+        overdue_price: plot.overdue_price ? String(plot.overdue_price) : ''
       })
       if (plot.plot_size) {
         const sizeMatch = plot.plot_size.match(/^([\d.]+)/)
@@ -452,7 +462,9 @@ export default function PlotDetailsModal({
         registry_date: '',
         sold_date: '',
         registry_name: '',
-        expected_registry_date: ''
+        expected_registry_date: '',
+        overdue_price_date: '',
+        overdue_price: ''
       })
       setPlotSizeValue('')
       setPlotSizeUnit('sq ft')
@@ -598,8 +610,31 @@ export default function PlotDetailsModal({
       if (!formData.sold_date.trim()) {
         newErrors.sold_date = `${UI_TERMINOLOGY.SOLD_DATE} is required`
       }
-      if (formData.status === 'sold' && !formData.expected_registry_date.trim()) {
-        newErrors.expected_registry_date = 'Expected Registry Date is required'
+      if (formData.status === 'sold') {
+        if (!formData.expected_registry_date.trim()) {
+          newErrors.expected_registry_date = 'Expected Registry Date is required'
+        }
+        if (!formData.overdue_price_date.trim()) {
+          newErrors.overdue_price_date = 'Overdue Price Date is required'
+        } else {
+          const opDate = new Date(formData.overdue_price_date)
+          const tomorrow = new Date()
+          tomorrow.setDate(tomorrow.getDate() + 1)
+          tomorrow.setHours(0, 0, 0, 0)
+          if (isNaN(opDate.getTime())) {
+            newErrors.overdue_price_date = 'Overdue Price Date must be a valid date'
+          } else if (opDate < tomorrow) {
+            newErrors.overdue_price_date = 'Overdue Price Date must be a future date'
+          }
+        }
+        if (!formData.overdue_price.trim()) {
+          newErrors.overdue_price = 'Overdue Price is required'
+        } else {
+          const opPrice = Number(formData.overdue_price)
+          if (isNaN(opPrice) || opPrice <= 0) {
+            newErrors.overdue_price = 'Overdue Price must be greater than 0'
+          }
+        }
       }
       if (formData.status === 'registry' && !formData.registry_date.trim()) {
         newErrors.registry_date = 'Registry Date is required'
@@ -827,6 +862,20 @@ export default function PlotDetailsModal({
           })()
           : (formData.status === 'registry' ? null : (plot?.expected_registry_date || null))
 
+      const overduePriceDateIso =
+        formData.status === 'sold' && formData.overdue_price_date
+          ? (() => {
+            const opDate = new Date(formData.overdue_price_date)
+            opDate.setHours(12, 0, 0, 0)
+            return opDate.toISOString()
+          })()
+          : (formData.status === 'sold' ? (plot?.overdue_price_date || null) : null)
+
+      const overduePriceValue =
+        formData.status === 'sold' && formData.overdue_price
+          ? Number(formData.overdue_price)
+          : (formData.status === 'sold' ? (plot?.overdue_price || null) : null)
+
       // If OTP was verified, we need to ensure the hold entry is marked as verified
       let finalHoldBy = holdByValue
       if (otpVerified && isHoldStatus && holdByValue) {
@@ -884,7 +933,9 @@ export default function PlotDetailsModal({
           registry_date: registryDateIso,
           sold_date: soldDateIso,
           registry_name: formData.status === 'registry' ? formData.registry_name.trim() : (formData.status === 'available' || formData.status === 'resell' ? null : (plot?.registry_name || null)),
-          expected_registry_date: expectedRegistryDateIso
+          expected_registry_date: expectedRegistryDateIso,
+          overdue_price_date: overduePriceDateIso,
+          overdue_price: overduePriceValue ?? undefined
         }
 
         await ProjectService.updatePlot(plot.id, updateData, profile)
@@ -932,7 +983,9 @@ export default function PlotDetailsModal({
           dimension_unit: dimensionUnitValue,
           price: priceValue,
           registry_date: registryDateIso,
-          expected_registry_date: expectedRegistryDateIso
+          expected_registry_date: expectedRegistryDateIso,
+          overdue_price_date: overduePriceDateIso,
+          overdue_price: overduePriceValue ?? undefined
         }
 
         await ProjectService.createPlot(projectId, createData, profile)
@@ -1580,6 +1633,58 @@ export default function PlotDetailsModal({
                 <p className="text-xs text-neutral-500 mt-1">
                   Expected date of registry for this unit.
                 </p>
+              </div>
+            )}
+
+            {formData.status === 'sold' && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-600 mb-1">
+                    Overdue Price Date <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.overdue_price_date}
+                    onChange={(e) => updateField('overdue_price_date', e.target.value)}
+                    min={new Date(new Date().setDate(new Date().getDate() + 1)).toISOString().slice(0, 10)}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.overdue_price_date
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    disabled={submitting || isEffectivelyReadOnly}
+                    required
+                  />
+                  {errors.overdue_price_date && (
+                    <p className="text-error text-xs mt-1">{errors.overdue_price_date}</p>
+                  )}
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Date after which overdue price applies. Only future dates allowed.
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-600 mb-1">
+                    Overdue Price <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.overdue_price}
+                    onChange={(e) => updateField('overdue_price', e.target.value)}
+                    placeholder="Enter overdue price"
+                    min="0"
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.overdue_price
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isEffectivelyReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    disabled={submitting || isEffectivelyReadOnly}
+                    required
+                  />
+                  {errors.overdue_price && (
+                    <p className="text-error text-xs mt-1">{errors.overdue_price}</p>
+                  )}
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Price to apply after overdue date.
+                  </p>
+                </div>
               </div>
             )}
 

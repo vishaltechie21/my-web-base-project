@@ -262,6 +262,13 @@ export function getRoleBasedRoute(
     '/inventory/dashboard': {
       administrator: '/superadmin/inventory/dashboard',
     },
+    '/inventory/overdue-price-units': {
+      agent: '/agent/inventory/overdue-price-units',
+      manager: '/manager/inventory/overdue-price-units',
+      channel_partner: '/channel-partner/inventory/overdue-price-units',
+      organization: '/organization/inventory/overdue-price-units',
+      administrator: '/superadmin/inventory/overdue-price-units',
+    },
     '/integrations/ad-platforms': {
       organization: '/organization/integrations/ad-platforms',
     },

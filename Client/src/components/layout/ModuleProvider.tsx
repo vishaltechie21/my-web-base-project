@@ -74,7 +74,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
 
     // Manager role needs specific HRMS permission to access HRMS module
     if (storedRole === 'manager' && module === 'hrms') {
-      const hasHrmsAccess = !hasPermission('module_access_hrms')
+      const hasHrmsAccess = hasPermission('module_access_hrms')
       if (!hasHrmsAccess) {
         const crmHome = getRoleBasedRoute('/dashboard', profile?.role)
         if (location.pathname !== crmHome) {
@@ -117,7 +117,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
   const switchToModule = useCallback((module: ModuleType) => {
     if (module === 'hrms') {
       if (storedRole === 'manager') {
-        const hasHrmsAccess = !hasPermission('module_access_hrms')
+        const hasHrmsAccess = hasPermission('module_access_hrms')
         if (!hasHrmsAccess) return
       }
       navigate('/hrms')

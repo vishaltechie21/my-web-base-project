@@ -252,13 +252,13 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
         : perms.filter((p) => p !== 'module_access_inventory')
     },
     {
-      id: 'overdue_units_page',
-      label: 'Overdue Units page',
+      id: 'overdue_price_units_page',
+      label: 'Overdue Price Units page',
       icon: 'fas fa-clock',
-      checked: (perms) => perms.includes('module_access_inventory'),
+      checked: (perms) => perms.includes('can_see_overdue_price'),
       toggle: (perms, checked) => checked
-        ? Array.from(new Set([...perms, 'module_access_inventory' as OrganizationPermission]))
-        : perms.filter((p) => p !== 'module_access_inventory')
+        ? Array.from(new Set([...perms, 'can_see_overdue_price' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'can_see_overdue_price')
     },
     {
       id: 'units_table_view',
@@ -1245,7 +1245,7 @@ export default function CreateUser() {
                   // Assignment Rules page checkbox
                   'manage_assignment_rules',
                   // Units page checkboxes
-                  'module_access_inventory',
+                  'module_access_inventory', 'can_see_overdue_price',
                   // Team Management page checkbox
                   'module_access_team',
                   // Integrations page checkboxes

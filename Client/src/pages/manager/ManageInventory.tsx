@@ -10,8 +10,10 @@ export default function ManageInventory() {
     const navigate = useNavigate()
     const { data: profile } = useProfile()
     const { hasPermission } = usePermissions()
-    const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_table_view')
-    const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_grid_view')
+    // module_access_inventory grants full access (table + grid); individual view permissions also work
+    const hasModuleAccess = hasPermission('module_access_inventory')
+    const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || hasModuleAccess || hasPermission('access_units_table_view')
+    const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || hasModuleAccess || hasPermission('access_units_grid_view')
     const onlyViewAvailable = hasPermission('only_view_available_units')
     const [projects, setProjects] = useState<Project[]>([])
     const [selectedProject, setSelectedProject] = useState<Project | null>(null)
