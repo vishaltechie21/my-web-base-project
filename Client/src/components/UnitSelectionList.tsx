@@ -216,7 +216,7 @@ export function UnitSelectionList({
       (currentHoldByName && (() => {
         if (!unit.hold_by) return false
         if (Array.isArray(unit.hold_by)) {
-          return unit.hold_by.map(s => s.toLowerCase()).includes(currentHoldByName.trim().toLowerCase())
+          return unit.hold_by.map(s => typeof s === 'string' ? s.toLowerCase() : ((s as HoldEntry).name || '').toLowerCase()).includes(currentHoldByName.trim().toLowerCase())
         }
         return unit.hold_by.split(',').map(s => s.trim().toLowerCase()).includes(currentHoldByName.trim().toLowerCase())
       })())

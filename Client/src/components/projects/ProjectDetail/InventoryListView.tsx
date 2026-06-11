@@ -1,5 +1,5 @@
 import { useMemo, memo } from 'react'
-import type { Plot } from '../../../types/project'
+import type { Plot, HoldEntry } from '../../../types/project'
 import { PLOT_STATUS_COLORS, STATUS_LABELS, PLOT_BOX_SIZE_PX, GRID_GAP_PX, BLOCK_COLOR_FALLBACK } from '../../../constants/inventory'
 import type { InventoryBlockSection } from '../../../constants/inventory'
 import PlotBoxWithBlockMarker from './PlotBoxWithBlockMarker'
@@ -38,6 +38,24 @@ const InventoryListView = memo(function InventoryListView({
     const numericValue = typeof value === 'string' ? Number(value) : value
     if (Number.isNaN(numericValue)) return '—'
     return `₹${numericValue.toLocaleString('en-IN')}`
+  }
+
+  const getHoldByDisplay = (holdBy: string | Array<string | HoldEntry> | null | undefined): string => {
+    if (!holdBy) return ''
+    if (Array.isArray(holdBy)) {
+      return holdBy.map(h => typeof h === 'string' ? h : (h as HoldEntry).name || '').join(', ')
+    }
+    if (typeof holdBy === 'string' && holdBy.trim().startsWith('[')) {
+      try {
+        const parsed = JSON.parse(holdBy) as Array<string | HoldEntry>
+        if (Array.isArray(parsed)) {
+          return parsed.map((h: string | HoldEntry) => typeof h === 'string' ? h : (h as HoldEntry).name || '').join(', ')
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return String(holdBy)
   }
 
   const blockColors = useMemo(() => {
@@ -230,7 +248,7 @@ const InventoryListView = memo(function InventoryListView({
                         {userRole === 'organization' ? '—' : formatCurrency(plot.price)}
                       </td>
                       <td className="py-3 pr-4 text-neutral-700">
-                        {plot.sold_to || plot.hold_by || '—'}
+                        {plot.sold_to || getHoldByDisplay(plot.hold_by) || '—'}
                       </td>
                       <td className="py-3 pr-0 text-right">
                         <button

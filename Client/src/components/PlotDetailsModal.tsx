@@ -274,7 +274,9 @@ export default function PlotDetailsModal({
         }
         if (plot.hold_by) {
           const currentHoldBy = (() => {
-            if (Array.isArray(plot.hold_by)) return plot.hold_by.join(', ')
+            if (Array.isArray(plot.hold_by)) {
+              return plot.hold_by.map(h => typeof h === 'string' ? h : (h as HoldEntry).name || '').join(', ')
+            }
             if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
               try {
                 const parsed = JSON.parse(plot.hold_by) as Array<string | HoldEntry>
@@ -404,7 +406,9 @@ export default function PlotDetailsModal({
         sold_by: plot.sold_by || defaultUserName,
         hold_by: (() => {
           if (!plot.hold_by) return defaultUserName
-          if (Array.isArray(plot.hold_by)) return plot.hold_by.join(', ')
+          if (Array.isArray(plot.hold_by)) {
+            return plot.hold_by.map(h => typeof h === 'string' ? h : (h as HoldEntry).name || '').join(', ')
+          }
           if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
             try {
               const parsed = JSON.parse(plot.hold_by) as Array<string | HoldEntry>
