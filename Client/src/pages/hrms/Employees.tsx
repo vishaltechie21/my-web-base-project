@@ -562,7 +562,7 @@ export default function Employees() {
                     <i className="fas fa-users text-white text-xl"></i>
                   </div>
                   <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">HR Directory</h1>
+                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">Employee Management</h1>
                     <p className="text-neutral-600 text-lg">
                       {profile?.role === 'hr'
                         ? 'View employees assigned to you'
@@ -647,13 +647,6 @@ export default function Employees() {
                   </div>
                 </div>
               </div>
-              <p className="text-neutral-600 text-lg">
-                {profile?.role === 'hr'
-                  ? 'View employees assigned to you'
-                  : profile?.role === 'manager'
-                    ? 'View your team members'
-                    : 'Manage your organization\'s employees'}
-              </p>
             </div>
 
 
