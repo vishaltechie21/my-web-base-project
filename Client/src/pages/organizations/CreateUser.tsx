@@ -374,6 +374,12 @@ export default function CreateUser() {
   const toggleCrmGroup = (key: string) =>
     setCrmGroupExpanded((prev) => ({ ...prev, [key]: !prev[key] }))
 
+  const [expandedStatus, setExpandedStatus] = useState<Record<string, boolean>>({})
+  const toggleStatusExpand = (statusKey: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setExpandedStatus((prev) => ({ ...prev, [statusKey]: !prev[statusKey] }))
+  }
+
   const toggleFeatureExpand = (feature: CRMFeature, e: React.MouseEvent) => {
     e.stopPropagation()
     setExpandedFeatures((prev) =>
@@ -1296,8 +1302,13 @@ export default function CreateUser() {
                     icon: 'fas fa-warehouse',
                     // Excluded: module_access_inventory (page checkbox)
                     perms: [
-                      'manage_unit_timeline', 'edit_unit_btn',
-                      'can_export_units', 'only_view_available_units'
+                      'can_export_units',
+                      'view_tooltip_available', 'edit_unit_available', 'edit_timeline_available',
+                      'view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold',
+                      'view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold',
+                      'view_tooltip_sold', 'edit_unit_sold', 'edit_timeline_sold',
+                      'view_tooltip_registry', 'edit_unit_registry', 'edit_timeline_registry',
+                      'view_tooltip_resell', 'edit_unit_resell', 'edit_timeline_resell'
                     ] as OrganizationPermission[]
                   },
                   // Rules, Team Management, Integrations removed — all their perms are already page checkboxes
@@ -1326,30 +1337,131 @@ export default function CreateUser() {
                       </div>
                       {isOpen && (
                         <div className="grid grid-cols-1 gap-2.5 mt-2">
-                          {groupPerms.map((perm) => {
-                            const isChecked = selectedPermissions.includes(perm)
-                            const desc = PERMISSION_DESCRIPTIONS[perm] || perm
-                            return (
-                              <label
-                                key={perm}
-                                className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
-                                  }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'leads', perm)}
-                                  className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
-                                />
-                                <div>
-                                  <div className="font-semibold text-neutral-700 capitalize">
-                                    {perm.replace(/_/g, ' ')}
+                          {key === 'units' ? (
+                            <>
+                              {/* Standard checkbox for export units if visible */}
+                              {groupPerms.includes('can_export_units' as OrganizationPermission) && (() => {
+                                const isChecked = selectedPermissions.includes('can_export_units' as OrganizationPermission)
+                                const desc = PERMISSION_DESCRIPTIONS['can_export_units' as OrganizationPermission] || 'Allow exporting unit details to Excel'
+                                return (
+                                  <label
+                                    className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold' : 'border-gray-200 hover:border-gray-300'}`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => handleSubPermissionToggle('units', 'can_export_units' as OrganizationPermission)}
+                                      className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                                    />
+                                    <div>
+                                      <div className="font-semibold text-neutral-700 capitalize">
+                                        Export Units
+                                      </div>
+                                      <div className="text-neutral-500 mt-0.5">{desc}</div>
+                                    </div>
+                                  </label>
+                                )
+                              })()}
+
+                              {/* Granular status collapsible sub-dropdowns */}
+                              {[
+                                { key: 'available', label: 'Available Status', colorClass: 'text-success' },
+                                { key: 'hold', label: 'On Hold Status', colorClass: 'text-warning' },
+                                { key: 'strong_hold', label: 'Strong Hold Status', colorClass: 'text-error' },
+                                { key: 'sold', label: 'Booked (Sold) Status', colorClass: 'text-primary' },
+                                { key: 'registry', label: 'Registered (Registry) Status', colorClass: 'text-neutral-500' },
+                                { key: 'resell', label: 'Resell Status', colorClass: 'text-info' }
+                              ].map((status) => {
+                                const statusExpanded = !!expandedStatus[status.key]
+                                const statusPerms = [
+                                  `view_tooltip_${status.key}`,
+                                  `edit_unit_${status.key}`,
+                                  `edit_timeline_${status.key}`
+                                ] as OrganizationPermission[]
+
+                                const checkedCount = statusPerms.filter((p) => selectedPermissions.includes(p)).length
+
+                                return (
+                                  <div key={status.key} className="border border-gray-200 rounded-lg bg-white overflow-hidden shadow-sm">
+                                    <div
+                                      onClick={(e) => toggleStatusExpand(status.key, e)}
+                                      className="flex items-center justify-between cursor-pointer py-2 px-3 hover:bg-gray-50 transition-colors border-b border-gray-100"
+                                    >
+                                      <div className="flex items-center gap-2">
+                                        <i className={`fas fa-circle text-[10px] ${status.colorClass}`}></i>
+                                        <span className="text-xs font-bold text-neutral-700">
+                                          {status.label}
+                                        </span>
+                                        <span className="text-[10px] text-neutral-400 font-normal">
+                                          ({checkedCount}/3 selected)
+                                        </span>
+                                      </div>
+                                      <i className={`fas fa-chevron-${statusExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
+                                    </div>
+
+                                    {statusExpanded && (
+                                      <div className="p-3 bg-gray-50/50 space-y-2">
+                                        {statusPerms.map((perm) => {
+                                          const isChecked = selectedPermissions.includes(perm)
+                                          const desc = PERMISSION_DESCRIPTIONS[perm] || perm
+                                          
+                                          let permLabel = ''
+                                          if (perm.startsWith('view_tooltip_')) permLabel = 'View Tooltip / Details'
+                                          else if (perm.startsWith('edit_unit_')) permLabel = 'Edit Unit Details'
+                                          else if (perm.startsWith('edit_timeline_')) permLabel = 'Edit Timeline'
+
+                                          return (
+                                            <label
+                                              key={perm}
+                                              className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold' : 'border-gray-200 hover:border-gray-300'}`}
+                                            >
+                                              <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                onChange={() => handleSubPermissionToggle('units', perm)}
+                                                className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                                              />
+                                              <div>
+                                                <div className="font-semibold text-neutral-700">
+                                                  {permLabel}
+                                                </div>
+                                                <div className="text-neutral-500 mt-0.5">{desc}</div>
+                                              </div>
+                                            </label>
+                                          )
+                                        })}
+                                      </div>
+                                    )}
                                   </div>
-                                  <div className="text-neutral-500 mt-0.5">{desc}</div>
-                                </div>
-                              </label>
-                            )
-                          })}
+                                )
+                              })}
+                            </>
+                          ) : (
+                            groupPerms.map((perm) => {
+                              const isChecked = selectedPermissions.includes(perm)
+                              const desc = PERMISSION_DESCRIPTIONS[perm] || perm
+                              return (
+                                <label
+                                  key={perm}
+                                  className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5' : 'border-gray-200 hover:border-gray-300'
+                                    }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => handleSubPermissionToggle(getRequiredFeatureForPermission(perm) || 'leads', perm)}
+                                    className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                                  />
+                                  <div>
+                                    <div className="font-semibold text-neutral-700 capitalize">
+                                      {perm.replace(/_/g, ' ')}
+                                    </div>
+                                    <div className="text-neutral-500 mt-0.5">{desc}</div>
+                                  </div>
+                                </label>
+                              )
+                            })
+                          )}
                         </div>
                       )}
                     </div>

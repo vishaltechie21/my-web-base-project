@@ -70,6 +70,12 @@ export default function PermissionsPage() {
     }));
   };
 
+  const [expandedStatus, setExpandedStatus] = useState<Record<string, boolean>>({});
+  const toggleStatusExpand = (statusKey: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setExpandedStatus((prev) => ({ ...prev, [statusKey]: !prev[statusKey] }));
+  };
+
   const userDropdownRef = useRef<HTMLDivElement>(null);
 
   // Handle click outside to close user dropdown
@@ -824,24 +830,92 @@ export default function PermissionsPage() {
           </div>
         </div>
 
-        {/* Inventory Permissions - Manager only */}
-        {selectedRole === "manager" && (
+        {/* Inventory Permissions */}
+        {(selectedRole === "manager" || selectedRole === "agent" || selectedRole === "other") && (
           <div className={`bg-background-secondary p-6 rounded-lg shadow-lg border ${!rolePermissions.includes("module_access_inventory") ? "opacity-50 pointer-events-none" : ""}`}>
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
               <i className="fas fa-warehouse w-5 h-5 mr-2 text-neutral-600"></i>
               Inventory Permissions
             </h2>
             <p className="text-sm text-neutral-500 mb-6">
-              Control access to Inventory features for managers
+              Control granular access to unit statuses and inventory options
             </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+            <div className="space-y-4">
+              {/* Standard checkbox for export units */}
               <PermissionToggle
-                permission="only_view_available_units"
-                description="Only allow to view available units"
-                enabled={rolePermissions.includes("only_view_available_units")}
-                onToggle={() => togglePermission("only_view_available_units")}
+                permission="can_export_units"
+                description="Allow exporting unit details to Excel"
+                enabled={rolePermissions.includes("can_export_units")}
+                onToggle={() => togglePermission("can_export_units")}
                 disabled={!canManageRole(selectedRole)}
               />
+
+              {/* Collapsible dropdowns per status */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  { key: 'available', label: 'Available Status', colorClass: 'text-success' },
+                  { key: 'hold', label: 'On Hold Status', colorClass: 'text-warning' },
+                  { key: 'strong_hold', label: 'Strong Hold Status', colorClass: 'text-error' },
+                  { key: 'sold', label: 'Booked (Sold) Status', colorClass: 'text-primary' },
+                  { key: 'registry', label: 'Registered (Registry) Status', colorClass: 'text-neutral-500' },
+                  { key: 'resell', label: 'Resell Status', colorClass: 'text-info' }
+                ].map((status) => {
+                  const statusExpanded = !!expandedStatus[status.key];
+                  const statusPerms = [
+                    `view_tooltip_${status.key}`,
+                    `edit_unit_${status.key}`,
+                    `edit_timeline_${status.key}`
+                  ] as OrganizationPermission[];
+
+                  const checkedCount = statusPerms.filter((p) => rolePermissions.includes(p)).length;
+
+                  return (
+                    <div key={status.key} className="border border-neutral-200 rounded-lg bg-white overflow-hidden shadow-sm">
+                      <div
+                        onClick={(e) => toggleStatusExpand(status.key, e)}
+                        className="flex items-center justify-between cursor-pointer py-2 px-3 hover:bg-neutral-50 transition-colors border-b border-neutral-100"
+                      >
+                        <div className="flex items-center gap-2">
+                          <i className={`fas fa-circle text-[10px] ${status.colorClass}`}></i>
+                          <span className="text-xs font-bold text-neutral-700">
+                            {status.label}
+                          </span>
+                          <span className="text-[10px] text-neutral-400 font-normal">
+                            ({checkedCount}/3 selected)
+                          </span>
+                        </div>
+                        <i className={`fas fa-chevron-${statusExpanded ? 'up' : 'down'} text-xs text-neutral-400`}></i>
+                      </div>
+
+                      {statusExpanded && (
+                        <div className="p-3 bg-neutral-50/30 space-y-2 border-t border-neutral-100">
+                          {statusPerms.map((perm) => {
+                            const isChecked = rolePermissions.includes(perm);
+                            const desc = PERMISSION_DESCRIPTIONS[perm] || perm;
+                            
+                            let permLabel = '';
+                            if (perm.startsWith('view_tooltip_')) permLabel = 'View Tooltip / Details';
+                            else if (perm.startsWith('edit_unit_')) permLabel = 'Edit Unit Details';
+                            else if (perm.startsWith('edit_timeline_')) permLabel = 'Edit Timeline';
+
+                            return (
+                              <PermissionToggle
+                                key={perm}
+                                permission={perm}
+                                description={desc}
+                                enabled={isChecked}
+                                onToggle={() => togglePermission(perm)}
+                                disabled={!canManageRole(selectedRole)}
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}

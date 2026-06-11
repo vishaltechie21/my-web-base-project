@@ -101,17 +101,14 @@ export default function PlotDetailsModal({
   // OR if edit_unit_btn is explicitly granted
   // AND NOT if edit_unit_btn:false is explicitly present
   const canEditUnit = useMemo(() => {
-    // Check for explicit denial string
-    if ((profile?.permissions as string[])?.includes('edit_unit_btn:false')) return false;
+    if (profile?.role === 'administrator' || profile?.role === 'organization') return true;
 
-    // Administrators with restricted features must have the 'units' feature
-    if (profile?.role === 'administrator' && profile.features && profile.features.length > 0) {
-      return hasPermission('edit_unit_btn');
-    }
+    const currentStatus = plot?.status || 'available';
+    const statusSuffix = currentStatus === 'empty' ? 'available' : currentStatus;
+    const permKey = `edit_unit_${statusSuffix}` as OrganizationPermission;
 
-    // Visible if empty OR has the permission
-    return !profile?.permissions || profile.permissions.length === 0 || hasPermission('edit_unit_btn');
-  }, [profile, hasPermission]);
+    return hasPermission(permKey);
+  }, [profile, plot?.status, hasPermission]);
 
   const [formData, setFormData] = useState<{
     plot_number: string
@@ -2187,6 +2184,7 @@ export default function PlotDetailsModal({
           plotId={plot.id}
           plotNumber={plot.plot_number || undefined}
           unitTitle={plot.plot_number || undefined}
+          plotStatus={plot.status}
         />
       )}
       {showOtpModal && (

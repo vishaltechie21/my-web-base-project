@@ -14,7 +14,12 @@ export default function ManageInventory() {
     const hasModuleAccess = hasPermission('module_access_inventory')
     const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || hasModuleAccess || hasPermission('access_units_table_view')
     const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || hasModuleAccess || hasPermission('access_units_grid_view')
-    const onlyViewAvailable = hasPermission('only_view_available_units')
+    const onlyViewAvailable = hasPermission('view_tooltip_available') &&
+        !hasPermission('view_tooltip_hold') &&
+        !hasPermission('view_tooltip_strong_hold') &&
+        !hasPermission('view_tooltip_sold') &&
+        !hasPermission('view_tooltip_registry') &&
+        !hasPermission('view_tooltip_resell')
     const [projects, setProjects] = useState<Project[]>([])
     const [selectedProject, setSelectedProject] = useState<Project | null>(null)
     const [plots, setPlots] = useState<(Plot & { blocks: { name: string } | null })[]>([])

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
+import type { OrganizationPermission } from '../../types/user'
 import { ProjectService } from '../../services/projectService'
 import type { ProjectWithPlots, Plot, Block, Project } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
@@ -671,10 +672,11 @@ export default function ProjectDetail() {
       blockScopedPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
     const plot = actualPlot
 
-    // Check if unit is sold or registry and user is not an administrator
-    const isSoldOrRegistry = plot?.status === 'sold' || plot?.status === 'registry'
-    const isAdministrator = profile?.role === 'administrator'
-    if (plot && isSoldOrRegistry && !isAdministrator) {
+    // Check status-specific tooltip/view or edit permission
+    const statusSuffix = plot?.status === 'empty' || !plot ? 'available' : plot.status
+    const viewPermKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    const editPermKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    if (!hasPermission(viewPermKey) && !hasPermission(editPermKey)) {
       return
     }
 
@@ -711,10 +713,11 @@ export default function ProjectDetail() {
   }
 
   const handlePlotRowClick = (plot: Plot) => {
-    // Check if unit is sold or registry and user is not an administrator
-    const isSoldOrRegistry = plot.status === 'sold' || plot.status === 'registry'
-    const isAdministrator = profile?.role === 'administrator'
-    if (isSoldOrRegistry && !isAdministrator) {
+    // Check status-specific tooltip/view or edit permission
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const viewPermKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    const editPermKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    if (!hasPermission(viewPermKey) && !hasPermission(editPermKey)) {
       return
     }
 
@@ -724,6 +727,9 @@ export default function ProjectDetail() {
 
   const handleEmptySlotSelection = (blockId: string | null, gridRow: number, gridCol: number) => {
     if (!project) return
+    if (!hasPermission('view_tooltip_available') && !hasPermission('edit_unit_available')) {
+      return
+    }
     setSelectedPlot({
       plot: null,
       gridRow,
@@ -1132,21 +1138,25 @@ export default function ProjectDetail() {
     }
   }, [project, profile, fetchProject])
 
+  const hasPermission = useCallback((permission: OrganizationPermission): boolean => {
+    if (profile?.role === 'administrator' || profile?.role === 'organization') return true
+    return profile?.permissions?.includes(permission) ?? false
+  }, [profile])
+
   const getPlotTooltip = useCallback((plot: Plot | null): string => {
     if (!plot) return ''
-    const isSoldOrRegistry = plot.status === 'sold' || plot.status === 'registry'
-    const isAdministrator = profile?.role === 'administrator'
-    if (isSoldOrRegistry && !isAdministrator) {
-      return ''
-    }
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const permKey = `view_tooltip_${statusSuffix}` as OrganizationPermission
+    if (!hasPermission(permKey)) return ''
     return getPlotTooltipContent(plot, quotationHoldInfoMap)
-  }, [profile, quotationHoldInfoMap])
+  }, [hasPermission, quotationHoldInfoMap])
 
   const isPlotEditable = useCallback((plot: Plot | null): boolean => {
-    if (profile?.role === 'administrator') return true
     if (!plot) return true
-    return plot.status !== 'sold' && plot.status !== 'registry'
-  }, [profile?.role])
+    const statusSuffix = plot.status === 'empty' ? 'available' : plot.status
+    const permKey = `edit_unit_${statusSuffix}` as OrganizationPermission
+    return hasPermission(permKey)
+  }, [hasPermission])
 
 
   const statusSummary = useMemo(() => {
@@ -1771,6 +1781,7 @@ export default function ProjectDetail() {
           plotId={timelinePlot.id}
           plotNumber={timelinePlot.plot_number || undefined}
           unitTitle={timelinePlot.plot_number || undefined}
+          plotStatus={timelinePlot.status}
         />
       )}
 

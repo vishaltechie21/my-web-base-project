@@ -70,10 +70,34 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
   'hrms.tasks.manage': 'manage_hr_tasks',
   'hrms.module': 'module_access_hrms',
 
-  'units.view': ['module_access_inventory', 'only_view_available_units', 'access_units_table_view', 'access_units_grid_view'],
-  'units.edit': 'edit_unit_btn',
+  'units.view': [
+    'module_access_inventory',
+    'access_units_table_view',
+    'access_units_grid_view',
+    'view_tooltip_available',
+    'view_tooltip_hold',
+    'view_tooltip_strong_hold',
+    'view_tooltip_sold',
+    'view_tooltip_registry',
+    'view_tooltip_resell'
+  ],
+  'units.edit': [
+    'edit_unit_available',
+    'edit_unit_hold',
+    'edit_unit_strong_hold',
+    'edit_unit_sold',
+    'edit_unit_registry',
+    'edit_unit_resell'
+  ],
   'units.export': 'can_export_units',
-  'units.timeline.manage': 'manage_unit_timeline',
+  'units.timeline.manage': [
+    'edit_timeline_available',
+    'edit_timeline_hold',
+    'edit_timeline_strong_hold',
+    'edit_timeline_sold',
+    'edit_timeline_registry',
+    'edit_timeline_resell'
+  ],
   'units.module': ['module_access_inventory', 'access_units_table_view', 'access_units_grid_view'],
 
   'integrations.whatsapp': 'access_whatsapp',

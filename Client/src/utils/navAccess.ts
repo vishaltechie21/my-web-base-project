@@ -124,7 +124,12 @@ export function getSidebarAccess(
       hasPermission('module_access_inventory') ||
       hasPermission('access_units_table_view') ||
       hasPermission('access_units_grid_view') ||
-      hasPermission('only_view_available_units') ||
+      hasPermission('view_tooltip_available') ||
+      hasPermission('view_tooltip_hold') ||
+      hasPermission('view_tooltip_strong_hold') ||
+      hasPermission('view_tooltip_sold') ||
+      hasPermission('view_tooltip_registry') ||
+      hasPermission('view_tooltip_resell') ||
       hasPermission('can_see_overdue_price'),
     hasLiveMessagesFeature: hasFeature('live_messages'),
   };
