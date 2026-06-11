@@ -136,6 +136,7 @@ export const PERMISSION_TO_FEATURE: Record<string, string> = {
   edit_unit_resell: 'units',
   edit_timeline_resell: 'units',
   can_export_units: 'units',
+  view_only_added_units: 'units',
   module_access_leads: 'leads',
   module_access_deals: 'deals',
   module_access_calls: 'calling',

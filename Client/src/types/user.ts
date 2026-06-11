@@ -124,7 +124,8 @@ export type OrganizationPermission =
   | 'view_previous_month_attendance'
   | 'access_whatsapp'
   | 'access_google_ads'
-  | 'can_see_overdue_price';
+  | 'can_see_overdue_price'
+  | 'view_only_added_units';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  

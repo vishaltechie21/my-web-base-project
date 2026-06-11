@@ -1303,6 +1303,7 @@ export default function CreateUser() {
                     // Excluded: module_access_inventory (page checkbox)
                     perms: [
                       'can_export_units',
+                      'view_only_added_units',
                       'view_tooltip_available', 'edit_unit_available', 'edit_timeline_available',
                       'view_tooltip_hold', 'edit_unit_hold', 'edit_timeline_hold',
                       'view_tooltip_strong_hold', 'edit_unit_strong_hold', 'edit_timeline_strong_hold',
@@ -1356,6 +1357,30 @@ export default function CreateUser() {
                                     <div>
                                       <div className="font-semibold text-neutral-700 capitalize">
                                         Export Units
+                                      </div>
+                                      <div className="text-neutral-500 mt-0.5">{desc}</div>
+                                    </div>
+                                  </label>
+                                )
+                              })()}
+
+                              {/* Standard checkbox for view only added units if visible */}
+                              {groupPerms.includes('view_only_added_units' as OrganizationPermission) && (() => {
+                                const isChecked = selectedPermissions.includes('view_only_added_units' as OrganizationPermission)
+                                const desc = PERMISSION_DESCRIPTIONS['view_only_added_units' as OrganizationPermission] || 'Only view added unit boxes (hides empty slots and compacts layout)'
+                                return (
+                                  <label
+                                    className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all bg-white ${isChecked ? 'border-primary/30 shadow-sm bg-primary/5 font-semibold' : 'border-gray-200 hover:border-gray-300'}`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => handleSubPermissionToggle('units', 'view_only_added_units' as OrganizationPermission)}
+                                      className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                                    />
+                                    <div>
+                                      <div className="font-semibold text-neutral-700 capitalize">
+                                        Only View Added Unit Boxes
                                       </div>
                                       <div className="text-neutral-500 mt-0.5">{desc}</div>
                                     </div>

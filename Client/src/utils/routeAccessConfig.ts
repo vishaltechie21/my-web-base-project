@@ -30,7 +30,8 @@ export const FEATURE_PERMISSION_BYPASS: Partial<
     'edit_timeline_registry',
     'view_tooltip_resell',
     'edit_unit_resell',
-    'edit_timeline_resell'
+    'edit_timeline_resell',
+    'view_only_added_units'
   ],
   assignment_rules: ['manage_assignment_rules'],
   team_management: ['module_access_team'],

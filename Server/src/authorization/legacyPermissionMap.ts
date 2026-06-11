@@ -67,6 +67,7 @@ export const LEGACY_TO_PERMISSION_KEY: Record<string, string> = {
   view_tooltip_resell: 'units.view',
   edit_unit_resell: 'units.edit',
   edit_timeline_resell: 'units.timeline.manage',
+  view_only_added_units: 'units.view',
   can_export_units: 'units.export',
   module_access_leads: 'leads.module',
   module_access_deals: 'deals.module',

@@ -96,7 +96,8 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   module_access_hrms: 'Allow access to HRMS module',
   access_whatsapp: 'Access WhatsApp Integration page',
   access_google_ads: 'Access Google Ads Integration page',
-  can_see_overdue_price: 'Allow viewing Overdue Price Units page'
+  can_see_overdue_price: 'Allow viewing Overdue Price Units page',
+  view_only_added_units: 'Only view added unit boxes (hides empty slots and compacts layout)'
 }
 
 export const CRM_PERMISSIONS: OrganizationPermission[] = [
@@ -153,7 +154,8 @@ export const CRM_PERMISSIONS: OrganizationPermission[] = [
   'module_access_hrms',
   'access_whatsapp',
   'access_google_ads',
-  'can_see_overdue_price'
+  'can_see_overdue_price',
+  'view_only_added_units'
 ]
 
 export const CORE_PERMISSIONS: OrganizationPermission[] = [
@@ -245,6 +247,7 @@ export const PERMISSION_TO_FEATURE_MAP: Partial<Record<OrganizationPermission, C
   access_whatsapp: 'integrations',
   access_google_ads: 'integrations',
   can_see_overdue_price: 'units',
+  view_only_added_units: 'units',
 }
 
 export function getRequiredFeatureForPermission(

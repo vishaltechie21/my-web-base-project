@@ -851,6 +851,15 @@ export default function PermissionsPage() {
                 disabled={!canManageRole(selectedRole)}
               />
 
+              {/* Standard checkbox for view only added units */}
+              <PermissionToggle
+                permission="view_only_added_units"
+                description="Only view added unit boxes (hides empty slots and compacts layout)"
+                enabled={rolePermissions.includes("view_only_added_units")}
+                onToggle={() => togglePermission("view_only_added_units")}
+                disabled={!canManageRole(selectedRole)}
+              />
+
               {/* Collapsible dropdowns per status */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[

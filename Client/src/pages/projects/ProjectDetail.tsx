@@ -40,8 +40,14 @@ export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
-  const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_table_view')
-  const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_grid_view')
+
+  const hasPermission = useCallback((permission: OrganizationPermission): boolean => {
+    if (profile?.role === 'administrator' || profile?.role === 'organization') return true
+    return profile?.permissions?.includes(permission) ?? false
+  }, [profile])
+
+  const hasTableView = hasPermission('access_units_table_view')
+  const hasGridView = hasPermission('access_units_grid_view')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [availableProjects, setAvailableProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
@@ -83,8 +89,8 @@ export default function ProjectDetail() {
 
   useEffect(() => {
     if (profileLoading || !profile) return
-    const userHasTableView = profile.role === 'administrator' || profile.role === 'organization' || profile.permissions?.includes('access_units_table_view')
-    const userHasGridView = profile.role === 'administrator' || profile.role === 'organization' || profile.permissions?.includes('access_units_grid_view')
+    const userHasTableView = hasPermission('access_units_table_view')
+    const userHasGridView = hasPermission('access_units_grid_view')
 
     if (userHasGridView && !userHasTableView) {
       setInventoryViewMode('grid')
@@ -292,150 +298,6 @@ export default function ProjectDetail() {
     return project.plots
   }, [project, hasBlocks, effectiveBlockId, inventoryViewMode])
 
-  // Calculate total slots for current view context
-  const totalSlotsForView = useMemo(() => {
-    if (hasBlocks) {
-      if (inventoryViewMode === 'grid' && activeBlock) {
-        // For single block view, use the ACTUAL number of plots in this block
-        // This ensures all plots are shown even if block.number_of_plots is outdated
-        const actualPlotCount = blockScopedPlots.length
-        const configuredCount = activeBlock.number_of_plots || 0
-        // Use the maximum to ensure all plots are visible
-        return Math.max(actualPlotCount, configuredCount)
-      } else if (inventoryViewMode === 'list' && project?.blocks) {
-        // For list view (all blocks), use actual total plot count
-        return project.plots?.length || 0
-      }
-    } else if (project) {
-      // For projects without blocks, use actual plot count
-      const actualPlotCount = project.plots?.length || 0
-      const configuredCount = project.number_of_plots || 0
-      return Math.max(actualPlotCount, configuredCount)
-    }
-    return 0
-  }, [hasBlocks, inventoryViewMode, activeBlock, project, blockScopedPlots])
-
-  const baseGridDimensions = useMemo(() => {
-    if (activeBlock) {
-      // Calculate grid dimensions based on ACTUAL plot count, not configured count
-      const actualPlotCount = blockScopedPlots.length
-      const configuredCount = activeBlock.number_of_plots || 0
-      const totalSlots = Math.max(actualPlotCount, configuredCount)
-      
-      // If the configured grid can accommodate all plots, use it
-      const configuredCapacity = (activeBlock.grid_rows || 0) * (activeBlock.grid_cols || 0)
-      if (configuredCapacity >= totalSlots && activeBlock.grid_rows && activeBlock.grid_cols) {
-        return {
-          rows: activeBlock.grid_rows,
-          cols: activeBlock.grid_cols,
-          total: totalSlots
-        }
-      }
-      
-      // Otherwise, recalculate grid dimensions to fit all plots
-      const { rows, cols } = calculateGridDimensions(totalSlots)
-      return { rows, cols, total: totalSlots }
-    }
-    
-    const actualPlotCount = project?.plots?.length || 0
-    const configuredCount = project?.number_of_plots ?? 0
-    const total = Math.max(actualPlotCount, configuredCount)
-    
-    if (total <= 0) {
-      return { rows: 0, cols: 0, total: 0 }
-    }
-    const { rows, cols } = calculateGridDimensions(total)
-    return { rows, cols, total }
-  }, [activeBlock, project, blockScopedPlots])
-
-  const gridCols = baseGridDimensions.cols
-
-  /** Map (row,col) to plot for slot-based grid lookup; uses block-scoped plots (unfiltered). */
-  const plotByPosition = useMemo(() => {
-    const map = new Map<string, Plot>()
-    const plotsWithoutPosition: Plot[] = []
-    const duplicatePositionPlots: Plot[] = []
-    
-    console.log(`Building plotByPosition map for ${blockScopedPlots.length} plots`)
-    
-    // First pass: add plots with valid grid positions
-    blockScopedPlots.forEach(plot => {
-      if (plot.grid_row != null && plot.grid_col != null) {
-        const posKey = `${plot.grid_row},${plot.grid_col}`
-        
-        // Check if this position is already occupied
-        if (map.has(posKey)) {
-          const existingPlot = map.get(posKey)
-          // This plot has a duplicate position - add it to the list for reassignment
-          duplicatePositionPlots.push(plot)
-          console.warn(`Plot ${plot.plot_number} has duplicate grid position (${plot.grid_row},${plot.grid_col}) - already occupied by plot ${existingPlot?.plot_number}`)
-        } else {
-          map.set(posKey, plot)
-          if (String(plot.plot_number).trim() === '8') {
-            console.log(`Plot 8 added to map at position (${plot.grid_row},${plot.grid_col})`)
-          }
-        }
-      } else {
-        plotsWithoutPosition.push(plot)
-        if (String(plot.plot_number).trim() === '8') {
-          console.log(`Plot 8 has no grid position (grid_row: ${plot.grid_row}, grid_col: ${plot.grid_col})`)
-        }
-      }
-    })
-    
-    console.log(`Plots in map: ${map.size}, without position: ${plotsWithoutPosition.length}, duplicates: ${duplicatePositionPlots.length}`)
-    
-    // Combine plots without positions and plots with duplicate positions
-    const plotsNeedingPosition = [...plotsWithoutPosition, ...duplicatePositionPlots]
-    
-    // Second pass: auto-assign positions to plots without grid coordinates or with duplicate positions
-    // This ensures all plots are visible even if they don't have grid positions set
-    if (plotsNeedingPosition.length > 0) {
-      const cols = baseGridDimensions.cols || 10
-      const totalSlots = baseGridDimensions.total || 0
-      
-      console.log(`Auto-assigning ${plotsNeedingPosition.length} plots to empty slots (grid: ${baseGridDimensions.rows}x${cols}, total slots: ${totalSlots})`)
-      
-      // Find empty slots and assign them to plots without positions
-      let assignedCount = 0
-      for (let i = 0; i < totalSlots && assignedCount < plotsNeedingPosition.length; i++) {
-        const row = Math.floor(i / cols)
-        const col = i % cols
-        const posKey = `${row},${col}`
-        
-        if (!map.has(posKey)) {
-          // This slot is empty, assign it to a plot without position
-          const plotToAssign = plotsNeedingPosition[assignedCount]
-          map.set(posKey, plotToAssign)
-          if (String(plotToAssign.plot_number).trim() === '8') {
-            console.log(`Plot 8 auto-assigned to position (${row},${col})`)
-          }
-          assignedCount++
-        }
-      }
-      
-      // If we still have unassigned plots, extend the grid
-      if (assignedCount < plotsNeedingPosition.length) {
-        console.log(`Extending grid to accommodate ${plotsNeedingPosition.length - assignedCount} more plots`)
-        const startSlot = totalSlots
-        for (let i = assignedCount; i < plotsNeedingPosition.length; i++) {
-          const slotIndex = startSlot + (i - assignedCount)
-          const row = Math.floor(slotIndex / cols)
-          const col = slotIndex % cols
-          const plotToAssign = plotsNeedingPosition[i]
-          map.set(`${row},${col}`, plotToAssign)
-          if (String(plotToAssign.plot_number).trim() === '8') {
-            console.log(`Plot 8 assigned to extended grid position (${row},${col})`)
-          }
-        }
-      }
-    }
-    
-    console.log(`Final map size: ${map.size}`)
-    
-    return map
-  }, [blockScopedPlots, baseGridDimensions])
-
   const statusLabelKeyMap = useMemo(() => {
     const map = new Map<string, InventoryStatusKey>()
     INVENTORY_STATUS_KEYS.forEach(key => {
@@ -539,8 +401,169 @@ export default function ProjectDetail() {
     return plots
   }, [hasBlocks, inventoryFilterState, statusLabelKeyMap])
 
+  const matchedAddedPlots = useMemo(() => {
+    return applyInventoryFilters(blockScopedPlots, true)
+  }, [applyInventoryFilters, blockScopedPlots])
+
+  // Calculate total slots for current view context
+  const totalSlotsForView = useMemo(() => {
+    if (hasPermission('view_only_added_units')) {
+      return matchedAddedPlots.length
+    }
+    if (hasBlocks) {
+      if (inventoryViewMode === 'grid' && activeBlock) {
+        // For single block view, use the ACTUAL number of plots in this block
+        // This ensures all plots are shown even if block.number_of_plots is outdated
+        const actualPlotCount = blockScopedPlots.length
+        const configuredCount = activeBlock.number_of_plots || 0
+        // Use the maximum to ensure all plots are visible
+        return Math.max(actualPlotCount, configuredCount)
+      } else if (inventoryViewMode === 'list' && project?.blocks) {
+        // For list view (all blocks), use actual total plot count
+        return project.plots?.length || 0
+      }
+    } else if (project) {
+      // For projects without blocks, use actual plot count
+      const actualPlotCount = project.plots?.length || 0
+      const configuredCount = project.number_of_plots || 0
+      return Math.max(actualPlotCount, configuredCount)
+    }
+    return 0
+  }, [hasBlocks, inventoryViewMode, activeBlock, project, blockScopedPlots, matchedAddedPlots, hasPermission])
+
+  const baseGridDimensions = useMemo(() => {
+    if (activeBlock) {
+      // Calculate grid dimensions based on ACTUAL plot count, not configured count
+      const actualPlotCount = blockScopedPlots.length
+      const configuredCount = activeBlock.number_of_plots || 0
+      const totalSlots = Math.max(actualPlotCount, configuredCount)
+      
+      // If the configured grid can accommodate all plots, use it
+      const configuredCapacity = (activeBlock.grid_rows || 0) * (activeBlock.grid_cols || 0)
+      if (configuredCapacity >= totalSlots && activeBlock.grid_rows && activeBlock.grid_cols) {
+        return {
+          rows: activeBlock.grid_rows,
+          cols: activeBlock.grid_cols,
+          total: totalSlots
+        }
+      }
+      
+      // Otherwise, recalculate grid dimensions to fit all plots
+      const { rows, cols } = calculateGridDimensions(totalSlots)
+      return { rows, cols, total: totalSlots }
+    }
+    
+    const actualPlotCount = project?.plots?.length || 0
+    const configuredCount = project?.number_of_plots ?? 0
+    const total = Math.max(actualPlotCount, configuredCount)
+    
+    if (total <= 0) {
+      return { rows: 0, cols: 0, total: 0 }
+    }
+    const { rows, cols } = calculateGridDimensions(total)
+    return { rows, cols, total }
+  }, [activeBlock, project, blockScopedPlots])
+
+  const gridCols = useMemo(() => {
+    if (hasPermission('view_only_added_units')) {
+      const count = matchedAddedPlots.length
+      return Math.max(1, Math.min(10, count))
+    }
+    return baseGridDimensions.cols
+  }, [baseGridDimensions.cols, matchedAddedPlots, hasPermission])
+
+  /** Map (row,col) to plot for slot-based grid lookup; uses block-scoped plots (unfiltered). */
+  const plotByPosition = useMemo(() => {
+    const map = new Map<string, Plot>()
+    const plotsWithoutPosition: Plot[] = []
+    const duplicatePositionPlots: Plot[] = []
+    
+    console.log(`Building plotByPosition map for ${blockScopedPlots.length} plots`)
+    
+    // First pass: add plots with valid grid positions
+    blockScopedPlots.forEach(plot => {
+      if (plot.grid_row != null && plot.grid_col != null) {
+        const posKey = `${plot.grid_row},${plot.grid_col}`
+        
+        // Check if this position is already occupied
+        if (map.has(posKey)) {
+          const existingPlot = map.get(posKey)
+          // This plot has a duplicate position - add it to the list for reassignment
+          duplicatePositionPlots.push(plot)
+          console.warn(`Plot ${plot.plot_number} has duplicate grid position (${plot.grid_row},${plot.grid_col}) - already occupied by plot ${existingPlot?.plot_number}`)
+        } else {
+          map.set(posKey, plot)
+          if (String(plot.plot_number).trim() === '8') {
+            console.log(`Plot 8 added to map at position (${plot.grid_row},${plot.grid_col})`)
+          }
+        }
+      } else {
+        plotsWithoutPosition.push(plot)
+        if (String(plot.plot_number).trim() === '8') {
+          console.log(`Plot 8 has no grid position (grid_row: ${plot.grid_row}, grid_col: ${plot.grid_col})`)
+        }
+      }
+    })
+    
+    console.log(`Plots in map: ${map.size}, without position: ${plotsWithoutPosition.length}, duplicates: ${duplicatePositionPlots.length}`)
+    
+    // Combine plots without positions and plots with duplicate positions
+    const plotsNeedingPosition = [...plotsWithoutPosition, ...duplicatePositionPlots]
+    
+    // Second pass: auto-assign positions to plots without grid coordinates or with duplicate positions
+    // This ensures all plots are visible even if they don't have grid positions set
+    if (plotsNeedingPosition.length > 0) {
+      const cols = baseGridDimensions.cols || 10
+      const totalSlots = baseGridDimensions.total || 0
+      
+      console.log(`Auto-assigning ${plotsNeedingPosition.length} plots to empty slots (grid: ${baseGridDimensions.rows}x${cols}, total slots: ${totalSlots})`)
+      
+      // Find empty slots and assign them to plots without positions
+      let assignedCount = 0
+      for (let i = 0; i < totalSlots && assignedCount < plotsNeedingPosition.length; i++) {
+        const row = Math.floor(i / cols)
+        const col = i % cols
+        const posKey = `${row},${col}`
+        
+        if (!map.has(posKey)) {
+          // This slot is empty, assign it to a plot without position
+          const plotToAssign = plotsNeedingPosition[assignedCount]
+          map.set(posKey, plotToAssign)
+          if (String(plotToAssign.plot_number).trim() === '8') {
+            console.log(`Plot 8 auto-assigned to position (${row},${col})`)
+          }
+          assignedCount++
+        }
+      }
+      
+      // If we still have unassigned plots, extend the grid
+      if (assignedCount < plotsNeedingPosition.length) {
+        console.log(`Extending grid to accommodate ${plotsNeedingPosition.length - assignedCount} more plots`)
+        const startSlot = totalSlots
+        for (let i = assignedCount; i < plotsNeedingPosition.length; i++) {
+          const slotIndex = startSlot + (i - assignedCount)
+          const row = Math.floor(slotIndex / cols)
+          const col = slotIndex % cols
+          const plotToAssign = plotsNeedingPosition[i]
+          map.set(`${row},${col}`, plotToAssign)
+          if (String(plotToAssign.plot_number).trim() === '8') {
+            console.log(`Plot 8 assigned to extended grid position (${row},${col})`)
+          }
+        }
+      }
+    }
+    
+    console.log(`Final map size: ${map.size}`)
+    
+    return map
+  }, [blockScopedPlots, baseGridDimensions])
+
   const filteredPlots = useMemo(() => {
-    const plots = applyInventoryFilters(blockScopedPlots, true)
+    const plots = matchedAddedPlots
+
+    if (hasPermission('view_only_added_units')) {
+      return plots
+    }
 
     // Check if Empty status is selected (handle include/exclude)
     const normalizedStatuses = inventoryFilterState.statuses.map(status => {
@@ -607,7 +630,7 @@ export default function ProjectDetail() {
     }
 
     return [...plots, ...emptyPlots]
-  }, [applyInventoryFilters, blockScopedPlots, inventoryFilterState, statusLabelKeyMap, baseGridDimensions.cols, totalSlotsForView, plotByPosition, effectiveBlockId, id])
+  }, [matchedAddedPlots, hasPermission, inventoryFilterState, statusLabelKeyMap, baseGridDimensions.cols, totalSlotsForView, plotByPosition, effectiveBlockId, id])
 
   const statusSummaryPlots = useMemo(() => (
     applyInventoryFilters(blockScopedPlots, false)
@@ -664,13 +687,12 @@ export default function ProjectDetail() {
     return getBackNavigationUrl(searchParams, profile, project)
   }, [searchParams, profile, project])
 
-  const handlePlotClick = (gridRow: number, gridCol: number) => {
+  const handlePlotClick = (gridRow: number, gridCol: number, plotParam?: Plot | null) => {
     if (!project) return
 
-    // Use unfiltered block-scoped plots to determine actual occupancy
-    const actualPlot =
-      blockScopedPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
-    const plot = actualPlot
+    // If plotParam is provided, use it directly (useful for view_only_added_units compacted layout)
+    // Otherwise, look it up by row/col in blockScopedPlots
+    const plot = plotParam !== undefined ? plotParam : (blockScopedPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null)
 
     // Check status-specific tooltip/view or edit permission
     const statusSuffix = plot?.status === 'empty' || !plot ? 'available' : plot.status
@@ -1138,10 +1160,6 @@ export default function ProjectDetail() {
     }
   }, [project, profile, fetchProject])
 
-  const hasPermission = useCallback((permission: OrganizationPermission): boolean => {
-    if (profile?.role === 'administrator' || profile?.role === 'organization') return true
-    return profile?.permissions?.includes(permission) ?? false
-  }, [profile])
 
   const getPlotTooltip = useCallback((plot: Plot | null): string => {
     if (!plot) return ''
@@ -1277,6 +1295,38 @@ export default function ProjectDetail() {
   }, [activeInventoryFiltersCount, inventoryFilterState]);
 
   const gridCells = useMemo(() => {
+    if (hasPermission('view_only_added_units')) {
+      const sortedAddedPlots = [...matchedAddedPlots].sort((a, b) => {
+        const numA = parseInt(a.plot_number)
+        const numB = parseInt(b.plot_number)
+        const isNumA = !isNaN(numA)
+        const isNumB = !isNaN(numB)
+        if (isNumA && isNumB) {
+          if (numA !== numB) return numA - numB
+          return a.plot_number.localeCompare(b.plot_number)
+        }
+        if (isNumA) return -1
+        if (isNumB) return 1
+        return a.plot_number.localeCompare(b.plot_number)
+      })
+
+      return sortedAddedPlots.map((plot, i) => {
+        const gridRow = Math.floor(i / gridCols)
+        const gridCol = i % gridCols
+        return {
+          key: `${gridRow}-${gridCol}`,
+          gridRow,
+          gridCol,
+          plot,
+          isEmpty: false,
+          statusColors: PLOT_STATUS_COLORS[plot.status] || null,
+          isEditable: isPlotEditable(plot),
+          tooltipContent: getPlotTooltip(plot),
+          matchesFilter: true
+        }
+      })
+    }
+
     const allCells = Array.from({ length: totalSlotsForView }, (_, i) => {
       const gridRow = Math.floor(i / gridCols)
       const gridCol = i % gridCols
@@ -1310,6 +1360,8 @@ export default function ProjectDetail() {
     }
     return allCells;
   }, [
+    hasPermission,
+    matchedAddedPlots,
     activeInventoryFiltersCount,
     totalSlotsForView,
     gridCols,
@@ -1716,7 +1768,7 @@ export default function ProjectDetail() {
                             plot={cell.plot}
                             statusColors={cell.statusColors}
                             isEditable={cell.isEditable}
-                            onClick={() => handlePlotClick(cell.gridRow, cell.gridCol)}
+                            onClick={() => handlePlotClick(cell.gridRow, cell.gridCol, cell.plot)}
                             tooltipContent={cell.tooltipContent}
                           />
                         </div>
