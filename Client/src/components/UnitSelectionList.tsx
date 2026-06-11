@@ -100,13 +100,13 @@ export function UnitSelectionList({
       if (holdByStr.trim().startsWith('[')) {
         const holds = JSON.parse(holdByStr) as Array<string | HoldEntry>
         if (Array.isArray(holds)) {
-          return holds.map((h) => typeof h === 'string' ? h : h.name).join(', ')
+          return holds.map((h) => typeof h === 'string' ? h.trim() : ((h as HoldEntry).name || '').trim()).join(', ')
         }
       }
-      return holdByStr
+      return holdByStr.trim()
     } catch (error) {
       console.error('Error parsing hold_by:', error)
-      return String(holdBy)
+      return String(holdBy).trim()
     }
   }
 
