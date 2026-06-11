@@ -17,6 +17,9 @@ import {
 import { derivePermissionsForFeatures } from '../../utils/roleEntitlementDefaults'
 import type { CRMFeature, OrganizationPermission, CrmUserProfile } from '../../types/user'
 import { validateEmailFormat } from '../../utils/inputSanitizers'
+import { ProjectService } from '../../services/projectService'
+import { ProjectAgentService } from '../../services/projectAgentService'
+import type { Project } from '../../types/project'
 
 // Defaults mapping
 const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
@@ -255,6 +258,24 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
       toggle: (perms, checked) => checked
         ? Array.from(new Set([...perms, 'module_access_inventory' as OrganizationPermission]))
         : perms.filter((p) => p !== 'module_access_inventory')
+    },
+    {
+      id: 'units_table_view',
+      label: 'Table view access',
+      icon: 'fas fa-table',
+      checked: (perms) => perms.includes('access_units_table_view'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_units_table_view' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_units_table_view')
+    },
+    {
+      id: 'units_grid_view',
+      label: 'Full page (grid layout) access',
+      icon: 'fas fa-th-large',
+      checked: (perms) => perms.includes('access_units_grid_view'),
+      toggle: (perms, checked) => checked
+        ? Array.from(new Set([...perms, 'access_units_grid_view' as OrganizationPermission]))
+        : perms.filter((p) => p !== 'access_units_grid_view')
     }
   ],
   hrms: [
@@ -323,6 +344,10 @@ export default function CreateUser() {
   const [password, setPassword] = useState('')
   const [designation, setDesignation] = useState('')
   const [role, setRole] = useState<'hr' | 'manager' | 'agent' | 'other'>('agent')
+  const [selectedProjects, setSelectedProjects] = useState<string[]>([])
+  const [projects, setProjects] = useState<Project[]>([])
+  const [isProjDropdownOpen, setIsProjDropdownOpen] = useState(false)
+  const projDropdownRef = useRef<HTMLDivElement>(null)
 
   // Search & Multiple Manager Selection
   const [selectedMembers, setSelectedMembers] = useState<CrmUserProfile[]>([])
@@ -393,22 +418,27 @@ export default function CreateUser() {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setShowDropdown(false)
       }
+      if (projDropdownRef.current && !projDropdownRef.current.contains(event.target as Node)) {
+        setIsProjDropdownOpen(false)
+      }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // Fetch initial option lists (organization members, unique designations)
+  // Fetch initial option lists (organization members, unique designations, projects)
   useEffect(() => {
     async function loadOptions() {
       try {
         setFetchingData(true)
-        const [usersData, designationsData] = await Promise.all([
+        const [usersData, designationsData, projectsData] = await Promise.all([
           UserService.listUsers(),
-          UserService.getDesignations()
+          UserService.getDesignations(),
+          ProjectService.getProjects({} as any)
         ])
         setAllUsers(usersData || [])
         setExistingDesignations(designationsData || [])
+        setProjects(projectsData || [])
       } catch (err) {
         console.error('Error fetching initial options:', err)
       } finally {
@@ -462,6 +492,13 @@ export default function CreateUser() {
             if (hr) supervisors.push(hr)
           }
           setSelectedMembers(supervisors)
+
+          try {
+            const agentProjects = await ProjectAgentService.getAgentProjects(userId!)
+            setSelectedProjects(agentProjects || [])
+          } catch (projErr) {
+            console.error('Error fetching agent projects:', projErr)
+          }
         }
       } catch (err) {
         console.error('Error loading user for edit:', err)
@@ -636,6 +673,7 @@ export default function CreateUser() {
         designation: designation.trim() || null,
         features: resolvedFeatures,
         permissions: resolvedPermissions,
+        projectIds: selectedProjects,
       }
 
       let success = false
@@ -1072,6 +1110,61 @@ export default function CreateUser() {
                             )
                           })}
                         </div>
+
+                        {/* Assign Projects Section inside Units feature box */}
+                        {feature === 'units' && projects.length > 1 && (
+                          <div className="mt-4 pt-4 border-t border-gray-200" onClick={(e) => e.stopPropagation()} ref={projDropdownRef}>
+                            <div className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">
+                              Assign Projects
+                            </div>
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() => setIsProjDropdownOpen(!isProjDropdownOpen)}
+                                className="w-full p-2 border rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary border-gray-300 bg-white text-xs text-left flex justify-between items-center text-neutral-700 font-semibold shadow-sm"
+                              >
+                                <span>
+                                  {selectedProjects.length === 0
+                                    ? 'Select Projects...'
+                                    : `${selectedProjects.length} Project(s) Selected`}
+                                </span>
+                                <i className={`fas fa-chevron-${isProjDropdownOpen ? 'up' : 'down'} text-neutral-400 text-[10px]`}></i>
+                              </button>
+
+                              {isProjDropdownOpen && (
+                                <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl max-h-60 overflow-y-auto p-2 space-y-1">
+                                  {projects.map((proj) => {
+                                    const isProjChecked = selectedProjects.includes(proj.id)
+                                    return (
+                                      <label
+                                        key={proj.id}
+                                        className={`flex items-start gap-2.5 p-2 rounded-lg border cursor-pointer text-xs transition-all ${
+                                          isProjChecked
+                                            ? 'bg-primary/5 border-primary/20 shadow-sm'
+                                            : 'bg-white border-transparent hover:bg-gray-50'
+                                        }`}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={isProjChecked}
+                                          onChange={(e) => {
+                                            if (e.target.checked) {
+                                              setSelectedProjects((prev) => [...prev, proj.id])
+                                            } else {
+                                              setSelectedProjects((prev) => prev.filter((id) => id !== proj.id))
+                                            }
+                                          }}
+                                          className="mt-0.5 rounded border-gray-300 text-primary focus:ring-primary w-4 h-4 flex-shrink-0"
+                                        />
+                                        <div className="font-semibold text-neutral-700">{proj.name}</div>
+                                      </label>
+                                    )
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

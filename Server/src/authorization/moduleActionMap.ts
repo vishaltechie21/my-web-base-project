@@ -75,7 +75,7 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, string | string[]> = {
   'hrms.module': 'module_access_hrms',
 
   // Units / inventory
-  'units.view': ['module_access_inventory', 'only_view_available_units'],
+  'units.view': ['module_access_inventory', 'only_view_available_units', 'access_units_table_view', 'access_units_grid_view'],
   'units.edit': 'edit_unit_btn',
   'units.export': 'can_export_units',
   'units.timeline.manage': 'manage_unit_timeline',

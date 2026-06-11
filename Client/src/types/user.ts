@@ -97,6 +97,8 @@ export type OrganizationPermission =
   | 'edit_unit_btn'
   | 'can_export_units'
   | 'only_view_available_units'
+  | 'access_units_table_view'
+  | 'access_units_grid_view'
   | 'module_access_leads'
   | 'module_access_deals'
   | 'module_access_calls'

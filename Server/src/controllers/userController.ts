@@ -1047,6 +1047,7 @@ export class UserController {
         designation,
         permissions,
         features,
+        projectIds,
         ...extra
       } = req.body;
 
@@ -1111,6 +1112,11 @@ export class UserController {
         permissions: Array.isArray(permissions) ? permissions : null,
         features: Array.isArray(features) ? features : null,
       });
+
+      // Synchronize project assignments if passed
+      if (Array.isArray(projectIds)) {
+        await UserController.syncUserProjectAssignments(user.id, projectIds);
+      }
 
       // Query the fully populated user row
       const { data: updatedUser, error: fetchError } = await supabase
@@ -1293,6 +1299,7 @@ export class UserController {
         reporting_manager_id,
         hr_manager_id,
         role,
+        projectIds,
         ...updateFields
       } = req.body;
 
@@ -1387,6 +1394,11 @@ export class UserController {
           permissions: resolvedPermissions,
           features: resolvedFeatures,
         });
+      }
+
+      // Synchronize project assignments if passed
+      if (Array.isArray(projectIds)) {
+        await UserController.syncUserProjectAssignments(userId, projectIds);
       }
 
       const { data, error: fetchError } = await supabase
@@ -1692,6 +1704,52 @@ export class UserController {
     } catch (error) {
       console.error('Error checking email availability:', error);
       res.status(500).json({ success: false, error: 'Internal server error' });
+    }
+  }
+
+  static async syncUserProjectAssignments(userId: string, projectIds: string[]): Promise<void> {
+    // 1. Get existing assignments
+    const { data: existingAssignments, error: getError } = await supabase
+      .from('project_agents')
+      .select('project_id')
+      .eq('agent_id', userId);
+
+    if (getError) throw getError;
+
+    const existingProjectIds = new Set((existingAssignments || []).map(a => a.project_id));
+    const projectsToDeactivate = Array.from(existingProjectIds).filter(id => !projectIds.includes(id));
+
+    if (projectsToDeactivate.length > 0) {
+      const { error: deactivateError } = await supabase
+        .from('project_agents')
+        .update({ is_active: false, updated_at: new Date().toISOString() })
+        .eq('agent_id', userId)
+        .in('project_id', projectsToDeactivate);
+
+      if (deactivateError) throw deactivateError;
+    }
+
+    if (projectIds.length > 0) {
+      const assignments = projectIds.map((projectId: string) => ({
+        project_id: projectId,
+        agent_id: userId,
+        is_active: true
+      }));
+
+      const { error: upsertError } = await supabase
+        .from('project_agents')
+        .upsert(assignments, { onConflict: 'project_id,agent_id' });
+
+      if (upsertError) throw upsertError;
+
+      // Ensure they are all set to active if they already existed but were inactive
+      const { error: activateError } = await supabase
+        .from('project_agents')
+        .update({ is_active: true, updated_at: new Date().toISOString() })
+        .eq('agent_id', userId)
+        .in('project_id', projectIds);
+
+      if (activateError) throw activateError;
     }
   }
 }

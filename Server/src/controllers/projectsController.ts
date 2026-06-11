@@ -47,7 +47,7 @@ export class ProjectsController {
       if (!id) return res.status(400).json({ error: 'Project ID is required' });
       if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
-      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '');
+      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '', userId || '');
       const plots = (project as { plots?: { id: string }[] }).plots || [];
       const plotIds = plots.map((p) => p.id);
 
@@ -72,11 +72,11 @@ export class ProjectsController {
   static async getProject(req: CustomRequest, res: Response) {
     try {
       const { id } = req.params;
-      const { organizationId, userRole } = req;
+      const { organizationId, userRole, userId } = req;
 
       if (!id) return res.status(400).json({ error: 'Project ID is required' });
 
-      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '');
+      const project = await ProjectsService.getProject(id, organizationId || null, userRole || '', userId || '');
       return res.status(200).json(project);
     } catch (error: unknown) {
       console.error('Error in getProject controller:', error);

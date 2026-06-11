@@ -191,8 +191,8 @@ export class ProjectsService {
       query = query.or('is_hidden.is.null,is_hidden.eq.false');
     }
 
-    // Agent-specific logic
-    if (userRole === 'agent') {
+    // Filter projects by assignments for agent, manager, and other roles
+    if (userRole === 'agent' || userRole === 'manager' || userRole === 'other') {
       const { data: assignments, error: assignmentsError } = await supabase
         .from('project_agents')
         .select('project_id')
@@ -213,7 +213,25 @@ export class ProjectsService {
   /**
    * Get a single project with plots and blocks
    */
-  static async getProject(projectId: string, organizationId: string | null, userRole: string) {
+  static async getProject(projectId: string, organizationId: string | null, userRole: string, userId?: string) {
+    // Enforce assignment verification for non-admin/non-org users
+    if (userRole === 'agent' || userRole === 'manager' || userRole === 'other') {
+      if (!userId) {
+        throw new Error('Unauthorized');
+      }
+      const { data: assignment, error: assignmentError } = await supabase
+        .from('project_agents')
+        .select('id')
+        .eq('project_id', projectId)
+        .eq('agent_id', userId)
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (assignmentError || !assignment) {
+        throw new Error('Project not found or access denied');
+      }
+    }
+
     let projectQuery = supabase.from('projects').select('*').eq('id', projectId);
 
     if (userRole !== 'administrator' && organizationId) {

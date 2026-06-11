@@ -39,6 +39,8 @@ export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>()
   const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
+  const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_table_view')
+  const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_grid_view')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -58,6 +60,24 @@ export default function ProjectDetail() {
   const gridContainerRef = useRef<HTMLDivElement>(null)
   const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
 
+  const handleInventoryViewModeChange = useCallback((mode: 'grid' | 'list') => {
+    if (hasTableView && hasGridView) {
+      setInventoryViewMode(mode)
+    }
+  }, [hasTableView, hasGridView])
+
+  useEffect(() => {
+    if (profileLoading || !profile) return
+    const userHasTableView = profile.role === 'administrator' || profile.role === 'organization' || profile.permissions?.includes('access_units_table_view')
+    const userHasGridView = profile.role === 'administrator' || profile.role === 'organization' || profile.permissions?.includes('access_units_grid_view')
+
+    if (userHasGridView && !userHasTableView) {
+      setInventoryViewMode('grid')
+    } else if (userHasTableView && !userHasGridView) {
+      setInventoryViewMode('list')
+    }
+  }, [profile, profileLoading])
+
   // Unit distribution modal state (for manual distribution)
   const [showDistributionModal, setShowDistributionModal] = useState(false)
   const [showExportModal, setShowExportModal] = useState(false)
@@ -65,7 +85,7 @@ export default function ProjectDetail() {
   // Get blocks and determine if project has blocks
   const blockCount = project?.blocks?.length ?? 0
   const hasBlocks = blockCount > 0
-  const showInventoryViewToggle = blockCount > 1
+  const showInventoryViewToggle = blockCount > 1 && hasTableView && hasGridView
 
   // Use extracted hooks
   const {
@@ -1304,6 +1324,20 @@ export default function ProjectDetail() {
     )
   }
 
+  if (!profileLoading && !loading && !hasTableView && !hasGridView) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">You do not have permission to view this project details page.</p>
+        </div>
+      </div>
+    )
+  }
+
   if (error && !project) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -1353,7 +1387,7 @@ export default function ProjectDetail() {
               activeFilterCount={activeInventoryFiltersCount}
               onClose={() => setShowInventoryFilters(false)}
               inventoryScope={inventoryViewMode}
-              onInventoryScopeChange={setInventoryViewMode}
+              onInventoryScopeChange={handleInventoryViewModeChange}
             />
           </div>
         )}
