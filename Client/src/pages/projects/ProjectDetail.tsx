@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
-import type { ProjectWithPlots, Plot, Block } from '../../types/project'
+import type { ProjectWithPlots, Plot, Block, Project } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
 import UnitTimelineModal from '../../components/UnitTimelineModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
@@ -42,8 +42,22 @@ export default function ProjectDetail() {
   const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_table_view')
   const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_grid_view')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
+  const [availableProjects, setAvailableProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    async function fetchAvailableProjects() {
+      if (!profile || profileLoading) return
+      try {
+        const list = await ProjectService.getProjects(profile)
+        setAvailableProjects(list)
+      } catch (err) {
+        console.error('Failed to fetch available projects:', err)
+      }
+    }
+    fetchAvailableProjects()
+  }, [profile, profileLoading])
   const [selectedPlot, setSelectedPlot] = useState<{
     plot: Plot | null
     gridRow: number
@@ -1413,7 +1427,37 @@ export default function ProjectDetail() {
                   )}
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
+                  {availableProjects.length > 1 ? (
+                    <div className="relative inline-block text-left mb-2">
+                      <select
+                        value={id}
+                        onChange={(e) => {
+                          const newId = e.target.value
+                          const organizationId = searchParams.get('organization')
+                          if (profile?.role === 'administrator' && organizationId) {
+                            navigate(`/projects/${newId}?organization=${organizationId}`)
+                          } else {
+                            navigate(`/projects/${newId}`)
+                          }
+                        }}
+                        className="text-4xl font-bold text-neutral-800 bg-transparent border-b-2 border-neutral-300 focus:border-primary focus:outline-none pr-8 py-1 cursor-pointer font-sans appearance-none select-none"
+                        style={{
+                          backgroundImage: `url("data:image/svg+xml;utf8,<svg fill='%23666666' height='24' viewBox='0 0 24 24' width='24' xmlns='http://www.w3.org/2000/svg'><path d='M7 10l5 5 5-5z'/><path d='M0 0h24v24H0z' fill='none'/></svg>")`,
+                          backgroundRepeat: 'no-repeat',
+                          backgroundPosition: 'right center',
+                          backgroundSize: '24px',
+                        }}
+                      >
+                        {availableProjects.map((p) => (
+                          <option key={p.id} value={p.id} className="text-base text-neutral-800 bg-background-secondary font-sans font-semibold">
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>
+                  )}
                   <p
                     className="text-neutral-600 text-lg break-words line-clamp-2 max-w-3xl"
                     title={project.address}

@@ -835,7 +835,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     {...guardProps}
                   />
                 )}
-                {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
+                {profile?.role !== 'administrator' && (
+                  profile?.role === 'organization' ||
+                  ((profile?.role === 'manager' || profile?.role === 'agent') &&
+                    (hasPermission('access_units_table_view') || hasPermission('access_units_grid_view')))
+                ) && (
                   <NavItem
                     to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                     icon={<i className="fas fa-warehouse text-xs" aria-hidden></i>}
@@ -882,7 +886,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                     {...guardProps}
                   />
                 )}
-                {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
+                {profile?.role !== 'administrator' && (
+                  profile?.role === 'organization' ||
+                  ((profile?.role === 'manager' || profile?.role === 'agent') &&
+                    (hasPermission('access_units_table_view') || hasPermission('access_units_grid_view')))
+                ) && (
                   <NavItem
                     to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
                     icon={<i className="fas fa-warehouse text-xs" aria-hidden></i>}

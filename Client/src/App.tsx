@@ -2344,6 +2344,16 @@ export default function App() {
                             }
                           />
                           <Route
+                            path="/agent/projects"
+                            element={
+                              <RoleGuard allowedRoles={["agent"]}>
+                                <FeatureGuard feature="units">
+                                  <Projects />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
                             path="/manager/inventory/unit-release-requests"
                             element={
                               <RoleGuard allowedRoles={["manager"]}>

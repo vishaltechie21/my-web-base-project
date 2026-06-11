@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { Project, Plot } from '../../types/project'
@@ -6,8 +7,11 @@ import Loader from '../../components/Loader'
 import { usePermissions } from '../../components/layout/permissions-context'
 
 export default function ManageInventory() {
+    const navigate = useNavigate()
     const { data: profile } = useProfile()
     const { hasPermission } = usePermissions()
+    const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_table_view')
+    const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_grid_view')
     const onlyViewAvailable = hasPermission('only_view_available_units')
     const [projects, setProjects] = useState<Project[]>([])
     const [selectedProject, setSelectedProject] = useState<Project | null>(null)
@@ -74,6 +78,12 @@ export default function ManageInventory() {
                     ...project,
                     is_hidden: project.is_hidden ?? undefined
                 }))
+
+                if (!hasTableView && hasGridView && normalizedProjects.length > 0) {
+                    navigate(`/projects/${normalizedProjects[0].id}`, { replace: true })
+                    return
+                }
+
                 setProjects(normalizedProjects)
             } catch (err) {
                 console.error('Error loading manager projects:', err)
@@ -84,7 +94,7 @@ export default function ManageInventory() {
         }
 
         loadManagerProjects()
-    }, [profile?.id])
+    }, [profile?.id, hasTableView, hasGridView])
 
     const handleProjectClick = async (project: Project) => {
         setSelectedProject(project)
@@ -130,6 +140,33 @@ export default function ManageInventory() {
     }
 
     if (loading) return <Loader label="Loading your projects..." />
+
+    if (!hasTableView) {
+        if (hasGridView) {
+            return (
+                <div className="mx-auto w-full max-w-7xl p-6">
+                    <div className="text-center py-12">
+                        <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i className="fas fa-warehouse text-neutral-400 text-2xl"></i>
+                        </div>
+                        <h2 className="text-2xl font-bold text-neutral-900 mb-2">No Projects Assigned</h2>
+                        <p className="text-neutral-600">You have grid layout access, but there are no projects currently assigned to your team.</p>
+                    </div>
+                </div>
+            )
+        }
+        return (
+            <div className="mx-auto w-full max-w-7xl p-6">
+                <div className="text-center py-12">
+                    <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i className="fas fa-ban text-error text-2xl"></i>
+                    </div>
+                    <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+                    <p className="text-neutral-600">You do not have permission to view the manage inventory list.</p>
+                </div>
+            </div>
+        )
+    }
 
     if (selectedProject) {
         return (

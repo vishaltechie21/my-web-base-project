@@ -235,6 +235,7 @@ export function getRoleBasedRoute(
     '/projects': {
       manager: '/manager/projects',
       organization: '/organization/projects',
+      agent: '/agent/projects',
     },
     '/manager/unit-release-requests': {
       manager: '/manager/inventory/unit-release-requests',

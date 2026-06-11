@@ -28,11 +28,26 @@ export default function Projects() {
   const navigate = useNavigate()
   const location = useLocation()
   const { data: profile, loading: profileLoading } = useProfile()
+  const hasTableView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_table_view')
+  const hasGridView = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.permissions?.includes('access_units_grid_view')
   const [projects, setProjects] = useState<ProjectWithAgents[]>([])
   const [loading, setLoading] = useState(true)
   const [metrics, setMetrics] = useState<InventoryDashboardData['metrics'] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [searchParams] = useSearchParams()
+
+  useEffect(() => {
+    if (profileLoading || loading) return
+    if (!hasTableView && hasGridView && projects.length > 0) {
+      const firstProjId = projects[0].id
+      const organizationId = searchParams.get('organization')
+      if (profile?.role === 'administrator' && organizationId) {
+        navigate(`/projects/${firstProjId}?organization=${organizationId}`, { replace: true })
+      } else {
+        navigate(`/projects/${firstProjId}`, { replace: true })
+      }
+    }
+  }, [profileLoading, loading, hasTableView, hasGridView, projects, navigate, searchParams, profile])
 
   // Drag and drop states for metrics cards
   const [cardOrder, setCardOrder] = useState<string[]>(['totalUnits', 'availableUnits', 'bookedUnits', 'holdUnits', 'strongHoldUnits', 'soldUnits'])
@@ -317,6 +332,34 @@ export default function Projects() {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!profileLoading && !loading && !hasTableView) {
+    if (hasGridView) {
+      return (
+        <div className="mx-auto w-full max-w-7xl p-6">
+          <div className="text-center py-12">
+            <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <i className="fas fa-warehouse text-neutral-400 text-2xl"></i>
+            </div>
+            <h2 className="text-2xl font-bold text-neutral-900 mb-2">No Projects Assigned</h2>
+            <p className="text-neutral-600">You have grid layout access, but there are no projects currently assigned to you.</p>
+          </div>
+        </div>
+      )
+    }
+
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">You do not have permission to view the projects list.</p>
         </div>
       </div>
     )
