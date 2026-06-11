@@ -276,6 +276,13 @@ export function getRoleBasedRoute(
     },
     '/lead-management': {
       organization: '/organization/rules/lead',
+      manager: '/manager/lead-management',
+      other: '/other/lead-management',
+    },
+    '/lead-management/create': {
+      organization: '/organization/rules/lead/create',
+      manager: '/manager/lead-management/create',
+      other: '/other/lead-management/create',
     },
     '/organizations': {
       administrator: '/superadmin/organizations',
@@ -305,7 +312,46 @@ export function getRoleBasedRoute(
     return `${mapping[role]}${query}`
   }
 
+  // Assignment rule edit paths: /lead-management/edit/:ruleId
+  const editMatch = pathWithoutQuery.match(/^\/lead-management\/edit\/([^/]+)$/)
+  if (editMatch) {
+    const ruleId = editMatch[1]
+    const roleBases: Partial<Record<NonNullable<CrmUserProfile['role']>, string>> = {
+      organization: '/organization/rules/lead',
+      manager: '/manager/lead-management',
+      other: '/other/lead-management',
+    }
+    const base = role && roleBases[role]
+    const query = path.includes('?') ? path.substring(path.indexOf('?')) : ''
+    if (base) {
+      return `${base}/edit/${ruleId}${query}`
+    }
+    return `/lead-management/edit/${ruleId}${query}`
+  }
+
   // Fallback to generic role prefix
   return getRoleRoute(pathWithoutQuery, role) + (path.includes('?') ? path.substring(path.indexOf('?')) : '')
+}
+
+/** Canonical list route for assignment rules (role-aware). */
+export function getLeadManagementListRoute(
+  role: CrmUserProfile['role'] | undefined | null
+): string {
+  return getRoleBasedRoute('/lead-management', role)
+}
+
+/** Canonical create route for assignment rules (role-aware). */
+export function getLeadManagementCreateRoute(
+  role: CrmUserProfile['role'] | undefined | null
+): string {
+  return getRoleBasedRoute('/lead-management/create', role)
+}
+
+/** Canonical edit route for assignment rules (role-aware). */
+export function getLeadManagementEditRoute(
+  ruleId: string,
+  role: CrmUserProfile['role'] | undefined | null
+): string {
+  return getRoleBasedRoute(`/lead-management/edit/${ruleId}`, role)
 }
 

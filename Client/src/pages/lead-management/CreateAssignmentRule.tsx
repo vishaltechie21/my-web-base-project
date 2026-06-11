@@ -18,6 +18,7 @@ import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { useFormContext } from '../../hooks/useFormContext';
+import { getLeadManagementListRoute } from '../../utils/roleBasedRoutes';
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH, MAX_NAME_LENGTH, sanitizeAlphabeticInput, validateNameInput
 } from '../../utils/inputSanitizers';
 
@@ -59,6 +60,11 @@ export default function CreateAssignmentRule() {
   const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>({});
   const [, setProtectedAgentIds] = useState<Set<string>>(new Set());
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()); // Agents that were saved with THIS rule and are permanently locked
+
+  const leadManagementListPath = useMemo(
+    () => getLeadManagementListRoute(profile?.role),
+    [profile?.role]
+  );
 
   const navigateWithGuardRelease = useCallback(
     (target: To | number, options?: NavigateOptions) => {
@@ -155,7 +161,7 @@ export default function CreateAssignmentRule() {
 
       // Always navigate to lead management page (same behavior for browser back and page back button)
       // This ensures browser back discard goes to lead management, not just one step back
-      navigateWithGuardRelease('/lead-management', options);
+      navigateWithGuardRelease(leadManagementListPath, options);
       // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
       return true;
     },
@@ -178,7 +184,7 @@ export default function CreateAssignmentRule() {
           icon: 'error',
           confirmButtonText: 'OK'
         });
-        navigateWithGuardRelease('/lead-management');
+        navigateWithGuardRelease(leadManagementListPath);
       }
     } catch (error) {
       console.error('Error loading rule:', error);
@@ -188,11 +194,11 @@ export default function CreateAssignmentRule() {
         icon: 'error',
         confirmButtonText: 'OK'
       });
-      navigateWithGuardRelease('/lead-management');
+      navigateWithGuardRelease(leadManagementListPath);
     } finally {
       setRuleLoading(false);
     }
-  }, [ruleId, profile?.organization_id, navigateWithGuardRelease]);
+  }, [ruleId, profile?.organization_id, navigateWithGuardRelease, leadManagementListPath]);
 
   const fetchManagers = useCallback(async () => {
     if (!profile?.organization_id) return;
@@ -738,7 +744,7 @@ export default function CreateAssignmentRule() {
         pendingNavigationRef.current = null;
         navigateWithGuardRelease(pendingNavigation.to, pendingNavigation.options);
       } else {
-        navigateWithGuardRelease('/lead-management');
+        navigateWithGuardRelease(leadManagementListPath);
       }
     } catch (error) {
       await Swal.fire({
@@ -754,7 +760,7 @@ export default function CreateAssignmentRule() {
   };
 
   const handleCancel = () => {
-    void attemptNavigation('/lead-management');
+    void attemptNavigation(leadManagementListPath);
   };
 
   if (ruleLoading) {
@@ -782,7 +788,7 @@ export default function CreateAssignmentRule() {
         <div className="flex items-center mb-2">
           {/* button for the back navigation */}
           <button
-            onClick={() => void attemptNavigation('/lead-management')}
+            onClick={() => void attemptNavigation(leadManagementListPath)}
             className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
           >
             <i className="fas fa-arrow-left text-xl"></i>

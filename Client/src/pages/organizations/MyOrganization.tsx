@@ -1714,13 +1714,45 @@ export default function MyOrganization() {
                   />
                 </div>
 
-                
+                <select
+                  value={selectedRoleFilter}
+                  onChange={(e) => setSelectedRoleFilter(e.target.value)}
+                  className="px-3 py-2 border border-neutral-300 rounded-lg text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  aria-label="Filter by role"
+                >
+                  <option value="all">All Roles</option>
+                  <option value="manager">Managers</option>
+                  <option value="agent">Agents</option>
+                  <option value="hr">HR</option>
+                  <option value="other">Other</option>
+                </select>
 
-          
+                <button
+                  type="button"
+                  onClick={handleToggleSort}
+                  className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                  title={`Sort ${sortOrder === 'asc' ? 'A–Z' : 'Z–A'}`}
+                >
+                  <i className={`fas fa-sort-alpha-${sortOrder === 'asc' ? 'down' : 'up'}`} aria-hidden="true"></i>
+                </button>
 
-             
+                <button
+                  type="button"
+                  onClick={handleExportToCsv}
+                  className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                >
+                  <i className="fas fa-file-export mr-2" aria-hidden="true"></i>
+                  Export
+                </button>
 
-                
+                <button
+                  type="button"
+                  onClick={handleViewInvites}
+                  className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                >
+                  <i className="fas fa-envelope mr-2" aria-hidden="true"></i>
+                  Invites
+                </button>
 
                 {/* Filters */}
                 <button

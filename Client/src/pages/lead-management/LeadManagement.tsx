@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { UI_TERMINOLOGY } from '../../constants/terminology';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
+import {
+  getLeadManagementCreateRoute,
+  getLeadManagementEditRoute,
+} from '../../utils/roleBasedRoutes';
 import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import type { AssignmentRule, AssignmentMethod } from '../../types/assignment';
@@ -46,7 +50,7 @@ const ASSIGNMENT_METHOD_META: Record<
 
 export default function LeadManagement() {
   const navigate = useNavigate();
-  const { data: profile } = useProfile();
+  const { data: profile, loading: profileLoading } = useProfile();
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +124,11 @@ export default function LeadManagement() {
   }
 
   const fetchRules = useCallback(async () => {
-    if (!profile?.organization_id) return;
+    if (!profile?.organization_id) {
+      setLoading(false);
+      setError('Organization context is missing.');
+      return;
+    }
 
     try {
       setLoading(true);
@@ -141,17 +149,25 @@ export default function LeadManagement() {
   }, [profile?.organization_id]);
 
   useEffect(() => {
-    if (profile?.role === 'organization') {
-      fetchRules();
+    if (profileLoading) {
+      return;
     }
-  }, [profile, fetchRules]);
+
+    if (!profile) {
+      setLoading(false);
+      setError('Unable to load user profile.');
+      return;
+    }
+
+    void fetchRules();
+  }, [profile, profileLoading, fetchRules]);
 
   const handleCreateRule = () => {
-    navigate('/lead-management/create');
+    navigate(getLeadManagementCreateRoute(profile?.role));
   };
 
   const handleEditRule = (rule: AssignmentRule) => {
-    navigate(`/lead-management/edit/${rule.id}`);
+    navigate(getLeadManagementEditRoute(rule.id, profile?.role));
   };
 
   const handleDeleteRule = async (rule: AssignmentRule) => {

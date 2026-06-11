@@ -2353,6 +2353,85 @@ export default function App() {
                               </RoleGuard>
                             }
                           />
+                          <Route
+                            path="/manager/lead-management"
+                            element={
+                              <RoleGuard allowedRoles={["manager"]}>
+                                <FeatureGuard
+                                  feature="assignment_rules"
+                                  permissionBypass={["manage_assignment_rules"]}
+                                >
+                                  <LeadManagement />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/manager/lead-management/create"
+                            element={
+                              <RoleGuard allowedRoles={["manager"]}>
+                                <FeatureGuard
+                                  feature="assignment_rules"
+                                  permissionBypass={["manage_assignment_rules"]}
+                                >
+                                  <CreateAssignmentRule />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/manager/lead-management/edit/:ruleId"
+                            element={
+                              <RoleGuard allowedRoles={["manager"]}>
+                                <FeatureGuard
+                                  feature="assignment_rules"
+                                  permissionBypass={["manage_assignment_rules"]}
+                                >
+                                  <CreateAssignmentRule />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+
+                          <Route
+                            path="/other/lead-management"
+                            element={
+                              <RoleGuard allowedRoles={["other"]}>
+                                <FeatureGuard
+                                  feature="assignment_rules"
+                                  permissionBypass={["manage_assignment_rules"]}
+                                >
+                                  <LeadManagement />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/other/lead-management/create"
+                            element={
+                              <RoleGuard allowedRoles={["other"]}>
+                                <FeatureGuard
+                                  feature="assignment_rules"
+                                  permissionBypass={["manage_assignment_rules"]}
+                                >
+                                  <CreateAssignmentRule />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/other/lead-management/edit/:ruleId"
+                            element={
+                              <RoleGuard allowedRoles={["other"]}>
+                                <FeatureGuard
+                                  feature="assignment_rules"
+                                  permissionBypass={["manage_assignment_rules"]}
+                                >
+                                  <CreateAssignmentRule />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
 
                           <Route
                             path="/organization/dashboard"
@@ -2596,8 +2675,37 @@ export default function App() {
                             path="/organization/rules/lead"
                             element={
                               <RoleGuard allowedRoles={["organization"]}>
-                                <FeatureGuard feature="assignment_rules">
+                                <FeatureGuard
+                                  feature="assignment_rules"
+                                  permissionBypass={["manage_assignment_rules"]}
+                                >
                                   <LeadManagement />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/organization/rules/lead/create"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard
+                                  feature="assignment_rules"
+                                  permissionBypass={["manage_assignment_rules"]}
+                                >
+                                  <CreateAssignmentRule />
+                                </FeatureGuard>
+                              </RoleGuard>
+                            }
+                          />
+                          <Route
+                            path="/organization/rules/lead/edit/:ruleId"
+                            element={
+                              <RoleGuard allowedRoles={["organization"]}>
+                                <FeatureGuard
+                                  feature="assignment_rules"
+                                  permissionBypass={["manage_assignment_rules"]}
+                                >
+                                  <CreateAssignmentRule />
                                 </FeatureGuard>
                               </RoleGuard>
                             }
