@@ -2415,11 +2415,12 @@ export default function App() {
                           <Route
                             path="/agent/projects"
                             element={
-                              <RoleGuard allowedRoles={["agent"]}>
-                                <FeatureGuard feature="units">
-                                  <Projects />
-                                </FeatureGuard>
-                              </RoleGuard>
+                              <AuthorizedRoute
+                                allowedRoles={["agent"]}
+                                feature="units"
+                              >
+                                <Projects />
+                              </AuthorizedRoute>
                             }
                           />
                           <Route
