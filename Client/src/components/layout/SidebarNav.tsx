@@ -3,19 +3,10 @@ import { useEffect, useState, useRef, type MouseEvent, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
 import { usePermissions } from './permissions-context'
+import { useAuthorizationAccess } from './authorization-context'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
-import {
-  canUserViewOpenTasks,
-  canUserViewClosedTasks,
-  canUserViewTaskPerformance,
-  canUserViewCallerDesk,
-  canUserViewIvrWale,
-  canUserViewDeals,
-  canUserViewWonDeals,
-  canUserViewLostDeals,
-  canUserViewReopenRequests
-} from '../../utils/crmAccess'
+import { getSidebarAccess } from '../../utils/navAccess'
 
 type DisabledAttemptHandler = (to?: string) => void
 
@@ -221,56 +212,48 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const { data: profile } = useProfile()
   const { hasFeature } = useFeatures()
   const { hasPermission } = usePermissions()
+  const { can } = useAuthorizationAccess()
 
-  // Role-based sections (not feature-dependent)
-  const showTeamSection = profile?.role === 'organization'
-  const showManagerOrgSection = profile?.role === 'manager'
+  const navAccess = useMemo(
+    () => getSidebarAccess(profile ?? null, hasPermission, hasFeature, can),
+    [profile, hasPermission, hasFeature, can]
+  )
 
-  // Feature-based access
-  const hasLeadsFeature = hasFeature('leads')
-  const hasIntegrationsFeature = hasFeature('integrations')
-  const hasAssignmentRulesFeature = hasFeature('assignment_rules')
+  const {
+    canAccessLeads,
+    showOpenTasks,
+    showClosedTasks,
+    showTaskPerformance,
+    canAccessTasks,
+    showCallerDesk,
+    showIvrWale,
+    canAccessCalling,
+    showDeals,
+    showWonDeals,
+    showLostDeals,
+    showReopenRequests,
+    showUnitReleaseRequests,
+    canAccessDealsMenu,
+    managerLeadsAccess,
+    managerDealsAccess,
+    managerCallsAccess,
+    managerTasksAccess,
+    managerInventoryAccess,
+    canAccessTeamManagement,
+    teamAdminAccess,
+    showScopedTeamLink,
+    canCreateLeads,
+    canImportLeads,
+    canAccessWhatsapp,
+    canAccessGoogleAds,
+    showOrgSection,
+    hasAssignmentRulesFeature,
+    hasIntegrationsFeature,
+    hasInventoryManagementFeature,
+    hasLiveMessagesFeature,
+  } = navAccess
+
   const hasTeamManagementFeature = hasFeature('team_management')
-  const hasInventoryManagementFeature = hasFeature('units')
-  const hasOrganizationsManagementFeature = hasFeature('organizations_management')
-  const hasLiveMessagesFeature = hasFeature('live_messages')
-
-  // Derived Access Controls (Cleaner Logic)
-  const canAccessLeads = hasLeadsFeature || hasPermission('access_leads') || hasPermission('access_leads_readonly')
-
-  const showOpenTasks = canUserViewOpenTasks(profile || null, hasPermission, hasFeature)
-  const showClosedTasks = canUserViewClosedTasks(profile || null, hasPermission, hasFeature)
-  const showTaskPerformance = canUserViewTaskPerformance(profile || null, hasPermission, hasFeature)
-  const canAccessTasks = showOpenTasks || showClosedTasks || showTaskPerformance
-
-  // Removed Call History page in favor of IVRWale Call Logs
-  const showCallerDesk = canUserViewCallerDesk(profile || null, hasPermission, hasFeature)
-  const showIvrWale = canUserViewIvrWale(profile || null, hasPermission, hasFeature)
-  const canAccessCalling = (showCallerDesk || showIvrWale) && profile?.role !== 'administrator' && hasFeature('calling')
-
-  const showDeals = canUserViewDeals(profile || null, hasPermission, hasFeature)
-  const showWonDeals = canUserViewWonDeals(profile || null, hasPermission, hasFeature)
-  const showLostDeals = canUserViewLostDeals(profile || null, hasPermission, hasFeature)
-  const showReopenRequests = canUserViewReopenRequests(profile || null, hasPermission, hasFeature)
-  const canAccessDealsMenu = showDeals || showWonDeals || showLostDeals || showReopenRequests || profile?.role === 'agent'
-
-  // Manager module access permissions
-  const isManager = profile?.role === 'manager'
-  const managerLeadsAccess = !isManager || hasPermission('module_access_leads')
-  const managerDealsAccess = !isManager || hasPermission('module_access_deals')
-  const managerCallsAccess = !isManager || hasPermission('module_access_calls')
-  const managerTasksAccess = !isManager || hasPermission('module_access_tasks')
-  const managerInventoryAccess = !isManager || hasPermission('module_access_inventory')
-  const managerTeamAccess = !isManager || hasPermission('module_access_team')
-
-
-  // Specific Action Permissions
-  const isReadOnly = hasPermission('access_leads_readonly')
-  const canCreateLeads = profile?.role !== 'administrator' && (profile?.role === 'organization' || !isReadOnly)
-  const canImportLeads = profile?.role === 'organization' || hasPermission('export_leads')
-
-  // Organizations section - only for administrators with the feature
-  const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature
 
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {
@@ -499,7 +482,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="Won Deals" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
               {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle text-xs" aria-hidden></i>} label="Lost Deals" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
               {showReopenRequests && <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo text-xs" aria-hidden></i>} label="Reopen Requests" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" />}
-              {profile?.role === 'agent' && (
+              {showUnitReleaseRequests && (
                 <NavItem
                   to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
                   icon={<i className="fas fa-unlock text-xs" aria-hidden></i>}
@@ -520,7 +503,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               {showWonDeals && <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle text-xs" aria-hidden></i>} label="Won Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" />}
               {showLostDeals && <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle text-xs" aria-hidden></i>} label="Lost Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" />}
               {showReopenRequests && <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo text-xs" aria-hidden></i>} label="Reopen Requests" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" />}
-              {profile?.role === 'agent' && (
+              {showUnitReleaseRequests && (
                 <NavItem
                   to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
                   icon={<i className="fas fa-unlock text-xs" aria-hidden></i>}
@@ -630,7 +613,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
 
-      {hasIntegrationsFeature && (profile?.role === 'organization' || hasPermission('access_whatsapp') || hasPermission('access_google_ads')) && (
+      {hasIntegrationsFeature && (canAccessWhatsapp || canAccessGoogleAds) && (
         <div className="relative" onMouseEnter={() => handleMouseEnter('integrations')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Platform Integrations"
@@ -645,7 +628,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
           {!collapsed && integrationsOpen && (
             <div className="mt-1 space-y-1 pl-10">
-              {(profile?.role === 'organization' || hasPermission('access_whatsapp')) && (
+              {canAccessWhatsapp && (
                 <div>
                   <SectionHeader
                     title="WhatsApp"
@@ -669,7 +652,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 </div>
               )}
 
-              {(profile?.role === 'organization' || hasPermission('access_google_ads')) && (
+              {canAccessGoogleAds && (
                 <div>
                   <SectionHeader
                     title="Google Ads"
@@ -698,7 +681,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
           {collapsed && integrationsOpen && (
             <CollapsedDropdown>
-              {(profile?.role === 'organization' || hasPermission('access_whatsapp')) && (
+              {canAccessWhatsapp && (
                 <>
                   <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">WhatsApp</div>
                   <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt text-xs" aria-hidden></i>} label="Templates" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
@@ -707,9 +690,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <NavItem to={getRoleBasedRoute('/integrations/whatsapp/demo-chat', profile?.role)} icon={<i className="fas fa-vial" aria-hidden></i>} label="Demo Chat" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                 </>
               )}
-              {(profile?.role === 'organization' || hasPermission('access_google_ads')) && (
+              {canAccessGoogleAds && (
                 <>
-                  {(profile?.role === 'organization' || hasPermission('access_whatsapp')) ? <div className="h-px bg-neutral-100 my-2" /> : null}
+                  {canAccessWhatsapp ? <div className="h-px bg-neutral-100 my-2" /> : null}
                   <div className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Google Ads</div>
                   <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line text-xs" aria-hidden></i>} label="Dashboard" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                   <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn text-xs" aria-hidden></i>} label="Campaigns" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
@@ -726,7 +709,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
       {
-        hasAssignmentRulesFeature && (profile?.role === 'organization' || hasPermission('manage_assignment_rules')) && profile?.role !== 'administrator' && (
+        hasAssignmentRulesFeature && can('leads', 'assignment_rules.manage') && profile?.role !== 'administrator' && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('rules')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Rules Management"
@@ -755,7 +738,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
       {
-        hasTeamManagementFeature && (showTeamSection || showManagerOrgSection) && managerTeamAccess && (
+        canAccessTeamManagement && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('team')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Team Management"
@@ -769,14 +752,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             />
             {!collapsed && teamOpen && (
               <div className="mt-1 space-y-1 pl-10">
-                {showTeamSection && (
+                {profile?.role === 'organization' && (
                   <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users text-xs" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} iconColorClass="text-neutral-400" {...guardProps} />
                 )}
-                {showManagerOrgSection && (
+                {profile?.role !== 'organization' && (teamAdminAccess || showScopedTeamLink) && (
                   <NavItem
-                    to={getRoleBasedRoute('/manager/my-team', profile?.role)}
+                    to={getRoleBasedRoute('/my-team', profile?.role)}
                     icon={<i className="fas fa-users text-xs" aria-hidden></i>}
-                    label="My Team"
+                    label={teamAdminAccess ? 'Team Management' : 'My Team'}
                     onClick={onNavigate}
                     collapsed={collapsed}
                     iconColorClass="text-neutral-400"
@@ -788,14 +771,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
             {collapsed && teamOpen && (
               <CollapsedDropdown className="w-48">
-                {showTeamSection && (
+                {profile?.role === 'organization' && (
                   <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users text-xs" aria-hidden></i>} label="Team Members" onClick={() => { setTeamOpen(false); onNavigate?.(); }} collapsed={false} iconColorClass="text-neutral-400" {...guardProps} />
                 )}
-                {showManagerOrgSection && (
+                {profile?.role !== 'organization' && (teamAdminAccess || showScopedTeamLink) && (
                   <NavItem
-                    to={getRoleBasedRoute('/manager/my-team', profile?.role)}
+                    to={getRoleBasedRoute('/my-team', profile?.role)}
                     icon={<i className="fas fa-users text-xs" aria-hidden></i>}
-                    label="My Team"
+                    label={teamAdminAccess ? 'Team Management' : 'My Team'}
                     onClick={() => { setTeamOpen(false); onNavigate?.(); }}
                     collapsed={false}
                     iconColorClass="text-neutral-400"

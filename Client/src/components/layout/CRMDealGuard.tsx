@@ -8,6 +8,8 @@ import {
   canUserViewLostDeals,
   canUserViewReopenRequests
 } from "../../utils/crmAccess";
+import { useProfile } from "../../hooks/useProfile";
+import { getRoleBasedRoute } from "../../utils/roleBasedRoutes";
 import Loader from "../Loader";
 
 interface CRMDealGuardProps {
@@ -24,9 +26,11 @@ interface CRMDealGuardProps {
 export function CRMDealGuard({
   children,
   type = "all",
-  redirectTo = "/dashboard",
+  redirectTo,
 }: CRMDealGuardProps) {
+  const { data: profile } = useProfile();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
+  const resolvedRedirect = redirectTo ?? getRoleBasedRoute("/dashboard", profile?.role);
   const {
     hasPermission,
     isLoading: permissionsLoading,
@@ -51,7 +55,7 @@ export function CRMDealGuard({
   }
 
   if (!hasAccess) {
-    return <Navigate to={redirectTo} replace />;
+    return <Navigate to={resolvedRedirect} replace />;
   }
 
   return <>{children}</>;

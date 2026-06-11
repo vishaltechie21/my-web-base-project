@@ -3,7 +3,6 @@ import { useProfile } from '../../../hooks/useProfile'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
 import { LeavePolicyService } from '../../../services/leavePolicyService'
 import { WorkingDayPlanService, DAY_LABELS } from '../../../services/workingDayPlanService'
-import { RoleGuard } from '../../../components/layout/RoleGuard'
 import type { LeaveType, WorkingDayPlan } from '../../../types/hrms'
 import Swal from 'sweetalert2'
 import { useNavigate } from 'react-router-dom'
@@ -291,7 +290,6 @@ export default function LeaveApply() {
   });
 
   return (
-    <RoleGuard allowedRoles={['agent', 'manager', 'hr', 'organization', 'administrator', 'other']}>
       <div className="mx-auto w-full max-w-7xl p-6">
         
         <div className="mb-8 flex items-center justify-between">
@@ -487,7 +485,6 @@ export default function LeaveApply() {
           </form>
         </div>
       </div>
-    </RoleGuard>
   )
 }
 

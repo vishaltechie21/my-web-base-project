@@ -9,6 +9,7 @@ import type { CrmRole, CrmUserProfile } from "../types/user";
 import Loader from "./Loader";
 import Swal from "sweetalert2";
 import { usePermissions } from "./layout/permissions-context";
+import { useAuthorizationAccess } from "./layout/authorization-context";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
@@ -34,6 +35,7 @@ const getAuthToken = () => {
 export default function PermissionsPage() {
   const { data: profile, loading: profileLoading } = useProfile();
   const { refreshPermissions } = usePermissions();
+  const { bundle, isAuthEnforced } = useAuthorizationAccess();
   const [rolePermissions, setRolePermissions] = useState<
     OrganizationPermission[]
   >([]);
@@ -316,6 +318,22 @@ export default function PermissionsPage() {
             <p className="text-neutral-600 text-lg">
               Manage CRM and HRMS permissions for each role
             </p>
+            {bundle && (
+              <p className="text-sm text-neutral-500 mt-2">
+                Auth mode: <span className="font-medium">{bundle.auth_mode}</span>
+                {bundle.designation_id && (
+                  <>
+                    {" "}
+                    · Designation linked
+                  </>
+                )}
+                {isAuthEnforced && (
+                  <span className="ml-2 text-primary">
+                    (permission changes dual-write to legacy + new engine)
+                  </span>
+                )}
+              </p>
+            )}
           </div>
         </div>
       </div>

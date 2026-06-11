@@ -314,18 +314,44 @@ export default function MyOrganization() {
   const fetchOrganizationDetails = useCallback(async () => {
     if (!profile) return
 
+    const organizationId =
+      profile.role === 'organization' ? profile.id : profile.organization_id
+
+    if (!organizationId) {
+      setError('Organization context is missing.')
+      setLoading(false)
+      return
+    }
+
     try {
       setLoading(true)
       setError(null)
 
-      // Set the current user as the organization
-      setOrganization(profile)
+      if (profile.role === 'organization') {
+        setOrganization(profile)
+      } else {
+        const { data: orgUser, error: orgError } = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', organizationId)
+          .single()
+
+        if (orgError) {
+          throw orgError
+        }
+
+        const mappedOrg = mapToCrmUserProfile(orgUser)
+        if (!mappedOrg) {
+          throw new Error('Failed to load organization profile')
+        }
+        setOrganization(mappedOrg)
+      }
 
       // Fetch all users under this organization (managers, agents, hrs, others)
       const { data: userData, error: userError } = await supabase
         .from('users')
         .select('*')
-        .eq('organization_id', profile.id)
+        .eq('organization_id', organizationId)
 
       if (userError) throw userError
       const mappedUsers = toCrmUserProfiles(userData)
@@ -358,10 +384,19 @@ export default function MyOrganization() {
   }, [profile])
 
   useEffect(() => {
-    if (profile?.role === 'organization') {
-      fetchOrganizationDetails()
+    if (!profile) {
+      return
     }
-  }, [profile, fetchOrganizationDetails])
+
+    const canManageTeam =
+      profile.role === 'organization' ||
+      profile.role === 'administrator' ||
+      hasPermissionSync('module_access_team')
+
+    if (canManageTeam) {
+      void fetchOrganizationDetails()
+    }
+  }, [profile, fetchOrganizationDetails, hasPermissionSync])
 
   const handleViewAgents = async (manager: CrmUserProfile) => {
     setSelectedManager(manager)
@@ -1714,13 +1749,45 @@ export default function MyOrganization() {
                   />
                 </div>
 
-                
+                <select
+                  value={selectedRoleFilter}
+                  onChange={(e) => setSelectedRoleFilter(e.target.value)}
+                  className="px-3 py-2 border border-neutral-300 rounded-lg text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  aria-label="Filter by role"
+                >
+                  <option value="all">All Roles</option>
+                  <option value="manager">Managers</option>
+                  <option value="agent">Agents</option>
+                  <option value="hr">HR</option>
+                  <option value="other">Other</option>
+                </select>
 
-          
+                <button
+                  type="button"
+                  onClick={handleToggleSort}
+                  className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                  title={`Sort ${sortOrder === 'asc' ? 'A–Z' : 'Z–A'}`}
+                >
+                  <i className={`fas fa-sort-alpha-${sortOrder === 'asc' ? 'down' : 'up'}`} aria-hidden="true"></i>
+                </button>
 
-             
+                <button
+                  type="button"
+                  onClick={handleExportToCsv}
+                  className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                >
+                  <i className="fas fa-file-export mr-2" aria-hidden="true"></i>
+                  Export
+                </button>
 
-                
+                <button
+                  type="button"
+                  onClick={handleViewInvites}
+                  className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
+                >
+                  <i className="fas fa-envelope mr-2" aria-hidden="true"></i>
+                  Invites
+                </button>
 
                 {/* Filters */}
                 <button

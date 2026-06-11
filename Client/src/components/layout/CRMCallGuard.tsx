@@ -7,6 +7,8 @@ import {
   canUserViewCallerDesk,
   canUserViewIvrWale,
 } from "../../utils/crmAccess";
+import { useProfile } from "../../hooks/useProfile";
+import { getRoleBasedRoute } from "../../utils/roleBasedRoutes";
 import Loader from "../Loader";
 
 interface CRMCallGuardProps {
@@ -23,14 +25,16 @@ interface CRMCallGuardProps {
 export function CRMCallGuard({
   children,
   type,
-  redirectTo = "/dashboard",
+  redirectTo,
 }: CRMCallGuardProps) {
+  const { data: profile } = useProfile();
   const { hasFeature, isLoading: featuresLoading } = useFeatures();
   const {
     hasPermission,
     isLoading: permissionsLoading,
     user,
   } = usePermissions();
+  const resolvedRedirect = redirectTo ?? getRoleBasedRoute("/dashboard", profile?.role);
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Verifying Call access..." fullScreen />;
@@ -47,7 +51,7 @@ export function CRMCallGuard({
   }
 
   if (!hasAccess) {
-    return <Navigate to={redirectTo} replace />;
+    return <Navigate to={resolvedRedirect} replace />;
   }
 
   return <>{children}</>;
