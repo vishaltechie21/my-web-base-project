@@ -20,6 +20,7 @@ import { validateEmailFormat } from '../../utils/inputSanitizers'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
+import { useProfile } from '../../hooks/useProfile'
 
 // Defaults mapping
 const ROLE_DEFAULT_FEATURES: Record<'hr' | 'manager' | 'agent' | 'other', CRMFeature[]> = {
@@ -333,6 +334,7 @@ const FEATURE_PAGES: Partial<Record<CRMFeature, PageCheckbox[]>> = {
 
 export default function CreateUser() {
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
   const [searchParams] = useSearchParams()
   const userId = searchParams.get('userId')
   const isEditMode = !!userId
@@ -428,13 +430,17 @@ export default function CreateUser() {
 
   // Fetch initial option lists (organization members, unique designations, projects)
   useEffect(() => {
+    if (!profile) return
+
+    const userProfile = profile
+
     async function loadOptions() {
       try {
         setFetchingData(true)
         const [usersData, designationsData, projectsData] = await Promise.all([
           UserService.listUsers(),
           UserService.getDesignations(),
-          ProjectService.getProjects({} as any)
+          ProjectService.getProjects(userProfile)
         ])
         setAllUsers(usersData || [])
         setExistingDesignations(designationsData || [])
@@ -446,7 +452,7 @@ export default function CreateUser() {
       }
     }
     loadOptions()
-  }, [])
+  }, [profile])
 
   // Load user details for edit mode when allUsers is ready
   useEffect(() => {
