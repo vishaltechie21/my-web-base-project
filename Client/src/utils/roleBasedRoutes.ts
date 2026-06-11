@@ -232,6 +232,11 @@ export function getRoleBasedRoute(
     '/manager/my-team': {
       manager: '/manager/team',
     },
+    '/my-team': {
+      manager: '/manager/team',
+      agent: '/agent/team',
+      other: '/other/my-team',
+    },
     '/projects': {
       manager: '/manager/projects',
       organization: '/organization/projects',
@@ -278,11 +283,13 @@ export function getRoleBasedRoute(
       organization: '/organization/rules/lead',
       manager: '/manager/lead-management',
       other: '/other/lead-management',
+      agent: '/lead-management',
     },
     '/lead-management/create': {
       organization: '/organization/rules/lead/create',
       manager: '/manager/lead-management/create',
       other: '/other/lead-management/create',
+      agent: '/lead-management/create',
     },
     '/organizations': {
       administrator: '/superadmin/organizations',
@@ -320,6 +327,7 @@ export function getRoleBasedRoute(
       organization: '/organization/rules/lead',
       manager: '/manager/lead-management',
       other: '/other/lead-management',
+      agent: '/lead-management',
     }
     const base = role && roleBases[role]
     const query = path.includes('?') ? path.substring(path.indexOf('?')) : ''

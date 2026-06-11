@@ -7,11 +7,24 @@ import {
 } from '../../services/authorizationService';
 import { supabase } from '../../lib/supabase';
 import { AuthorizationContext } from './authorization-context';
+import { isEnforcedAuthMode } from '../../services/authorizationService';
+import type { OrganizationPermission } from '../../types/user';
 
 export function AuthorizationProvider({ children }: { children: ReactNode }) {
   const { data: user, loading: profileLoading } = useProfile();
   const [bundle, setBundle] = useState<AuthorizationBundle | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const isAuthEnforced = bundle !== null && isEnforcedAuthMode(bundle.auth_mode);
+
+  const hasLegacyPermission = useCallback(
+    (permission: OrganizationPermission): boolean => {
+      if (isAuthEnforced && bundle) {
+        return bundle.legacy_permissions.includes(permission);
+      }
+      return false;
+    },
+    [isAuthEnforced, bundle]
+  );
 
   const loadAuthorization = useCallback(async () => {
     if (!user) {
@@ -68,6 +81,9 @@ export function AuthorizationProvider({ children }: { children: ReactNode }) {
         bundle,
         isLoading: profileLoading || authLoading,
         refreshAuthorization: loadAuthorization,
+        hasLegacyPermission,
+        can: () => false,
+        isAuthEnforced,
       }}
     >
       {children}

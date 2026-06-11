@@ -3,6 +3,8 @@ import { Navigate } from 'react-router-dom'
 import { useFeatures } from '../../hooks/useFeatures'
 import { usePermissions } from './permissions-context'
 import { canUserViewLeads, canUserViewLeadProfile } from '../../utils/crmAccess'
+import { useProfile } from '../../hooks/useProfile'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../Loader'
 
 interface CRMLeadGuardProps {
@@ -19,10 +21,12 @@ interface CRMLeadGuardProps {
 export function CRMLeadGuard({ 
   children, 
   requireProfile = false, 
-  redirectTo = '/dashboard' 
+  redirectTo,
 }: CRMLeadGuardProps) {
+  const { data: profile } = useProfile()
   const { hasFeature, isLoading: featuresLoading } = useFeatures()
   const { hasPermission, isLoading: permissionsLoading, user } = usePermissions()
+  const resolvedRedirect = redirectTo ?? getRoleBasedRoute('/dashboard', profile?.role)
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Verifying CRM access..." fullScreen />
@@ -34,7 +38,7 @@ export function CRMLeadGuard({
     : canUserViewLeads(user, hasPermission, hasFeature);
 
   if (!hasAccess) {
-    return <Navigate to={redirectTo} replace />
+    return <Navigate to={resolvedRedirect} replace />
   }
 
   return <>{children}</>

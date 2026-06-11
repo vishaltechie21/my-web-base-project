@@ -314,18 +314,44 @@ export default function MyOrganization() {
   const fetchOrganizationDetails = useCallback(async () => {
     if (!profile) return
 
+    const organizationId =
+      profile.role === 'organization' ? profile.id : profile.organization_id
+
+    if (!organizationId) {
+      setError('Organization context is missing.')
+      setLoading(false)
+      return
+    }
+
     try {
       setLoading(true)
       setError(null)
 
-      // Set the current user as the organization
-      setOrganization(profile)
+      if (profile.role === 'organization') {
+        setOrganization(profile)
+      } else {
+        const { data: orgUser, error: orgError } = await supabase
+          .from('users')
+          .select('*')
+          .eq('id', organizationId)
+          .single()
+
+        if (orgError) {
+          throw orgError
+        }
+
+        const mappedOrg = mapToCrmUserProfile(orgUser)
+        if (!mappedOrg) {
+          throw new Error('Failed to load organization profile')
+        }
+        setOrganization(mappedOrg)
+      }
 
       // Fetch all users under this organization (managers, agents, hrs, others)
       const { data: userData, error: userError } = await supabase
         .from('users')
         .select('*')
-        .eq('organization_id', profile.id)
+        .eq('organization_id', organizationId)
 
       if (userError) throw userError
       const mappedUsers = toCrmUserProfiles(userData)
@@ -358,10 +384,19 @@ export default function MyOrganization() {
   }, [profile])
 
   useEffect(() => {
-    if (profile?.role === 'organization') {
-      fetchOrganizationDetails()
+    if (!profile) {
+      return
     }
-  }, [profile, fetchOrganizationDetails])
+
+    const canManageTeam =
+      profile.role === 'organization' ||
+      profile.role === 'administrator' ||
+      hasPermissionSync('module_access_team')
+
+    if (canManageTeam) {
+      void fetchOrganizationDetails()
+    }
+  }, [profile, fetchOrganizationDetails, hasPermissionSync])
 
   const handleViewAgents = async (manager: CrmUserProfile) => {
     setSelectedManager(manager)

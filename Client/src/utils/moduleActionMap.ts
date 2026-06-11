@@ -1,0 +1,108 @@
+import type { OrganizationPermission } from '../types/user';
+
+/**
+ * Maps canonical module.action keys to legacy users.permissions[] strings.
+ * Mirrors Server/src/authorization/moduleActionMap.ts for client-side can() checks.
+ */
+export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | OrganizationPermission[]> = {
+  'leads.view': ['access_leads', 'access_leads_readonly'],
+  'leads.create': 'access_leads',
+  'leads.update': 'access_leads',
+  'leads.delete': 'access_leads',
+  'leads.export': 'export_leads',
+  'leads.profile.view': 'access_lead_profile',
+  'leads.assignment_rules.manage': 'manage_assignment_rules',
+  'leads.module': 'module_access_leads',
+
+  'deals.view': 'access_deals',
+  'deals.won.view': 'access_won_deals',
+  'deals.lost.view': 'access_lost_deals',
+  'deals.reopen.view': 'access_reopen_requests',
+  'deals.export': 'export_deals',
+  'deals.update': 'access_deals',
+  'deals.delete': 'access_deals',
+  'deals.module': 'module_access_deals',
+
+  'tasks.view': ['access_open_tasks', 'access_closed_tasks'],
+  'tasks.open.view': 'access_open_tasks',
+  'tasks.closed.view': 'access_closed_tasks',
+  'tasks.performance.view': 'access_task_performance',
+  'tasks.create': 'create_task',
+  'tasks.update': 'access_open_tasks',
+  'tasks.delete': 'access_open_tasks',
+  'tasks.export': 'export_tasks',
+  'tasks.module': 'module_access_tasks',
+
+  'calling.history.view': 'access_call_history',
+  'calling.desk.view': 'access_caller_desk',
+  'calling.export': 'export_calls',
+  'calling.module': 'module_access_calls',
+
+  'users.add_managers': 'add_managers',
+  'users.add_agents': 'add_agents',
+  'users.delete_managers': 'delete_managers',
+  'users.delete_agents': 'delete_agents',
+  'users.transfer': 'transfer_agents',
+  'users.create': 'create_employees',
+  'users.update': 'edit_employees',
+  'users.view': 'view_employees',
+  'users.delete': 'delete_employees',
+  'users.team.module': 'module_access_team',
+
+  'hrms.employees.create': 'create_employees',
+  'hrms.employees.view': 'view_employees',
+  'hrms.employees.edit': 'edit_employees',
+  'hrms.employees.delete': 'delete_employees',
+  'hrms.attendance.manage': 'manage_attendance',
+  'hrms.leaves.approve': 'approve_leaves',
+  'hrms.performance.manage': 'manage_performance',
+  'hrms.documents.manage': 'manage_documents',
+  'hrms.onboarding.manage': 'manage_onboarding',
+  'hrms.offboarding.manage': 'manage_offboarding',
+  'hrms.payroll.configure': 'configure_payroll',
+  'hrms.payroll.manage': 'manage_payroll_management',
+  'hrms.payroll.view': 'view_payroll',
+  'hrms.payroll.generate': 'generate_payroll',
+  'hrms.payroll.approve': 'approve_payroll_org',
+  'hrms.recruitment.manage': 'recruitment',
+  'hrms.departments.manage': 'manage_departments',
+  'hrms.biometric.configure': 'configure_biometric',
+  'hrms.tasks.manage': 'manage_hr_tasks',
+  'hrms.module': 'module_access_hrms',
+
+  'units.view': ['module_access_inventory', 'only_view_available_units'],
+  'units.edit': 'edit_unit_btn',
+  'units.export': 'can_export_units',
+  'units.timeline.manage': 'manage_unit_timeline',
+  'units.module': 'module_access_inventory',
+
+  'integrations.whatsapp': 'access_whatsapp',
+  'integrations.google_ads': 'access_google_ads',
+};
+
+export function getModuleActionKey(module: string, action: string): string {
+  return `${module}.${action}`;
+}
+
+export function getLegacyPermissionsForModuleAction(
+  module: string,
+  action: string
+): OrganizationPermission[] {
+  const entry = MODULE_ACTION_TO_LEGACY[getModuleActionKey(module, action)];
+  if (!entry) {
+    return [];
+  }
+  return Array.isArray(entry) ? entry : [entry];
+}
+
+export function evaluateModuleAction(
+  module: string,
+  action: string,
+  hasLegacyPermission: (permission: OrganizationPermission) => boolean
+): boolean {
+  const legacyPermissions = getLegacyPermissionsForModuleAction(module, action);
+  if (legacyPermissions.length === 0) {
+    return true;
+  }
+  return legacyPermissions.some((permission) => hasLegacyPermission(permission));
+}

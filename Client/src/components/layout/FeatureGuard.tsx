@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useFeatures } from '../../hooks/useFeatures'
 import { usePermissions } from './permissions-context'
+import { useProfile } from '../../hooks/useProfile'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import type { CRMFeature, OrganizationPermission } from '../../types/user'
 import Loader from '../Loader'
 
@@ -13,9 +15,11 @@ interface FeatureGuardProps {
   permissionBypass?: OrganizationPermission | OrganizationPermission[]
 }
 
-export function FeatureGuard({ feature, children, fallback, redirectTo = '/dashboard', permissionBypass }: FeatureGuardProps) {
+export function FeatureGuard({ feature, children, fallback, redirectTo, permissionBypass }: FeatureGuardProps) {
+  const { data: profile } = useProfile()
   const { hasFeature, isLoading: featuresLoading } = useFeatures()
   const { hasPermission, isLoading: permissionsLoading } = usePermissions()
+  const resolvedRedirect = redirectTo ?? getRoleBasedRoute('/dashboard', profile?.role)
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Loading access..." fullScreen />
@@ -31,7 +35,7 @@ export function FeatureGuard({ feature, children, fallback, redirectTo = '/dashb
     if (fallback) {
       return <>{fallback}</>
     }
-    return <Navigate to={redirectTo} replace />
+    return <Navigate to={resolvedRedirect} replace />
   }
 
   return <>{children}</>
@@ -50,9 +54,11 @@ export function MultiFeatureGuard({
   requireAll = false,
   children,
   fallback,
-  redirectTo = '/dashboard'
+  redirectTo
 }: MultiFeatureGuardProps) {
+  const { data: profile } = useProfile()
   const { hasFeature, isLoading } = useFeatures()
+  const resolvedRedirect = redirectTo ?? getRoleBasedRoute('/dashboard', profile?.role)
 
   if (isLoading) {
     return <Loader label="Loading features..." fullScreen />
@@ -66,7 +72,7 @@ export function MultiFeatureGuard({
     if (fallback) {
       return <>{fallback}</>
     }
-    return <Navigate to={redirectTo} replace />
+    return <Navigate to={resolvedRedirect} replace />
   }
 
   return <>{children}</>

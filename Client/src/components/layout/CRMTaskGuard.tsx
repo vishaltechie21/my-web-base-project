@@ -3,6 +3,8 @@ import { Navigate } from 'react-router-dom'
 import { useFeatures } from '../../hooks/useFeatures'
 import { usePermissions } from './permissions-context'
 import { canUserViewOpenTasks, canUserViewClosedTasks, canUserViewTaskPerformance } from '../../utils/crmAccess'
+import { useProfile } from '../../hooks/useProfile'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../Loader'
 
 interface CRMTaskGuardProps {
@@ -19,10 +21,12 @@ interface CRMTaskGuardProps {
 export function CRMTaskGuard({ 
   children, 
   type, 
-  redirectTo = '/dashboard' 
+  redirectTo,
 }: CRMTaskGuardProps) {
+  const { data: profile } = useProfile()
   const { hasFeature, isLoading: featuresLoading } = useFeatures()
   const { hasPermission, isLoading: permissionsLoading, user } = usePermissions()
+  const resolvedRedirect = redirectTo ?? getRoleBasedRoute('/dashboard', profile?.role)
 
   if (featuresLoading || permissionsLoading) {
     return <Loader label="Verifying Task access..." fullScreen />
@@ -39,7 +43,7 @@ export function CRMTaskGuard({
   }
 
   if (!hasAccess) {
-    return <Navigate to={redirectTo} replace />
+    return <Navigate to={resolvedRedirect} replace />
   }
 
   return <>{children}</>
