@@ -759,7 +759,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <NavItem
                     to={getRoleBasedRoute('/my-team', profile?.role)}
                     icon={<i className="fas fa-users text-xs" aria-hidden></i>}
-                    label={teamAdminAccess ? 'Team Management' : 'My Team'}
+                    label="My Team"
                     onClick={onNavigate}
                     collapsed={collapsed}
                     iconColorClass="text-neutral-400"
@@ -778,7 +778,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <NavItem
                     to={getRoleBasedRoute('/my-team', profile?.role)}
                     icon={<i className="fas fa-users text-xs" aria-hidden></i>}
-                    label={teamAdminAccess ? 'Team Management' : 'My Team'}
+                    label="My Team"
                     onClick={() => { setTeamOpen(false); onNavigate?.(); }}
                     collapsed={false}
                     iconColorClass="text-neutral-400"

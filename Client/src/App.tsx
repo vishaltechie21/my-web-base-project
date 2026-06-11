@@ -2380,6 +2380,21 @@ export default function App() {
                             }
                           />
                           <Route
+                            path="/manager/team/create"
+                            element={
+                              <AuthorizedRoute
+                                feature="team_management"
+                                permissionBypass={[
+                                  "add_agents",
+                                  "add_managers",
+                                  "create_employees",
+                                ]}
+                              >
+                                <CreateUser />
+                              </AuthorizedRoute>
+                            }
+                          />
+                          <Route
                             path="/agent/team"
                             element={
                               <AuthorizedRoute
@@ -2391,6 +2406,21 @@ export default function App() {
                             }
                           />
                           <Route
+                            path="/agent/team/create"
+                            element={
+                              <AuthorizedRoute
+                                feature="team_management"
+                                permissionBypass={[
+                                  "add_agents",
+                                  "add_managers",
+                                  "create_employees",
+                                ]}
+                              >
+                                <CreateUser />
+                              </AuthorizedRoute>
+                            }
+                          />
+                          <Route
                             path="/other/my-team"
                             element={
                               <AuthorizedRoute
@@ -2398,6 +2428,21 @@ export default function App() {
                                 permissionBypass={["module_access_team"]}
                               >
                                 <TeamPageRouter />
+                              </AuthorizedRoute>
+                            }
+                          />
+                          <Route
+                            path="/other/team/create"
+                            element={
+                              <AuthorizedRoute
+                                feature="team_management"
+                                permissionBypass={[
+                                  "add_agents",
+                                  "add_managers",
+                                  "create_employees",
+                                ]}
+                              >
+                                <CreateUser />
                               </AuthorizedRoute>
                             }
                           />

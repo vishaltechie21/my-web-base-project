@@ -237,6 +237,12 @@ export function getRoleBasedRoute(
       agent: '/agent/team',
       other: '/other/my-team',
     },
+    '/team/create': {
+      manager: '/manager/team/create',
+      agent: '/agent/team/create',
+      other: '/other/team/create',
+      organization: '/organization/team/create',
+    },
     '/projects': {
       manager: '/manager/projects',
       organization: '/organization/projects',
