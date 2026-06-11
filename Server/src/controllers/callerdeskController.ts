@@ -52,7 +52,7 @@ export class CallerDeskController {
 
       let direction: 'inbound' | 'outbound' = 'outbound';
       const rawDirection = (query.Direction as string || '').toUpperCase();
-      if (rawDirection.includes('INBOUND')) direction = 'inbound';
+      if (rawDirection.includes('INBOUND') || rawDirection === 'IVR') direction = 'inbound';
       else if (rawDirection.includes('OBD') || rawDirection.includes('OUTBOUND')) direction = 'outbound';
 
       const payload: CallerDeskWebhookPayload = {

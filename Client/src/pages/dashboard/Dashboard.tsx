@@ -1699,6 +1699,13 @@ function getMetricsCards({
 
   const filteredOrder = userRole === 'manager' && managerHasPermission
     ? currentOrder.filter(cardId => {
+        if (cardId === 'mgr-projects') {
+          return (
+            managerHasPermission('module_access_inventory') ||
+            managerHasPermission('access_units_table_view') ||
+            managerHasPermission('access_units_grid_view')
+          )
+        }
         const requiredPermission = managerCardModuleMap[cardId]
         if (!requiredPermission) return true // No module gate (agents, projects)
         return managerHasPermission(requiredPermission)

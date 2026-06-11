@@ -70,11 +70,11 @@ export const MODULE_ACTION_TO_LEGACY: Record<string, OrganizationPermission | Or
   'hrms.tasks.manage': 'manage_hr_tasks',
   'hrms.module': 'module_access_hrms',
 
-  'units.view': ['module_access_inventory', 'only_view_available_units'],
+  'units.view': ['module_access_inventory', 'only_view_available_units', 'access_units_table_view', 'access_units_grid_view'],
   'units.edit': 'edit_unit_btn',
   'units.export': 'can_export_units',
   'units.timeline.manage': 'manage_unit_timeline',
-  'units.module': 'module_access_inventory',
+  'units.module': ['module_access_inventory', 'access_units_table_view', 'access_units_grid_view'],
 
   'integrations.whatsapp': 'access_whatsapp',
   'integrations.google_ads': 'access_google_ads',

@@ -54,7 +54,11 @@ export function getSidebarAccess(
   const managerDealsAccess = !isManager || can('deals', 'module');
   const managerCallsAccess = !isManager || can('calling', 'module');
   const managerTasksAccess = !isManager || can('tasks', 'module');
-  const managerInventoryAccess = !isManager || can('units', 'module');
+  const managerInventoryAccess =
+    !isManager ||
+    can('units', 'module') ||
+    hasPermission('access_units_table_view') ||
+    hasPermission('access_units_grid_view');
   const managerTeamAccess = !isManager || can('users', 'team.module');
 
   const hasTeamManagementFeature = hasFeature('team_management');

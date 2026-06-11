@@ -793,7 +793,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
 
       {
-        hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || '') && managerInventoryAccess && (
+        hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent', 'channel_partner', 'other'].includes(profile?.role || '') && managerInventoryAccess && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('inventory')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}
@@ -820,8 +820,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 )}
                 {profile?.role !== 'administrator' && (
                   profile?.role === 'organization' ||
-                  ((profile?.role === 'manager' || profile?.role === 'agent') &&
-                    (hasPermission('access_units_table_view') || hasPermission('access_units_grid_view')))
+                  ((profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'channel_partner' || profile?.role === 'other') &&
+                    (hasPermission('module_access_inventory') || hasPermission('access_units_table_view') || hasPermission('access_units_grid_view')))
                 ) && (
                   <NavItem
                     to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
@@ -842,6 +842,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   iconColorClass="text-neutral-400"
                   {...guardProps}
                 />
+                {profile?.permissions?.includes('can_see_overdue_price') && (
+                  <NavItem
+                    to={getRoleBasedRoute('/inventory/overdue-price-units', profile?.role)}
+                    icon={<i className="fas fa-indian-rupee-sign" aria-hidden></i>}
+                    label="Overdue Price Units"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    {...guardProps}
+                  />
+                )}
                 {profile?.role === 'manager' && (
                   <NavItem
                     to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
@@ -871,8 +881,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 )}
                 {profile?.role !== 'administrator' && (
                   profile?.role === 'organization' ||
-                  ((profile?.role === 'manager' || profile?.role === 'agent') &&
-                    (hasPermission('access_units_table_view') || hasPermission('access_units_grid_view')))
+                  ((profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'channel_partner' || profile?.role === 'other') &&
+                    (hasPermission('module_access_inventory') || hasPermission('access_units_table_view') || hasPermission('access_units_grid_view')))
                 ) && (
                   <NavItem
                     to={profile?.role === 'manager' ? "/manager/manage-inventory" : getRoleBasedRoute('/projects', profile?.role)}
@@ -893,6 +903,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   iconColorClass="text-neutral-400"
                   {...guardProps}
                 />
+                {profile?.permissions?.includes('can_see_overdue_price') && (
+                  <NavItem
+                    to={getRoleBasedRoute('/inventory/overdue-price-units', profile?.role)}
+                    icon={<i className="fas fa-indian-rupee-sign text-xs" aria-hidden></i>}
+                    label="Overdue Price Units"
+                    onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    iconColorClass="text-neutral-400"
+                    {...guardProps}
+                  />
+                )}
                 {profile?.role === 'manager' && (
                   <NavItem
                     to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}

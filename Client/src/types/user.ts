@@ -108,7 +108,8 @@ export type OrganizationPermission =
   | 'module_access_hrms'
   | 'view_previous_month_attendance'
   | 'access_whatsapp'
-  | 'access_google_ads';
+  | 'access_google_ads'
+  | 'can_see_overdue_price';
 export type CRMFeature =
   | 'leads'              // Lead Management Module
   | 'deals'              // Deal Management Module  
