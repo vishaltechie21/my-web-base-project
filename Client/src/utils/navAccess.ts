@@ -115,7 +115,17 @@ export function getSidebarAccess(
     showOrgSection,
     hasAssignmentRulesFeature: hasFeature('assignment_rules'),
     hasIntegrationsFeature: hasFeature('integrations'),
-    hasInventoryManagementFeature: hasFeature('units'),
+    // Bypass feature flag when the user has any units permission explicitly granted.
+    // Mirrors AuthorizedRoute FEATURE_PERMISSION_BYPASS['units'] so that granting
+    // access_units_grid_view / access_units_table_view / module_access_inventory is enough
+    // to show the Inventory Management section even if the org feature flag is somehow missing.
+    hasInventoryManagementFeature:
+      hasFeature('units') ||
+      hasPermission('module_access_inventory') ||
+      hasPermission('access_units_table_view') ||
+      hasPermission('access_units_grid_view') ||
+      hasPermission('only_view_available_units') ||
+      hasPermission('can_see_overdue_price'),
     hasLiveMessagesFeature: hasFeature('live_messages'),
   };
 }
