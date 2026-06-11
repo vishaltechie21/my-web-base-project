@@ -74,8 +74,6 @@ export default function MyOrganization() {
   const [viewMode, setViewMode] = useState<'hierarchy' | 'flat'>('hierarchy')
   const [expandedManagers, setExpandedManagers] = useState<Record<string, boolean>>({})
   const [selectedMember, setSelectedMember] = useState<CrmUserProfile | null>(null)
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
-  const [selectedRoleFilter, setSelectedRoleFilter] = useState<string>('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
@@ -198,7 +196,7 @@ export default function MyOrganization() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [searchTerm, selectedRoleFilter, zohoFilters])
+  }, [searchTerm, zohoFilters])
 
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     console.log('Applying filters:', filters)
@@ -1600,56 +1598,6 @@ export default function MyOrganization() {
     return classes[sum % classes.length]
   }
 
-  const handleToggleSort = () => {
-    setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')
-  }
-
-  const handleExportToCsv = () => {
-    const allMembers = [...managers, ...allOrganizationAgents, ...hrs, ...others]
-    if (allMembers.length === 0) {
-      Swal.fire({
-        title: 'No Data',
-        text: 'No members found to export.',
-        icon: 'info',
-        confirmButtonColor: 'var(--color-primary)'
-      })
-      return
-    }
-    const headers = ['Name', 'Email', 'Phone', 'Role', 'Designation', 'Department', 'Status', 'Joined']
-    const rows = allMembers.map(m => [
-      m.name || '',
-      m.email || '',
-      m.phone || '',
-      m.role || '',
-      m.designation || '',
-      m.department || '',
-      m.status || '',
-      m.date_of_joining || ''
-    ])
-    const csvContent = [
-      headers.join(','),
-      ...rows.map(r => r.map(val => `"${val.replace(/"/g, '""')}"`).join(','))
-    ].join('\n')
-    
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.setAttribute('href', url)
-    link.setAttribute('download', `${organization?.name || 'Maxpine'}_members.csv`)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-  }
-
-  const handleViewInvites = () => {
-    Swal.fire({
-      title: 'Pending Invites',
-      text: 'There are no pending email invitations for this organization.',
-      icon: 'info',
-      confirmButtonColor: 'var(--color-primary)'
-    })
-  }
-
   // Filter & sort configurations
   const filterAndSortUsers = (usersList: CrmUserProfile[]) => {
     return usersList
@@ -1664,15 +1612,12 @@ export default function MyOrganization() {
           (user.designation || '').toLowerCase().includes(term)
 
         const matchesFilters = checkFilterMatch(user, zohoFilters)
-        const matchesRole =
-          selectedRoleFilter === 'all' || user.role === selectedRoleFilter
-        return matchesSearch && matchesFilters && matchesRole
+        return matchesSearch && matchesFilters
       })
       .sort((a, b) => {
         const nameA = (a.name || '').toLowerCase()
         const nameB = (b.name || '').toLowerCase()
-        if (sortOrder === 'asc') return nameA.localeCompare(nameB)
-        return nameB.localeCompare(nameA)
+        return nameA.localeCompare(nameB)
       })
   }
 
@@ -1748,46 +1693,6 @@ export default function MyOrganization() {
                     className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-56 shadow-sm text-sm"
                   />
                 </div>
-
-                <select
-                  value={selectedRoleFilter}
-                  onChange={(e) => setSelectedRoleFilter(e.target.value)}
-                  className="px-3 py-2 border border-neutral-300 rounded-lg text-sm bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
-                  aria-label="Filter by role"
-                >
-                  <option value="all">All Roles</option>
-                  <option value="manager">Managers</option>
-                  <option value="agent">Agents</option>
-                  <option value="hr">HR</option>
-                  <option value="other">Other</option>
-                </select>
-
-                <button
-                  type="button"
-                  onClick={handleToggleSort}
-                  className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
-                  title={`Sort ${sortOrder === 'asc' ? 'A–Z' : 'Z–A'}`}
-                >
-                  <i className={`fas fa-sort-alpha-${sortOrder === 'asc' ? 'down' : 'up'}`} aria-hidden="true"></i>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleExportToCsv}
-                  className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
-                >
-                  <i className="fas fa-file-export mr-2" aria-hidden="true"></i>
-                  Export
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleViewInvites}
-                  className="inline-flex items-center px-3 py-2 text-sm font-semibold rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50"
-                >
-                  <i className="fas fa-envelope mr-2" aria-hidden="true"></i>
-                  Invites
-                </button>
 
                 {/* Filters */}
                 <button
@@ -1990,7 +1895,7 @@ export default function MyOrganization() {
                     </h2>
                     <p className="text-sm text-neutral-500 mt-0.5">
                       {viewMode === 'hierarchy' ? (
-                        selectedRoleFilter !== 'all' ? `Filtered by: ${selectedRoleFilter}` : 'All team members'
+                        'All team members'
                       ) : (
                         `View ${totalItems > 0 ? `${startIndex + 1}-${Math.min(endIndex, totalItems)}` : '0-0'} of total ${totalItems} items`
                       )}

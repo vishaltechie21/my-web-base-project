@@ -94,7 +94,7 @@ export default function ManageInventory() {
         }
 
         loadManagerProjects()
-    }, [profile?.id, hasTableView, hasGridView])
+    }, [profile?.id, hasTableView, hasGridView, navigate])
 
     const handleProjectClick = async (project: Project) => {
         setSelectedProject(project)
